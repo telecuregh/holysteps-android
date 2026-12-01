@@ -1063,7 +1063,7 @@ service cloud.firestore {
         && readingText('name', 240)
         && readingText('planId', 40)
         && request.resource.data.startDate is string && request.resource.data.startDate.size() == 10
-        && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() <= 40
+        && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
         && request.resource.data.createdAt is number;
       allow update: if isSignedIn() && (
         (request.auth.uid == resource.data.ownerUid && onlyChanged(['name']) && readingText('name', 240))
@@ -1157,7 +1157,7 @@ service cloud.firestore {
         && request.resource.data.adminUids == [request.auth.uid]
         && request.resource.data.memberUids == [request.auth.uid]
         && churchText('name', 240)
-        && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() <= 40
+        && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
         && request.resource.data.createdAt is number;
       allow update: if isSignedIn() && (
         (request.auth.uid == resource.data.ownerUid && onlyChanged(['name']) && churchText('name', 240))
@@ -1371,7 +1371,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['memberUids', 'ownerUid', 'inviteCode', 'createdAt'])
         && request.resource.data.memberUids == [request.auth.uid]
         && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() <= 24
+        && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 24
         && request.resource.data.createdAt is number;
       allow update: if isSignedIn() && onlyChanged(['memberUids']) && (
         (addedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)
