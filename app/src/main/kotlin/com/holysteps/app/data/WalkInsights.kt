@@ -113,9 +113,20 @@ fun periodStats(dates: List<String>, stepHistory: Map<String, Int>, records: Lis
     )
 }
 
+/** Monday of the week [today] (a yyyy-MM-dd string) falls in — matches iOS's WalkStore.weekActiveMinutes, which
+ *  resets on Monday rather than sliding as a trailing 7-day window, so "toward your 150 this week" means the
+ *  same thing on both platforms. */
+fun weekStartDate(today: String): String {
+    val p = today.split("-").map { it.toInt() }
+    val c = java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC"))
+    c.clear(); c.set(p[0], p[1] - 1, p[2])
+    val dow = c.get(java.util.Calendar.DAY_OF_WEEK) // SUNDAY=1 .. SATURDAY=7
+    return shiftDate(today, -((dow + 5) % 7))
+}
+
 fun weeklyActiveMinutes(records: List<WalkRecord>, today: String, tz: TimeZone = TimeZone.getDefault()): Int {
-    val week = lastNDates(today, 7).toSet()
-    return records.filter { recordDate(it, tz) in week }.sumOf { it.activeMinutes }
+    val monday = weekStartDate(today)
+    return records.filter { val d = recordDate(it, tz); d in monday..today }.sumOf { it.activeMinutes }
 }
 
 data class WalkRecords(val longestKm: WalkRecord?, val fastest: WalkRecord?, val mostSteps: WalkRecord?)

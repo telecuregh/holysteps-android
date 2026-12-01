@@ -180,7 +180,14 @@ data class HabitProgressDoc(
 
 /** Today's progress toward a circle's habit, 0-100, or null for an on-your-honor habit the app can't see. */
 fun habitProgressPercent(proof: HabitProof, state: AppState, today: String = todayString()): Int? {
-    val moved = state.coachLog.any { it.date == today }
+    // A guided Daily Coach routine isn't the only way to move: a real finished walk, a Program day, or a
+    // Form Coach camera set are just as genuine a workout — iOS's HabitCircles already unions `.workoutSet`
+    // and `.walk`, so "Move Every Day" and the WORKOUT/PRAY_AND_MOVE proofs must see all of them too, or
+    // the app's own promise ("Finish a guided workout or walk" / "Any guided workout or prayer walk counts")
+    // silently never auto-verifies for anyone who walks, follows a Program, or uses Form Coach.
+    val moved = state.coachLog.any { it.date == today } || today in state.programDates ||
+        state.walkRecords.any { recordDate(it) == today } ||
+        state.formCoachLog.any { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(it.loggedMs)) == today }
     val prayed = state.prayerDone.any { it }
     return when (proof) {
         HabitProof.MANUAL -> null
@@ -281,7 +288,14 @@ fun circleCompletion(checkins: List<HabitCheckinDoc>, memberCount: Int, startDat
 
 /** True/false when the app can see whether today's habit happened; null for MANUAL. */
 fun habitProofMet(proof: HabitProof, state: AppState, today: String = todayString()): Boolean? {
-    val moved = state.coachLog.any { it.date == today }
+    // A guided Daily Coach routine isn't the only way to move: a real finished walk, a Program day, or a
+    // Form Coach camera set are just as genuine a workout — iOS's HabitCircles already unions `.workoutSet`
+    // and `.walk`, so "Move Every Day" and the WORKOUT/PRAY_AND_MOVE proofs must see all of them too, or
+    // the app's own promise ("Finish a guided workout or walk" / "Any guided workout or prayer walk counts")
+    // silently never auto-verifies for anyone who walks, follows a Program, or uses Form Coach.
+    val moved = state.coachLog.any { it.date == today } || today in state.programDates ||
+        state.walkRecords.any { recordDate(it) == today } ||
+        state.formCoachLog.any { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(it.loggedMs)) == today }
     val prayed = state.prayerDone.any { it }
     return when (proof) {
         HabitProof.MANUAL -> null
