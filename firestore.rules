@@ -711,12 +711,31 @@ service cloud.firestore {
         get(/databases/$(database)/documents/duels/$(duelId)).data.player2Uid
       ];
     }
-    function duelUpdateOk(before, after) {
+    // The real per-round score gain (see AppViewModel.maybeAdvanceDuelRound) is
+    // correctCount-for-that-player + a 1-point speed bonus for whoever answered
+    // first — never a flat amount. A round's Correct/AnswerMs fields can only be
+    // set once each, from -1, and bounded to blankedWords.size() (see the
+    // /rounds/{roundId} rules below), so they're trustworthy inputs here. Tying
+    // the score delta to that actual round record (instead of just capping the
+    // delta at a flat +10, which didn't require any relationship to real
+    // gameplay at all) closes the self-inflation hole: a write can no longer
+    // grant points for a round that was never played, or more points than the
+    // round's own recorded correctness+speed actually earned.
+    function duelUpdateOk(duelId, before, after) {
+      let idx = before.currentRound;
+      // The round doc's id is the stringified round index (see
+      // FirebaseRepository.writeDuelAnswer: .document(roundIndex.toString())),
+      // so the path segment needs an explicit string(), not the raw number.
+      let r = get(/databases/$(database)/documents/duels/$(duelId)/rounds/$(string(idx))).data;
       return before.status == 'ACTIVE'
         && after.diff(before).affectedKeys().hasOnly(['player1Score', 'player2Score', 'currentRound', 'status', 'winnerUid'])
-        && after.player1Score is number && after.player1Score >= before.player1Score && after.player1Score <= before.player1Score + 10
-        && after.player2Score is number && after.player2Score >= before.player2Score && after.player2Score <= before.player2Score + 10
-        && after.currentRound is number && after.currentRound >= before.currentRound && after.currentRound <= before.currentRound + 1 && after.currentRound <= 3
+        // Score can only move together with the round it belongs to actually being
+        // finished (both players answered) and the round advancing by exactly one.
+        && r.player1Correct is number && r.player1Correct >= 0
+        && r.player2Correct is number && r.player2Correct >= 0
+        && after.currentRound is number && after.currentRound == idx + 1 && after.currentRound <= 3
+        && after.player1Score == before.player1Score + r.player1Correct + (r.player1AnswerMs <= r.player2AnswerMs ? 1 : 0)
+        && after.player2Score == before.player2Score + r.player2Correct + (r.player2AnswerMs <= r.player1AnswerMs ? 1 : 0)
         && after.status in ['ACTIVE', 'COMPLETED']
         && (after.status == 'ACTIVE'
               ? after.winnerUid == ''
@@ -741,7 +760,7 @@ service cloud.firestore {
         && request.resource.data.player1Name.size() <= 100 && request.resource.data.player2Name.size() <= 100;
       allow update: if isSignedIn()
         && request.auth.uid in [resource.data.player1Uid, resource.data.player2Uid]
-        && (duelUpdateOk(resource.data, request.resource.data)
+        && (duelUpdateOk(duelId, resource.data, request.resource.data)
             // Either player may end an active duel early (the other left or never answered). It names who ended it,
             // touches nothing else, and has no winner, so it can't be used to win or change a rating.
             || (resource.data.status == 'ACTIVE'

@@ -406,11 +406,40 @@ test("duels: start, play a round, finish", async () => {
   const a = db("ama");
   await assertSucceeds(setDoc(doc(a, "duels/d1"), { player1Uid: "ama", player1Name: "Ama", player2Uid: "kofi", player2Name: "Kofi", status: "ACTIVE",
     currentRound: 0, player1Score: 0, player2Score: 0, winnerUid: "", createdAt: now() }));
-  await assertSucceeds(setDoc(doc(a, "duels/d1/rounds/r1"), { verseId: "john3_16", blankedWords: ["loved", "world"], player1AnswerMs: 0, player1Correct: -1, player2AnswerMs: 0, player2Correct: -1 }));
-  await assertSucceeds(updateDoc(doc(a, "duels/d1/rounds/r1"), { player1AnswerMs: 4200, player1Correct: 2 }));
-  await assertSucceeds(updateDoc(doc(db("kofi"), "duels/d1/rounds/r1"), { player2AnswerMs: 5100, player2Correct: 1 }));
-  await assertSucceeds(updateDoc(doc(a, "duels/d1"), { player1Score: 2, player2Score: 1, currentRound: 1 }));
-  await assertFails(updateDoc(doc(db("eve"), "duels/d1"), { player1Score: 3 }));
+  // The round doc's id is the stringified round index (FirebaseRepository.writeDuelAnswer
+  // writes to .document(roundIndex.toString())) — the rules now look up this exact path
+  // to score a round, so the test has to use the real id ("0"), not an arbitrary one.
+  await assertSucceeds(setDoc(doc(a, "duels/d1/rounds/0"), { verseId: "john3_16", blankedWords: ["loved", "world"], player1AnswerMs: 0, player1Correct: -1, player2AnswerMs: 0, player2Correct: -1 }));
+  await assertSucceeds(updateDoc(doc(a, "duels/d1/rounds/0"), { player1AnswerMs: 4200, player1Correct: 2 }));
+  await assertSucceeds(updateDoc(doc(db("kofi"), "duels/d1/rounds/0"), { player2AnswerMs: 5100, player2Correct: 1 }));
+  // Real formula (AppViewModel.maybeAdvanceDuelRound): correctCount + a 1-point speed
+  // bonus for whoever answered first. Ama answered faster (4200ms < 5100ms), so she gets
+  // the bonus: 2 correct + 1 bonus = 3. Kofi answered second: 1 correct + 0 = 1.
+  await assertFails(updateDoc(doc(a, "duels/d1"), { player1Score: 2, player2Score: 1, currentRound: 1 }));       // missing Ama's speed bonus
+  await assertSucceeds(updateDoc(doc(a, "duels/d1"), { player1Score: 3, player2Score: 1, currentRound: 1 }));
+  await assertFails(updateDoc(doc(db("eve"), "duels/d1"), { player1Score: 4 }));
+});
+
+test("duels: a player can't self-inflate their score beyond what the round actually earned", async () => {
+  const a = db("ama");
+  await assertSucceeds(setDoc(doc(a, "duels/d4"), { player1Uid: "ama", player1Name: "Ama", player2Uid: "kofi", player2Name: "Kofi", status: "ACTIVE",
+    currentRound: 0, player1Score: 0, player2Score: 0, winnerUid: "", createdAt: now() }));
+  // No round doc exists yet for round 0 (neither player has answered) — nothing
+  // earned, so no score write of any size can be justified yet.
+  await assertFails(updateDoc(doc(a, "duels/d4"), { player1Score: 1, currentRound: 1 }));
+  await assertFails(updateDoc(doc(a, "duels/d4"), { player1Score: 10, player2Score: 10, currentRound: 1 }));
+
+  await assertSucceeds(setDoc(doc(a, "duels/d4/rounds/0"), { verseId: "john3_16", blankedWords: ["loved", "world", "only", "son"], player1AnswerMs: 0, player1Correct: -1, player2AnswerMs: 0, player2Correct: -1 }));
+  await assertSucceeds(updateDoc(doc(a, "duels/d4/rounds/0"), { player1AnswerMs: 3000, player1Correct: 1 }));
+  await assertSucceeds(updateDoc(doc(db("kofi"), "duels/d4/rounds/0"), { player2AnswerMs: 2000, player2Correct: 1 }));
+  // Round 0 is now finished: Ama got 1 correct, no speed bonus (Kofi was faster) -> +1.
+  // Kofi got 1 correct plus the speed bonus -> +2. A player can no longer claim more
+  // than that by inflating the write, repeat the same round to farm points without
+  // advancing, or skip straight past the round.
+  await assertFails(updateDoc(doc(a, "duels/d4"), { player1Score: 10, player2Score: 0, currentRound: 1 }));       // inflated beyond what round 0 earned
+  await assertFails(updateDoc(doc(a, "duels/d4"), { player1Score: 1, player2Score: 2, currentRound: 0 }));        // round didn't actually advance
+  await assertFails(updateDoc(doc(a, "duels/d4"), { player1Score: 1, player2Score: 2, currentRound: 2 }));        // skipped round 1 entirely
+  await assertSucceeds(updateDoc(doc(a, "duels/d4"), { player1Score: 1, player2Score: 2, currentRound: 1 }));     // the one true gain for round 0
 });
 
 test("duels are free: anyone can look for one and start one, but not a banned account", async () => {
