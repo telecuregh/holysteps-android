@@ -52,6 +52,11 @@ data class HabitTemplate(
 )
 
 val HABIT_TEMPLATES = listOf(
+    // One single, unmistakable thing a day — just pray — for a circle that doesn't want a combined habit.
+    HabitTemplate(
+        "daily_prayer", "Daily Prayer", "🕊️", "Pray every day", 30,
+        HabitProof.PRAYER, "Just that: log one prayer a day, together.", SceneKind.DAWN
+    ),
     HabitTemplate(
         "morning_prayer_move", "30 Days of Morning Prayer & Movement", "🌅", "Pray, then move for 10+ minutes", 30,
         HabitProof.PRAY_AND_MOVE, "Start every day with God and your body — together.", SceneKind.DAWN
@@ -103,6 +108,10 @@ fun habitTemplatesFor(mode: ContentMode): List<HabitTemplate> {
     if (mode.isFaith) return HABIT_TEMPLATES
     return HABIT_TEMPLATES.filter { it.id != "daily_word" }.map {
         when (it.id) {
+            "daily_prayer" -> it.copy(
+                title = "Daily Practice", habit = "Do your practice every day",
+                blurb = "Just that: one practice a day, together."
+            )
             "morning_prayer_move" -> it.copy(
                 title = "30 Days of Morning Practice & Movement", habit = "Do your morning practice, then move for 10+ minutes",
                 blurb = "Start every day with a calm intention and your body, together."
