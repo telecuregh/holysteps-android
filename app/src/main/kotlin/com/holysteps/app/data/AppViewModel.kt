@@ -5024,7 +5024,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     }
 
     fun joinFaithLeagueByCode(code: String) {
-        if (needsPlanForGroups()) return
+        // Joining is free (starting a league is what needs a plan — see FaithLeaguesScreen's own canStart check).
         val uid = _state.value.firebaseUid.ifBlank { notice("Still connecting. Try again in a moment."); return }
         viewModelScope.launch {
             val id = joinOrSay { repo.joinFaithLeagueByCode(uid, code) }
@@ -5541,7 +5541,11 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     /** What the holder still needs today before passing the baton, read live (not from the last relay update). */
     fun relayChecklist(): List<Pair<String, Boolean>> {
         val st = _state.value
-        return listOf("Pray today" to st.prayerDone.any { it }, "Read the Bible today" to st.bibleReadToday, "Walk a few steps" to (st.todaySteps > 0))
+        // Same gap as the Habit Circles Scripture/PRAY_OR_READ proofs: a finished devotional is just as much
+        // "read today's word" as a Bible chapter, or a family member who only ever does their devotional could
+        // never pass the baton.
+        val read = st.bibleReadToday || st.devotionalReadToday
+        return listOf("Pray today" to st.prayerDone.any { it }, "Read the Bible today" to read, "Walk a few steps" to (st.todaySteps > 0))
     }
 
     fun createFamilyRelay(name: String) {
@@ -5562,7 +5566,6 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     }
 
     fun joinFamilyRelayByCode(code: String) {
-        if (needsPlanForGroups()) return
         // Joining a relay is free: the person who starts it has the plan, so the whole family can take part.
         val uid = _state.value.firebaseUid.ifBlank { notice("Still connecting. Try again in a moment."); return }
         val display = _state.value.firebaseDisplayName.ifBlank { defaultPublicName() }
@@ -5671,7 +5674,6 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     }
 
     fun acceptPartnerLinkByCode(code: String) {
-        if (needsPlanForGroups()) return
         // Accepting an invitation is free: the person who invites has the plan, the one invited only receives tips.
         val uid = _state.value.firebaseUid.ifBlank { notice("Still connecting. Try again in a moment."); return }
         val name = _state.value.firebaseDisplayName.ifBlank { defaultPublicName() }
