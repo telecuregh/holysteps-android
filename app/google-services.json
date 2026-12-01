@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1053425609851",
+    "project_id": "holysteps-a0689",
+    "storage_bucket": "holysteps-a0689.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1053425609851:android:3b55dcefc21aa2b17546de",
+        "android_client_info": {
+          "package_name": "com.holysteps.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD56Y4fV2opc7FpFaMxAf45FuWtXZfPIgE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1053425609851:android:d904b96e521e04c37546de",
+        "android_client_info": {
+          "package_name": "com.holysteps.app.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD56Y4fV2opc7FpFaMxAf45FuWtXZfPIgE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

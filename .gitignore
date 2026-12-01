@@ -1,0 +1,16 @@
+# Android/Gradle
+build/
+.gradle/
+.idea/
+*.iml
+local.properties
+.cxx/
+captures/
+.externalNativeBuild/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# macOS
+.DS_Store

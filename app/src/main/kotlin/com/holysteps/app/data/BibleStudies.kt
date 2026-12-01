@@ -1,0 +1,44 @@
+package com.holysteps.app.data
+
+import android.content.Context
+import org.json.JSONObject
+
+/**
+ * Bible studies read by Grace (Church of Christ teaching): 60 short studies, each a few KJV passages read word for word,
+ * a question after each, takeaways and a prayer. The words live in assets/bible_studies.json (the same file the iPhone
+ * bundles); each study plays in the Sanctuary player from Grace's pack "j_<id>". Baptism and The Plan of Salvation are
+ * free for everyone; the rest come with the Faith plan.
+ */
+object BibleStudies {
+    data class Study(val journey: SanctuaryJourney, val group: String, val minutes: Int)
+
+    const val SERIES = "Bible studies (Church of Christ teaching)"
+    val FREE = setOf("study_baptism", "study_plan_of_salvation")
+    val GROUPS = listOf("Knowing God", "Salvation and new life", "Growing as a believer", "Heart and character",
+        "Hard seasons", "Relationships", "Life and purpose", "The church and the future", "Great Bible people")
+
+    @Volatile private var all: List<Study> = emptyList()
+    val ALL: List<Study> get() = all
+
+    fun init(ctx: Context) {
+        if (all.isNotEmpty()) return
+        all = runCatching { parse(ctx.assets.open("bible_studies.json").bufferedReader().use { it.readText() }) }.getOrDefault(emptyList())
+    }
+
+    /** Parses the studies file. Internal so the voice manifest test can read it without a phone. */
+    internal fun parse(json: String): List<Study> {
+        val arr = JSONObject(json).getJSONArray("studies")
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            val id = o.getString("id")
+            Study(SanctuaryJourney(
+                id = id, title = o.getString("title"), subtitle = o.optString("subtitle"),
+                moment = SanctuaryMoment.STRENGTH, script = o.getString("script"),
+                soundscape = Soundscape.NONE, scene = SceneKind.DAWN, premium = id !in FREE, narrator = "af_heart",
+            ), o.optString("group"), o.optInt("minutes", 6))
+        }
+    }
+
+    fun byId(id: String): SanctuaryJourney? = all.firstOrNull { it.journey.id == id }?.journey
+    fun use(list: List<Study>) { all = list }
+}

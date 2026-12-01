@@ -1,0 +1,63 @@
+package com.holysteps.app
+
+import com.holysteps.app.i18n.I18n
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class I18nTest {
+    private val sample = """{
+      "Today": "Hoy", "Steps": "Pasos", "steps": "pasos", "Morning prayer": "Oración de la mañana",
+      "Next: {0}": "Siguiente: {0}", "Hi {0}, you walked {1} km": "Hola {0}, caminaste {1} km",
+      "{0} of {1} done": "{1} en total, {0} hechos", "Rest day": "Día de descanso", "Walk": "Caminar", "1 Corinthians": "1 Corintios", "Psalm": "Salmos", "Song of Solomon": "Cantares"
+    }"""
+
+    @After fun reset() = I18n.useForTest(null, "en")
+
+    @Test fun englishIsUntouched() {
+        I18n.useForTest(sample, "en")
+        assertEquals("Today", I18n.tr("Today"))
+    }
+
+    @Test fun exactTemplatesPartsAndFallbacks() {
+        I18n.useForTest(sample, "es")
+        assertEquals("Hoy", I18n.tr("Today"))
+        assertEquals("Siguiente: Oración de la mañana", I18n.tr("Next: Morning prayer"))
+        assertEquals("Hola Ana, caminaste 3.2 km", I18n.tr("Hi Ana, you walked 3.2 km"))
+        assertEquals("5 en total, 2 hechos", I18n.tr("2 of 5 done"), )
+        assertEquals("Día de descanso · Caminar", I18n.tr("Rest day · Walk"))
+        assertEquals("4,200 pasos", I18n.tr("4,200 steps"))
+        assertEquals("HOY", I18n.tr("TODAY"))
+        assertEquals("  Hoy ", I18n.tr("  Today "))
+        assertEquals("1 Corintios 10:13", I18n.tr("1 Corinthians 10:13"))
+        assertEquals("Salmos 23:1-4", I18n.tr("Psalm 23:1-4"))
+        assertEquals("Cantares 2:4", I18n.tr("Song of Solomon 2:4"))
+        assertEquals("Grace Okafor", I18n.tr("Grace Okafor"))
+        assertEquals("", I18n.tr(""))
+    }
+
+    @Test fun choiceFollowsThePhoneOnlyWhenAutomatic() {
+        assertEquals("es", I18n.resolveForTest(I18n.Choice.SYSTEM, "es"))
+        assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "fr"))
+        assertEquals("en", I18n.resolveForTest(I18n.Choice.EN, "es"))
+        assertEquals("es", I18n.resolveForTest(I18n.Choice.ES, "en"))
+    }
+
+    /** The shipped Spanish table: valid, complete for every line the screens show, and placeholders kept. */
+    @Test fun shippedSpanishTableIsCompleteAndSafe() {
+        val es = File("src/main/assets/i18n/es.json").takeIf { it.exists() } ?: File("app/src/main/assets/i18n/es.json")
+        val o = JSONObject(es.readText())
+        val ph = Regex("""\{\d+\}""")
+        for (en in o.keys()) {
+            val t = o.getString(en)
+            assertTrue("blank Spanish for: $en", t.isNotBlank())
+            assertEquals("placeholders differ for: $en", ph.findAll(en).map { it.value }.toSortedSet(), ph.findAll(t).map { it.value }.toSortedSet())
+        }
+        val required = (File("src/test/resources/i18n-required.txt").takeIf { it.exists() } ?: File("app/src/test/resources/i18n-required.txt"))
+        val missing = required.readLines().filter { it.isNotEmpty() }.map { it.replace("\\n", "\n") }.filter { !o.has(it) }
+        assertTrue("${missing.size} lines have no Spanish yet, e.g. ${missing.take(5)}", missing.isEmpty())
+    }
+}

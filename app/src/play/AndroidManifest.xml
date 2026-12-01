@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Google Play build: no self-update. Play doesn't let an app install other APKs, so the install permission is
+    removed from this variant's merged manifest. The file provider stays (the skin journal gives the camera app a
+    file to save its photo in). The site filter's VPN service is removed: Play limits VpnService to VPN apps.
+
+    Permissions left out of this variant so Play's sensitive-permission declarations stay small:
+    background location (the walk map still runs in its foreground service), full-screen intent (the wake-up alarm
+    still rings as a notification), usage access (screen time in the headache diary) and Health Connect background
+    reads. The web and Galaxy Store builds keep them.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" tools:node="remove" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:node="remove" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" tools:node="remove" />
+
+    <application>
+        <service
+            android:name="com.holysteps.app.blocker.DnsVpnService"
+            tools:node="remove" />
+    </application>
+</manifest>

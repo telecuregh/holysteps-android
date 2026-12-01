@@ -1,0 +1,208 @@
+package com.holysteps.app.data
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import com.holysteps.app.i18n.tr
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * Men's checkups, vaccines, monthly self-checks and the mood check-in. All on the phone.
+ *
+ * Rules as of Nov 2026, each carrying its source so a person can see where it came from:
+ * USPSTF (no new statements since mid-2025; panel restarted Nov 2026), ACS prostate guideline (Nov 12, 2026), CDC adult
+ * schedule (back to the 2025 schedule while ACIP votes after June 11, 2025 are stayed by AAP v. Kennedy, Mar 2026).
+ * Guidance is moving, so [VERSION] dates the table; when it changes, update the table and bump the date.
+ */
+object MenCareRules {
+    const val VERSION = "Nov 2026"
+
+    data class Profile(val age: Int, val smoked: Boolean, val heavySmoker: Boolean, val higherProstateRisk: Boolean, val boneRisk: Boolean = false)
+
+    data class Rule(
+        val id: String, val emoji: String, val title: String, val what: String,
+        /** Years between checks; 0 = once in life. */
+        val every: (Profile) -> Int,
+        val applies: (Profile) -> Boolean,
+        val source: String,
+        val vaccine: Boolean = false,
+        val note: String? = null,
+    )
+
+    val ALL: List<Rule> = listOf(
+        Rule("bp", "❤️", "Blood pressure", "A quick cuff reading at a clinic, pharmacy or at home.",
+            { if (it.age >= 40) 1 else 3 }, { it.age >= 18 }, "USPSTF 2021 (A)"),
+        Rule("chol", "🩸", "Cholesterol & heart risk", "A lipid blood test and a talk about whether a statin fits your 10-year risk.",
+            { 5 }, { it.age in 40..75 }, "USPSTF 2022 (B)"),
+        Rule("sugar", "🍬", "Blood sugar (diabetes)", "An A1C or fasting glucose test.",
+            { 3 }, { it.age in 35..70 }, "USPSTF 2021 (B, if overweight) · ADA: everyone 35+"),
+        Rule("colon", "🔎", "Colon cancer screening", "Colonoscopy every 10 years, or a yearly FIT stool test, or a stool DNA test every 1–3 years. Ask which fits you.",
+            { 10 }, { it.age in 45..75 }, "USPSTF 2021 (A at 50–75, B at 45–49)",
+            note = "Did a FIT instead? Mark it done each year — this reminder still counts colonoscopy's 10 years."),
+        Rule("psa", "🧔", "Prostate (PSA) — talk with your doctor", "A PSA blood test is your choice after talking over the benefits and harms.",
+            { if (it.higherProstateRisk) 1 else 2 },
+            { if (it.higherProstateRisk) it.age in 45..69 else it.age in 50..69 },
+            "ACS Nov 2026: every 2 yrs at 50–69, yearly from 45 if higher risk · USPSTF 2018: individual choice at 55–69",
+            note = "At 70–74 it's an individual decision; after 75 most men don't need it."),
+        Rule("lung", "🫁", "Lung cancer CT", "A yearly low-dose CT scan.",
+            { 1 }, { it.heavySmoker && it.age in 50..80 }, "USPSTF 2021 (B): 20+ pack-years, smoke now or quit within 15 years"),
+        Rule("aaa", "🫀", "Aorta ultrasound (AAA)", "One painless belly ultrasound.",
+            { 0 }, { it.smoked && it.age in 65..75 }, "USPSTF 2019 (B): men 65–75 who ever smoked"),
+        Rule("hepc", "🧪", "Hepatitis C test", "A one-time blood test.", { 0 }, { it.age in 18..79 }, "USPSTF 2020 (B)"),
+        Rule("hiv", "🧪", "HIV test", "A one-time blood test (more often if at risk).", { 0 }, { it.age in 15..65 }, "USPSTF 2019 (A)"),
+        // Vaccines
+        Rule("flu", "💉", "Flu shot", "Every fall.", { 1 }, { it.age >= 18 }, "CDC adult schedule", vaccine = true,
+            note = "At 65+, ask for a high-dose, recombinant or adjuvanted flu shot."),
+        Rule("covid", "💉", "COVID-19 shot", "Federal guidance is changing — ask your doctor or pharmacist what's right for you this year.",
+            { 1 }, { it.age >= 18 }, "Guidance in flux (FDA label vs AAFP 2026–27)", vaccine = true),
+        Rule("tdap", "💉", "Tetanus booster (Td/Tdap)", "Every 10 years, and Tdap once as an adult.", { 10 }, { it.age >= 19 }, "CDC adult schedule", vaccine = true),
+        Rule("shingles", "💉", "Shingles (Shingrix)", "Two doses, 2–6 months apart.", { 0 }, { it.age >= 50 }, "CDC adult schedule", vaccine = true),
+        Rule("pneumo", "💉", "Pneumonia (pneumococcal)", "One dose of PCV20 or PCV21 (or PCV15 then PPSV23).", { 0 }, { it.age >= 50 }, "CDC adult schedule", vaccine = true),
+        Rule("hpv", "💉", "HPV", "Routine through 26; at 27–45 talk it over with your doctor.", { 0 }, { it.age in 19..45 }, "CDC adult schedule", vaccine = true),
+        Rule("hepb", "💉", "Hepatitis B", "A 2- or 3-dose series if you never had it.", { 0 }, { it.age in 19..59 }, "CDC adult schedule", vaccine = true),
+        Rule("rsv", "💉", "RSV", "One dose at 75+, or 50–74 if you have heart or lung disease, diabetes or another risk.", { 0 }, { it.age >= 75 }, "CDC adult schedule", vaccine = true,
+            note = "50–74 with a chronic condition? Ask about it too."),
+    )
+
+    /**
+     * Women's checkups and vaccines (same storage and status logic as the men's; ids start with "w_" where they differ).
+     * USPSTF: breast 2024 (B, every 2 years 40–74); cervical (21–29 Pap every 3 years; 30–65 HPV test every 5, clinician-
+     * or self-collected, or Pap every 3 / co-test every 5); osteoporosis Jan 2025 (B, 65+ and younger postmenopausal at
+     * risk); chlamydia/gonorrhea 2021 (B, sexually active 24 and younger). Pregnancy vaccines per the CDC schedule.
+     */
+    val WOMEN: List<Rule> = ALL.filter { it.id in setOf("bp", "chol", "sugar", "colon", "lung", "hepc", "hiv") } + listOf(
+        Rule("w_breast", "🎗️", "Mammogram", "A breast X-ray (2D or 3D) every 2 years.",
+            { 2 }, { it.age in 40..74 }, "USPSTF 2024 (B): every 2 years, ages 40–74",
+            note = "A mother or sister with breast cancer, or told you have dense breasts? Ask your doctor what else fits you."),
+        Rule("w_cervix", "🌸", "Cervical cancer screening",
+            "Ages 21–29: a Pap test every 3 years. Ages 30–65: an HPV test every 5 years (you can collect it yourself where offered), or a Pap every 3 years.",
+            { if (it.age < 30) 3 else 5 }, { it.age in 21..65 }, "USPSTF: Pap 21–29, HPV test 30–65 (clinician- or self-collected)",
+            note = "Had a hysterectomy that removed the cervix (not for cancer)? You likely don't need this. Ask your doctor."),
+        Rule("w_bone", "🦴", "Bone density (DXA scan)", "A quick, painless scan that checks for osteoporosis.",
+            { 0 }, { it.age >= 65 || (it.boneRisk && it.age >= 45) }, "USPSTF Jan 2025 (B): women 65+, and younger after menopause if at risk",
+            note = "Your doctor will tell you when to repeat it."),
+        Rule("w_sti", "🧪", "Chlamydia & gonorrhea test", "A urine test or swab once a year if you're sexually active.",
+            { 1 }, { it.age in 15..24 }, "USPSTF 2021 (B): sexually active women 24 and younger",
+            note = "25 or older with a new or more than one partner? It's worth it too."),
+    ) + ALL.filter { it.vaccine }.map { r ->
+        when (r.id) {
+            "tdap" -> r.copy(note = "Pregnant? Get a Tdap shot in every pregnancy, at 27–36 weeks.")
+            "rsv" -> r.copy(note = "Pregnant between September and January? An RSV shot at 32–36 weeks protects your baby.")
+            "hpv" -> r.copy(what = "Routine through 26; at 27–45 talk it over with your doctor. It prevents most cervical cancers.")
+            else -> r
+        }
+    }
+
+    enum class Status { DUE, SOON, OK }
+
+    /** Next due epoch day, or null for a one-time check already done. */
+    fun nextDue(r: Rule, p: Profile, doneEpoch: Long, today: Long): Long? {
+        if (doneEpoch <= 0L) return today
+        val yrs = r.every(p)
+        return if (yrs == 0) null else doneEpoch + yrs * 365L
+    }
+
+    fun status(next: Long?, today: Long): Status = when {
+        next == null -> Status.OK
+        next <= today -> Status.DUE
+        next <= today + 60 -> Status.SOON
+        else -> Status.OK
+    }
+}
+
+object PHQ {
+    val ITEMS = listOf(
+        "Little interest or pleasure in doing things",
+        "Feeling down, depressed, or hopeless",
+        "Trouble falling or staying asleep, or sleeping too much",
+        "Feeling tired or having little energy",
+        "Poor appetite or overeating",
+        "Feeling bad about yourself — or that you are a failure or have let yourself or your family down",
+        "Trouble concentrating on things, such as reading or watching TV",
+        "Moving or speaking so slowly that other people could have noticed — or being so fidgety or restless that you've been moving more than usual",
+        "Thoughts that you would be better off dead, or of hurting yourself in some way",
+    )
+    val ANSWERS = listOf("Not at all", "Several days", "More than half the days", "Nearly every day")
+
+    /** PHQ-2 (first two items) of 3 or more suggests the full PHQ-9. */
+    fun phq2Positive(a: List<Int>) = a.take(2).sum() >= 3
+    fun band(score: Int) = when {
+        score <= 4 -> "Minimal"; score <= 9 -> "Mild"; score <= 14 -> "Moderate"; score <= 19 -> "Moderately severe"; else -> "Severe"
+    }
+}
+
+object MenCare {
+    const val ACTION = "com.holysteps.app.alarm.MEN_MONTHLY"
+    private const val PREFS = "men_care"
+    private val _version = MutableStateFlow(0)
+    val version: StateFlow<Int> = _version
+    private fun bump() { _version.value++ }
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun today() = LocalDate.now().toEpochDay()
+
+    fun birthYear(ctx: Context, profileYear: Int) = if (profileYear > 0) profileYear else prefs(ctx).getInt("birth_year", 0)
+    fun setBirthYear(ctx: Context, y: Int) { prefs(ctx).edit().putInt("birth_year", y).apply(); bump() }
+
+    fun flag(ctx: Context, k: String) = prefs(ctx).getBoolean("f_$k", false)
+    fun setFlag(ctx: Context, k: String, v: Boolean) { prefs(ctx).edit().putBoolean("f_$k", v).apply(); bump() }
+
+    fun profile(ctx: Context, profileYear: Int): MenCareRules.Profile? {
+        val y = birthYear(ctx, profileYear); if (y <= 0) return null
+        return MenCareRules.Profile(LocalDate.now().year - y, flag(ctx, "smoked"), flag(ctx, "heavy"), flag(ctx, "prostate_risk"), flag(ctx, "bone_risk"))
+    }
+
+    fun done(ctx: Context, id: String) = prefs(ctx).getLong("done_$id", 0L)
+    fun markDone(ctx: Context, id: String, epoch: Long = today()) { prefs(ctx).edit().putLong("done_$id", epoch).apply(); bump() }
+    fun clearDone(ctx: Context, id: String) { prefs(ctx).edit().remove("done_$id").apply(); bump() }
+
+    /** Monthly self-checks: done this calendar month? */
+    fun selfCheckThisMonth(ctx: Context, id: String): Boolean {
+        val d = prefs(ctx).getLong("self_$id", 0L); if (d <= 0L) return false
+        val a = LocalDate.ofEpochDay(d); val n = LocalDate.now()
+        return a.year == n.year && a.month == n.month
+    }
+    fun markSelfCheck(ctx: Context, id: String) { prefs(ctx).edit().putLong("self_$id", today()).apply(); bump() }
+
+    fun moodHistory(ctx: Context): List<Pair<Long, Int>> = (LocalCrypto.openString(prefs(ctx).getString("phq", "")) ?: "").split(";").mapNotNull {
+        val f = it.split(":"); if (f.size == 2) (f[0].toLongOrNull() ?: return@mapNotNull null) to (f[1].toIntOrNull() ?: return@mapNotNull null) else null
+    }
+    fun saveMood(ctx: Context, score: Int) {
+        val list = (moodHistory(ctx) + (today() to score)).takeLast(52)
+        prefs(ctx).edit().putString("phq", LocalCrypto.sealString(list.joinToString(";") { "${it.first}:${it.second}" })).apply(); bump()
+    }
+
+    fun remindersOn(ctx: Context) = prefs(ctx).getBoolean("remind", true)
+    fun setRemindersOn(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("remind", on).apply(); schedule(ctx); bump() }
+
+    private fun pi(ctx: Context) = PendingIntent.getBroadcast(ctx, 3180, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    /** The first Saturday of each month at 10 AM. */
+    fun schedule(ctx: Context) {
+        val am = ctx.getSystemService(android.app.AlarmManager::class.java) ?: return
+        if (!remindersOn(ctx)) { runCatching { am.cancel(pi(ctx)) }; return }
+        val zone = ZoneId.systemDefault()
+        fun firstSat(d: LocalDate): LocalDate { var x = d.withDayOfMonth(1); while (x.dayOfWeek != java.time.DayOfWeek.SATURDAY) x = x.plusDays(1); return x }
+        var day = firstSat(LocalDate.now())
+        var at = day.atStartOfDay(zone).plusHours(10).toInstant().toEpochMilli()
+        if (at <= System.currentTimeMillis()) { day = firstSat(LocalDate.now().plusMonths(1)); at = day.atStartOfDay(zone).plusHours(10).toInstant().toEpochMilli() }
+        runCatching { am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi(ctx)) }
+    }
+    fun rearm(ctx: Context) = schedule(ctx)
+
+    fun fire(ctx: Context) {
+        schedule(ctx)
+        if (!remindersOn(ctx)) return
+        val p = profile(ctx, 0)
+        val women = flag(ctx, "women")
+        val due = if (p == null) 0 else (if (women) MenCareRules.WOMEN else MenCareRules.ALL).count { r ->
+            r.applies(p) && MenCareRules.status(MenCareRules.nextDue(r, p, done(ctx, r.id), today()), today()) == MenCareRules.Status.DUE }
+        val text = if (due > 0) tr("Your monthly check-in is ready — {0} checkups to look at.").replace("{0}", due.toString())
+                   else tr("Your monthly check-in is ready — two minutes, private.")
+        // Neutral wording on purpose: nothing on the lock screen says what the check is.
+        WomenAlarms.notify(ctx, 2420, "🛡️ ${tr("Monthly check-in")}", text, if (women) "women_care" else "men_care", null)
+    }
+}

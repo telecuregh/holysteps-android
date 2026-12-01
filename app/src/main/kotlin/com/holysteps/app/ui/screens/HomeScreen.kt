@@ -1,0 +1,1093 @@
+package com.holysteps.app.ui.screens
+
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import com.holysteps.app.R
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.material.icons.outlined.*
+import com.holysteps.app.ui.premium.Text
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.holysteps.app.data.*
+import com.holysteps.app.ui.components.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import com.holysteps.app.ui.theme.*
+import java.util.Calendar
+
+@Composable
+fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
+    val scrollState = rememberScrollState()
+    val isMale = state.user.gender == UserGender.MALE
+    val faith = state.user.contentMode.isFaith
+    val name = state.user.name.ifBlank { if (!faith) "Friend" else if (isMale) "Brother" else "Sister" }
+    var showServiceRepairDialog by remember { mutableStateOf(false) }
+
+    if (showServiceRepairDialog) {
+        ServiceRepairDialog(
+            onRepair = { text -> viewModel.repairStreakWithService(text); showServiceRepairDialog = false },
+            onDismiss = { showServiceRepairDialog = false }
+        )
+    }
+
+    val dayOfWeek = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+    val mensPhase = MensPhase.fromDay(dayOfWeek)
+    val postMenopause = state.isPostMenopause()
+    val vitality = vitalityFocusFor(dayOfWeek)
+    val phaseEmoji = when { isMale -> mensPhase.emoji; postMenopause -> vitality.emoji; else -> state.cyclePhase.emoji }
+    val phaseLabel = when { isMale -> mensPhase.label; postMenopause -> "${vitality.label} day"; else -> state.cyclePhase.label }
+    val phaseColor = when {
+        isMale -> Color(android.graphics.Color.parseColor(mensPhase.colorHex))
+        postMenopause -> Color(0xFF14B8A6)
+        else -> Color(android.graphics.Color.parseColor(state.cyclePhase.colorHex))
+    }
+    val wellnessRoute = when { isMale -> "mens_health"; postMenopause -> "vitality"; else -> "cycle" }
+
+    val todayPlan = rememberCoachPlan(state)
+    val sabbath = state.isSabbathToday()
+    val stepTarget = state.todayStepTarget()
+    val bodyRest = !sabbath && state.bodyAdjust().rest
+    val pacingRest = !sabbath && (state.pacingMode || bodyRest) && stepTarget == 0
+
+    val clock by produceState(System.currentTimeMillis()) { while (true) { kotlinx.coroutines.delay(60_000); value = System.currentTimeMillis() } }
+    val forcedHour = com.holysteps.app.ui.theme.LocalSkyHour.current
+    val nightNow = com.holysteps.app.data.Habits.windowOf(forcedHour?.toInt() ?: java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(clock), java.time.ZoneId.systemDefault()).hour) == com.holysteps.app.data.Habits.Window.NIGHT
+    var showAllAtNight by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(nightNow) { if (!nightNow) showAllAtNight = false }
+    if (nightNow && !showAllAtNight) {
+        val stepGoalNow = if (stepTarget > 0) stepTarget else state.user.stepGoal
+        val hs = state.health
+        val sleepMin = hs?.sleep?.minutes?.takeIf { it > 0 }
+        val ready = com.holysteps.app.health.HealthLogic.readiness(hs).first
+        val dayStats = buildList {
+            if (ready != com.holysteps.app.health.Readiness.UNKNOWN) add(NightStat("Readiness",
+                if (ready == com.holysteps.app.health.Readiness.STEADY) "Steady" else "Easy",
+                if (ready == com.holysteps.app.health.Readiness.STEADY) "like your usual" else "go gently tomorrow", null, "health_connect"))
+            if (sleepMin != null) add(NightStat("Sleep", "${sleepMin / 60}h ${sleepMin % 60}m", "last night", (sleepMin / 480f).coerceIn(0f, 1f), "sleep"))
+            add(NightStat("Activity", "%,d".format(state.todaySteps), "of %,d steps".format(stepGoalNow),
+                (state.todaySteps.toFloat() / stepGoalNow.coerceAtLeast(1)).coerceIn(0f, 1f), "walk"))
+            if (faith) add(NightStat("Faith", "${state.prayerStreakDays} ${if (state.prayerStreakDays == 1) "day" else "days"}", if (state.prayerDone.any { it }) "prayed today" else "not yet today",
+                state.prayerDone.count { it } / 4f, "faith"))
+            else add(NightStat("Mind", if (state.prayerDone.any { it }) "Done" else "Not yet", "today's practice", state.prayerDone.count { it } / 4f, "faith"))
+            when {
+                isMale -> add(NightStat("Men", phaseLabel, if (state.checkInDoneToday) "checked in today" else "check in tomorrow", null, wellnessRoute))
+                postMenopause -> add(NightStat("Vitality", vitality.label, "today's focus", null, wellnessRoute))
+                state.user.lastPeriodStart.isBlank() -> add(NightStat("Cycle", "Set up", "add your last period", null, wellnessRoute))
+                else -> add(NightStat("Cycle", "Day ${state.currentCycleDay}", phaseLabel,
+                    (state.currentCycleDay.toFloat() / state.user.cycleLength.coerceAtLeast(1)).coerceIn(0f, 1f), wellnessRoute))
+            }
+            hs?.restingHr?.let { hr -> add(NightStat("Heart rate", "$hr", hs.restingHrBaseline?.let { b -> "bpm · usual $b" } ?: "bpm resting", null, "health_connect")) }
+        }
+        NightHome(name = name, now = clock, stats = dayStats, shortNightMin = sleepMin?.takeIf { it < 6 * 60 }, onNavigate = onNavigate, onShowAll = { showAllAtNight = true })
+        return
+    }
+
+    val level = levelFor(state.user.lifetimePoints, state.user.contentMode)
+    val nextLevel = nextLevelFor(state.user.lifetimePoints, state.user.contentMode)
+    val dailyScore = remember(state) { computeDailyScore(state) }
+    val effectiveStepGoal = (if (stepTarget > 0) stepTarget else state.user.stepGoal).coerceAtLeast(1)
+    val stepProgress = (state.todaySteps.toFloat() / effectiveStepGoal).coerceIn(0f, 1f)
+    val faithProgress = (state.prayerDone.count { it } / 4f).coerceIn(0f, 1f)
+    val mindProgress = ((if (state.todayCheckIn != null || state.checkInDoneToday) 0.5f else 0f) +
+        (if (state.journaledToday) 0.5f else 0f)).coerceIn(0f, 1f)
+    // Real values only: the 4th ring is vitality (after menopause), the daily check-in (men) or the cycle.
+    val vitalityProgress = remember(state.coachLog, postMenopause) {
+        if (!postMenopause) 0f else {
+            val today = todayString()
+            val fromMonday = (dayOfWeek - Calendar.MONDAY + 7) % 7
+            val week = vitalityWeek(state.coachLog, (fromMonday downTo 0).map { shiftDate(today, -it) })
+            listOf(
+                week.strengthDays / VITALITY_STRENGTH_TARGET.toFloat(),
+                week.balanceSessions / VITALITY_BALANCE_TARGET.toFloat(),
+                week.activeMinutes / VITALITY_ACTIVE_MINUTES_TARGET.toFloat()
+            ).map { it.coerceIn(0f, 1f) }.average().toFloat()
+        }
+    }
+    val cycleProgress = when {
+        postMenopause -> vitalityProgress
+        isMale -> if (state.checkInDoneToday) 1f else 0f
+        state.user.lastPeriodStart.isBlank() -> 0f
+        else -> (state.currentCycleDay.toFloat() / state.user.cycleLength.coerceAtLeast(1)).coerceIn(0f, 1f)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BgDark)
+            .verticalScroll(scrollState)
+    ) {
+        val lightPage = IsLightTheme
+        var showWaiting by remember { mutableStateOf(false) }
+        // Today's plan items not done yet, for the bell.
+        val checkInWaiting = !(state.todayCheckIn != null ||
+            (if (isMale) state.checkInDoneToday else (state.symptomsToday.isNotEmpty() || state.journaledToday)))
+        val waiting = buildList {
+            if (!state.prayerDone.any { it }) add(Triple(if (faith) "🙏 Pray" else "🌅 Practice", if (faith) "Start with a short prayer" else "Start with a morning intention", "faith"))
+            if (faith && !state.devotionalReadToday) add(Triple("📖 Devotional", "Day ${state.devotionalDay} of your plan", "devotional"))
+            if (!faith && !state.journaledToday) add(Triple("📓 Journal", "A minute with today's prompt", "journal"))
+            if (stepTarget > 0 && state.todaySteps < stepTarget) add(Triple("👣 Walk", "%,d of %,d steps".format(state.todaySteps, stepTarget), "walk"))
+            if (checkInWaiting) add(Triple("⚡ Check in", "10 seconds: mood, energy, peace", "checkin"))
+        }
+        if (showWaiting) AlertDialog(
+            onDismissRequest = { showWaiting = false },
+            containerColor = if (IsLightTheme) Color(0xFFFBF7F5) else Color(0xFF191322),
+            title = { Text(if (waiting.isEmpty()) "All caught up" else "Waiting for you today", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    if (waiting.isEmpty()) Text("Everything on today's plan is done. Well done.", color = TextMuted, fontSize = 14.sp)
+                    waiting.forEach { (title, sub, route) ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .clickable { showWaiting = false; onNavigate(route) }.padding(vertical = 10.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(sub, color = TextMuted, fontSize = 12.sp)
+                            }
+                            Text("›", color = TextMuted, fontSize = 20.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showWaiting = false }) { Text("Close", color = PurpleText) } },
+            dismissButton = { TextButton(onClick = { showWaiting = false; onNavigate("profile") }) { Text("Reminder times", color = TextMuted) } }
+        )
+        // ── Hero: photo, halo, logo, search, and the "working together as one" line ──
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(318.dp)
+        ) {
+            Image(
+                painter = painterResource(
+                    when (state.themeMode) {
+                        ThemeMode.CANVAS_DARK -> R.drawable.home_hero_canvas_dark
+                        ThemeMode.CANVAS_LIGHT -> R.drawable.home_hero_canvas_light
+                        else -> if (IsLightTheme) R.drawable.home_hero_light else R.drawable.home_hero_woman
+                    }
+                ),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier
+                    .matchParentSize()
+                    // Fade the photo out at the bottom into whatever page background the theme has.
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            Brush.verticalGradient(0f to Color.Black, 0.5f to Color.Black, 1f to Color.Transparent),
+                            blendMode = BlendMode.DstIn
+                        )
+                    }
+            )
+            // A light shade at the top so the logo reads (the halo rings are part of the photo).
+            Canvas(Modifier.matchParentSize()) {
+                if (!lightPage) drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.28f to Color.Transparent))
+                else drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.45f), 0.25f to Color.Transparent))
+                if (!lightPage) drawRect(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.25f)))
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp, start = 20.dp, end = 16.dp),   // up near the top like the iPhone home, clear of the person in the photo
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HolyStepsMark(Modifier.size(22.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("HolySteps", color = if (IsLightTheme) Color(0xFF3A3135) else Color.White.copy(alpha = 0.88f), fontSize = 17.sp, fontWeight = FontWeight.Light)
+                }
+                // Search and the theme switch (glass circles, so the photo shows through).
+                // Solid enough to read over any part of the photo (bright sky included).
+                val ink = if (lightPage) Color(0xFF3A3135) else Color.White
+                val chip = if (lightPage) Color.White.copy(alpha = 0.82f) else Color(0xFF140C18).copy(alpha = 0.55f)
+                val chipEdge = if (lightPage) Color(0xFF3A3135).copy(alpha = 0.18f) else Color.White.copy(alpha = 0.35f)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(chip)
+                            .border(1.dp, chipEdge, CircleShape)
+                            .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Search") }
+                            .clickable { onNavigate("search") },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Outlined.Search, contentDescription = null, tint = ink, modifier = Modifier.size(19.dp)) }
+
+                    // Scan a QR code: invites, links, anything. Links are shown before they open.
+                    var scanning by remember { mutableStateOf(false) }
+                    var scanned by remember { mutableStateOf<String?>(null) }
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(chip)
+                            .border(1.dp, chipEdge, CircleShape)
+                            .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Scan a QR code") }
+                            .clickable { scanning = true },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, tint = ink, modifier = Modifier.size(19.dp)) }
+                    if (scanning) com.holysteps.app.ui.components.QrScannerDialog(
+                        onResult = { scanning = false; scanned = it.trim() }, onDismiss = { scanning = false },
+                        hint = "Point your camera at a QR code", normalize = false)
+                    scanned?.let { code -> ScannedCodeDialog(code, onDismiss = { scanned = null }, onNavigate = onNavigate) }
+
+                    val themes = listOf(ThemeMode.DARK, ThemeMode.SEA, ThemeMode.CANVAS_DARK, ThemeMode.CANVAS_LIGHT)
+                    val nextTheme = themes[(themes.indexOf(state.themeMode) + 1) % themes.size]
+                    val nextThemeIcon = when (nextTheme) {
+                        ThemeMode.DARK -> "🌙"
+                        ThemeMode.LIGHT -> "☀️"
+                        ThemeMode.GOLD -> "✨"
+                        ThemeMode.NAVY -> "💎"
+                        ThemeMode.BRONZE -> "🤎"
+                        ThemeMode.PEARL -> "🤍"
+                        ThemeMode.SEA -> "🌊"
+                        ThemeMode.CANVAS_DARK -> "🖤"
+                        ThemeMode.CANVAS_LIGHT -> "🤍"
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(chip)
+                            .border(1.dp, chipEdge, CircleShape)
+                            .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Switch theme") }
+                            .clickable { viewModel.setThemeMode(nextTheme) },
+                        contentAlignment = Alignment.Center
+                    ) { Text(nextThemeIcon, fontSize = 16.sp) }
+
+                    // The bell: what's still waiting today (gold dot while anything is), each a tap away.
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(chip)
+                            .border(1.dp, chipEdge, CircleShape)
+                            .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Waiting for you today") }
+                            .clickable { showWaiting = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.NotificationsNone, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+                        if (waiting.isNotEmpty()) Box(
+                            Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 8.dp).size(8.dp).clip(CircleShape).background(HarmonyGoldButton)
+                        )
+                    }
+
+                }
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 10.dp)
+            ) {
+                // In the white theme the greeting sits on a soft white pill, so it reads over any part of the photo.
+                Text(
+                    text = getGreeting(name),
+                    color = if (lightPage) Color(0xFF2E2529) else Color.White.copy(alpha = 0.85f),
+                    fontSize = 14.sp,
+                    fontWeight = if (lightPage) FontWeight.SemiBold else FontWeight.Normal,
+                    letterSpacing = 0.4.sp,
+                    modifier = if (lightPage) Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.85f))
+                        .padding(horizontal = 14.dp, vertical = 4.dp) else Modifier
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    // "Cycle" only for women still cycling; men see strength, women past menopause vitality.
+                    text = when {
+                        !faith -> "Your body, mind, rhythm & peace"
+                        isMale -> "Your faith, body, mind & strength"
+                        postMenopause -> "Your faith, body, mind & vitality"
+                        else -> "Your faith, body, mind & cycle"
+                    },
+                    color = if (IsLightTheme) Color(0xFF3A3135) else Color.White.copy(alpha = 0.92f),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Light,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    lineHeight = 24.sp
+                )
+                HarmonyItalicAccent(
+                    text = "working together as one",
+                    fontSize = 23,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        StepTrackingNotice(state, onNavigate, Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+
+        // ── Home, the same as the iPhone (HomeView.swift): only what this person does. Right now, what they usually do
+        //    about now, today's four steps, their own shortcuts and today's verse. Everything else lives on the tabs. ──
+        UpdateBanner(onOpen = { onNavigate("app_update") }, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+        SwitchToPlayCard(onNavigate)
+            if (AppIntegrity.tampered) {
+                Text(AppIntegrity.MESSAGE, color = Color(0xFFFCA5A5), fontSize = 13.sp, lineHeight = 18.sp,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF7F1D1D).copy(alpha = 0.35f)).padding(12.dp))
+            }
+        val unit = state.user.distanceUnit
+        val kmToday = state.todaySteps * STEP_LENGTH_KM
+        val restingHr = state.health?.restingHr
+        val journey = journeyById(state.activeJourneyId)
+        Spacer(Modifier.height(8.dp))
+            // At most three smart cards, the most useful first (HomeRanking); the feelings question always shows.
+            val homeCtx = androidx.compose.ui.platform.LocalContext.current
+            val homeUses by Habits.uses.collectAsState()
+            val listenPlans by ListenPlanner.plans.collectAsState()
+            val cards = remember(homeUses, listenPlans, state.user, state.journalEntries.size) { HomeRanking.pick(homeCtx, state, homeUses) }
+            if (HomeRanking.Card.REFLECTION in cards) SermonReflectionCard(state, onSaveJournal = { viewModel.saveJournalEntry(it) }, onNavigate = onNavigate)
+            if (HomeRanking.Card.SESSION in cards) RhythmSessionCard(state, onNavigate)
+            FeelingCard(state, onNavigate)
+            if (HomeRanking.Card.FIRST_WEEK in cards) FirstWeekCard(state, wellnessRoute, onNavigate)
+            if (HomeRanking.Card.SEASON in cards) SeasonHomeCard(state = state, onOpen = onNavigate)
+            if (HomeRanking.Card.RIGHT_NOW in cards) RightNowCard(state, onNavigate)
+            // What HolySteps has learned about this person: their usual things for now, and what their days show.
+            if (HomeRanking.Card.FOR_YOU in cards) HomeForYou(state, onNavigate, onCheckIn = { viewModel.openCheckIn() }, modifier = Modifier.padding(vertical = 6.dp))
+            Spacer(Modifier.height(12.dp))
+            HomeHarmonyRings(state, isMale, onNavigate)
+            if (state.user.contentMode.isFaith && SeasonWalks.current(todayString()) != null) Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
+            val walkSubtitle = when {
+                sabbath -> if (faith) "Sabbath rest: no step goal today" else "Rest day: no step goal today"
+                bodyRest -> "A rest day for your body: your streak is safe"
+                pacingRest -> "Pacing rest day: your streak is safe"
+                state.pacingMode -> "%,d / %,d steps · your pacing budget".format(state.todaySteps, stepTarget)
+                stepTarget < state.user.stepGoal -> "%,d / %,d steps · a gentler goal today".format(state.todaySteps, stepTarget)
+                else -> "%,d / %,d steps".format(state.todaySteps, state.user.stepGoal)
+            }
+            val todayWhy = todayPlan.reasons.drop(1).firstOrNull { !it.startsWith("Check in") } ?: todayPlan.reasons.firstOrNull().orEmpty()
+            val shortNight = (state.wearForInsights()?.sleep?.minutes ?: Int.MAX_VALUE) < 6 * 60
+            val tonight = if (todayPlan.zone == EnergyZone.LOW || todayPlan.zone == EnergyZone.RECOVER || shortNight || sabbath)
+                sanctuaryJourneyById(todayPlan.journeyId) else null
+            val wellnessDone = state.todayCheckIn != null ||
+                (if (isMale) state.checkInDoneToday else (state.symptomsToday.isNotEmpty() || state.journaledToday))
+            val planItems = listOf(
+                if (faith) PlanItem("🙏", "Pray", if (state.prayerDone.any { it }) "Prayer logged" else "Start with a short prayer", state.prayerDone.any { it }, "faith")
+                else PlanItem("🌅", "Practice", if (state.prayerDone.any { it }) "Practice logged" else "Start with a morning intention", state.prayerDone.any { it }, "faith"),
+                if (faith) PlanItem("📖", "Devotional", "Day ${if (state.devotionalReadToday) (state.devotionalDay - 1).coerceAtLeast(1) else state.devotionalDay} of your plan", state.devotionalReadToday, "devotional")
+                else PlanItem("📓", "Journal", if (state.journaledToday) "Written today" else "A minute with today's prompt", state.journaledToday, "journal"),
+                PlanItem(if (sabbath) "🕊️" else if (pacingRest) "🛋️" else "👣", "Walk", walkSubtitle, state.todaySteps >= stepTarget, "walk"),
+                PlanItem(if (isMale) "⚡" else "🌸", "Check in", if (wellnessDone) "Logged — see your trends" else "10 seconds: mood, energy, peace", wellnessDone, if (wellnessDone) "trends" else "checkin")
+            )
+            val doneCount = planItems.count { it.done }
+
+            GlassCard(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp)
+                    .fillMaxWidth()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (state.perfectDayToday) "Perfect Day complete!" else "$doneCount of 4 complete",
+                            color = if (state.perfectDayToday) GoldText else TextPrimary,
+                            fontWeight = FontWeight.SemiBold, fontSize = 15.sp
+                        )
+                        Text(
+                            if (state.perfectDayToday) "${state.perfectDaysTotal} perfect days so far"
+                            else "Finish all 4 for a Perfect Day · +50 pts",
+                            color = TextMuted, fontSize = 12.sp
+                        )
+                    }
+                    StatRing(progress = doneCount / 4f, size = 48.dp, color = GoldPrimary, value = "$doneCount/4", label = "", strokeWidth = 6f)
+                }
+                Spacer(Modifier.height(12.dp))
+                planItems.forEach { item ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (item.done) HarmonyRingBody.copy(alpha = 0.14f) else NeutralOverlay(0.04f))
+                            .clickable { if (item.route == "checkin") viewModel.openCheckIn() else onNavigate(item.route) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(26.dp).clip(CircleShape)
+                                .background(if (item.done) accentFill(GreenPrimary) else NeutralOverlay(0.06f))
+                                .border(1.dp, if (item.done) HarmonyRingBody else NeutralOverlay(0.15f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(if (item.done) "✓" else item.emoji, color = if (item.done) HarmonyOnGold else Color.White, fontSize = if (item.done) 13.sp else 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(item.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(item.subtitle, color = TextMuted, fontSize = 11.sp)
+                        }
+                        if (!item.done) Text("›", color = TextMuted, fontSize = 20.sp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            // The six things this person uses most, learned on this phone (their onboarding picks until then).
+            HomeShortcuts(state, onNavigate)
+            Spacer(Modifier.height(16.dp))
+
+            if (faith) {
+                SectionHeader("Today's Verse")
+                GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Text("\"${state.dailyVerse.text}\"", color = TextPrimary, fontSize = 15.sp, lineHeight = 24.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("— ${state.dailyVerse.reference}", color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            com.holysteps.app.ui.ShareQuoteLink(state.dailyVerse.text, state.dailyVerse.reference, asCard = true)
+                            Text("Memorize →", color = GoldText, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("verses") })
+                        }
+                    }
+                }
+            } else {
+                val reflection = remember { reflectionOfTheDay() }
+                SectionHeader("Today's Reflection")
+                GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Text("\"${reflection.thought}\"", color = TextPrimary, fontSize = 15.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(reflection.theme, color = GreenText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Read more →", color = GoldText, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("faith") })
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+        // The iPhone Home ends here: the week and the help footer. Everything else lives in its own tab.
+            Spacer(Modifier.height(14.dp))
+            HomeWeekStrip(faith, onNavigate)
+            Spacer(Modifier.height(12.dp))
+            HomeHelpFooter(onNavigate)
+            Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(100.dp))
+    }
+}
+
+@Composable
+private fun PulseWaveSpark(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val mid = h * 0.55f
+        val p = Path().apply {
+            moveTo(0f, mid)
+            lineTo(w * 0.22f, mid)
+            lineTo(w * 0.34f, h * 0.15f)
+            lineTo(w * 0.48f, h * 0.90f)
+            lineTo(w * 0.62f, h * 0.25f)
+            lineTo(w * 0.74f, mid)
+            lineTo(w, mid)
+        }
+        drawPath(
+            path = p,
+            color = HarmonyPeachItalic.copy(alpha = 0.75f),
+            style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+        )
+    }
+}
+
+private data class PlanItem(val emoji: String, val title: String, val subtitle: String, val done: Boolean, val route: String)
+
+@Composable
+private fun ScoreBar(label: String, value: Int, color: Color) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = TextMuted, fontSize = 11.sp, modifier = Modifier.width(62.dp))
+        ProgressBar(progress = value / 100f, color = color, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Text("$value", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.width(24.dp), textAlign = TextAlign.End)
+    }
+}
+
+private fun getGreeting(name: String): String {
+    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    return when {
+        hour < 12 -> "Good morning, $name"
+        hour < 17 -> "Good afternoon, $name"
+        else      -> "Good evening, $name"
+    }
+}
+
+private fun formatSteps(steps: Int): String =
+    if (steps >= 1000) "${steps / 1000}.${(steps % 1000) / 100}k" else steps.toString()
+
+private fun getMensInsight(phase: MensPhase, faith: Boolean = true): String = when (phase) {
+    MensPhase.PEAK  -> if (faith) "Push hard on steps and lean into bold prayer today." else "Push hard on steps and take on something bold today."
+    MensPhase.BUILD -> "Great energy for consistency. Stack your habits and trust the compound effect."
+    MensPhase.REST  -> "Recovery is not weakness. A quiet walk and reflection will restore you."
+    MensPhase.RESET -> if (faith) "Full recovery, worship, and planning. The man who plans with God leads with wisdom."
+                       else "Full recovery and planning. A calm reset now sets up a stronger week."
+}
+
+private fun getCycleInsight(state: AppState): String {
+    val faith = state.user.contentMode.isFaith
+    if (state.user.lastPeriodStart.isBlank()) return "Log your last period in the Cycle tab to unlock your phase, predictions and daily tips."
+    return when (state.cyclePhase) {
+        CyclePhase.MENSTRUAL  -> if (faith) "Rest and restore today. Gentle walks and prayer will carry you through." else "Rest and restore today. Gentle walks and calm breathing will carry you through."
+        CyclePhase.FOLLICULAR -> "Your energy is rising — a great time to set new goals and push your steps higher."
+        CyclePhase.OVULATION  -> if (faith) "Peak energy phase. Celebrate your strength and commit those extra steps to God." else "Peak energy phase. Celebrate your strength and go for those extra steps."
+        CyclePhase.LUTEAL     -> if (faith) "Be gentle with yourself. Focus on consistency over intensity in your walk and prayer." else "Be gentle with yourself. Focus on consistency over intensity in your walks and routines."
+    }
+}
+
+@Composable
+private fun ServiceRepairDialog(onRepair: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SolidSurface,
+        title = { Text("Repair through service", color = TextPrimary) },
+        text = {
+            Column {
+                Text(
+                    "What act of service or generosity did you do? This saves your streak instead of spending a shield.",
+                    color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(140) },
+                    placeholder = { Text("helped a neighbor, gave to someone in need…", color = TextMuted, fontSize = 12.sp) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
+                        focusedBorderColor = HarmonyGoldButton
+                    )
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = text.isNotBlank(), onClick = { onRepair(text) }) {
+                Text("Repair my streak", color = if (text.isNotBlank()) GreenText else TextMuted, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) } }
+    )
+}
+
+@Composable
+private fun RoutineCard(onNavigate: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { com.holysteps.app.data.Habits.init(context) }
+    val on by com.holysteps.app.data.Habits.enabled.collectAsState()
+    val uses by com.holysteps.app.data.Habits.uses.collectAsState()
+    val now by produceState(System.currentTimeMillis()) { while (true) { kotlinx.coroutines.delay(60_000); value = System.currentTimeMillis() } }
+    if (!on) return
+    val picks = remember(uses, now / 60_000) {
+        com.holysteps.app.data.Habits.picksFor(uses, now).mapNotNull { (k, d) -> com.holysteps.app.data.Habits.describe(k, d) }
+    }
+    if (picks.isEmpty()) return
+    val window = com.holysteps.app.data.Habits.windowOf(java.time.LocalTime.now().hour)
+    SectionHeader(window.greeting)
+    GlassCard(
+        modifier = Modifier
+            .padding(horizontal = 20.dp)
+            .fillMaxWidth()
+    ) {
+        Text(
+            "What you usually reach for this ${window.label}",
+            color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp)
+        )
+        picks.forEach { p ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onNavigate(p.route) }.padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(p.emoji, color = TextSecondary, fontSize = 16.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(p.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(p.subtitle, color = TextMuted, fontSize = 11.sp, maxLines = 1)
+                }
+                Text("›", color = TextMuted, fontSize = 20.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NightHome(name: String, now: Long, stats: List<NightStat>, shortNightMin: Int? = null, onNavigate: (String) -> Unit, onShowAll: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { com.holysteps.app.data.Habits.init(context) }
+    val H = com.holysteps.app.data.Habits
+    val learning by H.enabled.collectAsState()
+    val uses by H.uses.collectAsState()
+    val picks = remember(uses, now / 60_000, learning) {
+        (if (learning) H.picksFor(uses, now, limit = 2).mapNotNull { (k, d) -> H.describe(k, d) } else emptyList())
+            .ifEmpty { listOfNotNull(H.describe("route:sleep", 0)) }
+    }
+    val usual = remember(uses, picks) { picks.firstOrNull()?.let { H.usualNightMinute(uses, it.key, now) } }
+    LaunchedEffect(Unit) { com.holysteps.app.data.NightSession.init(context) }
+    val resume by com.holysteps.app.data.NightSession.resume.collectAsState()
+    val forced = com.holysteps.app.ui.theme.LocalSkyHour.current
+    val nowT = forced?.let { java.time.LocalTime.of(it.toInt() % 24, ((it % 1f) * 60).toInt()) } ?: java.time.LocalTime.now()
+    val nowMin = nowT.hour * 60 + nowT.minute + if (nowT.hour < 5) 1440 else 0
+    fun clockText(m: Int): String {
+        val h24 = (m / 60) % 24; val mm = m % 60
+        val h12 = if (h24 % 12 == 0) 12 else h24 % 12
+        return "%d:%02d %s".format(h12, mm, if (h24 < 12) "AM" else "PM")
+    }
+    fun frac(m: Int) = ((m - 1260) / 480f).coerceIn(0f, 1f)
+    val cream = TextPrimary
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+      Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(56.dp))
+        Text("Good night, $name", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Light, modifier = Modifier.fillMaxWidth())
+        if (shortNightMin != null) Text(
+            "Short night last night (${shortNightMin / 60}h ${shortNightMin % 60}m). An earlier night will help.",
+            color = TextMuted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+        )
+      }
+        if (stats.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            NightTogetherPanel(stats, onNavigate)
+        }
+      Column(Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.BottomCenter) {
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 1.5.dp.toPx()
+                val r = minOf(size.width * 0.44f, size.height - 60.dp.toPx())
+                val c = Offset(size.width / 2, size.height - 20.dp.toPx())
+                val tl = Offset(c.x - r, c.y - r)
+                val sz = androidx.compose.ui.geometry.Size(r * 2, r * 2)
+                drawArc(cream.copy(alpha = 0.18f), 180f, 180f, false, tl, sz, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawArc(HarmonyPeachItalic.copy(alpha = 0.65f), 180f, 180f * frac(nowMin), false, tl, sz, style = Stroke(stroke, cap = StrokeCap.Round))
+                fun at(f: Float): Offset {
+                    val a = Math.toRadians((180.0 + 180.0 * f))
+                    return Offset(c.x + r * Math.cos(a).toFloat(), c.y + r * Math.sin(a).toFloat())
+                }
+                usual?.let {
+                    drawCircle(cream.copy(alpha = 0.8f), 5.dp.toPx(), at(frac(it)), style = Stroke(1.2.dp.toPx()))
+                }
+                val tickPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.argb(150, (cream.red * 255).toInt(), (cream.green * 255).toInt(), (cream.blue * 255).toInt())
+                    textSize = 10.dp.toPx(); textAlign = android.graphics.Paint.Align.CENTER
+                }
+                listOf(0f to "9 PM", 0.25f to "11 PM", 0.5f to "1 AM", 0.75f to "3 AM", 1f to "5 AM").forEach { (f, label) ->
+                    val a = Math.toRadians(180.0 + 180.0 * f)
+                    val inner = Offset(c.x + (r - 5.dp.toPx()) * Math.cos(a).toFloat(), c.y + (r - 5.dp.toPx()) * Math.sin(a).toFloat())
+                    val outer = Offset(c.x + (r + 5.dp.toPx()) * Math.cos(a).toFloat(), c.y + (r + 5.dp.toPx()) * Math.sin(a).toFloat())
+                    drawLine(cream.copy(alpha = 0.35f), inner, outer, 1.dp.toPx())
+                    val lx = c.x + (r + 20.dp.toPx()) * Math.cos(a).toFloat()
+                    val ly = c.y + (r + 20.dp.toPx()) * Math.sin(a).toFloat() + 4.dp.toPx()
+                    val half = tickPaint.measureText(label) / 2 + 2.dp.toPx()
+                    drawContext.canvas.nativeCanvas.drawText(label, lx.coerceIn(half, size.width - half), if (f == 0f || f == 1f) c.y + 16.dp.toPx() else ly, tickPaint)
+                }
+                val p = at(frac(nowMin))
+                drawCircle(Brush.radialGradient(listOf(HarmonyPeachItalic.copy(alpha = 0.45f), Color.Transparent), center = p, radius = 18.dp.toPx()), 18.dp.toPx(), p)
+                drawCircle(HarmonyPeachItalic, 4.dp.toPx(), p)
+            }
+            Column(Modifier.padding(bottom = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(clockText(usual ?: nowMin), color = TextPrimary, fontSize = 40.sp, fontWeight = FontWeight.Light, letterSpacing = (-0.5).sp)
+                Text(if (usual != null) "your usual wind-down" else "time to slow down", color = TextMuted, fontSize = 13.sp)
+                Text("now ${clockText(nowMin)}", color = TextSubtle, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+      }
+      Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(30.dp))
+        Text("Tonight", color = TextMuted, fontSize = 13.sp, letterSpacing = 0.6.sp, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(4.dp))
+        resume?.let { r ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                    .clip(RoundedCornerShape(28.dp)).background(HarmonyGoldButton)
+                    .clickable { com.holysteps.app.data.NightSession.arm(r); onNavigate("sanctuary/${r.journeyId}") }
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("🎧", color = HarmonyOnGold, fontSize = 18.sp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Continue ${r.title}", color = HarmonyOnGold, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Text("Pick up where you fell asleep", color = HarmonyOnGold.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1)
+                }
+                Text("Play", color = HarmonyOnGold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        picks.filter { resume == null || it.route != "sanctuary/${resume?.journeyId}" }.forEachIndexed { i, p ->
+            val first = i == 0 && resume == null
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(if (first) HarmonyGoldButton else BgSurface)
+                    .border(1.dp, if (first) Color.Transparent else HarmonyGoldEdge.copy(alpha = 0.28f), RoundedCornerShape(28.dp))
+                    .clickable { onNavigate(p.route) }
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(p.emoji, color = if (first) HarmonyOnGold else TextSecondary, fontSize = 18.sp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(p.title, color = if (first) HarmonyOnGold else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(p.subtitle, color = if (first) HarmonyOnGold.copy(alpha = 0.7f) else TextMuted, fontSize = 12.sp, maxLines = 1)
+                }
+                Text(if (first) "Begin" else "›", color = if (first) HarmonyOnGold else TextMuted, fontSize = if (first) 13.sp else 20.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+        Button(
+            onClick = onShowAll,
+            modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().heightIn(min = 52.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = BgSurface, contentColor = TextPrimary),
+            border = BorderStroke(1.dp, HarmonyGoldEdge.copy(alpha = 0.35f))
+        ) {
+            Text("Show everything", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(8.dp))
+            Text("›", fontSize = 20.sp)
+        }
+        Spacer(Modifier.height(100.dp))
+      }
+    }
+}
+
+private data class NightStat(val label: String, val value: String, val sub: String, val progress: Float?, val route: String)
+
+@Composable
+private fun NightStatCard(s: NightStat, onClick: () -> Unit) {
+    Column(
+        Modifier.width(104.dp)
+            .clip(RoundedCornerShape(18.dp)).background(BgSurface)
+            .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.24f), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Text(s.label, color = TextMuted, fontSize = 11.sp, maxLines = 1)
+        Text(s.value, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Light, maxLines = 1)
+        Text(s.sub, color = TextSubtle, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(if (s.progress != null) NeutralOverlay(0.10f) else Color.Transparent)) {
+            if (s.progress != null) Box(Modifier.fillMaxWidth(s.progress.coerceIn(0f, 1f)).fillMaxHeight().background(HarmonyPeachItalic))
+        }
+    }
+}
+
+@Composable
+private fun MorningStretchCard(onNavigate: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { com.holysteps.app.data.MorningStretch.init(context) }
+    val on by com.holysteps.app.data.MorningStretch.enabled.collectAsState()
+    val done by com.holysteps.app.data.MorningStretch.openedToday.collectAsState()
+    val hour = com.holysteps.app.ui.theme.LocalSkyHour.current?.toInt() ?: java.time.LocalTime.now().hour
+    if (!on || done || hour < com.holysteps.app.data.MorningStretch.FROM_HOUR || hour >= com.holysteps.app.data.MorningStretch.UNTIL_HOUR) return
+    Spacer(Modifier.height(12.dp))
+    Row(
+        Modifier.padding(horizontal = 20.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp)).background(HarmonyGoldButton)
+            .clickable { onNavigate(com.holysteps.app.data.MorningStretch.ROUTE) }
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("🌅", color = HarmonyOnGold, fontSize = 18.sp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Wake-up stretch", color = HarmonyOnGold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("3 easy minutes to start the day", color = HarmonyOnGold.copy(alpha = 0.7f), fontSize = 12.sp)
+        }
+        Text("Begin", color = HarmonyOnGold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun FaithRhythmCard(state: AppState, onNavigate: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val people = remember(state.prayerRequests, todayString()) {
+        com.holysteps.app.data.PrayerRotation.forToday(state.prayerRequests, java.time.LocalDate.now().toEpochDay())
+    }
+    if (people.isEmpty()) return
+    Spacer(Modifier.height(12.dp))
+    GlassCard(
+        modifier = Modifier
+            .padding(horizontal = 20.dp)
+            .fillMaxWidth()
+    ) {
+        if (people.isNotEmpty()) Row(
+            Modifier.fillMaxWidth().clickable { onNavigate("prayer_list") }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HarmonyIconBadge(icon = Icons.Outlined.VolunteerActivism, tint = HarmonyPeachItalic, size = 34.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Pray today for", color = TextMuted, fontSize = 11.sp)
+                Text(people.joinToString(" and ") { it.forWhom.ifBlank { it.text.take(32) } }, color = TextPrimary, fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text("›", color = TextMuted, fontSize = 20.sp)
+        }
+    }
+}
+
+@Composable
+private fun CareCards(state: AppState, onNavigate: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { com.holysteps.app.data.CareSignals.init(context); com.holysteps.app.data.Habits.init(context) }
+    val uses by com.holysteps.app.data.Habits.uses.collectAsState()
+    val dismissed by com.holysteps.app.data.CareSignals.parentDismissed.collectAsState()
+    val pre = state.hasCycleData() && !state.user.cycleGoal.pausesPredictions &&
+        com.holysteps.app.data.CareSignals.isPremenstrual(state.currentCycleDay, state.user.cycleLength)
+    val prePicks = remember(pre, uses, state.periodStarts) {
+        if (!pre) emptyList() else com.holysteps.app.data.CareSignals.premenstrualKeys(uses, state.periodStarts)
+            .ifEmpty { com.holysteps.app.data.CareSignals.PREMENSTRUAL_DEFAULTS }
+            .mapNotNull { com.holysteps.app.data.Habits.describe(it, 0) }
+    }
+    val lastCheck = state.postpartumChecks.maxOfOrNull { it.date }
+    val parent = remember(state.activityLog, lastCheck, dismissed) {
+        com.holysteps.app.data.CareSignals.offerParentCheck(state.activityLog, lastCheck, dismissed, System.currentTimeMillis())
+    }
+    if (prePicks.isEmpty() && !parent) return
+    Spacer(Modifier.height(12.dp))
+    GlassCard(
+        modifier = Modifier
+            .padding(horizontal = 20.dp)
+            .fillMaxWidth()
+    ) {
+        if (prePicks.isNotEmpty()) {
+            Text("Before your period: what tends to help you", color = GoldText, fontSize = 12.sp,
+                modifier = Modifier.padding(bottom = 6.dp))
+            prePicks.forEach { p ->
+                Row(Modifier.fillMaxWidth().clickable { onNavigate(p.route) }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(p.emoji, color = TextSecondary, fontSize = 16.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(p.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(p.subtitle, color = TextMuted, fontSize = 11.sp, maxLines = 1)
+                    }
+                    Text("›", color = TextMuted, fontSize = 20.sp)
+                }
+            }
+        }
+        if (parent) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                Text("Nights have been busy lately", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("When you have a minute, a gentle check-in on how you're doing. Help is always one tap away there.",
+                    color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Check in", color = HarmonyOnGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(HarmonyGoldButton)
+                            .clickable { onNavigate("new_parents") }.padding(horizontal = 14.dp, vertical = 8.dp))
+                    Text("Not now", color = TextPrimary, fontSize = 12.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(18.dp)).border(1.dp, HarmonyGoldEdge.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
+                            .clickable { com.holysteps.app.data.CareSignals.dismissParentCheck() }.padding(horizontal = 14.dp, vertical = 8.dp))
+                }
+            }
+        }
+    }
+}
+
+/** The HolySteps mark beside the name on Home: two S-shaped flames, pink→violet→blue and pink→green. */
+@Composable
+private fun HolyStepsMark(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        fun flame(dx: Float, dy: Float) = androidx.compose.ui.graphics.Path().apply {
+            fun x(v: Float) = (v + dx) * w
+            fun y(v: Float) = (v + dy) * h
+            moveTo(x(0.40f), y(0.10f))
+            cubicTo(x(0.16f), y(0.22f), x(0.14f), y(0.40f), x(0.34f), y(0.54f))
+            cubicTo(x(0.52f), y(0.66f), x(0.50f), y(0.80f), x(0.38f), y(0.94f))
+            cubicTo(x(0.64f), y(0.82f), x(0.68f), y(0.62f), x(0.48f), y(0.47f))
+            cubicTo(x(0.32f), y(0.36f), x(0.30f), y(0.22f), x(0.40f), y(0.10f))
+            close()
+        }
+        val left = flame(-0.08f, 0.04f)
+        val right = flame(0.16f, -0.04f)
+        val leftBrush = Brush.verticalGradient(listOf(Color(0xFFEFA4B8), Color(0xFFB28BE0), Color(0xFF7FA8EC)), 0f, h)
+        val rightBrush = Brush.verticalGradient(listOf(Color(0xFFF0A6B9), Color(0xFFD8A9C9), Color(0xFF8FD0A8)), 0f, h)
+        // soft glow, then the flames
+        drawPath(left, leftBrush, alpha = 0.25f, style = Stroke(width = w * 0.10f))
+        drawPath(right, rightBrush, alpha = 0.25f, style = Stroke(width = w * 0.10f))
+        drawPath(left, leftBrush)
+        drawPath(right, rightBrush)
+    }
+}
+
+/** The night header's day at a glance: one gold pulse line with a beat for each area (body, faith or mind, and
+ *  cycle / vitality / wellness). Each beat rises as far as that area went today; the line draws itself in once.
+ *  Ring or watch readings (sleep, readiness, resting heart rate) sit on a quiet line beneath. */
+@Composable
+private fun NightTogetherPanel(stats: List<NightStat>, onNavigate: (String) -> Unit) {
+    val extraLabels = setOf("Readiness", "Sleep", "Heart rate")
+    val main = stats.filter { it.label !in extraLabels }.take(3)
+    val extra = stats.filter { it.label in extraLabels }
+    if (main.isEmpty()) return
+    val gold = HarmonyGoldButton
+    val peak = HarmonyPeachItalic
+    val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { reveal.animateTo(1f, androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    // An area with no progress to measure (a focus or season) still gets a gentle beat.
+    val heights = main.map { (it.progress ?: 0.45f).coerceIn(0.08f, 1f) }
+
+    Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(64.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height
+                val base = h * 0.66f
+                val seg = w / main.size
+                val path = Path().apply {
+                    moveTo(0f, base)
+                    heights.forEachIndexed { i, f ->
+                        val cx = seg * i + seg / 2
+                        val up = (base - 4.dp.toPx()) * f            // how high this beat reaches
+                        val dip = (h - base - 4.dp.toPx()) * (0.35f + 0.65f * f)
+                        lineTo(cx - 14.dp.toPx(), base)
+                        lineTo(cx - 8.dp.toPx(), base - 6.dp.toPx() * f)
+                        lineTo(cx - 3.dp.toPx(), base + 4.dp.toPx())
+                        lineTo(cx, base - up)
+                        lineTo(cx + 5.dp.toPx(), base + dip)
+                        lineTo(cx + 10.dp.toPx(), base)
+                    }
+                    lineTo(w, base)
+                }
+                val measure = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+                val shown = Path()
+                measure.getSegment(0f, measure.length * reveal.value, shown, true)
+                drawPath(path, gold.copy(alpha = 0.10f), style = Stroke(1.dp.toPx()))
+                drawPath(shown, gold, style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                // A soft light on each beat that is complete, once the line has reached it.
+                heights.forEachIndexed { i, f ->
+                    val cx = seg * i + seg / 2
+                    if (f >= 0.999f && reveal.value >= (i + 0.6f) / main.size) {
+                        val y = base - (base - 4.dp.toPx())
+                        drawCircle(peak.copy(alpha = 0.25f), 6.dp.toPx(), Offset(cx, y))
+                        drawCircle(peak, 2.5.dp.toPx(), Offset(cx, y))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxSize()) {
+                main.forEach { s -> Box(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = "Open ${s.label}") { onNavigate(s.route) }) }
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            main.forEach { s ->
+                Column(Modifier.weight(1f).clickable { onNavigate(s.route) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(s.value, color = TextPrimary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s.label, color = TextMuted, fontSize = 10.sp, maxLines = 1)
+                }
+            }
+        }
+        if (extra.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                extra.forEach { s ->
+                    val label = if (s.label == "Heart rate") "Resting" else s.label
+                    val value = if (s.label == "Heart rate") "${s.value} bpm" else s.value
+                    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onNavigate(s.route) }.padding(vertical = 2.dp)) {
+                        Text("$label ", color = TextMuted, fontSize = 11.sp, maxLines = 1)
+                        Text(value, color = TextPrimary, fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+/** "Genesis 1 is ready to read": shows only while a chapter opened by Walk through the Bible is waiting to be read. */
+@Composable
+private fun BibleWalkReadyCard(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit) {
+    if (!state.user.contentMode.isFaith || state.bibleWalkStart.isBlank()) return
+    val p = remember(state.bibleWalkStart, state.bibleWalkBank, state.bibleWalkBankedTo, state.bibleWalkRead, state.todaySteps, state.stepHistory) {
+        viewModel.bibleWalkProgress(state)
+    }
+    if (p.waiting <= 0) return
+    val next = p.read + 1
+    val (book, ch) = com.holysteps.app.data.BibleWalk.chapter(next)
+    GlassCard(
+        modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()
+            .clickable { onNavigate("bible?book=${android.net.Uri.encode(book.name)}&ch=$ch") },
+        glow = HarmonyGoldButton, warm = true
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("WALK THROUGH THE BIBLE", color = HarmonyAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("${com.holysteps.app.data.BibleWalk.label(next)} is ready to read", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (p.waiting > 1) "You walked into it · ${p.waiting} chapters waiting" else "You walked into it. It counts as read when you finish it.",
+                    color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Text("Read", color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(HarmonyGoldButton).padding(horizontal = 14.dp, vertical = 8.dp))
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+}
+
+/** What a QR code held: a link shows its full address before it opens; anything else can be copied. */
+@Composable
+private fun ScannedCodeDialog(code: String, onDismiss: () -> Unit, onNavigate: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val uri = remember(code) { runCatching { android.net.Uri.parse(code) }.getOrNull()?.takeIf { it.scheme == "https" || it.scheme == "http" } }
+    val ours = uri?.host?.lowercase()?.let { it == "holysteps.org" || it.endsWith(".holysteps.org") } == true
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (uri == null) "QR code" else if (ours) "HolySteps link" else "Open this link?") },
+        text = {
+            Column {
+                Text(code, fontSize = 14.sp)
+                if (uri != null && !ours) Text("Only open links you trust.", color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                if (uri != null) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).setPackage(if (ours) context.packageName else null)) }
+                    .onFailure { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) } }
+                else (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("QR code", code))
+                onDismiss()
+            }) { Text(if (uri != null) "Open" else "Copy") }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } }
+    )
+}

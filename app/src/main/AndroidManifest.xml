@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- INTERNET: HTTPS only (cleartext blocked in network_security_config.xml) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- ACCESS_NETWORK_STATE: lets ConnectivityObserver tell the UI when the
+         device has no usable internet, instead of showing a spinner that would
+         otherwise wait forever on Firebase or the AI chat backend. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Do Not Disturb at bedtime (optional; the person allows it in Android settings). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 16+: lets the walk show as a pinned Live Update. Not asked of the person; they can turn it off in settings. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- Audio Sanctuary: guided audio keeps playing with the screen off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Walk foreground service: keeps step recording alive while the phone is pocketed. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <!-- Live walk map: the walk service also reads the phone's location while a walk is being recorded.
+         ACCESS_BACKGROUND_LOCATION is only used when the person turns on "record my walks automatically with the map"; it is optional. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <!-- Re-arms the daily reminders after a reboot (alarms do not survive one). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Wake-up alarm: rings at the exact minute (the person grants this in Settings), and fills the lock screen. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Optional lock on the private Freedom screens (the phone's own fingerprint/face/PIN). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- CAMERA: only for the optional on-device Form Coach screen. Frames are
+         analyzed locally via ML Kit Pose Detection and never leave the phone,
+         never recorded, never uploaded. Feature is optional, so the camera
+         hardware itself is not required to install the app. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- Live Rooms (voice rooms in your groups): the microphone, only while you're a speaker with your mic switched on.
+         The room keeps playing with the screen off through a foreground service (media playback, plus microphone
+         while the mic is on). Nothing is recorded. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Screen time for the headache diary (only how long the screen was on), and only after the person allows it in Settings. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Lets a room play through Bluetooth earbuds and switch between them, the speaker and wired headphones. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- The voice library ships a screen-sharing service; HolySteps is audio only, so it and its permission are left out. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove" />
+
+    <!-- Rings and watches: read-only access to Health Connect (Oura, Galaxy Watch and Ring, Garmin, Pixel Watch, Fitbit
+         and any other app that writes there). Each kind is asked for on the Rings & watches screen, and only the ones
+         the person allows are read. HolySteps never writes to Health Connect. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+    <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
+    <uses-permission android:name="android.permission.health.READ_BODY_TEMPERATURE" />
+    <uses-permission android:name="android.permission.health.READ_SKIN_TEMPERATURE" />
+    <uses-permission android:name="android.permission.health.READ_BASAL_BODY_TEMPERATURE" />
+    <!-- Only asked for when someone chooses to bring their period history in from another app (Profile > Bring your data). -->
+    <uses-permission android:name="android.permission.health.READ_MENSTRUATION" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+    <!-- Read the ring or watch's steps every 15 minutes while HolySteps is closed, so group goals stay current. -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- The Health Connect library says Android 8+; HolySteps only uses it from Android 9 (where Health Connect exists). -->
+    <uses-sdk tools:overrideLibrary="androidx.health.connect.client" />
+
+    <!-- In-app updates: hands a downloaded, verified HolySteps APK to Android's installer (the person
+         still confirms on the system screen). Only used when the app was not installed from Google Play. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Android 11+ package visibility: lets TextToSpeech find the installed speech engine. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- Health Connect on Android 9–13 is its own app. -->
+        <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+
+    <application
+        android:name=".HolyStepsApp"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:icon="@mipmap/ic_launcher"
+        android:label="HolySteps"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.HolySteps">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.HolySteps">
+            <!-- The launcher entries are the two aliases below, so the home-screen icon can be switched. -->
+            <!-- Back from the website after paying: holysteps://open/pricing opens the plans screen and nothing else.
+                 MainActivity ignores every extra on an intent that carries an address, so a web page can't steer it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="holysteps" android:host="open" android:path="/pricing" />
+            </intent-filter>
+            <!-- Invite links, from QR codes and shared messages. autoVerify needs /.well-known/assetlinks.json on the
+                 site (HOLYSTEPS_ANDROID_CERT_SHA256); without it Android shows the invite page, whose button opens the app. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="holysteps.org" android:path="/join" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="holysteps" android:host="join" />
+            </intent-filter>
+        </activity>
+
+        <!-- Health Connect's "privacy policy" link for HolySteps: Android 13 and earlier use the first, 14+ the alias. -->
+        <activity
+            android:name=".health.HealthPrivacyActivity"
+            android:exported="true"
+            android:theme="@style/Theme.HolySteps">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <!-- The normal icon, on by default. CycleLock switches it with the discreet one. -->
+        <activity-alias
+            android:name=".DefaultLauncher"
+            android:targetActivity=".MainActivity"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- A plain "Notes" icon for people who don't want a faith or health app showing on their home screen. -->
+        <activity-alias
+            android:name=".DiscreetLauncher"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_discreet"
+            android:roundIcon="@drawable/ic_discreet"
+            android:label="Notes">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".health.HealthPrivacyActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Shares only the updater's download folder (cache/updates) with the system package installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <service
+            android:name=".audio.SanctuaryPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <service
+            android:name=".audio.BabyNoiseService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Push: Walk Safety alerts from the person's safety circle (SOS, missed safe-walk timer) and Live Rooms alerts
+             ("live now" in a group). Push is switched on only for people who use one of those (see PushRegistry), so it
+             is off by default here. -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+        <service
+            android:name=".data.HolyStepsMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- The "I'm okay" button on the safe-walk timer notification. -->
+        <receiver
+            android:name=".data.SafetyActionReceiver"
+            android:exported="false" />
+
+        <!-- Daily reminder alarms (Doze-safe) and their re-arming after reboot, app update, clock/time-zone change. -->
+        <receiver
+            android:name=".data.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Home-screen widget: a verse (or a reflection in Wellness mode) for morning, afternoon and evening.
+             Turned on or off from Profile, which enables or disables this component. -->
+        <receiver
+            android:name=".data.ScriptureWidgetProvider"
+            android:exported="false"
+            android:label="Daily Scripture">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_scripture_info" />
+        </receiver>
+
+        <!-- Wake-up alarm: the alarm itself, the player (narrator, then the tone) and the lock-screen alarm screen. -->
+        <receiver
+            android:name=".data.WakeAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name=".audio.WakeAlarmService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <activity
+            android:name=".ui.WakeAlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="com.holysteps.app.wake"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.HolySteps" />
+
+        <!-- Listen to the Bible: keeps a chapter reading with the screen off, with play/pause/next in the notification. -->
+        <service
+            android:name=".audio.BibleListeningService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Music player: keeps hymns and the person's own music playing with the screen off. -->
+        <service
+            android:name=".audio.MusicPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Site filter: a local DNS-only VPN. Only the system can bind to it (BIND_VPN_SERVICE). Left out of the Play build. -->
+        <service
+            android:name=".blocker.DnsVpnService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
+        <!-- Live Rooms: keeps a room you're in going with the screen off. -->
+        <!-- Sleep sounds: counts coughs and snoring overnight from the microphone; no audio is saved. -->
+        <service
+            android:name=".audio.SleepSoundsService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <service
+            android:name=".live.LiveRoomService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback|microphone" />
+        <service
+            android:name="io.livekit.android.room.track.screencapture.ScreenCaptureService"
+            tools:node="remove" />
+
+        <!-- Walk foreground service: Doze-immune step recording and GPS route for active walk sessions. -->
+        <service
+            android:name=".data.WalkForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="health|location" />
+
+        <!-- Sleep from this phone: Google Play services reports the night's sleep hours, worked out on the device. -->
+        <receiver
+            android:name=".data.PhoneSleepReceiver"
+            android:exported="false" />
+
+        <!-- Activity recognition: Google Play services tells us when you start or stop walking, running, riding or driving. -->
+        <receiver
+            android:name=".data.ActivityTransitionReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".data.ActivityBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>

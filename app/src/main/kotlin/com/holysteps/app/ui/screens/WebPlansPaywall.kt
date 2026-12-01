@@ -1,0 +1,587 @@
+package com.holysteps.app.ui.screens
+
+import com.holysteps.app.ui.premium.Text
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.holysteps.app.data.AppState
+import com.holysteps.app.data.AppViewModel
+import com.holysteps.app.data.COMPLETE_EXTRAS
+import com.holysteps.app.data.PaywallReason
+import com.holysteps.app.data.Plan
+import com.holysteps.app.data.UserProfile
+import com.holysteps.app.data.UserGender
+import com.holysteps.app.data.nameOf
+import com.holysteps.app.data.plansToOffer
+import com.holysteps.app.data.fittingPlans
+import com.holysteps.app.data.planIsForOthers
+import com.holysteps.app.data.WebStore
+import com.holysteps.app.data.everyPlanPerks
+import com.holysteps.app.data.hasAnyPlan
+import com.holysteps.app.data.planName
+import com.holysteps.app.data.planRank
+import com.holysteps.app.data.runningPlans
+import com.holysteps.app.data.suggestedPlan
+import com.holysteps.app.ui.components.GlassCard
+import com.holysteps.app.ui.components.HarmonyItalicAccent
+import com.holysteps.app.ui.theme.*
+import java.util.Locale
+
+/** Words under the title for each thing that can open the paywall, naming the plan that opens it. */
+internal fun webPaywallMessage(reason: PaywallReason, faith: Boolean, user: UserProfile? = null): String = when (reason) {
+    PaywallReason.AI_CHAT_LIMIT -> "You've used your free questions.\n" + (if (faith) "Unlimited faith guidance" else "Unlimited coaching") + " comes with every plan."
+    PaywallReason.PREMIUM_DEVOTIONAL -> if (faith) "Devotional plans are part of the Faith plan." else "Guided plans are part of the Calm plan."
+    PaywallReason.PREMIUM_AUDIO, PaywallReason.SANCTUARY ->
+        if (faith) "The full Sanctuary, every journey and soundscape,\nis part of the Faith plan." else "Every calm session and soundscape\nis part of the Calm plan."
+    PaywallReason.PREMIUM_JOURNEY -> if (faith) "Every Bible journey is part of the Faith plan." else "Every walking journey is part of the Calm plan."
+    PaywallReason.PREMIUM_VERSES -> if (faith) "Every Scripture memory verse\nis part of the Faith plan." else "More of this is part of the Calm plan."
+    PaywallReason.FAMILY_RELAY -> "Family Faith Relay is part of the Faith plan."
+    PaywallReason.ADAPTIVE_COACH -> "The Adaptive Coach is part of the Fitness plan:\nit learns your sleep, stress and week."
+    PaywallReason.CAMERA_FORM_COACH -> "The Camera Form Coach is part of the Fitness plan."
+    PaywallReason.WALK_PLUS -> "Guided walk plans and month and year statistics\nare part of the Fitness plan."
+    PaywallReason.WALK_AI_CHECK -> "A written check on every walk\nis part of the Fitness plan."
+    PaywallReason.REAL_STAKES_CHALLENGE -> "Commitment challenges are part of the Fitness plan."
+    PaywallReason.WEARABLE_INSIGHTS -> "Sleep and heart insights from your ring or watch\ncome with the Fitness or Wellness plan. Steps stay free."
+    PaywallReason.CYCLE_INSIGHTS, PaywallReason.CYCLE_EXPORT -> "Every cycle phase insight and your doctor report\nare part of the ${user?.nameOf(Plan.CYCLE) ?: "Cycle"} plan."
+    PaywallReason.PARTNER_COACHING -> "Partner coaching is part of the Cycle and Wellness plans."
+    PaywallReason.TRENDS -> when (user?.gender) {
+        UserGender.FEMALE -> "Your full Life and Health Trends\ncome with the ${user.nameOf(Plan.CYCLE)} plan."
+        UserGender.MALE -> "Your full Life and Health Trends\ncome with the Wellness plan."
+        else -> "Your full Life and Health Trends\ncome with the Cycle or Wellness plan."
+    }
+    PaywallReason.MENS_HEALTH -> "The men's health plan is part of the Wellness plan."
+    PaywallReason.MENS_MIND_AUDIO -> "The full Men's Mental Health audio library\nis part of the Wellness plan. Two of each stay free."
+    PaywallReason.WOMEN_MIND_AUDIO -> "The full Women's Mental Health audio library\nis part of the Cycle plan. Two of each stay free."
+    PaywallReason.PRAYER_WALK_MAP -> if (faith) "The Prayer walk map is part of the Faith plan:\na short prayer for each place you pass." else "The Kindness walk map is part of the Calm plan:\na kind wish for each place you pass."
+    PaywallReason.LIVE_ROOMS -> "Hosting live rooms and group walks\ncomes with every plan. Joining is free."
+    PaywallReason.BIBLE_AUDIO -> if (faith) "Listening to the Bible, any chapter read aloud,\nis part of the Faith plan." else "Listening to every chapter read aloud\nis part of the Calm plan."
+    PaywallReason.HABIT_CIRCLES -> "Custom habit circles come with Complete."
+    PaywallReason.HABIT_CIRCLE_LIMIT -> "Lead up to 3 habit circles with any plan,\nor 10 with Complete."
+    PaywallReason.BABY_TRACKER -> "The baby tracker comes with the Cycle or Wellness plan:\nfeeds, sleep, diapers, growth and milestones."
+    PaywallReason.BODY_ENERGY -> "The body & energy log comes with the Cycle or Wellness plan:\nyour energy, pain and rest days."
+    PaywallReason.HYMNS -> if (faith) "Every hymn and worship song\nis part of the Faith plan." else "This is part of the Calm plan."
+    PaywallReason.BIBLE_NOTES -> if (faith) "Verse images are part of the Faith plan.\nReading, highlights and notes stay free." else "This is part of the Calm plan."
+    PaywallReason.CREATE_GROUP -> if (faith) "Groups, circles and posting on the prayer wall\ncome with any plan." else "Groups, circles and posting on the wall\ncome with any plan."
+    PaywallReason.CHURCH -> "Your church comes with Complete,\nor a seat on your church's own plan."
+    PaywallReason.JOURNAL_LIMIT -> "Your older entries are safe.\nEvery plan opens your whole journal."
+    PaywallReason.GENERIC -> "Pick just what you need, or all four in Complete.\nRenews until you cancel. Cancel anytime."
+}
+
+private val Sheet = Color(0xFF1F1535)
+private val Line = Color(0xFF374151)
+private val Muted = Color(0xFF9CA3AF)
+
+private fun money(v: Double) = String.format(Locale.US, "$%,.2f", v)
+private fun longDate(ms: Long): String = java.text.SimpleDateFormat("MMMM d, yyyy", Locale.US).format(java.util.Date(ms))
+
+/** The website build's paywall: the four plans, Complete, Family and Church, bought on holysteps.org. */
+@Composable
+fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: PaywallReason, onDismiss: () -> Unit) {
+    val user = appState.user
+    val faith = user.contentMode.isFaith
+    val planCtx = androidx.compose.ui.platform.LocalContext.current
+    val now = remember(appState.planClock) { com.holysteps.app.data.PlanClock.now() }
+    // Prices and discounts come from the website (set in the admin console). Reading this builds the cards again when they change.
+    val priceVersion by viewModel.priceVersion.collectAsState()
+    val running = user.runningPlans(now)
+    val acct = appState.planAccount
+    // "Maxed" = already has all four plans (Complete, or a Family/Church seat that grants them): nothing to upgrade to.
+    val maxed = running.containsAll(Plan.ALL)
+    // Owns any paid plan already: a new purchase of a higher plan is an "Upgrade", not a plain "Buy".
+    val ownsAny = running.isNotEmpty() || user.planRank() > 0 || appState.sharedPlan != null
+    val suggested = remember(reason) { reason.suggestedPlan(user) }
+    var term by remember { mutableStateOf(WebStore.Term.YEAR) }
+    var gift by remember { mutableStateOf(false) }
+    var showRedeem by remember { mutableStateOf(false) }
+    if (showRedeem) RedeemCodeDialog(viewModel, appState, onDismiss = { showRedeem = false })
+    val trialOpen = user.trialUsedAt == 0L && !user.hasAnyPlan(now)
+
+    fun buy(item: WebStore.Item) = viewModel.buyOnWebsite(item, gift)
+
+    Box(Modifier.fillMaxSize().background(Color(0xCC000000)).clickable { }, contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.fillMaxWidth().fillMaxHeight(0.94f)
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(SolidSurface)
+                .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.35f), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 36.dp)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close", tint = TextMuted) }
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("✨", fontSize = 36.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("Choose what you need", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
+                HarmonyItalicAccent(
+                    text = "designed around your journey",
+                    fontSize = 19,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(webPaywallMessage(reason, faith, user), color = TextMuted, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp)
+                YourPlansLine(appState, now)
+            }
+
+            if (trialOpen) {
+                Spacer(Modifier.height(16.dp))
+                TrialCard(appState, onStart = { viewModel.startTrial() })
+            }
+
+            Spacer(Modifier.height(18.dp))
+            TermToggle(term, onChange = { term = it }, modifier = Modifier.padding(horizontal = 20.dp))
+            Spacer(Modifier.height(14.dp))
+
+            // Complete first: it is the best value for anyone who uses more than one part of the app.
+            val complete = remember(term, priceVersion, now) { WebStore.complete(term) }
+            OfferCard(
+                sale = complete,
+                emoji = "👑", title = "Complete", subtitle = "All four plans, working together",
+                price = complete.priceText + term.per, highlight = suggested == null && !maxed, badge = if (maxed) "YOU HAVE THIS" else "BEST VALUE",
+                lines = Plan.entries.map { "${it.emoji} ${user.nameOf(it)}: ${it.taglineFor(faith).lowercase(Locale.US).let { t -> if (user.nameOf(it) == "For women") t.removePrefix("for women — ") else t }}" } + COMPLETE_EXTRAS,
+                note = if (maxed && !gift) "You're on Complete — it renews until you cancel."
+                    else buyLine(acct, user.planEnds, complete, now, running),
+                button = when { gift -> buyLabel(complete, appState, gift); maxed -> null; ownsAny -> upgradeLabel(complete, appState, toComplete = true); else -> buyLabel(complete, appState, gift) }, enabled = canBuy(acct, user.planEnds, complete, now, appState),
+                onBuy = { buy(complete) },
+                modifier = Modifier.padding(horizontal = 20.dp)
+            ) {
+                if (term == WebStore.Term.YEAR && !(maxed && !gift)) {
+                    val two = WebStore.complete(WebStore.Term.TWO_YEARS)
+                    Text("Or 2 years for ${two.priceText} (about ${money(two.priceUsd / 24)} a month)", color = PurpleText, fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 8.dp).clickable(enabled = !appState.webCheckoutBusy) { buy(two) })
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            Text(if (ownsAny) "The individual plans" else "Or just the plan you use", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Only the plans made for this person (no Cycle plan for a man, no men's plan for a woman), best fit
+                // for their setup answers first, and the plan that fits what they tapped above all.
+                val order = user.plansToOffer().sortedBy { if (it == suggested) 0 else 1 }
+                order.forEach { p ->
+                    val item = WebStore.planItem(p, if (term == WebStore.Term.MONTH) WebStore.Term.MONTH else WebStore.Term.YEAR)
+                    var open by remember(reason) { mutableStateOf(p == suggested) }
+                    OfferCard(
+                        sale = item,
+                        emoji = p.emoji, title = user.nameOf(p), subtitle = p.taglineFor(faith).let { t -> if (user.nameOf(p) == "For women") t.removePrefix("For women — ").replaceFirstChar { it.uppercase() } else t },
+                        price = item.priceText + item.term.per, highlight = p == suggested,
+                        badge = when {
+                            p == suggested -> "FITS WHAT YOU TAPPED"
+                            p in running -> "YOU HAVE THIS"
+                            suggested == null && p in user.fittingPlans() -> "FOR YOU"
+                            else -> null
+                        },
+                        lines = if (open) p.featuresFor(faith) + everyPlanPerks(faith) else emptyList(),
+                        note = if (open) (if (p in running && !gift) "You're on this — it renews until you cancel."
+                            else buyLine(acct, user.planEnds, item, now, running)) else null,
+                        button = if (!open) null else when { gift -> buyLabel(item, appState, gift); p in running -> null; ownsAny -> upgradeLabel(item, appState); else -> buyLabel(item, appState, gift) },
+                        enabled = canBuy(acct, user.planEnds, item, now, appState),
+                        onBuy = { buy(item) },
+                        onClick = { open = !open }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            Text("Together", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
+            Spacer(Modifier.height(10.dp))
+            // The Couple/Family/Church plan this person is on: marked as theirs, with places used and the code to share.
+            val sp = appState.sharedPlan
+            fun mine(item: WebStore.Item) = sp != null && (sp.planId == item.id || (item.seats > 1 && sp.planId.substringBefore('_') == item.id.substringBefore('_')) || (sp.planId.isBlank() && sp.name == item.name.substringBefore(" ·")))
+            fun mineNote(item: WebStore.Item): String? = if (sp == null || !mine(item)) null else
+                "You're on it: ${sp.seatsUsed} of ${sp.seats} places used." + if (sp.placesLeft > 0) " Share your code: ${sp.code}" else ""
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val fam = WebStore.COUPLE   // the two-person plan (yearly only)
+                OfferCard(
+                    sale = fam,
+                    emoji = "💍", title = "Couple", subtitle = "Complete for 2 people",
+                    price = fam.priceText + "/yr", highlight = mine(fam), badge = if (mine(fam)) "YOUR PLAN" else "Best for couples",
+                    lines = listOf("Complete for both of you: all four plans", "Cycle for her and Wellness for him, with partner coaching",
+                        "One code: each of you redeems it on your own phone"),
+                    note = if (gift) "Sent to you by email as a gift code." else mineNote(fam) ?: "On for you as soon as you pay, with 1 more place to share.",
+                    button = if (mine(fam) && !gift) null else buyLabel(fam, appState, gift), enabled = !appState.webCheckoutBusy, onBuy = { buy(fam) }
+                )
+                // Church & groups aren't sold by self-checkout: a church contacts us and we set the plan up and bill the
+                // church directly. An existing church member still sees their own plan marked here, without a buy button.
+                WebStore.CHURCH.firstOrNull { mine(it) }?.let { ch ->
+                    OfferCard(
+                        sale = ch,
+                        emoji = "⛪", title = ch.name, subtitle = if (faith) "Complete for your church or small group" else "Complete for your group or team",
+                        price = ch.priceText + "/yr", highlight = true, badge = "YOUR PLAN",
+                        lines = listOf("One code for up to ${ch.seats} people, a year each"),
+                        note = mineNote(ch), button = null, enabled = false, onBuy = {}
+                    )
+                }
+                OfferCard(
+                    emoji = "⛪", title = if (faith) "Church & groups" else "Groups & teams",
+                    subtitle = if (faith) "Complete for your whole church or ministry" else "Complete for your whole organization",
+                    price = "Any size", highlight = false, badge = null,
+                    lines = listOf(
+                        "All four plans for everyone, any number of people",
+                        if (faith) "Plus church tools: a sermon-of-the-week journey, care buddies, check-ins and private pastor care" else "Plus group tools to care for everyone together",
+                        "We set it up for you and bill the church directly",
+                    ),
+                    note = "Tell us how many people and we'll set it up.",
+                    button = "Contact us →", enabled = true,
+                    onBuy = {
+                        runCatching {
+                            planCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("mailto:support@holysteps.org?subject=" + android.net.Uri.encode("Church or group plan"))))
+                        }
+                    }
+                )
+            }
+
+            Spacer(Modifier.height(20.dp))
+            CompareCard(faith, Modifier.padding(horizontal = 20.dp))
+
+            Spacer(Modifier.height(16.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(16.dp)).background(BgSurface)
+                    .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.24f), RoundedCornerShape(16.dp))
+                    .clickable { gift = !gift }.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("🎁 Buy as a gift", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text("The code comes to your email to give away; nothing switches on here.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                }
+                Switch(checked = gift, onCheckedChange = { gift = it })
+            }
+
+            appState.webCheckoutMessage?.let { Notice(it) }
+            appState.playCheckout?.let { pc -> WebStore.ALL_ITEMS.firstOrNull { it.id == pc.itemId }?.let { item -> PlayCheckoutDialog(viewModel, appState, item, pc) } }
+
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Have a license key or QR code?", color = PurpleText, fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.CenterHorizontally).clickable { showRedeem = true }.padding(vertical = 4.dp)
+            )
+            val payCtx = androidx.compose.ui.platform.LocalContext.current
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Paying from Ghana or elsewhere in Africa? You can load a virtual dollar card with Mobile Money (MoMo) and use it here. See other ways to pay →",
+                color = PurpleText, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+                    .clickable { payCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://holysteps.org/pay-options"))) }
+                    .padding(horizontal = 24.dp, vertical = 4.dp)
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                (if (com.holysteps.app.data.WebPayments.viaPlay && com.holysteps.app.data.WebPayments.PLAY_LINK_OUT && com.holysteps.app.billing.PlayLinkOut.available != true) "Plans renew until you cancel. "
+                else "Plans are paid by card on holysteps.org (secure checkout by Stripe) and renew until you cancel. ") +
+                    "Cancel anytime at holysteps.org/manage and keep your plan to the end of the time you've paid for. Free forever: steps and walks, " +
+                    (if (faith) "the daily devotional, reading the prayer wall, hymns and worship songs, Scripture duels, " else "") +
+                    "Freedom support, period tracking, a safety circle with SOS. Groups and circles come with any plan; your church with Complete.",
+                color = Color(0xFF6B7280), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Google Play build: this build opens no checkout, so Google takes nothing. "Finish on our website" emails the
+ * account-tied checkout link (the link is in the email, not in the app), or gives a one-time code to type on the
+ * website. Either way the plan switches on here by itself after paying. Nothing in this sheet is a link.
+ */
+@Composable
+private fun PlayCheckoutDialog(viewModel: AppViewModel, appState: AppState, item: WebStore.Item, pc: com.holysteps.app.data.PlayCheckout) {
+    val code = appState.webCheckoutCode
+    val busy = appState.webCheckoutBusy
+    var email by rememberSaveable(pc.itemId) { mutableStateOf(appState.checkoutEmail) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember(code?.code) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { viewModel.closePlayCheckout() },
+        containerColor = SolidSurface,
+        title = { Text(when { code != null -> "Your code for the website"; pc.sentTo.isNotBlank() -> "Check your email"; else -> "Finish on our website" }, color = TextPrimary) },
+        text = {
+            Column {
+                when {
+                    code != null -> {
+                        val until = remember(code.expiresAt) { java.text.SimpleDateFormat("h:mm a", Locale.US).format(java.util.Date(code.expiresAt)) }
+                        Text("1. In your browser, go to holysteps.org\n2. Pick your plan\n3. Enter this code when you pay:",
+                            color = TextSecondary, fontSize = 14.sp, lineHeight = 21.sp)
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            code.code, color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = com.holysteps.app.i18n.tr("Code ") + code.code.filter { it != '-' }.toList().joinToString(" ") }
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text("Your plan switches on here by itself after you pay. The code works once, until $until.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                    pc.sentTo.isNotBlank() -> Text(
+                        "We sent the checkout link to ${pc.sentTo}. Open the email on this phone and tap Open checkout. " +
+                            (if (pc.gift) "The gift code comes to that email after you pay." else "After you pay, your plan switches on here by itself.") +
+                            " The link works for 24 hours. Not there? Check spam.",
+                        color = TextSecondary, fontSize = 14.sp, lineHeight = 21.sp
+                    )
+                    else -> {
+                        Text("${item.name} · ${item.priceText}. We'll email you a link to pay on our website, by card through Stripe. " +
+                            (if (pc.gift) "The gift code then comes to your email." else "After you pay, your plan switches on here by itself."),
+                            color = TextSecondary, fontSize = 14.sp, lineHeight = 21.sp)
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = email, onValueChange = { email = it.take(254) }, singleLine = true, enabled = !busy,
+                            label = { Text("Your email") }, modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email,
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { viewModel.emailCheckoutLink(item, pc.gift, email) }),
+                            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
+                                focusedBorderColor = GoldPrimary, unfocusedBorderColor = NeutralOverlay(0.2f))
+                        )
+                        if (!pc.gift) TextButton(onClick = { viewModel.playCheckoutCode(item) }, enabled = !busy, contentPadding = PaddingValues(0.dp)) {
+                            Text("No email? Use a one-time code instead", color = PurpleText, fontSize = 13.sp)
+                        }
+                    }
+                }
+                appState.webCheckoutMessage?.let { Spacer(Modifier.height(6.dp)); Text(it, color = Warning, fontSize = 13.sp, lineHeight = 18.sp) }
+            }
+        },
+        confirmButton = {
+            when {
+                code != null -> TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(code.code)); copied = true }) {
+                    Text(if (copied) "Copied" else "Copy code", color = PurpleText)
+                }
+                pc.sentTo.isNotBlank() -> TextButton(onClick = { viewModel.closePlayCheckout() }) { Text("Done", color = PurpleText) }
+                else -> TextButton(onClick = { viewModel.emailCheckoutLink(item, pc.gift, email) }, enabled = !busy && email.contains('@')) {
+                    Text(if (busy) "Sending…" else "Email me the link", color = if (!busy && email.contains('@')) PurpleText else TextMuted)
+                }
+            }
+        },
+        dismissButton = {
+            if (pc.sentTo.isBlank()) TextButton(onClick = { viewModel.closePlayCheckout() }) { Text(if (code != null) "Done" else "Cancel", color = TextMuted) }
+        }
+    )
+}
+
+@Composable
+private fun YourPlansLine(appState: AppState, now: Long) {
+    val user = appState.user
+    val faith = user.contentMode.isFaith
+    val running = user.runningPlans(now)
+    val lines = buildList {
+        appState.sharedPlan?.let { sp -> add("Your ${sp.title} · ${sp.seatsUsed} of ${sp.seats} places used") }
+        if (running.containsAll(Plan.ALL) && Plan.entries.map { user.planEnds[it] }.distinct().size == 1) {
+            add("Complete runs until ${longDate(user.planEnds[Plan.FAITH])}.")
+        } else {
+            // The other spouse's plan in a Couple plan (Cycle for him, Wellness for her) isn't theirs to see here.
+            Plan.entries.filter { it in running && !user.planIsForOthers(it) }.forEach { add("${user.nameOf(it)} runs until ${longDate(user.planEnds[it])}.") }
+        }
+        if (user.planRank() > 0 && WebStore.termRunning(appState.planAccount, now)) {
+            add("Your ${user.planName(now).takeIf { running.isEmpty() } ?: "earlier"} plan runs until ${longDate(appState.planAccount.premiumExpiresAt)}.")
+        }
+    }
+    if (lines.isEmpty()) return
+    Spacer(Modifier.height(10.dp))
+    lines.forEach { Text(it, color = Color(0xFFFCD34D), fontSize = 13.sp, textAlign = TextAlign.Center) }
+}
+
+@Composable
+private fun TrialCard(appState: AppState, onStart: () -> Unit) {
+    GlassCard(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        glow = HarmonyGoldButton,
+        warm = true
+    ) {
+        Text("Try everything free for 7 days", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text("All four plans. No card, nothing to cancel: after a week you're simply back on the free app, with everything you saved.",
+            color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(12.dp))
+        val blocked = appState.trialBlocked
+        Button(
+            onClick = onStart, enabled = !appState.trialBusy && blocked == null,
+            modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold,
+                disabledContainerColor = Color(0x33FFFFFF), disabledContentColor = TextMuted)
+        ) {
+            Text(when { appState.trialBusy -> "Starting…"; blocked != null && "already" in blocked -> "Free week already used"; blocked != null -> "Free week not available"; else -> "Start my free week" },
+                color = if (blocked != null) TextMuted else HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+        blocked?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+        // Say why right here, under the button, so a "no" never looks like nothing happened.
+        appState.trialMessage?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = Color(0xFFFCA5A5), fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun TermToggle(term: WebStore.Term, onChange: (WebStore.Term) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(BgSurface)
+            .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.24f), RoundedCornerShape(16.dp))
+            .padding(4.dp)
+    ) {
+        listOf(WebStore.Term.MONTH, WebStore.Term.YEAR).forEach { t ->
+            val on = t == term
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) HarmonyGoldButton else Color.Transparent)
+                    .clickable { onChange(t) }.padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (t == WebStore.Term.YEAR) "Yearly" else "Monthly",
+                    color = if (on) HarmonyOnGold else TextMuted, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfferCard(
+    emoji: String, title: String, subtitle: String, price: String, highlight: Boolean, badge: String?,
+    lines: List<String>, note: String?, button: String?, enabled: Boolean, onBuy: () -> Unit,
+    modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
+    /** The item this card sells: with a discount running, its usual price and the saving show beside the price. */
+    sale: WebStore.Item? = null,
+    extra: @Composable ColumnScope.() -> Unit = {}
+) {
+    GlassCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        glow = if (highlight || badge == "RUNNING") HarmonyGoldButton else null,
+        warm = highlight
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(emoji, fontSize = 22.sp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    if (badge != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.clip(RoundedCornerShape(6.dp)).background(if (badge == "RUNNING") HarmonyRingBody else HarmonyGoldButton).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                            Text(badge, color = HarmonyOnGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Text(subtitle, color = TextMuted, fontSize = 12.sp)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                if (sale != null && sale.onSale) Text("was ${sale.listText}", color = TextMuted, fontSize = 11.sp)
+                Text(price, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                if (sale != null && sale.onSale) Text("Save ${sale.percentOff}%", color = HarmonyRingBody.readable(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        lines.forEach { line ->
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Top) {
+                Icon(Icons.Default.Check, null, tint = HarmonyAccent, modifier = Modifier.size(16.dp).padding(top = 2.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(line, color = TextSecondary, fontSize = 14.sp, lineHeight = 19.sp)
+            }
+        }
+        extra()
+        if (onClick != null && lines.isEmpty()) {
+            Text("See what's in it ›", color = HarmonyAccent, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp, start = 32.dp))
+        }
+        if (button != null) {
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = onBuy, enabled = enabled, modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
+            ) { Text(button, color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+        }
+        if (note != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(note, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+    }
+}
+
+@Composable
+private fun CompareCard(faith: Boolean, modifier: Modifier = Modifier) {
+    GlassCard(modifier = modifier.fillMaxWidth(), glow = HarmonyRingFaith) {
+        Text("Three apps, or one that works together", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Spacer(Modifier.height(8.dp))
+        WebStore.SEPARATE_APPS.forEach { (what, price) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Text(what, color = TextMuted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(money(price) + "/yr", color = TextMuted, fontSize = 14.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Text("Together", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(money(WebStore.SEPARATE_APPS_TOTAL) + "/yr", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            Text("HolySteps Complete", color = HarmonyAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(WebStore.complete(WebStore.Term.YEAR).priceText + "/yr", color = HarmonyAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (faith) "And separate apps don't talk to each other. Here one walk counts for your prayer life, your body and your goals, and your devotional, walk and rest follow your day."
+            else "And separate apps don't talk to each other. Here one walk counts for your calm, your body and your goals, and your sessions, walk and rest follow your day.",
+            color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp
+        )
+        Spacer(Modifier.height(4.dp))
+        Text("Typical published US yearly prices, November 2026.", color = TextSubtle, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun Notice(text: String) {
+    Spacer(Modifier.height(8.dp))
+    Text(text, color = Color(0xFFFCD34D), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 17.sp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
+}
+
+private fun canBuy(acct: WebStore.Account, ends: com.holysteps.app.data.PlanEnds, item: WebStore.Item, now: Long, appState: AppState): Boolean =
+    !appState.webCheckoutBusy && WebStore.itemNote(acct, ends, item, now) !is WebStore.ItemNote.HasLifetime
+
+private fun buyLabel(item: WebStore.Item, appState: AppState, gift: Boolean): String = when {
+    // The Play build opens no checkout (no Google fee): the button says where to buy, and tapping it explains how.
+    com.holysteps.app.data.WebPayments.playNamesSiteOnly -> "${item.priceText} on our website"
+    appState.webCheckoutBusy -> "Opening checkout…"
+    gift -> "Buy as a gift · ${item.priceText}"
+    else -> "Buy ${item.name.substringBefore(" ·")} · ${item.priceText}"
+}
+
+/** The button for a higher/extra plan when the person already has one: an upgrade, not a first purchase. */
+private fun upgradeLabel(item: WebStore.Item, appState: AppState, toComplete: Boolean = false): String {
+    val head = if (toComplete) "Upgrade to Complete" else "Upgrade"
+    return when {
+        com.holysteps.app.data.WebPayments.playNamesSiteOnly -> "$head · ${item.priceText} on our website"
+        appState.webCheckoutBusy -> "Opening checkout…"
+        else -> "$head · ${item.priceText}"
+    }
+}
+
+private fun buyLine(acct: WebStore.Account, ends: com.holysteps.app.data.PlanEnds, item: WebStore.Item, now: Long, running: Set<Plan>): String =
+    when (val n = WebStore.itemNote(acct, ends, item, now)) {
+        is WebStore.ItemNote.HasLifetime -> "You already have this with no end date."
+        is WebStore.ItemNote.RunsUntil ->
+            if (n.stacked) "Your current time is kept — this runs until ${longDate(n.end)}."
+            else "Paid on our website and renews every ${if (item.term.days >= 365) "year" else "month"} until you cancel. It switches on here as soon as you pay."
+    }

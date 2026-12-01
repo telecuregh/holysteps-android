@@ -1,0 +1,731 @@
+package com.holysteps.app.data
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.util.Log
+import androidx.core.content.ContextCompat
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** What the circle screens show: the circle, who is in it, who is sharing a walk right now, and recent alerts. */
+data class SafetyUi(
+    val loaded: Boolean = false,
+    val circle: SafetyCircleInfo? = null,
+    val members: List<SafetyMember> = emptyList(),
+    val walks: Map<String, SafetyWalk> = emptyMap(),
+    val alerts: List<SafetyAlert> = emptyList(),
+    /** Why the circle couldn't be loaded ("offline", "denied" or "error"); empty when it loaded. */
+    val error: String = ""
+)
+
+/** One answer from the circle listener: the circle (null = not in one), or why it couldn't be read. */
+private data class CircleSnap(val info: SafetyCircleInfo?, val error: String = "")
+
+private fun listenerError(e: Exception): String = when ((e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code) {
+    com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED -> "denied"
+    com.google.firebase.firestore.FirebaseFirestoreException.Code.UNAVAILABLE -> "offline"
+    else -> "error"
+}
+
+sealed class SosOutcome {
+    data class Sent(val members: Int, val reachable: Int) : SosOutcome()
+    /** No connection right now: it is queued and goes out as soon as the phone is online. */
+    object Queued : SosOutcome()
+    object NoCircle : SosOutcome()
+    data class Failed(val message: String) : SosOutcome()
+}
+
+sealed class SosFlow {
+    object Idle : SosFlow()
+    data class Countdown(val secLeft: Int) : SosFlow()
+    object Sending : SosFlow()
+    data class Done(val outcome: SosOutcome, val lat: Double?, val lng: Double?) : SosFlow()
+}
+
+/**
+ * Runs Walk Safety for the whole process, so it keeps working with no screen open: it publishes the live walk while it
+ * is being shared, runs the safe-walk timer, raises an SOS, and keeps the push address current.
+ *
+ * Who is in a circle is changed only by the HolySteps server (see safety.ts); this talks to it for that, and writes to
+ * Firestore only the person's own live-walk document and push address (see the safety rules in firestore.rules).
+ */
+object SafetyManager {
+    private const val TAG = "SafetyManager"
+    private const val API = "https://holysteps.org/holysteps/api/safety"
+    private const val HOST = "holysteps.org"
+    private const val PREFS = "holysteps_safety"
+    private const val OUTBOX_KEY = "outbox"
+    private const val OUTBOX_WORK = "safety_outbox"
+    private const val OUTBOX_MAX = 40
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val started = AtomicBoolean(false)
+    @Volatile private var appContext: Context? = null
+    private val db get() = FirebaseFirestore.getInstance()
+
+    private val _local = MutableStateFlow(SafetyLocal())
+    val local: StateFlow<SafetyLocal> = _local.asStateFlow()
+    private val _sos = MutableStateFlow<SosFlow>(SosFlow.Idle)
+    val sos: StateFlow<SosFlow> = _sos.asStateFlow()
+
+    @Volatile private var lastPublished: SafetyLogic.PublishedFix? = null
+    private var checkInJob: Job? = null
+    private var sosJob: Job? = null
+
+    fun uid(): String? = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
+
+    // ── Start-up ─────────────────────────────────────────────────────────────
+
+    fun init(ctx: Context) {
+        val app = ctx.applicationContext
+        appContext = app
+        if (!started.compareAndSet(false, true)) return
+        SafetyNotifier.createChannels(app)
+        _local.value = load(app)
+        runCatching {
+            FirebaseAuth.getInstance().addAuthStateListener { a ->
+                if (a.currentUser != null) scope.launch { refreshMembership() }
+            }
+        }
+        scope.launch { resumeAfterRestart(app) }
+    }
+
+    /**
+     * Sharing is tied to a walk being recorded. If the app was killed mid-walk, the sharing it left behind is stale:
+     * the walk document stays (so the circle sees "last seen"), and a timer set on the server still fires. The person
+     * is asked whether they're OK instead of the circle being told they finished.
+     */
+    fun onWalkInterrupted() { appContext?.let { resumeAfterRestart(it) } }
+
+    private fun resumeAfterRestart(app: Context) {
+        val l = _local.value
+        if (!l.sharing || WalkLive.isRecording) return
+        val now = System.currentTimeMillis()
+        if (l.shareUntil in 1..now) {
+            // It expired long ago. Tidy up quietly.
+            update { it.copy(sharing = false, dueAt = 0, checkInPrompt = false) }
+            deleteWalkDoc()
+            send("due")
+            return
+        }
+        update { it.copy(sharing = false, checkInPrompt = true, promptKind = "STOPPED") }
+        SafetyNotifier.showCheckIn(app, stopped = true)
+    }
+
+    // ── The server ───────────────────────────────────────────────────────────
+
+    private fun parseFields(text: String): Map<String, Any?> = try {
+        val j = JSONObject(text)
+        j.keys().asSequence().associateWith { k -> j.opt(k)?.takeIf { it != JSONObject.NULL } }
+    } catch (_: Exception) { emptyMap() }
+
+    suspend fun call(body: JSONObject): SafetyResult = withContext(Dispatchers.IO) {
+        for (attempt in 0..1) {
+            val token = try { FirebaseAuth.getInstance().currentUser?.getIdToken(attempt == 1)?.await()?.token } catch (_: Exception) { null }
+                ?: return@withContext SafetyResult.Offline
+            val (code, text) = try { post(body.toString(), token) } catch (e: CancellationException) { throw e } catch (_: Exception) { return@withContext SafetyResult.Offline }
+            when {
+                code in 200..299 -> return@withContext SafetyResult.Ok(parseFields(text))
+                code == 401 && attempt == 0 -> continue            // stale sign-in token: refresh once
+                code >= 500 -> return@withContext SafetyResult.Offline
+                else -> {
+                    val f = parseFields(text)
+                    return@withContext SafetyResult.Rejected(code, f["code"]?.toString() ?: "", f["error"]?.toString() ?: "Something went wrong. Try again.")
+                }
+            }
+        }
+        SafetyResult.Offline
+    }
+
+    private fun post(body: String, idToken: String): Pair<Int, String> {
+        val u = URL(API)
+        require(u.protocol == "https" && u.host == HOST) { "blocked host" }
+        val c = u.openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 12_000
+            c.readTimeout = 20_000
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("Authorization", "Bearer $idToken")
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            return code to (stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(16 * 1024) } ?: "")
+        } finally { c.disconnect() }
+    }
+
+    private fun req(action: String) = JSONObject().put("action", action)
+
+    // ── Circle ───────────────────────────────────────────────────────────────
+
+    /** Looks up this person's circle (the server is the source of truth) and updates what the phone remembers. */
+    suspend fun refreshMembership() {
+        val me = uid() ?: return
+        try {
+            val snap = db.collection("safetyCircles").whereArrayContains("memberUids", me).limit(1).get().await()
+            val d = snap.documents.firstOrNull()
+            if (d == null) {
+                if (_local.value.circleId.isNotBlank()) leftCircleLocally()
+            } else {
+                val id = d.id
+                val owner = d.getString("ownerUid") ?: ""
+                if (_local.value.circleId != id || _local.value.ownerUid != owner) update { it.copy(circleId = id, ownerUid = owner) }
+                registerPushToken()
+            }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "refreshMembership", e) }
+    }
+
+    private fun joinedCircleLocally(id: String, owner: String) {
+        update { it.copy(circleId = id, ownerUid = owner) }
+        scope.launch { registerPushToken() }
+    }
+
+    private fun leftCircleLocally() {
+        stopSharingLocal()
+        update { it.copy(circleId = "", ownerUid = "", sosActive = false, sosAt = 0, checkInPrompt = false, shareNext = false) }
+        unregisterPush()
+    }
+
+    private fun withName(body: JSONObject): JSONObject = body.also { b -> _local.value.myName.trim().takeIf { it.isNotBlank() }?.let { b.put("name", it) } }
+
+    suspend fun createCircle(): SafetyResult {
+        val r = call(withName(req("create")))
+        if (r is SafetyResult.Ok) joinedCircleLocally(r.fields["circleId"]?.toString() ?: return r, uid() ?: "")
+        return r
+    }
+
+    suspend fun invite(): SafetyResult = call(req("invite"))
+
+    suspend fun join(code: String): SafetyResult {
+        val r = call(withName(req("join").put("code", code)))
+        if (r is SafetyResult.Ok) {
+            val id = r.fields["circleId"]?.toString() ?: return r
+            joinedCircleLocally(id, "")
+            refreshMembership()
+        }
+        return r
+    }
+
+    suspend fun leave(): SafetyResult {
+        if (_local.value.sharing) stopSharing(tellCircle = false)
+        val r = call(req("leave"))
+        if (r is SafetyResult.Ok) leftCircleLocally()
+        return r
+    }
+
+    suspend fun remove(uid: String): SafetyResult = call(req("remove").put("uid", uid))
+
+    // ── Live walk ────────────────────────────────────────────────────────────
+
+    private fun walksRef(circleId: String, uid: String) = db.collection("safetyCircles").document(circleId).collection("walks").document(uid)
+
+    private fun deleteWalkDoc() {
+        val me = uid() ?: return
+        val id = _local.value.circleId.ifBlank { return }
+        runCatching { walksRef(id, me).delete() }
+        lastPublished = null
+    }
+
+    /** The name the circle sees. A change is passed on to the circle (alerts use the name the server holds). */
+    fun setMyName(name: String) {
+        val n = name.trim().take(80)
+        if (n.isBlank() || n == _local.value.myName) return
+        val had = _local.value.myName.isNotBlank()
+        update { it.copy(myName = n) }
+        if (had && _local.value.inCircle) send("rename")
+    }
+
+    /** Starts sharing the walk that is being recorded. [dueMinutes] > 0 also starts the safe-walk timer. */
+    fun startSharing(hours: Int, dueMinutes: Int, tellCircle: Boolean = _local.value.tellOnStart) {
+        val l = _local.value
+        if (!l.inCircle || l.sharing) return
+        val now = System.currentTimeMillis()
+        val due = if (dueMinutes > 0) now + dueMinutes * 60_000L else 0L
+        update { it.copy(sharing = true, shareStartedAt = now, shareUntil = now + SafetyLogic.clampShareHours(hours) * 3_600_000L, dueAt = due, checkInPrompt = false) }
+        lastPublished = null
+        publishFromWalk(force = true)
+        if (due > 0) { send("due"); scheduleCheckIn() }
+        if (tellCircle) send("alert", kind = "START")
+    }
+
+    /** Stops sharing. [tellCircle] sends "finished their walk"; it is not sent when the person is leaving or an SOS is active. */
+    /**
+     * Stops sharing. [announce] tells the circle "finished" even if sharing had already stopped (the app was killed mid-walk
+     * and the person has now said they're fine). [checkin] means the person answered a check-in themselves.
+     */
+    fun stopSharing(tellCircle: Boolean, announce: Boolean = false, checkin: Boolean = false) {
+        val was = _local.value
+        if (!was.sharing && !was.checkInPrompt && was.dueAt == 0L) return
+        stopSharingLocal()
+        deleteWalkDoc()
+        if (was.dueAt > 0 || checkin) send("due", checkin = checkin)
+        if (tellCircle && (was.sharing || announce) && !was.sosActive) send("alert", kind = "ARRIVED", checkin = checkin)
+        SafetyNotifier.cancelCheckIn(appContext ?: return)
+    }
+
+    private fun stopSharingLocal() {
+        checkInJob?.cancel()
+        update { it.copy(sharing = false, shareStartedAt = 0, shareUntil = 0, dueAt = 0, checkInPrompt = false) }
+    }
+
+    /** The walk service calls this for every GPS fix. It only publishes while sharing, and never more often than the rhythm allows. */
+    fun onFix(lat: Double, lng: Double, accuracyM: Float, speedMps: Float?) {
+        val l = _local.value
+        if (!l.sharing || !l.inCircle) return
+        val now = System.currentTimeMillis()
+        if (l.shareUntil in 1..now) { stopSharing(tellCircle = true); return }
+        if (!SafetyLogic.validCoords(lat, lng) || !SafetyLogic.shouldPublish(lastPublished, lat, lng, now)) return
+        publish(lat, lng, accuracyM.toDouble(), (speedMps ?: 0f).toDouble(), now, force = false)
+    }
+
+    /** The walk ended (finished, discarded, or the service went away). */
+    fun onWalkEnded() {
+        if (_local.value.sharing) stopSharing(tellCircle = true)
+    }
+
+    private fun publishFromWalk(force: Boolean) {
+        val w = WalkLive.live.value
+        val p = w.last ?: return
+        publish(p.lat, p.lon, (w.accuracyM ?: 20f).toDouble(), ((w.speedKmh ?: 0.0) / 3.6), System.currentTimeMillis(), force)
+    }
+
+    private fun publish(lat: Double, lng: Double, accuracyM: Double, speedMps: Double, now: Long, force: Boolean) {
+        val me = uid() ?: return
+        val l = _local.value
+        if (!l.inCircle || !SafetyLogic.validCoords(lat, lng)) return
+        lastPublished = SafetyLogic.PublishedFix(lat, lng, now)
+        val w = WalkLive.live.value
+        val doc = SafetyLogic.walkDoc(
+            l.myName, "WALK", lat, lng, accuracyM, speedMps, w.distanceM,
+            l.shareStartedAt.takeIf { it > 0 } ?: now, now, l.shareUntil, l.dueAt, l.sosActive
+        )
+        // No waiting for the server's answer: offline, the write is queued by Firestore and goes out when the phone is back online.
+        walksRef(l.circleId, me).set(doc).addOnFailureListener { e ->
+            Log.w(TAG, "publish failed", e)
+            if ((e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                scope.launch { refreshMembership() }   // probably removed from the circle
+            }
+        }
+    }
+
+    // ── Safe-walk timer ──────────────────────────────────────────────────────
+
+    private fun scheduleCheckIn() {
+        checkInJob?.cancel()
+        val due = _local.value.dueAt
+        if (due <= 0 || !_local.value.sharing) return
+        checkInJob = scope.launch {
+            delay((due - System.currentTimeMillis()).coerceAtLeast(0))
+            val l = _local.value
+            if (l.sharing && l.dueAt == due) {
+                update { it.copy(checkInPrompt = true, promptKind = "TIMER") }
+                appContext?.let { SafetyNotifier.showCheckIn(it, stopped = false) }
+            }
+        }
+    }
+
+    /** "I'm OK". With [extend] the timer restarts for another stretch; otherwise sharing stops and the circle is told you're done. */
+    fun answerCheckIn(extend: Boolean) {
+        val l = _local.value
+        if (extend && l.sharing) {
+            val due = System.currentTimeMillis() + SafetyLogic.EXTEND_MINUTES * 60_000L
+            update { it.copy(dueAt = due, checkInPrompt = false) }
+            send("due", checkin = true)
+            scheduleCheckIn()
+            publishFromWalk(force = true)
+        } else {
+            stopSharing(tellCircle = true, announce = true, checkin = true)
+            update { it.copy(checkInPrompt = false) }
+        }
+        appContext?.let { SafetyNotifier.cancelCheckIn(it) }
+    }
+
+    fun changeTimer(minutes: Int) {
+        val l = _local.value
+        if (!l.sharing) return
+        val due = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L
+        update { it.copy(dueAt = due, checkInPrompt = false) }
+        send("due", checkin = true)
+        if (due > 0) scheduleCheckIn() else checkInJob?.cancel()
+    }
+
+    // ── SOS ──────────────────────────────────────────────────────────────────
+
+    /** Starts the 5-second countdown. Cancel it with [cancelSos]; at zero the SOS is sent. */
+    fun beginSos() {
+        if (_sos.value !is SosFlow.Idle && _sos.value !is SosFlow.Done) return
+        if (!_local.value.inCircle) { _sos.value = SosFlow.Done(SosOutcome.NoCircle, null, null); return }
+        sosJob?.cancel()
+        sosJob = scope.launch {
+            for (s in SAFETY_SOS_COUNTDOWN_SEC downTo 1) { _sos.value = SosFlow.Countdown(s); delay(1000) }
+            _sos.value = SosFlow.Sending
+            val (outcome, loc) = sendSos()
+            _sos.value = SosFlow.Done(outcome, loc?.first, loc?.second)
+        }
+    }
+
+    fun cancelSos() { sosJob?.cancel(); _sos.value = SosFlow.Idle }
+
+    /** After a failed SOS: send it again straight away (the person already confirmed it once). */
+    fun resendSos() {
+        if (_sos.value !is SosFlow.Done) return
+        sosJob?.cancel()
+        sosJob = scope.launch {
+            _sos.value = SosFlow.Sending
+            val (outcome, loc) = sendSos()
+            _sos.value = SosFlow.Done(outcome, loc?.first, loc?.second)
+        }
+    }
+    fun dismissSos() { if (_sos.value is SosFlow.Done) _sos.value = SosFlow.Idle }
+
+    private suspend fun sendSos(): Pair<SosOutcome, Pair<Double, Double>?> {
+        val app = appContext
+        val loc = if (app != null) bestLocation(app) else null
+        val now = System.currentTimeMillis()
+        // The server drops the safe-walk timer when an SOS comes in (the circle has been told something more urgent).
+        checkInJob?.cancel()
+        update { it.copy(sosActive = true, sosAt = now, checkInPrompt = false, dueAt = 0) }
+        app?.let { SafetyNotifier.cancelCheckIn(it) }
+        // An SOS during a walk that wasn't being shared starts sharing it, so the circle can follow.
+        if (WalkLive.isRecording && !_local.value.sharing) startSharing(hours = 2, dueMinutes = 0, tellCircle = false)
+        if (_local.value.sharing) publishFromWalk(force = true)
+        val id = send("alert", kind = "SOS", lat = loc?.first, lng = loc?.second, kick = false) ?: return SosOutcome.Failed("HolySteps isn't ready yet.") to loc
+        drainOrSchedule()
+        return when (val r = results.remove(id)) {
+            null -> SosOutcome.Queued to loc                   // no connection: it is saved and goes out the moment there is one
+            is SafetyResult.Ok -> SosOutcome.Sent((r.fields["members"] as? Number)?.toInt() ?: 0, (r.fields["reachable"] as? Number)?.toInt() ?: 0) to loc
+            is SafetyResult.Offline -> SosOutcome.Queued to loc
+            is SafetyResult.Rejected -> when (r.code) {
+                "no_circle" -> SosOutcome.NoCircle to loc
+                else -> SosOutcome.Failed(r.message) to loc
+            }
+        }
+    }
+
+    /** "I'm safe": ends the SOS and tells the circle. */
+    fun imSafe() {
+        if (!_local.value.sosActive) return
+        update { it.copy(sosActive = false, sosAt = 0) }
+        if (_local.value.sharing) publishFromWalk(force = true)
+        send("alert", kind = "SAFE", checkin = true)
+        dismissSos()
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun bestLocation(ctx: Context): Pair<Double, Double>? {
+        WalkLive.live.value.last?.takeIf { WalkLive.isRecording }?.let { return it.lat to it.lon }
+        val fine = ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) return null
+        try {
+            val client = LocationServices.getFusedLocationProviderClient(ctx)
+            val cts = CancellationTokenSource()
+            val fresh = try {
+                withTimeoutOrNull(6_000) { client.getCurrentLocation(if (fine) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token).await() }
+            } finally { cts.cancel() }
+            val l = fresh ?: withTimeoutOrNull(2_000) { client.lastLocation.await() }
+            if (l != null && SafetyLogic.validCoords(l.latitude, l.longitude)) return l.latitude to l.longitude
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { /* fall through to the phone's own last position */ }
+        return try {
+            val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            val l = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).mapNotNull { runCatching { lm?.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+            l?.takeIf { SafetyLogic.validCoords(it.latitude, it.longitude) }?.let { it.latitude to it.longitude }
+        } catch (_: Exception) { null }
+    }
+
+    // ── Push address ─────────────────────────────────────────────────────────
+
+    /** Push (FCM) is switched on while the person is in a circle (Live Rooms may want it too; see PushRegistry). */
+    suspend fun registerPushToken() {
+        val app = appContext ?: return
+        if (uid() == null || !_local.value.inCircle) return
+        PushRegistry.want(app, PushRegistry.SAFETY, true)
+    }
+
+    fun onNewToken(ctx: Context, @Suppress("UNUSED_PARAMETER") token: String) {
+        init(ctx)
+        PushRegistry.onNewToken(ctx)
+    }
+
+    private fun unregisterPush() {
+        appContext?.let { PushRegistry.want(it, PushRegistry.SAFETY, false) }
+    }
+
+    // ── Settings ─────────────────────────────────────────────────────────────
+
+    fun setShareNext(on: Boolean, hours: Int = _local.value.nextHours, dueMin: Int = _local.value.nextDueMin) =
+        update { it.copy(shareNext = on, nextHours = SafetyLogic.clampShareHours(hours), nextDueMin = dueMin) }
+
+    fun setTellOnStart(on: Boolean) = update { it.copy(tellOnStart = on) }
+
+    fun setEmergencyNumber(raw: String): Boolean {
+        val n = SafetyLogic.cleanEmergencyNumber(raw) ?: return false
+        appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putBoolean("emergencyNumberChosen", true)?.apply()
+        update { it.copy(emergencyNumber = n) }
+        return true
+    }
+
+    /** A walk just started: if the person asked to share the next one, do. */
+    fun onWalkStarted() {
+        val l = _local.value
+        if (l.shareNext && l.inCircle && !l.sharing) startSharing(l.nextHours, l.nextDueMin)
+    }
+
+    // ── Outbox: what the circle must hear, in order, even after no signal or a restart ──────────────────
+
+    private val outboxLock = Any()
+    private val drainLock = Mutex()
+    /** What happened to each call the moment it went out, for the one screen that waits on it (SOS). */
+    private val results = ConcurrentHashMap<String, SafetyResult>()
+    private val random = SecureRandom()
+
+    private fun newId(): String {
+        val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+        return (1..24).map { alphabet[random.nextInt(alphabet.length)] }.joinToString("")
+    }
+
+    private fun readOutbox(ctx: Context): List<SafetyOp> =
+        SafetyOutbox.decode(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(OUTBOX_KEY, "[]") ?: "[]")
+
+    @SuppressLint("ApplySharedPref")   // on purpose: an SOS must be on disk before anything tries to send it
+    private fun writeOutbox(ctx: Context, ops: List<SafetyOp>) {
+        val a = SafetyOutbox.encode(ops)
+        // commit, not apply: an SOS must be on disk before anything tries to send it.
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(OUTBOX_KEY, a).commit()
+    }
+
+    /** Adds a call to the outbox and starts sending. Returns its id (null if the app isn't set up yet). */
+    private fun send(action: String, kind: String = "", lat: Double? = null, lng: Double? = null, checkin: Boolean = false, kick: Boolean = true): String? {
+        val app = appContext ?: return null
+        val now = System.currentTimeMillis()
+        val id = newId()
+        synchronized(outboxLock) { writeOutbox(app, SafetyOutbox.add(readOutbox(app), SafetyOp(id, action, kind, lat, lng, checkin, now), OUTBOX_MAX)) }
+        if (kick) scope.launch { drainOrSchedule() }
+        return id
+    }
+
+    /** Sends what it can now; whatever is left goes to WorkManager, which tries again when there is a connection. */
+    private suspend fun drainOrSchedule() {
+        val app = appContext ?: return
+        if (!drain()) scheduleDrain(app)
+    }
+
+    private fun scheduleDrain(app: Context) {
+        val urgent = synchronized(outboxLock) { readOutbox(app).any { it.urgent } }
+        val work = OneTimeWorkRequestBuilder<SafetyApiWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .apply {
+                if (urgent) {
+                    setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                    setBackoffCriteria(BackoffPolicy.LINEAR, 15, TimeUnit.SECONDS)
+                } else setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            }
+            .build()
+        // An SOS replaces a slower pending run so it goes out as soon as possible; otherwise keep the one already waiting.
+        runCatching { WorkManager.getInstance(app).enqueueUniqueWork(OUTBOX_WORK, if (urgent) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, work) }
+    }
+
+    /** True when the outbox is empty. One sender at a time, oldest first, urgent calls ahead of the rest. */
+    internal suspend fun drain(): Boolean = drainLock.withLock {
+        val app = appContext ?: return@withLock false
+        while (true) {
+            val op = synchronized(outboxLock) { SafetyOutbox.next(readOutbox(app)) } ?: return@withLock true
+            val r = sendOp(op)
+            synchronized(outboxLock) { writeOutbox(app, SafetyOutbox.afterSend(readOutbox(app), op.id, delivered = r !is SafetyResult.Offline)) }
+            if (r !is SafetyResult.Offline) {
+                results[op.id] = r
+                if (results.size > 50) results.keys.filter { it != op.id }.take(results.size - 50).forEach { results.remove(it) }
+            } else return@withLock false
+        }
+        @Suppress("UNREACHABLE_CODE") false
+    }
+
+    private suspend fun sendOp(op: SafetyOp): SafetyResult {
+        if (SafetyOutbox.expired(op, System.currentTimeMillis())) return SafetyResult.Ok()     // too old to be useful now
+        val body = req(op.action)
+        when (op.action) {
+            "alert" -> {
+                body.put("kind", op.kind).put("rid", op.id)
+                if (op.lat != null && op.lng != null) body.put("lat", op.lat).put("lng", op.lng)
+            }
+            "due" -> body.put("dueAt", _local.value.dueAt)
+            "rename" -> body.put("name", _local.value.myName.trim().ifBlank { return SafetyResult.Ok() })
+        }
+        if (op.checkin) body.put("checkin", true)
+        return call(body)
+    }
+
+    // ── What the circle screens watch ────────────────────────────────────────
+
+    private fun circleFlow(uid: String): Flow<CircleSnap> = callbackFlow {
+        val reg = db.collection("safetyCircles").whereArrayContains("memberUids", uid).limit(1).addSnapshotListener { snap, err ->
+            // Say so instead of leaving the screen loading forever.
+            if (err != null) { Log.w(TAG, "circle listener", err); trySend(CircleSnap(null, listenerError(err))); return@addSnapshotListener }
+            val d = snap?.documents?.firstOrNull()
+            @Suppress("UNCHECKED_CAST")
+            val info = d?.let { SafetyCircleInfo(it.id, it.getString("ownerUid") ?: "", (it.get("memberUids") as? List<String>) ?: emptyList()) }
+            // Keep what the phone remembers in step with the server (never with the phone's own cache, which can be empty).
+            if (snap != null && !snap.metadata.isFromCache) {
+                val l = _local.value
+                when {
+                    info == null && l.inCircle -> leftCircleLocally()               // removed by the owner, or the circle closed
+                    info != null && (l.circleId != info.id || l.ownerUid != info.ownerUid) -> update { it.copy(circleId = info.id, ownerUid = info.ownerUid) }
+                }
+            }
+            trySend(CircleSnap(info))
+        }
+        awaitClose { reg.remove() }
+    }
+
+    private fun membersFlow(circleId: String): Flow<List<SafetyMember>> = callbackFlow {
+        val reg = db.collection("safetyCircles").document(circleId).collection("members").addSnapshotListener { snap, err ->
+            if (err != null) { Log.w(TAG, "members listener", err); trySend(emptyList()); return@addSnapshotListener }
+            trySend(snap?.documents?.map { SafetyMember(it.id, it.getString("displayName") ?: "A friend", it.getLong("joinedAt") ?: 0L) }
+                ?.sortedBy { it.joinedAt } ?: emptyList())
+        }
+        awaitClose { reg.remove() }
+    }
+
+    private fun walksFlow(circleId: String): Flow<Map<String, SafetyWalk>> = callbackFlow {
+        val reg = db.collection("safetyCircles").document(circleId).collection("walks").addSnapshotListener { snap, err ->
+            if (err != null) { Log.w(TAG, "walks listener", err); trySend(emptyMap()); return@addSnapshotListener }
+            val out = HashMap<String, SafetyWalk>()
+            for (d in snap?.documents ?: emptyList()) {
+                val lat = d.getDouble("lat") ?: continue
+                val lng = d.getDouble("lng") ?: continue
+                if (!SafetyLogic.validCoords(lat, lng)) continue
+                out[d.id] = SafetyWalk(
+                    d.id, d.getString("displayName") ?: "A friend", d.getString("activity") ?: "WALK", lat, lng,
+                    d.getDouble("accuracy") ?: 0.0, d.getDouble("speedMps") ?: 0.0, d.getDouble("distanceM") ?: 0.0,
+                    d.getLong("startedAt") ?: 0L, d.getLong("updatedAt") ?: 0L, d.getLong("shareUntil") ?: 0L, d.getLong("dueAt") ?: 0L,
+                    d.getBoolean("sos") ?: false
+                )
+            }
+            trySend(out)
+        }
+        awaitClose { reg.remove() }
+    }
+
+    private fun alertsFlow(circleId: String): Flow<List<SafetyAlert>> = callbackFlow {
+        val since = System.currentTimeMillis() - SafetyLogic.ALERT_FEED_MS
+        val reg: ListenerRegistration = db.collection("safetyCircles").document(circleId).collection("alerts")
+            .whereGreaterThan("at", since).orderBy("at", Query.Direction.DESCENDING).limit(30)
+            .addSnapshotListener { snap, err ->
+                if (err != null) { Log.w(TAG, "alerts listener", err); trySend(emptyList()); return@addSnapshotListener }
+                trySend(snap?.documents?.mapNotNull { d ->
+                    SafetyAlert(d.id, d.getString("fromUid") ?: return@mapNotNull null, d.getString("name") ?: "Someone",
+                        d.getString("kind") ?: return@mapNotNull null, d.getLong("at") ?: return@mapNotNull null, d.getDouble("lat"), d.getDouble("lng"))
+                } ?: emptyList())
+            }
+        awaitClose { reg.remove() }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observe(): Flow<SafetyUi> {
+        val me = uid() ?: return flowOf(SafetyUi(loaded = true))
+        return circleFlow(me).flatMapLatest { snap ->
+            val c = snap.info
+            when {
+                snap.error.isNotEmpty() -> flowOf(SafetyUi(loaded = true, error = snap.error))
+                c == null -> flowOf(SafetyUi(loaded = true))
+                // Each part reports something even when it fails, so one bad listener can't hold the whole screen.
+                else -> combine(membersFlow(c.id), walksFlow(c.id), alertsFlow(c.id)) { m, w, a -> SafetyUi(true, c, m, w, a) }
+            }
+        }.onStart { emit(SafetyUi(loaded = false)) }
+    }
+
+    // ── Storage on the phone ─────────────────────────────────────────────────
+
+    private fun update(f: (SafetyLocal) -> SafetyLocal) {
+        val n = _local.updateAndGet(f)
+        appContext?.let { save(it, n) }
+    }
+
+    private fun save(ctx: Context, l: SafetyLocal) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("circleId", l.circleId).putString("ownerUid", l.ownerUid).putString("myName", l.myName)
+            .putBoolean("sharing", l.sharing).putLong("shareStartedAt", l.shareStartedAt).putLong("shareUntil", l.shareUntil).putLong("dueAt", l.dueAt)
+            .putBoolean("checkInPrompt", l.checkInPrompt).putString("promptKind", l.promptKind)
+            .putBoolean("sosActive", l.sosActive).putLong("sosAt", l.sosAt)
+            .putBoolean("shareNext", l.shareNext).putInt("nextHours", l.nextHours).putInt("nextDueMin", l.nextDueMin)
+            .putBoolean("tellOnStart", l.tellOnStart).putString("emergencyNumber", l.emergencyNumber)
+            .apply()
+    }
+
+    private fun load(ctx: Context): SafetyLocal {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return SafetyLocal(
+            circleId = p.getString("circleId", "") ?: "", ownerUid = p.getString("ownerUid", "") ?: "", myName = p.getString("myName", "") ?: "",
+            sharing = p.getBoolean("sharing", false), shareStartedAt = p.getLong("shareStartedAt", 0), shareUntil = p.getLong("shareUntil", 0), dueAt = p.getLong("dueAt", 0),
+            checkInPrompt = p.getBoolean("checkInPrompt", false), promptKind = p.getString("promptKind", "TIMER") ?: "TIMER",
+            sosActive = p.getBoolean("sosActive", false), sosAt = p.getLong("sosAt", 0),
+            shareNext = p.getBoolean("shareNext", false), nextHours = p.getInt("nextHours", 2), nextDueMin = p.getInt("nextDueMin", 0),
+            tellOnStart = p.getBoolean("tellOnStart", true),
+            // Until the person picks a number, it follows the country the phone is in (older versions saved 911 for everyone).
+            emergencyNumber = (if (p.getBoolean("emergencyNumberChosen", false)) SafetyLogic.cleanEmergencyNumber(p.getString("emergencyNumber", "") ?: "") else null)
+                ?: SafetyLogic.defaultEmergencyNumber(phoneCountryIso(ctx))
+        )
+    }
+}
+
+/** Sends what is waiting in the Walk Safety outbox once there is a connection. See [SafetyManager]. */
+class SafetyApiWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result = try {
+        SafetyManager.init(applicationContext)
+        if (SafetyManager.drain()) Result.success() else Result.retry()
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("SafetyManager", "outbox run failed", e); Result.retry() }
+
+    /** Needed so an urgent call can run as an expedited job on Android 11 and older. */
+    override suspend fun getForegroundInfo(): ForegroundInfo = SafetyNotifier.syncForegroundInfo(applicationContext)
+}

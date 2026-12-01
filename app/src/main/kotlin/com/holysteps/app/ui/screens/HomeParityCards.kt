@@ -1,0 +1,363 @@
+package com.holysteps.app.ui.screens
+
+import com.holysteps.app.ui.premium.Text
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.holysteps.app.BuildConfig
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.holysteps.app.data.*
+import com.holysteps.app.ui.components.GlassCard
+import com.holysteps.app.ui.components.StatRing
+import com.holysteps.app.ui.components.ToolItem
+import com.holysteps.app.ui.components.ToolSection
+import com.holysteps.app.ui.theme.*
+
+// The parts of the iPhone's Home (HomeView.swift) that Android's Today tab didn't have, so both apps open on the
+// same things: today's rings, the four big tiles, Quick Access, the week strip and the help footer.
+
+/** "Today's harmony": steps, prayers, and the cycle day (women) or last night's sleep (men, or no cycle yet). */
+@Composable
+fun HomeHarmonyRings(state: AppState, isMale: Boolean, onNavigate: (String) -> Unit) {
+    val goal = state.user.stepGoal.coerceAtLeast(1)
+    val prayers = state.prayerDone.count { it }
+    val sleepMin = state.wearForInsights()?.sleep?.minutes?.takeIf { it > 0 }
+    val hasCycle = !isMale && state.user.lastPeriodStart.isNotBlank()
+    GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(), warm = true) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            Text("TODAY'S HARMONY", color = HarmonyPeachItalic, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                HomeRing("Steps", "%,d".format(state.todaySteps), Color(0xFF56B892), state.todaySteps.toFloat() / goal) { onNavigate("walk") }
+                HomeRing("Prayer", "$prayers/4", Color(0xFF9D7FEA), prayers / 4f) { onNavigate("faith") }
+                when {
+                    hasCycle -> HomeRing(state.cyclePhase.label, "Day ${state.currentCycleDay}", Color(0xFFE57A9E),
+                        state.currentCycleDay.toFloat() / state.user.cycleLength.coerceAtLeast(1)) { onNavigate("cycle") }
+                    sleepMin != null -> HomeRing("Sleep", "${sleepMin / 60}h ${"%02d".format(sleepMin % 60)}m", Color(0xFF64A5E8), sleepMin / 480f) { onNavigate("sleep") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeRing(label: String, value: String, color: Color, progress: Float, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(4.dp)) {
+        StatRing(progress = progress.coerceIn(0f, 1f), size = 74.dp, color = color, value = value, label = "", strokeWidth = 8f)
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    }
+}
+
+/** The four big doors, as on iPhone: Faith, Fitness, Cycle (or Men's), Sleep. */
+@Composable
+fun HomeTiles(isMale: Boolean, onNavigate: (String) -> Unit) {
+    Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HomeTile("🙏", "Faith", "Pray, read and listen", Color(0xFFC77D92), Modifier.weight(1f)) { onNavigate("faith") }
+            HomeTile("👣", "Fitness", "Steps and walks", Color(0xFF56B892), Modifier.weight(1f)) { onNavigate("walk") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (isMale) HomeTile("💪", "Men's health", "Strength and energy", Color(0xFF8B5CF6), Modifier.weight(1f)) { onNavigate("mens_health") }
+            else HomeTile("🌸", "Cycle", "Your rhythm, day by day", Color(0xFFE57A9E), Modifier.weight(1f)) { onNavigate("cycle") }
+            HomeTile("🌙", "Sleep", "Stories and night prayers", Color(0xFF64A5E8), Modifier.weight(1f)) { onNavigate("sleep") }
+        }
+    }
+}
+
+@Composable
+private fun HomeTile(emoji: String, title: String, sub: String, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).background(tint.copy(alpha = 0.14f))
+            .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClick = onClick).padding(14.dp)
+    ) {
+        Text(emoji, fontSize = 24.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text(sub, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+    }
+}
+
+/** Quick Access: the same six shortcuts as the iPhone's Home (also under Explore). */
+@Composable
+fun HomeQuickAccess(state: AppState, faith: Boolean, onNavigate: (String) -> Unit) {
+    ToolSection("Quick Access", listOfNotNull(
+        if (state.aiFeaturesOn) ToolItem(Icons.Default.Forum, HarmonyRingFaith, if (faith) "Faith Chat" else "Coach Chat", "Ask anything") { onNavigate("chat") } else null,
+        ToolItem(Icons.Default.Headphones, HarmonyRingMind, if (faith) "Sanctuary" else "Calm", "Guided sessions") { onNavigate("audio") },
+        ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, if (faith) "Prayer Walk" else "Mindful Walk", "Walk with purpose") { onNavigate(if (faith) "prayer_walk" else "mindful_walk") },
+        ToolItem(Icons.Default.Checklist, HarmonyPeachItalic, if (faith) "Prayer List" else "Intentions", "What you're holding") { onNavigate("prayer_list") },
+        ToolItem(Icons.Default.Book, HarmonyRingBody, "Journal", "Write it down") { onNavigate("journal") },
+        ToolItem(Icons.Default.Groups, HarmonyRingCycle, "Circles", "Grow with friends") { onNavigate("habit_circles") }
+    ), visible = 6)
+}
+
+/** "This week": opens the weekly recap, as on iPhone. */
+@Composable
+fun HomeWeekStrip(faith: Boolean, onNavigate: (String) -> Unit) {
+    GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().clickable(role = Role.Button) { onNavigate("weekly_report") }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("📅", fontSize = 22.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("This week", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(if (faith) "Your week with God and your body" else "Your week: body, sleep and mind", color = TextMuted, fontSize = 12.sp)
+            }
+            Text("›", color = TextMuted, fontSize = 20.sp)
+        }
+    }
+}
+
+/** The help footer every Home ends with: 988 one tap away, and the safety circle. */
+@Composable
+fun HomeHelpFooter(onNavigate: (String) -> Unit) {
+    val uri = LocalUriHandler.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Having a hard time? You don't have to carry it alone.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Text("Call or text 988", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                modifier = Modifier.clickable(role = Role.Button) { runCatching { uri.openUri("tel:988") } }.padding(6.dp))
+            Text("Safety help", color = TextMuted, fontSize = 13.sp,
+                modifier = Modifier.clickable(role = Role.Button) { onNavigate("safety") }.padding(6.dp))
+        }
+    }
+}
+
+/** Only on the sideloaded (direct APK) build: the Play Store version is a fresh install signed with a different key,
+ *  so it can't upgrade in place — the old app is removed and on-device data goes with it. This nudges the user to back
+ *  up or sign in first, so they can restore on the Play version. Dismissible, and never shown on the Play build. */
+@Composable
+fun SwitchToPlayCard(onNavigate: (String) -> Unit) {
+    if (BuildConfig.STORE == "play") return
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("hs_home", Context.MODE_PRIVATE) }
+    var dismissed by remember { mutableStateOf(prefs.getBoolean("switchPlayNotice", false)) }
+    if (dismissed) return
+    GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(4.dp)) {
+            Text("Moving to the Play Store?", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "The Play Store version installs fresh, so this copy is removed first and anything only on this phone goes with it. Back up or sign in now, then restore on the Play version and nothing is lost.",
+                color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Back up or sign in →", color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(role = Role.Button) { onNavigate("backup") }.padding(vertical = 4.dp)
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "Dismiss", color = TextMuted, fontSize = 13.sp,
+                    modifier = Modifier.clickable(role = Role.Button) {
+                        prefs.edit().putBoolean("switchPlayNotice", true).apply(); dismissed = true
+                    }.padding(vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * "How are you feeling?" on Home: one tap names a feeling and the right session starts, picked by ListenPlanner
+ * (never one heard lately, free ones for accounts without a plan). Hidden once today's check-in is in and the
+ * person has already listened today, so Home stays calm.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun FeelingCard(state: AppState, onNavigate: (String) -> Unit) {
+    val context = LocalContext.current
+    val faith = state.user.contentMode.isFaith
+    val premiumOk = state.user.canUse(Feature.SANCTUARY_FULL)
+    val moments = remember(state.user) { visibleMoments(state) }
+    val feelings = buildList {
+        add(Triple("Anxious", "🫂", SanctuaryMoment.ANXIOUS))
+        add(Triple("Overwhelmed", "🌬️", null))   // a breath, not a session
+        add(Triple("Need strength", "🛡️", SanctuaryMoment.STRENGTH))
+        add(Triple("Hurting in a relationship", "💞", SanctuaryMoment.RELATIONSHIPS))
+        add(Triple("Just worked out", "💪", SanctuaryMoment.POST_WORKOUT))
+        add(Triple("Period days", "🌸", SanctuaryMoment.CYCLE))
+        add(Triple("Menopause symptoms", "🌿", SanctuaryMoment.MENOPAUSE))
+    }.filter { it.third == null || it.third in moments }
+    GlassCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth()) {
+        Text("How are you feeling?", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text("Tap one and the right audio starts.", color = TextMuted, fontSize = 12.sp)
+        // Something the app already noticed today (a low check-in, a workout, period days) comes first.
+        ListenPlanner.suggestion(state, moments)?.let { (m, why) ->
+            val j = remember(m) { ListenPlanner.forFeeling(context, m, faith, premiumOk) }
+            if (j != null) Text("✨ ${com.holysteps.app.i18n.tr(why)} · ${j.title} ›", color = m.color(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 6.dp).clickable { onNavigate("sanctuary/${j.id}") })
+        }
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            feelings.forEach { (label, emoji, moment) ->
+                Row(
+                    Modifier.clip(RoundedCornerShape(20.dp)).background(NeutralOverlay(0.05f))
+                        .border(1.dp, NeutralOverlay(0.1f), RoundedCornerShape(20.dp))
+                        .clickable {
+                            val id = if (moment == null) {
+                                val a = BreathAdvisor.advise(java.time.LocalTime.now().hour, true, false, false, null, 5)
+                                "${if (faith) "breath" else "wbreath"}_${a.pattern.name.lowercase()}_${a.minutes}"
+                            } else ListenPlanner.forFeeling(context, moment, faith, premiumOk)?.id
+                            if (id != null) onNavigate("sanctuary/$id") else onNavigate("audio")
+                        }.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(emoji, fontSize = 12.sp)
+                    Spacer(Modifier.width(5.dp))
+                    Text(label, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The morning, midday or evening session, on Home at its time: only when the person turned that rhythm on (or it is
+ * already their habit) and hasn't listened yet today. The rest of the time Home doesn't mention it.
+ */
+@Composable
+fun RhythmSessionCard(state: AppState, onNavigate: (String) -> Unit) {
+    val context = LocalContext.current
+    val uses by Habits.uses.collectAsState()
+    val plans by ListenPlanner.plans.collectAsState()
+    val premiumOk = state.user.canUse(Feature.SANCTUARY_FULL)
+    remember(premiumOk) { ListenPlanner.remember(context, state.user.contentMode.isFaith, premiumOk); 0 }
+    val j = remember(uses, plans) { ListenPlanner.dueOnHome(context, uses) } ?: return
+    val slot = ListenPlanner.slotFor(java.time.LocalDateTime.now().hour)
+    GlassCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clickable { onNavigate("sanctuary/${j.id}") }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(slot.moment.emoji, fontSize = 24.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(com.holysteps.app.i18n.tr(slot.label), color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(j.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(j.minutesLabel, color = TextMuted, fontSize = 12.sp)
+            }
+            Icon(Icons.Default.PlayArrow, "Play", tint = HarmonyAccent, modifier = Modifier.size(30.dp))
+        }
+    }
+}
+
+private fun SanctuaryMoment.color() = Color(android.graphics.Color.parseColor(colorHex)).copy(alpha = 1f)
+
+/**
+ * After someone listens to this week's sermon more than once, Home invites them to reflect on it: three short
+ * questions saved to their Faith Journal. The step they choose comes back next week as "how did it go?".
+ */
+@Composable
+fun SermonReflectionCard(state: AppState, onSaveJournal: (String) -> Unit, onNavigate: (String) -> Unit) {
+    if (!state.user.contentMode.isFaith) return
+    val context = LocalContext.current
+    val uses by Habits.uses.collectAsState()
+    val sermon = remember { SermonWeek.current(context) }
+    var hidden by remember { mutableStateOf(false) }
+    var writing by remember { mutableStateOf(false) }
+    val follow = remember(hidden) { SermonReflection.followUp(context, sermon.id) }
+    if (hidden) return
+
+    if (follow != null) {
+        GlassCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth()) {
+            Text("From last week's sermon", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(follow.first, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("You said you'd: ${follow.second}", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                listOf("I did it 🙌", "Still working on it", "Not yet").forEach { label ->
+                    Text(label, color = PurpleText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable {
+                        onSaveJournal("Last week's step from \"${follow.first}\": ${follow.second}\n$label")
+                        SermonReflection.followedUp(context); hidden = true
+                    })
+                }
+            }
+        }
+        return
+    }
+
+    if (!remember(uses) { SermonReflection.shouldInvite(context, uses, sermon.id) }) return
+    val (n, _) = remember(uses) { SermonReflection.listens(uses, sermon.id) }
+    GlassCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth(), warm = true) {
+        Text("✍️ Let it sink in", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(sermon.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(if (n >= 2) "You've listened $n times this week. Three short questions help it stay with you." else "You keep coming back to this one. Three short questions help it stay with you.",
+            color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Text("Reflect", color = PurpleText, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { writing = true })
+            Text("Hear it again", color = TextMuted, fontSize = 14.sp, modifier = Modifier.clickable { onNavigate("sanctuary/${sermon.id}") })
+            Text("Later", color = TextMuted, fontSize = 14.sp, modifier = Modifier.clickable { SermonReflection.later(context, sermon.id); hidden = true })
+        }
+    }
+    if (writing) {
+        val answers = remember { androidx.compose.runtime.mutableStateListOf("", "", "") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { writing = false },
+            title = { Text("Reflect on ${sermon.title}", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    SermonReflection.PROMPTS.forEachIndexed { i, q ->
+                        Text(q, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = if (i == 0) 0.dp else 12.dp))
+                        androidx.compose.material3.OutlinedTextField(value = answers[i], onValueChange = { answers[i] = it.take(600) },
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp), minLines = 2)
+                    }
+                    Text("Saved to your Faith Journal, on this phone.", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(enabled = answers.any { it.isNotBlank() }, onClick = {
+                    onSaveJournal(SermonReflection.save(context, sermon.id, sermon.title, answers.toList()))
+                    writing = false; hidden = true
+                }) { Text("Save") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { writing = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+/**
+ * Home shows at most [MAX] of its smart cards at once, the most useful first, so it never piles up. Order:
+ * a sermon reflection waiting, the session due now, the first-week step, the season walk, then "right now" and the
+ * learned "for you" card. "How are you feeling?" is a quick question, not a card in the queue, so it always shows.
+ */
+object HomeRanking {
+    const val MAX = 3
+    enum class Card { REFLECTION, SESSION, FIRST_WEEK, SEASON, RIGHT_NOW, FOR_YOU }
+
+    fun pick(ctx: android.content.Context, state: AppState, uses: List<Habits.Use>): Set<Card> {
+        val faith = state.user.contentMode.isFaith
+        val sermonId = if (faith) runCatching { SermonWeek.current(ctx).id }.getOrNull() else null
+        val eligible = buildList {
+            if (sermonId != null && (SermonReflection.followUp(ctx, sermonId) != null || SermonReflection.shouldInvite(ctx, uses, sermonId))) add(Card.REFLECTION)
+            if (ListenPlanner.dueOnHome(ctx, uses) != null) add(Card.SESSION)
+            if (!ctx.getSharedPreferences("first_week", android.content.Context.MODE_PRIVATE).getBoolean("closed", false) &&
+                FirstWeek.dayOf(state.user.trialUsedAt, PlanClock.now()) != 0) add(Card.FIRST_WEEK)
+            if (faith && SeasonWalks.current(todayString()) != null) add(Card.SEASON)
+            add(Card.RIGHT_NOW)
+            add(Card.FOR_YOU)
+        }
+        return eligible.take(MAX).toSet()
+    }
+}

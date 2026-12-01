@@ -1,0 +1,366 @@
+package com.holysteps.app.data
+
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Walk Safety: the pure rules and wording. A "safety circle" is a few people (family or friends) who can see each
+// other's live walks, get each other's SOS, and are told when a safe-walk timer runs out unanswered.
+// The server side is in HolySteps-admin (safety.ts / safetyCore.ts); who is in a circle is only ever changed there.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const val SAFETY_FREE_CIRCLE_MAX = 4
+const val SAFETY_FAMILY_CIRCLE_MAX = 10
+const val SAFETY_SOS_COUNTDOWN_SEC = 5
+const val SAFETY_SOS_HOLD_MS = 1500L
+const val SAFETY_DEFAULT_EMERGENCY_NUMBER = "911"
+/** How long past a safe-walk timer the server waits before telling the circle (matches OVERDUE_GRACE_MS in safetyCore.ts). */
+const val SAFETY_OVERDUE_GRACE_MS = 3 * 60_000L
+
+data class SafetyCircleInfo(val id: String, val ownerUid: String, val memberUids: List<String>)
+
+data class SafetyMember(val uid: String, val name: String, val joinedAt: Long)
+
+/** One person's live walk, as the circle sees it. */
+data class SafetyWalk(
+    val uid: String,
+    val name: String,
+    val activity: String,
+    val lat: Double,
+    val lng: Double,
+    val accuracyM: Double,
+    val speedMps: Double,
+    val distanceM: Double,
+    val startedAt: Long,
+    val updatedAt: Long,
+    /** Sharing switches itself off at this time. */
+    val shareUntil: Long,
+    /** The safe-walk timer (0 = none). */
+    val dueAt: Long,
+    val sos: Boolean
+)
+
+/** SOS, SAFE (the SOS was cancelled) and OVERDUE (a safe-walk timer ran out) are kept in the circle's feed. */
+data class SafetyAlert(val id: String, val fromUid: String, val name: String, val kind: String, val at: Long, val lat: Double?, val lng: Double?)
+
+enum class ShareFreshness { LIVE, STALE, ENDED }
+
+/** This phone's own Walk Safety settings and state (kept on the phone). */
+data class SafetyLocal(
+    val circleId: String = "",
+    val ownerUid: String = "",
+    val myName: String = "",
+    val sharing: Boolean = false,
+    val shareStartedAt: Long = 0,
+    val shareUntil: Long = 0,
+    val dueAt: Long = 0,
+    /** The timer ran out and the person has not answered yet. */
+    val checkInPrompt: Boolean = false,
+    /** Why the person is being asked: "TIMER" (the safe-walk timer ran out) or "STOPPED" (the app stopped while they were sharing). */
+    val promptKind: String = "TIMER",
+    val sosActive: Boolean = false,
+    val sosAt: Long = 0,
+    /** Start sharing automatically when the next walk starts. */
+    val shareNext: Boolean = false,
+    val nextHours: Int = 2,
+    val nextDueMin: Int = 0,
+    val tellOnStart: Boolean = true,
+    val emergencyNumber: String = SAFETY_DEFAULT_EMERGENCY_NUMBER
+) {
+    val inCircle: Boolean get() = circleId.isNotBlank()
+}
+
+/** What the last attempt to reach the server produced. */
+sealed class SafetyResult {
+    data class Ok(val fields: Map<String, Any?> = emptyMap()) : SafetyResult()
+    data class Rejected(val status: Int, val code: String, val message: String) : SafetyResult()
+    /** No connection, or the server could not be reached. */
+    object Offline : SafetyResult()
+}
+
+object SafetyLogic {
+    /** A live walk updates at least every 30 seconds; this long with nothing new and it is "last seen". */
+    const val LIVE_MS = 90_000L
+    const val ALERT_FEED_MS = 3 * 86_400_000L
+    /** What a person can pick for how long sharing lasts, and for the safe-walk timer. */
+    val SHARE_HOURS = listOf(1, 2, 4, 8)
+    val DUE_MINUTES = listOf(0, 30, 45, 60, 90, 120)
+    const val EXTEND_MINUTES = 15
+    const val MAX_SHARE_HOURS = 8
+    /** Publishing rhythm: no more than one write per [MIN_PUBLISH_MS]; one when you've moved this far, or at least every [HEARTBEAT_MS]. */
+    const val MIN_PUBLISH_MS = 8_000L
+    const val HEARTBEAT_MS = 30_000L
+    const val MIN_MOVE_M = 6.0
+
+    fun circleLimit(tierRank: Int): Int = if (tierRank >= 6) SAFETY_FAMILY_CIRCLE_MAX else SAFETY_FREE_CIRCLE_MAX
+
+    fun clampShareHours(h: Int): Int = h.coerceIn(1, MAX_SHARE_HOURS)
+
+    fun freshness(w: SafetyWalk, now: Long): ShareFreshness = when {
+        w.shareUntil in 1..now -> ShareFreshness.ENDED
+        now - w.updatedAt <= LIVE_MS -> ShareFreshness.LIVE
+        else -> ShareFreshness.STALE
+    }
+
+    fun agoText(ageMs: Long): String {
+        val s = (ageMs / 1000).coerceAtLeast(0)
+        return when {
+            s < 10 -> "just now"
+            s < 60 -> "$s sec ago"
+            s < 3600 -> "${s / 60} min ago"
+            s < 86_400 -> "${s / 3600} h ago"
+            else -> "${s / 86_400} d ago"
+        }
+    }
+
+    /** How long until a deadline, for a countdown label: "12 min", "1 h 05 min". */
+    fun untilText(ms: Long): String {
+        val m = ((ms + 59_999) / 60_000).coerceAtLeast(0)
+        return if (m < 60) "$m min" else String.format(Locale.US, "%d h %02d min", m / 60, m % 60)
+    }
+
+    fun distanceM(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
+        val r = 6_371_000.0
+        val dLat = (lat2 - lat1) * PI / 180
+        val dLng = (lng2 - lng1) * PI / 180
+        val a = sin(dLat / 2).pow(2) + cos(lat1 * PI / 180) * cos(lat2 * PI / 180) * sin(dLng / 2).pow(2)
+        return 2 * r * asin(min(1.0, sqrt(a)))
+    }
+
+    data class PublishedFix(val lat: Double, val lng: Double, val atMs: Long)
+
+    /** Whether a new position is worth sending: the first one, one after you've moved, or a heartbeat so the circle knows you're still there. */
+    fun shouldPublish(last: PublishedFix?, lat: Double, lng: Double, nowMs: Long): Boolean {
+        if (last == null) return true
+        val since = nowMs - last.atMs
+        if (since < MIN_PUBLISH_MS) return false
+        if (since >= HEARTBEAT_MS) return true
+        return distanceM(last.lat, last.lng, lat, lng) >= MIN_MOVE_M
+    }
+
+    fun validCoords(lat: Double, lng: Double): Boolean =
+        lat.isFinite() && lng.isFinite() && lat in -90.0..90.0 && lng in -180.0..180.0 && !(lat == 0.0 && lng == 0.0)
+
+    private fun round5(v: Double) = Math.round(v * 1e5) / 1e5
+
+    /** The live-walk document. The keys here are exactly the ones firestore.rules (safetyWalkClean) accepts; a test checks that. */
+    fun walkDoc(
+        name: String, activity: String, lat: Double, lng: Double, accuracyM: Double, speedMps: Double, distanceM: Double,
+        startedAt: Long, updatedAt: Long, shareUntil: Long, dueAt: Long, sos: Boolean
+    ): Map<String, Any> = mapOf(
+        "displayName" to name.trim().take(80).ifBlank { "A friend" },
+        "activity" to activity.take(16),
+        "lat" to round5(lat),
+        "lng" to round5(lng),
+        "accuracy" to accuracyM.coerceIn(0.0, 100_000.0),
+        "speedMps" to speedMps.coerceIn(0.0, 120.0),
+        "distanceM" to distanceM.coerceIn(0.0, 1_000_000.0),
+        "startedAt" to startedAt,
+        "updatedAt" to updatedAt,
+        "shareUntil" to shareUntil,
+        "dueAt" to dueAt,
+        "sos" to sos
+    )
+
+    /** The people whose latest word in the feed is an SOS or a missed check-in (a later SAFE clears it). Newest alert per person. */
+    fun activeAlerts(alerts: List<SafetyAlert>, now: Long): Map<String, SafetyAlert> {
+        val latest = HashMap<String, SafetyAlert>()
+        for (a in alerts.sortedBy { it.at }) if (now - a.at <= 24 * 3_600_000L) latest[a.fromUid] = a
+        return latest.filterValues { it.kind == "SOS" || it.kind == "OVERDUE" }
+    }
+
+    fun inviteDisplay(code: String): String = code.uppercase().let { if (it.length == 8) it.take(4) + "-" + it.drop(4) else it }
+
+    private const val CODE_CHARS = "A-HJ-NP-Z2-9"
+    private val WHOLE_RE = Regex("""^([$CODE_CHARS]{4})[-\s]?([$CODE_CHARS]{4})$""", RegexOption.IGNORE_CASE)
+    private val DASHED_RE = Regex("""\b([$CODE_CHARS]{4})-([$CODE_CHARS]{4})\b""", RegexOption.IGNORE_CASE)
+    private val SOLID_RE = Regex("""\b[$CODE_CHARS]{8}\b""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Finds an invite code in whatever was typed or pasted. If the whole entry is a code, that's it. Otherwise it looks
+     * inside a pasted message for the dashed form ("ABCD-2345"), preferring one that contains a digit, because two
+     * ordinary words ("need help") can also look like a code.
+     */
+    fun parseInvite(text: String): String? {
+        val t = text.trim()
+        WHOLE_RE.find(t)?.let { return it.groupValues[1].uppercase() + it.groupValues[2].uppercase() }
+        val dashed = DASHED_RE.findAll(t).map { it.groupValues[1].uppercase() + it.groupValues[2].uppercase() }.toList()
+        dashed.firstOrNull { c -> c.any { it.isDigit() } }?.let { return it }
+        SOLID_RE.findAll(t).map { it.value.uppercase() }.firstOrNull { c -> c.any { it.isDigit() } }?.let { return it }
+        return dashed.firstOrNull()
+    }
+
+    fun mapsUrl(lat: Double, lng: Double): String = String.format(Locale.US, "https://maps.google.com/?q=%.5f,%.5f", lat, lng)
+
+    fun smsBody(name: String, lat: Double?, lng: Double?): String {
+        val who = name.trim().ifBlank { "I" }
+        val head = if (who == "I") "SOS. I need help." else "SOS from $who. They need help."
+        return if (lat != null && lng != null && validCoords(lat, lng)) "$head Location: ${mapsUrl(lat, lng)}" else "$head I couldn't get a location."
+    }
+
+    /** A local emergency number: digits (and a leading +), 3 to 15 characters. */
+    /**
+     * The emergency number for the country the phone's SIM (or, without one, its region setting) belongs to.
+     * 112 is the GSM standard, answered across Europe, Africa (Ghana, Nigeria, South Africa's mobiles) and much of
+     * Asia; the countries below use their own. A wrong default here would mean the SOS "Call" button reaches nobody.
+     */
+    fun defaultEmergencyNumber(countryIso: String): String = when (countryIso.uppercase(java.util.Locale.ROOT)) {
+        "US", "CA", "MX", "PR", "GU", "VI", "AS", "MP", "PH" -> "911"
+        "GB", "HK", "MY", "MO" -> "999"
+        "AU" -> "000"
+        "NZ" -> "111"
+        "JP", "KR" -> "119"
+        "CN" -> "120"
+        else -> if (countryIso.isBlank()) SAFETY_DEFAULT_EMERGENCY_NUMBER else "112"
+    }
+
+    fun cleanEmergencyNumber(raw: String): String? {
+        val s = raw.trim().replace(" ", "").replace("-", "")
+        return s.takeIf { Regex("""^\+?[0-9]{3,15}$""").matches(it) }
+    }
+
+    fun inviteShareText(code: String): String =
+        "Join my HolySteps safety circle so we can see each other's walks and send SOS if we need help. " +
+            "In HolySteps open Profile, then Safety circle, tap Join and enter this code: ${inviteDisplay(code)}. " +
+            "It works once and expires in 24 hours."
+}
+
+/** Wording shared by the screens, the notifications and the tests. Nothing here depends on Faith or Wellness mode. */
+object SafetyText {
+    const val TITLE = "Safety circle"
+    const val TAGLINE = "Family and friends can follow your walk and get your SOS"
+    const val HONEST_LIMITS =
+        "Walk Safety needs a phone signal to reach your circle and isn't a replacement for emergency services. " +
+            "In an emergency, call your local emergency number first."
+    const val WHAT_THEY_SEE =
+        "While you share a walk, your circle sees your name, where you are, your pace and distance, and when it last updated. " +
+            "Sharing stops by itself when the walk ends or the time you chose runs out. They never see your location otherwise."
+    const val TIMER_HELP =
+        "A safe-walk timer is a promise to be back by a time you pick. If it runs out and you haven't answered, " +
+            "HolySteps tells your circle where you were last seen, even if your phone has died."
+    const val SOS_HELP = "Press and hold SOS for a moment. You'll have 5 seconds to cancel before your circle is alerted."
+    const val NO_NOTIFICATIONS =
+        "Notifications are off, so you won't hear when someone in your circle needs help. Turn them on in your phone's settings."
+    const val INVITE_NOTE = "A code works once and expires in 24 hours. Only share it with someone you trust."
+    fun limitNote(limit: Int) =
+        if (limit >= SAFETY_FAMILY_CIRCLE_MAX) "Your circle holds up to $limit people."
+        else "Your circle holds up to $limit people. The ${if (WebPayments.ENABLED) "Fitness" else "Family"} plan raises that to $SAFETY_FAMILY_CIRCLE_MAX."
+    fun reachNote(members: Int, reachable: Int) = when {
+        members <= 0 -> "You're the only one in your circle so far."
+        reachable >= members -> "Everyone in your circle was alerted."
+        reachable == 0 -> "Nobody's phone could be alerted yet. Phone them. They may not have opened HolySteps since joining."
+        else -> "$reachable of $members people could be alerted. Phone the others."
+    }
+}
+
+/**
+ * One call the safety circle must get, waiting in the phone's outbox. Alerts carry their own [id], which the server uses
+ * to answer a retry from memory instead of alerting twice. "due" (the safe-walk timer) and "rename" carry no value: they
+ * send whatever the phone holds when they go out, so the newest always wins and an old, late request can never set a
+ * stale timer.
+ */
+data class SafetyOp(
+    val id: String, val action: String, val kind: String, val lat: Double?, val lng: Double?,
+    /** The person answered a check-in themselves (not the app on its own), so the circle may be told they're okay. */
+    val checkin: Boolean, val createdAt: Long, val tries: Int = 0
+) {
+    /** SOS and "I'm safe" go before everything else, in the order they were made. */
+    val urgent: Boolean get() = action == "alert" && (kind == "SOS" || kind == "SAFE")
+}
+
+/** The outbox rules, kept free of Android so they can be tested. SafetyManager stores the list and sends it. */
+object SafetyOutbox {
+    /** How many failed tries (with an answer from the server) before a non-urgent call is given up. */
+    const val MAX_TRIES = 30
+
+    fun add(list: List<SafetyOp>, op: SafetyOp, max: Int): List<SafetyOp> {
+        val out = list.toMutableList()
+        var o = op
+        if (op.action == "due" || op.action == "rename") {
+            // Only the newest matters; a check-in mark on an older one is never lost.
+            if (out.any { it.action == op.action && it.checkin }) o = o.copy(checkin = true)
+            out.removeAll { it.action == op.action }
+        }
+        out += o
+        // Never let it grow without limit; urgent calls are the last to go.
+        while (out.size > max) out.remove(out.firstOrNull { !it.urgent } ?: out.first())
+        return out
+    }
+
+    /** What to send next: the oldest urgent call, otherwise the oldest of the rest. */
+    fun next(list: List<SafetyOp>): SafetyOp? = list.firstOrNull { it.urgent } ?: list.firstOrNull()
+
+    /** After a try: gone if it got through (or was refused for good); otherwise kept, counting the try. */
+    fun afterSend(list: List<SafetyOp>, id: String, delivered: Boolean): List<SafetyOp> {
+        val i = list.indexOfFirst { it.id == id }
+        if (i < 0) return list                                                  // replaced by a newer one meanwhile
+        val out = list.toMutableList()
+        val op = out[i]
+        when {
+            delivered -> out.removeAt(i)
+            !op.urgent && op.tries + 1 >= MAX_TRIES -> out.removeAt(i)          // the server keeps failing on this one
+            else -> out[i] = op.copy(tries = op.tries + 1)
+        }
+        return out
+    }
+
+    /** Past this age a call is no use to anyone: an SOS from six hours ago, a "started a walk" from two. */
+    fun expired(op: SafetyOp, now: Long): Boolean {
+        val maxAge = when {
+            op.urgent -> 6 * 3_600_000L
+            op.action == "due" -> 12 * 3_600_000L
+            op.action == "rename" -> 7 * 86_400_000L
+            else -> 2 * 3_600_000L
+        }
+        return now - op.createdAt > maxAge
+    }
+
+    fun encode(ops: List<SafetyOp>): String {
+        val a = org.json.JSONArray()
+        for (o in ops) a.put(org.json.JSONObject().put("id", o.id).put("action", o.action).put("kind", o.kind).put("checkin", o.checkin)
+            .put("createdAt", o.createdAt).put("tries", o.tries).also { if (o.lat != null && o.lng != null) it.put("lat", o.lat).put("lng", o.lng) })
+        return a.toString()
+    }
+
+    fun decode(text: String): List<SafetyOp> = try {
+        val a = org.json.JSONArray(text)
+        (0 until a.length()).mapNotNull { i ->
+            val j = a.optJSONObject(i) ?: return@mapNotNull null
+            try {
+                SafetyOp(j.getString("id"), j.getString("action"), j.optString("kind"),
+                    if (j.has("lat")) j.getDouble("lat") else null, if (j.has("lng")) j.getDouble("lng") else null,
+                    j.optBoolean("checkin"), j.getLong("createdAt"), j.optInt("tries"))
+            } catch (_: Exception) { null }
+        }
+    } catch (_: Exception) { emptyList() }
+}
+
+/**
+ * Where the phone is: the network it's on first, since emergency numbers and helplines work by where you are, not where
+ * the SIM came from (a visitor or new arrival with a home-country SIM still dials 911 and 988 in the US). Then the
+ * SIM's country, then the phone's region setting ("" if none is known).
+ */
+fun phoneCountryIso(ctx: android.content.Context): String {
+    val tm = ctx.getSystemService(android.content.Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+    return listOfNotNull(runCatching { tm?.networkCountryIso }.getOrNull(), runCatching { tm?.simCountryIso }.getOrNull(), java.util.Locale.getDefault().country)
+        .firstOrNull { it.length == 2 } ?: ""
+}
+
+/**
+ * Crisis lines. 988 (the Suicide & Crisis Lifeline) and 1-833-TLC-MAMA only answer in the US and its territories, so
+ * elsewhere the app offers the local emergency number and Find A Helpline, a directory of verified crisis lines in
+ * most countries, instead of a number that won't connect.
+ */
+object CrisisLine {
+    const val DIRECTORY = "https://findahelpline.com"
+    private val US = setOf("US", "PR", "GU", "VI", "AS", "MP")
+
+    /** True where 988 works; also when the country can't be told (HolySteps' home market is the US). */
+    fun has988(countryIso: String): Boolean = countryIso.isBlank() || countryIso.uppercase(java.util.Locale.ROOT) in US
+}

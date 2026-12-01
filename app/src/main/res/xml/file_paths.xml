@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The in-app updater's download folder (for the system installer), the skin journal (for the camera app) and shared verse images. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+    <!-- Skin journal photos, shared only with the camera app for the moment it takes the picture. -->
+    <files-path name="skin" path="skin/" />
+    <!-- Verse images the person chose to share (cache/share), offered only to the app they pick. -->
+    <cache-path name="share" path="share/" />
+</paths>

@@ -1,0 +1,164 @@
+package com.holysteps.app.ui.screens
+
+import com.holysteps.app.ui.premium.Text
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.holysteps.app.data.*
+import com.holysteps.app.ui.components.*
+import com.holysteps.app.ui.theme.*
+
+/**
+ * Random-cohort weekly step/active-day league — Duolingo-style promotion and
+ * relegation. Real Firestore-backed data: the standings below are other real
+ * users' weekly totals, not a simulation, and tier rollover actually happens
+ * once a week boundary passes (see AppViewModel.loadLeague()).
+ */
+@Composable
+fun LeaguesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) {
+    val leagues by viewModel.leagues.collectAsState()
+    val faith = state.user.contentMode.isFaith
+
+    LaunchedEffect(Unit) { viewModel.syncLeagueProgress() }
+    LaunchedEffect(state.todaySteps) { viewModel.syncLeagueProgress() }
+
+    Column(Modifier.fillMaxSize().background(BgDark)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 48.dp, start = 8.dp, end = 16.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = TextMuted) }
+            Column {
+                Text("🏆 LEAGUES", color = GoldText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(leagueTierName(leagues.tier, faith) + " League", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        // The whole ladder, lowest to highest, with this week's place on it.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            (6 downTo 1).forEach { t ->
+                val here = t == leagues.tier
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                        .background(if (here) GoldPrimary.copy(alpha = 0.22f) else BgSurface)
+                        .border(if (here) 1.5.dp else 0.dp, if (here) GoldPrimary else Color.Transparent, RoundedCornerShape(10.dp))
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(leagueTierShort(t, faith), color = if (here) TextPrimary else TextMuted, fontSize = 11.sp,
+                        fontWeight = if (here) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                }
+            }
+        }
+        if (faith) Text(
+            "\"The righteous shall flourish like the palm tree: he shall grow like a cedar in Lebanon.\" Psalm 92:12",
+            color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
+        )
+
+        if (state.isOffline) {
+            OfflineBanner(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+        }
+
+        if (leagues.lastResult.isNotBlank()) {
+            GlassCard(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth()
+                    .clickable { viewModel.dismissLeagueResult() },
+                glow = HarmonyGoldButton,
+                warm = true
+            ) {
+                Text(leagues.lastResult, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
+
+        if (leagues.loading) {
+            if (state.isOffline) {
+                OfflineEmptyState(text = "You're offline. Your league will load once you're back online.")
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = GoldPrimary)
+                }
+            }
+            return
+        }
+
+        if (leagues.standings.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    "Finding your league…\nCome back in a moment.",
+                    color = TextMuted, fontSize = 14.sp, textAlign = TextAlign.Center
+                )
+            }
+            return
+        }
+
+        Text(
+            "Top ${LEAGUE_PROMOTE_COUNT} move up, bottom ${LEAGUE_DEMOTE_COUNT} move down when the week resets Monday.",
+            color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+        )
+
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+            itemsIndexed(leagues.standings) { index, s ->
+                LeagueRow(rank = index + 1, standing = s, total = leagues.standings.size,
+                    sameName = leagues.standings.count { it.displayName == s.displayName } > 1)
+            }
+            item { Spacer(Modifier.height(80.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun LeagueRow(rank: Int, standing: LeagueStanding, total: Int, sameName: Boolean = false) {
+    val inPromoZone = rank <= LEAGUE_PROMOTE_COUNT
+    val inDemoZone = rank > total - LEAGUE_DEMOTE_COUNT && total > LEAGUE_DEMOTE_COUNT
+    val border = when {
+        inPromoZone -> GreenPrimary.copy(alpha = 0.4f)
+        inDemoZone -> Warning.copy(alpha = 0.35f)
+        else -> NeutralOverlay(0.06f)
+    }
+    val medal = when (rank) { 1 -> "🥇"; 2 -> "🥈"; 3 -> "🥉"; else -> "" }
+
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (standing.isSelf) PurplePrimary.copy(alpha = 0.18f) else BgSurface)
+            .border(1.dp, border, RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+            if (medal.isNotEmpty()) Text(medal, fontSize = 18.sp)
+            else Text("$rank", color = TextMuted, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                standing.displayName.ifBlank { "Member" } + when {
+                    standing.isSelf -> " (You)"
+                    // Two players with the same name: show a short part of the account ID so they can be told apart.
+                    sameName -> " · " + standing.uid.takeLast(4).uppercase()
+                    else -> ""
+                },
+                color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp
+            )
+            Text("${standing.steps} steps · ${standing.workouts} active days", color = TextMuted, fontSize = 11.sp)
+        }
+        Text("${standing.score}", color = if (inPromoZone) GreenText else TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+    }
+}

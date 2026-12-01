@@ -1,0 +1,872 @@
+package com.holysteps.app.navigation
+
+import com.holysteps.app.ui.premium.Text
+import com.holysteps.app.data.canUse
+import androidx.compose.animation.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.*
+import com.holysteps.app.data.AppViewModel
+import com.holysteps.app.data.RewardEvent
+import com.holysteps.app.data.UserGender
+import com.holysteps.app.data.isPostMenopause
+import com.holysteps.app.data.todayStepTarget
+import com.holysteps.app.data.isSabbathToday
+import com.holysteps.app.data.weeklyReport
+import com.holysteps.app.ui.components.ExplainerButton
+import com.holysteps.app.ui.components.ExplainerSheet
+import com.holysteps.app.ui.components.GlobalNowPlayingBar
+import com.holysteps.app.ui.screens.*
+import com.holysteps.app.ui.theme.*
+import kotlinx.coroutines.delay
+
+sealed class Screen(val route: String, val label: String) {
+    object Home        : Screen("home", "Home")
+    object Walk        : Screen("walk", "Fitness")
+    object Faith       : Screen("faith", "Faith")
+    object Cycle       : Screen("cycle", "Cycle")
+    object MensHealth  : Screen("mens_health", "Men")
+    object Chat        : Screen("chat", "Faith Chat")
+    object Devotional  : Screen("devotional", "Devotional")
+    object Audio       : Screen("audio", "Prayer")
+    object Journal     : Screen("journal", "Journal")
+    object Rewards     : Screen("rewards", "Rewards")
+    object Profile     : Screen("profile", "Profile")
+    object Onboarding  : Screen("onboarding", "Setup")
+    object PrayerList  : Screen("prayer_list", "Prayer List")
+    object Verses      : Screen("verses", "Verse Memory")
+    object PrayerWalk  : Screen("prayer_walk", "Prayer Walk")
+    object MindfulWalk : Screen("mindful_walk", "Mindful Walk")
+    object WalkSession : Screen("walk_session", "Walk")
+    object WalkLive    : Screen("walk_live?go={go}&venue={venue}&plan={plan}&prayer={prayer}", "Walk")
+    object WalkSummary : Screen("walk_summary/{id}", "Walk summary")
+    object WalkStats   : Screen("walk_stats", "Activity statistics")
+    object Journeys    : Screen("journeys", "Bible Journeys")
+    object FormCoach   : Screen("form_coach", "Form Coach")
+    object Challenges  : Screen("challenges", "Challenges")
+    object Leagues      : Screen("leagues", "Leagues")
+    object FaithLeagues : Screen("faith_leagues", "Faith Leagues")
+    object Duels        : Screen("duels", "Scripture Duels")
+    object FamilyRelay  : Screen("family_relay", "Family Relay")
+    object PartnerCoaching : Screen("partner_coaching", "Partner Coaching")
+    object CycleCircles : Screen("cycle_circles", "Cycle Circles")
+    object TestimonyWall : Screen("testimony_wall", "Testimony & Prayer Wall")
+    object Coach        : Screen("coach", "Daily Coach")
+    object CoachRoutine : Screen("coach_routine/{id}", "Workout")
+    object Trends       : Screen("trends", "Life & Health Trends")
+    object Vitality     : Screen("vitality", "Vitality")
+    object NewParents   : Screen("new_parents", "New parents")
+    object HabitCircles : Screen("habit_circles", "Habit Circles")
+    object Sanctuary    : Screen("sanctuary/{id}", "Audio Sanctuary")
+    object Freedom      : Screen("freedom", "Freedom")
+    object FreedomUrge  : Screen("freedom_urge", "Freedom")
+    object FreedomSetup : Screen("freedom_setup", "Freedom")
+    object FreedomSlip  : Screen("freedom_slip", "Freedom")
+    object FreedomSettings : Screen("freedom_settings", "Freedom")
+    object FreedomPlan     : Screen("freedom_plan", "Freedom")
+    object FreedomInsights : Screen("freedom_insights", "Freedom")
+    object FreedomPartner  : Screen("freedom_partner", "Accountability partner")
+    object Safety          : Screen("safety", "Safety circle")
+    object FreedomBlock    : Screen("freedom_block", "Site blocking")
+    object Music           : Screen("music", "Christian music")
+    object AppUpdate       : Screen("app_update", "App updates")
+    object Legal           : Screen("legal/{doc}", "Legal")
+    object HowItWorks      : Screen("how_it_works", "How HolySteps works")
+    object LiveRoom        : Screen("live_room?ct={ct}&cid={cid}&rid={rid}", "Live room")
+    object HealthConnect   : Screen("health_connect", "Rings & watches")
+}
+
+private fun NavHostController.navigateTab(route: String) {
+    if (runCatching { popBackStack(route, inclusive = false) }.getOrDefault(false)) return
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+fun HolyStepsNavHost(vm: AppViewModel) {
+    val state by vm.state.collectAsState()
+
+    if (!state.loaded) {
+        Box(Modifier.fillMaxSize().background(BgDark), contentAlignment = Alignment.Center) {
+            Text("👣", fontSize = 48.sp)
+        }
+        return
+    }
+
+    if (state.legalAcceptedVersion != com.holysteps.app.data.LegalText.VERSION) {
+        val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+        SkyGlass { com.holysteps.app.ui.screens.ConsentGate(onAccept = { vm.acceptLegal() }, onClose = { activity?.finishAffinity() }) }
+        return
+    }
+
+    val gateContext = androidx.compose.ui.platform.LocalContext.current
+    val accountOnPhone = remember { com.holysteps.app.data.Account.username(gateContext) != null }
+    if (!state.hasCompletedOnboarding && !state.hasSeenAccountPrompt && !accountOnPhone) {
+        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(onDone = { vm.dismissAccountPrompt() }) }
+        return
+    }
+
+    val navController = rememberNavController()
+    val habitsContext = androidx.compose.ui.platform.LocalContext.current
+    DisposableEffect(navController) {
+        com.holysteps.app.data.Habits.init(habitsContext)
+        val l = androidx.navigation.NavController.OnDestinationChangedListener { _, dest, args ->
+            com.holysteps.app.data.Habits.noteRoute(dest.route)
+            if (dest.route == Screen.CoachRoutine.route && args?.getString("id") == com.holysteps.app.data.MorningStretch.ROUTINE_ID)
+                com.holysteps.app.data.MorningStretch.opened(habitsContext)
+        }
+        navController.addOnDestinationChangedListener(l)
+        onDispose { navController.removeOnDestinationChangedListener(l) }
+    }
+
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                com.holysteps.app.data.AppUpdater.onAppResumed()
+                com.holysteps.app.data.BedtimeDnd.onMorning(habitsContext)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+
+    LaunchedEffect(state.todaySteps, state.prayerStreakDays, state.prayerDone, state.user.stepGoal, state.user.contentMode, state.pacingMode) {
+        if (!state.hasCompletedOnboarding) return@LaunchedEffect
+        val today = com.holysteps.app.data.todayString()
+        val target = state.todayStepTarget()
+        com.holysteps.app.data.DayNudges.update(habitsContext, com.holysteps.app.data.DayNudges.Snapshot(
+            day = today, steps = state.todaySteps, target = target,
+            restDay = target == 0 || state.isSabbathToday(),
+            streak = state.prayerStreakDays, prayedToday = state.prayerDone.any { it }, faith = state.user.contentMode.isFaith))
+    }
+
+    LaunchedEffect(state.memorizedVerses) { com.holysteps.app.data.VerseReview.init(habitsContext); com.holysteps.app.data.VerseReview.syncWith(state.memorizedVerses) }
+    LaunchedEffect(com.holysteps.app.data.todayString(), state.checkIns.size, state.hasCompletedOnboarding) {
+        if (!state.hasCompletedOnboarding) return@LaunchedEffect
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { com.holysteps.app.data.SundayReflection.remember(habitsContext,
+                state.weeklyReport(com.holysteps.app.audio.SleepSoundStore.nights.value ?: emptyList())) }
+        }
+    }
+    val startDest = remember { if (state.hasCompletedOnboarding) Screen.Home.route else Screen.Onboarding.route }
+
+    LaunchedEffect(state.hasCompletedOnboarding) {
+        if (state.hasCompletedOnboarding &&
+            navController.currentDestination?.route == Screen.Onboarding.route) {
+            navController.navigate(Screen.Home.route) {
+                popUpTo(Screen.Onboarding.route) { inclusive = true }
+            }
+        }
+    }
+
+    val isMale = state.user.gender == UserGender.MALE
+    val postMenopause = state.isPostMenopause()
+    val wellnessScreen = when { isMale -> Screen.MensHealth; postMenopause -> Screen.Vitality; else -> Screen.Cycle }
+    val wellnessIcon = when { isMale -> Icons.Outlined.FitnessCenter; postMenopause -> Icons.Outlined.Spa; else -> Icons.Outlined.Autorenew }
+    val faithMode = state.user.contentMode.isFaith
+    // Men see their health tab, women past menopause see Vitality, everyone else sees Cycle.
+    val wellnessLabel = when { isMale -> "Men"; postMenopause -> "Vitality"; else -> "Cycle" }
+
+    val bottomItems = listOf(
+        Triple(Screen.Home,    Icons.Default.Home,              "Home"),
+        Triple(Screen.Faith,   if (faithMode) CrossIcon else Icons.Outlined.SelfImprovement, if (faithMode) "Faith" else "Mind"),
+        Triple(Screen.Walk,    Icons.Outlined.DirectionsRun,    "Fitness"),
+        Triple(wellnessScreen, wellnessIcon,                    wellnessLabel),
+        Triple(Screen.Profile, Icons.Outlined.PersonOutline,    "Profile"),
+    )
+
+    val go: (String) -> Unit = { raw ->
+        val route = if (raw == Screen.Cycle.route && postMenopause) Screen.Vitality.route else raw
+        if (bottomItems.any { it.first.route == route }) navController.navigateTab(route)
+        else navController.navigate(route) { launchSingleTop = true }
+    }
+
+    val pendingRoute by vm.pendingRoute.collectAsState()
+    LaunchedEffect(pendingRoute, state.hasCompletedOnboarding) {
+        val r = pendingRoute ?: return@LaunchedEffect
+        if (!state.hasCompletedOnboarding) return@LaunchedEffect
+        vm.consumePendingRoute()
+        go(r)
+    }
+    val showCheckIn by vm.showCheckIn.collectAsState()
+
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val currentEntry by navController.currentBackStackEntryAsState()
+    // Rhythms: each screen opened is one of the things HolySteps learns routines from (on this phone only). A route
+    // with arguments ("sanctuary/{id}") is filled in, so each session counts as itself.
+    LaunchedEffect(currentEntry) {
+        val e = currentEntry ?: return@LaunchedEffect
+        var r = e.destination.route ?: return@LaunchedEffect
+        Regex("""\{([A-Za-z0-9_]+)\}""").findAll(r).toList().forEach { m -> r = r.replace(m.value, e.arguments?.getString(m.groupValues[1]) ?: "") }
+        com.holysteps.app.data.FeatureUse.open(e.destination.route, e.arguments)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.holysteps.app.data.Rhythms.recordOpen(appContext, r) } }
+    }
+    val explainer = com.holysteps.app.data.Explainers.forRoute(currentEntry?.destination?.route, state.user.contentMode)
+    val secureScreen = currentEntry?.destination?.route.let { it != null && (it.startsWith("freedom") || it == "journal" || it == "sermon_notes") }
+    DisposableEffect(secureScreen) {
+        var c: android.content.Context = appContext
+        while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+        val window = (c as? android.app.Activity)?.window
+        if (secureScreen) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+    var explainerOpen by remember { mutableStateOf<com.holysteps.app.data.Explainer?>(null) }
+    LaunchedEffect(explainer?.id, state.hasCompletedOnboarding) {
+        val e = explainer ?: return@LaunchedEffect
+        if (state.hasCompletedOnboarding && !com.holysteps.app.data.ExplainerSeen.has(appContext, e.id)) {
+            com.holysteps.app.data.ExplainerSeen.mark(appContext, e.id)
+            explainerOpen = e
+        }
+    }
+
+    Scaffold(
+        containerColor = BgDark,
+        bottomBar = {
+            val route = navController.currentBackStackEntryAsState().value?.destination?.route
+            val onCamera = route == Screen.FormCoach.route || route?.startsWith("live_room") == true
+            // The plans sheet and explainers cover the whole screen, so the tab bar steps aside for them
+            // (otherwise it sits over the sheet's Buy buttons and last lines).
+            if (state.hasCompletedOnboarding && !onCamera && !state.showPaywall && explainerOpen == null) {
+                Column {
+                    GlobalNowPlayingBar(onOpen = { r -> navController.navigate(r) { launchSingleTop = true } })
+                    val navBackStackEntry by navController.currentBackStackEntryAsState()
+                    val current = navBackStackEntry?.destination
+                    HolyStepsTabBar(
+                        tabs = bottomItems.map { (screen, icon, label) -> Triple(screen.route, icon, label) },
+                        isSelected = { tabRoute -> current?.hierarchy?.any { it.route == tabRoute } == true },
+                        onSelect = { navController.navigateTab(it) }
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalBarInset provides innerPadding.calculateBottomPadding()) {
+            NavHost(
+                navController = navController,
+                startDestination = startDest,
+                modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
+            ) {
+                composable(Screen.Onboarding.route)  { SkyGlass { OnboardingScreen(viewModel = vm) } }
+                composable(Screen.Home.route)        { PreviewGlass { HomeScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable(Screen.Walk.route)        { SkyGlass { WalkScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable(Screen.Faith.route)       { PreviewGlass {
+                    if (!state.user.contentMode.isFaith) MindScreen(
+                        viewModel = vm, state = state,
+                        onNavigateToChat = { go(Screen.Chat.route) },
+                        onNavigateToAudio = { go(Screen.Audio.route) },
+                        onNavigateToJournal = { go(Screen.Journal.route) },
+                        onNavigate = go
+                    ) else FaithScreen(
+                        viewModel = vm,
+                        state = state,
+                        onNavigateToChat = { go(Screen.Chat.route) },
+                        onNavigateToDevotional = { go(Screen.Devotional.route) },
+                        onNavigateToAudio = { go(Screen.Audio.route) },
+                        onNavigateToJournal = { go(Screen.Journal.route) },
+                        onNavigate = go
+                    )
+                } }
+                composable(Screen.Cycle.route)       { SkyGlass { CycleScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable(Screen.MensHealth.route)  { SkyGlass { MensHealthScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable("account") { SkyGlass { com.holysteps.app.ui.screens.AccountScreen(onBack = { navController.popBackStack() }) } }
+                composable("backup") { SkyGlass { com.holysteps.app.ui.screens.BackupScreen(onBack = { navController.popBackStack() }) } }
+                composable("bring_data") { SkyGlass { BringDataScreen(viewModel = vm, state = state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("body") { SkyGlass {
+                    val legacy by vm.legacyTrackers.collectAsState()
+                    when {
+                        state.user.canUse(com.holysteps.app.data.Feature.BODY_ENERGY) || legacy?.contains("body") == true ->
+                            com.holysteps.app.ui.screens.BodyEnergyScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() })
+                        legacy != null -> PlanLockScreen(
+                            emoji = "🔋", title = "Body & energy", planLine = "Comes with the Cycle or Wellness plan",
+                            points = listOf("A daily log for menopause, arthritis, thyroid or chronic pain",
+                                "Rest days on hard days that keep your streak", "Patterns and a 30-day report to share with your doctor",
+                                "Anything you've already logged is saved on this phone"),
+                            onSeePlans = { vm.showPaywall(com.holysteps.app.data.PaywallReason.BODY_ENERGY) }, onBack = { navController.popBackStack() })
+                        else -> {}
+                    }
+                } }
+                composable("baby") { SkyGlass {
+                    val legacy by vm.legacyTrackers.collectAsState()
+                    when {
+                        state.user.canUse(com.holysteps.app.data.Feature.BABY_TRACKER) || legacy?.contains("baby") == true ->
+                            com.holysteps.app.ui.screens.BabyScreen(state, onNavigate = go, onBack = { navController.popBackStack() })
+                        legacy != null -> PlanLockScreen(
+                            emoji = "🍼", title = "Baby tracker", planLine = "Comes with the Cycle or Wellness plan",
+                            points = listOf("Feeds, sleep and diapers, with timers", "Growth charts and milestones",
+                                "White noise, and sharing with a partner or caregiver", "Anything you've already logged is saved on this phone"),
+                            onSeePlans = { vm.showPaywall(com.holysteps.app.data.PaywallReason.BABY_TRACKER) }, onBack = { navController.popBackStack() },
+                            free = { com.holysteps.app.ui.screens.BabySafetyGuide(side = 0.dp, onLogTemp = { go("temperature") }) })
+                        else -> {}
+                    }
+                } }
+                composable(Screen.NewParents.route) { SkyGlass {
+                    PostpartumScreen(state = state, onBack = { navController.popBackStack() }, onSaveCheck = { vm.savePostpartumCheck(it) }, onDeleteChecks = { vm.deletePostpartumChecks() }, onOpenBaby = { go("baby") }, onNavigate = go)
+                } }
+                composable(Screen.Chat.route)        { SkyGlass { AiChatScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable(Screen.Devotional.route)  { SkyGlass { DevotionalScreen(viewModel = vm, state = state) } }
+                composable(Screen.Audio.route)       { SkyGlass { AudioPrayerScreen(viewModel = vm, state = state, onOpenMusic = if (state.user.contentMode.isFaith) ({ go(Screen.Music.route) }) else null,
+                    onCalmCheck = { tag, id -> navController.navigate("calm_check?tag=$tag&session=$id") }) } }
+                composable(Screen.Journal.route)     { SkyGlass { JournalScreen(viewModel = vm, state = state) } }
+                composable(Screen.Rewards.route)     { SkyGlass { RewardsScreen(viewModel = vm, state = state) } }
+                composable(Screen.Profile.route)     { SkyGlass { ProfileScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable(Screen.HowItWorks.route)  { SkyGlass { HowItWorksScreen(onBack = { navController.popBackStack() }) } }
+                composable(Screen.AppUpdate.route)   { SkyGlass { AppUpdateScreen(onBack = { navController.popBackStack() }) } }
+                composable(Screen.Legal.route) { entry -> SkyGlass {
+                    LegalScreen(doc = com.holysteps.app.data.LegalDoc.fromRoute(entry.arguments?.getString("doc")), onBack = { navController.popBackStack() })
+                } }
+                composable(Screen.PrayerList.route)  { SkyGlass { PrayerListScreen(viewModel = vm, state = state) } }
+                composable(Screen.Verses.route)      { SkyGlass { VerseMemoryScreen(viewModel = vm, state = state) } }
+                composable(Screen.PrayerWalk.route)  { SkyGlass { PrayerWalkScreen(viewModel = vm, state = state, onDone = { navController.popBackStack() }) } }
+                composable(Screen.MindfulWalk.route) { SkyGlass { PrayerWalkScreen(viewModel = vm, state = state, onDone = { navController.popBackStack() }, prayerMode = false, mindful = true) } }
+                composable(Screen.WalkSession.route) {
+                    SkyGlass { WalkLiveScreen(vm, state, autoStart = false,
+                        onFinished = { id -> navController.navigate("walk_summary/$id") { popUpTo(Screen.WalkSession.route) { inclusive = true } } },
+                        onBack = { navController.popBackStack() }, onOpenSafety = { go(Screen.Safety.route) }) }
+                }
+                composable(
+                    Screen.WalkLive.route,
+                    arguments = listOf(
+                        androidx.navigation.navArgument("go") { type = androidx.navigation.NavType.StringType; defaultValue = "0" },
+                        androidx.navigation.navArgument("venue") { type = androidx.navigation.NavType.StringType; defaultValue = "" },
+                        androidx.navigation.navArgument("plan") { type = androidx.navigation.NavType.StringType; defaultValue = "" },
+                        androidx.navigation.navArgument("prayer") { type = androidx.navigation.NavType.StringType; defaultValue = "0" }
+                    )
+                ) { entry ->
+                    SkyGlass { WalkLiveScreen(vm, state, autoStart = entry.arguments?.getString("go") == "1",
+                        presetVenue = entry.arguments?.getString("venue").orEmpty(),
+                        presetPlan = entry.arguments?.getString("plan").orEmpty(),
+                        presetPrayer = entry.arguments?.getString("prayer") == "1",
+                        onFinished = { id -> navController.navigate("walk_summary/$id") { popUpTo(Screen.WalkLive.route) { inclusive = true } } },
+                        onBack = { navController.popBackStack() }, onOpenSafety = { go(Screen.Safety.route) }) }
+                }
+                composable(Screen.WalkSummary.route) { entry -> SkyGlass {
+                    WalkSummaryScreen(vm, state, id = entry.arguments?.getString("id").orEmpty(), onBack = { navController.popBackStack() })
+                } }
+                composable(Screen.WalkStats.route) { SkyGlass {
+                    WalkStatsScreen(vm, state, onBack = { navController.popBackStack() }, onOpenWalk = { go("walk_summary/$it") })
+                } }
+                composable(Screen.Journeys.route)    { SkyGlass { JourneysScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable("search") { SkyGlass { com.holysteps.app.ui.screens.SearchScreen(state, onNavigate = { r -> navController.popBackStack(); go(r) }, onBack = { navController.popBackStack() }) } }
+                composable("sleep") { SkyGlass { com.holysteps.app.ui.screens.SleepScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                // Men's / Women's Mental Health: the hub (sessions, Bible stories) and its talks library. hub = "men" | "women".
+                composable("mind/{hub}") { entry -> SkyGlass {
+                    com.holysteps.app.ui.screens.MindHubScreen(vm, state, entry.arguments?.getString("hub") ?: "men", onNavigate = go, onBack = { navController.popBackStack() })
+                } }
+                composable("mind_talks/{hub}") { entry -> SkyGlass {
+                    com.holysteps.app.ui.screens.MindTalksScreen(vm, state, entry.arguments?.getString("hub") ?: "men", onNavigate = go, onBack = { navController.popBackStack() })
+                } }
+                composable(
+                    "calm_check?tag={tag}&session={session}",
+                    arguments = listOf(
+                        androidx.navigation.navArgument("tag") { type = androidx.navigation.NavType.StringType; defaultValue = "" },
+                        androidx.navigation.navArgument("session") { type = androidx.navigation.NavType.StringType; defaultValue = "" }
+                    )
+                ) { entry ->
+                    SkyGlass { com.holysteps.app.ui.screens.CalmCheckScreen(vm, state, entry.arguments?.getString("tag") ?: "", entry.arguments?.getString("session") ?: "",
+                        onBack = { navController.popBackStack() }) }
+                }
+                composable(
+                    "bible?book={book}&ch={ch}",
+                    arguments = listOf(
+                        androidx.navigation.navArgument("book") { type = androidx.navigation.NavType.StringType; defaultValue = "" },
+                        androidx.navigation.navArgument("ch") { type = androidx.navigation.NavType.StringType; defaultValue = "1" }
+                    )
+                ) { entry -> SkyGlass {
+                    com.holysteps.app.ui.screens.BibleReaderScreen(vm, state, entry.arguments?.getString("book") ?: "", entry.arguments?.getString("ch")?.toIntOrNull() ?: 1,
+                        onNavigate = go, onBack = { navController.popBackStack() })
+                } }
+                composable("kids") { SkyGlass { com.holysteps.app.ui.screens.KidsProfilesScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("kids_mode/{id}") { entry ->
+                    SkyGlass { com.holysteps.app.ui.screens.KidsModeScreen(vm, state, entry.arguments?.getString("id") ?: "", onNavigate = go, onExit = { navController.popBackStack() }) }
+                }
+                composable("bible_highlights") { SkyGlass { com.holysteps.app.ui.screens.BibleHighlightsScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("weekly_report") { SkyGlass { com.holysteps.app.ui.screens.WeeklyReportScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("skin_journal") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.SkinJournalScreen(vm, state, onBack = { navController.popBackStack() }) } } }
+                composable("wake_alarm") { SkyGlass { com.holysteps.app.ui.screens.WakeAlarmScreen(state, onBack = { navController.popBackStack() }) } }
+                composable("pricing") { SkyGlass { com.holysteps.app.ui.screens.PricingScreen(vm, state, onBack = { navController.popBackStack() }) } }
+                composable("join?c={c}&t={t}") { entry ->
+                    SkyGlass { com.holysteps.app.ui.screens.JoinInviteScreen(vm, state, entry.arguments?.getString("c").orEmpty(), entry.arguments?.getString("t").orEmpty(),
+                        onDone = { r -> navController.navigate(r) { popUpTo("join?c={c}&t={t}") { inclusive = true } } },
+                        onBack = { navController.popBackStack() }) }
+                }
+                composable("reading_together") { SkyGlass { com.holysteps.app.ui.screens.ReadingTogetherScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("reading_together/{id}") { entry -> SkyGlass {
+                    com.holysteps.app.ui.screens.ReadingGroupScreen(vm, state, entry.arguments?.getString("id") ?: "", onNavigate = go, onBack = { navController.popBackStack() })
+                } }
+                composable("church") { SkyGlass { com.holysteps.app.ui.screens.ChurchScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("church/{id}") { entry -> SkyGlass {
+                    com.holysteps.app.ui.screens.ChurchDetailScreen(vm, state, entry.arguments?.getString("id") ?: "", onNavigate = go, onBack = { navController.popBackStack() })
+                } }
+                composable("pray_about") { SkyGlass { com.holysteps.app.ui.screens.PrayerGuideScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("pray_about/{id}") { entry -> SkyGlass {
+                    com.holysteps.app.ui.screens.PrayerTopicScreen(vm, state, entry.arguments?.getString("id") ?: "", onNavigate = go, onBack = { navController.popBackStack() })
+                } }
+                composable("sermon_notes") { SkyGlass { com.holysteps.app.ui.screens.SermonNotesScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("morning_light") { SkyGlass { com.holysteps.app.ui.screens.MorningLightScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("food_water") { SkyGlass { com.holysteps.app.ui.screens.FoodWaterScreen(onBack = { navController.popBackStack() }) } }
+                composable("habits") { SkyGlass { com.holysteps.app.ui.screens.HabitsScreen(onBack = { navController.popBackStack() }) } }
+                composable("strength_log") { SkyGlass { com.holysteps.app.ui.screens.StrengthLogScreen(onBack = { navController.popBackStack() }) } }
+                composable("her_cycle") { SkyGlass { com.holysteps.app.ui.screens.SupportHerCycleScreen(state, onBack = { navController.popBackStack() }) } }
+                composable("men_care") { SkyGlass { com.holysteps.app.ui.screens.MenCareScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("women_care") { SkyGlass { com.holysteps.app.ui.screens.WomenCareScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("trust") { SkyGlass { com.holysteps.app.ui.screens.TrustScreen(onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("preg_tools") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.PregnancyToolsScreen(onBack = { navController.popBackStack() }) } } }
+                composable("symptom_severity") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.SeverityScreen(periodStarts = state.periodStarts + state.user.lastPeriodStart, onBack = { navController.popBackStack() }) } } }
+                composable("cycle_log") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.CycleLogScreen(onBack = { navController.popBackStack() }) } } }
+                composable("men_mood") { SkyGlass { com.holysteps.app.ui.screens.MenMoodScreen(faith = state.user.contentMode.isFaith, onBack = { navController.popBackStack() }) } }
+                composable("blood_pressure") { SkyGlass { com.holysteps.app.ui.screens.BloodPressureScreen(state, onBack = { navController.popBackStack() }, onNavigate = { navController.navigate(it) }) } }
+                composable("numbers") { SkyGlass { com.holysteps.app.ui.screens.NumbersScreen(state, onBack = { navController.popBackStack() }) } }
+                composable("mind_tracks") { SkyGlass { com.holysteps.app.ui.screens.MindTracksScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("mind_track/{id}") { entry -> SkyGlass { com.holysteps.app.ui.screens.MindTrackScreen(entry.arguments?.getString("id").orEmpty(), state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("np_helpers") { SkyGlass { com.holysteps.app.ui.screens.HelpListScreen(onBack = { navController.popBackStack() }) } }
+                composable("np_nights") { SkyGlass { com.holysteps.app.ui.screens.NightShiftScreen(onBack = { navController.popBackStack() }) } }
+                composable("np_sessions") { SkyGlass { com.holysteps.app.ui.screens.NpSessionsScreen(onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("np_session/{id}") { entry -> SkyGlass { com.holysteps.app.ui.screens.NpSessionScreen(entry.arguments?.getString("id").orEmpty(), onBack = { navController.popBackStack() }) } }
+                composable("np_safety") { SkyGlass { com.holysteps.app.ui.screens.SafetyPlanScreen(onBack = { navController.popBackStack() }) } }
+                composable("about_you") { SkyGlass { com.holysteps.app.ui.screens.AboutYouScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("fasting") { SkyGlass { com.holysteps.app.ui.screens.FastingScreen(vm, state, onBack = { navController.popBackStack() }) } }
+                // The iPhone's Breath prayer and Spatial Sanctuary (Faith → Mind → Calm).
+                composable("breath_prayer") { SkyGlass { com.holysteps.app.ui.screens.BreathPrayerScreen(onBack = { navController.popBackStack() }) } }
+                composable("spatial_sanctuary") { SkyGlass { com.holysteps.app.ui.screens.SpatialSanctuaryScreen(vm, state, onBack = { navController.popBackStack() }) } }
+                composable("tradition_practice") { SkyGlass { com.holysteps.app.ui.screens.TraditionPracticeScreen(state, onBack = { navController.popBackStack() }) } }
+                composable("adaptive_coach") { SkyGlass { com.holysteps.app.ui.screens.AdaptiveCoachScreen(vm, state, onBack = { navController.popBackStack() }) } }
+                composable("walk_tracking") { SkyGlass { com.holysteps.app.ui.screens.WalkTrackingScreen(vm, state, onBack = { navController.popBackStack() }) } }
+                composable("cycle_headaches") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.HeadachesScreen(vm, state, onBack = { navController.popBackStack() }) } } }
+                composable("breath_pace") { SkyGlass { com.holysteps.app.ui.screens.BreathPaceScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                // Sermons are weekly only: the old sermon lists are no longer offered, so an old shortcut or link to them
+                // opens this week's sermon instead.
+                composable("bible_sermons") { WeeklySermonRedirect(navController) }
+                composable("sermon_topics") { WeeklySermonRedirect(navController) }
+                composable("true_stories") { SkyGlass { com.holysteps.app.ui.screens.TrueStoriesScreen(paid = state.user.canUse(com.holysteps.app.data.Feature.SANCTUARY_FULL), onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("rhythms") { SkyGlass { com.holysteps.app.ui.screens.RhythmsScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("temperature") { SkyGlass { com.holysteps.app.ui.screens.TemperatureScreen(state, vm, onBack = { navController.popBackStack() }) } }
+                composable("headaches") { SkyGlass { com.holysteps.app.ui.screens.HeadacheScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("my_reminders") { SkyGlass { com.holysteps.app.ui.screens.MyRemindersScreen(onBack = { navController.popBackStack() }, onNavigate = go) } }
+                composable("year_review") { SkyGlass { com.holysteps.app.ui.screens.YearReviewScreen(state, onBack = { navController.popBackStack() }) } }
+                composable("bible_quiz") { SkyGlass { com.holysteps.app.ui.screens.BibleQuizScreen(vm, state, onBack = { navController.popBackStack() }) } }
+                composable("prayer_garden") { SkyGlass { com.holysteps.app.ui.screens.PrayerGardenScreen(vm, state, onBack = { navController.popBackStack() }) } }
+                composable("bible_walk") { SkyGlass { com.holysteps.app.ui.screens.BibleWalkScreen(vm, state, onBack = { navController.popBackStack() }, onRead = go) } }
+                composable("health_helper") { SkyGlass { com.holysteps.app.ui.screens.HealthHelperScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("programs") { SkyGlass { com.holysteps.app.ui.screens.ProgramsScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("program/{id}") { entry -> SkyGlass {
+                    com.holysteps.app.ui.screens.ProgramScreen(vm, state, entry.arguments?.getString("id") ?: "", onNavigate = go, onBack = { navController.popBackStack() })
+                } }
+                composable("season/{id}") { entry -> SkyGlass {
+                    com.holysteps.app.ui.screens.SeasonWalkScreen(vm, state, entry.arguments?.getString("id") ?: "", onBack = { navController.popBackStack() })
+                } }
+                composable(Screen.FormCoach.route)   { FormCoachScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) }
+                composable(Screen.Challenges.route)  { SkyGlass { ChallengesScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) } }
+                composable(Screen.Leagues.route)        { SkyGlass { LeaguesScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) } }
+                composable(Screen.FaithLeagues.route)   { PreviewGlass { FaithLeaguesScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }, onNavigate = go) } }
+                composable(Screen.Duels.route)          { SkyGlass { DuelsScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }, onNavigate = go) } }
+                composable(Screen.FamilyRelay.route)    { SkyGlass { FamilyRelayScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) } }
+                composable(Screen.PartnerCoaching.route) { SkyGlass { PartnerCoachingScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) } }
+                composable(Screen.CycleCircles.route)   { SkyGlass { CycleCirclesScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) } }
+                composable(Screen.TestimonyWall.route)  { SkyGlass { TestimonyWallScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) } }
+                composable(Screen.Coach.route) { SkyGlass {
+                    CoachScreen(
+                        state = state, onBack = { navController.popBackStack() }, onNavigate = go, onCheckIn = { vm.openCheckIn() },
+                        onAmen = { vm.markCoachWordRead() }, onRefreshNote = { vm.refreshAdaptiveCoachNote() }, viewModel = vm
+                    )
+                } }
+                composable(Screen.CoachRoutine.route) { entry -> SkyGlass {
+                    RoutinePlayerScreen(
+                        state = state, routineId = entry.arguments?.getString("id").orEmpty(),
+                        onComplete = { vm.completeCoachRoutine(it) },
+                        onExit = { navController.popBackStack() },
+                        onNavigate = { r -> navController.popBackStack(); go(r) }
+                    )
+                } }
+                composable(Screen.Trends.route) { SkyGlass {
+                    TrendsScreen(state = state, onBack = { navController.popBackStack() }, onCheckIn = { vm.openCheckIn() },
+                        onPaywall = { vm.showPaywall(com.holysteps.app.data.PaywallReason.TRENDS) })
+                } }
+                composable(Screen.Vitality.route) {
+                    SkyGlass { VitalityScreen(viewModel = vm, state = state, onNavigate = go, onSymptoms = { vm.updateSymptoms(it) }, onPaywall = { vm.showPaywall(it) }) }
+                }
+                composable(Screen.HabitCircles.route) { SkyGlass {
+                    HabitCirclesScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }, onNavigate = go)
+                } }
+                composable(Screen.Sanctuary.route) { entry -> PreviewGlass {
+                    AudioPrayerScreen(
+                        viewModel = vm, state = state, openJourneyId = entry.arguments?.getString("id"),
+                        onBack = { navController.popBackStack() },
+                        onCalmCheck = { tag, id -> navController.navigate("calm_check?tag=$tag&session=$id") }
+                    )
+                } }
+                composable(Screen.Freedom.route) { SkyGlass {
+                    FreedomScreen(viewModel = vm, state = state, onNavigate = go, onBack = { navController.popBackStack() })
+                } }
+                composable(Screen.FreedomUrge.route) { SkyGlass {
+                    FreedomUrgeScreen(
+                        state = state,
+                        onNavigate = { r -> if (r == Screen.FreedomSlip.route) navController.popBackStack(); go(r) },
+                        onBack = { navController.popBackStack() }
+                    )
+                } }
+                composable(Screen.FreedomSetup.route) { SkyGlass {
+                    FreedomSetupScreen(onBack = { navController.popBackStack() })
+                } }
+                composable(Screen.FreedomSlip.route) { SkyGlass {
+                    FreedomSlipScreen(viewModel = vm, onBack = { navController.popBackStack() }, onOpenMusic = if (state.user.contentMode.isFaith) ({ go(Screen.Music.route) }) else null)
+                } }
+                composable(Screen.FreedomSettings.route) { SkyGlass {
+                    FreedomSettingsScreen(
+                        onNavigate = go, onBack = { navController.popBackStack() },
+                        onErased = { navController.popBackStack(Screen.Freedom.route, inclusive = true) }
+                    )
+                } }
+                composable(Screen.FreedomPlan.route) { SkyGlass {
+                    FreedomPlanScreen(viewModel = vm, onBack = { navController.popBackStack() })
+                } }
+                composable(Screen.FreedomInsights.route) { SkyGlass {
+                    FreedomInsightsScreen(state = state, onBack = { navController.popBackStack() })
+                } }
+                composable(Screen.HealthConnect.route) { SkyGlass {
+                    HealthConnectScreen(
+                        onBack = { navController.popBackStack() }, onSync = { force -> vm.syncHealth(force) },
+                        insights = state.user.canUse(com.holysteps.app.data.Feature.WEARABLE_INSIGHTS),
+                        onUnlock = { vm.showPaywall(com.holysteps.app.data.PaywallReason.WEARABLE_INSIGHTS) }
+                    )
+                } }
+                composable(Screen.Safety.route) { SkyGlass {
+                    SafetyScreen(state = state, onBack = { navController.popBackStack() }, onUpgrade = { vm.showPaywall(com.holysteps.app.data.PaywallReason.FAMILY_RELAY) })
+                } }
+                composable(Screen.FreedomPartner.route) { SkyGlass {
+                    FreedomPartnerScreen(state = state, onBack = { navController.popBackStack() })
+                } }
+                composable(Screen.FreedomBlock.route) { SkyGlass {
+                    FreedomSiteBlockScreen(onBack = { navController.popBackStack() })
+                } }
+                composable("bible_studies") { SkyGlass {
+                    com.holysteps.app.ui.screens.BibleStudiesScreen(state, onBack = { navController.popBackStack() }, onNavigate = { navController.navigate(it) },
+                        onPaywall = { vm.showPaywall(com.holysteps.app.data.PaywallReason.SANCTUARY) })
+                } }
+                composable("bible_hard_days") { SkyGlass {
+                    com.holysteps.app.ui.screens.BibleHardDaysScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() })
+                } }
+                composable("ancient") { SkyGlass {
+                    com.holysteps.app.ui.screens.AncientWritingsScreen(onBack = { navController.popBackStack() })
+                } }
+                composable(Screen.Music.route) { SkyGlass {
+                    MusicScreen(onBack = { navController.popBackStack() }, full = state.user.canUse(com.holysteps.app.data.Feature.HYMNS),
+                        onPaywall = { vm.showPaywall(com.holysteps.app.data.PaywallReason.HYMNS) }, mode = "gospel",
+                        onOpenMine = { navController.navigate("music_mine") })
+                } }
+                composable("music_mine") { SkyGlass {
+                    MusicScreen(onBack = { navController.popBackStack() }, full = state.user.canUse(com.holysteps.app.data.Feature.HYMNS),
+                        onPaywall = { vm.showPaywall(com.holysteps.app.data.PaywallReason.HYMNS) }, mode = "mine")
+                } }
+                composable("music_hymns") { SkyGlass {
+                    MusicScreen(onBack = { navController.popBackStack() }, full = state.user.canUse(com.holysteps.app.data.Feature.HYMNS),
+                        onPaywall = { vm.showPaywall(com.holysteps.app.data.PaywallReason.HYMNS) }, mode = "hymns")
+                } }
+                composable(
+                    Screen.LiveRoom.route,
+                    arguments = listOf(
+                        androidx.navigation.navArgument("ct") { type = androidx.navigation.NavType.StringType; defaultValue = "" },
+                        androidx.navigation.navArgument("cid") { type = androidx.navigation.NavType.StringType; defaultValue = "" },
+                        androidx.navigation.navArgument("rid") { type = androidx.navigation.NavType.StringType; defaultValue = "" }
+                    )
+                ) { entry -> SkyGlass {
+                    LiveRoomScreen(
+                        state = state,
+                        ct = entry.arguments?.getString("ct").orEmpty(),
+                        cid = entry.arguments?.getString("cid").orEmpty(),
+                        rid = entry.arguments?.getString("rid").orEmpty(),
+                        onBack = { if (!navController.popBackStack()) go(Screen.Home.route) },
+                        onUpgrade = { vm.showPaywall(com.holysteps.app.data.PaywallReason.LIVE_ROOMS) }
+                    )
+                } }
+            }
+            }
+
+            val liveUi by com.holysteps.app.live.LiveRoomManager.ui.collectAsState()
+            val onLiveScreen = currentEntry?.destination?.route?.startsWith("live_room") == true
+            val showLiveBar = liveUi.inRoom && !onLiveScreen && state.hasCompletedOnboarding
+            if (showLiveBar) {
+                PremiumGlass {
+                    LiveMiniBar(
+                        onOpen = { go("live_room") },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(innerPadding).padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            RewardToast(
+                event = state.rewardEvent,
+                onDismiss = { vm.dismissRewardEvent() },
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp)
+            )
+
+            if (explainer != null && state.hasCompletedOnboarding && explainer.id != "chat" && explainer.id != "form_coach") {
+                PremiumGlass {
+                    ExplainerButton(
+                        explainer, onClick = { explainerOpen = explainer },
+                        modifier = Modifier
+                            .align(if (explainer.id == "prayer_list") Alignment.BottomStart else Alignment.BottomEnd)
+                            .padding(innerPadding).padding(horizontal = 14.dp).padding(bottom = if (showLiveBar) 78.dp else 14.dp)
+                    )
+                }
+            }
+            explainerOpen?.let {
+                androidx.activity.compose.BackHandler { explainerOpen = null }
+                PremiumGlass { ExplainerSheet(it, onDismiss = { explainerOpen = null }) }
+            }
+
+            if (state.showPaywall) {
+                // The phone's Back button closes the plans sheet instead of leaving it stuck on screen.
+                androidx.activity.compose.BackHandler { vm.dismissPaywall() }
+                PremiumGlass {
+                    PaywallScreen(
+                        viewModel = vm,
+                        reason = state.paywallReason,
+                        onDismiss = { vm.dismissPaywall() }
+                    )
+                }
+            }
+
+            val momentNow = state.momentOffer
+            if (momentNow != null && !state.showPaywall && state.hasCompletedOnboarding &&
+                bottomItems.any { it.first.route == currentEntry?.destination?.route }) {
+                androidx.activity.compose.BackHandler { vm.dismissMoment() }
+                PremiumGlass { MomentOfferSheet(momentNow, state, onAccept = { vm.acceptMoment() }, onDismiss = { vm.dismissMoment() }) }
+            }
+
+            if (showCheckIn && state.hasCompletedOnboarding) {
+                PremiumGlass {
+                    DailyCheckInSheet(
+                        viewModel = vm, state = state,
+                        onDismiss = { vm.closeCheckIn() },
+                        onOpenTrends = { vm.closeCheckIn(); go(Screen.Trends.route) }
+                    )
+                }
+            }
+
+            if (state.hasCompletedOnboarding) PremiumGlass { SafetyOverlayHost(state) }
+
+            if (state.showStreakShieldStore) {
+                PremiumGlass {
+                    StreakShieldStoreSheet(
+                        currentBalance = state.streakShieldBalance,
+                        viewModel = vm,
+                        onDismiss = { vm.dismissStreakShieldStore() }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RewardToast(event: RewardEvent?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    var shown by remember { mutableStateOf<RewardEvent?>(null) }
+    if (event != null) shown = event
+
+    LaunchedEffect(event?.id) {
+        if (event != null) {
+            delay(if (event.big) 3800 else 2200)
+            onDismiss()
+        }
+    }
+
+    AnimatedVisibility(
+        visible = event != null,
+        enter = slideInVertically { -it } + fadeIn(),
+        exit = slideOutVertically { -it } + fadeOut(),
+        modifier = modifier
+    ) {
+        val e = shown ?: return@AnimatedVisibility
+        val harmony = LocalHarmonyTheme.current && !IsLightTheme
+        val bg = when {
+            harmony -> listOf(HarmonyPlumTop, HarmonyCardFill)
+            e.big -> listOf(Color(0xFFF59E0B), Color(0xFFDB2777), Color(0xFF7C3AED))
+            else -> listOf(Color(0xFF2D1B69), BgSurface)
+        }
+        val borderCol = if (harmony) HarmonyGoldEdge.copy(alpha = 0.42f) else NeutralOverlay(0.25f)
+        Row(
+            Modifier
+                .padding(horizontal = 20.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(Brush.horizontalGradient(bg))
+                .border(1.dp, borderCol, RoundedCornerShape(20.dp))
+                .clickable { onDismiss() }
+                .padding(horizontal = 16.dp, vertical = if (e.big) 16.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(e.emoji, fontSize = if (e.big) 30.sp else 22.sp)
+            Spacer(Modifier.width(12.dp))
+            Text(e.title, color = Color.White, fontSize = if (e.big) 15.sp else 14.sp,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (e.points > 0) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(12.dp))
+                        .background(if (harmony) HarmonyGoldButton else NeutralOverlay(0.2f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        "+${e.points}",
+                        color = if (harmony) HarmonyOnGold else Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HolyStepsTabBar(
+    tabs: List<Triple<String, androidx.compose.ui.graphics.vector.ImageVector, String>>,
+    isSelected: (String) -> Boolean,
+    onSelect: (String) -> Unit,
+) {
+    val light = IsLightTheme
+    val harmony = LocalHarmonyTheme.current && !light
+    // Icons-only Harmony bar for both Dark and Light (Pearl keeps its labelled bar).
+    val iconsOnly = LocalHarmonyTheme.current && !LocalPearlTheme.current
+    val scrim = BgDark.takeIf { it.alpha > 0f } ?: Color.Black
+    val line = when {
+        iconsOnly && light -> Color.White.copy(alpha = 0.9f)
+        light -> Color(0xFFE4DCCF)
+        harmony -> HarmonyGoldEdge.copy(alpha = 0.24f)
+        else -> NeutralOverlay(0.10f)
+    }
+    val bar = when {
+        iconsOnly && light -> Modifier.background(Brush.verticalGradient(listOf(Color(0xE6FBF6F4), Color(0xF2F3EAE8))))
+        light -> Modifier.background(Color(0xFFFBF8F3))
+        harmony -> Modifier.background(
+            Brush.verticalGradient(listOf(HarmonyPlumMid.copy(alpha = 0.88f), HarmonyPlumBottom.copy(alpha = 0.96f)))
+        )
+        else -> Modifier.background(Brush.verticalGradient(listOf(scrim.copy(alpha = 0.10f), scrim.copy(alpha = 0.45f))))
+    }
+    NavigationBar(
+        containerColor = Color.Transparent,
+        tonalElevation = 0.dp,
+        modifier = bar
+            .drawBehind { drawRect(line, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+    ) {
+        tabs.forEach { (route, icon, label) ->
+            val selected = isSelected(route)
+            NavigationBarItem(
+                icon = {
+                    if (iconsOnly) {
+                        // Harmony: icons only. The chosen tab glows violet behind a peach icon, with a gold line above it.
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .drawBehind {
+                                    if (selected) {
+                                        drawCircle(
+                                            Brush.radialGradient(listOf(HarmonyRingFaith.copy(alpha = 0.45f), Color.Transparent), center, size.minDimension / 2),
+                                            radius = size.minDimension / 2
+                                        )
+                                        drawRect(
+                                            HarmonyGoldButton.copy(alpha = 0.8f),
+                                            topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.15f, -8.dp.toPx()),
+                                            size = androidx.compose.ui.geometry.Size(size.width * 0.7f, 1.5.dp.toPx())
+                                        )
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(icon, contentDescription = label, modifier = Modifier.size(26.dp)) }
+                    } else Icon(
+                        icon,
+                        contentDescription = label,
+                        modifier = Modifier.size(22.dp)
+                    )
+                },
+                // Every theme names its tabs under the icons (as on iOS), so people can tell Home, Faith, Fitness apart.
+                alwaysShowLabel = true,
+                label = {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = if (iconsOnly) 10.sp else MaterialTheme.typography.labelSmall.fontSize,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                },
+                selected = selected,
+                onClick = { onSelect(route) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor   = when {
+                        iconsOnly && light -> Color(0xFF8A6534)
+                        light -> Color(0xFF1F1B16)
+                        harmony -> HarmonyPeachItalic
+                        else -> PurpleLight
+                    },
+                    selectedTextColor   = when {
+                        iconsOnly && light -> Color(0xFF8A6534)
+                        light -> Color(0xFF1F1B16)
+                        harmony -> HarmonyPeachItalic
+                        else -> PurpleLight
+                    },
+                    indicatorColor      = when {
+                        iconsOnly -> Color.Transparent
+                        light -> Color(0xFFEAE3D8)
+                        harmony -> Color.Transparent
+                        else -> NeutralOverlay(0.12f)
+                    },
+                    unselectedIconColor = TextMuted,
+                    unselectedTextColor = TextMuted
+                )
+            )
+        }
+    }
+}
+
+/** A thin outline cross for the Faith tab (the Material icon set has no cross). */
+private val CrossIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder("Cross", 24.dp, 24.dp, 24f, 24f).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString("M12,3 L12,21 M6.5,8.5 L17.5,8.5").toNodes(),
+            stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+            strokeLineWidth = 1.7f,
+            strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round
+        )
+    }.build()
+}
+
+/** Replaces a retired sermon-list screen: goes straight to this week's sermon. */
+@androidx.compose.runtime.Composable
+private fun WeeklySermonRedirect(navController: androidx.navigation.NavHostController) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val id = com.holysteps.app.data.SermonWeek.current(ctx).id
+        navController.navigate("sanctuary/$id") {
+            val here = navController.currentDestination?.id
+            if (here != null) popUpTo(here) { inclusive = true }
+        }
+    }
+}
