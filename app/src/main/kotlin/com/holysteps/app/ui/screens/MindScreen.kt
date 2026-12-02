@@ -69,10 +69,14 @@ fun MindScreen(
             }
 
             Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HarmonyIconBadge(icon = Icons.Outlined.SelfImprovement, tint = HarmonyRingMind, size = 30.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Mind", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HarmonyIconBadge(icon = Icons.Outlined.SelfImprovement, tint = HarmonyRingMind, size = 30.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Mind", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
+                    }
+                    // Same search button as Home: opens the app-wide feature search.
+                    com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") })
                 }
                 Spacer(Modifier.height(10.dp))
                 Text("Daily Reflection", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)

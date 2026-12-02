@@ -73,6 +73,8 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
                 Text("Men", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
                 HarmonyItalicAccent(text = "your rhythm & strength", fontSize = 19, textAlign = TextAlign.Start)
             }
+            // Same search button as Home: opens the app-wide feature search.
+            com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") }, modifier = Modifier.align(Alignment.TopEnd))
         }
         var tab by rememberSaveable { mutableIntStateOf(0) }
         SubTabs(listOf("Today", "Plan", "Insights", "Mental Health", "More"), tab, { tab = it }, accent = HarmonyAccent)

@@ -77,10 +77,14 @@ fun FaithScreen(
                 .padding(top = 44.dp, start = 20.dp, end = 20.dp, bottom = 14.dp)
         ) {
             Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HarmonyIconBadge(icon = Icons.Outlined.VolunteerActivism, tint = HarmonyRingFaith, size = 30.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Faith", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HarmonyIconBadge(icon = Icons.Outlined.VolunteerActivism, tint = HarmonyRingFaith, size = 30.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Faith", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
+                    }
+                    // Same search button as Home: opens the app-wide feature search.
+                    com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") })
                 }
                 Spacer(Modifier.height(10.dp))
                 Text("Daily Devotion", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)

@@ -93,7 +93,12 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                         Spacer(Modifier.width(8.dp))
                         Text("Fitness", color = GreenText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
                     }
-                    Text("${state.walkStreakDays}-day goal streak", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.walkStreakDays}-day goal streak", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(4.dp))
+                        // Same search button as Home: opens the app-wide feature search.
+                        com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") })
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 Text("Move with Purpose", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)

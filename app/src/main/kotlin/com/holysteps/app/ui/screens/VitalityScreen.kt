@@ -88,6 +88,9 @@ fun VitalityScreen(
         Box(Modifier.fillMaxWidth().height(250.dp)) {
             com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_cycle, Modifier.fillMaxSize(), height = 250.dp, fade = false)
             SceneScrim(0.68f)
+            // Same search button as Home: opens the app-wide feature search.
+            com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") },
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 14.dp))
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp).fillMaxWidth(0.72f)) {
                 Text("VITALITY", color = GoldText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                 Text("${focus.label} day", color = Color.White, fontWeight = FontWeight.Normal, fontSize = 26.sp)

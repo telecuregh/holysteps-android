@@ -202,6 +202,8 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                     textAlign = TextAlign.Start
                 )
             }
+            // Same search button as Home: opens the app-wide feature search.
+            com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") }, modifier = Modifier.align(Alignment.TopEnd))
         }
         // ── Mode: period, trying to conceive, pregnant, postpartum, perimenopause ─────
         // Same Season and setSeason as Profile › Your season, so both always show the same mode.
