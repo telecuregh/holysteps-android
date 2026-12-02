@@ -54,13 +54,19 @@ class HealthPrivacyActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Shown on Health Connect's "privacy policy" / permission-usage link. One line per data type and the screen that uses it. */
         val POINTS = listOf(
-            "HolySteps only reads from Health Connect. It never writes, changes or deletes anything there.",
-            "It reads steps, workouts, sleep, heart rate, resting heart rate, heart rate variability and blood oxygen, only the kinds you allow.",
-            "Steps from your ring or watch count toward your daily goal, streaks and journeys when they're higher than your phone's count. They're never added on top.",
-            "Sleep and heart numbers are shown to you and used for the walk suggestion on your phone. They stay on your phone and are not uploaded to HolySteps.",
-            "The AI coach sees these numbers only if you turn that on in Rings & watches, and then only a short summary.",
-            "Your daily step total already counts in leagues, as it does from the phone. Nothing else from Health Connect is shared with other people.",
+            "HolySteps only reads from Health Connect. It never writes, changes or deletes anything there, and it asks for each kind of data only on the screen that uses it.",
+            "Steps (Profile > Rings & watches): your ring or watch's steps count toward your daily goal, streaks and walking journeys when they're higher than your phone's count. They're never added on top.",
+            "Workouts (Rings & watches): your last week of workouts from your watch app is listed there, so all your exercise is in one place.",
+            "Sleep (Rings & watches): last night's sleep and your 30-night trend are shown on Rings & watches and the Sleep screen.",
+            "Heart rate (Rings & watches and the walk summary): today's average heart rate, and your average and highest heart rate during a walk you recorded.",
+            "Resting heart rate (Rings & watches): compared with your own usual to suggest an easy or a normal walk today.",
+            "Body temperature (Temperature > Fever check): readings from a thermometer app are shown with the ones you log, so you can see when to call the doctor.",
+            "Basal body temperature and older history (Cycle > Fertility signs > Bring temperature from my ring or watch): fills in your waking temperatures to sharpen the ovulation estimate.",
+            "Menstruation and older history (Profile > Bring your data > Bring period history from Health Connect): brings your past periods in from another tracker, once, when you ask.",
+            "Health data stays on your phone. It is not uploaded to HolySteps, sold, or used for ads. Only your daily step total counts in leagues, as it does from the phone.",
+            "The AI coach sees a short summary (sleep, resting heart rate, workouts) only if you turn that on in Rings & watches.",
             "Turn off any kind of data, or disconnect, at any time in Rings & watches or in Health Connect's own settings."
         )
     }

@@ -57,18 +57,17 @@
     <!-- The voice library ships a screen-sharing service; HolySteps is audio only, so it and its permission are left out. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove" />
 
-    <!-- Rings and watches: read-only access to Health Connect (Oura, Galaxy Watch and Ring, Garmin, Pixel Watch, Fitbit
-         and any other app that writes there). Each kind is asked for on the Rings & watches screen, and only the ones
-         the person allows are read. HolySteps never writes to Health Connect. -->
+    <!-- Health Connect, read-only (HolySteps never writes there). Minimum scope: every permission below is asked for
+         only from the one screen that uses it, never at start-up or in onboarding (see PLAY_RESUBMISSION.md).
+         Rings & watches (Profile > Rings & watches): steps, workouts, sleep, heart rate, resting heart rate. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
-    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
-    <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
+    <!-- Temperature / Fever check (body temperature) and Cycle > Fertility signs (basal + body temperature).
+         Heart rate variability, blood oxygen and skin temperature were dropped (minimum scope, Play review Dec 2026). -->
     <uses-permission android:name="android.permission.health.READ_BODY_TEMPERATURE" />
-    <uses-permission android:name="android.permission.health.READ_SKIN_TEMPERATURE" />
     <uses-permission android:name="android.permission.health.READ_BASAL_BODY_TEMPERATURE" />
     <!-- Only asked for when someone chooses to bring their period history in from another app (Profile > Bring your data). -->
     <uses-permission android:name="android.permission.health.READ_MENSTRUATION" />

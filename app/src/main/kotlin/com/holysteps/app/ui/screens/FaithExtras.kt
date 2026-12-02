@@ -410,8 +410,8 @@ fun SpiritStressCard(viewModel: AppViewModel, state: AppState) {
     val ctx = LocalContext.current
     var saved by remember { mutableStateOf<SpiritMood?>(null) }
     var moods by remember { mutableStateOf(SpiritLog.byDay(ctx)) }
-    var hrv by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
-    LaunchedEffect(Unit) { hrv = runCatching { com.holysteps.app.health.HealthConnectReader.dailyHrv(ctx, 30) }.getOrNull().orEmpty() }
+    // Heart rate variability is no longer read from Health Connect (minimum scope); only the mood comparison is shown.
+    val hrv = emptyMap<String, Double>()
     val faithDays = state.activeDays
     val start = java.time.LocalDate.now().minusDays(30).toString()
     val mood = compare(moods.filterKeys { it >= start }, faithDays)
@@ -440,7 +440,7 @@ fun SpiritStressCard(viewModel: AppViewModel, state: AppState) {
             if (state.user.canUse(Feature.SANCTUARY_FULL)) {
                 heart?.let { CompareRow("Heart rate variability", "%.0f ms".format(it.prayed), "%.0f ms".format(it.other), it.prayed > it.other) }
                 mood?.let { m -> CompareRow("Mood", nearest(m.prayed), nearest(m.other), m.prayed > m.other) }
-                Text("Days you prayed or read the Bible, against the other days, over the last 30 days. Higher HRV usually means less stress.",
+                Text("Days you prayed or read the Bible, against the other days, over the last 30 days.",
                     color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
             } else {
                 Text("🔒 See how prayer days compare with the Faith plan", color = GoldText, fontSize = 12.sp,

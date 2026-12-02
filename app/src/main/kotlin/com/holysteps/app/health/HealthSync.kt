@@ -56,10 +56,25 @@ object HealthSync {
     @get:androidx.annotation.ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
     val osSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
-    fun permissions(): Set<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HealthConnectReader.PERMISSIONS + HealthConnectReader.BACKGROUND_PERMISSION else emptySet()
+    /**
+     * What the Rings & watches "Connect" button asks for: only that screen's data types. The background permission is
+     * never bundled in here; it is asked for on its own, from its own card, and only in builds that declare it.
+     */
+    fun permissions(): Set<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HealthConnectReader.PERMISSIONS else emptySet()
 
     /** Just the "while HolySteps is closed" permission, for asking on its own. */
     fun backgroundPermission(): Set<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) setOf(HealthConnectReader.BACKGROUND_PERMISSION) else emptySet()
+
+    /**
+     * Whether this build's manifest declares the background permission. The Google Play build removes it
+     * (src/play/AndroidManifest.xml), so there the "Keep counting while HolySteps is closed" card is not shown at all:
+     * asking Health Connect for an undeclared permission would fail the whole request.
+     */
+    fun backgroundDeclared(ctx: Context): Boolean = runCatching {
+        @Suppress("DEPRECATION")
+        val info = ctx.packageManager.getPackageInfo(ctx.packageName, android.content.pm.PackageManager.GET_PERMISSIONS)
+        info.requestedPermissions?.contains(HealthConnectReader.BACKGROUND_PERMISSION) == true
+    }.getOrDefault(false)
 
     /** True when this phone has Health Connect ready to use. */
     fun ready(ctx: Context): Boolean =
