@@ -1,10 +1,6 @@
 package com.holysteps.app.ui.screens
 
 import com.holysteps.app.ui.premium.Text
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,7 +18,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import android.media.MediaPlayer
 import com.holysteps.app.audio.SleepSoundStore
 import com.holysteps.app.audio.SleepSoundsService
@@ -55,10 +50,11 @@ internal fun SleepSoundsCard(insightsUnlocked: Boolean, onUnlock: () -> Unit) {
         askedAt = System.currentTimeMillis()
         android.widget.Toast.makeText(context, com.holysteps.app.i18n.tr("Listening. Put your phone on the nightstand, plugged in."), android.widget.Toast.LENGTH_SHORT).show()
     }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) { feedback = null; startNow() }
-        else feedback = "HolySteps needs the microphone to listen for sounds overnight. Allow it in Settings → Apps → HolySteps → Permissions."
-    }
+    val denied = "HolySteps needs the microphone to listen for sounds overnight. Allow it in Settings → Apps → HolySteps → Permissions."
+    // Explains why before Android's prompt (see MicPermission.kt).
+    val requestToStart = rememberSleepMicRequest { ok -> if (ok) { feedback = null; startNow() } else feedback = denied }
+    val autoListen by com.holysteps.app.data.NightSession.autoListen.collectAsState()
+    val requestForAuto = rememberSleepMicRequest { ok -> com.holysteps.app.data.NightSession.setAutoListen(ok); if (!ok) feedback = denied }
     // If listening hasn't begun a few seconds after the tap, say so instead of leaving the button looking dead.
     LaunchedEffect(askedAt) {
         if (askedAt == 0L) return@LaunchedEffect
@@ -91,26 +87,31 @@ internal fun SleepSoundsCard(insightsUnlocked: Boolean, onUnlock: () -> Unit) {
         Spacer(Modifier.height(4.dp))
         if (live.running) {
             Text("Listening since ${time.format(Date(live.startMs))}. " +
-                counts(live.tracking.coughs, live.coughs, live.tracking.snoring, live.snoreMinutes, live.snores, live.noises) +
-                (if (saveClips && live.savedClips > 0) " · ${live.savedClips} saved" else ""),
+                counts(live.tracking.coughs, live.coughs, live.tracking.snoring, live.snoreMinutes, live.snores, live.noises,
+                    talkOn = live.tracking.talking, talks = live.talks, loud = live.loudNoises) +
+                (if (live.saving && live.savedClips > 0) " · ${live.savedClips} saved" else ""),
                 color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(10.dp))
             Pill("I'm awake, stop listening") { SleepSoundsService.stop(context) }
         } else {
             Text(
-                "Put your phone on the nightstand, plugged in, and HolySteps counts the sounds you choose through the night. " +
-                    (if (saveClips) "A few seconds of each cough or snore are saved on your phone so you can play them back — they never leave your phone."
-                     else "Nothing is recorded: sound is turned into counts on your phone and never saved or sent."),
+                "Put your phone on the nightstand, plugged in, and HolySteps logs the sounds you choose through the night, plus any loud noises. " +
+                    (if (saveClips) "A few seconds of each cough or snore are saved on your phone so you can play them back. They never leave your phone."
+                     else "Nothing is recorded: sound is turned into times and loudness levels on your phone and never saved or sent."),
                 color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp
             )
             Spacer(Modifier.height(8.dp))
             TrackRow("Count coughing", tracking.coughs) { SleepSoundStore.setTracking(context, tracking.copy(coughs = it)) }
             TrackRow("Count snoring", tracking.snoring) { SleepSoundStore.setTracking(context, tracking.copy(snoring = it)) }
+            TrackRow("Count sleep talking", tracking.talking) { SleepSoundStore.setTracking(context, tracking.copy(talking = it)) }
+            TrackRow("Start with a sleep story at night", autoListen) { on ->
+                if (on) requestForAuto() else com.holysteps.app.data.NightSession.setAutoListen(false)
+            }
             TrackRow("Save recordings I can play back", saveClips) { SleepSoundStore.setSaveClips(context, it); saveClips = it }
             // Wheezing: listened for, but not trustworthy to count yet, so we say so rather than show a shaky number.
             Text("Wheezing — being calibrated against real recordings, not counted yet.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
-            if (!tracking.coughs && !tracking.snoring)
-                Text("With both off, HolySteps only notes how loud the night was and when it went quiet.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+            if (!tracking.coughs && !tracking.snoring && !tracking.talking)
+                Text("With all three off, HolySteps only notes how loud the night was, loud noises, and when it went quiet.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
             (live.error ?: feedback)?.let { Text(it, color = Color(0xFFFBBF24), fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp)) }
             if (feedback != null && live.error == null) Text("Open settings", color = Night, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).clickable {
@@ -120,8 +121,7 @@ internal fun SleepSoundsCard(insightsUnlocked: Boolean, onUnlock: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             Pill("Start listening tonight") {
                 feedback = null
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startNow()
-                else launcher.launch(Manifest.permission.RECORD_AUDIO)
+                requestToStart()
             }
         }
 
@@ -131,13 +131,18 @@ internal fun SleepSoundsCard(insightsUnlocked: Boolean, onUnlock: () -> Unit) {
             Text("${day.format(Date(last.startMs))} · ${time.format(Date(last.startMs))} to ${time.format(Date(last.endMs))} (${hoursMinutes(last.minutes)})",
                 color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             Text(
-                counts(last.countedCoughs, last.coughs, last.countedSnoring, last.snoreMinutes, last.snores, last.noises, about = true) +
+                counts(last.countedCoughs, last.coughs, last.countedSnoring, last.snoreMinutes, last.snores, last.noises, about = true,
+                    talkOn = last.countedTalking, talks = last.talks, loud = last.loudNoises) +
                     (last.settledAtMs?.let { "\nQuiet and settled from about ${time.format(Date(it))}" } ?: ""),
                 color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp
             )
             if (last.minuteLevels.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 LoudnessLine(last)
+            }
+            if (last.log.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                EventLog(last, time)
             }
             val clips = remember(last.clips) { last.clips.filter { File(it.path).exists() }.sortedBy { it.atMs } }
             if (clips.isNotEmpty()) {
@@ -194,12 +199,53 @@ internal fun SleepSoundsCard(insightsUnlocked: Boolean, onUnlock: () -> Unit) {
 }
 
 /** Only what was counted that night: a switched-off sound shows nothing rather than a misleading 0. */
-private fun counts(coughsOn: Boolean, coughs: Int, snoreOn: Boolean, snoreMin: Int, snoreTimes: Int, noises: Int, about: Boolean = false): String =
+private fun counts(coughsOn: Boolean, coughs: Int, snoreOn: Boolean, snoreMin: Int, snoreTimes: Int, noises: Int, about: Boolean = false,
+                   talkOn: Boolean = false, talks: Int = 0, loud: Int = 0): String =
     listOfNotNull(
         if (coughsOn) "Coughs $coughs" else null,
         if (snoreOn) (if (about) "snoring about $snoreMin min" else "snoring $snoreMin min") + (if (snoreTimes > 0) " ($snoreTimes times)" else "") else null,
-        "other sounds $noises",
+        if (talkOn) "talking $talks" else null,
+        "other sounds $noises" + (if (loud > 0) " ($loud loud)" else ""),
     ).joinToString(" · ").replaceFirstChar { it.uppercase() }
+
+/** The morning summary's list of what was heard: when, what, for how long, and how loud. Collapsed to 6 rows. */
+@Composable
+private fun EventLog(n: SleepSounds.Night, time: SimpleDateFormat) {
+    var all by remember(n.startMs) { mutableStateOf(false) }
+    val rows = if (all) n.log else n.log.take(6)
+    Text("🕒 What was heard · ${n.log.size}", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+    Text("Times and loudness only. No sound was kept for this list.", color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
+    Spacer(Modifier.height(4.dp))
+    rows.forEach { e ->
+        val (icon, label) = when (e.kind) {
+            SleepSounds.Kind.COUGH -> "😮‍💨" to "Cough"
+            SleepSounds.Kind.SNORE -> "😴" to "Snoring"
+            SleepSounds.Kind.TALK -> "💬" to "Talking"
+            SleepSounds.Kind.LOUD -> "🔊" to "Loud noise"
+            SleepSounds.Kind.WHEEZE -> "🌬️" to "Wheeze"
+            SleepSounds.Kind.NOISE -> "·" to "Sound"
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(icon, fontSize = 13.sp, modifier = Modifier.width(26.dp))
+            Text("$label · ${time.format(Date(e.atMs))}", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("${durationLabel(e.durationMs)} · ${loudnessLabel(e.peakOverFloorDb)}", color = TextMuted, fontSize = 12.sp)
+        }
+    }
+    if (n.log.size > 6) Text(if (all) "Show less" else "Show all ${n.log.size}", color = Night, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { all = !all }.padding(vertical = 4.dp))
+}
+
+private fun durationLabel(ms: Int): String = when {
+    ms < 60_000 -> "${((ms + 500) / 1000).coerceAtLeast(1)} s"
+    else -> "${(ms + 30_000) / 60_000} min"
+}
+
+/** dB over the room's own level, in words: how much it stood out, not an absolute sound level. */
+private fun loudnessLabel(overFloorDb: Double): String = when {
+    overFloorDb >= SleepSounds.LOUD_DB -> "very loud"
+    overFloorDb >= 18 -> "loud"
+    else -> "soft"
+}
 
 @Composable
 private fun TrackRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {

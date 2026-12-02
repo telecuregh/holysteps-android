@@ -8,10 +8,15 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
- * Sleep sounds overnight: the phone's microphone listens on the nightstand and counts coughs, snoring and other
- * noises. Each tenth of a second becomes three numbers (loudness, how "hissy" it is, and how much is low rumble),
- * and only the counts and a loudness line per minute are kept. If the person turns saving on, a few seconds of audio
- * around each cough or snore is also kept — on the phone only (see SleepSoundStore). Nothing is ever uploaded.
+ * Sleep sounds overnight: the phone's microphone listens on the nightstand and counts coughs, snoring, sleep
+ * talking and loud noises. Each tenth of a second becomes three numbers (loudness, how "hissy" it is, and how much is
+ * low rumble) in memory; the audio itself is dropped right away. Kept per night: counts, a loudness line per minute and
+ * a short event log (time, kind, duration, how loud). Only if the person turns saving on (off by default) are a few
+ * seconds of audio around each cough or snore also kept, on the phone only (see SleepSoundStore). Nothing is uploaded.
+ *
+ * How it decides, like the established sleep-sound apps: a sound counts only when it rises clearly above an adaptive
+ * noise floor (the room's own fan/air hum, which the floor follows), lasts long enough to be more than a click, and has
+ * the shape of the kind it's counted as.
  */
 object SleepSounds {
     const val SAMPLE_RATE = 16_000
@@ -44,9 +49,25 @@ object SleepSounds {
         return Frame(db, crossings.toDouble() / (n - 1), if (sumSq > 0) (lowSq / sumSq).coerceIn(0.0, 1.0) else 0.0)
     }
 
-    enum class Kind { COUGH, SNORE, WHEEZE, NOISE }
+    /** Order matters only for new values being added at the end (kinds are stored by name). */
+    enum class Kind { COUGH, SNORE, WHEEZE, NOISE, TALK, LOUD }
 
-    data class Event(val kind: Kind, val atMs: Long, val durationMs: Int, val peakOverFloorDb: Double)
+    /** Over the noise floor needed to open an event, and to keep it going. */
+    const val OPEN_DB = 10.0
+    const val HOLD_DB = 6.0
+    /** A noise this far over the floor (a door, a dog, a car alarm) is logged as a loud noise, not just counted. */
+    const val LOUD_DB = 25.0
+    /** Shorter than this, a sound is a click and isn't counted at all. */
+    const val MIN_EVENT_MS = 200
+    /** Speech pieces closer than this belong to the same bit of talking. */
+    const val TALK_JOIN_MS = 1_500L
+    /** Talking shorter than this in total (a murmur, a sigh) counts as a noise. */
+    const val TALK_MIN_MS = 1_000
+
+    fun noiseKind(peakOverFloorDb: Double) = if (peakOverFloorDb >= LOUD_DB) Kind.LOUD else Kind.NOISE
+
+    /** One detected sound. [floorDb] is the room's level (dBFS) at the time; [peakOverFloorDb] how far above it it rose. */
+    data class Event(val kind: Kind, val atMs: Long, val durationMs: Int, val peakOverFloorDb: Double, val floorDb: Double = 0.0)
 
     /** A few seconds of saved audio for one detected sound, kept on the phone so the person can play it back. */
     data class Clip(val kind: Kind, val atMs: Long, val path: String)
@@ -56,14 +77,19 @@ object SleepSounds {
      * Wheezing is listened for but not yet counted (it's being calibrated against real wheeze recordings), so it
      * stays off until that's ready. Whether sound is saved as short clips is a separate choice (see SleepSoundStore).
      */
-    data class Tracking(val coughs: Boolean = true, val snoring: Boolean = true, val wheezing: Boolean = false) {
-        fun keeps(k: Kind) = when (k) { Kind.COUGH -> coughs; Kind.SNORE -> snoring; Kind.WHEEZE -> wheezing; Kind.NOISE -> true }
+    data class Tracking(val coughs: Boolean = true, val snoring: Boolean = true, val wheezing: Boolean = false, val talking: Boolean = true) {
+        fun keeps(k: Kind) = when (k) {
+            Kind.COUGH -> coughs; Kind.SNORE -> snoring; Kind.WHEEZE -> wheezing; Kind.TALK -> talking
+            Kind.NOISE, Kind.LOUD -> true
+        }
     }
 
     /**
      * Listens frame by frame. Loud stretches stand out from a slowly rising noise floor; each one is sorted by its
      * shape: a cough is short, sudden and broadband; a snore is low and comes back in a rhythm every few seconds;
-     * anything else is a noise. Frames heard while the app's own story or prayer is speaking are skipped.
+     * talking is mid-pitched, rises and falls with syllables, and runs on for a second or more; anything else is a
+     * noise (a loud one when it is far above the floor). Frames heard while the app's own story or prayer is speaking
+     * are skipped, and so are the gaps when the listener rests to save battery ([pause]).
      */
     class Detector(private val startMs: Long, val tracking: Tracking = Tracking()) {
         private var floor = Double.NaN
@@ -74,7 +100,11 @@ object SleepSounds {
         private var evPeakFrame = 0
         private var evZcr = 0.0
         private var evLow = 0.0
+        private var evSwing = 0.0
+        private var evPrevDb = Double.NaN
+        private var evFloor = 0.0
         private var below = 0
+        private var pendingTalk: Event? = null
         private var lastSnoreCandidateMs = -1L
         private var pendingSnore: Event? = null
         val events = ArrayList<Event>()
@@ -82,6 +112,13 @@ object SleepSounds {
         val minuteLevels = ArrayList<Int>()
         var lastMs = startMs; private set
         var heardFrames = 0L; private set
+        /** When the last sound of any kind ended (or [startMs]); the battery saver listens fully again after one. */
+        var lastEventEndMs = startMs; private set
+        /** The current noise floor in dBFS (NaN before the first frame). */
+        val floorDb: Double get() = floor
+
+        /** Listening stops for a while (battery saver): close any open sound so it isn't stretched across the gap. */
+        fun pause(tMs: Long) { lastMs = tMs; if (inEvent) endEvent() }
 
         fun feed(tMs: Long, f: Frame, ownAudioPlaying: Boolean = false) {
             lastMs = tMs
@@ -93,19 +130,23 @@ object SleepSounds {
             val over = f.db - floor
             if (minute < minuteLevels.size) minuteLevels[minute] = max(minuteLevels[minute], over.toInt().coerceIn(0, 60))
             if (!inEvent) {
-                if (over >= 10.0) {
+                pendingTalk?.let { if (tMs - (it.atMs + it.durationMs) > TALK_JOIN_MS) flushTalk() }
+                if (over >= OPEN_DB) {
                     inEvent = true; evStart = tMs; evFrames = 0; evPeak = -200.0; evPeakFrame = 0; evZcr = 0.0; evLow = 0.0; below = 0
+                    evSwing = 0.0; evPrevDb = Double.NaN; evFloor = floor
                 } else {
                     // The floor follows quiet down at once, and rises slowly (about 6 dB a minute) with a fan or rain.
                     floor = if (f.db < floor) f.db else floor + 0.01
                     return
                 }
             }
-            if (over >= 6.0) {
+            if (over >= HOLD_DB) {
                 below = 0
                 evFrames++
                 if (over > evPeak) { evPeak = over; evPeakFrame = evFrames }
                 evZcr += f.zcr; evLow += f.lowRatio
+                if (!evPrevDb.isNaN()) evSwing += abs(f.db - evPrevDb)
+                evPrevDb = f.db
                 if (evFrames * FRAME_MS >= 8_000) endEvent()       // a long sound: close it so the floor can catch up
             } else if (++below >= 2) endEvent()
         }
@@ -113,36 +154,78 @@ object SleepSounds {
         private fun endEvent() {
             inEvent = false
             if (evFrames == 0) return
+            lastEventEndMs = lastMs
             val dur = evFrames * FRAME_MS
             val zcr = evZcr / evFrames; val low = evLow / evFrames
             val attackMs = (evPeakFrame - 1) * FRAME_MS
+            // Average change in loudness from one tenth of a second to the next: speech rises and falls with
+            // syllables (several dB), while a fan, rain or a passing car changes smoothly.
+            val swing = if (evFrames > 1) evSwing / (evFrames - 1) else 0.0
             val cough = dur in 100..1000 && attackMs <= 200 && evPeak >= 15.0 && zcr >= 0.08 && low < 0.7
             val snoreLike = !cough && dur in 300..3000 && low >= 0.6 && zcr < 0.1
+            val speechy = !cough && !snoreLike && dur in 300..8_000 && low in 0.2..0.75 && zcr in 0.03..0.3 && swing >= 2.5
+            if (!speechy) flushTalk()
             when {
-                cough -> events += Event(Kind.COUGH, evStart, dur, evPeak)
+                cough -> events += Event(Kind.COUGH, evStart, dur, evPeak, evFloor)
+                speechy -> {
+                    val p = pendingTalk
+                    pendingTalk = if (p != null && evStart - (p.atMs + p.durationMs) <= TALK_JOIN_MS)
+                        p.copy(durationMs = (evStart + dur - p.atMs).toInt(), peakOverFloorDb = max(p.peakOverFloorDb, evPeak))
+                    else { flushTalk(); Event(Kind.TALK, evStart, dur, evPeak, evFloor) }
+                }
+                dur < MIN_EVENT_MS && evPeak < LOUD_DB -> Unit      // a click or a tap: not worth counting
                 snoreLike -> {
                     val gap = if (lastSnoreCandidateMs < 0) -1L else evStart - lastSnoreCandidateMs
                     val rhythmic = gap in 1_500L..10_000L
                     if (rhythmic) {
                         pendingSnore?.let { events += it.copy(kind = Kind.SNORE) }
                         pendingSnore = null
-                        events += Event(Kind.SNORE, evStart, dur, evPeak)
+                        events += Event(Kind.SNORE, evStart, dur, evPeak, evFloor)
                     } else {
-                        pendingSnore?.let { events += it.copy(kind = Kind.NOISE) }
-                        pendingSnore = Event(Kind.NOISE, evStart, dur, evPeak)
+                        pendingSnore?.let { events += it.copy(kind = noiseKind(it.peakOverFloorDb)) }
+                        pendingSnore = Event(Kind.NOISE, evStart, dur, evPeak, evFloor)
                     }
                     lastSnoreCandidateMs = evStart
                 }
-                else -> events += Event(Kind.NOISE, evStart, dur, evPeak)
+                else -> events += Event(noiseKind(evPeak), evStart, dur, evPeak, evFloor)
             }
+        }
+
+        /** Talking that has stopped is counted as talking if it went on long enough, else as a noise. */
+        private fun flushTalk() {
+            val p = pendingTalk ?: return
+            pendingTalk = null
+            events += if (p.durationMs >= TALK_MIN_MS) p else p.copy(kind = noiseKind(p.peakOverFloorDb))
         }
 
         fun finish(endMs: Long = lastMs, clips: List<Clip> = emptyList()): Night {
             if (inEvent) endEvent()
-            pendingSnore?.let { events += it }
+            flushTalk()
+            pendingSnore?.let { events += it.copy(kind = noiseKind(it.peakOverFloorDb)) }
             pendingSnore = null
             return summarize(startMs, endMs, events, minuteLevels, heardFrames * FRAME_MS, tracking, clips)
         }
+    }
+
+    // ── Battery saver ───────────────────────────────────────────────────────
+
+    /** Always listen fully for this long after starting (falling asleep is when most sounds happen). */
+    const val SAVER_GRACE_MS = 30 * 60_000L
+    /** On battery, after this long with no sound at all, listen in short windows instead of all the time. */
+    const val SAVER_AFTER_QUIET_MS = 10 * 60_000L
+    const val SAVER_PERIOD_MS = 60_000L
+    const val SAVER_ON_MS = 30_000L
+
+    /**
+     * Whether the microphone should be listening at [nowMs]. Plugged in: always. On battery: always for the first
+     * half hour and within ten minutes of the last sound; otherwise half of each minute, which halves the microphone
+     * and processing time on a quiet night, and full listening comes straight back with the first sound heard.
+     */
+    fun listenNow(nowMs: Long, startMs: Long, lastSoundMs: Long, charging: Boolean): Boolean {
+        if (charging) return true
+        if (nowMs - startMs < SAVER_GRACE_MS) return true
+        if (nowMs - lastSoundMs < SAVER_AFTER_QUIET_MS) return true
+        return Math.floorMod(nowMs - startMs, SAVER_PERIOD_MS) < SAVER_ON_MS
     }
 
     /** First minute from which [SETTLE_MINUTES] pass with no cough or noise (snoring is fine): "settled by". */
@@ -165,7 +248,7 @@ object SleepSounds {
             startMs = startMs, endMs = endMs,
             coughs = coughs.size,
             snoreMinutes = snoreMinutes,
-            noises = events.count { it.kind == Kind.NOISE },
+            noises = events.count { it.kind == Kind.NOISE || it.kind == Kind.LOUD },
             settledAtMs = settledAt(startMs, endMs, events),
             heardMinutes = (heardMs / 60_000L).toInt(),
             coughMinutes = coughs.map { ((it.atMs - startMs) / 60_000L).toInt() }.distinct().take(300),
@@ -174,8 +257,43 @@ object SleepSounds {
             snores = events.count { it.kind == Kind.SNORE },
             wheezes = events.count { it.kind == Kind.WHEEZE },
             countedWheezing = tracking.wheezing,
-            clips = clips.filter { tracking.keeps(it.kind) }.takeLast(MAX_CLIPS)
+            clips = clips.filter { tracking.keeps(it.kind) }.takeLast(MAX_CLIPS),
+            talks = events.count { it.kind == Kind.TALK },
+            loudNoises = events.count { it.kind == Kind.LOUD },
+            countedTalking = tracking.talking,
+            log = eventLog(events),
         )
+    }
+
+    /** Most entries kept in one night's event log. */
+    const val MAX_LOG = 200
+    /** Snores closer together than this are one stretch of snoring in the log. */
+    const val SNORE_JOIN_MS = 60_000L
+
+    /**
+     * The night's event log for the morning summary: coughs, talking, loud noises and wheezes one by one, snoring as
+     * stretches (a snore every few seconds for an hour is one line, not a thousand), small noises left out (they're
+     * only counted). Levels are rounded to whole dB. Chronological; past [MAX_LOG], the loudest are kept.
+     */
+    fun eventLog(events: List<Event>): List<Event> {
+        val out = ArrayList<Event>()
+        var snore: Event? = null
+        for (e in events.sortedBy { it.atMs }) {
+            when (e.kind) {
+                Kind.NOISE -> Unit
+                Kind.SNORE -> {
+                    val s = snore
+                    snore = if (s != null && e.atMs - (s.atMs + s.durationMs) <= SNORE_JOIN_MS)
+                        s.copy(durationMs = (e.atMs + e.durationMs - s.atMs).toInt(), peakOverFloorDb = max(s.peakOverFloorDb, e.peakOverFloorDb))
+                    else { s?.let { out += it }; e }
+                }
+                else -> out += e
+            }
+        }
+        snore?.let { out += it }
+        val rounded = out.map { it.copy(peakOverFloorDb = Math.round(it.peakOverFloorDb).toDouble(), floorDb = Math.round(it.floorDb).toDouble()) }
+        return if (rounded.size <= MAX_LOG) rounded.sortedBy { it.atMs }
+        else rounded.sortedByDescending { it.peakOverFloorDb }.take(MAX_LOG).sortedBy { it.atMs }
     }
 
     /** One night's summary: counts and a loudness line, never audio. */
@@ -195,6 +313,13 @@ object SleepSounds {
         val countedWheezing: Boolean = false,
         /** Short audio clips saved on the phone for this night, if the person turned saving on. */
         val clips: List<Clip> = emptyList(),
+        /** Sleep talking counted (stretches of a second or more). */
+        val talks: Int = 0,
+        /** Of [noises], the loud ones (far above the room's level). */
+        val loudNoises: Int = 0,
+        val countedTalking: Boolean = true,
+        /** Time, kind, duration and level of each sound worth listing (see [eventLog]). Never audio. */
+        val log: List<Event> = emptyList(),
     ) {
         val minutes: Int get() = ((endMs - startMs) / 60_000L).toInt().coerceAtLeast(0)
     }
@@ -214,7 +339,12 @@ object SleepSounds {
                 .put("cm", JSONArray(n.coughMinutes)).put("ml", JSONArray(n.minuteLevels))
                 .put("tc", n.countedCoughs).put("ts", n.countedSnoring)
                 .put("se", n.snores).put("we", n.wheezes).put("tw", n.countedWheezing)
-                .put("cl", JSONArray().also { ca -> n.clips.forEach { c -> ca.put(JSONObject().put("k", c.kind.name).put("a", c.atMs).put("p", c.path)) } }))
+                .put("cl", JSONArray().also { ca -> n.clips.forEach { c -> ca.put(JSONObject().put("k", c.kind.name).put("a", c.atMs).put("p", c.path)) } })
+                .put("tk", n.talks).put("ld", n.loudNoises).put("tt", n.countedTalking)
+                // Each entry: [kind, ms after start, duration ms, dB over floor, floor dBFS].
+                .put("lg", JSONArray().also { la -> n.log.take(MAX_LOG).forEach { e ->
+                    la.put(JSONArray().put(e.kind.name).put(e.atMs - n.startMs).put(e.durationMs).put(e.peakOverFloorDb.toInt()).put(e.floorDb.toInt()))
+                } }))
         }
     }.toString()
 
@@ -233,10 +363,19 @@ object SleepSounds {
                     Clip(kind, co.optLong("a"), path)
                 }
             } ?: emptyList()
+            val log = o.optJSONArray("lg")?.let { arr ->
+                (0 until minOf(arr.length(), MAX_LOG)).mapNotNull { k ->
+                    val ea = arr.optJSONArray(k) ?: return@mapNotNull null
+                    val kind = runCatching { Kind.valueOf(ea.optString(0)) }.getOrNull() ?: return@mapNotNull null
+                    val off = ea.optLong(1, -1L).takeIf { it >= 0 } ?: return@mapNotNull null
+                    Event(kind, s + off, ea.optInt(2).coerceIn(0, MAX_HOURS * 3_600_000), ea.optInt(3).coerceIn(0, 120).toDouble(), ea.optInt(4).coerceIn(-120, 0).toDouble())
+                }
+            } ?: emptyList()
             Night(s, e, o.optInt("c").coerceAtLeast(0), o.optInt("sn").coerceAtLeast(0), o.optInt("n").coerceAtLeast(0),
                 o.optLong("st").takeIf { it > 0 }, o.optInt("h").coerceAtLeast(0), ints("cm", 300), ints("ml", MAX_HOURS * 60).map { it.coerceIn(0, 60) },
                 o.optBoolean("tc", true), o.optBoolean("ts", true),
-                o.optInt("se").coerceAtLeast(0), o.optInt("we").coerceAtLeast(0), o.optBoolean("tw", false), clips)
+                o.optInt("se").coerceAtLeast(0), o.optInt("we").coerceAtLeast(0), o.optBoolean("tw", false), clips,
+                o.optInt("tk").coerceAtLeast(0), o.optInt("ld").coerceAtLeast(0), o.optBoolean("tt", true), log)
         }.sortedBy { it.startMs }
     } catch (_: Exception) { emptyList() }
 

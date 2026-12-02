@@ -16,8 +16,10 @@ import java.time.LocalDateTime
 /**
  * What happens around a sleep story at night:
  *  - Continue the story: fall asleep part-way and the next night offers "Continue …" from where it stopped.
- *  - Automatic sleep sounds: for someone who has used overnight listening before, it starts with the story
- *    (the app's own narration is never counted as a cough or a snore).
+ *  - Automatic sleep sounds ("autoListen"): when the person has turned it on and allowed the microphone, overnight
+ *    listening ([SleepSoundsService]) starts with the story, so snoring, talking and loud noises are logged for the
+ *    morning summary (the app's own narration is never counted). Opt-in: off until turned on in Profile or on the
+ *    Sleep sounds card, which ask for the microphone with an explanation first.
  *  - Do Not Disturb at bedtime ([BedtimeDnd]).
  */
 object NightSession {
@@ -33,7 +35,7 @@ object NightSession {
     private val _resume = MutableStateFlow<Resume?>(null)
     /** A story to pick up tonight, if any. */
     val resume: StateFlow<Resume?> = _resume.asStateFlow()
-    private val _autoListen = MutableStateFlow(true)
+    private val _autoListen = MutableStateFlow(false)
     val autoListen: StateFlow<Boolean> = _autoListen.asStateFlow()
     /** Set when "Continue" is tapped; the player starts from that line once. */
     @Volatile private var armed: Resume? = null
@@ -42,7 +44,10 @@ object NightSession {
         if (ctx != null) return
         ctx = context.applicationContext
         val p = prefs() ?: return
-        _autoListen.value = p.getBoolean("auto_listen", true)
+        // Older installs started listening automatically for anyone who had used sleep sounds before; keep that for
+        // them (they chose to listen overnight once), and make it an explicit choice for everyone else.
+        _autoListen.value = if (p.contains("auto_listen")) p.getBoolean("auto_listen", false)
+            else SleepSoundStore.load(context.applicationContext).isNotEmpty()
         _resume.value = p.getString("resume", null)?.let(::parse)?.takeIf { fresh(it, LocalDate.now()) }
         SanctuaryEngine.onStopped = { id, line, lines, finished -> onStopped(id, line, lines, finished) }
     }
@@ -55,6 +60,10 @@ object NightSession {
     }
 
     // ---- pure logic (unit tested) ----
+
+    /** Whether a sleep story starting now should start overnight listening too. */
+    fun shouldAutoListen(enabled: Boolean, micAllowed: Boolean, alreadyListening: Boolean, isNight: Boolean): Boolean =
+        enabled && micAllowed && !alreadyListening && isNight
 
     /** A sleep story stopped at [line] of [lines] at [at]: worth offering to continue? */
     fun resumeFor(journeyId: String, title: String, line: Int, lines: Int, finished: Boolean, at: LocalDateTime): Resume? {
@@ -107,11 +116,8 @@ object NightSession {
     fun onSleepStoryBegan(context: Context) {
         init(context)
         BedtimeDnd.onSleepStarted(context)
-        if (!_autoListen.value || !BedtimeDnd.isNight(java.time.LocalTime.now())) return
-        if (SleepSoundStore.live.value.running) return
-        // Only for people who already use overnight listening (and gave the microphone permission).
-        if (SleepSoundStore.nights.value.isNullOrEmpty()) return
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
-        SleepSoundsService.start(context)
+        val micAllowed = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (shouldAutoListen(_autoListen.value, micAllowed, SleepSoundStore.live.value.running, BedtimeDnd.isNight(java.time.LocalTime.now())))
+            SleepSoundsService.start(context)
     }
 }

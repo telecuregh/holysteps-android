@@ -290,7 +290,7 @@
         </service>
 
         <!-- Live Rooms: keeps a room you're in going with the screen off. -->
-        <!-- Sleep sounds: counts coughs and snoring overnight from the microphone; no audio is saved. -->
+        <!-- Sleep sounds: logs coughs, snoring, sleep talking and loud noises overnight from the microphone (type microphone, needs RECORD_AUDIO); audio is processed in memory and not saved unless the person turns clip saving on. -->
         <service
             android:name=".audio.SleepSoundsService"
             android:exported="false"

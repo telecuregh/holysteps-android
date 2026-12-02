@@ -88,6 +88,11 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
     val profileContext = androidx.compose.ui.platform.LocalContext.current
     val dndOn by com.holysteps.app.data.BedtimeDnd.enabled.collectAsState()
     val autoListenOn by com.holysteps.app.data.NightSession.autoListen.collectAsState()
+    // Turning overnight listening on explains the microphone and asks for it; it stays off if the person declines.
+    val requestSleepMic = rememberSleepMicRequest { ok ->
+        com.holysteps.app.data.NightSession.setAutoListen(ok)
+        if (!ok) android.widget.Toast.makeText(profileContext, com.holysteps.app.i18n.tr("Sleep sounds stay off without the microphone."), android.widget.Toast.LENGTH_SHORT).show()
+    }
     val dayNudgesOn by com.holysteps.app.data.DayNudges.enabled.collectAsState()
     val sundayOn by com.holysteps.app.data.SundayReflection.enabled.collectAsState()
     // Re-read Android's permission each time the screen comes back (after the person visits Settings).
@@ -856,8 +861,8 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                     }
                 })
             SettingsItem("🎙️", "Sleep sounds with stories",
-                if (autoListenOn) "On · starts overnight listening with a sleep story, if you use it" else "Off",
-                PurplePrimary, onClick = { com.holysteps.app.data.NightSession.setAutoListen(!autoListenOn) })
+                if (autoListenOn) "On · logs snoring, talking and loud noises overnight when a sleep story starts · stays on this phone" else "Off",
+                PurplePrimary, onClick = { if (autoListenOn) com.holysteps.app.data.NightSession.setAutoListen(false) else requestSleepMic() })
             SettingsItem("👣", "Step & streak nudges",
                 if (dayNudgesOn) "On · at most one of each a day, never on rest days" else "Off",
                 PurplePrimary, onClick = { com.holysteps.app.data.DayNudges.setEnabled(profileContext, !dayNudgesOn) })

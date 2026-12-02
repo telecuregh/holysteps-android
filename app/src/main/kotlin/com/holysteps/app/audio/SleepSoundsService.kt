@@ -35,6 +35,7 @@ object SleepSoundStore {
     private const val K_COUGH = "count_coughs"
     private const val K_SNORE = "count_snoring"
     private const val K_WHEEZE = "count_wheeze"
+    private const val K_TALK = "count_talking"
     private const val K_SAVE = "save_clips"
     private const val CLIP_DIR = "sleep_clips"
 
@@ -43,17 +44,20 @@ object SleepSoundStore {
 
     /** What to count. Coughs and snoring on by default; changed on the card, used from the next time listening starts. */
     fun tracking(ctx: Context): SleepSounds.Tracking = _tracking.value ?: ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let {
-        SleepSounds.Tracking(it.getBoolean(K_COUGH, true), it.getBoolean(K_SNORE, true), it.getBoolean(K_WHEEZE, false))
+        SleepSounds.Tracking(it.getBoolean(K_COUGH, true), it.getBoolean(K_SNORE, true), it.getBoolean(K_WHEEZE, false), it.getBoolean(K_TALK, true))
     }.also { _tracking.value = it }
 
     fun setTracking(ctx: Context, t: SleepSounds.Tracking) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(K_COUGH, t.coughs).putBoolean(K_SNORE, t.snoring).putBoolean(K_WHEEZE, t.wheezing).apply()
+            .putBoolean(K_COUGH, t.coughs).putBoolean(K_SNORE, t.snoring).putBoolean(K_WHEEZE, t.wheezing).putBoolean(K_TALK, t.talking).apply()
         _tracking.value = t
     }
 
-    /** Whether a few seconds of each cough/snore are saved on the phone so the person can play them back. On by default. */
-    fun saveClips(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(K_SAVE, true)
+    /**
+     * Whether a few seconds of each cough/snore are saved on the phone so the person can play them back. Off by
+     * default: unless the person turns it on, audio is only ever processed in memory and never written anywhere.
+     */
+    fun saveClips(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(K_SAVE, false)
     fun setSaveClips(ctx: Context, on: Boolean) { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(K_SAVE, on).apply() }
 
     /** Folder on the phone where the short clips live. Never leaves the device. */
@@ -76,7 +80,8 @@ object SleepSoundStore {
     }
 
     data class Live(val running: Boolean = false, val startMs: Long = 0L, val coughs: Int = 0, val snoreMinutes: Int = 0, val noises: Int = 0, val error: String? = null,
-                    val tracking: SleepSounds.Tracking = SleepSounds.Tracking(), val snores: Int = 0, val wheezes: Int = 0, val savedClips: Int = 0)
+                    val tracking: SleepSounds.Tracking = SleepSounds.Tracking(), val snores: Int = 0, val wheezes: Int = 0, val savedClips: Int = 0,
+                    val talks: Int = 0, val loudNoises: Int = 0, val saving: Boolean = false)
 
     private val _live = MutableStateFlow(Live())
     val live: StateFlow<Live> = _live.asStateFlow()
@@ -103,8 +108,11 @@ object SleepSoundStore {
 }
 
 /**
- * Listens overnight with the microphone (a foreground service, so it keeps going with the screen off) and keeps
- * only counts: coughs, snoring, other noises and a loudness line per minute. Stops by itself after 12 hours.
+ * Listens overnight with the microphone (a foreground service of type microphone, so it keeps going with the screen
+ * off; Android 14+ needs FOREGROUND_SERVICE_MICROPHONE and the RECORD_AUDIO grant, and only lets it start while the app
+ * is on screen) and keeps only counts, a loudness line per minute and an event log of times, durations and levels.
+ * Audio is read in 100 ms buffers, reduced to three numbers and dropped; nothing leaves the phone. Off the charger on a
+ * quiet night it listens in 30-second windows to save battery. Stops by itself after 12 hours.
  */
 class SleepSoundsService : Service() {
     companion object {
@@ -165,7 +173,7 @@ class SleepSoundsService : Service() {
         val tracking = SleepSoundStore.tracking(applicationContext)
         val saveClips = SleepSoundStore.saveClips(applicationContext)
         val clipDir = SleepSoundStore.clipsDir(applicationContext)
-        SleepSoundStore.setLive(SleepSoundStore.Live(running = true, startMs = startMs, tracking = tracking))
+        SleepSoundStore.setLive(SleepSoundStore.Live(running = true, startMs = startMs, tracking = tracking, saving = saveClips))
         thread = Thread({
             val det = SleepSounds.Detector(startMs, tracking)
             val buf = ShortArray(SleepSounds.FRAME_SAMPLES)
@@ -175,9 +183,22 @@ class SleepSoundsService : Service() {
             val ring = ArrayDeque<ShortArray>()
             var lastEv = 0
             val savedClips = ArrayList<SleepSounds.Clip>()
+            var recording = false
+            var charging = isCharging()
+            var lastChargeCheck = startMs
             try {
-                rec.startRecording()
+                rec.startRecording(); recording = true
                 while (running) {
+                    val tNow = System.currentTimeMillis()
+                    if (tNow - lastChargeCheck > 60_000) { lastChargeCheck = tNow; charging = isCharging() }
+                    // Battery saver: on a quiet night off the charger, the microphone rests half of each minute.
+                    if (!SleepSounds.listenNow(tNow, startMs, det.lastEventEndMs, charging)) {
+                        if (recording) { runCatching { rec.stop() }; recording = false; det.pause(tNow); ring.clear() }
+                        Thread.sleep(1_000)
+                        if (tNow - startMs >= SleepSounds.MAX_HOURS * 3_600_000L) running = false
+                        continue
+                    }
+                    if (!recording) { rec.startRecording(); recording = true }
                     var got = 0
                     while (got < buf.size && running) {
                         val r = rec.read(buf, got, buf.size - got)
@@ -211,10 +232,13 @@ class SleepSoundsService : Service() {
                         SleepSoundStore.setLive(SleepSoundStore.Live(true, startMs,
                             ev.count { it.kind == SleepSounds.Kind.COUGH },
                             ev.filter { it.kind == SleepSounds.Kind.SNORE }.map { (it.atMs - startMs) / 60_000L }.toSet().size,
-                            ev.count { it.kind == SleepSounds.Kind.NOISE }, tracking = tracking,
+                            ev.count { it.kind == SleepSounds.Kind.NOISE || it.kind == SleepSounds.Kind.LOUD }, tracking = tracking,
                             snores = ev.count { it.kind == SleepSounds.Kind.SNORE },
                             wheezes = ev.count { it.kind == SleepSounds.Kind.WHEEZE },
-                            savedClips = savedClips.size))
+                            savedClips = savedClips.size,
+                            talks = ev.count { it.kind == SleepSounds.Kind.TALK },
+                            loudNoises = ev.count { it.kind == SleepSounds.Kind.LOUD },
+                            saving = saveClips))
                     }
                     if (now - startMs >= SleepSounds.MAX_HOURS * 3_600_000L) running = false
                 }
@@ -231,6 +255,10 @@ class SleepSoundsService : Service() {
             }
         }, "sleep-sounds").apply { isDaemon = true; start() }
     }
+
+    private fun isCharging(): Boolean = runCatching {
+        (getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager)?.isCharging == true
+    }.getOrDefault(true)
 
     /** Copy the rolling in-memory window out to a WAV on the phone, and keep only the newest MAX_CLIPS files. */
     private fun captureClip(dir: java.io.File, ring: List<ShortArray>, kind: SleepSounds.Kind, atMs: Long): SleepSounds.Clip? = runCatching {
@@ -308,15 +336,15 @@ class SleepSoundsService : Service() {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(com.holysteps.app.i18n.tr("Listening for sleep sounds"))
             .setContentText(com.holysteps.app.i18n.tr(SleepSoundStore.tracking(applicationContext).let { t ->
-                val what = when {
-                    t.coughs && t.snoring -> "Counting coughs and snoring."
-                    t.coughs -> "Counting coughs."
-                    t.snoring -> "Counting snoring."
-                    else -> "Noting how quiet the night is."
+                val kinds = listOfNotNull(if (t.coughs) "coughs" else null, if (t.snoring) "snoring" else null, if (t.talking) "talking" else null)
+                val what = when (kinds.size) {
+                    0 -> "Noting how quiet the night is and any loud noises."
+                    1 -> "Counting ${kinds[0]} and loud noises."
+                    else -> "Counting ${kinds.joinToString(", ")} and loud noises."
                 }
                 val saving = if (SleepSoundStore.saveClips(applicationContext))
                     " Saving a few seconds of each on your phone so you can play it back. Nothing leaves your phone."
-                else " Nothing is recorded or saved."
+                else " Sound is processed on your phone and never recorded or saved."
                 what + saving
             }))
             .setContentIntent(open)
