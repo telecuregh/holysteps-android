@@ -11,6 +11,8 @@ import androidx.health.connect.client.records.BodyTemperatureRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.MenstruationPeriodRecord
+import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
@@ -43,17 +45,32 @@ internal object HealthConnectReader {
 
     /**
      * What the Rings & watches screen asks to read, with a name for people. Read-only: HolySteps never writes to Health
-     * Connect. Minimum scope: only what that screen shows. Heart rate variability and blood oxygen were dropped
-     * (Play review, Dec 2026); a stored older reading that still has them simply shows nothing new for them.
+     * Connect. Each kind's one-line reason ([REASONS]) is shown on that screen before the system dialog opens.
      */
     val KINDS: List<Pair<String, String>> = listOf(
         HealthPermission.getReadPermission(StepsRecord::class) to "Steps",
         HealthPermission.getReadPermission(ExerciseSessionRecord::class) to "Workouts",
         HealthPermission.getReadPermission(SleepSessionRecord::class) to "Sleep",
         HealthPermission.getReadPermission(HeartRateRecord::class) to "Heart rate",
-        HealthPermission.getReadPermission(RestingHeartRateRecord::class) to "Resting heart rate"
+        HealthPermission.getReadPermission(RestingHeartRateRecord::class) to "Resting heart rate",
+        HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class) to "Heart rate variability",
+        HealthPermission.getReadPermission(OxygenSaturationRecord::class) to "Blood oxygen"
     )
     val PERMISSIONS: Set<String> = KINDS.map { it.first }.toSet()
+
+    /** Why each kind is read, shown on Rings & watches before Health Connect's dialog (same order as [KINDS]). */
+    val REASONS: List<String> = listOf(
+        "Steps: your ring or watch's steps count when they're more than your phone's (never added on top).",
+        "Workouts: your last week of workouts, listed with your walks.",
+        "Sleep: last night and your 30-night trend, for bedtime suggestions.",
+        "Heart rate: today's average, and during the walks you record.",
+        "Resting heart rate: compared with your usual to suggest an easy or a normal walk.",
+        "Heart rate variability: compared with your usual (also used by Spirit & stress).",
+        "Blood oxygen: last night's reading from your ring or watch, shown with your other numbers."
+    )
+
+    /** Asked for on its own from Faith > Spirit & stress. */
+    val HRV_PERMISSION: String = HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class)
 
     /** Lets HolySteps read while it is closed (Android 14+ with a recent Health Connect; elsewhere never granted). */
     const val BACKGROUND_PERMISSION = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
@@ -147,11 +164,21 @@ internal object HealthConnectReader {
     private fun client(ctx: Context) = HealthConnectClient.getOrCreate(ctx)
 
     /**
-     * Heart rate variability is no longer read (minimum scope, Play review Dec 2026). Kept so Spirit & stress still
-     * compiles; it always returns nothing, and that card shows only the mood comparison.
+     * Average heart rate variability (RMSSD, ms) per day for the last [days] days, for Spirit & stress. Empty when
+     * Health Connect isn't there or the permission wasn't given; nothing is asked for here.
      */
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun dailyHrv(ctx: Context, days: Int): Map<String, Double> = emptyMap()
+    suspend fun dailyHrv(ctx: Context, days: Int): Map<String, Double> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return emptyMap()
+        if (runCatching { HealthConnectClient.getSdkStatus(ctx) }.getOrDefault(1) != HealthConnectClient.SDK_AVAILABLE) return emptyMap()
+        val c = client(ctx)
+        if (perm(HeartRateVariabilityRmssdRecord::class) !in c.permissionController.getGrantedPermissions()) return emptyMap()
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        val recs = try {
+            c.readRecords(ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, TimeRangeFilter.between(now.minusSeconds(days * 86_400L), now))).records
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { return emptyMap() }
+        return recs.groupBy { it.time.atZone(zone).toLocalDate().toString() }.mapValues { (_, l) -> l.map { it.heartRateVariabilityMillis }.average() }
+    }
 
     suspend fun granted(ctx: Context): Set<String> = client(ctx).permissionController.getGrantedPermissions().intersect(PERMISSIONS)
 
@@ -319,6 +346,17 @@ internal object HealthConnectReader {
             HealthLogic.latestAndBaseline(samples.filter { it.first >= now - 9 * 86_400_000L })
         } else null
 
+        val hrv = if (perm(HeartRateVariabilityRmssdRecord::class) in granted) part(t, "hrv") {
+            val recs = c.readRecords(ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, TimeRangeFilter.between(nowI.minusSeconds(9 * 86400), nowI))).records
+            recs.lastOrNull()?.let { sources += label(it.metadata.dataOrigin.packageName) }
+            HealthLogic.latestAndBaseline(recs.map { it.time.toEpochMilli() to it.heartRateVariabilityMillis })
+        } else null
+
+        val spo2 = if (perm(OxygenSaturationRecord::class) in granted) part(t, "blood oxygen") {
+            c.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, TimeRangeFilter.between(nowI.minusSeconds(2 * 86400), nowI))).records
+                .maxByOrNull { it.time }?.percentage?.value
+        } else null
+
         val avgHr = if (perm(HeartRateRecord::class) in granted) part(t, "heart rate") {
             c.aggregate(AggregateRequest(setOf(HeartRateRecord.BPM_AVG), TimeRangeFilter.between(todayStart, nowI)))[HeartRateRecord.BPM_AVG]
         } else null
@@ -342,9 +380,9 @@ internal object HealthConnectReader {
             sleep = sleep,
             restingHr = resting?.first?.roundToInt(),
             restingHrBaseline = resting?.second?.roundToInt(),
-            hrvMs = null,
-            hrvBaseline = null,
-            spo2 = null,
+            hrvMs = hrv?.first?.roundToInt(),
+            hrvBaseline = hrv?.second?.roundToInt(),
+            spo2 = spo2,
             avgHrToday = avgHr?.toInt(),
             workouts = workouts.orEmpty(),
             sources = sources.filter { it != "another app" || sources.size == 1 }.distinct(),

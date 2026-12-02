@@ -104,6 +104,9 @@ private fun ConnectedBody(ui: HealthSync.Ui, onSync: (force: Boolean) -> Unit, i
 
     if (!ui.connected) {
         InfoCard("Connect your ring or watch", "First, in your ring or watch app (Oura, Samsung Health, Garmin Connect, Fitbit, and so on), turn on sharing with Health Connect. Then allow HolySteps to read it.")
+        Spacer(Modifier.height(8.dp))
+        // Why each kind is read, shown before Health Connect's own dialog (Play's Health Connect policy).
+        HealthSync.reasons().forEach { Text("• $it", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp) }
         Spacer(Modifier.height(10.dp))
         Button(onClick = { request.launch(HealthSync.permissions()) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) {
             Text("Connect with Health Connect", fontWeight = FontWeight.Bold)
@@ -151,7 +154,7 @@ private fun ConnectedBody(ui: HealthSync.Ui, onSync: (force: Boolean) -> Unit, i
     ToggleRow("Steps", "Count your ring or watch's steps when they're more than your phone's (never added on top). Your daily total counts in leagues and duels as usual.", ui.useSteps) {
         HealthSync.setUseSteps(ctx, it); if (it) onSync(false)
     }
-    ToggleRow("Coach insights", "Let the coach see a short summary: last night's sleep, resting heart rate and recent workouts.", ui.coachUse) {
+    ToggleRow("Coach insights", "Let the coach see a short summary: last night's sleep, resting heart rate, HRV and recent workouts.", ui.coachUse) {
         HealthSync.setCoachUse(ctx, it)
     }
 
@@ -160,6 +163,9 @@ private fun ConnectedBody(ui: HealthSync.Ui, onSync: (force: Boolean) -> Unit, i
     Text(kinds.filter { it.first in ui.granted }.joinToString(", ") { it.second }.ifBlank { "Nothing yet" }, color = TextPrimary, fontSize = 13.sp)
     if (missing.isNotEmpty()) {
         Spacer(Modifier.height(6.dp))
+        val reasons = HealthSync.reasons()
+        kinds.forEachIndexed { i, k -> if (k.first !in ui.granted) reasons.getOrNull(i)?.let { Text("• $it", color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp) } }
+        Spacer(Modifier.height(4.dp))
         OutlinedButton(onClick = { request.launch(HealthSync.permissions()) }, modifier = Modifier.fillMaxWidth()) {
             Text("Allow more: ${missing.joinToString(", ") { it.second.lowercase(Locale.US) }}", textAlign = TextAlign.Center)
         }
@@ -222,7 +228,7 @@ fun WearableNumbers(s: HealthSnapshot, insights: Boolean = true, onUnlock: () ->
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GoldPrimary.copy(alpha = 0.14f)).clickable(onClick = onUnlock).padding(12.dp)
         ) {
             Text("👑 Sleep, heart and your walk suggestion", color = TextPrimary, fontWeight = FontWeight.Bold)
-            Text("Last night's sleep, resting heart rate and whether today is for an easy or a normal walk come with the Fitness or Wellness plan.",
+            Text("Last night's sleep, resting heart rate, HRV and whether today is for an easy or a normal walk come with the Fitness or Wellness plan.",
                 color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
         }
         return

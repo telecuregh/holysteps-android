@@ -4,18 +4,21 @@ import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.BodyTemperatureMeasurementLocation
 import androidx.health.connect.client.records.BodyTemperatureRecord
+import androidx.health.connect.client.records.SkinTemperatureRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.holysteps.app.data.TempLog
 import java.time.Instant
+import java.time.ZoneId
 
 /**
- * Body temperatures other apps wrote to Health Connect (Pixel Thermometer, smart thermometers, Samsung Health).
- * Read-only, asked for only from the Temperature screen. Skin temperature is no longer read (minimum scope, Play review
- * Dec 2026): a wrist or ring skin-temperature change isn't a fever reading, so it wasn't core to this screen.
+ * Temperatures other apps wrote to Health Connect: body temperatures (Pixel Thermometer, smart thermometers, Samsung
+ * Health) and nightly skin temperature changes (Galaxy Watch, Oura, Pixel Watch, Fitbit). Read-only, asked for only from
+ * the Temperature screen. Skin temperature exists only where this phone's Health Connect supports it.
  */
 @RequiresApi(Build.VERSION_CODES.P)
 internal object TemperatureReader {
@@ -24,10 +27,14 @@ internal object TemperatureReader {
     fun available(ctx: Context): Boolean = runCatching { HealthConnectClient.getSdkStatus(ctx) == HealthConnectClient.SDK_AVAILABLE }.getOrDefault(false)
 
     private val BODY = HealthPermission.getReadPermission(BodyTemperatureRecord::class)
+    private val SKIN = HealthPermission.getReadPermission(SkinTemperatureRecord::class)
 
-    /** What to ask for: body temperature only. */
-    @Suppress("UNUSED_PARAMETER")
-    fun permissions(ctx: Context): Set<String> = setOf(BODY)
+    private fun skinSupported(ctx: Context): Boolean = runCatching {
+        client(ctx).features.getFeatureStatus(HealthConnectFeatures.FEATURE_SKIN_TEMPERATURE) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+    }.getOrDefault(false)
+
+    /** What to ask for: body temperature always, skin temperature where this phone's Health Connect knows it. */
+    fun permissions(ctx: Context): Set<String> = if (skinSupported(ctx)) setOf(BODY, SKIN) else setOf(BODY)
 
     suspend fun granted(ctx: Context): Set<String> = runCatching { client(ctx).permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
 
@@ -51,7 +58,15 @@ internal object TemperatureReader {
         }.filter { TempLog.plausible(it.f) }
     }
 
-    /** Skin temperature is no longer read; always empty, so the Temperature screen hides its night card. */
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun skinNights(ctx: Context, days: Int = 45): List<Pair<String, Double>> = emptyList()
+    /** Each night's average skin temperature change (°C), by the date the night ended. */
+    suspend fun skinNights(ctx: Context, days: Int = 45): List<Pair<String, Double>> {
+        if (SKIN !in granted(ctx)) return emptyList()
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        val r = client(ctx).readRecords(ReadRecordsRequest(SkinTemperatureRecord::class, TimeRangeFilter.between(now.minusSeconds(days * 86_400L), now)))
+        return r.records.filter { it.deltas.isNotEmpty() }
+            .groupBy { it.endTime.atZone(zone).toLocalDate().toString() }
+            .map { (d, recs) -> d to recs.flatMap { rec -> rec.deltas.map { it.delta.inCelsius } }.average() }
+            .sortedBy { it.first }
+    }
 }

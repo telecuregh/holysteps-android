@@ -100,6 +100,12 @@ object HealthSync {
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { Log.w("HealthSync", "temperatures: ${e.javaClass.simpleName}"); null }
     }
+    /** One-line reason per kind in [kinds], shown before Health Connect's dialog. */
+    fun reasons(): List<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HealthConnectReader.REASONS else emptyList()
+
+    /** Heart rate variability alone, asked for from Faith > Spirit & stress. */
+    fun hrvPermission(): Set<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) setOf(HealthConnectReader.HRV_PERMISSION) else emptySet()
+
     fun kinds(): List<Pair<String, String>> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HealthConnectReader.KINDS else emptyList()
 
     private fun load(ctx: Context) {

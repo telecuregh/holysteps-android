@@ -58,16 +58,21 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove" />
 
     <!-- Health Connect, read-only (HolySteps never writes there). Minimum scope: every permission below is asked for
-         only from the one screen that uses it, never at start-up or in onboarding (see PLAY_RESUBMISSION.md).
+         only from the screen that uses it, never at start-up or in onboarding (see PLAY_RESUBMISSION.md).
          Rings & watches (Profile > Rings & watches): steps, workouts, sleep, heart rate, resting heart rate. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
-    <!-- Temperature / Fever check (body temperature) and Cycle > Fertility signs (basal + body temperature).
-         Heart rate variability, blood oxygen and skin temperature were dropped (minimum scope, Play review Dec 2026). -->
+    <!-- Blood oxygen and heart rate variability: also Rings & watches (each with its one-line reason). Heart rate
+         variability is also asked for on its own from Faith > Spirit & stress ("Allow heart rate variability"). -->
+    <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+    <!-- Temperature / Fever check: body temperature and the ring or watch's nightly skin temperature.
+         Cycle > Fertility signs: basal + body temperature. -->
     <uses-permission android:name="android.permission.health.READ_BODY_TEMPERATURE" />
+    <uses-permission android:name="android.permission.health.READ_SKIN_TEMPERATURE" />
     <uses-permission android:name="android.permission.health.READ_BASAL_BODY_TEMPERATURE" />
     <!-- Only asked for when someone chooses to bring their period history in from another app (Profile > Bring your data). -->
     <uses-permission android:name="android.permission.health.READ_MENSTRUATION" />

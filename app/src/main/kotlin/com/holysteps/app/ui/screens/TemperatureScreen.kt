@@ -169,10 +169,13 @@ private fun DeviceTemps(onLoaded: (List<TempLog.Entry>, List<Pair<String, Double
     val g = granted ?: return
     if (wanted.any { it !in g }) {
         CareCard {
-            CareTitle("🌡️ From a thermometer app")
-            Text("Bring in body temperatures from the Pixel Thermometer, a smart thermometer or Samsung Health. HolySteps only reads them.",
+            CareTitle("⌚ From a watch, ring or Pixel")
+            Text("Bring in temperatures from the Pixel Thermometer, a smart thermometer, or the nightly skin temperature from a Galaxy Watch, Oura ring, Pixel Watch or Fitbit. HolySteps only reads them.",
                 color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(8.dp))
+            Text("Why: body temperature shows a thermometer app's readings here with fever guidance; skin temperature shows how last night compared with your usual nights.",
+                color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 6.dp))
+            Spacer(Modifier.height(6.dp))
             OutlinedButton(onClick = { request.launch(wanted) }, shape = RoundedCornerShape(12.dp)) { Text("Allow in Health Connect") }
         }
     }

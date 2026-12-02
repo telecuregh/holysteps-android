@@ -62,11 +62,14 @@ class HealthPrivacyActivity : ComponentActivity() {
             "Sleep (Rings & watches): last night's sleep and your 30-night trend are shown on Rings & watches and the Sleep screen.",
             "Heart rate (Rings & watches and the walk summary): today's average heart rate, and your average and highest heart rate during a walk you recorded.",
             "Resting heart rate (Rings & watches): compared with your own usual to suggest an easy or a normal walk today.",
+            "Heart rate variability (Faith > Spirit & stress, and Rings & watches): compared with your own usual, and on Spirit & stress your prayer days against your other days.",
+            "Blood oxygen (Rings & watches): last night's reading from your ring or watch, shown with your other numbers.",
+            "Skin temperature (Temperature > Fever check): your ring or watch's nightly skin temperature change against your usual nights, which can rise before a cold or flu.",
             "Body temperature (Temperature > Fever check): readings from a thermometer app are shown with the ones you log, so you can see when to call the doctor.",
             "Basal body temperature and older history (Cycle > Fertility signs > Bring temperature from my ring or watch): fills in your waking temperatures to sharpen the ovulation estimate.",
             "Menstruation and older history (Profile > Bring your data > Bring period history from Health Connect): brings your past periods in from another tracker, once, when you ask.",
             "Health data stays on your phone. It is not uploaded to HolySteps, sold, or used for ads. Only your daily step total counts in leagues, as it does from the phone.",
-            "The AI coach sees a short summary (sleep, resting heart rate, workouts) only if you turn that on in Rings & watches.",
+            "The AI coach sees a short summary (sleep, resting heart rate, HRV, workouts) only if you turn that on in Rings & watches.",
             "Turn off any kind of data, or disconnect, at any time in Rings & watches or in Health Connect's own settings."
         )
     }

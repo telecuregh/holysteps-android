@@ -410,8 +410,15 @@ fun SpiritStressCard(viewModel: AppViewModel, state: AppState) {
     val ctx = LocalContext.current
     var saved by remember { mutableStateOf<SpiritMood?>(null) }
     var moods by remember { mutableStateOf(SpiritLog.byDay(ctx)) }
-    // Heart rate variability is no longer read from Health Connect (minimum scope); only the mood comparison is shown.
-    val hrv = emptyMap<String, Double>()
+    var hrv by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+    var hrvTick by remember { mutableStateOf(0) }
+    var hrvAllowed by remember { mutableStateOf(true) }
+    LaunchedEffect(hrvTick) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            hrvAllowed = runCatching { com.holysteps.app.health.HealthSync.hrvPermission().all { it in com.holysteps.app.health.HealthConnectReader.allGranted(ctx) } }.getOrDefault(true)
+            hrv = runCatching { com.holysteps.app.health.HealthConnectReader.dailyHrv(ctx, 30) }.getOrNull().orEmpty()
+        }
+    }
     val faithDays = state.activeDays
     val start = java.time.LocalDate.now().minusDays(30).toString()
     val mood = compare(moods.filterKeys { it >= start }, faithDays)
@@ -435,12 +442,14 @@ fun SpiritStressCard(viewModel: AppViewModel, state: AppState) {
                 }
             }
         }
+        // Heart rate variability is asked for here, on its own, only when the person taps it.
+        HrvFromHealthConnect(granted = hrvAllowed, onResult = { hrvTick++ })
         if (mood != null || heart != null) {
             Spacer(Modifier.height(10.dp))
             if (state.user.canUse(Feature.SANCTUARY_FULL)) {
                 heart?.let { CompareRow("Heart rate variability", "%.0f ms".format(it.prayed), "%.0f ms".format(it.other), it.prayed > it.other) }
                 mood?.let { m -> CompareRow("Mood", nearest(m.prayed), nearest(m.other), m.prayed > m.other) }
-                Text("Days you prayed or read the Bible, against the other days, over the last 30 days.",
+                Text("Days you prayed or read the Bible, against the other days, over the last 30 days. Higher HRV usually means less stress.",
                     color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
             } else {
                 Text("🔒 See how prayer days compare with the Faith plan", color = GoldText, fontSize = 12.sp,
