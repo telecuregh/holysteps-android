@@ -33,8 +33,12 @@ const relay = (uid) => ({ name: "Mensah family", memberUids: [uid], memberNames:
   currentHolderIndex: 0, streakDays: 0, lastBatonPassAt: 0, lastBatonPassDate: "", createdAt: now(), currentHolderUid: uid });
 
 test("family relay: create, join by code with your name, pass the baton", async () => {
+  await seed(d => Promise.all([
+    setDoc(doc(d, "users/ama"), { isPremium: true, premiumExpiresAt: 0 }),
+    setDoc(doc(d, "users/kofi"), { isPremium: true, premiumExpiresAt: 0 }),
+  ]));
   await assertSucceeds(setDoc(doc(db("ama"), "familyRelays/r1"), relay("ama")));
-  await assertSucceeds(updateDoc(doc(db("kofi"), "familyRelays/r1"), { memberUids: arrayUnion("kofi"), memberNames: arrayUnion("Kofi") }));
+  await assertSucceeds(updateDoc(doc(db("kofi"), "familyRelays/r1"), { memberUids: arrayUnion("kofi"), memberNames: arrayUnion("Kofi"), joinCode: "RELAY-ABCD" }));
   await assertSucceeds(updateDoc(doc(db("kofi"), "familyRelays/r1"), { currentHolderIndex: 1, streakDays: 3, lastBatonPassAt: now(), lastBatonPassDate: "2026-11-11" }));
   await assertSucceeds(updateDoc(doc(db("ama"), "familyRelays/r1"), { streakDays: 0 }));
 });
@@ -54,8 +58,12 @@ const circle = (uid) => ({ name: "Circle", memberUids: [uid], memberNames: ["Ama
 const post = (uid, extra = {}) => ({ authorUid: uid, authorName: "Ama", text: "Hello circle", createdAt: now(), flagged: false, hidden: false, ...extra });
 
 test("cycle circle: join by code with your name, post, and limits", async () => {
+  await seed(d => Promise.all([
+    setDoc(doc(d, "users/ama"), { isPremium: true, premiumExpiresAt: 0 }),
+    setDoc(doc(d, "users/efua"), { isPremium: true, premiumExpiresAt: 0 }),
+  ]));
   await assertSucceeds(setDoc(doc(db("ama"), "cycleCircles/c1"), circle("ama")));
-  await assertSucceeds(updateDoc(doc(db("efua"), "cycleCircles/c1"), { memberUids: arrayUnion("efua"), memberNames: arrayUnion("Efua") }));
+  await assertSucceeds(updateDoc(doc(db("efua"), "cycleCircles/c1"), { memberUids: arrayUnion("efua"), memberNames: arrayUnion("Efua"), joinCode: "CIRCLE-1" }));
   await assertSucceeds(setDoc(doc(db("efua"), "cycleCircles/c1/posts/p1"), post("efua", { authorName: "Efua" })));
   await assertFails(setDoc(doc(db("efua"), "cycleCircles/c1/posts/p2"), post("efua", { pinned: true })));
   await assertFails(setDoc(doc(db("efua"), "cycleCircles/c1/posts/p3"), post("efua", { text: "x".repeat(601) })));
@@ -79,25 +87,33 @@ test("cycle circle: full at 12", async () => {
 });
 
 // ── Testimony wall ──────────────────────────────────────────────────────────
-const testimony = (uid, extra = {}) => ({ authorUid: uid, authorName: "Ama", anonymous: false, type: "TESTIMONY", text: "Grateful today",
-  createdAt: now(), prayingUids: [], commentCount: 0, flagged: false, answered: false, answeredNote: "", reportedByUids: [], ...extra });
+const testimony = (uid, extra = {}) => ({ authorKey: "anonkey-xx", authorName: "Ama", anonymous: false, type: "TESTIMONY", text: "Grateful today",
+  createdAt: now(), prayingCount: 0, commentCount: 0, reportCount: 0, lastCommentId: "", flagged: false, answered: false, answeredNote: "", ...extra });
 
 test("testimonies: the app's post and comment go through; extras and impersonation don't", async () => {
-  await seed(d => setDoc(doc(d, "users/ama"), { displayName: "Ama" }));
-  await assertSucceeds(setDoc(doc(db("ama"), "testimonies/t1"), testimony("ama")));
-  await assertFails(setDoc(doc(db("ama"), "testimonies/t2"), testimony("ama", { featured: true })));
-  await assertFails(setDoc(doc(db("ama"), "testimonies/t3"), testimony("ama", { authorName: "x".repeat(101) })));
-  await assertFails(setDoc(doc(db("ama"), "testimonies/t4"), testimony("kofi")));
-  await assertFails(setDoc(doc(db("ama"), "testimonies/t5"), testimony("ama", { answered: true })));
-  // A comment the way the app writes it: the comment and the count together.
+  await seed(d => Promise.all([
+    setDoc(doc(d, "users/ama"), { isPremium: true, premiumExpiresAt: 0 }),
+    setDoc(doc(d, "users/kofi"), { isPremium: true, premiumExpiresAt: 0 }),
+  ]));
+  const a = db("ama");
+  const post = (id, data, owner = "ama") => { const b = writeBatch(a); b.set(doc(a, `testimonies/${id}`), data); b.set(doc(a, `testimonyOwners/${id}`), { uid: owner, createdAt: now() }); return b.commit(); };
+  await assertSucceeds(post("t1", testimony("ama")));
+  await assertFails(post("t2", testimony("ama", { featured: true })));
+  await assertFails(post("t3", testimony("ama", { authorName: "x".repeat(101) })));
+  await assertFails(post("t4", testimony("ama"), "kofi"));                                   // claiming someone else owns it
+  await assertFails(setDoc(doc(a, "testimonies/t6"), testimony("ama")));                     // no ownership record
+  await assertFails(post("t5", testimony("ama", { answered: true })));
+  // A comment the way the app writes it: ownership record, the comment, and the count together.
   const k = db("kofi");
-  const b = writeBatch(k);
-  b.set(doc(k, "testimonies/t1/comments/c1"), { authorUid: "kofi", authorName: "Kofi", anonymous: false, text: "Amen", createdAt: now() });
-  b.update(doc(k, "testimonies/t1"), { commentCount: increment(1) });
-  await assertSucceeds(b.commit());
-  await assertFails(setDoc(doc(db("kofi"), "testimonies/t1/comments/c2"), { authorUid: "kofi", authorName: "Kofi", anonymous: false, text: "Hi", createdAt: now(), badge: "staff" }));
-  await assertSucceeds(updateDoc(doc(db("ama"), "testimonies/t1"), { answered: true, answeredNote: "It happened" }));
-  await assertFails(updateDoc(doc(db("ama"), "testimonies/t1"), { answeredNote: "x".repeat(301) }));
+  const comment = (id, extra = {}) => { const b = writeBatch(k);
+    b.set(doc(k, `commentOwners/${id}`), { uid: "kofi", postId: "t1" });
+    b.set(doc(k, `testimonies/t1/comments/${id}`), { authorKey: "anonkey-cc", authorName: "Kofi", anonymous: false, text: "Amen", createdAt: now(), ...extra });
+    b.update(doc(k, "testimonies/t1"), { commentCount: increment(1), lastCommentId: id });
+    return b.commit(); };
+  await assertSucceeds(comment("c1"));
+  await assertFails(comment("c2", { badge: "staff" }));
+  await assertSucceeds(updateDoc(doc(a, "testimonies/t1"), { answered: true, answeredNote: "It happened" }));
+  await assertFails(updateDoc(doc(a, "testimonies/t1"), { answeredNote: "x".repeat(301) }));
 });
 
 // ── Invite codes ────────────────────────────────────────────────────────────
@@ -158,6 +174,10 @@ test("user profile: the app's fields only; no self-upgrade", async () => {
 
 // ── Every invite type the app makes, and joining by it ───────────────────────
 test("habit circle: create with its code, join, add yourself to the roster", async () => {
+  await seed(d => Promise.all([
+    setDoc(doc(d, "users/ama"), { isPremium: true, premiumExpiresAt: 0 }),
+    setDoc(doc(d, "users/kofi"), { isPremium: true, premiumExpiresAt: 0 }),
+  ]));
   const a = db("ama");
   await assertSucceeds(setDoc(doc(a, "habitCircles/h1"), { name: "Morning walks", templateId: "walk", habit: "Walk 20 minutes", emoji: "🚶", proof: "STEP_GOAL",
     days: 30, startDate: "2026-11-11", memberUids: ["ama"], inviteCode: "HABIT-ABCDEFGHJK", ownerUid: "ama", createdAt: now() }));
@@ -167,7 +187,7 @@ test("habit circle: create with its code, join, add yourself to the roster", asy
   }
   const k = db("kofi");
   await assertSucceeds(getDoc(doc(k, "inviteCodes/habitCircle-ABCDEFGHJK")));
-  await assertSucceeds(updateDoc(doc(k, "habitCircles/h1"), { memberUids: arrayUnion("kofi") }));
+  await assertSucceeds(updateDoc(doc(k, "habitCircles/h1"), { memberUids: arrayUnion("kofi"), joinCode: "HABIT-ABCDEFGHJK" }));
   await assertSucceeds(setDoc(doc(k, "habitCircles/h1/members/kofi"), { displayName: "Kofi", joinedAt: now(), figure: 1 }));
 });
 
@@ -200,12 +220,16 @@ test("license redemption: the app's transaction works once, and only as the lice
 
 // ── Partner coaching (the app's own writes) ──────────────────────────────────
 test("partner coaching: invite, accept, share a tip, pause cuts the partner off", async () => {
+  await seed(d => Promise.all([
+    setDoc(doc(d, "users/her"), { isPremium: true, premiumExpiresAt: 0 }),
+  ]));
   const her = db("her"), him = db("him");
   await assertSucceeds(setDoc(doc(her, "partnerLinks/l1"), { ownerUid: "her", ownerName: "Esi", partnerUid: "", partnerName: "", status: "PENDING",
     inviteCode: "LINK-ABCDEFGHJK", createdAt: now(), updatedAt: now() }));
   await assertFails(updateDoc(doc(her, "partnerLinks/l1"), { status: "ACTIVE", updatedAt: now() }));            // no partner yet
-  await assertSucceeds(updateDoc(doc(him, "partnerLinks/l1"), { partnerUid: "him", partnerName: "Kwame", status: "ACTIVE", updatedAt: now() }));
+  await assertSucceeds(updateDoc(doc(him, "partnerLinks/l1"), { partnerUid: "him", partnerName: "Kwame", status: "ACCEPTED", updatedAt: now() }));
   await assertFails(updateDoc(doc(db("eve"), "partnerLinks/l1"), { partnerUid: "eve", partnerName: "Eve", status: "ACTIVE", updatedAt: now() }));
+  await assertSucceeds(updateDoc(doc(her, "partnerLinks/l1"), { status: "ACTIVE", updatedAt: now() }));        // she confirms
   // A tip is sealed on her phone (PairCrypto): only the sealed box and its time are stored.
   const tip = { box: "c2VhbGVkLXRpcA", generatedAt: now() };
   await assertSucceeds(setDoc(doc(her, "partnerLinks/l1/dailyTips/2026-11-11"), tip));
@@ -251,18 +275,26 @@ test("weekly leagues: a row holds only what the days of this week allow, and a f
 });
 
 test("faith leagues: create, join by code, weekly stats", async () => {
+  await seed(d => Promise.all([
+    setDoc(doc(d, "users/ama"), { isPremium: true, premiumExpiresAt: 0 }),
+    setDoc(doc(d, "users/kofi"), { isPremium: true, premiumExpiresAt: 0 }),
+  ]));
   await assertSucceeds(setDoc(doc(db("ama"), "faithLeagues/f1"), { name: "Small group", type: "SMALL_GROUP", memberUids: ["ama"], inviteCode: "FAITH-ABCDEFGHJK",
     createdBy: "ama", weekStart: "2026-11-09", mvpUid: "", createdAt: now() }));
-  await assertSucceeds(updateDoc(doc(db("kofi"), "faithLeagues/f1"), { memberUids: arrayUnion("kofi") }));
+  await assertSucceeds(updateDoc(doc(db("kofi"), "faithLeagues/f1"), { memberUids: arrayUnion("kofi"), joinCode: "FAITH-ABCDEFGHJK" }));
   await assertSucceeds(setDoc(doc(db("kofi"), "faithLeagues/f1/weeklyStats/kofi"), { displayName: "Kofi", serviceActs: 1, prayerCount: 4, devotionalCount: 2, verseCount: 1 }));
   await assertSucceeds(getDocs(collection(db("ama"), "faithLeagues/f1/weeklyStats")));
   await assertSucceeds(updateDoc(doc(db("ama"), "faithLeagues/f1"), { weekStart: "2026-11-16", mvpUid: "kofi" }));
 });
 
 test("faith leagues: the creator sets a mission, members add their own steps", async () => {
+  await seed(d => Promise.all([
+    setDoc(doc(d, "users/ama"), { isPremium: true, premiumExpiresAt: 0 }),
+    setDoc(doc(d, "users/kofi"), { isPremium: true, premiumExpiresAt: 0 }),
+  ]));
   await assertSucceeds(setDoc(doc(db("ama"), "faithLeagues/m1"), { name: "Church", type: "CHURCH", memberUids: ["ama"], inviteCode: "FAITH-MISSIONABC",
     createdBy: "ama", weekStart: monday(), mvpUid: "", createdAt: now() }));
-  await assertSucceeds(updateDoc(doc(db("kofi"), "faithLeagues/m1"), { memberUids: arrayUnion("kofi") }));
+  await assertSucceeds(updateDoc(doc(db("kofi"), "faithLeagues/m1"), { memberUids: arrayUnion("kofi"), joinCode: "FAITH-MISSIONABC" }));
   const start = day();
   const mission = { missionName: "Walk to Kenya", missionKm: 1000, missionWhy: "Praying for our mission team", missionStart: start };
   await assertFails(updateDoc(doc(db("kofi"), "faithLeagues/m1"), mission));                                  // only the creator
@@ -637,8 +669,13 @@ test("plan redemption: older codes, permanent codes, Family seats, and nothing w
 });
 
 test("prayer wall: answers to the daily question are a post type; nothing else new", async () => {
-  await assertSucceeds(setDoc(doc(db("ama"), "testimonies/q1"), testimony("ama", { type: "DISCUSSION" })));
-  await assertFails(setDoc(doc(db("ama"), "testimonies/q2"), testimony("ama", { type: "ANNOUNCEMENT" })));
+  await seed(d => Promise.all([
+    setDoc(doc(d, "users/ama"), { isPremium: true, premiumExpiresAt: 0 }),
+  ]));
+  const a = db("ama");
+  const post = (id, data) => { const b = writeBatch(a); b.set(doc(a, `testimonies/${id}`), data); b.set(doc(a, `testimonyOwners/${id}`), { uid: "ama", createdAt: now() }); return b.commit(); };
+  await assertSucceeds(post("q1", testimony("ama", { type: "DISCUSSION" })));
+  await assertFails(post("q2", testimony("ama", { type: "ANNOUNCEMENT" })));
 });
 
 test("partner tips: only the sealed box is stored, never the tip or her cycle in readable form", async () => {
@@ -665,10 +702,14 @@ const reader = (name, extra = {}) => ({ displayName: name, joinedAt: now(), done
 const reflection = (uid, extra = {}) => ({ uid, name: "Ama", day: 1, text: "Grace upon grace.", createdAt: now(), ...extra });
 
 test("reading together: create, join by code, read, reflect, leave", async () => {
+  await seed(d => Promise.all([
+    setDoc(doc(d, "users/ama"), { isPremium: true, premiumExpiresAt: 0 }),
+    setDoc(doc(d, "users/kofi"), { isPremium: true, premiumExpiresAt: 0 }),
+  ]));
   await assertSucceeds(setDoc(doc(db("ama"), "readingGroups/g1"), readingGroup("ama")));
   await assertSucceeds(setDoc(doc(db("ama"), "readingGroups/g1/members/ama"), reader("Ama")));
   await assertSucceeds(setDoc(doc(db("ama"), "inviteCodes/READ-ABCDEFGHJK"), { type: "readingGroup", targetId: "g1", createdBy: "ama", createdAt: now() }));
-  await assertSucceeds(updateDoc(doc(db("kofi"), "readingGroups/g1"), { memberUids: arrayUnion("kofi") }));
+  await assertSucceeds(updateDoc(doc(db("kofi"), "readingGroups/g1"), { memberUids: arrayUnion("kofi"), joinCode: "READ-ABCDEFGHJK" }));
   await assertSucceeds(getDoc(doc(db("kofi"), "readingGroups/g1/members/kofi")));
   await assertSucceeds(setDoc(doc(db("kofi"), "readingGroups/g1/members/kofi"), reader("Kofi", { done: [1, 2] })));
   await assertSucceeds(getDocs(query(collection(db("kofi"), "readingGroups"), where("memberUids", "array-contains", "kofi"))));
@@ -716,10 +757,15 @@ const sermon = (uid, extra = {}) => ({ title: "The Good Shepherd", speaker: "Pas
   outline: "1. He knows us\n2. He leads us\n3. He lays down his life", createdBy: uid, createdAt: now(), updatedAt: now(), ...extra });
 
 test("church: create, join by code, post a sermon, choose leaders", async () => {
+  await seed(async d => {
+    await setDoc(doc(d, "users/pastor"), { isPremium: true, premiumExpiresAt: 0, planLicenseCode: "CHURCHLIC1" });
+    await setDoc(doc(d, "licenses/CHURCHLIC1"), { planId: "church.small", revoked: false, redeemedByUids: ["pastor"], redemptionCount: 1, maxRedemptions: 1 });
+    await setDoc(doc(d, "users/ama"), { isPremium: true, premiumExpiresAt: 0 });
+  });
   await assertSucceeds(setDoc(doc(db("pastor"), "churches/c1"), church("pastor")));
   await assertSucceeds(setDoc(doc(db("pastor"), "churches/c1/members/pastor"), { displayName: "Pastor Mensah", joinedAt: now() }));
   await assertSucceeds(setDoc(doc(db("pastor"), "inviteCodes/CHURCH-ABCDEFGHJK"), { type: "church", targetId: "c1", createdBy: "pastor", createdAt: now() }));
-  await assertSucceeds(updateDoc(doc(db("ama"), "churches/c1"), { memberUids: arrayUnion("ama") }));
+  await assertSucceeds(updateDoc(doc(db("ama"), "churches/c1"), { memberUids: arrayUnion("ama"), joinCode: "CHURCH-ABCDEFGHJK" }));
   await assertSucceeds(setDoc(doc(db("ama"), "churches/c1/members/ama"), { displayName: "Ama", joinedAt: now() }));
   const s1 = sermon("pastor");
   await assertSucceeds(setDoc(doc(db("pastor"), "churches/c1/sermons/s1"), s1));

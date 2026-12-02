@@ -33,7 +33,8 @@ service cloud.firestore {
     // Church seat). The free week counts (it sets all four end dates). An admin grant and an older full-access code
     // count as everything.
     function me() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let p = /databases/$(database)/documents/users/$(request.auth.uid);
+      return !exists(p) ? {} : get(p).data;
     }
     function planLive(u, field) {
       return u.get(field, 0) is number && u.get(field, 0) > request.time.toMillis();
