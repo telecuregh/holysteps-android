@@ -474,6 +474,35 @@ test("duels: a player can't self-inflate their score beyond what the round actua
   await assertSucceeds(updateDoc(doc(a, "duels/d4"), { player1Score: 1, player2Score: 2, currentRound: 1 }));     // the one true gain for round 0
 });
 
+test("duel kinds: a 5-round quiz duel, choice rounds, and the points a round may add", async () => {
+  const a = db("ama");
+  const quiz = { player1Uid: "ama", player1Name: "Ama", player2Uid: "kofi", player2Name: "Kofi", status: "ACTIVE",
+    currentRound: 0, player1Score: 0, player2Score: 0, winnerUid: "", createdAt: now(), mode: "quiz", rounds: 5 };
+  await assertFails(setDoc(doc(a, "duels/q0"), { ...quiz, mode: "blanks" }));          // Fill the Gap has 3 rounds
+  await assertFails(setDoc(doc(a, "duels/q0"), { ...quiz, mode: "chess" }));           // not a kind of duel
+  await assertSucceeds(setDoc(doc(a, "duels/q1"), quiz));
+  const round = { verseId: "", blankedWords: ["Noah"], kind: "quiz", prompt: "Who built the ark?", options: ["Noah", "Moses", "Abraham", "Enoch"],
+    player1AnswerMs: 0, player1Correct: -1, player2AnswerMs: 0, player2Correct: -1 };
+  await assertSucceeds(setDoc(doc(a, "duels/q1/rounds/0"), round));
+  await assertFails(setDoc(doc(a, "duels/q1/rounds/1"), { ...round, kind: "trivia" }));
+  await assertSucceeds(updateDoc(doc(a, "duels/q1/rounds/0"), { player1AnswerMs: 2100, player1Correct: 1 }));
+  await assertFails(updateDoc(doc(db("kofi"), "duels/q1/rounds/0"), { player2AnswerMs: 3000, player2Correct: 2 }));   // right or wrong only
+  await assertFails(updateDoc(doc(a, "duels/q1"), { player1Score: 20, currentRound: 1 }));                          // Kofi hasn't answered yet
+  await assertSucceeds(updateDoc(doc(db("kofi"), "duels/q1/rounds/0"), { player2AnswerMs: 3000, player2Correct: 0 }));
+  await assertFails(updateDoc(doc(a, "duels/q1"), { player1Score: 21, currentRound: 1 }));                          // over the round cap
+  await assertFails(updateDoc(doc(a, "duels/q1"), { player1Score: 20, player2Score: 5, currentRound: 1 }));         // Kofi was wrong: no points
+  await assertSucceeds(updateDoc(doc(a, "duels/q1"), { player1Score: 20, currentRound: 1 }));
+  await assertFails(updateDoc(doc(a, "duels/q1"), { currentRound: 2 }));                                            // round 1 was never played
+  for (const r of [1, 2, 3, 4]) {
+    await assertSucceeds(setDoc(doc(a, `duels/q1/rounds/${r}`), round));
+    await assertSucceeds(updateDoc(doc(a, `duels/q1/rounds/${r}`), { player1AnswerMs: 2000, player1Correct: 0 }));
+    await assertSucceeds(updateDoc(doc(db("kofi"), `duels/q1/rounds/${r}`), { player2AnswerMs: 2500, player2Correct: 0 }));
+    if (r < 4) await assertSucceeds(updateDoc(doc(a, "duels/q1"), { currentRound: r + 1 }));
+  }
+  await assertFails(updateDoc(doc(a, "duels/q1"), { currentRound: 5, status: "COMPLETED", winnerUid: "kofi" }));     // the higher score wins
+  await assertSucceeds(updateDoc(doc(a, "duels/q1"), { currentRound: 5, status: "COMPLETED", winnerUid: "ama" }));
+});
+
 test("duels are free: anyone can look for one and start one, but not a banned account", async () => {
   const duel = (p1) => ({ player1Uid: p1, player1Name: "Esi", player2Uid: "kofi", player2Name: "Kofi", status: "ACTIVE",
     currentRound: 0, player1Score: 0, player2Score: 0, winnerUid: "", createdAt: now() });

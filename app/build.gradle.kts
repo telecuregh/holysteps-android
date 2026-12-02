@@ -43,8 +43,8 @@ android {
         applicationId = "com.holysteps.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 359
-        versionName = "1.4.359"
+        versionCode = 365
+        versionName = "1.4.347"
         // Self-update (the app downloading and installing its own new version) is for the build distributed from
         // holysteps.org. The Google Play build turns it off — see the "play" build type below.
         buildConfigField("boolean", "SELF_UPDATE", "true")
@@ -184,6 +184,7 @@ dependencies {
     // Play Integrity API — enterprise-grade device attestation (LocationIntegrityChecker, Play build).
     // Token verification happens server-side; client requests the token and relays it via integrityListener.
     implementation("com.google.android.play:integrity:1.4.0")
+    // Play's own in-app update screens, used by the Google Play build only (PlayUpdates.kt).
     implementation("com.google.android.play:app-update-ktx:2.1.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.android.material:material:1.12.0")

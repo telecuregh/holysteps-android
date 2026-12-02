@@ -5240,14 +5240,22 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     private val duelSkipUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     /** Scripture duels are free for everyone (no plan needed), like the rules (firestore.rules, duelQueue and duels). */
+    /** The kind of duel to look for next (DuelMode.id). */
+    fun setDuelMode(id: String) {
+        if (!_duels.value.searching) _duels.update { it.copy(mode = DuelMode.of(id).id) }
+    }
+
     fun startDuelSearch() {
         val uid = _state.value.firebaseUid.ifBlank { return }
         if (_duels.value.searching) return
         val name = _state.value.firebaseDisplayName.ifBlank { defaultPublicName() }
         val rating = _state.value.duelRating
+        val mode = DuelMode.of(_duels.value.mode)
+        // Searching for any kind but Fill the Gap: the "~kind" tag keeps older apps (which match only a blank duelId) away.
+        val searchTag = if (mode == DuelMode.BLANKS) "" else "~" + mode.id
         duelSearchJob?.cancel()
         duelReady = false; duelPairedUid = ""; duelSkipUntil.clear()
-        _duels.update { DuelUiState(searching = true, loading = true, myRating = it.myRating, recentOpponents = it.recentOpponents) }
+        _duels.update { DuelUiState(searching = true, loading = true, myRating = it.myRating, recentOpponents = it.recentOpponents, mode = mode.id) }
         DuelAlerts.announce(getApplication(), viewModelScope)   // people who asked to hear about open duels
         duelSearchJob = viewModelScope.launch {
             var proposedAt = 0L
@@ -5257,7 +5265,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                 val queue = try { repo.readDuelQueue(excludingUid = uid) } catch (e: Exception) { android.util.Log.w("Duels", "readDuelQueue", e); null }
                 if (queue != null) {
                     // The partner already started our duel: open exactly that one.
-                    val invite = queue.firstOrNull { it.matchedUid == uid && it.duelId.isNotBlank() && it.uid == duelPairedUid }
+                    val invite = queue.firstOrNull { it.matchedUid == uid && it.duelId.isNotBlank() && !it.duelId.startsWith("~") && it.uid == duelPairedUid }
                     if (invite != null && duelReady) {
                         val doc = try { repo.readDuelOnce(invite.duelId) } catch (e: Exception) { android.util.Log.w("Duels", "readDuelOnce", e); null }
                         if (doc != null && doc.status == DuelStatus.ACTIVE.name) {
@@ -5283,7 +5291,10 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                         }
                     }
                     if (duelPairedUid.isBlank()) {
-                        val free = queue.filter { it.duelId.isBlank() && (duelSkipUntil[it.uid] ?: 0L) <= now }
+                        // Only people looking for the same kind of duel (older apps: Fill the Gap).
+                        val free = queue.filter {
+                            (it.duelId.isBlank() || it.duelId.startsWith("~")) && duelKind(it) == mode.id && (duelSkipUntil[it.uid] ?: 0L) <= now
+                        }
                         // Someone picked us: accept (the smallest id if several did). Otherwise only the smaller id proposes.
                         val pick = free.filter { it.pairedUid == uid }.minByOrNull { it.uid }
                             ?: free.filter { it.pairedUid.isBlank() && uid < it.uid }
@@ -5303,12 +5314,13 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                     // Both tapped Start: the smaller id creates the duel, once, and tells the other which one.
                     if (p != null && mutual && duelReady && p.ready && uid < p.uid) {
                         val opp = p
-                        val rounds = buildDuelRounds()
+                        val rounds = DuelContent.buildRounds(getApplication(), mode, bigPool = opp.v >= DuelContent.VERSION)
                         val duelId = try {
                             repo.createDuel(
                                 DuelDoc(
                                     player1Uid = uid, player1Name = name, player2Uid = opp.uid, player2Name = opp.displayName,
-                                    status = DuelStatus.ACTIVE.name, currentRound = 0, createdAt = System.currentTimeMillis()
+                                    status = DuelStatus.ACTIVE.name, currentRound = 0, createdAt = System.currentTimeMillis(),
+                                    mode = mode.id, rounds = mode.rounds
                                 ), rounds
                             )
                         } catch (e: Exception) { android.util.Log.w("Duels", "createDuel", e); null }
@@ -5317,7 +5329,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                             startObservingDuel(duelId)
                             viewModelScope.launch {
                                 for (i in 0 until 12) {
-                                    try { repo.enterDuelQueue(DuelQueueDoc(uid, name, rating, System.currentTimeMillis(), duelId = duelId, matchedUid = opp.uid, pairedUid = opp.uid, ready = true)) }
+                                    try { repo.enterDuelQueue(DuelQueueDoc(uid, name, rating, System.currentTimeMillis(), duelId = duelId, matchedUid = opp.uid, pairedUid = opp.uid, ready = true, mode = mode.id, v = DuelContent.VERSION)) }
                                     catch (e: Exception) { android.util.Log.w("Duels", "announce duel", e) }
                                     delay(5000)
                                     if (_duels.value.duelId != duelId) break
@@ -5329,12 +5341,16 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                     }
                 }
                 if (!_duels.value.searching) break
-                try { repo.enterDuelQueue(DuelQueueDoc(uid, name, rating, System.currentTimeMillis(), pairedUid = duelPairedUid, ready = duelReady)) }
+                try { repo.enterDuelQueue(DuelQueueDoc(uid, name, rating, System.currentTimeMillis(), duelId = searchTag, pairedUid = duelPairedUid, ready = duelReady, mode = mode.id, v = DuelContent.VERSION)) }
                 catch (e: Exception) { android.util.Log.w("Duels", "enterDuelQueue", e) }
                 delay(if (duelPairedUid.isNotBlank()) 1500L else 2500L + (0..600).random())
             }
         }
     }
+
+    /** The kind of duel a searcher wants: its mode, or the "~kind" tag, or Fill the Gap for older apps. */
+    private fun duelKind(e: DuelQueueDoc): String =
+        e.mode.ifBlank { if (e.duelId.startsWith("~")) e.duelId.drop(1) else DuelMode.BLANKS.id }
 
     /** Start duel was tapped on the "opponent found" screen. Tapping it again changes nothing. */
     fun readyForDuel() {
@@ -5373,25 +5389,6 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         }
     }
 
-    /** Builds this duel's 3 fill-in-the-blank rounds from the free verse pool
-     *  (premium verses are excluded so a duel never requires a subscription). */
-    private fun buildDuelRounds(): List<DuelRoundDoc> {
-        val pool = MEMORY_VERSES.filter { !it.premium }
-        val chosen = pool.shuffled().take(DUEL_ROUNDS)
-        return chosen.map { verse ->
-            val words = verse.text.split(" ")
-            val eligible = words.indices.filter { words[it].trim(',', '.', ';', ':', '\'', '"', '?', '!', '’', '‘').length > 3 }
-            val pickFrom = if (eligible.size >= DUEL_BLANKS_PER_VERSE) eligible else words.indices.toList()
-            val blankIdx = pickFrom.shuffled().take(DUEL_BLANKS_PER_VERSE).sorted()
-            DuelRoundDoc(
-                verseId = verse.id,
-                blankedWords = blankIdx.map { words[it].trim(',', '.', ';', ':', '\'', '"', '?', '!', '’', '‘') },
-                player1AnswerMs = 0L, player1Correct = -1,
-                player2AnswerMs = 0L, player2Correct = -1
-            )
-        }
-    }
-
     /** Records this player's answers for one round. The actual round-advance
      *  (scoring, moving to the next round, settling the match) happens
      *  reactively in [maybeAdvanceDuelRound] once both players' answers are
@@ -5411,6 +5408,20 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         }
     }
 
+    /** Records this player's pick in a choice round: right or wrong, and how long it took (a missed timer is wrong). */
+    fun submitDuelChoice(roundIndex: Int, option: String, elapsedMs: Long) {
+        val duelId = _duels.value.duelId.ifBlank { return }
+        val uid = _state.value.firebaseUid.ifBlank { return }
+        val doc = _duels.value.doc ?: return
+        val round = _duels.value.rounds.getOrNull(roundIndex) ?: return
+        val isP1 = doc.player1Uid == uid
+        val correct = if (option.isNotEmpty() && option == round.blankedWords.firstOrNull()) 1 else 0
+        val taken = elapsedMs.coerceIn(0L, DuelContent.SECONDS * 1000L)
+        viewModelScope.launch {
+            try { repo.writeDuelAnswer(duelId, roundIndex, isP1, taken, correct) } catch (_: Exception) {}
+        }
+    }
+
     private fun maybeAdvanceDuelRound(duelId: String, rounds: List<DuelRoundDoc>) {
         val doc = _duels.value.doc ?: return
         if (doc.status != DuelStatus.ACTIVE.name) return
@@ -5419,16 +5430,33 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         if (round.player1Correct < 0 || round.player2Correct < 0) return
         val guardKey = "$duelId:$idx"
         if (!duelRoundAdvancedFor.add(guardKey)) return
+        val total = doc.rounds.coerceIn(1, 7)
+        val choice = round.kind in DuelContent.CHOICE_KINDS
         viewModelScope.launch {
-            val p1Gain = round.player1Correct + if (round.player1AnswerMs <= round.player2AnswerMs) 1 else 0
-            val p2Gain = round.player2Correct + if (round.player2AnswerMs <= round.player1AnswerMs) 1 else 0
-            val newP1 = doc.player1Score + p1Gain
-            val newP2 = doc.player2Score + p2Gain
+            var base = doc
+            if (choice) {
+                // A moment for both players to see the right answer before the next question.
+                delay(1800)
+                val now = _duels.value.doc?.takeIf { _duels.value.duelId == duelId } ?: base
+                if (now.currentRound != idx || now.status != DuelStatus.ACTIVE.name) {
+                    // The other phone already moved on; if it finished the duel, this player's rating still settles.
+                    if (now.status == DuelStatus.COMPLETED.name && idx + 1 >= total) settleDuelRating(now, now.player1Score, now.player2Score)
+                    return@launch
+                }
+                base = now
+            }
+            val last = idx == total - 1
+            val p1Gain = if (choice) DuelContent.points(round.player1Correct > 0, round.player1AnswerMs, last)
+                else round.player1Correct + if (round.player1AnswerMs <= round.player2AnswerMs) 1 else 0
+            val p2Gain = if (choice) DuelContent.points(round.player2Correct > 0, round.player2AnswerMs, last)
+                else round.player2Correct + if (round.player2AnswerMs <= round.player1AnswerMs) 1 else 0
+            val newP1 = base.player1Score + p1Gain
+            val newP2 = base.player2Score + p2Gain
             val nextRound = idx + 1
-            val isLast = nextRound >= DUEL_ROUNDS
+            val isLast = nextRound >= total
             val updates = mutableMapOf<String, Any>("player1Score" to newP1, "player2Score" to newP2, "currentRound" to nextRound)
             if (isLast) {
-                val winner = when { newP1 > newP2 -> doc.player1Uid; newP2 > newP1 -> doc.player2Uid; else -> "" }
+                val winner = when { newP1 > newP2 -> base.player1Uid; newP2 > newP1 -> base.player2Uid; else -> "" }
                 updates["status"] = DuelStatus.COMPLETED.name
                 updates["winnerUid"] = winner
             }
@@ -5441,7 +5469,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                     // player's own rating still has to be settled below.
                     if (!isLast) throw e
                 }
-                if (isLast) settleDuelRating(doc, newP1, newP2)
+                if (isLast) settleDuelRating(base, newP1, newP2)
             } catch (_: Exception) { duelRoundAdvancedFor.remove(guardKey) }
         }
     }
@@ -5479,7 +5507,13 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
 
     fun leaveDuel() {
         duelObserveJob?.cancel()
-        _duels.update { DuelUiState(myRating = _state.value.duelRating) }
+        _duels.update { DuelUiState(myRating = _state.value.duelRating, mode = it.mode) }
+    }
+
+    /** "Duel again": the same kind of duel, against whoever is looking now. */
+    fun duelAgain() {
+        leaveDuel()
+        startDuelSearch()
     }
 
     /** Leave a duel before the end: it ends for both players with no winner and no rating change. */

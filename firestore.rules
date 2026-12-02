@@ -728,35 +728,43 @@ service cloud.firestore {
         get(/databases/$(database)/documents/duels/$(duelId)).data.player2Uid
       ];
     }
-    // The real per-round score gain (see AppViewModel.maybeAdvanceDuelRound) is
-    // correctCount-for-that-player + a 1-point speed bonus for whoever answered
-    // first — never a flat amount. A round's Correct/AnswerMs fields can only be
-    // set once each, from -1, and bounded to blankedWords.size() (see the
-    // /rounds/{roundId} rules below), so they're trustworthy inputs here. Tying
-    // the score delta to that actual round record (instead of just capping the
-    // delta at a flat +10, which didn't require any relationship to real
-    // gameplay at all) closes the self-inflation hole: a write can no longer
-    // grant points for a round that was never played, or more points than the
-    // round's own recorded correctness+speed actually earned.
+    // Kinds of duel (DuelModes.kt / DuelModes.swift): Fill the Gap ('blanks', the first duel, and every duel from older
+    // apps) has 3 rounds; the multiple-choice kinds have 5 rounds and at most 20 points a round (the last counts double).
+    function duelRounds(d) {
+      return d.get('rounds', 3);
+    }
+    function duelRoundCap(d) {
+      return d.get('mode', 'blanks') == 'blanks' ? 10 : 20;
+    }
+    // Score can only move together with the round it belongs to actually being finished (both players answered, see the
+    // /rounds/{roundId} rules: Correct/AnswerMs are set once each, from -1) and the round advancing by exactly one.
+    // Fill the Gap: the gain must equal that round's correct words + 1 speed point (AppViewModel.maybeAdvanceDuelRound).
+    // Multiple choice: a wrong answer earns nothing; a right one earns at most the round cap. This closes the
+    // self-inflation hole: no points for a round that was never played, or more than the round actually earned.
+    function duelGainOk(d, r, before, after) {
+      let g1 = after.player1Score - before.player1Score;
+      let g2 = after.player2Score - before.player2Score;
+      return d.get('mode', 'blanks') == 'blanks'
+        ? (g1 == r.player1Correct + (r.player1AnswerMs <= r.player2AnswerMs ? 1 : 0)
+           && g2 == r.player2Correct + (r.player2AnswerMs <= r.player1AnswerMs ? 1 : 0))
+        : (g1 >= 0 && g1 <= duelRoundCap(d) && (r.player1Correct > 0 || g1 == 0)
+           && g2 >= 0 && g2 <= duelRoundCap(d) && (r.player2Correct > 0 || g2 == 0));
+    }
     function duelUpdateOk(duelId, before, after) {
       let idx = before.currentRound;
-      // The round doc's id is the stringified round index (see
-      // FirebaseRepository.writeDuelAnswer: .document(roundIndex.toString())),
-      // so the path segment needs an explicit string(), not the raw number.
+      // The round doc's id is the stringified round index (FirebaseRepository.writeDuelAnswer).
       let r = get(/databases/$(database)/documents/duels/$(duelId)/rounds/$(string(idx))).data;
       return before.status == 'ACTIVE'
         && after.diff(before).affectedKeys().hasOnly(['player1Score', 'player2Score', 'currentRound', 'status', 'winnerUid'])
-        // Score can only move together with the round it belongs to actually being
-        // finished (both players answered) and the round advancing by exactly one.
         && r.player1Correct is number && r.player1Correct >= 0
         && r.player2Correct is number && r.player2Correct >= 0
-        && after.currentRound is number && after.currentRound == idx + 1 && after.currentRound <= 3
-        && after.player1Score == before.player1Score + r.player1Correct + (r.player1AnswerMs <= r.player2AnswerMs ? 1 : 0)
-        && after.player2Score == before.player2Score + r.player2Correct + (r.player2AnswerMs <= r.player1AnswerMs ? 1 : 0)
+        && after.player1Score is number && after.player2Score is number
+        && after.currentRound is number && after.currentRound == idx + 1 && after.currentRound <= duelRounds(before)
+        && duelGainOk(before, r, before, after)
         && after.status in ['ACTIVE', 'COMPLETED']
         && (after.status == 'ACTIVE'
               ? after.winnerUid == ''
-              : after.currentRound == 3
+              : after.currentRound == duelRounds(before)
                 && after.winnerUid == (after.player1Score > after.player2Score ? after.player1Uid
                                        : after.player2Score > after.player1Score ? after.player2Uid : ''));
     }
@@ -768,8 +776,10 @@ service cloud.firestore {
         && request.auth.uid in [request.resource.data.player1Uid, request.resource.data.player2Uid]
         && request.resource.data.player1Uid != request.resource.data.player2Uid
         && request.resource.data.keys().hasOnly(['player1Uid', 'player1Name', 'player2Uid', 'player2Name', 'status',
-             'currentRound', 'player1Score', 'player2Score', 'winnerUid', 'createdAt', 'endedBy'])
+             'currentRound', 'player1Score', 'player2Score', 'winnerUid', 'createdAt', 'endedBy', 'mode', 'rounds'])
         && request.resource.data.get('endedBy', '') == ''
+        && request.resource.data.get('mode', 'blanks') in ['blanks', 'where', 'finish', 'quiz', 'books', 'mix']
+        && request.resource.data.get('rounds', 3) == (request.resource.data.get('mode', 'blanks') == 'blanks' ? 3 : 5)
         && request.resource.data.status == 'ACTIVE'
         && request.resource.data.currentRound == 0
         && request.resource.data.player1Score == 0 && request.resource.data.player2Score == 0
@@ -789,8 +799,13 @@ service cloud.firestore {
       match /rounds/{roundId} {
         allow read: if isSignedIn() && duelPlayer(duelId);
         allow create: if isSignedIn() && duelPlayer(duelId)
-          && request.resource.data.keys().hasOnly(['verseId', 'blankedWords', 'player1AnswerMs', 'player1Correct', 'player2AnswerMs', 'player2Correct'])
+          && request.resource.data.keys().hasOnly(['verseId', 'blankedWords', 'player1AnswerMs', 'player1Correct', 'player2AnswerMs', 'player2Correct',
+               'kind', 'prompt', 'options'])
           && request.resource.data.blankedWords.size() <= 30
+          // A multiple-choice round: its kind, a question (quiz, books) and four answers; its answer is blankedWords[0].
+          && request.resource.data.get('kind', '') in ['', 'where', 'finish', 'quiz', 'books']
+          && request.resource.data.get('prompt', '') is string && request.resource.data.get('prompt', '').size() <= 300
+          && request.resource.data.get('options', []) is list && request.resource.data.get('options', []).size() <= 6
           && request.resource.data.player1Correct == -1 && request.resource.data.player2Correct == -1;
         allow update: if isSignedIn()
           && ((request.auth.uid == get(/databases/$(database)/documents/duels/$(duelId)).data.player1Uid
