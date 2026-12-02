@@ -931,3 +931,81 @@ test("reports: banned accounts can't file them", async () => {
   await seed(d => setDoc(doc(d, "users/bad"), { banned: true }));
   await assertFails(addDoc(collection(db("bad"), "contentReports"), report("bad")));
 });
+
+// ── Create shapes: faith leagues, family relays and partner links take only what the apps write ──────────────────
+const premium = (...uids) => seed(d => Promise.all(uids.map(u => setDoc(doc(d, `users/${u}`), { isPremium: true, premiumExpiresAt: 0 }))));
+// Android FaithLeagueDoc / iOS FaithGroups.create
+const faithCreate = (uid, extra = {}) => ({ name: "Small group", type: "SMALL_GROUP", memberUids: [uid], inviteCode: "FAITH-ABCDEFGHJK",
+  createdBy: uid, weekStart: monday(), mvpUid: "", createdAt: now(), missionName: "", missionKm: 0, missionWhy: "", missionStart: "", ...extra });
+// Android FamilyRelayDoc (with its currentHolderUid getter) / iOS FamilyRelay.create
+const relayCreate = (uid, extra = {}) => ({ name: "Our family", memberUids: [uid], memberNames: ["Ama"], inviteCode: "RELAY-ABCDEFGHJK", createdBy: uid,
+  currentHolderIndex: 0, streakDays: 0, lastBatonPassAt: 0, lastBatonPassDate: "", createdAt: now(), currentHolderUid: uid, ...extra });
+// Android PartnerLinkDoc / iOS PartnerCoaching.invite
+const linkCreate = (uid, extra = {}) => ({ ownerUid: uid, ownerName: "Esi", partnerUid: "", partnerName: "", status: "PENDING",
+  inviteCode: "LINK-ABCDEFGHJK", createdAt: now(), updatedAt: now(), ...extra });
+
+test("faith leagues create: the apps' shape goes through and can be joined; extras, bad codes and wrong types don't", async () => {
+  await premium("ama", "kofi");
+  const ama = db("ama");
+  await assertSucceeds(setDoc(doc(ama, "faithLeagues/ok"), faithCreate("ama")));
+  const { missionName, missionKm, missionWhy, missionStart, ...older } = faithCreate("ama");
+  await assertSucceeds(setDoc(doc(ama, "faithLeagues/older"), older));                                         // without mission fields
+  await assertSucceeds(updateDoc(doc(db("kofi"), "faithLeagues/ok"), { memberUids: arrayUnion("kofi"), joinCode: "FAITH-ABCDEFGHJK" }));
+  await assertSucceeds(updateDoc(doc(db("kofi"), "faithLeagues/ok"), { weekStart: monday(), mvpUid: "kofi" }));
+  await assertFails(setDoc(doc(ama, "faithLeagues/x1"), faithCreate("ama", { isAdmin: true })));
+  await assertFails(setDoc(doc(ama, "faithLeagues/x2"), faithCreate("ama", { joinCode: "FAITH-ABCDEFGHJK" })));
+  await assertFails(setDoc(doc(ama, "faithLeagues/x3"), faithCreate("ama", { inviteCode: "SHORT" })));
+  await assertFails(setDoc(doc(ama, "faithLeagues/x4"), faithCreate("ama", { inviteCode: "F".repeat(41) })));
+  await assertFails(setDoc(doc(ama, "faithLeagues/x5"), faithCreate("ama", { inviteCode: 12345678 })));
+  const { inviteCode, ...noCode } = faithCreate("ama");
+  await assertFails(setDoc(doc(ama, "faithLeagues/x6"), noCode));
+  await assertFails(setDoc(doc(ama, "faithLeagues/x7"), faithCreate("ama", { name: 42 })));
+  await assertFails(setDoc(doc(ama, "faithLeagues/x8"), faithCreate("ama", { name: "x".repeat(241) })));
+  await assertFails(setDoc(doc(ama, "faithLeagues/x9"), faithCreate("ama", { type: "CULT" })));
+  await assertFails(setDoc(doc(ama, "faithLeagues/x10"), faithCreate("ama", { createdAt: "today" })));
+  await assertFails(setDoc(doc(ama, "faithLeagues/x11"), faithCreate("ama", { mvpUid: "ama" })));
+  // A mission can't be slipped in at creation (that would skip the check on its start date).
+  await assertFails(setDoc(doc(ama, "faithLeagues/x12"), faithCreate("ama", { missionName: "Walk", missionKm: 10, missionStart: day(-30) })));
+  await assertFails(setDoc(doc(ama, "faithLeagues/x13"), faithCreate("ama", { memberUids: ["ama", "kofi"] })));
+});
+
+test("family relay create: the apps' shape goes through and can be joined; extras, bad codes and wrong types don't", async () => {
+  await premium("ama", "kofi");
+  const ama = db("ama");
+  await assertSucceeds(setDoc(doc(ama, "familyRelays/ok"), relayCreate("ama")));
+  const { currentHolderUid, ...ios } = relayCreate("ama");
+  await assertSucceeds(setDoc(doc(ama, "familyRelays/ios"), ios));                                            // iOS has no getter field
+  await assertSucceeds(updateDoc(doc(db("kofi"), "familyRelays/ok"), { memberUids: arrayUnion("kofi"), memberNames: arrayUnion("Kofi"), joinCode: "RELAY-ABCDEFGHJK" }));
+  await assertSucceeds(updateDoc(doc(db("kofi"), "familyRelays/ok"), { currentHolderIndex: 1, streakDays: 1, lastBatonPassAt: now(), lastBatonPassDate: day() }));
+  await assertFails(setDoc(doc(ama, "familyRelays/x1"), relayCreate("ama", { isAdmin: true })));
+  await assertFails(setDoc(doc(ama, "familyRelays/x2"), relayCreate("ama", { inviteCode: "RELAY-1" })));
+  await assertFails(setDoc(doc(ama, "familyRelays/x3"), relayCreate("ama", { inviteCode: "R".repeat(41) })));
+  await assertFails(setDoc(doc(ama, "familyRelays/x4"), relayCreate("ama", { inviteCode: ["RELAY-ABCDEFGHJK"] })));
+  await assertFails(setDoc(doc(ama, "familyRelays/x5"), relayCreate("ama", { name: "" })));
+  await assertFails(setDoc(doc(ama, "familyRelays/x6"), relayCreate("ama", { streakDays: 500 })));             // no streak at birth
+  await assertFails(setDoc(doc(ama, "familyRelays/x7"), relayCreate("ama", { streakDays: "0" })));
+  await assertFails(setDoc(doc(ama, "familyRelays/x8"), relayCreate("ama", { currentHolderIndex: 3 })));
+  await assertFails(setDoc(doc(ama, "familyRelays/x9"), relayCreate("ama", { currentHolderUid: "kofi" })));
+  await assertFails(setDoc(doc(ama, "familyRelays/x10"), relayCreate("ama", { memberNames: ["Ama", "Kofi"] })));
+  await assertFails(setDoc(doc(ama, "familyRelays/x11"), relayCreate("ama", { memberNames: "Ama" })));
+  await assertFails(setDoc(doc(ama, "familyRelays/x12"), relayCreate("ama", { lastBatonPassAt: "never" })));
+  await assertFails(setDoc(doc(ama, "familyRelays/x13"), relayCreate("ama", { createdAt: null })));
+});
+
+test("partner link create: the apps' shape goes through and can be accepted; extras, bad codes and wrong types don't", async () => {
+  await premium("her");
+  const her = db("her");
+  await assertSucceeds(setDoc(doc(her, "partnerLinks/ok"), linkCreate("her")));
+  await assertSucceeds(updateDoc(doc(db("him"), "partnerLinks/ok"), { partnerUid: "him", partnerName: "Kwame", status: "ACCEPTED", updatedAt: now() }));
+  await assertFails(setDoc(doc(her, "partnerLinks/x1"), linkCreate("her", { tipText: "Be gentle" })));
+  await assertFails(setDoc(doc(her, "partnerLinks/x2"), linkCreate("her", { inviteCode: "LINK-1" })));
+  await assertFails(setDoc(doc(her, "partnerLinks/x3"), linkCreate("her", { inviteCode: "L".repeat(41) })));
+  await assertFails(setDoc(doc(her, "partnerLinks/x4"), linkCreate("her", { inviteCode: 1234567890 })));
+  const { inviteCode, ...noCode } = linkCreate("her");
+  await assertFails(setDoc(doc(her, "partnerLinks/x5"), noCode));
+  await assertFails(setDoc(doc(her, "partnerLinks/x6"), linkCreate("her", { partnerName: "Kwame" })));
+  await assertFails(setDoc(doc(her, "partnerLinks/x7"), linkCreate("her", { ownerName: 7 })));
+  await assertFails(setDoc(doc(her, "partnerLinks/x8"), linkCreate("her", { createdAt: "now" })));
+  await assertFails(setDoc(doc(her, "partnerLinks/x9"), linkCreate("her", { updatedAt: true })));
+  await assertFails(setDoc(doc(her, "partnerLinks/x10"), linkCreate("her", { status: "ACTIVE" })));
+});

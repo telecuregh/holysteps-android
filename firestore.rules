@@ -641,9 +641,25 @@ service cloud.firestore {
     // ---------------- Faith Leagues (real small group / family / church) ----------------
     match /faithLeagues/{groupId} {
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      // Exactly what the apps write when a group is started (Android FaithLeagueDoc, iOS FaithGroups.create): the
+      // mission fields come blank, since a mission is set afterwards by its own rule (which checks its start date).
       allow create: if isSignedIn() && hasAnyPlan()
+        && request.resource.data.keys().hasOnly(['name', 'type', 'memberUids', 'inviteCode', 'createdBy', 'weekStart',
+             'mvpUid', 'createdAt', 'missionName', 'missionKm', 'missionWhy', 'missionStart'])
         && request.resource.data.memberUids == [request.auth.uid]
-        && request.resource.data.createdBy == request.auth.uid;
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 240
+        && request.resource.data.type in ['FAMILY', 'SMALL_GROUP', 'CHURCH']
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
+        && request.resource.data.weekStart is string && request.resource.data.weekStart.size() <= 10
+        && request.resource.data.get('mvpUid', '') == ''
+        && request.resource.data.createdAt is number
+        && request.resource.data.get('missionName', '') == ''
+        && request.resource.data.get('missionKm', 0) == 0 && request.resource.data.get('missionKm', 0) is int
+        && request.resource.data.get('missionWhy', '') == ''
+        && request.resource.data.get('missionStart', '') == '';
       allow update: if isSignedIn() && (
         (request.auth.uid in resource.data.memberUids && onlyChanged(['weekStart', 'mvpUid']))
         || joinedSelfByCode(100) || rejoinedNoChange()
@@ -792,9 +808,26 @@ service cloud.firestore {
     // ---------------- Family Faith Relay ----------------
     match /familyRelays/{familyId} {
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      // Exactly what the apps write when a relay is started (Android FamilyRelayDoc, which also stores its
+      // currentHolderUid getter; iOS FamilyRelay.create): the starter alone, holding the baton, with no streak yet.
       allow create: if isSignedIn() && hasFaithPlan()
+        && request.resource.data.keys().hasOnly(['name', 'memberUids', 'memberNames', 'inviteCode', 'createdBy',
+             'currentHolderIndex', 'currentHolderUid', 'streakDays', 'lastBatonPassAt', 'lastBatonPassDate', 'createdAt'])
         && request.resource.data.memberUids == [request.auth.uid]
-        && request.resource.data.createdBy == request.auth.uid;
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 240
+        && request.resource.data.memberNames is list && request.resource.data.memberNames.size() == 1
+        && request.resource.data.memberNames[0] is string
+        && request.resource.data.memberNames[0].size() > 0 && request.resource.data.memberNames[0].size() <= 160
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
+        && request.resource.data.get('currentHolderIndex', 0) == 0 && request.resource.data.get('currentHolderIndex', 0) is int
+        && request.resource.data.get('currentHolderUid', request.auth.uid) == request.auth.uid
+        && request.resource.data.get('streakDays', 0) == 0 && request.resource.data.get('streakDays', 0) is int
+        && request.resource.data.get('lastBatonPassAt', 0) is number
+        && request.resource.data.get('lastBatonPassDate', '') is string && request.resource.data.get('lastBatonPassDate', '').size() <= 10
+        && request.resource.data.createdAt is number;
       // Members pass the baton and keep the streak; they can't change who is in the relay or anything else.
       allow update: if isSignedIn() && (
         (request.auth.uid in resource.data.memberUids
@@ -857,7 +890,12 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.partnerUid == ''
         && request.resource.data.status in ['PENDING', 'pending']
-        && request.resource.data.get('ownerName', '') is string && request.resource.data.get('ownerName', '').size() <= 100;
+        && request.resource.data.get('ownerName', '') is string && request.resource.data.get('ownerName', '').size() <= 100
+        && request.resource.data.get('partnerName', '') == ''
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
+        && request.resource.data.createdAt is number
+        && request.resource.data.updatedAt is number;
       allow update: if isSignedIn() && (
         // She pauses, resumes or ends it; it can only be active once someone has accepted.
         (request.auth.uid == resource.data.ownerUid
