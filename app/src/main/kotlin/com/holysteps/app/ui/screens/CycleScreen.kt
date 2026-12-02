@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -197,6 +203,13 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 )
             }
         }
+        // ── Mode: period, trying to conceive, pregnant, postpartum, perimenopause ─────
+        // Same Season and setSeason as Profile › Your season, so both always show the same mode.
+        CycleModeChips(state, onPick = { season ->
+            viewModel.setSeason(season)
+            // Perimenopause carries no goal of its own: clear any pregnancy/postpartum goal so predictions resume.
+            if (season == Season.PERIMENOPAUSE) viewModel.setCycleGoal(CycleGoal.SYMPTOMS)
+        })
         var tab by rememberSaveable { mutableIntStateOf(0) }
         SubTabs(listOf("Today", "Plan", "Insights", "Mental Health", "More"), tab, { tab = it }, accent = HarmonyAccent)
         // Back to the top only when the sub-tab really changes: an effect keyed on the tab alone also ran each time the
@@ -296,15 +309,10 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 }
             }
             Spacer(Modifier.height(12.dp))
-            // ── Mode: period, trying to conceive, pregnancy, perimenopause ─────
             AboutYouCard(state, onNavigate)
             Spacer(Modifier.height(12.dp))
             HeadacheEntryCard(state, onNavigate)
             Spacer(Modifier.height(12.dp))
-            CycleModeRow(state, onGoal = { viewModel.setCycleGoal(it) }, onPeri = { on ->
-                viewModel.updateLifeStage(if (on) LifeStage.PERIMENOPAUSE else LifeStage.CYCLING)
-                if (on) viewModel.setCycleGoal(CycleGoal.SYMPTOMS)
-            })
             if (state.isPerimenopause()) {
                 PeriStageCard(state.periodStarts, onVitality = { viewModel.updateLifeStage(LifeStage.POSTMENOPAUSE) })
                 Spacer(Modifier.height(12.dp))
@@ -1093,25 +1101,74 @@ private fun FertilityCard(state: AppState, predictedOvulation: String, onToggleL
 }
 
 
+/** Short US English chip labels for the Cycle tab's mode switch (Profile keeps the longer Season labels). */
+internal fun Season.chipLabel(): String = when (this) {
+    Season.PERIODS -> "Period"
+    Season.CONCEIVE -> "Trying to conceive"
+    Season.PREGNANT -> "Pregnant"
+    Season.POSTPARTUM -> "Postpartum"
+    Season.PERIMENOPAUSE -> "Perimenopause"
+    Season.MENOPAUSE -> "Menopause"
+}
+
+/** Switching into these changes predictions (they pause), so the chip asks first. */
+internal val Season.confirmsSwitch: Boolean get() = this == Season.PREGNANT || this == Season.POSTPARTUM
+
+/**
+ * One-tap mode switch at the top of the Cycle tab. Shows the current mode and persists through
+ * [AppViewModel.setSeason], the same path Profile › Your season uses. Pregnant and Postpartum ask first.
+ */
 @Composable
-private fun CycleModeRow(state: AppState, onGoal: (CycleGoal) -> Unit, onPeri: (Boolean) -> Unit) {
-    val goal = state.user.cycleGoal
-    val peri = state.user.lifeStage == LifeStage.PERIMENOPAUSE
-    if (state.user.lifeStage == LifeStage.POSTMENOPAUSE) return
-    Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(
-            Triple("🌸 Period", !peri && goal !in setOf(CycleGoal.CONCEIVE, CycleGoal.PREGNANT, CycleGoal.POSTPARTUM)) { onPeri(false); onGoal(CycleGoal.TRACK) },
-            Triple("👶 Trying to conceive", !peri && goal == CycleGoal.CONCEIVE) { onPeri(false); onGoal(CycleGoal.CONCEIVE) },
-            Triple("🤰 Pregnancy", goal == CycleGoal.PREGNANT) { onPeri(false); onGoal(CycleGoal.PREGNANT) },
-            Triple("🍼 After birth", !peri && goal == CycleGoal.POSTPARTUM) { onPeri(false); onGoal(CycleGoal.POSTPARTUM) },
-            // Age-aware: kept back for women under 35 unless she already chose it (or asked to see everything).
-            Triple("🌗 Perimenopause", peri) { onPeri(true) }.takeIf { peri || state.showsMenopauseContent() }
-        ).filterNotNull().forEach { (label, on, click) ->
-            Box(Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) HarmonyGoldButton.copy(alpha = 0.24f) else BgSurface)
-                .border(1.dp, if (on) HarmonyGoldEdge else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(16.dp)).clickable { click() }.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(label, color = if (on) HarmonyAccent else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+private fun CycleModeChips(state: AppState, onPick: (Season) -> Unit) {
+    if (state.isPostMenopause()) return
+    val current = state.season()
+    // Age-aware: Perimenopause stays back for women under 35 unless already chosen (seasonsOffered handles that).
+    val options = state.seasonsOffered().filter { it != Season.MENOPAUSE }
+    var confirm by remember { mutableStateOf<Season?>(null) }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp).padding(bottom = 8.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        options.forEach { season ->
+            val on = season == current
+            Box(
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(if (on) HarmonyGoldButton.copy(alpha = 0.24f) else BgSurface)
+                    .border(1.dp, if (on) HarmonyGoldEdge else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
+                    .selectable(selected = on, role = Role.RadioButton) {
+                        if (!on) { if (season.confirmsSwitch) confirm = season else onPick(season) }
+                    }
+                    .semantics(mergeDescendants = true) { contentDescription = "${season.chipLabel()} mode" }
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("${season.emoji} ${season.chipLabel()}", color = if (on) HarmonyAccent else TextSecondary,
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.clearAndSetSemantics { })
             }
         }
+    }
+    confirm?.let { target ->
+        val pregnant = target == Season.PREGNANT
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(if (pregnant) "Switch to pregnancy mode?" else "Switch to postpartum mode?") },
+            text = {
+                Text(
+                    if (pregnant) "Period and fertile-window predictions will pause, and this tab will show your week-by-week " +
+                        "pregnancy guide instead. Your logs are kept, and you can switch back anytime."
+                    else "Period predictions will pause until your period returns, and this tab will focus on recovery after birth. " +
+                        "Your logs are kept, and you can switch back anytime."
+                )
+            },
+            confirmButton = { TextButton(onClick = { onPick(target); confirm = null }) { Text("Switch") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } }
+        )
     }
 }
 
