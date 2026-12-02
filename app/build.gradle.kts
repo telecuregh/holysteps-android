@@ -184,6 +184,7 @@ dependencies {
     // Play Integrity API — enterprise-grade device attestation (LocationIntegrityChecker, Play build).
     // Token verification happens server-side; client requests the token and relays it via integrityListener.
     implementation("com.google.android.play:integrity:1.4.0")
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("com.android.billingclient:billing-ktx:8.3.0")
