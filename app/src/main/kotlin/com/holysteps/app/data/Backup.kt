@@ -37,8 +37,8 @@ import java.util.concurrent.TimeUnit
  * recovery code, saved on our server as unreadable bytes, and brought back on a new phone with the same code.
  * Without the code nobody, including us, can open it. Freedom is included only if the person turns that on.
  *
- * Not included: things tied to this phone or this account (step counter baselines, plans and purchases, which come
- * back from the purchase itself, leagues), skin journal photos and your own music files.
+ * Not included: things tied to this phone or this account (step counter baselines, plans and purchases, leagues),
+ * skin journal photos and your own music files. Plans come back separately after a restore: see PlanClaim.
  */
 object Backup {
     const val FORMAT = 1
@@ -271,7 +271,8 @@ object Backup {
 
     /**
      * Puts a fetched backup on this phone, replacing what's here (except what belongs to this phone), keeps backing up
-     * with the same code, and asks Android to re-arm reminders and alarms. The app should restart afterwards.
+     * with the same code, asks Android to re-arm reminders and alarms, and brings the plan over to this phone's account
+     * (PlanClaim). The app should restart afterwards.
      */
     suspend fun restore(ctx: Context, snapshot: JSONObject, code: String, keepBackingUp: Boolean = true) = withContext(Dispatchers.IO) {
         val app = ctx.applicationContext
@@ -327,6 +328,9 @@ object Backup {
         refresh(app)
         // Reminders, the wake-up alarm and the widget re-arm themselves the way they do after a reboot.
         runCatching { app.sendBroadcast(Intent(app, ReminderReceiver::class.java).setAction("com.holysteps.app.RESTORED")) }
+        // The plan: on a new phone this is a new identity, so the plan is moved over from the account that saved the
+        // backup (PlanClaim). Never fails the restore: a claim that doesn't go through is retried at the next launch.
+        runCatching { PlanClaim.afterRestore(app, code) }
     }
 
     // ── Encoding settings ───────────────────────────────────────────────────

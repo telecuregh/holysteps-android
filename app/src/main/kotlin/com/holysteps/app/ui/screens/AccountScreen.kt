@@ -606,6 +606,7 @@ private fun PasswordField(value: String, onChange: (String) -> Unit, label: Stri
 @Composable
 private fun CodeField(value: String, onChange: (String) -> Unit) {
     OutlinedTextField(value, { onChange(it.take(60)) }, singleLine = true, label = { Text("Recovery code") },
+        supportingText = { Text(Account.CODE_HINT) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Next),
         textStyle = LocalTextStyle.current.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace), modifier = Modifier.fillMaxWidth())
 }

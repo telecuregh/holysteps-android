@@ -30,6 +30,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.holysteps.app.data.Backup
+import com.holysteps.app.data.PlanClaim
 import com.holysteps.app.data.Vault
 import com.holysteps.app.ui.theme.*
 import kotlinx.coroutines.launch
@@ -44,8 +45,9 @@ private val Red = Color(0xFFEF4444)
 fun BackupScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { Backup.refresh(context) }
+    LaunchedEffect(Unit) { Backup.refresh(context); PlanClaim.refresh(context) }
     val status by Backup.status.collectAsState()
+    val claim by PlanClaim.status.collectAsState()
     var newCode by remember { mutableStateOf<String?>(null) }
     var showCode by remember { mutableStateOf<String?>(null) }
     var confirmOff by remember { mutableStateOf(false) }
@@ -120,6 +122,25 @@ fun BackupScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(message, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp))
             }
+            // A plan that didn't come over with the last restore yet: say so, and let the person try again.
+            if (claim.pending) {
+                Spacer(Modifier.height(12.dp))
+                CareCard(tint = Red) {
+                    CareTitle(if (claim.running) "Bringing back your plan…" else PlanClaim.FAILED)
+                    Text("Your data is restored. Your plan is still on the phone this backup came from; HolySteps moves it here as soon as it can reach the server.",
+                        color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+                    Spacer(Modifier.height(8.dp))
+                    CarePill(if (claim.running) "Trying…" else "Try again", Green, Modifier.fillMaxWidth(), filled = true) {
+                        if (!claim.running) scope.launch {
+                            message = when (val r = PlanClaim.claimNow(context)) {
+                                is PlanClaim.Outcome.Done -> if (r.moved) "Your plan is back on this phone." else "Done. Your plan is up to date on this phone."
+                                is PlanClaim.Outcome.NothingToMove -> r.message
+                                is PlanClaim.Outcome.Failed -> r.message
+                            }
+                        }
+                    }
+                }
+            }
             // The recovery email: a reminder until it's added and verified, then its on/off controls.
             if (status.on) { Spacer(Modifier.height(12.dp)); RecoveryCard() }
             Spacer(Modifier.height(12.dp))
@@ -157,7 +178,7 @@ fun BackupScreen(onBack: () -> Unit) {
                 CareTitle("What's not in the backup")
                 Spacer(Modifier.height(4.dp))
                 CareBullets(listOf(
-                    "Plans you bought: they come back with the purchase itself (sign in with the same Google account, or your license code).",
+                    "Plans you bought aren't stored in the backup, but restoring it moves your plan to this phone too.",
                     "Groups, circles and leagues, unless you sign in with a HolySteps account: they belong to the old phone's account.",
                     "Skin journal photos, baby diary photos and music files you added.",
                 ), "•", TextMuted)
@@ -278,7 +299,11 @@ fun RestoreDialog(onDismiss: () -> Unit) {
             when {
                 done -> {
                     Text("Restored. HolySteps will restart now.", color = TextPrimary, fontSize = 14.sp)
-                    LaunchedEffect(Unit) { kotlinx.coroutines.delay(900); restartApp(context) }
+                    // The plan comes over with the restore (PlanClaim); if it couldn't yet, it's retried after the restart.
+                    val planLater = PlanClaim.status.collectAsState().value.pending
+                    if (planLater) Text("${PlanClaim.FAILED} HolySteps tries again after it restarts, or tap Try again in Backup & restore.",
+                        color = Red, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
+                    LaunchedEffect(Unit) { kotlinx.coroutines.delay(if (planLater) 3_500L else 900L); restartApp(context) }
                 }
                 found != null -> {
                     val (ok, normalized) = found!!
@@ -303,6 +328,7 @@ fun RestoreDialog(onDismiss: () -> Unit) {
                         else "Enter the 24-character recovery code you saved when you turned on backup.", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(code, { code = it.take(60) }, singleLine = true, label = { Text("Recovery code") },
+                        supportingText = { Text(com.holysteps.app.data.Account.CODE_HINT) },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace), modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(12.dp))
@@ -311,7 +337,7 @@ fun RestoreDialog(onDismiss: () -> Unit) {
                         CarePill(if (busy) "Checking…" else "Find my backup", Green, Modifier.weight(1f), filled = true) {
                             if (busy) return@CarePill
                             val normalized = Vault.normalizeRecoveryCode(code)
-                            if (normalized == null) { error = "That isn't a complete recovery code. It has 24 letters and numbers (spaces and dashes are fine)."; return@CarePill }
+                            if (normalized == null) { error = com.holysteps.app.data.Account.BAD_CODE; return@CarePill }
                             busy = true; error = ""
                             scope.launch {
                                 val uri = fileUri

@@ -451,5 +451,7 @@ object Account {
 
     const val OFFLINE = "You're offline. Everything on this phone still works; connect to the internet to do this."
     const val WRONG = "That username or password isn't right."
-    const val BAD_CODE = "That isn't a complete recovery code. It has 24 letters and numbers (spaces and dashes are fine)."
+    const val BAD_CODE = "That isn't a complete recovery code. It has 24 letters and numbers. Dashes and spaces are optional."
+    /** Shown under every field where a recovery code is typed. */
+    const val CODE_HINT = "No need to type the dashes. Just enter the letters and numbers."
 }

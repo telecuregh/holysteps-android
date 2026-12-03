@@ -707,6 +707,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(isOffline = !online) }
                 // Back online: finish any account step that waited for the internet.
                 if (online) runCatching { com.holysteps.app.data.Account.sync(app.applicationContext) }
+                // A plan that didn't come over with a restore yet (PlanClaim): try again, quietly.
+                if (online) viewModelScope.launch { runCatching { com.holysteps.app.data.PlanClaim.retryPending(app.applicationContext) } }
                 if (online) refreshStorePrices()
             }
         }
