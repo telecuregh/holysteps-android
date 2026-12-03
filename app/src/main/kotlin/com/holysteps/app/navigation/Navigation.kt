@@ -131,6 +131,15 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         return
     }
 
+    // Everyone gives an email for recovery, with or without an account: people who continued without one (right after
+    // the welcome screen) and people already using HolySteps who never added one see this once, full screen, and
+    // can't skip it. Only verifying the email may wait. Sign-up keeps its email itself, so it doesn't show then.
+    var needsEmail by remember { mutableStateOf(com.holysteps.app.data.Recovery.needsEmailStep(gateContext)) }
+    if (needsEmail) {
+        SkyGlass { com.holysteps.app.ui.screens.RecoveryEmailGate(onDone = { needsEmail = false }) }
+        return
+    }
+
     val navController = rememberNavController()
     val habitsContext = androidx.compose.ui.platform.LocalContext.current
     DisposableEffect(navController) {

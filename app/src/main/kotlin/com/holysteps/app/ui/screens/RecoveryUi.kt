@@ -2,6 +2,8 @@ package com.holysteps.app.ui.screens
 
 import com.holysteps.app.ui.premium.Text
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,9 +59,17 @@ private fun RLink(label: String, tone: Color, onClick: () -> Unit) {
  * Adding (and verifying) a recovery email: enter the email, get a 6-digit code, enter it. With [autoSend] and an
  * [initialEmail] the code is sent straight away (used right after sign-up). [onFinished] gets true when the email
  * was verified, false for "I'll verify later" / Cancel. Used in a dialog and inline after creating an account.
+ *
+ * With [requireEmail] (the required "Add your email" step) the email can't be skipped: there's no way out of the
+ * email step until an email is saved on this phone; only the 6-digit verification may wait. With [setUpBackup] a
+ * recovery code and the daily encrypted backup are made first when there are none, since that's what the email
+ * protects.
  */
 @Composable
-internal fun RecoveryEmailSteps(initialEmail: String?, autoSend: Boolean, tone: Color, laterLabel: String, startAtCode: Boolean = false, onFinished: (Boolean) -> Unit) {
+internal fun RecoveryEmailSteps(
+    initialEmail: String?, autoSend: Boolean, tone: Color, laterLabel: String, startAtCode: Boolean = false,
+    requireEmail: Boolean = false, setUpBackup: Boolean = false, onFinished: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var email by rememberSaveable { mutableStateOf(initialEmail.orEmpty()) }
@@ -71,6 +81,8 @@ internal fun RecoveryEmailSteps(initialEmail: String?, autoSend: Boolean, tone: 
     var info by remember { mutableStateOf("") }
     var cooldown by remember { mutableStateOf(0) }
     var autoSent by rememberSaveable { mutableStateOf(false) }
+    // Whether an email is already kept on this phone (the required step lets people go on only once it is).
+    var emailSaved by remember { mutableStateOf(!requireEmail || Recovery.state(context).email != null) }
     LaunchedEffect(cooldown) { if (cooldown > 0) { delay(1000); cooldown -= 1 } }
 
     fun send(resend: Boolean) {
@@ -78,9 +90,16 @@ internal fun RecoveryEmailSteps(initialEmail: String?, autoSend: Boolean, tone: 
         Recovery.emailProblem(email)?.let { error = it; phase = "email"; return }
         sending = true; error = ""; info = ""
         scope.launch {
-            Recovery.enroll(context, email).fold(
+            // Kept on this phone first, so the email is there even if the backup or the send fails (offline).
+            if (requireEmail) Recovery.saveEmail(context, email).onSuccess { emailSaved = true }
+            val ready = if (setUpBackup) Recovery.ensureBackup(context) else Result.success(Unit)
+            if (ready.isFailure) {
+                error = ready.exceptionOrNull()?.message ?: "Backup couldn't be turned on. Try again."
+            } else Recovery.enroll(context, email).fold(
                 { phase = "code"; code = ""; cooldown = RESEND_SECONDS; if (resend) info = "We sent a new code to ${Recovery.normalizeEmail(email)}." },
                 { error = it.message ?: "We couldn't send the email right now. Try again later." })
+            if (error.isNotEmpty() && requireEmail && emailSaved)
+                info = "Your email is saved on this phone. You can verify it later in Profile, Backup & restore."
             sending = false
         }
     }
@@ -100,7 +119,7 @@ internal fun RecoveryEmailSteps(initialEmail: String?, autoSend: Boolean, tone: 
             Text(Recovery.PRIVACY_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CarePill(laterLabel, tone, Modifier.weight(1f)) { if (!sending) onFinished(false) }
+                if (emailSaved) CarePill(laterLabel, tone, Modifier.weight(1f)) { if (!sending) onFinished(false) }
                 CarePill(if (sending) "Sending…" else "Send code", tone, Modifier.weight(1f), filled = !sending) { send(resend = false) }
             }
         }
@@ -132,6 +151,32 @@ internal fun RecoveryEmailSteps(initialEmail: String?, autoSend: Boolean, tone: 
     }
     if (info.isNotBlank()) Text(info, color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
     if (error.isNotBlank()) Text(error, color = RRed, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
+}
+
+/**
+ * The required "Add your email" step, full screen: shown once to anyone on this phone who hasn't given an email
+ * (people without an account right after the welcome screen, and people already using HolySteps). It can't be
+ * skipped; only verifying the email may wait. It makes sure there's a recovery code and a daily encrypted backup,
+ * then sends the 6-digit code to the email, exactly like sign-up.
+ */
+@Composable
+fun RecoveryEmailGate(onDone: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(BgDark).statusBarsPadding().navigationBarsPadding().imePadding()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp)
+    ) {
+        Text("Add your email", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 26.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("HolySteps keeps an encrypted backup of your data that only your recovery code can open. Your email is how we help you get back in if you lose your phone, password or recovery code.",
+            color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+        Spacer(Modifier.height(6.dp))
+        Text("You can see your recovery code any time in Profile, Backup & restore.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+        Spacer(Modifier.height(18.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(20.dp)) {
+            RecoveryEmailSteps(initialEmail = null, autoSend = false, tone = RGreen, laterLabel = "I'll verify later",
+                requireEmail = true, setUpBackup = true) { onDone() }
+        }
+    }
 }
 
 /** [RecoveryEmailSteps] in a dialog. */

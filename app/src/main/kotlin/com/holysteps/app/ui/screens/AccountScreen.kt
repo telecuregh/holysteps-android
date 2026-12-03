@@ -166,6 +166,9 @@ private fun CreateForm(onDone: (email: String) -> Unit) {
         busy = true; error = ""
         scope.launch {
             Account.create(context, username, password, code).onFailure { error = it.message ?: "Something went wrong. Try again." }
+            // The account exists now: keep its email on this phone straight away, before the 6-digit code is even sent,
+            // so an account can never end up without one (if the app closes here, the email is still kept).
+            if (error.isEmpty()) Recovery.saveEmail(context, email)
             busy = false
             if (error.isEmpty()) { password = ""; confirm = ""; onDone(Recovery.normalizeEmail(email)) }
         }
@@ -684,6 +687,8 @@ fun WelcomeAuthScreen(onDone: () -> Unit) {
         busy = true; error = ""
         scope.launch {
             Account.create(context, username, password, code).onFailure { error = it.message ?: "Something went wrong. Try again." }
+            // Kept on this phone straight away, so the account always has its email (see CreateForm).
+            if (error.isEmpty()) Recovery.saveEmail(context, email)
             busy = false
             if (error.isEmpty()) { password = ""; confirm = ""; verifyEmail = Recovery.normalizeEmail(email) }
         }
