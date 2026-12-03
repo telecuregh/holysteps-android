@@ -28,6 +28,7 @@ class FirestoreShapeTest {
     @Test fun partnerLink() = assertEquals(setOf("ownerUid", "ownerName", "partnerUid", "partnerName", "status", "inviteCode", "createdAt", "updatedAt"), fields(PartnerLinkDoc()))
     @Test fun partnerTip() = assertEquals(setOf("tipText", "cyclePhaseLabel", "generatedAt", "sharePredictions", "daysToPeriod", "fertileLevel", "pregnancyWeek"), fields(PartnerDailyTipDoc()))
     @Test fun duel() = assertEquals(setOf("player1Uid", "player1Name", "player2Uid", "player2Name", "status", "currentRound", "player1Score", "player2Score",
-        "winnerUid", "createdAt", "endedBy"), fields(DuelDoc()))
-    @Test fun duelRound() = assertEquals(setOf("verseId", "blankedWords", "player1AnswerMs", "player1Correct", "player2AnswerMs", "player2Correct"), fields(DuelRoundDoc()))
+        "winnerUid", "createdAt", "endedBy", "mode", "rounds"), fields(DuelDoc()))
+    @Test fun duelRound() = assertEquals(setOf("verseId", "blankedWords", "player1AnswerMs", "player1Correct", "player2AnswerMs", "player2Correct",
+        "kind", "prompt", "options"), fields(DuelRoundDoc()))
 }

@@ -117,7 +117,7 @@ class WalkMapStoreInsightsTest {
         assertEquals(CheckTone.TIP, c.last().tone)                            // good news first, tips last
         assertTrue(c.any { it.title.startsWith("Warm-up cut short") })
         assertTrue(c.any { it.title == "No cool-down" })
-        assertTrue(c.any { it.title == "No GPS route" })
+        assertTrue(c.any { it.title == "No route" })                          // outdoors without a measured route
         assertTrue(c.any { it.title.startsWith("Mostly easy pace") })
         assertTrue(c.any { it.title.startsWith("Stopped for") })
     }

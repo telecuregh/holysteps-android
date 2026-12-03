@@ -34,14 +34,22 @@ class PlansTest {
     @Test fun freeUserCanUseNothingPaid() {
         val u = user(premium = false)
         assertEquals(0, u.planRank())
-        Feature.entries.forEach { assertFalse(it.name, u.canUse(it)) }
+        // Reading and hearing the Bible, with highlights and notes, is free for everyone (FREE_LIKE_BIBLE_APPS);
+        // nothing else opens, and nothing at all is paid for.
+        Feature.entries.forEach {
+            assertEquals(it.name, it in FREE_LIKE_BIBLE_APPS, u.canUse(it))
+            assertFalse(it.name, u.hasPaid(it))
+        }
         assertEquals("Free", u.planName())
     }
 
     @Test fun eachPlanUnlocksItsOwnFeaturesAndEverythingBelow() {
         PlanTier.entries.forEach { t ->
             val u = user(tier = t)
-            Feature.entries.forEach { f -> assertEquals("${t.name}/${f.name}", f.minTier.rank <= t.rank, u.canUse(f)) }
+            Feature.entries.forEach { f ->
+                assertEquals("${t.name}/${f.name} paid", f.minTier.rank <= t.rank, u.hasPaid(f))
+                assertEquals("${t.name}/${f.name}", f.minTier.rank <= t.rank || f in FREE_LIKE_BIBLE_APPS, u.canUse(f))
+            }
             assertEquals(t.displayName, u.planName())
         }
         assertTrue(user(tier = PlanTier.BASIC).canUse(Feature.VERSES_PREMIUM))
