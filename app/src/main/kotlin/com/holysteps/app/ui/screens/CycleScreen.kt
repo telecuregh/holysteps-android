@@ -925,14 +925,31 @@ private fun CycleStrip(state: AppState) {
     }
 }
 
+/**
+ * Pick the day the period started. Today is selected first, the last 45 days scroll in a row, and
+ * "Earlier date" opens a calendar for anything up to two years back, so a period she forgot to log
+ * can be added later (Flo, Clue and Apple Health all allow back-dating). Future days can't be picked.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LogPeriodDialog(onLog: (String) -> Unit, onDismiss: () -> Unit) {
     val ymd = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
     val dayFmt = remember { SimpleDateFormat("EEE", Locale.getDefault()) }
     val monFmt = remember { SimpleDateFormat("MMM", Locale.getDefault()) }
-    var picked by remember { mutableStateOf(ymd.format(Calendar.getInstance().time)) }
+    val longFmt = remember { SimpleDateFormat("EEE, MMM d, yyyy", Locale.getDefault()) }
+    val todayKey = remember { ymd.format(Calendar.getInstance().time) }
+    var picked by remember { mutableStateOf(todayKey) }
+    var calendarOpen by remember { mutableStateOf(false) }
     val days = remember {
         (0 until 45).map { i -> Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -i) } }
+    }
+    val inStrip = days.any { ymd.format(it.time) == picked }
+    val pickedDate = remember(picked) { runCatching { ymd.parse(picked) }.getOrNull() }
+    val daysAgo = remember(picked) {
+        pickedDate?.let { d ->
+            val t = ymd.parse(todayKey)!!
+            ((t.time - d.time) / 86_400_000L).toInt()
+        } ?: 0
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -940,31 +957,74 @@ private fun LogPeriodDialog(onLog: (String) -> Unit, onDismiss: () -> Unit) {
         title = { Text("When did your period start?", color = TextPrimary) },
         text = {
             Column {
+                Text("Forgot to log it? Pick the day it actually started.", color = TextSecondary, fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(days) { cal ->
-                        val key = ymd.format(cal.time)
-                        val sel = key == picked
-                        Column(
-                            Modifier.width(54.dp).clip(RoundedCornerShape(12.dp))
-                                .background(if (sel) HarmonyGoldButton.copy(alpha = 0.25f) else NeutralOverlay(0.05f))
-                                .border(if (sel) 2.dp else 1.dp, if (sel) HarmonyGoldEdge else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
-                                .clickable { picked = key }
-                                .padding(vertical = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(if (days.indexOf(cal) == 0) "Today" else dayFmt.format(cal.time), color = TextMuted, fontSize = 10.sp)
-                            Text("${cal.get(Calendar.DAY_OF_MONTH)}", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text(monFmt.format(cal.time), color = TextMuted, fontSize = 10.sp)
+                    if (!inStrip && pickedDate != null) {
+                        item {
+                            DayChip(top = dayFmt.format(pickedDate), mid = SimpleDateFormat("d", Locale.getDefault()).format(pickedDate),
+                                bottom = monFmt.format(pickedDate), selected = true, onClick = { calendarOpen = true })
                         }
                     }
+                    items(days) { cal ->
+                        val key = ymd.format(cal.time)
+                        DayChip(top = if (key == todayKey) "Today" else dayFmt.format(cal.time), mid = "${cal.get(Calendar.DAY_OF_MONTH)}",
+                            bottom = monFmt.format(cal.time), selected = key == picked, onClick = { picked = key })
+                    }
                 }
-                Spacer(Modifier.height(10.dp))
-                Text("Logging each period teaches HolySteps your real cycle length.", color = TextMuted, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("📅 Earlier date", color = HarmonyAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { calendarOpen = true }.padding(vertical = 6.dp, horizontal = 2.dp))
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Started " + (pickedDate?.let { longFmt.format(it) } ?: "") + when (daysAgo) {
+                        0 -> " (today)"
+                        1 -> " (yesterday)"
+                        else -> " ($daysAgo days ago)"
+                    },
+                    color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text("Logging each period, even late, teaches HolySteps your real cycle length.", color = TextMuted, fontSize = 12.sp)
             }
         },
         confirmButton = { TextButton(onClick = { onLog(picked) }) { Text("Log · +5", color = HarmonyAccent, fontWeight = FontWeight.Bold) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) } }
     )
+    if (calendarOpen) {
+        // The date picker works in UTC days. Allow two years back through today, never a future day.
+        val utc = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") } }
+        val lastMs = remember { utc.parse(todayKey)!!.time }
+        val firstMs = remember { lastMs - 730L * 86_400_000L }
+        val ps = rememberDatePickerState(
+            initialSelectedDateMillis = runCatching { utc.parse(picked)?.time }.getOrNull(),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in firstMs..lastMs
+            }
+        )
+        DatePickerDialog(onDismissRequest = { calendarOpen = false },
+            confirmButton = { TextButton(onClick = {
+                ps.selectedDateMillis?.let { picked = utc.format(java.util.Date(it)) }
+                calendarOpen = false
+            }) { Text("Choose") } },
+            dismissButton = { TextButton(onClick = { calendarOpen = false }) { Text("Cancel") } }) { DatePicker(state = ps) }
+    }
+}
+
+@Composable
+private fun DayChip(top: String, mid: String, bottom: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.width(54.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (selected) HarmonyGoldButton.copy(alpha = 0.25f) else NeutralOverlay(0.05f))
+            .border(if (selected) 2.dp else 1.dp, if (selected) HarmonyGoldEdge else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(top, color = TextMuted, fontSize = 10.sp)
+        Text(mid, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(bottom, color = TextMuted, fontSize = 10.sp)
+    }
 }
 
 private fun prettyDate(ymd: String): String = try {
