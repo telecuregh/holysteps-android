@@ -106,7 +106,7 @@ fun BackupScreen(onBack: () -> Unit) {
                     }
                 } else {
                     CareBullets(listOf(
-                        "Your settings, streaks, journals, prayers, walks, medicines, Body & energy and the baby tracker, backed up every day.",
+                        "Your settings, streaks, journals, prayers, Bible highlights, walks, medicines, health logs (cycle, blood pressure, headaches, temperature), Body & energy and the baby tracker, backed up every day.",
                         "Locked on this phone with a recovery code that only you have. We can't open it unless you add a recovery email, which lets us help you restore.",
                         "On a new phone, enter the code and everything comes back.",
                     ), "✓", Green)
@@ -181,6 +181,7 @@ fun BackupScreen(onBack: () -> Unit) {
                     "Plans you bought aren't stored in the backup, but restoring it moves your plan to this phone too.",
                     "Groups, circles and leagues, unless you sign in with a HolySteps account: they belong to the old phone's account.",
                     "Skin journal photos, baby diary photos and music files you added.",
+                    "New-parent mood checks and safety plan, which never leave this phone.",
                 ), "•", TextMuted)
             }
             val account by com.holysteps.app.data.Account.status.collectAsState()

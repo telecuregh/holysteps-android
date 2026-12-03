@@ -713,7 +713,7 @@ fun TrendsScreen(state: AppState, onBack: () -> Unit, onCheckIn: () -> Unit, onP
         }
 
         Spacer(Modifier.height(14.dp))
-        Text("🔒 Your check-in history stays on this phone — it isn't synced or backed up. Only today's ratings are used for your coach note.", color = TextMuted, fontSize = 11.sp,
+        Text("🔒 Your check-in history stays on this phone (and in your encrypted backup, if it's on). It isn't synced anywhere else. Only today's ratings are used for your coach note.", color = TextMuted, fontSize = 11.sp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), textAlign = TextAlign.Center)
         Spacer(Modifier.height(40.dp))
     }
