@@ -265,7 +265,7 @@ val LocalGoldTheme = staticCompositionLocalOf { false }
 val LocalCanvasTheme = staticCompositionLocalOf { false }
 
 @Composable
-fun HolyStepsTheme(themeMode: ThemeMode = ThemeMode.DARK, content: @Composable () -> Unit) {
+fun HolyStepsTheme(themeMode: ThemeMode = ThemeMode.CANVAS_DARK, content: @Composable () -> Unit) {
     // Gold, Navy and Bronze were retired: anyone still on one gets Dark.
     // Light and Pearl were retired in favor of Canvas Light: anyone still on one gets Canvas Light.
     val mode = when (themeMode) {

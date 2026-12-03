@@ -1068,7 +1068,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val leagueTier    = prefs[PrefKeys.LEAGUE_TIER] ?: DEFAULT_LEAGUE_TIER
 
                 // Display theme — defaults to dark (the app's original look)
-                val themeMode = enumOr(prefs[PrefKeys.THEME_MODE], ThemeMode.DARK).let { if (it == ThemeMode.GOLD || it == ThemeMode.NAVY || it == ThemeMode.BRONZE) ThemeMode.DARK else it }
+                val themeMode = enumOr(prefs[PrefKeys.THEME_MODE], ThemeMode.CANVAS_DARK).let { if (it == ThemeMode.GOLD || it == ThemeMode.NAVY || it == ThemeMode.BRONZE) ThemeMode.DARK else it }
 
                 // Daily reset for steps
                 val lastStepDate = prefs[PrefKeys.LAST_STEP_DATE] ?: ""

@@ -683,7 +683,7 @@ data class AppState(
     val leagueTier: Int = DEFAULT_LEAGUE_TIER,
 
     // Display theme — see ThemeMode
-    val themeMode: ThemeMode = ThemeMode.DARK,
+    val themeMode: ThemeMode = ThemeMode.CANVAS_DARK,
 
     // Offline support — mirrors the device's live network reachability so the UI
     // can show an honest "offline — will sync" state instead of a stuck spinner.
