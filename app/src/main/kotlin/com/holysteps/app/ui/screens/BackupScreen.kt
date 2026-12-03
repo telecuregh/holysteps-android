@@ -78,7 +78,7 @@ fun BackupScreen(onBack: () -> Unit) {
     showCode?.let { code -> CodeDialog(code, onDismiss = { showCode = null }) }
     if (confirmOff) AlertDialog(onDismissRequest = { confirmOff = false },
         title = { Text("Turn off backup?") },
-        text = { Text("Your backup is deleted from our server. Everything stays on this phone.") },
+        text = { Text("Your backup is deleted from our server. Everything stays on this phone. If you added a recovery email, HolySteps deletes its sealed copy of your recovery code too.") },
         confirmButton = { TextButton(onClick = { confirmOff = false; scope.launch { message = Backup.turnOff(context).fold({ "Backup is off and deleted." }, { it.message ?: "Couldn't turn it off. Try again." }) } }) { Text("Turn off", color = Red) } },
         dismissButton = { TextButton(onClick = { confirmOff = false }) { Text("Cancel") } })
     if (restoring) RestoreDialog(onDismiss = { restoring = false })
@@ -105,7 +105,7 @@ fun BackupScreen(onBack: () -> Unit) {
                 } else {
                     CareBullets(listOf(
                         "Your settings, streaks, journals, prayers, walks, medicines, Body & energy and the baby tracker, backed up every day.",
-                        "Locked on this phone with a recovery code that only you have. We can't open it — unless you turn on email recovery.",
+                        "Locked on this phone with a recovery code that only you have. We can't open it unless you add a recovery email, which lets us help you restore.",
                         "On a new phone, enter the code and everything comes back.",
                     ), "✓", Green)
                     Spacer(Modifier.height(10.dp))
@@ -120,6 +120,8 @@ fun BackupScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(message, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp))
             }
+            // The recovery email: a reminder until it's added and verified, then its on/off controls.
+            if (status.on) { Spacer(Modifier.height(12.dp)); RecoveryCard() }
             Spacer(Modifier.height(12.dp))
             CareCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -162,7 +164,6 @@ fun BackupScreen(onBack: () -> Unit) {
             }
             val account by com.holysteps.app.data.Account.status.collectAsState()
             LaunchedEffect(Unit) { com.holysteps.app.data.Account.refresh(context) }
-            if (status.on) { Spacer(Modifier.height(12.dp)); RecoveryCard() }
             if (status.on && account.username != null) {
                 Spacer(Modifier.height(12.dp))
                 // The account finds its data through this backup, so it stays on while the phone has an account.
@@ -174,7 +175,7 @@ fun BackupScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 24.dp).clip(RoundedCornerShape(6.dp)).clickable { confirmOff = true }.padding(4.dp))
             }
             Spacer(Modifier.height(12.dp))
-            Text("If you lose your recovery code, nobody can open your backup, not even us — unless you turn on email recovery. Keep it somewhere safe, like a password manager or on paper.",
+            Text("If you lose your recovery code and haven't added a recovery email, nobody can open your backup, not even us. Keep it somewhere safe, like a password manager or on paper.",
                 color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 24.dp))
         }
     }
@@ -190,14 +191,14 @@ internal fun NewCodeDialog(code: String, confirmLabel: String = "I saved it, tur
         title = { Text("Your recovery code") },
         text = {
             Column {
-                Text("Write this down or save it in a password manager. You'll need it to restore on a new phone. We can't recover it for you.",
+                Text("Write this down or save it in a password manager. You'll need it to restore on a new phone or to reset your password.",
                     color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(12.dp))
                 CodeBox(code)
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { copy(context, code) }) { Text("Copy") }
                 Spacer(Modifier.height(4.dp))
-                OutlinedTextField(check, { check = it.take(4).uppercase() }, singleLine = true,
+                OutlinedTextField(check, { check = it.filter { c -> c.isLetterOrDigit() }.take(4).uppercase() }, singleLine = true,
                     label = { Text("Type its last 4 characters") },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters), modifier = Modifier.fillMaxWidth())
             }
@@ -252,9 +253,11 @@ fun RestoreDialog(onDismiss: () -> Unit) {
             onDismiss = { emailRecovery = false },
             onRecovered = { rec ->
                 emailRecovery = false
+                fileUri = null                       // the code from the recovery email opens the online backup
                 val normalized = Vault.normalizeRecoveryCode(rec)
-                if (normalized == null) { code = rec; error = "Recovered a code — tap Find my backup." }
+                if (normalized == null) error = "The recovery code HolySteps kept for this email couldn't be read. Contact support@holysteps.org."
                 else {
+                    code = Vault.grouped(normalized)
                     busy = true; error = ""
                     scope.launch {
                         when (val r = Backup.fetch(normalized)) {
@@ -299,7 +302,7 @@ fun RestoreDialog(onDismiss: () -> Unit) {
                     Text(if (fileUri != null) "Backup file chosen. Enter the 24-character recovery code it was saved with."
                         else "Enter the 24-character recovery code you saved when you turned on backup.", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(code, { code = it.take(40) }, singleLine = true, label = { Text("Recovery code") },
+                    OutlinedTextField(code, { code = it.take(60) }, singleLine = true, label = { Text("Recovery code") },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace), modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(12.dp))
@@ -308,7 +311,7 @@ fun RestoreDialog(onDismiss: () -> Unit) {
                         CarePill(if (busy) "Checking…" else "Find my backup", Green, Modifier.weight(1f), filled = true) {
                             if (busy) return@CarePill
                             val normalized = Vault.normalizeRecoveryCode(code)
-                            if (normalized == null) { error = "That isn't a complete recovery code. It has 24 letters and numbers."; return@CarePill }
+                            if (normalized == null) { error = "That isn't a complete recovery code. It has 24 letters and numbers (spaces and dashes are fine)."; return@CarePill }
                             busy = true; error = ""
                             scope.launch {
                                 val uri = fileUri
@@ -327,7 +330,7 @@ fun RestoreDialog(onDismiss: () -> Unit) {
                     Text(if (fileUri != null) "Choose a different backup file" else "Restore from a backup file instead", color = Green, fontSize = 13.sp)
                 }
                 TextButton(onClick = { if (!busy) emailRecovery = true }) {
-                    Text("Forgot your code? Use email recovery", color = Green, fontSize = 13.sp)
+                    Text("Lost your recovery code? Use your recovery email", color = Green, fontSize = 13.sp)
                 }
             }
             if (error.isNotBlank()) Text(error, color = Red, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))

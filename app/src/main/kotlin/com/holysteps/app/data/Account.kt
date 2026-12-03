@@ -24,7 +24,7 @@ import javax.crypto.spec.PBEKeySpec
  * The rules and the cryptography behind a HolySteps account, with no Android or Firebase in them so they can be tested.
  *
  * A zero-knowledge login, the same idea Bitwarden, 1Password and Proton use:
- *  - The person picks a username and password. No email, phone number or name.
+ *  - The person picks a username and password (plus a recovery email, which is separate: see [Recovery]).
  *  - On the phone the password goes through PBKDF2-SHA256 (600,000 rounds, OWASP 2023) with the username as salt and
  *    splits into two keys. One becomes the Firebase sign-in password ("hs1.…"), so Google and HolySteps only ever see a
  *    value that can't be turned back into the password. The other seals the person's recovery code.
@@ -208,7 +208,11 @@ object Account {
             if (!user.isAnonymous) return@withContext fail("This phone is already signed in to an account.")
 
             // Backup first: the account is how a new phone finds it.
-            val code = Backup.recoveryCode(ctx) ?: run {
+            val code = Backup.recoveryCode(ctx)?.let { existing ->
+                // A code kept only for backup files: the account needs the daily cloud backup, so turn it on.
+                if (!Backup.cloudOn(ctx)) Backup.turnOn(ctx, existing).onFailure { return@withContext fail(it.message ?: "Backup failed. Try again.") }
+                existing
+            } ?: run {
                 val c = newCode?.let { Vault.normalizeRecoveryCode(it) } ?: return@withContext fail("Turn on backup first.")
                 Backup.turnOn(ctx, c).onFailure { return@withContext fail(it.message ?: "Backup failed. Try again.") }
                 c
@@ -255,7 +259,7 @@ object Account {
             val code = if (r.ok) runCatching { JSONObject(r.text()).getString("wrapped") }.getOrNull()
                 ?.let { AccountRules.openCode(d, username, android.util.Base64.decode(it, android.util.Base64.NO_WRAP)) } else null
             if (code == null) {
-                if (r.code != 404 && !r.ok) return@withContext SignIn.Failed(r.error())
+                if (r.code != 404 && !r.ok) return@withContext SignIn.Failed(serverProblem(r))
                 return@withContext SignIn.NeedsRecoveryCode
             }
             prefs(ctx).edit().putString(K_USER, username).putString(K_CODE_FP, AccountRules.codeFingerprint(code)).apply()
@@ -310,7 +314,11 @@ object Account {
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, newPassword) }
             val body = JSONObject().put("username", username).put("reset", AccountRules.resetProof(code)).put("password", d.signInPassword)
             val r = Vault.request("POST", "/account/reset", mapOf("Content-Type" to "application/json"), body.toString().toByteArray(Charsets.UTF_8))
-            if (!r.ok) return@withContext SignIn.Failed(r.error())
+            if (!r.ok) return@withContext SignIn.Failed(when (r.code) {
+                404 -> "That username and recovery code don't match. Check both and try again."
+                400 -> "Check your username and recovery code, then try again."
+                else -> serverProblem(r)
+            })
             leaveOldIdentity()
             signInWith(ctx, username, d)?.let { return@withContext SignIn.Failed(it) }
             remember(ctx, username, code, AccountRules.sealCode(d, username, code))
@@ -412,21 +420,36 @@ object Account {
         prefs(ctx).edit().putString(K_USER, username).apply()
         null
     } catch (e: Exception) {
-        when (e) {
-            is FirebaseAuthInvalidCredentialsException, is FirebaseAuthInvalidUserException -> WRONG
+        when {
+            e is FirebaseAuthInvalidUserException && e.errorCode == "ERROR_USER_DISABLED" ->
+                "This account has been turned off. Contact support@holysteps.org."
+            e is FirebaseAuthInvalidCredentialsException || e is FirebaseAuthInvalidUserException -> WRONG
             else -> friendly(e)
         }
     }
 
-    private fun friendly(e: Exception): String = when (e) {
-        is FirebaseNetworkException -> OFFLINE
-        is FirebaseTooManyRequestsException -> "Too many tries. Wait a few minutes and try again."
-        else -> "Something went wrong. Try again in a moment."
+    /** What to show for a failed call to our server, never a bare "something went wrong". */
+    private fun serverProblem(r: Vault.HttpResult): String = when (r.code) {
+        0 -> "Couldn't reach HolySteps. Check your connection and try again."
+        401 -> "Your sign-in didn't go through. Check your connection and sign in again."
+        403 -> "Your sign-in didn't finish. Sign in again."
+        429 -> "Too many tries from this network. Wait a few minutes and try again."
+        in 500..599 -> "HolySteps is having trouble right now (${r.code}). Try again in a few minutes."
+        else -> r.error()
+    }
+
+    private fun friendly(e: Exception): String = when {
+        e is FirebaseNetworkException -> OFFLINE
+        e is FirebaseTooManyRequestsException -> "Too many tries from this network. Wait a few minutes and try again."
+        e is com.google.firebase.auth.FirebaseAuthException && e.errorCode == "ERROR_OPERATION_NOT_ALLOWED" ->
+            "Signing in is turned off on our side right now. Try again later or contact support@holysteps.org."
+        e is com.google.firebase.auth.FirebaseAuthException -> "That didn't go through (${e.errorCode.removePrefix("ERROR_").lowercase().replace('_', ' ')}). Try again in a moment."
+        else -> "That didn't go through: ${e.message?.take(120) ?: "unknown problem"}. Try again in a moment."
     }
 
     private fun <T> fail(message: String): Result<T> = Result.failure(IllegalStateException(message))
 
     const val OFFLINE = "You're offline. Everything on this phone still works; connect to the internet to do this."
     const val WRONG = "That username or password isn't right."
-    const val BAD_CODE = "That isn't a complete recovery code. It has 24 letters and numbers."
+    const val BAD_CODE = "That isn't a complete recovery code. It has 24 letters and numbers (spaces and dashes are fine)."
 }

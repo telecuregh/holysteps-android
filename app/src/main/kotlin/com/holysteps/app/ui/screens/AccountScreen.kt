@@ -43,6 +43,7 @@ import com.holysteps.app.data.Account
 import com.holysteps.app.data.AccountRules
 import com.holysteps.app.data.Backup
 import com.holysteps.app.data.ConnectivityObserver
+import com.holysteps.app.data.Recovery
 import com.holysteps.app.data.Vault
 import com.holysteps.app.ui.components.GlassCard
 import com.holysteps.app.ui.components.HarmonyItalicAccent
@@ -58,6 +59,7 @@ import java.util.Date
 private val Green = androidx.compose.ui.graphics.Color(0xFF10B981)
 private val Red = androidx.compose.ui.graphics.Color(0xFFEF4444)
 private val Gold = androidx.compose.ui.graphics.Color(0xFFFBBF24)
+private const val AGREE_TEXT = "I understand that if I lose my password, my recovery code and access to my recovery email, nobody can bring my data back, not even HolySteps."
 
 @Composable
 fun AccountScreen(onBack: () -> Unit, startWithSignIn: Boolean = false) {
@@ -65,17 +67,29 @@ fun AccountScreen(onBack: () -> Unit, startWithSignIn: Boolean = false) {
     LaunchedEffect(Unit) { Account.sync(context); Backup.refresh(context) }
     val status by Account.status.collectAsState()
     val online by remember { ConnectivityObserver.observe(context) }.collectAsState(initial = ConnectivityObserver.isOnlineNow(context))
-    var mode by rememberSaveable { mutableStateOf(if (startWithSignIn) "signin" else "home") }
+    var mode by rememberSaveable { mutableStateOf(if (startWithSignIn && !Account.status.value.signedIn) "signin" else "home") }
+    // Right after creating an account: the email given at sign-up, while its 6-digit code is entered.
+    var verifyEmail by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().background(BgDark)) {
-        CareHeader("👤 ACCOUNT", "Your HolySteps account", PurpleLight) { if (mode == "home" || mode == "signedin") onBack() else mode = "home" }
+        CareHeader("👤 ACCOUNT", "Your HolySteps account", PurpleLight) {
+            if (verifyEmail != null) { verifyEmail = null; mode = "home" } else if (mode == "home" || mode == "signedin") onBack() else mode = "home"
+        }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(bottom = 32.dp)) {
             if (!online) OfflineNote()
+            // The flows come before "signed in": they sign in part-way through, and showing the signed-in card then used
+            // to throw the flow away mid-way (its work was cancelled), so a sign-in never offered to bring the backup
+            // back and a new account never reached its next step.
             when {
+                verifyEmail != null -> CareCard {
+                    CareTitle("Verify your email")
+                    Spacer(Modifier.height(8.dp))
+                    RecoveryEmailSteps(verifyEmail, autoSend = true, tone = PurpleLight, laterLabel = "I'll verify later") { verifyEmail = null; mode = "home" }
+                }
+                mode == "signin" -> SignInFlow(prefill = status.username.orEmpty(), onForgot = { mode = "forgot" }, onFinished = { mode = "home" })
+                mode == "forgot" -> ForgotFlow(prefill = status.username.orEmpty(), onReady = { mode = "home" })
+                mode == "create" -> CreateForm(onDone = { email -> verifyEmail = email; mode = "home" })
                 status.signedIn -> SignedIn(status)
-                mode == "create" -> CreateForm(onDone = { mode = "home" })
-                mode == "signin" -> SignInFlow(prefill = status.username.orEmpty(), onForgot = { mode = "forgot" })
-                mode == "forgot" -> ForgotFlow(prefill = status.username.orEmpty())
                 else -> Intro(status, onCreate = { mode = "create" }, onSignIn = { mode = "signin" })
             }
         }
@@ -116,8 +130,9 @@ private fun Intro(status: Account.Status, onCreate: () -> Unit, onSignIn: () -> 
         Spacer(Modifier.height(6.dp))
         CareBullets(listOf(
             "Sign in on any phone and everything comes back: streaks, journals, prayers, walks, plans and groups.",
-            "Just a username and password. No email, phone number or name.",
+            "A username, a password and a recovery email. No phone number or real name needed.",
             "Your password never leaves your phone. It locks your data before anything is sent, so we can't read it, and neither can Google or anyone else.",
+            "Your recovery email lets HolySteps keep a sealed copy of your recovery code, used only to help you get back in.",
             "Works offline. Sign in once and HolySteps keeps working with no internet; your backup catches up when you're back online.",
         ), "✓", PurpleLight)
         Spacer(Modifier.height(12.dp))
@@ -131,10 +146,11 @@ private fun Intro(status: Account.Status, onCreate: () -> Unit, onSignIn: () -> 
 }
 
 @Composable
-private fun CreateForm(onDone: () -> Unit) {
+private fun CreateForm(onDone: (email: String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var username by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var agreed by rememberSaveable { mutableStateOf(false) }
@@ -143,14 +159,15 @@ private fun CreateForm(onDone: () -> Unit) {
     var newCode by remember { mutableStateOf<String?>(null) }
     val userProblem = username.takeIf { it.isNotBlank() }?.let { AccountRules.usernameProblem(it) }
     val passProblem = password.takeIf { it.isNotEmpty() }?.let { AccountRules.passwordProblem(it, username) }
-    val ready = username.isNotBlank() && userProblem == null && password.isNotEmpty() && passProblem == null && password == confirm && agreed
+    val emailProblem = Recovery.emailProblem(email)
+    val ready = username.isNotBlank() && userProblem == null && emailProblem == null && password.isNotEmpty() && passProblem == null && password == confirm && agreed
 
     fun submit(code: String?) {
         busy = true; error = ""
         scope.launch {
             Account.create(context, username, password, code).onFailure { error = it.message ?: "Something went wrong. Try again." }
             busy = false
-            if (error.isEmpty()) { password = ""; confirm = ""; onDone() }
+            if (error.isEmpty()) { password = ""; confirm = ""; onDone(Recovery.normalizeEmail(email)) }
         }
     }
 
@@ -163,6 +180,8 @@ private fun CreateForm(onDone: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         UsernameField(username, { username = it; error = "" }, userProblem, newAccount = true)
         Spacer(Modifier.height(8.dp))
+        RecoveryEmailField(email, { email = it; error = "" }, if (email.isNotBlank()) emailProblem else null)
+        Spacer(Modifier.height(8.dp))
         PasswordField(password, { password = it; error = "" }, "Password", passProblem, newPassword = true)
         StrengthBar(AccountRules.strength(password))
         Spacer(Modifier.height(8.dp))
@@ -173,8 +192,7 @@ private fun CreateForm(onDone: () -> Unit) {
             color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
             Checkbox(agreed, { agreed = it })
-            Text("I understand that if I lose both my password and my recovery code, nobody can bring my data back, not even HolySteps.",
-                color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
+            Text(AGREE_TEXT, color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Spacer(Modifier.height(10.dp))
         CarePill(if (busy) "Creating your account…" else "Create account", PurpleLight, Modifier.fillMaxWidth(), filled = ready && !busy) {
@@ -184,6 +202,7 @@ private fun CreateForm(onDone: () -> Unit) {
                 error = when {
                     username.isBlank() -> "Choose a username."
                     userProblem != null -> userProblem
+                    emailProblem != null -> emailProblem
                     password.isEmpty() -> "Choose a password."
                     passProblem != null -> passProblem
                     confirm != password -> "Type the same password again to confirm it."
@@ -195,14 +214,14 @@ private fun CreateForm(onDone: () -> Unit) {
             if (Backup.recoveryCode(context) == null) newCode = Vault.newRecoveryCode() else submit(null)
         }
         ErrorText(error)
-        Text("By creating an account you agree to the Terms of Use and Privacy Policy. We keep only your username and the locked data your phone sends.",
+        Text("By creating an account you agree to the Terms of Use and Privacy Policy. We keep your username, your recovery email and the locked data your phone sends. ${Recovery.PRIVACY_NOTE}",
             color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
 /** Sign in, then whatever the account needs: restore its backup, keep this phone's data, or finish with the recovery code. */
 @Composable
-private fun SignInFlow(prefill: String, onForgot: () -> Unit) {
+private fun SignInFlow(prefill: String, onForgot: () -> Unit, onFinished: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var username by rememberSaveable { mutableStateOf(prefill) }
@@ -213,7 +232,8 @@ private fun SignInFlow(prefill: String, onForgot: () -> Unit) {
 
     when (val r = result) {
         is Account.SignIn.Restore -> { RestoreStep(r); return }
-        is Account.SignIn.NoBackup -> { AdoptStep(r.code); return }
+        is Account.SignIn.NoBackup -> { AdoptStep(r.code, onDone = onFinished); return }
+        Account.SignIn.Ready -> { LaunchedEffect(Unit) { onFinished() }; return }
         Account.SignIn.NeedsRecoveryCode -> {
             RecoveryCodeStep(onSubmit = { code -> Account.finishWithRecoveryCode(context, username, password, code) }) { result = it }
             return
@@ -241,7 +261,7 @@ private fun SignInFlow(prefill: String, onForgot: () -> Unit) {
             }
         }
         ErrorText(error)
-        TextButton(onClick = onForgot, modifier = Modifier.padding(top = 4.dp)) { Text("Forgot your password?", color = PurpleLight, fontSize = 13.sp) }
+        TextButton(onClick = onForgot, modifier = Modifier.padding(top = 4.dp)) { Text("Forgot password?", color = PurpleLight, fontSize = 13.sp) }
     }
 }
 
@@ -256,22 +276,30 @@ private fun ForgotFlow(prefill: String, onReady: (() -> Unit)? = null) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<Account.SignIn?>(null) }
+    var lostCode by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf("") }
+
+    if (lostCode) RecoveryRestoreDialog(onDismiss = { lostCode = false }, onRecovered = { rec ->
+        lostCode = false; code = Vault.grouped(rec); error = ""
+        info = "We filled in your recovery code. Now choose a new password."
+    })
 
     when (val r = result) {
         is Account.SignIn.Restore -> { RestoreStep(r); return }
-        is Account.SignIn.NoBackup -> { AdoptStep(r.code); return }
+        is Account.SignIn.NoBackup -> { AdoptStep(r.code, onDone = onReady); return }
         else -> Unit
     }
     val passProblem = password.takeIf { it.isNotEmpty() }?.let { AccountRules.passwordProblem(it, username) }
 
     CareCard {
         CareTitle("Set a new password")
-        Text("Your recovery code is the 24-character code you saved when you turned on backup. It proves the account is yours without us ever seeing your data.",
+        Text("Enter your username and the 24-character recovery code you saved when you made your account. It proves the account is yours, sets a new password and brings your backup back, even on a new phone.",
             color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
         Spacer(Modifier.height(10.dp))
         UsernameField(username, { username = it; error = "" }, null, newAccount = false)
         Spacer(Modifier.height(8.dp))
-        CodeField(code) { code = it; error = "" }
+        CodeField(code) { code = it; error = ""; info = "" }
+        if (info.isNotBlank()) Text(info, color = Green, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
         PasswordField(password, { password = it; error = "" }, "New password", passProblem, newPassword = true)
         StrengthBar(AccountRules.strength(password))
@@ -282,7 +310,16 @@ private fun ForgotFlow(prefill: String, onReady: (() -> Unit)? = null) {
         val ready = username.isNotBlank() && code.isNotBlank() && password.isNotEmpty() && passProblem == null && password == confirm
         CarePill(if (busy) "Setting your new password…" else "Set new password and sign in", PurpleLight, Modifier.fillMaxWidth(), filled = ready && !busy) {
             if (busy) return@CarePill
-            if (!ready) { error = passProblem ?: if (confirm != password) "Type the same password again to confirm it." else "Fill in your username, recovery code and new password."; return@CarePill }
+            if (!ready) {
+                error = when {
+                    username.isBlank() -> "Enter your username."
+                    code.isBlank() -> "Enter your recovery code."
+                    password.isEmpty() -> "Choose a new password."
+                    passProblem != null -> passProblem
+                    else -> "Type the same password again to confirm it."
+                }
+                return@CarePill
+            }
             busy = true; error = ""
             scope.launch {
                 when (val r = Account.resetPassword(context, username, code, password)) {
@@ -294,8 +331,11 @@ private fun ForgotFlow(prefill: String, onReady: (() -> Unit)? = null) {
             }
         }
         ErrorText(error)
-        Text("Lost your recovery code too? Sign in on a phone that's still signed in and open Backup & restore to see it.",
-            color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 8.dp))
+        TextButton(onClick = { if (!busy) lostCode = true }, modifier = Modifier.padding(top = 4.dp)) {
+            Text("I lost my recovery code too", color = PurpleLight, fontSize = 13.sp)
+        }
+        Text("Your recovery email can send it back to you. A phone that's still signed in also shows it in Backup & restore.",
+            color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
     }
 }
 
@@ -331,7 +371,7 @@ private fun RestoreStep(r: Account.SignIn.Restore) {
 }
 
 @Composable
-private fun AdoptStep(code: String) {
+private fun AdoptStep(code: String, onDone: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -344,7 +384,10 @@ private fun AdoptStep(code: String) {
         CarePill(if (busy) "Backing up…" else "Back up this phone", Green, Modifier.fillMaxWidth(), filled = !busy) {
             if (busy) return@CarePill
             busy = true; error = ""
-            scope.launch { Account.adoptThisPhone(context, code).onFailure { error = it.message ?: "Backup failed. Try again." }; busy = false }
+            scope.launch {
+                Account.adoptThisPhone(context, code).fold({ onDone?.invoke() }, { error = it.message ?: "Backup failed. Try again." })
+                busy = false
+            }
         }
         ErrorText(error)
     }
@@ -356,6 +399,8 @@ private fun RecoveryCodeStep(onSubmit: suspend (String) -> Account.SignIn, onRes
     var code by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var lostCode by remember { mutableStateOf(false) }
+    if (lostCode) RecoveryRestoreDialog(onDismiss = { lostCode = false }, onRecovered = { rec -> lostCode = false; code = Vault.grouped(rec); error = "" })
     CareCard(tint = Gold) {
         CareTitle("One more step")
         Text("Your account needs your recovery code once to finish. This happens when the code changed after your account was set up.",
@@ -364,7 +409,8 @@ private fun RecoveryCodeStep(onSubmit: suspend (String) -> Account.SignIn, onRes
         CodeField(code) { code = it; error = "" }
         Spacer(Modifier.height(12.dp))
         CarePill(if (busy) "Checking…" else "Continue", PurpleLight, Modifier.fillMaxWidth(), filled = !busy) {
-            if (busy || code.isBlank()) return@CarePill
+            if (busy) return@CarePill
+            if (code.isBlank()) { error = "Enter your recovery code."; return@CarePill }
             busy = true; error = ""
             scope.launch {
                 when (val r = onSubmit(code)) {
@@ -375,6 +421,9 @@ private fun RecoveryCodeStep(onSubmit: suspend (String) -> Account.SignIn, onRes
             }
         }
         ErrorText(error)
+        TextButton(onClick = { if (!busy) lostCode = true }, modifier = Modifier.padding(top = 4.dp)) {
+            Text("I lost my recovery code", color = PurpleLight, fontSize = 13.sp)
+        }
     }
 }
 
@@ -406,6 +455,9 @@ private fun SignedIn(status: Account.Status) {
         Spacer(Modifier.height(12.dp))
         ResealCard()
     }
+    // Until a recovery email is added and verified: a gentle reminder (with "Add email" for accounts made before it).
+    Spacer(Modifier.height(12.dp))
+    RecoveryCard(compact = true)
 
     Spacer(Modifier.height(12.dp))
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -550,7 +602,7 @@ private fun PasswordField(value: String, onChange: (String) -> Unit, label: Stri
 
 @Composable
 private fun CodeField(value: String, onChange: (String) -> Unit) {
-    OutlinedTextField(value, { onChange(it.take(40)) }, singleLine = true, label = { Text("Recovery code") },
+    OutlinedTextField(value, { onChange(it.take(60)) }, singleLine = true, label = { Text("Recovery code") },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Next),
         textStyle = LocalTextStyle.current.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace), modifier = Modifier.fillMaxWidth())
 }
@@ -609,6 +661,9 @@ fun WelcomeAuthScreen(onDone: () -> Unit) {
     val online by remember { ConnectivityObserver.observe(context) }.collectAsState(initial = ConnectivityObserver.isOnlineNow(context))
     var tab by rememberSaveable { mutableStateOf("create") }   // "create" | "signin" | "forgot"
     var username by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    // After the account is made: the sign-up email, while its 6-digit code is entered (or "I'll verify later").
+    var verifyEmail by rememberSaveable { mutableStateOf<String?>(null) }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var agreed by rememberSaveable { mutableStateOf(false) }
@@ -623,13 +678,14 @@ fun WelcomeAuthScreen(onDone: () -> Unit) {
 
     val userProblem = if (tab == "create") username.takeIf { it.isNotBlank() }?.let { AccountRules.usernameProblem(it) } else null
     val passProblem = if (tab == "create") password.takeIf { it.isNotEmpty() }?.let { AccountRules.passwordProblem(it, username) } else null
+    val emailProblem = if (tab == "create") Recovery.emailProblem(email) else null
 
     fun create(code: String?) {
         busy = true; error = ""
         scope.launch {
             Account.create(context, username, password, code).onFailure { error = it.message ?: "Something went wrong. Try again." }
             busy = false
-            if (error.isEmpty()) { password = ""; confirm = ""; onDone() }
+            if (error.isEmpty()) { password = ""; confirm = ""; verifyEmail = Recovery.normalizeEmail(email) }
         }
     }
 
@@ -687,7 +743,12 @@ fun WelcomeAuthScreen(onDone: () -> Unit) {
                         Spacer(Modifier.height(14.dp))
                     }
 
-                    when (val r = result) {
+                    if (verifyEmail != null) {
+                        Text("Verify your email", color = WInk, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Text("Your account is ready. One last step so we can help you get back in if you ever need to.",
+                            color = WMuted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+                        RecoveryEmailSteps(verifyEmail, autoSend = true, tone = WChampagneDeep, laterLabel = "I'll verify later") { onDone() }
+                    } else when (val r = result) {
                         // After signing in: whatever the account still needs (same steps as Profile → Account).
                         is Account.SignIn.Restore -> RestoreStep(r)
                         is Account.SignIn.NoBackup -> {
@@ -710,7 +771,7 @@ fun WelcomeAuthScreen(onDone: () -> Unit) {
                                 Spacer(Modifier.height(20.dp))
                                 Text(if (tab == "create") "Create your account" else "Welcome back",
                                     color = WInk, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text(if (tab == "create") "One login brings everything back on any phone, and we still can't read it."
+                                Text(if (tab == "create") "One login brings everything back on any phone, and your data stays private."
                                     else "Sign in to bring back your streaks, journals, plans and groups.",
                                     color = WMuted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
                                 Spacer(Modifier.height(18.dp))
@@ -719,6 +780,10 @@ fun WelcomeAuthScreen(onDone: () -> Unit) {
                                     autofill = if (tab == "create") AutofillType.NewUsername else AutofillType.Username, last = false,
                                     problem = userProblem, hint = if (tab == "create") "3 to 24 letters or numbers. No real name needed." else null)
                                 Spacer(Modifier.height(10.dp))
+                                if (tab == "create") {
+                                    RecoveryEmailField(email, { email = it; error = "" }, if (email.isNotBlank()) emailProblem else null)
+                                    Spacer(Modifier.height(10.dp))
+                                }
                                 WelcomeField(password, { password = it.take(AccountRules.PASSWORD_MAX); error = "" }, "Password", password = true,
                                     autofill = if (tab == "create") AutofillType.NewPassword else AutofillType.Password, last = tab != "create",
                                     problem = passProblem)
@@ -731,8 +796,7 @@ fun WelcomeAuthScreen(onDone: () -> Unit) {
                                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                                         Checkbox(agreed, { agreed = it },
                                             colors = CheckboxDefaults.colors(checkedColor = WChampagne, uncheckedColor = WMuted, checkmarkColor = WNavyBottom))
-                                        Text("I understand that if I lose both my password and my recovery code, nobody can bring my data back, not even HolySteps.",
-                                            color = WMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                                        Text(AGREE_TEXT, color = WMuted, fontSize = 12.sp, lineHeight = 16.sp)
                                     }
                                 } else {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
@@ -749,13 +813,14 @@ fun WelcomeAuthScreen(onDone: () -> Unit) {
                                         else -> "Sign in"
                                     },
                                     ready = !busy && username.isNotBlank() && password.isNotEmpty() &&
-                                        (tab != "create" || (userProblem == null && passProblem == null && password == confirm && agreed))
+                                        (tab != "create" || (userProblem == null && emailProblem == null && passProblem == null && password == confirm && agreed))
                                 ) {
                                     if (busy) return@WelcomePrimary
                                     if (tab == "create") {
                                         error = when {
                                             username.isBlank() -> "Choose a username."
                                             userProblem != null -> userProblem
+                                            emailProblem != null -> emailProblem
                                             password.isEmpty() -> "Choose a password."
                                             passProblem != null -> passProblem
                                             confirm != password -> "Type the same password again to confirm it."
@@ -784,10 +849,11 @@ fun WelcomeAuthScreen(onDone: () -> Unit) {
 
                     // ── Footer ──────────────────────────────────────────────
                     Spacer(Modifier.height(14.dp))
-                    if (result == null) {
+                    if (result == null && verifyEmail == null) {
                         WelcomeLink("Continue without an account", WMuted, Modifier.fillMaxWidth()) { onDone() }
                     }
-                    Text("🔒 Your password never leaves this phone. Your data is locked before it's sent, so we can't read it.",
+                    Text(if (tab == "create" || verifyEmail != null) "Your password never leaves this phone. Your data is locked before it's sent. ${Recovery.PRIVACY_NOTE}"
+                        else "Your password never leaves this phone. Your data is locked before it's sent.",
                         color = WMuted.copy(alpha = 0.8f), fontSize = 11.sp, lineHeight = 15.sp, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                 }

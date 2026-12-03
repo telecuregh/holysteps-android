@@ -100,17 +100,28 @@ object Backup {
     /** Saves [code] (encrypted with this phone's Keystore), backs up now, and every day after. */
     suspend fun turnOn(ctx: Context, code: String): Result<Unit> {
         val wrapped = Vault.wrap(code) ?: return Result.failure(IllegalStateException("This phone couldn't store the code securely."))
+        val old = recoveryCode(ctx)
         prefs(ctx).edit().putString(K_CODE, wrapped).putBoolean(K_CLOUD, true).remove(K_ERROR).apply()
         schedule(ctx)
+        if (old != null && old != code) Recovery.rotate(ctx, old, code)
         return backUpNow(ctx)
     }
 
     /** Stores a recovery code on this phone without turning on daily cloud backup. Used when someone saves a one-off
      *  backup file before turning on backup, so the file and a later cloud backup share the same single code. */
     fun setCode(ctx: Context, code: String) {
-        Vault.wrap(code)?.let { prefs(ctx).edit().putString(K_CODE, it).apply() }
+        // Mark cloud backup as off explicitly: without the flag, having a code read as "backup is on" (the setting
+        // from before the flag existed), so the screen said "Backup is on" while nothing was ever uploaded.
+        Vault.wrap(code)?.let { w ->
+            val e = prefs(ctx).edit().putString(K_CODE, w)
+            if (!prefs(ctx).contains(K_CLOUD)) e.putBoolean(K_CLOUD, false)
+            e.apply()
+        }
         refresh(ctx)
     }
+
+    /** Whether the daily cloud backup is running (not merely a code kept for backup files). */
+    fun cloudOn(ctx: Context): Boolean = prefs(ctx).let { it.getBoolean(K_CLOUD, it.contains(K_CODE)) }
 
     /** Stops backing up and deletes the backup from the server. */
     suspend fun turnOff(ctx: Context): Result<Unit> = withContext(Dispatchers.IO) {
@@ -119,6 +130,8 @@ object Backup {
             val k = Vault.backupKeys(code)
             val r = Vault.request("DELETE", "/backup/${k.lookup}", mapOf("X-Backup-Auth" to k.secret))
             if (!r.ok && r.code != 404) return@withContext Result.failure(IllegalStateException(r.error()))
+            // With the backup gone, a recovery email's sealed copy of the code has nothing left to restore.
+            Recovery.forget(ctx, code)
         }
         prefs(ctx).edit().remove(K_CODE).remove(K_CLOUD).remove(K_LAST).remove(K_ERROR).apply()
         runCatching { WorkManager.getInstance(ctx).cancelUniqueWork(WORK) }
@@ -306,6 +319,8 @@ object Backup {
         }
         // Keep backing up to the same place, now from this phone.
         if (keepBackingUp) {
+            val old = recoveryCode(app)
+            if (old != null && old != code) Recovery.rotate(app, old, code)
             Vault.wrap(code)?.let { prefs(app).edit().putString(K_CODE, it).putBoolean(K_CLOUD, true).putLong(K_LAST, snapshot.optLong("createdAt")).remove(K_ERROR).apply() }
             schedule(app)
         }

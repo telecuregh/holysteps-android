@@ -192,7 +192,15 @@ object Vault {
     }
 
     private fun idToken(): String? = try {
-        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.let {
+        val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+        // A brand-new install (restoring on a new phone) may not have its own sign-in yet: the app starts one at launch,
+        // so wait briefly for it, then start one here. Before, the restore failed with "Not signed in yet".
+        var user = auth.currentUser
+        var waited = 0
+        while (user == null && waited < 4_000) { Thread.sleep(250); waited += 250; user = auth.currentUser }
+        // Not when this phone belongs to an account whose session ended: that person is asked to sign in again instead.
+        if (user == null && Account.status.value.username == null) user = com.google.android.gms.tasks.Tasks.await(auth.signInAnonymously(), 15, java.util.concurrent.TimeUnit.SECONDS)?.user
+        user?.getIdToken(false)?.let {
             com.google.android.gms.tasks.Tasks.await(it, 15, java.util.concurrent.TimeUnit.SECONDS)?.token
         }
     } catch (_: Exception) { null }
