@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -76,8 +77,11 @@ fun ToolSection(title: String, items: List<ToolItem>, modifier: Modifier = Modif
 @Composable
 fun ToolTile(item: ToolItem, modifier: Modifier = Modifier) {
     val harmony = LocalHarmonyTheme.current && !IsLightTheme
+    val rich = RichLook
+    val light = IsLightTheme
     val r = if (harmony) 20.dp else 16.dp
     val edge = when {
+        rich && light -> Color(0xFFD9CBB2)
         harmony -> HarmonyGoldEdge.copy(alpha = 0.26f)
         LocalGoldGlass.current -> Gold.copy(alpha = LocalGlassEdge.current)
         IsLightTheme -> Color(0xFFE4DCCF)
@@ -86,9 +90,13 @@ fun ToolTile(item: ToolItem, modifier: Modifier = Modifier) {
     Column(
         modifier
             .clip(RoundedCornerShape(r))
-            .background(BgSurface)
             .then(
-                if (harmony) Modifier.background(Brush.verticalGradient(listOf(HarmonyCardTopSheen, Color.Transparent)))
+                // The rich looks: navy (Dark) or warm ivory (Light) glass, lit at the top left.
+                if (rich) Modifier.background(richGlassBrush(light)).drawBehind { richSheen(light) }
+                else Modifier.background(BgSurface)
+            )
+            .then(
+                if (harmony && !rich) Modifier.background(Brush.verticalGradient(listOf(HarmonyCardTopSheen, Color.Transparent)))
                 else Modifier
             )
             .border(1.dp, edge, RoundedCornerShape(r))
@@ -109,7 +117,7 @@ fun ToolTile(item: ToolItem, modifier: Modifier = Modifier) {
             (item.locked ?: item.badge)?.let {
                 Text(
                     it, color = if (harmony) HarmonyPeachItalic else item.color.readable(), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    modifier = Modifier.background(if (harmony) Color.White.copy(alpha = 0.08f) else item.color.copy(alpha = 0.12f), CircleShape).padding(horizontal = 8.dp, vertical = 3.dp)
+                    modifier = Modifier.background(if (harmony) NeutralOverlay(0.08f) else item.color.copy(alpha = 0.12f), CircleShape).padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
         }

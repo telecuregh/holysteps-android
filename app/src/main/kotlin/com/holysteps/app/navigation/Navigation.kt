@@ -306,6 +306,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable(Screen.MensHealth.route)  { SkyGlass { MensHealthScreen(viewModel = vm, state = state, onNavigate = go) } }
                 composable("account") { SkyGlass { com.holysteps.app.ui.screens.AccountScreen(onBack = { navController.popBackStack() }) } }
                 composable("backup") { SkyGlass { com.holysteps.app.ui.screens.BackupScreen(onBack = { navController.popBackStack() }) } }
+                composable("link_computer") { SkyGlass { com.holysteps.app.ui.screens.LinkComputerScreen(onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("bring_data") { SkyGlass { BringDataScreen(viewModel = vm, state = state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("body") { SkyGlass {
                     val legacy by vm.legacyTrackers.collectAsState()
@@ -737,8 +738,11 @@ private fun RewardToast(event: RewardEvent?, onDismiss: () -> Unit, modifier: Mo
                 fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (e.points > 0) {
                 Box(
-                    Modifier.clip(RoundedCornerShape(12.dp))
-                        .background(if (harmony) HarmonyGoldButton else NeutralOverlay(0.2f))
+                    Modifier
+                        .then(
+                            if (harmony) Modifier.satinGold(RoundedCornerShape(12.dp))
+                            else Modifier.clip(RoundedCornerShape(12.dp)).background(NeutralOverlay(0.2f))
+                        )
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
@@ -763,16 +767,25 @@ internal fun HolyStepsTabBar(
     val harmony = LocalHarmonyTheme.current && !light
     // Icons-only Harmony bar for both Dark and Light (Pearl keeps its labelled bar).
     val iconsOnly = LocalHarmonyTheme.current && !LocalPearlTheme.current
+    val richDark = RichDark
+    val richLight = RichLight
+    val rich = richDark || richLight
+    // The chosen tab: a soft gold light behind a gold icon in the rich looks (violet elsewhere), and a gold line above it.
+    val chosenGlow = if (rich) Color(0xFFE2BE76).copy(alpha = if (richLight) 0.30f else 0.26f) else HarmonyRingFaith.copy(alpha = 0.45f)
+    val chosenLine = if (rich) satinGoldBrush(richLight) else androidx.compose.ui.graphics.SolidColor(HarmonyGoldButton.copy(alpha = 0.8f))
     val scrim = BgDark.takeIf { it.alpha > 0f } ?: Color.Black
     val line = when {
+        richLight -> Color(0xFFDDD3C2)
         iconsOnly && light -> Color.White.copy(alpha = 0.9f)
         light -> Color(0xFFE4DCCF)
         harmony -> HarmonyGoldEdge.copy(alpha = 0.24f)
         else -> NeutralOverlay(0.10f)
     }
     val bar = when {
+        richLight -> Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF6F1E8), Color(0xFFEFE8DC))))
         iconsOnly && light -> Modifier.background(Brush.verticalGradient(listOf(Color(0xE6FBF6F4), Color(0xF2F3EAE8))))
         light -> Modifier.background(Color(0xFFFBF8F3))
+        richDark -> Modifier.background(Brush.verticalGradient(listOf(Color(0xFF121828), Color(0xFF0E1322))))
         harmony -> Modifier.background(
             Brush.verticalGradient(listOf(HarmonyPlumMid.copy(alpha = 0.88f), HarmonyPlumBottom.copy(alpha = 0.96f)))
         )
@@ -796,11 +809,11 @@ internal fun HolyStepsTabBar(
                                 .drawBehind {
                                     if (selected) {
                                         drawCircle(
-                                            Brush.radialGradient(listOf(HarmonyRingFaith.copy(alpha = 0.45f), Color.Transparent), center, size.minDimension / 2),
+                                            Brush.radialGradient(listOf(chosenGlow, Color.Transparent), center, size.minDimension / 2),
                                             radius = size.minDimension / 2
                                         )
                                         drawRect(
-                                            HarmonyGoldButton.copy(alpha = 0.8f),
+                                            chosenLine,
                                             topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.15f, -8.dp.toPx()),
                                             size = androidx.compose.ui.geometry.Size(size.width * 0.7f, 1.5.dp.toPx())
                                         )
@@ -830,12 +843,14 @@ internal fun HolyStepsTabBar(
                 onClick = { onSelect(route) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor   = when {
+                        richLight -> Color(0xFF7F5C2B)
                         iconsOnly && light -> Color(0xFF8A6534)
                         light -> Color(0xFF1F1B16)
                         harmony -> HarmonyPeachItalic
                         else -> PurpleLight
                     },
                     selectedTextColor   = when {
+                        richLight -> Color(0xFF7F5C2B)
                         iconsOnly && light -> Color(0xFF8A6534)
                         light -> Color(0xFF1F1B16)
                         harmony -> HarmonyPeachItalic

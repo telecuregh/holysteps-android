@@ -130,7 +130,16 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private fun safeRoute(intent: Intent?): String? {
         // An address (holysteps://…, from the website after paying): only AppLinks' own routes, never the extras, so a
         // web page can't steer the app anywhere else.
-        intent?.data?.let { return com.holysteps.app.data.AppLinks.route(it.scheme, it.host, it.path, it.encodedQuery) }
+        intent?.data?.let { uri ->
+            // HolySteps Link: the computer's code is in the address's fragment (never sent to any server). It only fills
+            // in the confirm screen; nothing is sent until the person taps Send there.
+            if (com.holysteps.app.data.LinkCode.isLinkAddress(uri.scheme, uri.host, uri.path)) {
+                val code = (com.holysteps.app.data.LinkCode.parseFragment(uri.encodedFragment) as? com.holysteps.app.data.LinkCode.Parsed.Ok)?.code
+                if (code != null) com.holysteps.app.data.ComputerLink.offer(code)
+                return "link_computer"
+            }
+            return com.holysteps.app.data.AppLinks.route(uri.scheme, uri.host, uri.path, uri.encodedQuery)
+        }
         val raw = intent?.getStringExtra("open_route") ?: return null
         // A route that acts on arrival needs this app's own seal; without one it only opens the screen (or nothing).
         val r = if (com.holysteps.app.data.RouteSeal.needsSeal(raw) && !com.holysteps.app.data.RouteSeal.valid(this, raw, intent?.getStringExtra(com.holysteps.app.data.RouteSeal.EXTRA)))

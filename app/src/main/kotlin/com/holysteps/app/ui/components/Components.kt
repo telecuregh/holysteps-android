@@ -40,6 +40,8 @@ fun GlassCard(
     glow: Color? = null,
     /** Harmony only: the warm, brighter glass used for the main card on a screen (Today's Harmony). */
     warm: Boolean = false,
+    /** Put the [glow] in the top-right corner instead of the top-left. */
+    glowAtEnd: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val harmony = LocalHarmonyTheme.current && !IsLightTheme
@@ -48,6 +50,36 @@ fun GlassCard(
         LocalGoldGlass.current || LocalPearlTheme.current -> 22.dp
         IsLightTheme -> 20.dp
         else -> 16.dp
+    }
+    if (RichLook) {
+        // The rich look: deep navy glass (Dark) or warm ivory glass (Light), lit at the top left, with a rim that is
+        // brighter at the top and a soft shadow. A warm card has a warm light from the top and the metallic gold frame
+        // with a soft gold glow around it.
+        val light = IsLightTheme
+        val shape = RoundedCornerShape(r)
+        val halo = if (warm) Modifier
+            .softHalo(if (light) Color(0x066E5528) else Color(0x0F000000), r, spread = 18.dp, dy = 8.dp)
+            .softHalo(if (light) Color(0x0CDCAA50) else Color(0x12F0C878), r, spread = 12.dp)
+        else Modifier.softHalo(if (light) Color(0x066E5528) else Color(0x0F000000), r, spread = 16.dp, dy = 8.dp)
+        Column(
+            modifier = modifier
+                .then(halo)
+                .clip(shape)
+                .background(if (warm) richWarmBrush(light) else richGlassBrush(light))
+                .drawBehind {
+                    if (warm) richWarmLight(light) else richSheen(light)
+                    glow?.let {
+                        drawRect(Brush.radialGradient(
+                            listOf(it.copy(alpha = (if (light) 0.80f else 0.45f) * it.alpha), Color.Transparent),
+                            center = Offset(size.width * (if (glowAtEnd) 0.88f else 0.12f), size.height * (if (light) 0.10f else 0.08f)),
+                            radius = (size.width * 0.85f).coerceAtLeast(1f)))
+                    }
+                }
+                .border(if (warm) 1.2.dp else 1.dp, if (warm) goldFrameBrush(light) else richRimBrush(light), shape)
+                .padding(16.dp),
+            content = content
+        )
+        return
     }
     val edgeColor = when {
         harmony -> HarmonyGoldEdge.copy(alpha = 0.28f)
@@ -74,8 +106,8 @@ fun GlassCard(
                     }
                     glow?.let {
                         drawRect(Brush.radialGradient(
-                            listOf(it.copy(alpha = 0.80f), Color.Transparent),
-                            center = Offset(size.width * 0.12f, size.height * 0.10f), radius = size.width * 0.85f))
+                            listOf(it.copy(alpha = 0.80f * it.alpha), Color.Transparent),
+                            center = Offset(size.width * (if (glowAtEnd) 0.88f else 0.12f), size.height * 0.10f), radius = size.width * 0.85f))
                     }
                     drawRect(Brush.linearGradient(
                         listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
@@ -115,8 +147,8 @@ fun GlassCard(
                     }
                     glow?.let {
                         drawRect(Brush.radialGradient(
-                            listOf(it.copy(alpha = 0.45f), Color.Transparent),
-                            center = Offset(size.width * 0.12f, size.height * 0.08f), radius = size.width * 0.85f))
+                            listOf(it.copy(alpha = 0.45f * it.alpha), Color.Transparent),
+                            center = Offset(size.width * (if (glowAtEnd) 0.88f else 0.12f), size.height * 0.08f), radius = size.width * 0.85f))
                     }
                     drawRect(Brush.linearGradient(
                         listOf(Color.White.copy(alpha = 0.07f), Color.Transparent),
@@ -175,19 +207,26 @@ fun HarmonyIconBadge(
         ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.55f)) }
         return
     }
+    val richDark = RichDark
+    val sea = LocalSeaTheme.current
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
-            .background(
-                if (harmony) Brush.radialGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Black.copy(alpha = 0.30f)))
-                else Brush.radialGradient(listOf(tint.copy(alpha = 0.28f), tint.copy(alpha = 0.08f)))
-            )
-            .border(1.dp, if (harmony) Color.White.copy(alpha = 0.14f) else tint.copy(alpha = 0.35f), CircleShape),
+            .then(
+                // Rich Dark: a navy disc with a faint gold rim.
+                if (richDark) Modifier.richCircle(light = false)
+                else Modifier
+                    .clip(CircleShape)
+                    .background(
+                        if (harmony) Brush.radialGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Black.copy(alpha = 0.30f)))
+                        else Brush.radialGradient(listOf(tint.copy(alpha = 0.28f), tint.copy(alpha = 0.08f)))
+                    )
+                    .border(1.dp, if (harmony) Color.White.copy(alpha = 0.14f) else tint.copy(alpha = 0.35f), CircleShape)
+            ),
         contentAlignment = Alignment.Center
     ) {
-        // Harmony draws every badge icon in warm gold; the card's corner glow carries the color.
-        Icon(icon, contentDescription = null, tint = if (harmony) Color(0xFFE8C79E) else tint, modifier = Modifier.size(size * 0.55f))
+        // Harmony draws every badge icon in gold; the card's corner glow carries the color.
+        Icon(icon, contentDescription = null, tint = if (harmony) (if (sea) Color(0xFFE8C79E) else Color(0xFFE8CC93)) else tint, modifier = Modifier.size(size * 0.55f))
     }
 }
 
@@ -200,8 +239,11 @@ fun GoldPlayBadge(
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(Color(0xFFF1D7A8), HarmonyGoldButton, Color(0xFFB98C52))))
+            .then(
+                // Satin gold metal; Sea keeps its champagne gradient.
+                if (LocalSeaTheme.current) Modifier.clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFFF1D7A8), HarmonyGoldButton, Color(0xFFB98C52))))
+                else Modifier.satinGold(CircleShape)
+            )
             .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
@@ -220,6 +262,10 @@ fun HarmonyRingsGraphic(
     size: Dp = 104.dp
 ) {
     val lightRings = IsLightTheme
+    val seaRings = LocalSeaTheme.current
+    val arcColors = if (seaRings) listOf(Color(0xFFE8C79E), HarmonyPeachItalic, Color(0xFFD9A98C), Color(0xFFE8C79E))
+        else listOf(Color(0xFFF7E3B0), Color(0xFFE8CC93), Color(0xFFD4A960), Color(0xFFF7E3B0))
+    val hole = if (seaRings) Color(0xFF1C1820) else Color(0xFF141A2B)
     Box(contentAlignment = Alignment.Center, modifier = modifier.size(size)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val cx = this.size.width / 2f
@@ -236,7 +282,7 @@ fun HarmonyRingsGraphic(
             val sweep = (scorePercent.coerceIn(0, 100) / 100f) * 360f
             if (sweep > 0f) {
                 drawArc(
-                    brush = Brush.sweepGradient(listOf(Color(0xFFE8C79E), HarmonyPeachItalic, Color(0xFFD9A98C), Color(0xFFE8C79E))),
+                    brush = Brush.sweepGradient(arcColors),
                     startAngle = -90f,
                     sweepAngle = sweep,
                     useCenter = false,
@@ -261,7 +307,7 @@ fun HarmonyRingsGraphic(
                 drawCircle(col.copy(alpha = 0.18f * alpha), radius = subR, center = center, style = Stroke(width = subStroke * 3f))
                 drawCircle(col.copy(alpha = alpha), radius = subR, center = center, style = Stroke(width = subStroke))
             }
-            drawCircle(if (lightRings) Color.White.copy(alpha = 0.85f) else Color(0xFF1C1820).copy(alpha = 0.92f), radius = cx * 0.27f, center = Offset(cx, cy))
+            drawCircle(if (lightRings) Color.White.copy(alpha = 0.85f) else hole.copy(alpha = 0.92f), radius = cx * 0.27f, center = Offset(cx, cy))
             drawCircle(if (lightRings) Color(0xFFE2D2CC) else Color.White.copy(alpha = 0.16f), radius = cx * 0.27f, center = Offset(cx, cy), style = Stroke(1.dp.toPx()))
         }
         Text(
@@ -345,12 +391,16 @@ fun StatRing(
 ) {
     val premium = com.holysteps.app.ui.premium.LocalPremium.current
     val ringColor = if (premium && !IsLightTheme) HarmonyPeachItalic else color
+    // The rich looks draw every ring in gold metal (light where the light falls, bronze where it doesn't).
+    val richRing = premium && RichLook
+    val richLightRing = richRing && IsLightTheme
+    val ringBrush: Brush? = if (richRing) goldStrokeBrush(richLightRing) else null
     val stroke = if (premium) strokeWidth * 0.45f else strokeWidth
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier.size(size)
     ) {
-        val bg = if (premium) Color.White.copy(alpha = 0.10f) else color.copy(alpha = 0.15f)
+        val bg = if (richLightRing) Color(0xFF1A1E28).copy(alpha = 0.10f) else if (premium) Color.White.copy(alpha = 0.10f) else color.copy(alpha = 0.15f)
         Canvas(modifier = Modifier.size(size)) {
             val sweep = (progress.coerceIn(0f, 1f) * 360f)
             drawArc(
@@ -361,7 +411,13 @@ fun StatRing(
                 style = Stroke(stroke, cap = StrokeCap.Round)
             )
             if (sweep > 0f) {
-                drawArc(
+                if (ringBrush != null) drawArc(
+                    brush = ringBrush,
+                    startAngle = -90f,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    style = Stroke(stroke, cap = StrokeCap.Round)
+                ) else drawArc(
                     color = ringColor,
                     startAngle = -90f,
                     sweepAngle = sweep,
@@ -390,11 +446,12 @@ fun InsightBubble(text: String, accentColor: Color, modifier: Modifier = Modifie
     val harmony = LocalHarmonyTheme.current && !IsLightTheme
     val borderCol = if (harmony) HarmonyGoldEdge.copy(alpha = 0.28f) else accentColor.copy(alpha = 0.3f)
     val fillCol = if (harmony) BgSurface else accentColor.copy(alpha = 0.1f)
+    val richDark = RichDark
     Row(
         modifier = modifier
             .padding(horizontal = 20.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(fillCol)
+            .then(if (richDark) Modifier.background(richGlassBrush(false)) else Modifier.background(fillCol))
             .border(1.dp, borderCol, RoundedCornerShape(16.dp))
             .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -459,7 +516,7 @@ fun ProgressBar(
         modifier = modifier
             .height(6.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(if (harmony) Color.White.copy(alpha = 0.10f) else trackColor)
+            .background(if (harmony) NeutralOverlay(0.10f) else trackColor)
     ) {
         Box(
             modifier = Modifier

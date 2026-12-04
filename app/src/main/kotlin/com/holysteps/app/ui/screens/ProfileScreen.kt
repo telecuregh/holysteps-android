@@ -626,6 +626,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                     }, PurplePrimary, onClick = { onNavigate("account") })
             }
             SettingsItem("🔒", "Backup & restore", "An encrypted backup only your recovery code can open, for a new phone", PurplePrimary, onClick = { onNavigate("backup") })
+            SettingsItem("💻", "Link a computer", "See your HolySteps in your computer's browser. Your data goes straight there, not through our server", PurplePrimary, onClick = { onNavigate("link_computer") })
             SettingsItem("📦", "Bring your data", "Coming from another app? Bring your periods, journal, baby log or streak with you", PurplePrimary, onClick = { onNavigate("bring_data") })
             run {
                 val ctx = androidx.compose.ui.platform.LocalContext.current

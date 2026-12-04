@@ -325,6 +325,8 @@ fun HomeShortcuts(state: AppState, onNavigate: (String) -> Unit) {
     val items = keys.mapNotNull { k -> Rhythms.label(k)?.let { k to it } }.filter { it.second.route != "profile" && it.second.route != "home" }
     if (items.isEmpty()) return
     // Small icons for what this person really does often, learned on this phone. Nothing is shown until there is.
+    val rich = RichLook
+    val light = IsLightTheme
     Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
         Text("Your usual", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
@@ -333,7 +335,8 @@ fun HomeShortcuts(state: AppState, onNavigate: (String) -> Unit) {
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable {
                     Rhythms.recordOpen(ctx, l.route); onNavigate(l.route)
                 }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
+                    // Rich: a navy (or warm sand) circle with a faint gold rim.
+                    Box(Modifier.size(40.dp).then(if (rich) Modifier.richCircle(light) else Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.08f))),
                         contentAlignment = Alignment.Center) { Text(l.emoji, fontSize = 18.sp) }
                     Spacer(Modifier.height(4.dp))
                     Text(com.holysteps.app.i18n.tr(l.title), color = TextSecondary, fontSize = 10.sp,

@@ -9,6 +9,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.Eco
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.HeartBroken
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextOverflow
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -115,16 +127,16 @@ fun HomeQuickAccess(state: AppState, faith: Boolean, onNavigate: (String) -> Uni
     ), visible = 6)
 }
 
-/** "This week": opens the weekly recap, as on iPhone. */
+/** "This week": opens the weekly recap, as on iPhone. [summary] is the live line for the last 7 days (LivingHome.weekLine). */
 @Composable
-fun HomeWeekStrip(faith: Boolean, onNavigate: (String) -> Unit) {
+fun HomeWeekStrip(faith: Boolean, onNavigate: (String) -> Unit, summary: String? = null) {
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().clickable(role = Role.Button) { onNavigate("weekly_report") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("📅", fontSize = 22.sp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("This week", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Text(if (faith) "Your week with God and your body" else "Your week: body, sleep and mind", color = TextMuted, fontSize = 12.sp)
+                Text(summary ?: if (faith) "Your week with God and your body" else "Your week: body, sleep and mind", color = TextMuted, fontSize = 12.sp)
             }
             Text("›", color = TextMuted, fontSize = 20.sp)
         }
@@ -187,8 +199,10 @@ fun SwitchToPlayCard(onNavigate: (String) -> Unit) {
  * "How are you feeling?" on Home: one tap names a feeling and the right session starts, picked by ListenPlanner
  * (never one heard lately, free ones for accounts without a plan). Hidden once today's check-in is in and the
  * person has already listened today, so Home stays calm.
+ *
+ * Look: the glass card, an optional gold line for what the app noticed today (with a small satin-gold play dot), then
+ * one slim row of feeling pills that scrolls sideways, each with a line icon in its own color.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun FeelingCard(state: AppState, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
@@ -204,37 +218,126 @@ fun FeelingCard(state: AppState, onNavigate: (String) -> Unit) {
         add(Triple("Period days", "🌸", SanctuaryMoment.CYCLE))
         add(Triple("Menopause symptoms", "🌿", SanctuaryMoment.MENOPAUSE))
     }.filter { it.third == null || it.third in moments }
-    GlassCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth()) {
+    // Living Home: the order fits today (a heavy check-in, a workout, period days, menopause, late night) and what this
+    // person taps at this time of day. Decided once when Home opens, so nothing jumps while they look at it.
+    val today = todayString()
+    val order = remember(feelings.map { it.first }) {
+        val checkIn = state.todayCheckIn
+        val cycleDay = if (state.hasCycleData() && state.user.gender != UserGender.MALE) state.currentCycleDay else 0
+        val until = state.user.cycleLength - cycleDay + 1
+        LivingHome.feelingOrder(
+            feelings.map { it.first },
+            LivingHome.FeelingContext(
+                heavy = checkIn != null && (checkIn.mood in 1..2 || (faith && checkIn.peace in 1..2)),
+                workedOut = state.coachLog.any { it.date == today } || today in state.programDates,
+                periodNear = cycleDay > 0 && (cycleDay <= state.user.periodLength || until in 1..3),
+                menopause = SanctuaryMoment.MENOPAUSE in moments,
+                hour = java.time.LocalTime.now().hour,
+            ),
+            LivingHomeStore.feelingTaps(context),
+            System.currentTimeMillis()
+        )
+    }
+    val ordered = order.mapNotNull { l -> feelings.firstOrNull { it.first == l } }
+    val rich = RichLook
+    val light = IsLightTheme
+    GlassCard(
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth(),
+        // A faint cool (Light: warm) light from the top right.
+        glow = if (!rich) null else if (light) Color(0xFFFFE2AA).copy(alpha = 0.56f) else Color(0xFF788CDC).copy(alpha = 0.36f),
+        glowAtEnd = true
+    ) {
         Text("How are you feeling?", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text("Tap one and the right audio starts.", color = TextMuted, fontSize = 12.sp)
-        // Something the app already noticed today (a low check-in, a workout, period days) comes first.
+        // Something the app already noticed today (a low check-in, a workout, period days) comes first: one gold line.
         ListenPlanner.suggestion(state, moments)?.let { (m, why) ->
             val j = remember(m) { ListenPlanner.forFeeling(context, m, faith, premiumOk) }
-            if (j != null) Text("✨ ${com.holysteps.app.i18n.tr(why)} · ${j.title} ›", color = m.color(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 6.dp).clickable { onNavigate("sanctuary/${j.id}") })
+            if (j != null) Row(
+                Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) { onNavigate("sanctuary/${j.id}") },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(20.dp).satinGold(CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = HarmonyOnGold, modifier = Modifier.size(13.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text("${com.holysteps.app.i18n.tr(why)} · ${j.title} ›", color = if (light) Color(0xFF7F5C2B) else HarmonyPeachItalic,
+                    fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Spacer(Modifier.height(10.dp))
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            feelings.forEach { (label, emoji, moment) ->
+        Spacer(Modifier.height(12.dp))
+        // One row of slim pills that scrolls sideways, running to the card's edges so it visibly continues.
+        Row(
+            Modifier
+                .layout { measurable, constraints ->
+                    val bleed = 16.dp.roundToPx()
+                    if (!constraints.hasBoundedWidth) {
+                        val p = measurable.measure(constraints)
+                        layout(p.width, p.height) { p.place(0, 0) }
+                    } else {
+                        val p = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + 2 * bleed, maxWidth = constraints.maxWidth + 2 * bleed))
+                        layout(constraints.maxWidth, p.height) { p.place(-bleed, 0) }
+                    }
+                }
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ordered.forEach { (label, _, moment) ->
+                val (icon, tone) = feelingLook(label, light)
+                val pillShape = RoundedCornerShape(18.dp)
                 Row(
-                    Modifier.clip(RoundedCornerShape(20.dp)).background(NeutralOverlay(0.05f))
-                        .border(1.dp, NeutralOverlay(0.1f), RoundedCornerShape(20.dp))
-                        .clickable {
+                    Modifier
+                        .defaultMinSize(minHeight = 30.dp)
+                        .clip(pillShape)
+                        .background(if (!rich) NeutralOverlay(0.05f) else if (light) Color(0xFFF1EADF) else Color(0xFF1F2740))
+                        .border(1.dp, if (!rich) NeutralOverlay(0.1f) else if (light) Color(0xFFDDD0BA) else Color.White.copy(alpha = 0.08f), pillShape)
+                        .clickable(role = Role.Button) {
+                            LivingHomeStore.recordFeeling(context, label)
                             val id = if (moment == null) {
                                 val a = BreathAdvisor.advise(java.time.LocalTime.now().hour, true, false, false, null, 5)
                                 "${if (faith) "breath" else "wbreath"}_${a.pattern.name.lowercase()}_${a.minutes}"
                             } else ListenPlanner.forFeeling(context, moment, faith, premiumOk)?.id
                             if (id != null) onNavigate("sanctuary/$id") else onNavigate("audio")
-                        }.padding(horizontal = 12.dp, vertical = 7.dp),
+                        }
+                        .padding(start = 9.dp, end = 11.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(emoji, fontSize = 12.sp)
-                    Spacer(Modifier.width(5.dp))
-                    Text(label, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(icon, contentDescription = null, tint = tone, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(label, color = if (!rich) TextPrimary else if (light) Color(0xFF2A2217) else Color(0xFFE9ECF3),
+                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
             }
         }
     }
+}
+
+/** The days the Bible reader, the devotional and the prayer screens were opened (from Rhythms, on this phone), for the
+ *  learn row. Worked out off the main thread; empty until it is ready. */
+@Composable
+internal fun rememberOpenDays(): Map<String, Set<String>> {
+    val ctx = LocalContext.current
+    val version by Rhythms.version.collectAsState()
+    val days by androidx.compose.runtime.produceState(emptyMap<String, Set<String>>(), version) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { LivingHome.openDays(Rhythms.events(ctx), setOf("open:bible", "open:devotional", "open:faith", "open:prayer_list")) }
+                .getOrDefault(emptyMap())
+        }
+    }
+    return days
+}
+
+/** Each feeling's line icon and its own color (a little deeper on the light page). */
+private fun feelingLook(label: String, light: Boolean): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (label) {
+    "Anxious" -> Icons.Outlined.FavoriteBorder to (if (light) Color(0xFF5675B7) else Color(0xFF6E96EB))
+    "Overwhelmed" -> Icons.Outlined.Air to (if (light) Color(0xFF43949C) else Color(0xFF56BEC8))
+    "Need strength" -> Icons.Outlined.Shield to (if (light) Color(0xFFB39151) else Color(0xFFE6BA68))
+    "Hurting in a relationship" -> Icons.Outlined.HeartBroken to (if (light) Color(0xFFB05E75) else Color(0xFFE27896))
+    "Just worked out" -> Icons.Outlined.FitnessCenter to (if (light) Color(0xFF46A47D) else Color(0xFF5AD2A0))
+    "Period days" -> Icons.Outlined.WaterDrop to (if (light) Color(0xFFA45E85) else Color(0xFFD278AA))
+    else -> Icons.Outlined.Eco to (if (light) Color(0xFF6D945E) else Color(0xFF8CBE78))
 }
 
 /**

@@ -40,17 +40,18 @@ val GoldLight = Color(0xFFFBBF24)
 // ── Harmony Design System Tokens (matches design-target.jpg) ──────────────────
 /** True while the Sea theme is chosen: the Harmony tokens below turn to slate and champagne (set by HolyStepsTheme). */
 internal val SeaActive = androidx.compose.runtime.mutableStateOf(false)
-val HarmonyPlumTop: Color get() = if (SeaActive.value) Color(0xFF1A2530) else Color(0xFF1A1226)
-val HarmonyPlumMid: Color get() = if (SeaActive.value) Color(0xFF141D27) else Color(0xFF120D1A)
-val HarmonyPlumBottom: Color get() = if (SeaActive.value) Color(0xFF0E151D) else Color(0xFF0B0810)
-val HarmonyGlow = Color(0x477E5A52)        // warm peach-rose horizon glow
-val HarmonyHalo = Color(0x33D9B49F)        // subtle portrait/hero halo ring
-val HarmonyCardFill: Color get() = if (SeaActive.value) Color(0xA81E2A36) else Color(0xA61C1524)    // frosted plum-charcoal glass (slate glass in Sea)
+// Harmony Dark is the deep navy page of the Flagship design (no plum); Sea keeps its slate.
+val HarmonyPlumTop: Color get() = if (SeaActive.value) Color(0xFF1A2530) else Color(0xFF11151F)
+val HarmonyPlumMid: Color get() = if (SeaActive.value) Color(0xFF141D27) else Color(0xFF0F131E)
+val HarmonyPlumBottom: Color get() = if (SeaActive.value) Color(0xFF0E151D) else Color(0xFF0D111B)
+val HarmonyGlow = Color(0x0D3A4A70)        // the faintest cool light (no warm horizon glow)
+val HarmonyHalo = Color(0x33E2BE76)        // subtle portrait/hero halo ring, gold
+val HarmonyCardFill: Color get() = if (SeaActive.value) Color(0xA81E2A36) else Color(0xEB161E33)    // rich navy glass (slate glass in Sea)
 val HarmonyCardTopSheen = Color(0x18F7E3D4)
-val HarmonyGoldEdge: Color get() = if (SeaActive.value) Color(0xFFD4BC9E) else Color(0xFFD9B49F)    // thin warm-gold glass border (champagne in Sea)
-val HarmonyPeachItalic: Color get() = if (SeaActive.value) Color(0xFFECDDC4) else Color(0xFFF3D5C0) // serif italic accent line
-val HarmonyGoldButton: Color get() = if (SeaActive.value) Color(0xFFD4BC9E) else Color(0xFFD8B27A)  // warm champagne-gold play/action button
-val HarmonyOnGold = Color(0xFF1A1208)
+val HarmonyGoldEdge: Color get() = if (SeaActive.value) Color(0xFFD4BC9E) else Color(0xFFE7CA97)    // thin pale-gold rim (champagne in Sea)
+val HarmonyPeachItalic: Color get() = if (SeaActive.value) Color(0xFFECDDC4) else Color(0xFFE8CC93) // gold text: accent lines, references, links
+val HarmonyGoldButton: Color get() = if (SeaActive.value) Color(0xFFD4BC9E) else Color(0xFFE2BE76)  // gold as one color (fills use satinGold where they can)
+val HarmonyOnGold = Color(0xFF2B2110)
 
 // Four-pillar ring palette
 val HarmonyRingFaith = Color(0xFF9D7FEA)   // violet
@@ -71,24 +72,36 @@ data class HolyStepsColors(
     val purpleText: Color,
     val greenText: Color,
     val goldText: Color,
+    /** The color of faint fills and lines (NeutralOverlay). Unspecified keeps the plain white (dark) or ink (light) veil;
+     *  the rich looks tint it so pills and rows read as navy or warm sand instead of gray. */
+    val overlayTint: Color = Color.Unspecified,
 ) {
-    fun overlay(alpha: Float): Color =
-        if (isLight) Color(0xFF1F1B16).copy(alpha = (alpha * 1.3f).coerceAtMost(1f)) else Color.White.copy(alpha = alpha)
+    fun overlay(alpha: Float): Color = when {
+        overlayTint != Color.Unspecified && isLight -> overlayTint.copy(alpha = (alpha * 1.3f).coerceAtMost(1f))
+        overlayTint != Color.Unspecified -> overlayTint.copy(alpha = (alpha * 1.15f).coerceAtMost(1f))
+        isLight -> Color(0xFF1F1B16).copy(alpha = (alpha * 1.3f).coerceAtMost(1f))
+        else -> Color.White.copy(alpha = alpha)
+    }
 }
 
+/** NeutralOverlay's tint in the rich looks: a cool blue-white on navy, a warm brown on ivory. */
+private val RichOverlayDark = Color(0xFF9AB0E8)
+private val RichOverlayLight = Color(0xFF5A4218)
+
 private val DarkPalette = HolyStepsColors(
-    bgDark = Color(0xFF0B0810),
-    bgSurface = Color(0xFF1C1524),
-    bgCard = Color(0xFF1C1524),
+    bgDark = Color(0xFF0F131E),
+    bgSurface = Color(0xFF161E33),
+    bgCard = Color(0xFF161E33),
     textPrimary = Color(0xFFFAF6F2),
     textSecondary = Color(0xFFE6DDD5),
-    textMuted = Color(0xFFC4B9B0),
-    textSubtle = Color(0xFF9F948B),
+    textMuted = Color(0xFFAEB6C6),
+    textSubtle = Color(0xFF9AA3B2),
     warning = Color(0xFFFCA5A5),
     isLight = false,
     purpleText = HarmonyRingFaith,
     greenText = HarmonyRingBody,
-    goldText = Color(0xFFF3D5C0),
+    goldText = Color(0xFFE8CC93),
+    overlayTint = RichOverlayDark,
 )
 
 /** Sea: the slate ring-pattern page, slate glass cards and champagne metal. Dark-family, so everything dark-only still applies. */
@@ -101,22 +114,24 @@ private val SeaPalette = DarkPalette.copy(
     textMuted = Color(0xFFD2C9BC),
     textSubtle = Color(0xFFB4BAC0),
     goldText = Color(0xFFECDDC4),
+    overlayTint = Color.Unspecified,
 )
 
-/** Harmony Light: blush-ivory page, white frosted glass, warm ink text (matches the light design). */
+/** Harmony Light: warm alabaster page, warm ivory glass, warm ink text (the rich light look). */
 private val LightPalette = HolyStepsColors(
-    bgDark = Color(0xFFF2EBE8),
-    bgSurface = Color(0xE0FFFFFF),
-    bgCard = Color(0xE0FFFFFF),
-    textPrimary = Color(0xFF2A2226),
-    textSecondary = Color(0xFF4A4045),
-    textMuted = Color(0xFF6A5F64),
-    textSubtle = Color(0xFF7D7277),
+    bgDark = Color(0xFFEDE7DC),
+    bgSurface = Color(0xF5FCF9F3),
+    bgCard = Color(0xF5FCF9F3),
+    textPrimary = Color(0xFF17140F),
+    textSecondary = Color(0xFF3A332A),
+    textMuted = Color(0xFF5A5348),
+    textSubtle = Color(0xFF6B6458),
     warning = Color(0xFFA4281B),
     isLight = true,
     purpleText = Color(0xFF6A4E8C),
     greenText = Color(0xFF3E6A4C),
-    goldText = Color(0xFF85633A),
+    goldText = Color(0xFF7F5C2B),
+    overlayTint = RichOverlayLight,
 )
 
 /** Flagship Dark Canvas v4.0 — deep navy #131B2B, frosted glass, warm gold (does not replace DARK). */
@@ -135,20 +150,22 @@ private val CanvasDarkPalette = HolyStepsColors(
     goldText = Color(0xFFE8D4B0),
 )
 
-/** Flagship Light Canvas v4.5 — soft cool ivory, white frosted glass (does not replace LIGHT). */
+/** Flagship Light Canvas v4.5, now the one light theme (Light and Pearl open as it): the rich light look, a warm
+ *  alabaster page, warm ivory glass, warm ink text and deep polished gold. */
 private val CanvasLightPalette = HolyStepsColors(
-    bgDark = Color(0xFFF4F6F8),
-    bgSurface = Color(0xE8FFFFFF),
-    bgCard = Color(0xE8FFFFFF),
-    textPrimary = Color(0xFF1A1E28),
-    textSecondary = Color(0xFF3A4050),
-    textMuted = Color(0xFF5A6270),
-    textSubtle = Color(0xFF7A8290),
+    bgDark = Color(0xFFEDE7DC),
+    bgSurface = Color(0xF5FCF9F3),
+    bgCard = Color(0xF5FCF9F3),
+    textPrimary = Color(0xFF17140F),
+    textSecondary = Color(0xFF3A332A),
+    textMuted = Color(0xFF5A5348),
+    textSubtle = Color(0xFF6B6458),
     warning = Color(0xFFA4281B),
     isLight = true,
     purpleText = Color(0xFF5A4A8C),
     greenText = Color(0xFF2E6A4C),
-    goldText = Color(0xFF8A6330),
+    goldText = Color(0xFF7F5C2B),
+    overlayTint = RichOverlayLight,
 )
 
 val LinenSerif = androidx.compose.ui.text.font.FontFamily(
@@ -209,8 +226,9 @@ fun NeutralOverlay(alpha: Float): Color = LocalHolyStepsColors.current.overlay(a
 
 private fun colorScheme(p: HolyStepsColors) = if (p.isLight) {
     lightColorScheme(
-        primary = Color(0xFF6B4E71),
-        onPrimary = Color(0xFFFBF8F3),
+        // Deep polished gold (white text on it reads at 5:1).
+        primary = Color(0xFF7F5C2B),
+        onPrimary = Color(0xFFFFFFFF),
         secondary = Color(0xFF4F6F5E),
         onSecondary = Color(0xFFFBF8F3),
         background = p.bgDark,
@@ -334,26 +352,28 @@ val SolidSurface: Color @Composable get() = LocalSolidSurface.current ?: LocalHo
 
 private fun harmonyPalette(base: HolyStepsColors): HolyStepsColors = if (base.isLight) base.copy(
     bgDark = Color.Transparent,
-    bgSurface = Color(0xE0FFFFFF),
-    bgCard = Color(0xE0FFFFFF),
+    bgSurface = Color(0xF5FCF9F3),
+    bgCard = Color(0xF5FCF9F3),
+    overlayTint = RichOverlayLight,
 ) else base.copy(
     bgDark = Color.Transparent,
     bgSurface = HarmonyCardFill,
     bgCard = HarmonyCardFill,
     textPrimary = Color(0xFFFAF6F2),
     textSecondary = Color(0xFFE6DDD5),
-    textMuted = Color(0xFFC4B9B0),
-    textSubtle = Color(0xFF9F948B),
+    textMuted = Color(0xFFAEB6C6),
+    textSubtle = Color(0xFF9AA3B2),
     purpleText = HarmonyRingFaith,
     greenText = HarmonyRingBody,
     goldText = HarmonyPeachItalic,
-).let { if (SeaActive.value) it.copy(textPrimary = Color(0xFFF3EDE4), textSecondary = Color(0xFFE2DACE), textMuted = Color(0xFFD2C9BC), textSubtle = Color(0xFFB4BAC0)) else it }
+    overlayTint = RichOverlayDark,
+).let { if (SeaActive.value) it.copy(textPrimary = Color(0xFFF3EDE4), textSecondary = Color(0xFFE2DACE), textMuted = Color(0xFFD2C9BC), textSubtle = Color(0xFFB4BAC0), overlayTint = Color.Unspecified) else it }
 
 private fun glassScheme(cs: ColorScheme, base: HolyStepsColors): ColorScheme = if (base.isLight) cs else cs.copy(
     primary = HarmonyGoldButton,
     onPrimary = HarmonyOnGold,
     secondary = HarmonyPeachItalic,
-    primaryContainer = Color(0xFF2D2138),
+    primaryContainer = if (SeaActive.value) Color(0xFF2D2138) else Color(0xFF232C45),
     onPrimaryContainer = Color(0xFFFAF6F2)
 )
 
@@ -365,11 +385,10 @@ fun PremiumGlass(content: @Composable () -> Unit) {
         LocalHolyStepsColors provides harmonyPalette(base),
         LocalSolidSurface provides (
             when {
-                LocalCanvasTheme.current && base.isLight -> Color(0xFFF8F9FB)
-                LocalCanvasTheme.current && !base.isLight -> Color(0xFF131B2B)
-                base.isLight -> Color(0xFFFBF7F5)
+                base.isLight -> Color(0xFFFBF7F0)
+                LocalCanvasTheme.current -> Color(0xFF131B2B)
                 LocalSeaTheme.current -> Color(0xFF1A242E)
-                else -> Color(0xFF191322)
+                else -> Color(0xFF161D2E)
             }
         ),
         com.holysteps.app.ui.premium.LocalPremium provides true,
@@ -402,24 +421,23 @@ fun SkyGlass(content: @Composable () -> Unit) {
     val tod = skyAt(hour)
     val canvas = LocalCanvasTheme.current
     val sky = when {
-        canvas && base.isLight -> Brush.verticalGradient(listOf(Color(0xFFF8F9FB), Color(0xFFF2F4F7), Color(0xFFECEEF2), Color(0xFFE6E9EE)))
-        canvas && !base.isLight -> Brush.verticalGradient(listOf(Color(0xFF1A2230), Color(0xFF151C28), Color(0xFF0F1520)))
-        base.isLight -> Brush.verticalGradient(listOf(Color(0xFFF6EDE6), Color(0xFFEFE3E0), Color(0xFFE8DADC), Color(0xFFDFCCD5)))
+        // Light (Canvas Light, which Light opens as): the warm alabaster page.
+        base.isLight -> Brush.verticalGradient(listOf(Color(0xFFF1ECE3), Color(0xFFEDE7DC), Color(0xFFE8E1D4)))
+        canvas -> Brush.verticalGradient(listOf(Color(0xFF1A2230), Color(0xFF151C28), Color(0xFF0F1520)))
+        // Dark: the flat deep navy page.
         harmony -> Brush.verticalGradient(listOf(HarmonyPlumTop, HarmonyPlumMid, HarmonyPlumBottom))
         else -> Brush.verticalGradient(listOf(tod.top, tod.mid, tod.low, tod.bottom))
     }
     val haze = when {
-        canvas && base.isLight -> Color(0x28A8B4C4)
-        canvas && !base.isLight -> Color(0x402A3548)
-        base.isLight -> Color(0x40D9A6B6)
+        base.isLight -> Color.Transparent
+        canvas -> Color(0x402A3548)
         harmony -> HarmonyGlow
         else -> tod.haze
     }
     val glow = when {
-        canvas && base.isLight -> Color(0x50FFFFFF)
-        canvas && !base.isLight -> Color(0x2A3A4A5C)
         base.isLight -> Color(0x40FFFFFF)
-        harmony -> Color(0x2E9B7785)
+        canvas -> Color(0x2A3A4A5C)
+        harmony -> Color(0x0A9FB4E0)
         else -> tod.glow
     }
     val stars = remember { starField(260) }
@@ -453,14 +471,13 @@ fun SkyGlass(content: @Composable () -> Unit) {
             drawRect(sky)
             drawRect(Brush.radialGradient(listOf(glow, Color.Transparent), center = Offset(size.width * 0.5f, size.height * 0.16f), radius = size.width * 0.85f))
             drawRect(Brush.radialGradient(listOf(haze, Color.Transparent), center = Offset(size.width * 0.5f, size.height * 0.44f), radius = size.width * 0.95f))
-            if (base.isLight && harmonyLook) {
-                // Light: a lavender glow at the top and a peach one at the bottom, like light through glass.
-                drawRect(Brush.radialGradient(listOf(Color(0xFFD8C3E6).copy(alpha = 0.45f), Color.Transparent), center = Offset(size.width * 0.05f, size.height * 0.04f), radius = size.width * 0.8f))
-                drawRect(Brush.radialGradient(listOf(Color(0xFFF2C9A8).copy(alpha = 0.35f), Color.Transparent), center = Offset(size.width * 0.95f, size.height * 0.92f), radius = size.width * 0.9f))
-            } else if (harmony) {
-                // Dark: a violet aurora at the top right and a soft vignette, for depth.
+            if (harmony && canvas) {
+                // Canvas Dark keeps its violet aurora at the top right and its soft vignette.
                 drawRect(Brush.radialGradient(listOf(Color(0xFF6E4FB8).copy(alpha = 0.16f), Color.Transparent), center = Offset(size.width * 0.9f, size.height * 0.03f), radius = size.width * 0.8f))
                 drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.32f)), center = Offset(size.width * 0.5f, size.height * 0.5f), radius = size.height * 0.75f))
+            } else if (harmony) {
+                // Dark: only a very faint cool vignette at the edges, for depth (no aurora, no warm glow).
+                drawRect(Brush.radialGradient(listOf(Color.Transparent, Color(0xFF04060C).copy(alpha = 0.22f)), center = Offset(size.width * 0.5f, size.height * 0.5f), radius = size.height * 0.75f))
             }
             if (!base.isLight && !harmony) {
                 val h = minOf(size.height, size.width * 2.2f)
@@ -479,7 +496,7 @@ fun SkyGlass(content: @Composable () -> Unit) {
     ) {
         CompositionLocalProvider(
             LocalHolyStepsColors provides glass,
-            LocalSolidSurface provides (if (base.isLight) Color(0xFFFBF7F5) else if (sea) Color(0xFF1A242E) else Color(0xFF191322)),
+            LocalSolidSurface provides (if (base.isLight) Color(0xFFFBF7F0) else if (sea) Color(0xFF1A242E) else Color(0xFF161D2E)),
             com.holysteps.app.ui.premium.LocalPremium provides true,
         ) {
             androidx.compose.material3.MaterialTheme(colorScheme = glassScheme(androidx.compose.material3.MaterialTheme.colorScheme, base).let {
@@ -536,7 +553,7 @@ private fun starField(n: Int): List<Triple<Float, Float, Float>> {
 
 val PremiumDark: Boolean @Composable get() = com.holysteps.app.ui.premium.LocalPremium.current && !LocalHolyStepsColors.current.isLight
 
-val PremiumPill = Color(0x38F3D5C0)
+val PremiumPill = Color(0x38E8CC93)
 
 @Composable
 fun accentFill(c: Color): Color = if (PremiumDark) HarmonyGoldButton else c
@@ -547,7 +564,7 @@ val PremiumText: Color @Composable get() = if (PremiumDark) HarmonyOnGold else C
 fun accentTrack(c: Color): Color = if (PremiumDark) HarmonyGoldButton else c
 
 @Composable
-fun cardBrush(b: Brush): Brush = if (PremiumDark) androidx.compose.ui.graphics.SolidColor(BgSurface) else b
+fun cardBrush(b: Brush): Brush = if (PremiumDark) (if (RichDark) richGlassBrush(false) else androidx.compose.ui.graphics.SolidColor(BgSurface)) else b
 
 @Composable
 fun sheetBrush(b: Brush): Brush = if (PremiumDark) androidx.compose.ui.graphics.SolidColor(SolidSurface) else b
@@ -556,7 +573,7 @@ fun sheetBrush(b: Brush): Brush = if (PremiumDark) androidx.compose.ui.graphics.
 fun sheetFill(c: Color): Color = if (PremiumDark) SolidSurface else c
 
 @Composable
-fun pickFillFor(c: Color): Color = if (PremiumDark) Color(0x2ED9B49F) else c
+fun pickFillFor(c: Color): Color = if (PremiumDark) Color(0x2EE2BE76) else c
 
 @Composable
 fun pickRingFor(c: Color): Color = if (PremiumDark) HarmonyGoldEdge else c

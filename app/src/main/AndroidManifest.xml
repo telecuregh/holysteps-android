@@ -135,6 +135,20 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="holysteps" android:host="join" />
             </intent-filter>
+            <!-- HolySteps Link (send this phone's data to HolySteps in a computer's browser): the code is in the address's
+                 fragment, https://holysteps.org/link#v=1&s=…&k=… or holysteps://link#…, and only opens the confirm screen. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="holysteps.org" android:path="/link" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="holysteps" android:host="link" />
+            </intent-filter>
         </activity>
 
         <!-- Health Connect's "privacy policy" link for HolySteps: Android 13 and earlier use the first, 14+ the alias. -->

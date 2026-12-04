@@ -75,7 +75,8 @@ internal fun lightSafe(c: Color): Color {
     if (c == Color.Unspecified || c.alpha == 0f || !com.holysteps.app.ui.theme.IsLightTheme || LocalOnDark.current) return c
     val solid = c.copy(alpha = 1f)
     if (solid.luminance() >= 0.88f) return c
-    val page = 0.86f
+    // The warm alabaster page (luminance about 0.80) and its ivory cards: text is deepened until it reads on both.
+    val page = 0.80f
     fun contrast(x: Color) = (page + 0.05f) / (x.luminance() + 0.05f)
     var out = solid
     if (contrast(out) < 4.5f) {

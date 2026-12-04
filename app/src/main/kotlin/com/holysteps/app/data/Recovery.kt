@@ -168,13 +168,29 @@ object Recovery {
         return enroll(ctx, email)
     }
 
-    /** Confirms the email with the 6-digit code from the email. */
-    suspend fun verify(ctx: Context, codeInput: String): Result<Unit> {
+    /** The code was right, but the email is already the confirmed recovery email of another HolySteps account. */
+    class EmailInUse(message: String, val canMove: Boolean) : IllegalStateException(message)
+
+    const val EMAIL_IN_USE = "This email is already the recovery email for another HolySteps account."
+
+    /**
+     * Confirms the email with the 6-digit code from the email. Fails with [EmailInUse] when the email belongs to another
+     * account; then [move] = true (same email and code) moves it to this account, and the other account can no longer
+     * recover with it.
+     */
+    suspend fun verify(ctx: Context, codeInput: String, move: Boolean = false): Result<Unit> {
         val p = prefs(ctx)
         val email = readEmail(p, K_EMAIL) ?: return fail("Enter your email first.")
         val code = cleanSixDigit(codeInput)
         if (code.length != 6) return fail("Enter the 6-digit code from the email.")
-        val r = call("POST", "/recovery/verify", JSONObject().put("email", email).put("code", code))
+        val body = JSONObject().put("email", email).put("code", code)
+        if (move) body.put("move", true)
+        val r = call("POST", "/recovery/verify", body)
+        if (r.code == 409) {
+            val j = runCatching { JSONObject(r.text()) }.getOrNull()
+            if (j?.optString("code") == "email_in_use")
+                return Result.failure(EmailInUse(EMAIL_IN_USE, j.optBoolean("canMove", false)))
+        }
         if (!r.ok) return fail(when (r.code) {
             404 -> "That code has expired. Tap Resend to get a new one."
             else -> r.error()

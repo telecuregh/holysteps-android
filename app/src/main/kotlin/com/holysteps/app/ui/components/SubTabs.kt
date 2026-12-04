@@ -30,9 +30,11 @@ fun SubTabs(
     modifier: Modifier = Modifier
 ) {
     val harmony = LocalHarmonyTheme.current && !IsLightTheme
-    val containerBorder = if (harmony) HarmonyGoldEdge.copy(alpha = 0.24f) else if (IsLightTheme) Color.Transparent else NeutralOverlay(0.08f)
+    val richLight = RichLight
+    val containerBorder = if (harmony) HarmonyGoldEdge.copy(alpha = 0.24f) else if (richLight) Color(0xFFD9CBB2) else if (IsLightTheme) Color.Transparent else NeutralOverlay(0.08f)
     val selectedFill = when {
         harmony -> HarmonyGoldButton.copy(alpha = 0.22f)
+        richLight -> Color(0xFFFCF9F3)
         IsLightTheme -> Color(0xFFFBF8F3)
         else -> accent.copy(alpha = 0.22f)
     }
@@ -43,7 +45,7 @@ fun SubTabs(
             .padding(horizontal = 20.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (IsLightTheme) Color(0xFFEAE3D8) else BgSurface)
+            .background(if (richLight) Color(0xFFE9E0CF) else if (IsLightTheme) Color(0xFFEAE3D8) else BgSurface)
             .border(1.dp, containerBorder, RoundedCornerShape(16.dp))
             .padding(4.dp)
             .then(if (scrolls) Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier),

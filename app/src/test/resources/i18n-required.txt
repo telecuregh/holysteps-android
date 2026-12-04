@@ -11329,3 +11329,75 @@ Groups, circles and posting on the wall\ncome with any plan.
 the daily devotional, reading the prayer wall, hymns and worship songs, Scripture duels, 
 Freedom support, period tracking, a safety circle with SOS. Groups and circles come with any plan; your church with Complete.
 Scripture Duels: head-to-head verse recall with anyone
+Fill the Gap
+Type the 3 missing words of a verse.
+Where Is It Found?
+See a verse and pick where it's found.
+Finish the Verse
+Pick the words that complete the verse.
+Bible Quiz
+Questions from Genesis to Revelation.
+Books of the Bible
+Know your way around all 66 books.
+Surprise Mix
+A different kind of question every round.
+3 rounds · type the words
+5 rounds · 15 seconds each · the last counts double
+Choose a duel
+Pick a duel, head-to-head
+Where is this verse found?
+Finish the verse
+Which of these books comes first in the Bible?
+Which of these books comes last in the Bible?
+Which of these books is in the New Testament?
+Which of these books is in the Old Testament?
+Double points!
+Time's up
+Correct! +{0}
+Waiting for {0}…
+{0} got it right
+{0} missed it
+Duel again
+💻 LINK
+Link a computer
+See your HolySteps in your computer's browser. Your data goes straight there, not through our server
+Use the camera to scan
+HolySteps uses your camera only to read the code on your computer's screen. Nothing is recorded or saved.
+Wait for the current transfer to finish.
+This code is from a newer version of HolySteps. Update the app and try again.
+That isn't a HolySteps computer code. On your computer, open holysteps.org/app and choose to link your phone.
+Point your camera at the code on your computer's screen
+Sign in to link a computer
+Your computer only accepts data from the same HolySteps account. Sign in on this phone with the username you use on the computer, then come back here.
+See your HolySteps on your computer
+On your computer, open holysteps.org/app, sign in with the same account and choose to link your phone.
+Scan the code it shows with this phone.
+Your data goes straight to that browser, encrypted the whole way. It doesn't go through HolySteps' server, and nothing is sent until you tap Send.
+📷  Scan the code
+Send to this computer?
+Send your HolySteps data to the computer that's showing this code? It goes straight to that browser, not through HolySteps' server.
+This includes your health and cycle logs. Only send it to a computer you're using right now.
+Sending {0}%
+Checking on the computer…
+Keep HolySteps open on both until it's done.
+Sent to the browser
+Your data is on your computer now. To update it later, choose Sync again on the computer and scan the new code.
+Couldn't send
+Your computer keeps it only while the page is open, unless you choose to keep it there. Don't use "Keep on this computer" on a shared computer.
+Couldn't connect directly. Try both on the same Wi-Fi.
+The computer didn't answer. Keep the HolySteps page open on the computer and try again.
+This code has expired. Show a new code on the computer and scan it again.
+Sign in to the same HolySteps account on your phone.
+Couldn't reach HolySteps. Check your internet connection and try again.
+Too many tries. Wait a minute and try again.
+The connection to the computer was lost. Try again.
+The computer ended the link.
+The computer couldn't use the data. Show a new code and try again.
+The computer stopped responding. Try again.
+Your data couldn't be gathered on this phone. Try again.
+Sign in to your HolySteps account first.
+This email is already the recovery email for another HolySteps account.
+If you move it to this account, the other account can no longer use this email to recover.
+Moving…
+Move this email to this account
+Use a different email

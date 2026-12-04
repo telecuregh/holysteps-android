@@ -26,6 +26,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -145,6 +146,51 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         else -> (state.currentCycleDay.toFloat() / state.user.cycleLength.coerceAtLeast(1)).coerceIn(0f, 1f)
     }
 
+    // ── Living Home: what each part says comes from this person's own day (rules and tests: data/LivingHome.kt) ──
+    val livingCtx = androidx.compose.ui.platform.LocalContext.current
+    val today = todayString()
+    val yesterday = shiftDate(today, -1)
+    val nowHour = forcedHour?.toInt() ?: java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(clock), java.time.ZoneId.systemDefault()).hour
+    val wear = state.wearForInsights()
+    val learned = rememberAnalysis(state, withFindings = true)
+    val openDays = rememberOpenDays()
+    val perfectYesterday = remember(today) { yesterday in LivingHomeStore.perfectDays(livingCtx) }
+    LaunchedEffect(state.perfectDayToday, today) { if (state.perfectDayToday) LivingHomeStore.notePerfectDay(livingCtx, today) }
+    val checkIn = state.todayCheckIn
+    val heavyToday = checkIn != null && (checkIn.mood in 1..2 || (faith && checkIn.peace in 1..2))
+    val shortNightNow = (wear?.sleep?.minutes ?: Int.MAX_VALUE) < 6 * 60
+    val periodDayNow = !isMale && state.hasCycleData() && state.currentCycleDay in 1..state.user.periodLength
+    val stepsWithToday = state.stepHistory + (today to state.todaySteps)
+    val prayKeys = setOf("open:faith", "open:prayer_list")
+    val livingSteps = LivingHome.steps(LivingHome.StepsInput(
+        today = today, faith = faith, male = isMale,
+        prayedToday = state.prayerDone.any { it }, prayerStreak = state.prayerStreakDays,
+        usualPrayMinute = learned?.routines?.firstOrNull { it.key in prayKeys }?.minute,
+        devotionalDays = LivingHome.daysIn(openDays["open:devotional"].orEmpty() + (if (state.devotionalReadToday) setOf(today) else emptySet()), today),
+        bibleDays = LivingHome.daysIn(openDays["open:bible"].orEmpty() + (if (state.bibleReadToday) setOf(today) else emptySet()), today),
+        journalDays = LivingHome.daysIn(state.journalEntries.map { it.dateKey }.toSet(), today),
+        devotionalDay = state.devotionalDay, devotionalReadToday = state.devotionalReadToday,
+        bibleReadToday = state.bibleReadToday, bibleLast = state.bibleLast, journaledToday = state.journaledToday,
+        steps = state.todaySteps, stepsYesterday = state.stepHistory[yesterday], stepGoal = state.user.stepGoal, stepTarget = stepTarget,
+        walkStreak = state.walkStreakDays, sabbath = sabbath, bodyRest = bodyRest, pacingMode = state.pacingMode,
+        shortNight = shortNightNow, lowEnergy = checkIn?.energy?.let { it in 1..2 } == true, periodDay = periodDayNow,
+        programDay = LivingHome.programDay(state.programDone, state.programDates, today),
+        wellnessDone = state.todayCheckIn != null || (if (isMale) state.checkInDoneToday else (state.symptomsToday.isNotEmpty() || state.journaledToday)),
+        checkIn = checkIn, yesterdayCheckIn = state.checkIns.lastOrNull { it.date == yesterday },
+    ))
+    val heroLine = LivingHome.heroLine(LivingHome.Today(
+        today = today, hour = nowHour, faith = faith, male = isMale,
+        sleepMin = wear?.sleep?.minutes, restingHr = wear?.restingHr, restingHrUsual = wear?.restingHrBaseline,
+        checkIn = checkIn, bodyRest = bodyRest || pacingRest, sabbath = sabbath, perfectDayYesterday = perfectYesterday,
+        prayerStreak = state.prayerStreakDays, walkStreak = state.walkStreakDays,
+        stepsYesterday = state.stepHistory[yesterday], stepGoal = state.user.stepGoal,
+        leverFindingId = learned?.findings?.firstOrNull { it.lever && LivingHome.patternLine(it.id, faith) != null }?.id,
+        cycleDay = if (!isMale && state.hasCycleData()) state.currentCycleDay else null,
+        cycleLength = state.user.cycleLength, periodLength = state.user.periodLength,
+        mensPhase = if (isMale) mensPhase else null,
+        doneCount = livingSteps.count { it.done }, stepsToday = state.todaySteps,
+    ))
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -152,6 +198,9 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             .verticalScroll(scrollState)
     ) {
         val lightPage = IsLightTheme
+        // The rich looks (Harmony Dark navy, Harmony Light ivory): richer rows, satin gold, navy shades on the photo.
+        val richDarkPage = RichDark
+        val richLook = RichLook
         var showWaiting by remember { mutableStateOf(false) }
         // Today's plan items not done yet, for the bell.
         val checkInWaiting = !(state.todayCheckIn != null ||
@@ -165,7 +214,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         }
         if (showWaiting) AlertDialog(
             onDismissRequest = { showWaiting = false },
-            containerColor = if (IsLightTheme) Color(0xFFFBF7F5) else Color(0xFF191322),
+            containerColor = if (richLook) SolidSurface else if (IsLightTheme) Color(0xFFFBF7F5) else Color(0xFF191322),
             title = { Text(if (waiting.isEmpty()) "All caught up" else "Waiting for you today", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
@@ -218,10 +267,13 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                     }
             )
             // A light shade at the top so the logo reads (the halo rings are part of the photo).
+            // Rich Dark: the shades are navy-black, so the photo fades into the navy page.
+            val topShade = if (richDarkPage) Color(0xFF05080F).copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.5f)
+            val bottomShade = if (richDarkPage) Color(0xFF0D111B).copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.25f)
             Canvas(Modifier.matchParentSize()) {
-                if (!lightPage) drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.28f to Color.Transparent))
+                if (!lightPage) drawRect(Brush.verticalGradient(0f to topShade, 0.28f to Color.Transparent))
                 else drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.45f), 0.25f to Color.Transparent))
-                if (!lightPage) drawRect(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.25f)))
+                if (!lightPage) drawRect(Brush.verticalGradient(0.55f to Color.Transparent, 1f to bottomShade))
             }
             Row(
                 modifier = Modifier
@@ -238,8 +290,8 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 // Search and the theme switch (glass circles, so the photo shows through).
                 // Solid enough to read over any part of the photo (bright sky included).
                 val ink = if (lightPage) Color(0xFF3A3135) else Color.White
-                val chip = if (lightPage) Color.White.copy(alpha = 0.82f) else Color(0xFF140C18).copy(alpha = 0.55f)
-                val chipEdge = if (lightPage) Color(0xFF3A3135).copy(alpha = 0.18f) else Color.White.copy(alpha = 0.35f)
+                val chip = if (lightPage) Color.White.copy(alpha = 0.82f) else if (richDarkPage) Color(0xFF1C2230).copy(alpha = 0.86f) else Color(0xFF140C18).copy(alpha = 0.55f)
+                val chipEdge = if (lightPage) Color(0xFF3A3135).copy(alpha = 0.18f) else if (richDarkPage) Color(0xFF2E3543) else Color.White.copy(alpha = 0.35f)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
                         modifier = Modifier
@@ -307,7 +359,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                     ) {
                         Icon(Icons.Outlined.NotificationsNone, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
                         if (waiting.isNotEmpty()) Box(
-                            Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 8.dp).size(8.dp).clip(CircleShape).background(HarmonyGoldButton)
+                            Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 8.dp).size(8.dp).satinGold(CircleShape)
                         )
                     }
 
@@ -334,19 +386,16 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    // "Cycle" only for women still cycling; men see strength, women past menopause vitality.
-                    text = when {
-                        !faith -> "Your body, mind, rhythm & peace"
-                        isMale -> "Your faith, body, mind & strength"
-                        postMenopause -> "Your faith, body, mind & vitality"
-                        else -> "Your faith, body, mind & cycle"
-                    },
+                    // Living Home: one plain line about today (care, a win, a pattern, the cycle or the day's progress).
+                    text = heroLine,
                     color = if (IsLightTheme) Color(0xFF3A3135) else Color.White.copy(alpha = 0.92f),
-                    fontSize = 18.sp,
+                    // Always one line: longer lines are set a little smaller.
+                    fontSize = if (heroLine.length > 38) 15.sp else if (heroLine.length > 32) 16.5.sp else 18.sp,
                     fontWeight = FontWeight.Light,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     lineHeight = 24.sp
                 )
                 HarmonyItalicAccent(
@@ -390,28 +439,12 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             HomeHarmonyRings(state, isMale, onNavigate)
             if (state.user.contentMode.isFaith && SeasonWalks.current(todayString()) != null) Spacer(Modifier.height(16.dp))
             Spacer(Modifier.height(12.dp))
-            val walkSubtitle = when {
-                sabbath -> if (faith) "Sabbath rest: no step goal today" else "Rest day: no step goal today"
-                bodyRest -> "A rest day for your body: your streak is safe"
-                pacingRest -> "Pacing rest day: your streak is safe"
-                state.pacingMode -> "%,d / %,d steps · your pacing budget".format(state.todaySteps, stepTarget)
-                stepTarget < state.user.stepGoal -> "%,d / %,d steps · a gentler goal today".format(state.todaySteps, stepTarget)
-                else -> "%,d / %,d steps".format(state.todaySteps, state.user.stepGoal)
-            }
             val todayWhy = todayPlan.reasons.drop(1).firstOrNull { !it.startsWith("Check in") } ?: todayPlan.reasons.firstOrNull().orEmpty()
             val shortNight = (state.wearForInsights()?.sleep?.minutes ?: Int.MAX_VALUE) < 6 * 60
             val tonight = if (todayPlan.zone == EnergyZone.LOW || todayPlan.zone == EnergyZone.RECOVER || shortNight || sabbath)
                 sanctuaryJourneyById(todayPlan.journeyId) else null
-            val wellnessDone = state.todayCheckIn != null ||
-                (if (isMale) state.checkInDoneToday else (state.symptomsToday.isNotEmpty() || state.journaledToday))
-            val planItems = listOf(
-                if (faith) PlanItem("🙏", "Pray", if (state.prayerDone.any { it }) "Prayer logged" else "Start with a short prayer", state.prayerDone.any { it }, "faith")
-                else PlanItem("🌅", "Practice", if (state.prayerDone.any { it }) "Practice logged" else "Start with a morning intention", state.prayerDone.any { it }, "faith"),
-                if (faith) PlanItem("📖", "Devotional", "Day ${if (state.devotionalReadToday) (state.devotionalDay - 1).coerceAtLeast(1) else state.devotionalDay} of your plan", state.devotionalReadToday, "devotional")
-                else PlanItem("📓", "Journal", if (state.journaledToday) "Written today" else "A minute with today's prompt", state.journaledToday, "journal"),
-                PlanItem(if (sabbath) "🕊️" else if (pacingRest) "🛋️" else "👣", "Walk", walkSubtitle, state.todaySteps >= stepTarget, "walk"),
-                PlanItem(if (isMale) "⚡" else "🌸", "Check in", if (wellnessDone) "Logged — see your trends" else "10 seconds: mood, energy, peace", wellnessDone, if (wellnessDone) "trends" else "checkin")
-            )
+            // Four rows in a fixed order (faith, learn, move, care); what each says fits this person (LivingHome.steps).
+            val planItems = livingSteps.map { PlanItem(it.emoji, it.title, it.subtitle, it.done, it.route) }
             val doneCount = planItems.count { it.done }
 
             GlassCard(
@@ -440,24 +473,46 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                         Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (item.done) HarmonyRingBody.copy(alpha = 0.14f) else NeutralOverlay(0.04f))
+                            .then(
+                                // Rich: navy (or warm sand) rows; a done row is rich emerald (soft green in Light).
+                                if (richLook) Modifier.richRow(RoundedCornerShape(14.dp), lightPage, item.done)
+                                else Modifier.clip(RoundedCornerShape(14.dp))
+                                    .background(if (item.done) HarmonyRingBody.copy(alpha = 0.14f) else NeutralOverlay(0.04f))
+                            )
                             .clickable { if (item.route == "checkin") viewModel.openCheckIn() else onNavigate(item.route) }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             Modifier.size(26.dp).clip(CircleShape)
-                                .background(if (item.done) accentFill(GreenPrimary) else NeutralOverlay(0.06f))
-                                .border(1.dp, if (item.done) HarmonyRingBody else NeutralOverlay(0.15f), CircleShape),
+                                .then(
+                                    when {
+                                        richLook && item.done -> Modifier.drawBehind { drawRichCheck(lightPage) }
+                                        richLook -> Modifier
+                                            .background(if (lightPage) Color(0xFFEAE0CF) else Color(0xFF26304A))
+                                            .border(1.dp, if (lightPage) Color(0xFFD2C3A8) else Color(0xFF3A4766), CircleShape)
+                                        else -> Modifier
+                                            .background(if (item.done) accentFill(GreenPrimary) else NeutralOverlay(0.06f))
+                                            .border(1.dp, if (item.done) HarmonyRingBody else NeutralOverlay(0.15f), CircleShape)
+                                    }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(if (item.done) "✓" else item.emoji, color = if (item.done) HarmonyOnGold else Color.White, fontSize = if (item.done) 13.sp else 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (item.done) "✓" else item.emoji,
+                                color = when {
+                                    richLook && item.done -> if (lightPage) Color.White else Color(0xFF08251A)
+                                    item.done -> HarmonyOnGold
+                                    richLook && lightPage -> Color(0xFF7F5C2B)
+                                    else -> Color.White
+                                },
+                                fontSize = if (item.done) 13.sp else 12.sp, fontWeight = FontWeight.Bold
+                            )
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(item.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text(item.subtitle, color = TextMuted, fontSize = 11.sp)
+                            Text(item.subtitle, color = if (richDarkPage && item.done) RichDoneSubtext else TextMuted, fontSize = 11.sp)
                         }
                         if (!item.done) Text("›", color = TextMuted, fontSize = 20.sp)
                     }
@@ -469,23 +524,53 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             HomeShortcuts(state, onNavigate)
             Spacer(Modifier.height(16.dp))
 
+            // What today needs (a heavy start, a tired day, a hard body day, period days, the Sabbath, a win), chosen
+            // once a day and kept all day; null is the normal rotation, shown without a reason line.
+            val (verseNeed, chosenVerse) = remember(today) {
+                LivingHomeStore.verseToday(livingCtx, today)?.let { (ref, needName) ->
+                    val need = LivingHome.Need.values().firstOrNull { it.name == needName }
+                    need to (if (need == null) null else LivingHome.verseByRef(ref))
+                } ?: run {
+                    val need = LivingHome.verseNeed(
+                        heavy = heavyToday, shortNight = shortNightNow,
+                        takeItEasy = com.holysteps.app.health.HealthLogic.readiness(wear).first == com.holysteps.app.health.Readiness.TAKE_IT_EASY,
+                        flareOrPain = state.bodyToday(today)?.let { it.flare || it.pain >= 4 } == true,
+                        periodDay = periodDayNow, sabbath = sabbath,
+                        winYesterday = perfectYesterday || state.prayerStreakDays in LivingHome.MILESTONES || state.walkStreakDays in LivingHome.MILESTONES,
+                    )
+                    val v = if (need != null && faith) LivingHome.verseFor(need, todayEpochDay().toLong()) else null
+                    LivingHomeStore.keepVerse(livingCtx, today, need, v?.reference.orEmpty())
+                    need to v
+                }
+            }
             if (faith) {
+                val verse = chosenVerse ?: state.dailyVerse
                 SectionHeader("Today's Verse")
                 GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    Text("\"${state.dailyVerse.text}\"", color = TextPrimary, fontSize = 15.sp, lineHeight = 24.sp)
+                    if (verseNeed != null && chosenVerse != null) {
+                        Text(verseNeed.faithReason, color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    Text("\"${verse.text}\"", color = TextPrimary, fontSize = 15.sp, lineHeight = 24.sp)
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("— ${state.dailyVerse.reference}", color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("— ${verse.reference}", color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            com.holysteps.app.ui.ShareQuoteLink(state.dailyVerse.text, state.dailyVerse.reference, asCard = true)
+                            com.holysteps.app.ui.ShareQuoteLink(verse.text, verse.reference, asCard = true)
                             Text("Memorize →", color = GoldText, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("verses") })
                         }
                     }
                 }
             } else {
-                val reflection = remember { reflectionOfTheDay() }
+                val fitted = remember(today, verseNeed) { LivingHome.reflectionFor(verseNeed, todayEpochDay().toLong()) }
+                val rotation = remember { reflectionOfTheDay() }
+                val reflection = fitted ?: rotation
                 SectionHeader("Today's Reflection")
                 GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    if (verseNeed != null && fitted != null) {
+                        Text(verseNeed.reason, color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(6.dp))
+                    }
                     Text("\"${reflection.thought}\"", color = TextPrimary, fontSize = 15.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic)
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -499,7 +584,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
 
         // The iPhone Home ends here: the week and the help footer. Everything else lives in its own tab.
             Spacer(Modifier.height(14.dp))
-            HomeWeekStrip(faith, onNavigate)
+            HomeWeekStrip(faith, onNavigate, summary = LivingHome.weekLine(faith, state.activeDays, stepsWithToday, today))
             Spacer(Modifier.height(12.dp))
             HomeHelpFooter(onNavigate)
             Spacer(Modifier.height(16.dp))
@@ -738,7 +823,7 @@ private fun NightHome(name: String, now: Long, stats: List<NightStat>, shortNigh
         resume?.let { r ->
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 6.dp)
-                    .clip(RoundedCornerShape(28.dp)).background(HarmonyGoldButton)
+                    .satinGold(RoundedCornerShape(28.dp))
                     .clickable { com.holysteps.app.data.NightSession.arm(r); onNavigate("sanctuary/${r.journeyId}") }
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -757,8 +842,7 @@ private fun NightHome(name: String, now: Long, stats: List<NightStat>, shortNigh
             val first = i == 0 && resume == null
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 6.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(if (first) HarmonyGoldButton else BgSurface)
+                    .then(if (first) Modifier.satinGold(RoundedCornerShape(28.dp)) else Modifier.clip(RoundedCornerShape(28.dp)).background(BgSurface))
                     .border(1.dp, if (first) Color.Transparent else HarmonyGoldEdge.copy(alpha = 0.28f), RoundedCornerShape(28.dp))
                     .clickable { onNavigate(p.route) }
                     .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -822,7 +906,7 @@ private fun MorningStretchCard(onNavigate: (String) -> Unit) {
     Spacer(Modifier.height(12.dp))
     Row(
         Modifier.padding(horizontal = 20.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp)).background(HarmonyGoldButton)
+            .satinGold(RoundedCornerShape(24.dp))
             .clickable { onNavigate(com.holysteps.app.data.MorningStretch.ROUTE) }
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -914,7 +998,7 @@ private fun CareCards(state: AppState, onNavigate: (String) -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Check in", color = HarmonyOnGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(HarmonyGoldButton)
+                        modifier = Modifier.satinGold(RoundedCornerShape(18.dp))
                             .clickable { onNavigate("new_parents") }.padding(horizontal = 14.dp, vertical = 8.dp))
                     Text("Not now", color = TextPrimary, fontSize = 12.sp,
                         modifier = Modifier.clip(RoundedCornerShape(18.dp)).border(1.dp, HarmonyGoldEdge.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
@@ -1058,7 +1142,7 @@ private fun BibleWalkReadyCard(viewModel: AppViewModel, state: AppState, onNavig
             }
             Spacer(Modifier.width(12.dp))
             Text("Read", color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(HarmonyGoldButton).padding(horizontal = 14.dp, vertical = 8.dp))
+                modifier = Modifier.satinGold(RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp))
         }
     }
     Spacer(Modifier.height(14.dp))

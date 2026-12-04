@@ -81,6 +81,8 @@ internal fun RecoveryEmailSteps(
     var info by remember { mutableStateOf("") }
     var cooldown by remember { mutableStateOf(0) }
     var autoSent by rememberSaveable { mutableStateOf(false) }
+    // The code was right but the email is another account's recovery email: offer to move it here, or use another.
+    var inUse by remember { mutableStateOf<Recovery.EmailInUse?>(null) }
     // Whether an email is already kept on this phone (the required step lets people go on only once it is).
     var emailSaved by remember { mutableStateOf(!requireEmail || Recovery.state(context).email != null) }
     LaunchedEffect(cooldown) { if (cooldown > 0) { delay(1000); cooldown -= 1 } }
@@ -129,22 +131,49 @@ internal fun RecoveryEmailSteps(
                 else "Enter the 6-digit code we sent to $shown. It expires in 15 minutes. Check your spam folder if you don't see it.",
                 color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(10.dp))
-            SixDigitField(code) { code = it; error = ""; info = "" }
+            SixDigitField(code) { code = it; error = ""; info = ""; inUse = null }
             Spacer(Modifier.height(12.dp))
             CarePill(if (busy) "Checking…" else "Verify", tone, Modifier.fillMaxWidth(), filled = !busy) {
                 if (busy) return@CarePill
                 if (code.length != 6) { error = "Enter the 6-digit code from the email."; return@CarePill }
                 busy = true; error = ""; info = ""
                 scope.launch {
-                    Recovery.verify(context, code).fold({ phase = "done" }, { error = it.message ?: "That code isn't right." })
+                    Recovery.verify(context, code).fold({ phase = "done" }, { e ->
+                        if (e is Recovery.EmailInUse) inUse = e else error = e.message ?: "That code isn't right."
+                    })
                     busy = false
+                }
+            }
+            inUse?.let { taken ->
+                Spacer(Modifier.height(12.dp))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(tone.copy(alpha = 0.10f)).padding(12.dp)) {
+                    Text(Recovery.EMAIL_IN_USE, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+                    if (taken.canMove) {
+                        Text("If you move it to this account, the other account can no longer use this email to recover.",
+                            color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
+                        Spacer(Modifier.height(8.dp))
+                        CarePill(if (busy) "Moving…" else "Move this email to this account", tone, Modifier.fillMaxWidth(), filled = !busy) {
+                            if (busy) return@CarePill
+                            busy = true; error = ""; info = ""
+                            scope.launch {
+                                Recovery.verify(context, code, move = true).fold({ inUse = null; phase = "done" }, { e ->
+                                    if (e !is Recovery.EmailInUse) { inUse = null; error = e.message ?: "That code isn't right." }
+                                })
+                                busy = false
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    CarePill("Use a different email", tone, Modifier.fillMaxWidth()) {
+                        if (!busy) { inUse = null; phase = "email"; email = ""; code = ""; error = ""; info = "" }
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 RLink(when { sending -> "Sending…"; cooldown > 0 -> "Resend code (${cooldown}s)"; else -> "Resend code" }, tone) {
                     if (!sending && cooldown == 0 && !busy) send(resend = true)
                 }
-                RLink("Use a different email", tone) { if (!sending && !busy) { phase = "email"; code = ""; error = ""; info = "" } }
+                RLink("Use a different email", tone) { if (!sending && !busy) { inUse = null; phase = "email"; code = ""; error = ""; info = "" } }
             }
             RLink(laterLabel, TextMuted) { if (!busy) onFinished(false) }
         }

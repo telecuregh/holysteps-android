@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.holysteps.app.ui.theme.IsLightTheme
+import com.holysteps.app.ui.theme.RichDark
 
 /**
  * The same round glass search button as Home's header, for the tab headers (Faith, Mind, Fitness, Cycle, Men,
@@ -29,9 +30,11 @@ import com.holysteps.app.ui.theme.IsLightTheme
 @Composable
 fun HeaderSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val light = IsLightTheme
+    val richDark = RichDark
     val ink = if (light) Color(0xFF3A3135) else Color.White
-    val chip = if (light) Color.White.copy(alpha = 0.82f) else Color(0xFF140C18).copy(alpha = 0.55f)
-    val chipEdge = if (light) Color(0xFF3A3135).copy(alpha = 0.18f) else Color.White.copy(alpha = 0.35f)
+    // Rich Dark: navy glass with a fine slate rim (the other dark looks keep their plum glass).
+    val chip = if (light) Color.White.copy(alpha = 0.82f) else if (richDark) Color(0xFF1C2230).copy(alpha = 0.86f) else Color(0xFF140C18).copy(alpha = 0.55f)
+    val chipEdge = if (light) Color(0xFF3A3135).copy(alpha = 0.18f) else if (richDark) Color(0xFF2E3543) else Color.White.copy(alpha = 0.35f)
     Box(
         modifier = modifier
             .size(48.dp)

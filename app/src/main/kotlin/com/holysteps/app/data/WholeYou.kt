@@ -57,6 +57,15 @@ object WholeYou {
         // Sleep sounds, for the night ending on this date (null when not listened or not counted)
         val snoredALot: Boolean? = null,
         val coughedAtNight: Boolean? = null,
+        // More of what the app logs by date (Living Home): reading, listening, light, walks, service, gratitude.
+        val bibleRead: Boolean = false,
+        val devotional: Boolean = false,
+        val listened: Boolean = false,          // a sermon or Sanctuary session
+        val morningLight: Boolean = false,
+        val sleepSounds: Boolean = false,       // a sleep story or sound the night ending on this date
+        val prayerWalk: Boolean = false,
+        val served: Boolean = false,            // an act of service logged
+        val gratitude: Boolean? = null,         // known only on check-in days
     ) {
         val sleptWell: Boolean? get() = sleepMin?.let { it >= 420 } ?: sleepRated?.let { if (it == 2) null else it == 3 }
     }
@@ -114,6 +123,8 @@ object WholeYou {
         habits: Map<String, BodyBasics.HabitDay> = emptyMap(),
         env: Map<String, EnvLog.Day> = emptyMap(),
         nights: Map<String, SleepSounds.Night> = emptyMap(),
+        /** Days each learned screen was opened (Rhythms keys such as "open:bible" to dates). */
+        opens: Map<String, Set<String>> = emptyMap(),
     ): List<Row> {
         val zone = ZoneId.systemDefault()
         fun dayOf(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toString()
@@ -133,6 +144,11 @@ object WholeYou {
         val medTimes = meds.sumOf { it.times.size }
         val takenByDay = taken.groupBy { it.date }.mapValues { it.value.size }
         val firstTaken = taken.minOfOrNull { it.date }
+        val bibleDays = opens["open:bible"].orEmpty()
+        val devotionalDays = opens["open:devotional"].orEmpty()
+        val listenDays = s.sanctuaryLog.map { it.first }.toSet()
+        val prayerWalkDays = s.walkRecords.filter { it.prayers > 0 }.map { dayOf(it.startMs) }.toSet()
+        val serviceDays = s.serviceLog.map { dayOf(it.loggedMs) }.toSet()
 
         return (days - 1 downTo 0).map { back ->
             val d = shiftDate(today, -back)
@@ -175,6 +191,14 @@ object WholeYou {
                 loudDay = env[d]?.loud,
                 snoredALot = nights[d]?.takeIf { it.countedSnoring }?.let { it.snoreMinutes >= 30 },
                 coughedAtNight = nights[d]?.takeIf { it.countedCoughs }?.let { it.coughs >= 10 },
+                bibleRead = d in bibleDays || (d == today && s.bibleReadToday),
+                devotional = d in devotionalDays || (d == today && s.devotionalReadToday),
+                listened = d in listenDays,
+                morningLight = d in s.morningLightDays,
+                sleepSounds = d in s.sleepListenDays,
+                prayerWalk = d in prayerWalkDays,
+                served = d in serviceDays,
+                gratitude = c?.let { it.gratitude.isNotBlank() },
             )
         }
     }
@@ -247,6 +271,18 @@ object WholeYou {
             "If you snore most nights, ask your doctor about it; it can mean poor-quality sleep.") { it.snoredALot }
         val coughed = Factor("mornings after a night of coughing", "mornings after a night without", false, "Sleep",
             "Rest and fluids, and see a doctor if the cough won't go away.") { it.coughedAtNight }
+        // Living Home: every other activity the app logs by date.
+        val bible = Factor("days you read your Bible", "days you didn't", true, "Bible", "Read a chapter early in the day, even a short one.") { it.bibleRead }
+        val devotional = Factor("days you read your devotional", "days you didn't", true, "Devotional", "Keep your devotional with your morning coffee.") { it.devotional }
+        val listened = Factor(if (faith) "nights after a sermon or session" else "nights after a listening session", "nights after days without one", true, "Listening",
+            "Listen to one short session in the evening this week.") { it.listened }
+        val light = Factor("days with morning daylight", "days without", true, "Light", "Step outside for 10 minutes of morning light.") { it.morningLight }
+        val lightNext = Factor("nights after a morning with daylight", "nights after mornings without", true, "Light", "Step outside for 10 minutes of morning light.") { it.morningLight }
+        val sounds = Factor("nights with a sleep story or sound", "nights without", true, "Sleep sounds", "Put on a sleep story or sound at bedtime this week.") { it.sleepSounds }
+        val prayerWalk = Factor("days with a prayer walk", "days without one", true, "Prayer walks", "Take one prayer walk this week, even around the block.") { it.prayerWalk }
+        val served = Factor(if (faith) "days you served someone" else "days you helped someone", "days you didn't", true, "Service", "Do one small kind thing for someone this week.") { it.served }
+        val grateful = Factor("the day after you wrote what you're grateful for", "the day after you didn't", true, "Gratitude",
+            "Add one thing you're grateful for when you check in.") { it.gratitude }
         return buildList {
             add(Q("loud_headache", loud, 0, HEADACHE)); add(Q("loud_mood", loud, 0, MOOD))
             add(Q("snore_headache", snored, 0, HEADACHE)); add(Q("snore_energy", snored, 0, ENERGY)); add(Q("snore_mood", snored, 0, MOOD))
@@ -273,6 +309,19 @@ object WholeYou {
             add(Q("pre_mood", pre, 0, MOOD)); add(Q("pre_energy", pre, 0, ENERGY)); add(Q("pre_sleep", pre, 0, SLEEP_RATED))
             add(Q("pre_headache", pre, 0, HEADACHE)); add(Q("period_headache", period, 0, HEADACHE)); add(Q("period_pain", period, 0, PAIN))
             add(Q("meds_pain", meds, 1, PAIN)); add(Q("meds_mood", meds, 1, MOOD)); add(Q("meds_headache", meds, 1, HEADACHE))
+            // Living Home: reading, listening, light, sleep sounds, prayer walks, service and gratitude.
+            if (faith) {
+                add(Q("bible_mood", bible, 0, MOOD)); add(Q("bible_peace", bible, 0, PEACE))
+                add(Q("devotional_mood", devotional, 0, MOOD)); add(Q("devotional_peace", devotional, 0, PEACE))
+                add(Q("prayerwalk_mood", prayerWalk, 0, MOOD)); add(Q("prayerwalk_peace", prayerWalk, 0, PEACE)); add(Q("prayerwalk_rhr", prayerWalk, 0, RHR))
+                add(Q("service_peace", served, 0, PEACE))
+            }
+            add(Q("listen_sleep", listened, 1, SLEEP_MIN)); add(Q("listen_sleep_rated", listened, 1, SLEEP_RATED))
+            add(Q("light_mood", light, 0, MOOD)); add(Q("light_energy", light, 0, ENERGY))
+            add(Q("light_sleep", lightNext, 1, SLEEP_MIN)); add(Q("light_sleep_rated", lightNext, 1, SLEEP_RATED))
+            add(Q("sounds_sleep", sounds, 0, SLEEP_MIN)); add(Q("sounds_sleep_rated", sounds, 0, SLEEP_RATED)); add(Q("sounds_energy", sounds, 0, ENERGY))
+            add(Q("service_mood", served, 0, MOOD))
+            add(Q("gratitude_mood", grateful, 1, MOOD))
         }
     }
 
@@ -453,8 +502,9 @@ object WholeYou {
         HealthHelper.init(ctx)
         BodyBasics.init(ctx)
         EnvLog.init(ctx)
+        val opens = runCatching { LivingHome.openDays(Rhythms.events(ctx), setOf("open:bible", "open:devotional")) }.getOrDefault(emptyMap())
         val rows = rows(s, sleep, rhr, HealthHelper.meds.value, HealthHelper.taken.value, food = BodyBasics.food.value, habits = BodyBasics.habits.value,
-            env = EnvLog.days.value, nights = EnvLog.nightsByDay(ctx))
+            env = EnvLog.days.value, nights = EnvLog.nightsByDay(ctx), opens = opens)
         return Triple(findings(rows, s.user.contentMode.isFaith), byPhase(rows), coverage(rows))
     }
 }
