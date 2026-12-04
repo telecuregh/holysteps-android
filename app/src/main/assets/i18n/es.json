@@ -21689,5 +21689,9 @@
 "Your bedtime declarations are ready": "Tus declaraciones antes de dormir están listas",
 "Today Is a Good Day": "Hoy es un buen día",
 "Reset and Finish Strong": "Reinicia y termina con fuerza",
-"Tomorrow Will Be a Good Day": "Mañana será un buen día"
+"Tomorrow Will Be a Good Day": "Mañana será un buen día",
+"Share app activity with HolySteps": "Compartir la actividad en la app con HolySteps",
+"On: which screens you open and when, so we can fix problems for you. Health screens show only as \"Health area\". Never what you write, log or listen to.": "Activado: qué pantallas abres y cuándo, para que podamos solucionar problemas por ti. Las pantallas de salud solo aparecen como \"Área de salud\". Nunca lo que escribes, registras o escuchas.",
+"Off: no screen activity is sent.": "Desactivado: no se envía ninguna actividad de pantallas.",
+"Your device, app version and sign-ins are always kept, for account security.": "Tu dispositivo, la versión de la app y tus inicios de sesión siempre se guardan, por la seguridad de tu cuenta."
 }

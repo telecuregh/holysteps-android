@@ -166,13 +166,18 @@ object Vault {
             ?: if (code == 0) "Couldn't reach HolySteps. Check your connection and try again." else "Something went wrong ($code). Try again."
     }
 
-    /** Must run off the main thread. Never throws: a failed connection comes back as code 0. */
-    fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray? = null, maxBytes: Int = 16 * 1024 * 1024): HttpResult {
-        val token = idToken() ?: return HttpResult(401, """{"error":"Not signed in yet. Check your connection and try again."}""".toByteArray())
+    /**
+     * Must run off the main thread. Never throws: a failed connection comes back as code 0. [tokenOptional]: sent without
+     * a sign-in when none can be had (app monitoring's hello), instead of not at all.
+     */
+    fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray? = null, maxBytes: Int = 16 * 1024 * 1024,
+                tokenOptional: Boolean = false): HttpResult {
+        val token = idToken()
+        if (token == null && !tokenOptional) return HttpResult(401, """{"error":"Not signed in yet. Check your connection and try again."}""".toByteArray())
         return runCatching {
             val conn = (URL("$API$path").openConnection() as HttpURLConnection).apply {
                 requestMethod = method; connectTimeout = 15_000; readTimeout = 60_000; instanceFollowRedirects = false
-                setRequestProperty("Authorization", "Bearer $token")
+                if (token != null) setRequestProperty("Authorization", "Bearer $token")
                 setRequestProperty("User-Agent", "HolySteps-Android")
                 headers.forEach { (k, v) -> setRequestProperty(k, v) }
                 if (body != null) { doOutput = true; if ("Content-Type" !in headers) setRequestProperty("Content-Type", "application/octet-stream"); setFixedLengthStreamingMode(body.size) }

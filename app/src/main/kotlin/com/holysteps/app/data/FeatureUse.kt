@@ -99,12 +99,14 @@ object FeatureUse {
         if (!on && was == true) forget(ctx)
     }
 
-    /** A screen was opened (a NavHost route). "mind/{hub}" counts as mind_women or mind_men; other arguments are dropped. */
+    /**
+     * A screen was opened (a NavHost route); arguments are dropped. Health screens (cycle, pregnancy, mental health,
+     * Freedom, health readings...) are only ever counted as "health", never by name (the monitoring contract, ScreenKeys).
+     */
     fun open(route: String?, args: Bundle?) {
         val r = route?.takeIf { it.isNotBlank() } ?: return
-        var key = r.substringBefore('?').substringBefore('/')
-        if (key == "mind" || key == "mind_talks") args?.getString("hub")?.takeIf { it.isNotBlank() }?.let { key = "${key}_$it" }
-        use(key)
+        if (ScreenKeys.isHealthBase(ScreenKeys.base(r))) { use(ScreenKeys.HEALTH); return }
+        use(r.substringBefore('?').substringBefore('/'))
     }
 
     /** One use of a feature that isn't a screen of its own (listening to a sermon, a hymn, a Bible chapter). */

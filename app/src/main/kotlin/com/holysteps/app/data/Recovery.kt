@@ -272,5 +272,9 @@ object Recovery {
         return Result.success(recovered)
     }
 
+    /** Whether [code] is the one this phone got by email (redeem), not one the person typed in from their records. */
+    fun redeemedHere(ctx: Context, code: String): Boolean =
+        prefs(ctx).getString(K_REDEEMED_FP, null) == AccountRules.codeFingerprint(code)
+
     private fun <T> fail(message: String): Result<T> = Result.failure(IllegalStateException(message))
 }

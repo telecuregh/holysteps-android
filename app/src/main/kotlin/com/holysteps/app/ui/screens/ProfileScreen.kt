@@ -928,7 +928,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         SectionHeader("Your data")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsItem("✨", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
-            UsageShareSwitch()
+            ActivityShareSwitch()
             SettingsItem(
                 "🗑️", "Delete my account",
                 if (deletion is AccountDeletion.Status.Requested) "Request received" else "Erase my data from HolySteps",
@@ -1408,32 +1408,40 @@ private fun HomeWidgetSwitch(faith: Boolean) {
     }
 }
 
-/** "Share how I use HolySteps": which features this person opens and the app's errors, linked to their account. */
+/**
+ * "Share app activity with HolySteps": the screens this person opens, for the team's per-person timeline (AppTelemetry).
+ * On unless they turn it off; someone who said no to the old "Share how I use HolySteps" stays off. The hello (device,
+ * app version, sign-ins) still goes when it's off, for account security, and the line under the switch says so.
+ */
 @Composable
-private fun UsageShareSwitch() {
+private fun ActivityShareSwitch() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var on by remember { mutableStateOf(com.holysteps.app.data.FeatureUse.shareChoice(ctx) == true) }
-    // Shown while the console collects usage, and always to someone sharing, so they can stop.
-    if (!com.holysteps.app.data.FeatureUse.flagOn() && !on) return
-    val set: (Boolean) -> Unit = { v -> on = v; com.holysteps.app.data.FeatureUse.setShare(ctx, v) }
-    Row(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(BgSurface)
-            .border(1.dp, if (on) HarmonyGoldEdge.copy(alpha = 0.55f) else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-            .clickable { set(!on) }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("Share how I use HolySteps", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                if (on) "On: which features you open and when, and any app errors, are linked to your account so we can fix problems for you. Never what you write, pray or log."
-                else "Off: only anonymous counts that can't be tied to you. Turning this off deletes what you shared.",
-                color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
-            )
+    var on by remember { mutableStateOf(com.holysteps.app.data.AppTelemetry.shareOn(ctx)) }
+    val set: (Boolean) -> Unit = { v -> on = v; com.holysteps.app.data.AppTelemetry.setShare(ctx, v) }
+    Column {
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(BgSurface)
+                .border(1.dp, if (on) HarmonyGoldEdge.copy(alpha = 0.55f) else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                .clickable { set(!on) }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Share app activity with HolySteps", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (on) "On: which screens you open and when, so we can fix problems for you. Health screens show only as \"Health area\". Never what you write, log or listen to."
+                    else "Off: no screen activity is sent.",
+                    color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
+                )
+            }
+            Switch(checked = on, onCheckedChange = set)
         }
-        Switch(checked = on, onCheckedChange = set)
+        Text(
+            "Your device, app version and sign-ins are always kept, for account security.",
+            color = TextSubtle, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp)
+        )
     }
 }
 

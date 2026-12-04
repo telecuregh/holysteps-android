@@ -11414,3 +11414,7 @@ Your morning, afternoon and bedtime declarations, at the times you chose
 Your morning declarations are ready
 Time for your afternoon declarations
 Your bedtime declarations are ready
+Share app activity with HolySteps
+On: which screens you open and when, so we can fix problems for you. Health screens show only as "Health area". Never what you write, log or listen to.
+Off: no screen activity is sent.
+Your device, app version and sign-ins are always kept, for account security.

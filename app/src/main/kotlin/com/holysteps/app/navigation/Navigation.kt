@@ -120,6 +120,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
 
     if (state.legalAcceptedVersion != com.holysteps.app.data.LegalText.VERSION) {
         val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+        LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("onboarding") }
         SkyGlass { com.holysteps.app.ui.screens.ConsentGate(onAccept = { vm.acceptLegal() }, onClose = { activity?.finishAffinity() }) }
         return
     }
@@ -127,6 +128,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     val gateContext = androidx.compose.ui.platform.LocalContext.current
     val accountOnPhone = remember { com.holysteps.app.data.Account.username(gateContext) != null }
     if (!state.hasCompletedOnboarding && !state.hasSeenAccountPrompt && !accountOnPhone) {
+        LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("signin") }
         SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(onDone = { vm.dismissAccountPrompt() }) }
         return
     }
@@ -136,16 +138,20 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     // can't skip it. Only verifying the email may wait. Sign-up keeps its email itself, so it doesn't show then.
     var needsEmail by remember { mutableStateOf(com.holysteps.app.data.Recovery.needsEmailStep(gateContext)) }
     if (needsEmail) {
+        LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("onboarding") }
         SkyGlass { com.holysteps.app.ui.screens.RecoveryEmailGate(onDone = { needsEmail = false }) }
         return
     }
 
     val navController = rememberNavController()
     val habitsContext = androidx.compose.ui.platform.LocalContext.current
+    val faithForTelemetry by rememberUpdatedState(state.user.contentMode.isFaith)
     DisposableEffect(navController) {
         com.holysteps.app.data.Habits.init(habitsContext)
         val l = androidx.navigation.NavController.OnDestinationChangedListener { _, dest, args ->
             com.holysteps.app.data.Habits.noteRoute(dest.route)
+            // App monitoring: the screen's allowlist key (health screens only ever as "health"), if sharing is on.
+            com.holysteps.app.data.AppTelemetry.screen(dest.route, faithForTelemetry) { args?.getString(it) }
             if (dest.route == Screen.CoachRoutine.route && args?.getString("id") == com.holysteps.app.data.MorningStretch.ROUTINE_ID)
                 com.holysteps.app.data.MorningStretch.opened(habitsContext)
         }
@@ -652,6 +658,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             }
 
             if (state.showPaywall) {
+                LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("paywall") }
                 // The phone's Back button closes the plans sheet instead of leaving it stuck on screen.
                 androidx.activity.compose.BackHandler { vm.dismissPaywall() }
                 PremiumGlass {

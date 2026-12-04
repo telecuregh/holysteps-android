@@ -230,6 +230,7 @@ object Account {
             remember(ctx, username, code, AccountRules.sealCode(d, username, code))
             uploadPending(ctx)                                // offline or failed: retried by sync()
             refresh(ctx)
+            AppTelemetry.signedIn(ctx, signup = true, method = "password")
             Result.success(Unit)
         }
     }
@@ -255,6 +256,7 @@ object Account {
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, password) }
             leaveOldIdentity()
             signInWith(ctx, username, d)?.let { return@withContext SignIn.Failed(it) }
+            AppTelemetry.signedIn(ctx, signup = false, method = "password")
             val r = Vault.request("GET", "/account/key", emptyMap())
             val code = if (r.ok) runCatching { JSONObject(r.text()).getString("wrapped") }.getOrNull()
                 ?.let { AccountRules.openCode(d, username, android.util.Base64.decode(it, android.util.Base64.NO_WRAP)) } else null
@@ -321,6 +323,8 @@ object Account {
             })
             leaveOldIdentity()
             signInWith(ctx, username, d)?.let { return@withContext SignIn.Failed(it) }
+            // Signed in with the recovery code, either kept by the person or sent to their email.
+            AppTelemetry.signedIn(ctx, signup = false, method = if (Recovery.redeemedHere(ctx, code)) "email-code" else "restore")
             remember(ctx, username, code, AccountRules.sealCode(d, username, code))
             uploadPending(ctx)
             refresh(ctx)

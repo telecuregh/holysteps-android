@@ -18,6 +18,7 @@ class HolyStepsApp : Application() {
         instance = this
         com.holysteps.app.i18n.I18n.init(this)
         com.holysteps.app.data.FeatureUse.init(this)   // what gets used and what breaks (only while the console allows it)
+        com.holysteps.app.data.AppTelemetry.init(this) // this install's hello and screen timeline (see the Privacy Policy)
         com.holysteps.app.data.AppIntegrity.check(this)
         FreedomStore.init(this)
         com.holysteps.app.data.PregnancyLoss.init(this)
