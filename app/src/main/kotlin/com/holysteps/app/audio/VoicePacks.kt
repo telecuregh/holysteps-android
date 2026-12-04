@@ -69,6 +69,24 @@ object VoicePacks {
         if (com.holysteps.app.i18n.I18n.spanish && voice != PREACHER && !BIBLE_PACK.containsMatchIn(packId) && NARRATORS.any { it.id == voice }) SPANISH_NARRATOR
         else voice
 
+    /** Grace's English voice: what a Spanish listener hears for a session she hasn't recorded in Spanish yet. */
+    const val ENGLISH_FALLBACK = "af_heart"
+
+    /**
+     * Pure: the recordings to try when [voice]'s pack can't be had. Only Grace's Spanish voice falls back, to her English
+     * recording, and only when the voice index is known and doesn't have this pack ([notOnServer]). Offline with nothing
+     * saved, or a download that failed, stays as it was (no recording: the player says so).
+     */
+    internal fun fallbackVoice(voice: String, notOnServer: Boolean): String? =
+        if (voice == SPANISH_NARRATOR && notOnServer) ENGLISH_FALLBACK else null
+
+    /** Packs Grace hasn't recorded in Spanish (per the voice index): their English recording plays. Cleared with each new index. */
+    private val noSpanish: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** The voice folder [voice0]'s recordings of [packId] come from: [effectiveVoice], or English where Spanish is missing. */
+    private fun sourceVoice(voice0: String, packId: String): String =
+        effectiveVoice(voice0, packId).let { if (it == SPANISH_NARRATOR && packId in noSpanish) ENGLISH_FALLBACK else it }
+
     /** Any voice the server records, picker narrators and the preacher alike. */
     fun voiceById(id: String): Voice? = NARRATORS.firstOrNull { it.id == id } ?: PREACHERS.firstOrNull { it.id == id }
 
@@ -109,7 +127,7 @@ object VoicePacks {
 
     /** True when this pack is already on the phone (no download needed). */
     fun isDownloaded(context: Context, voice0: String, packId: String): Boolean {
-        val voice = effectiveVoice(voice0, packId)
+        val voice = sourceVoice(voice0, packId)
         return loaded.containsKey("$voice/$packId") || localPair(File(context.filesDir, "voice/$voice"), packId) != null
     }
 
@@ -119,6 +137,9 @@ object VoicePacks {
      * otherwise it is downloaded, with [onProgress] from 0 to 1. [latest] insists on the
      * server's current version when it can be had. Returns null when no copy can be had
      * (offline on first use, server down) — callers then use the phone voice.
+     *
+     * In Spanish, a session the server has no Spanish recording of (it isn't in the voice index) plays Grace's English
+     * recording instead of nothing ([fallbackVoice]).
      */
     suspend fun ensure(
         context: Context,
@@ -128,9 +149,21 @@ object VoicePacks {
         onProgress: (Float) -> Unit = {}
     ): Pack? {
         if (voice0 == DEVICE_VOICE || (voiceById(voice0) == null && voice0 != SPANISH_NARRATOR)) return null
-        val voice = effectiveVoice(voice0, packId)
+        val voice = sourceVoice(voice0, packId)
+        val got = obtain(context, voice, packId, latest, onProgress)
+        if (got.pack != null) return got.pack
+        val fallback = fallbackVoice(voice, got.notOnServer) ?: return null
+        noSpanish += packId
+        return obtain(context, fallback, packId, latest, onProgress).pack
+    }
+
+    /** What [obtain] found: the pack, or null; [notOnServer] when the voice index is known and doesn't list it. */
+    private class Obtained(val pack: Pack?, val notOnServer: Boolean)
+
+    /** [ensure] for one voice folder exactly as named (no language mapping). */
+    private suspend fun obtain(context: Context, voice: String, packId: String, latest: Boolean, onProgress: (Float) -> Unit): Obtained {
         val key = "$voice/$packId"
-        if (!latest) loaded[key]?.let { return it }
+        if (!latest) loaded[key]?.let { return Obtained(it, false) }
         val appContext = context.applicationContext
         val lock = locks.getOrPut(key) { Mutex() }
         return lock.withLock {
@@ -140,7 +173,7 @@ object VoicePacks {
                 if (!latest && current != null) {
                     loaded[key] = current
                     revalidateLater(appContext, voice, packId)
-                    return@withContext current
+                    return@withContext Obtained(current, false)
                 }
                 val index = runCatching { loadIndex(appContext) }.getOrNull()
                 val listed = index?.get(voice)?.get(packId)
@@ -158,6 +191,7 @@ object VoicePacks {
                 if (pack == null && index != null && (entry == null || packId !in com.holysteps.app.data.paidJourneyPackIds()))
                     com.holysteps.app.data.FeatureUse.problem(if (entry == null) "voice_missing" else "pack_failed", "$voice/$packId")
                 pack?.also { install(key, dir, packId, it) }
+                Obtained(pack, pack == null && index != null && entry == null)
             }
         }
     }
@@ -303,7 +337,7 @@ object VoicePacks {
         val text = fresh ?: runCatching { cacheFile.readText() }.getOrNull() ?: return null
         val parsed = runCatching { parseIndex(text) }.getOrNull() ?: return null
         index = parsed
-        if (fresh != null) indexFetchedAt = now
+        if (fresh != null) { indexFetchedAt = now; noSpanish.clear() }
         return parsed
     }
 
