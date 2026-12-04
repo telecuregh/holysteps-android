@@ -66,13 +66,14 @@ fun LinkComputerScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
     if (scanning) QrScannerDialog(
         onResult = { text ->
             scanning = false
-            when (val r = LinkCode.parse(text)) {
-                is LinkCode.Parsed.Ok -> { if (!ComputerLink.offer(r.code)) scanError = "Wait for the current transfer to finish." }
-                LinkCode.Parsed.TooNew -> scanError = "This code is from a newer version of HolySteps. Update the app and try again."
-                LinkCode.Parsed.Invalid -> scanError = "That isn't a HolySteps computer code. On your computer, open holysteps.org/app and choose to link your phone."
+            when (val k = com.holysteps.app.data.LinkScan.classify(text)) {
+                com.holysteps.app.data.LinkScan.Kind.NotLink ->
+                    scanError = "That isn't a HolySteps computer code. On your computer, open holysteps.org/app and choose to link your phone."
+                else -> scanError = com.holysteps.app.data.LinkScan.take(k) ?: ""
             }
         },
         onDismiss = { scanning = false },
+        linkCodes = false,
         hint = "Point your camera at the code on your computer's screen",
         normalize = false
     )

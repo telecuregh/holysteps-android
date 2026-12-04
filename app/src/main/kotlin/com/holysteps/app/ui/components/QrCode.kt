@@ -114,6 +114,16 @@ fun InviteCodeRow(code: String, modifier: Modifier = Modifier, label: String = "
     }
 }
 
+/** A computer's link code was scanned somewhere other than the Link screen: open that screen (it shows the code
+ *  to confirm), with a short note when the code couldn't be used. */
+private fun openLinkScreen(context: android.content.Context, message: String?) {
+    var c: android.content.Context? = context
+    while (c is android.content.ContextWrapper && c !is androidx.activity.ComponentActivity) c = c.baseContext
+    val activity = c as? androidx.activity.ComponentActivity
+    if (message != null) android.widget.Toast.makeText(context, com.holysteps.app.i18n.tr(message), android.widget.Toast.LENGTH_LONG).show()
+    activity?.let { androidx.lifecycle.ViewModelProvider(it)[com.holysteps.app.data.AppViewModel::class.java].openRoute("link_computer") }
+}
+
 /** Decodes at most one QR code then stops calling back — a scanner that kept
  *  firing on every frame while the result dialog is closing would re-trigger
  *  a join attempt mid-animation. */
@@ -154,7 +164,10 @@ fun QrScannerDialog(
     onDismiss: () -> Unit,
     hint: String = "Point your camera at the invite QR code",
     /** false: hand back exactly what the QR holds (the "Scan an invite" screen reads the whole link itself). */
-    normalize: Boolean = true
+    normalize: Boolean = true,
+    /** false only on the Link screen, which reads computer codes itself. Everywhere else a computer's link code
+     *  opens the Link screen instead of being handed back as an invite or join code (it holds the key). */
+    linkCodes: Boolean = true
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -177,7 +190,15 @@ fun QrScannerDialog(
         ) {
             if (hasCameraPermission) {
                 val analyzer = remember {
-                    QrAnalyzer(onFound = { value -> onResult(if (normalize) com.holysteps.app.data.InviteLinks.codeFrom(value) else value.trim()) })
+                    QrAnalyzer(onFound = { value ->
+                        val kind = if (linkCodes) com.holysteps.app.data.LinkScan.classify(value) else com.holysteps.app.data.LinkScan.Kind.NotLink
+                        if (kind == com.holysteps.app.data.LinkScan.Kind.NotLink) {
+                            onResult(if (normalize) com.holysteps.app.data.InviteLinks.codeFrom(value) else value.trim())
+                        } else {
+                            openLinkScreen(context, com.holysteps.app.data.LinkScan.take(kind))
+                            onDismiss()
+                        }
+                    })
                 }
                 DisposableEffect(analyzer) { onDispose { analyzer.close() } }
 
