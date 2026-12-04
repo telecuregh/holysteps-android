@@ -329,6 +329,49 @@ private fun ListenForYou(actions: SanctuaryActions, state: AppState, moments: Li
         }
         Switch(checked = breathPlan.on, onCheckedChange = { BreathAdvisor.set(context, it, breathPlan.minute) })
     }
+    DeclarationRhythm(faith, premiumOk, onOpen)
+}
+
+/**
+ * Faith Declarations ("Declarations" in Wellness), under the daily rhythm and in the same rows: each part of the day can
+ * be turned on with a time, and today's declaration can be heard right away from its row.
+ */
+@Composable
+private fun DeclarationRhythm(faith: Boolean, premiumOk: Boolean, onOpen: (SanctuaryJourney) -> Unit) {
+    if (!Declarations.anyFor(faith)) return
+    val context = LocalContext.current
+    LaunchedEffect(faith, premiumOk) { DeclarationPlanner.init(context); DeclarationPlanner.remember(context, faith, premiumOk) }
+    val plans by DeclarationPlanner.plans.collectAsState()
+
+    SanctuarySection(if (faith) "Faith Declarations" else "Declarations")
+    Text("Short, bold words for your day. Grace says each line; you say it back.",
+        color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 20.dp))
+    Spacer(Modifier.height(6.dp))
+    // A part of the day with nothing written for this mode yet isn't offered.
+    DeclarationPlanner.Slot.values().filter { Declarations.pool(it.key, faith, premiumOk = true).isNotEmpty() }.forEach { sl ->
+        val plan = plans[sl] ?: ListenPlanner.Plan(false, sl.defaultMinute)
+        val today = remember(sl, faith, premiumOk) { DeclarationPlanner.todayPick(context, sl, faith, premiumOk) }
+        Row(
+            Modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .background(BgSurface).border(1.dp, NeutralOverlay(0.06f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(sl.emoji, fontSize = 18.sp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(sl.label, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(if (plan.on) "Every day at ${minuteLabel(plan.minute)} · tap to change" else "Off", color = TextMuted, fontSize = 11.sp,
+                    modifier = Modifier.clickable(enabled = plan.on) {
+                        android.app.TimePickerDialog(context, { _, h, m -> DeclarationPlanner.set(context, sl, true, h * 60 + m) },
+                            plan.minute / 60, plan.minute % 60, android.text.format.DateFormat.is24HourFormat(context)).show()
+                    })
+            }
+            if (today != null) IconButton(onClick = { onOpen(today) }) {
+                Icon(Icons.Default.PlayArrow, tr("Hear today's declaration"), tint = HarmonyAccent)
+            }
+            Switch(checked = plan.on, onCheckedChange = { DeclarationPlanner.set(context, sl, it, plan.minute) })
+        }
+    }
 }
 
 private fun minuteLabel(m: Int): String {
@@ -457,13 +500,14 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
     var showSettings by remember { mutableStateOf(false) }
 
     val sleepy = journey.moment == SanctuaryMoment.SLEEP || journey.moment == SanctuaryMoment.KIDS
+    // Bedtime and kids' stories are always read by their own narrator (Grace, who recorded them), a sermon by its
+    // preacher and a declaration by Grace; every other journey uses the narrator the listener picked.
+    val ownReader = journey.narrator.takeIf { sleepy || journey.id.startsWith("sermon_") || Declarations.isDeclaration(journey.id) }
     // Who reads this one: Joel for the recorded sermons, otherwise the listener's chosen narrator (or the phone voice).
     val previewReader = run {
         val recorded = journey.recordedUrl != null || journey.recordedTakes.isNotEmpty()
         if (recorded) "Joel"
-        else com.holysteps.app.audio.VoicePacks.voiceById(
-            if (journey.narrator != null && (sleepy || journey.id.startsWith("sermon_"))) journey.narrator!! else state.narratorVoice()
-        )?.name ?: "Grace"
+        else com.holysteps.app.audio.VoicePacks.voiceById(ownReader ?: state.narratorVoice())?.name ?: "Grace"
     }
     fun begin() {
         val chosen = state.narratorVoice()
@@ -472,9 +516,7 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
         val startAt = if (sleepy) com.holysteps.app.data.NightSession.takeStart(journey.id) else 0
         SanctuaryEngine.play(
             context, journey,
-            // Bedtime and kids' stories are always read by their own narrator (Grace, who recorded them), and a sermon
-            // by its preacher; every other journey uses the narrator the listener picked.
-            voice = if (journey.narrator != null && (sleepy || journey.id.startsWith("sermon_"))) journey.narrator else chosen,
+            voice = ownReader ?: chosen,
             soundscape = soundscapeFor(state, journey),
             volume = state.sanctuaryAmbientVolume,
             afterglowMinutes = afterglowFor(state, journey),

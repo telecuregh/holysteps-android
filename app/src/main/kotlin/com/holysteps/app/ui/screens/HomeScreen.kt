@@ -426,7 +426,8 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             val homeCtx = androidx.compose.ui.platform.LocalContext.current
             val homeUses by Habits.uses.collectAsState()
             val listenPlans by ListenPlanner.plans.collectAsState()
-            val cards = remember(homeUses, listenPlans, state.user, state.journalEntries.size) { HomeRanking.pick(homeCtx, state, homeUses) }
+            val declarationPlans by DeclarationPlanner.plans.collectAsState()
+            val cards = remember(homeUses, listenPlans, declarationPlans, state.user, state.journalEntries.size) { HomeRanking.pick(homeCtx, state, homeUses) }
             if (HomeRanking.Card.REFLECTION in cards) SermonReflectionCard(state, onSaveJournal = { viewModel.saveJournalEntry(it) }, onNavigate = onNavigate)
             if (HomeRanking.Card.SESSION in cards) RhythmSessionCard(state, onNavigate)
             FeelingCard(state, onNavigate)

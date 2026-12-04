@@ -972,7 +972,7 @@ val SANCTUARY_JOURNEYS: List<SanctuaryJourney> by lazy {
 }
 
 fun sanctuaryJourneyById(id: String): SanctuaryJourney? =
-    SanctuaryExternal.get(id) ?: SANCTUARY_JOURNEYS.firstOrNull { it.id == id } ?: Sermons.byId(id) ?: FacingSermons.byId(id)?.let { Sermons.resolve(it) } ?: HopeStories.byId(id)?.let { Sermons.resolve(it) } ?: BibleSermons.byId(id)?.let { Sermons.resolve(it) } ?: WELLNESS_SESSIONS.firstOrNull { it.id == id }
+    SanctuaryExternal.get(id) ?: SANCTUARY_JOURNEYS.firstOrNull { it.id == id } ?: Declarations.byId(id) ?: Sermons.byId(id) ?: FacingSermons.byId(id)?.let { Sermons.resolve(it) } ?: HopeStories.byId(id)?.let { Sermons.resolve(it) } ?: BibleSermons.byId(id)?.let { Sermons.resolve(it) } ?: WELLNESS_SESSIONS.firstOrNull { it.id == id }
         ?: SleepLibrary.CALM_ALL.firstOrNull { it.id == id } ?: MindLibrary.byId(id)?.journey ?: BibleStudies.byId(id) ?: breathJourneyFromId(id)
 
 /** Rebuilds an on-the-fly breathing session from its id ("breath_box_5"). */
@@ -994,4 +994,4 @@ fun momentsForHour(hour: Int): List<SanctuaryMoment> = when (hour) {
 
 /** Voice packs for paid sessions (the server serves them only to accounts with a plan). */
 fun paidJourneyPackIds(): Set<String> =
-    (SANCTUARY_JOURNEYS + WELLNESS_SESSIONS + SleepLibrary.CALM_ALL + MindLibrary.ALL.map { it.journey }).filter { it.premium }.map { com.holysteps.app.audio.VoicePacks.journeyPackId(it.id) }.toSet()
+    (SANCTUARY_JOURNEYS + WELLNESS_SESSIONS + SleepLibrary.CALM_ALL + MindLibrary.ALL.map { it.journey } + Declarations.ALL).filter { it.premium }.map { com.holysteps.app.audio.VoicePacks.journeyPackId(it.id) }.toSet()

@@ -342,23 +342,34 @@ private fun feelingLook(label: String, light: Boolean): Pair<androidx.compose.ui
 
 /**
  * The morning, midday or evening session, on Home at its time: only when the person turned that rhythm on (or it is
- * already their habit) and hasn't listened yet today. The rest of the time Home doesn't mention it.
+ * already their habit) and hasn't listened yet today. The rest of the time Home doesn't mention it. When no session is
+ * due, today's declaration takes the same card the same way (DeclarationPlanner): one due card at a time, the session first.
  */
 @Composable
 fun RhythmSessionCard(state: AppState, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
     val uses by Habits.uses.collectAsState()
     val plans by ListenPlanner.plans.collectAsState()
+    val declarationPlans by DeclarationPlanner.plans.collectAsState()
     val premiumOk = state.user.canUse(Feature.SANCTUARY_FULL)
+    val faith = state.user.contentMode.isFaith
     remember(premiumOk) { ListenPlanner.remember(context, state.user.contentMode.isFaith, premiumOk); 0 }
-    val j = remember(uses, plans) { ListenPlanner.dueOnHome(context, uses) } ?: return
-    val slot = ListenPlanner.slotFor(java.time.LocalDateTime.now().hour)
+    // (journey, emoji, label) of what is due now.
+    val due = remember(uses, plans, declarationPlans, faith, premiumOk) {
+        ListenPlanner.dueOnHome(context, uses)?.let { j ->
+            val slot = ListenPlanner.slotFor(java.time.LocalDateTime.now().hour)
+            Triple(j, slot.moment.emoji, slot.label)
+        } ?: DeclarationPlanner.dueOnHome(context, uses, faith, premiumOk)?.let { j ->
+            Declarations.slotOf(j.id)?.let { slot -> Triple(j, slot.emoji, slot.label) }
+        }
+    } ?: return
+    val (j, emoji, label) = due
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clickable { onNavigate("sanctuary/${j.id}") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(slot.moment.emoji, fontSize = 24.sp)
+            Text(emoji, fontSize = 24.sp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(com.holysteps.app.i18n.tr(slot.label), color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(com.holysteps.app.i18n.tr(label), color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Text(j.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(j.minutesLabel, color = TextMuted, fontSize = 12.sp)
             }
@@ -447,6 +458,7 @@ fun SermonReflectionCard(state: AppState, onSaveJournal: (String) -> Unit, onNav
  */
 object HomeRanking {
     const val MAX = 3
+    /** [SESSION] is the listening session due now, or today's declaration when no session is (RhythmSessionCard). */
     enum class Card { REFLECTION, SESSION, FIRST_WEEK, SEASON, RIGHT_NOW, FOR_YOU }
 
     fun pick(ctx: android.content.Context, state: AppState, uses: List<Habits.Use>): Set<Card> {
@@ -454,7 +466,9 @@ object HomeRanking {
         val sermonId = if (faith) runCatching { SermonWeek.current(ctx).id }.getOrNull() else null
         val eligible = buildList {
             if (sermonId != null && (SermonReflection.followUp(ctx, sermonId) != null || SermonReflection.shouldInvite(ctx, uses, sermonId))) add(Card.REFLECTION)
-            if (ListenPlanner.dueOnHome(ctx, uses) != null) add(Card.SESSION)
+            // The session due now, or else today's declaration (they share the one card).
+            if (ListenPlanner.dueOnHome(ctx, uses) != null ||
+                DeclarationPlanner.dueOnHome(ctx, uses, faith, state.user.canUse(Feature.SANCTUARY_FULL)) != null) add(Card.SESSION)
             if (!ctx.getSharedPreferences("first_week", android.content.Context.MODE_PRIVATE).getBoolean("closed", false) &&
                 FirstWeek.dayOf(state.user.trialUsedAt, PlanClock.now()) != 0) add(Card.FIRST_WEEK)
             if (faith && SeasonWalks.current(todayString()) != null) add(Card.SEASON)

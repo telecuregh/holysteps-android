@@ -12,8 +12,8 @@ import java.io.File
 class PremiumPacksTest {
     @Test fun exportPremiumPacks() {
         // Every list a paid session can come from: the Faith sleep library too (Bible stories, kids' stories, night prayers),
-        // which was missing, so those packs were downloadable without a plan.
-        val all = (SANCTUARY_JOURNEYS + WELLNESS_SESSIONS + SleepLibrary.FAITH_ALL + SleepLibrary.CALM_ALL).distinctBy { it.id }
+        // which was missing, so those packs were downloadable without a plan. Paid Faith Declarations too.
+        val all = (SANCTUARY_JOURNEYS + WELLNESS_SESSIONS + SleepLibrary.FAITH_ALL + SleepLibrary.CALM_ALL + Declarations.ALL).distinctBy { it.id }
         val ids = all.filter { it.premium }.map { VoicePacks.journeyPackId(it.id) }.distinct().sorted()
         assertTrue(ids.isNotEmpty())
         // Free sessions must never be gated.

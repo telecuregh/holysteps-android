@@ -82,9 +82,10 @@ object ListenPlanner {
         prefs(ctx).edit().putBoolean("faith", faith).putBoolean("premiumOk", premiumOk).apply()
     }
 
-    /** Called when a session starts playing, so it isn't picked again soon. */
+    /** Called when a session starts playing, so it isn't picked again soon. Declarations keep their own list. */
     fun heard(ctx: Context, journeyId: String) {
         if (journeyId.isBlank()) return
+        if (Declarations.isDeclaration(journeyId)) { DeclarationPlanner.heard(ctx, journeyId); return }
         val p = prefs(ctx)
         val list = recent(ctx).filter { it != journeyId } + journeyId
         p.edit().putString("recent", list.takeLast(RECENT_KEEP).joinToString(",")).apply()
@@ -136,14 +137,30 @@ object ListenPlanner {
         choose(pool(moment, faith, premiumOk), recent(ctx), System.currentTimeMillis() / 60_000L)
 
     /** Whether the person already listened to something from this part of the day today. */
-    fun listenedToday(slot: Slot, uses: List<Habits.Use>, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Boolean {
+    fun listenedToday(slot: Slot, uses: List<Habits.Use>, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Boolean =
+        playedToday(uses, now, zone) { sessionMoment(it) == slot.moment }
+
+    /**
+     * The moment a play counts toward in this rhythm. Declarations have their own rhythm (DeclarationPlanner), so hearing
+     * the morning declarations never counts as the morning session, or teaches its reminder time.
+     */
+    private fun sessionMoment(journeyId: String): SanctuaryMoment? =
+        if (Declarations.isDeclaration(journeyId)) null else sanctuaryJourneyById(journeyId)?.moment
+
+    /** Pure: whether a play that [counts] (given the journey id) happened today. */
+    internal fun playedToday(uses: List<Habits.Use>, now: Long, zone: ZoneId, counts: (String) -> Boolean): Boolean {
         val today = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone).toLocalDate()
         return uses.any { u ->
             if (!u.key.startsWith("play:")) return@any false
             val dt = LocalDateTime.ofInstant(Instant.ofEpochMilli(u.atMs), zone)
-            dt.toLocalDate() == today && sanctuaryJourneyById(u.key.removePrefix("play:"))?.moment == slot.moment
+            dt.toLocalDate() == today && counts(u.key.removePrefix("play:"))
         }
     }
+
+    /** Pure: on how many days of the last 30 there was a play that [counts]. */
+    internal fun playDays(uses: List<Habits.Use>, now: Long, zone: ZoneId, counts: (String) -> Boolean): Int =
+        uses.filter { it.key.startsWith("play:") && it.atMs >= now - 30 * 86_400_000L && counts(it.key.removePrefix("play:")) }
+            .map { LocalDateTime.ofInstant(Instant.ofEpochMilli(it.atMs), zone).toLocalDate() }.distinct().size
 
     /** Today's part-of-day session if it is due on Home now (rhythm on or already a habit, not heard today), else null. */
     fun dueOnHome(ctx: Context, uses: List<Habits.Use>, now: LocalDateTime = LocalDateTime.now()): SanctuaryJourney? {
@@ -157,27 +174,30 @@ object ListenPlanner {
 
     /** Whether this part of the day is the person's habit already: they listened in it on [LEARN_MIN_DAYS]+ days lately. */
     fun isHabit(slot: Slot, uses: List<Habits.Use>, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Boolean =
-        uses.filter { it.key.startsWith("play:") && it.atMs >= now - 30 * 86_400_000L && sanctuaryJourneyById(it.key.removePrefix("play:"))?.moment == slot.moment }
-            .map { LocalDateTime.ofInstant(Instant.ofEpochMilli(it.atMs), zone).toLocalDate() }.distinct().size >= LEARN_MIN_DAYS
+        playDays(uses, now, zone) { sessionMoment(it) == slot.moment } >= LEARN_MIN_DAYS
 
     /**
      * Pure: when the reminder should come. The median minute this person starts a session for [slot] (in its part of
      * the day, last 30 days), a little before, within [DRIFT_MAX_MIN] of [chosen]; [chosen] until there's enough to learn from.
      */
     fun reminderMinute(slot: Slot, chosen: Int, uses: List<Habits.Use>, now: Long = System.currentTimeMillis(),
-                       zone: ZoneId = ZoneId.systemDefault(), momentOf: (String) -> SanctuaryMoment? = { sanctuaryJourneyById(it)?.moment }): Int {
+                       zone: ZoneId = ZoneId.systemDefault(), momentOf: (String) -> SanctuaryMoment? = { sessionMoment(it) }): Int =
+        learnedMinute(slot.from, slot.to, chosen, uses, now, zone) { momentOf(it) == slot.moment }
+
+    /** Pure: [reminderMinute] for any rhythm: plays that [counts], started between [from] and [to] (minutes of the day). */
+    fun learnedMinute(from: Int, to: Int, chosen: Int, uses: List<Habits.Use>, now: Long, zone: ZoneId, counts: (String) -> Boolean): Int {
         val firsts = HashMap<LocalDate, Int>()
         for (u in uses) {
             if (!u.key.startsWith("play:") || u.atMs < now - 30 * 86_400_000L || u.atMs > now) continue
-            if (momentOf(u.key.removePrefix("play:")) != slot.moment) continue
+            if (!counts(u.key.removePrefix("play:"))) continue
             val dt = LocalDateTime.ofInstant(Instant.ofEpochMilli(u.atMs), zone)
             val m = dt.hour * 60 + dt.minute
-            if (m !in slot.from..slot.to) continue
+            if (m !in from..to) continue
             firsts[dt.toLocalDate()] = minOf(firsts[dt.toLocalDate()] ?: Int.MAX_VALUE, m)
         }
         if (firsts.size < LEARN_MIN_DAYS) return chosen
         val s = firsts.values.sorted()
-        return (s[s.size / 2] - LEAD_MIN).coerceIn(chosen - DRIFT_MAX_MIN, chosen + DRIFT_MAX_MIN).coerceIn(slot.from, slot.to)
+        return (s[s.size / 2] - LEAD_MIN).coerceIn(chosen - DRIFT_MAX_MIN, chosen + DRIFT_MAX_MIN).coerceIn(from, to)
     }
 
     /** The session the person most likely needs right now, with the reason shown to them; null when nothing stands out. */
@@ -210,10 +230,15 @@ object ListenPlanner {
         if (!p.getBoolean("on_${slot.name}", false)) { wm.cancelUniqueWork(slot.workName); return }
         Habits.init(ctx)
         val minute = reminderMinute(slot, p.getInt("min_${slot.name}", slot.defaultMinute), Habits.uses.value)
+        enqueueReminder(wm, slot.workName, minute, "slot", slot.name, now)
+    }
+
+    /** Runs [ListenReminderWorker] next at [minute] of the day (today if still ahead, else tomorrow), with [key] = [value]. */
+    internal fun enqueueReminder(wm: WorkManager, workName: String, minute: Int, key: String, value: String, now: LocalDateTime) {
         var at = now.toLocalDate().atStartOfDay().plusMinutes(minute.toLong())
         if (!at.isAfter(now)) at = at.plusDays(1)
-        wm.enqueueUniqueWork(slot.workName, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<ListenReminderWorker>()
-            .setInputData(workDataOf("slot" to slot.name))
+        wm.enqueueUniqueWork(workName, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<ListenReminderWorker>()
+            .setInputData(workDataOf(key to value))
             .setInitialDelay(java.time.Duration.between(now, at).toMillis(), TimeUnit.MILLISECONDS).build())
     }
 
@@ -225,25 +250,37 @@ object ListenPlanner {
         if (listenedToday(slot, Habits.uses.value)) return
         if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
         val j = todayPick(ctx, slot) ?: return
+        postReminder(ctx, CHANNEL_ID, tr("Daily listening"), "Your morning, midday and evening sessions, at the times you chose",
+            1700 + slot.ordinal, "sanctuary/${j.id}", tr(slot.notifyTitle), "${tr(j.title)} · ${j.minutesLabel}")
+        p.edit().putString("sent_${slot.name}", today).apply()
+    }
+
+    /** Posts a daily-rhythm reminder that opens [route] when tapped (creating its channel the first time). */
+    internal fun postReminder(ctx: Context, channelId: String, channelName: String, channelDescription: String, id: Int,
+                              route: String, title: String, text: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, tr("Daily listening"), NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = "Your morning, midday and evening sessions, at the times you chose" })
-        val id = 1700 + slot.ordinal
+            NotificationChannel(channelId, channelName, NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = channelDescription })
         val open = PendingIntent.getActivity(ctx, id,
-            Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("open_route", "sanctuary/${j.id}")
+            Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("open_route", route)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(ctx, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification).setContentTitle(tr(slot.notifyTitle))
-            .setContentText("${tr(j.title)} · ${j.minutesLabel}")
+        val n = NotificationCompat.Builder(ctx, channelId)
+            .setSmallIcon(R.drawable.ic_notification).setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(open).setAutoCancel(true).build()
         try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (_: SecurityException) { }
-        p.edit().putString("sent_${slot.name}", today).apply()
     }
 }
 
 class ListenReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
+        inputData.getString("decl")?.let { name ->
+            val slot = DeclarationPlanner.Slot.values().firstOrNull { it.name == name } ?: return Result.success()
+            DeclarationPlanner.fire(applicationContext, slot)
+            DeclarationPlanner.schedule(applicationContext, slot, LocalDateTime.now().plusMinutes(5))
+            return Result.success()
+        }
         if (inputData.getString("slot") == "BREATH") {
             BreathAdvisor.fire(applicationContext)
             BreathAdvisor.schedule(applicationContext, LocalDateTime.now().plusMinutes(5))

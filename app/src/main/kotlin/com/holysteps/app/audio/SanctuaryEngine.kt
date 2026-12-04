@@ -158,7 +158,11 @@ object SanctuaryEngine {
         VoiceReplacements.ensureLoaded(context)
         val journey = VoiceReplacements.resolve(original)
         com.holysteps.app.data.ListenPlanner.heard(context, original.id)
-        com.holysteps.app.data.FeatureUse.use("listen_" + if (original.id.startsWith("sermon_")) "sermon" else original.moment.name.lowercase())
+        com.holysteps.app.data.FeatureUse.use("listen_" + when {
+            original.id.startsWith("sermon_") -> "sermon"
+            com.holysteps.app.data.Declarations.isDeclaration(original.id) -> "declaration"
+            else -> original.moment.name.lowercase()
+        })
         // A recorded sermon or kids' story (added in the console): play the file, not a narrated script. Same
         // soundscape, sleep timer and screen-off playback as any other journey.
         if (journey.recordedUrl != null) {

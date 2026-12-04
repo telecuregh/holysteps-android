@@ -40,6 +40,8 @@ class HolyStepsApp : Application() {
         com.holysteps.app.data.SundayReflection.schedule(this)
         com.holysteps.app.data.ListenPlanner.init(this)
         com.holysteps.app.data.ListenPlanner.scheduleAll(this)
+        com.holysteps.app.data.DeclarationPlanner.init(this)
+        com.holysteps.app.data.DeclarationPlanner.scheduleAll(this)
         com.holysteps.app.data.HealthHelper.init(this)
         com.holysteps.app.data.BodyBasics.init(this)
         com.holysteps.app.data.BloodPressure.init(this)

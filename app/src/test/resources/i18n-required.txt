@@ -11401,3 +11401,16 @@ If you move it to this account, the other account can no longer use this email t
 Moving…
 Move this email to this account
 Use a different email
+Faith Declarations
+Declarations
+Short, bold words for your day. Grace says each line; you say it back.
+Morning declarations
+Afternoon declarations
+Bedtime declarations
+Every day at {0}
+Hear today's declaration
+Daily declarations
+Your morning, afternoon and bedtime declarations, at the times you chose
+Your morning declarations are ready
+Time for your afternoon declarations
+Your bedtime declarations are ready

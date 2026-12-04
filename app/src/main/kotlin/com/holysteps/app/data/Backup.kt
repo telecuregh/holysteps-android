@@ -77,7 +77,7 @@ object Backup {
         // The person's own logs and the choices they made, so a restore brings everything back. Values sealed with this
         // phone's key ("hse1:") go in opened (see snapshot) and are sealed again on their next save.
         "blood_pressure", "headache_tracker", "temp_log", "men_care", "women_care", "fertility_prefs", "loss_prefs", "her_cycle",
-        "rhythms", "sermon_reflection", "spirit_stress", "engagement", "listen_planner", "breath_advisor", "breath_haptics",
+        "rhythms", "sermon_reflection", "spirit_stress", "engagement", "listen_planner", "declaration_planner", "breath_advisor", "breath_haptics",
         "cycle_lock", "training_voice", "voice_pace", "form_coach", "home_shortcuts", "right_now", "first_week",
         "habit_circle_help", "live_rooms", "sermon_takes",
         // Left out on purpose: what belongs to this phone or this install (step_guard, step_trust, trust_report, route_seal,
