@@ -8,8 +8,8 @@ class SleepStoriesTest {
     private val all = SleepLibrary.FAITH_ALL + SleepLibrary.CALM_ALL
 
     @Test fun theLibraryIsComplete() {
-        assertEquals(20, SleepLibrary.FAITH_STORIES.size)
-        assertEquals(16, SleepLibrary.FAITH_KIDS.size)
+        assertEquals(32, SleepLibrary.FAITH_STORIES.size)
+        assertEquals(28, SleepLibrary.FAITH_KIDS.size)
         assertEquals(63, SleepLibrary.FAITH_NIGHT.size)
         assertEquals(14, SleepLibrary.CALM_STORIES.size)
         assertEquals(12, SleepLibrary.CALM_KIDS.size)

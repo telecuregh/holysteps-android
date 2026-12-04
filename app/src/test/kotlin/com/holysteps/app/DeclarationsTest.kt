@@ -38,7 +38,7 @@ class DeclarationsTest {
         assertEquals("ids are unique", items.size, items.map { it.id }.toSet().size)
         items.forEach { x ->
             // The voice pack is "j_<id>", and the server only serves names like that (^[a-z0-9_]{1,80}$).
-            assertTrue("id ${x.id}", Regex("^decl_[a-z0-9_]{1,73}$").matches(x.id))
+            assertTrue("id ${x.id}", Regex("^w?decl_[a-z0-9_]{1,73}$").matches(x.id))
             assertNotNull("slot '${x.slot}' of ${x.id}", DeclarationPlanner.Slot.of(x.slot))
             assertTrue("mode '${x.mode}' of ${x.id}", x.mode == Declarations.FAITH || x.mode == Declarations.WELLNESS)
             assertTrue("title of ${x.id}", x.title.isNotBlank())

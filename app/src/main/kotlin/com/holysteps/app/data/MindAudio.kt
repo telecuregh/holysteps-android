@@ -233,6 +233,210 @@ You are on your way back. Keep going.
 
 Breathe. And believe it — even just a little.
 """),
+        mind("men_before_you_say_it", "men", MindKind.SESSION, "Anger", "Before You Say It", "A short cooldown for when the heat is rising.",
+            false, listOf(), """
+If you're hot right now, if somebody just said the thing or did the thing, and you can feel the words lining up in your mouth, stay with me for two minutes.
+
+Here's what's happening. Your heart's speeding up. Your jaw's tight, your shoulders are up around your ears, and your hands might be balled up without you even noticing. Your body thinks it's in a fight. That's not a flaw. It's an old alarm doing its job, just at a bad moment for decisions.
+
+So let's bring the heat down a few degrees before you say anything. Breathe in slowly through your nose, and let it out even slower through your mouth, like you're cooling off a hot cup of coffee. Let's do a few together.
+
+[BREATHE CALM 3]
+
+Good. Now unclench your jaw. Drop your shoulders. Open your hands and lay them flat on your legs or on the table. Feel that? Your body just got the message that the fight isn't happening right this second.
+
+You're still allowed to be angry. Whatever set you off might really be wrong, and it might really need to be dealt with. But the man who handles it in ten minutes is going to handle it a whole lot better than the man who handles it right now.
+
+So here's your one thing for today. Before you text, call, or walk back into that room, give it ten minutes. Walk around the block, or step outside for some air. Then decide what you actually want to say, and say it calmly and plainly.
+
+You've got this. Ten minutes, and then you choose your words.
+"""),
+        mind("men_clocking_out", "men", MindKind.SESSION, "Burnout", "Clocking Out for Real", "For when you're home, but your head is still at work.",
+            false, listOf(), """
+You walked in the door a while ago. But be honest, are you actually here? Or are you still in the meeting, still rewriting that email in your head, still checking your phone in case something blew up?
+
+A lot of men live like this. The body comes home, and the job comes with it. You're at the dinner table nodding along while your mind is three days ahead. And then you wonder why you're exhausted all the time, even on weekends.
+
+Here's the thing. Burnout usually doesn't come from one brutal day. It comes from never really stopping between them. Your system needs a real off switch, and if it never gets one, it runs down. That's not weakness. That's wear and tear.
+
+So let's practice switching off, right now. Think of the one work thing that's taking up the most room in your head. Picture writing it on a sticky note and sticking it on a shelf by the door. It'll be there in the morning. You don't have to hold it tonight.
+
+[PAUSE 6 SECONDS]
+
+Now let your shoulders drop, and let one slow breath go all the way out. Notice the room you're actually in. The sounds, the people, the chair under you.
+
+[PAUSE 4 SECONDS]
+
+Here's your one thing for today. Build yourself a shutdown routine. Before you leave work, or close the laptop at home, write down tomorrow's top three tasks. Change your clothes, step outside for five minutes, and put your phone in another room for the first hour you're home.
+
+Work will always want more of you. Tonight, the people at home get the rest of you.
+"""),
+        mind("men_dad_gone", "men", MindKind.SESSION, "Grief", "When Your Dad Is Gone", "For the man who's lost his father, recently or long ago.",
+            false, listOf(), """
+If you've lost your dad, whether it was last month or twenty years ago, this is for you.
+
+Maybe you still reach for your phone to call him when something happens. Maybe you hear his words come out of your own mouth, and it stops you cold. Maybe you pick up one of his old tools, and it hits you all over again.
+
+Losing your father can shake the ground under a man in a way that's hard to explain. Overnight, you might feel like you've moved up a generation, like there's nobody standing between you and the world anymore. And a lot of men don't cry about it. They get quiet, or busy, or short-tempered. That's grief too.
+
+And if things with your dad were complicated, if there was distance, or hurt, or things you never got to say, your grief is just as real. You can miss the dad you had and grieve the dad you wished you'd had, both at the same time.
+
+Let's take a quiet moment for him. Picture his face, or his hands, or the way he laughed. Think of one thing he used to say.
+
+[PAUSE 8 SECONDS]
+
+Whatever came up, let it be there. You don't have to push it away.
+
+Here's your one thing for today. Tell somebody a story about him. Your kids, your brother, a friend. Or write down three things he taught you, even if one of them is something you've decided to do differently. Saying it out loud keeps him part of your life.
+
+You carry a lot of him with you. Let a little of it out today.
+"""),
+        mind("men_riding_the_urge", "men", MindKind.SESSION, "Recovery", "Riding Out the Urge", "A guided moment for when a craving hits hard.",
+            false, listOf(), """
+If you're feeling the pull right now, the drink, the bet, the pills, the thing you promised yourself you were done with, stay with me for a couple of minutes.
+
+First, a craving doesn't mean you're failing. It means you're in recovery. Cravings are part of the road, especially early on, and especially when you're tired, stressed, lonely, or bored. Every man who's gotten free of something has felt this exact pull.
+
+Here's something worth knowing. A craving feels like it'll keep climbing until you give in. But it doesn't. It moves like a wave. It builds, it peaks, and then it falls, often sooner than you'd expect, as long as you don't feed it.
+
+So let's ride this one out together. Notice where you feel it in your body. Your chest, your stomach, your hands, your jaw. Don't fight it. Just watch it, like a wave rolling in. Breathe with me.
+
+[BREATHE CALM 4]
+
+Good. Notice if it's shifted, even a little. Waves don't stay at the top.
+
+Now here's your one thing for today. Put some distance between you and the thing. Leave the room, leave the store, delete the app, pour it out. Then text one person who knows your story. Something like, rough night, the craving's loud. You don't need them to fix it. You just need to not be alone with it.
+
+And if you slip, it doesn't erase how far you've come. Tell someone, and start again. If you're stopping heavy drinking or certain drugs, talk to a doctor first, because quitting suddenly can be risky.
+
+This wave will pass. And you'll still be standing.
+"""),
+        mind("men_first_night_alone", "men", MindKind.SESSION, "Divorce", "The First Night Alone", "For your first night in a new place after the split.",
+            false, listOf(), """
+Maybe it's a new apartment with boxes still stacked by the door. Maybe it's a buddy's couch, a spare room, or a motel off the highway. Wherever you are, it's your first night on the other side of the split. And it's quiet in a way you didn't expect.
+
+You might be checking your phone every few minutes. You might feel angry, then numb, then scared, then relieved, all inside an hour.
+
+All of that is normal. The first night is one of the hardest. Not because it's the end of your story, but because everything feels unfamiliar at once. The bed. The sounds. The silence where the noise of your family used to be.
+
+Let's slow it down for a second. Look around the room and find one thing that's yours. Your jacket, your keys, your coffee mug. Rest your eyes on it, and take a slow breath.
+
+[PAUSE 6 SECONDS]
+
+That's a small piece of home. You'll build more of it, one thing at a time.
+
+Here's your one thing for tonight. Take care of three basics. Eat something real, even if it's simple. Make the bed, so it feels like a place to rest. And text one person who's in your corner. First night in the new place, it's rough. That's enough.
+
+Go easy on the alcohol tonight. It makes a hard night darker.
+
+And if the dark ever gets heavy enough that you think about not being here, reach out to a crisis line where you live, or call your local emergency number. Tonight, if you need to.
+
+You made it through today. Now just get through tonight.
+"""),
+        mind("men_after_the_handoff", "men", MindKind.SESSION, "Divorce", "After the Handoff", "For the drive home after dropping the kids at their other home.",
+            false, listOf(), """
+You just dropped them off. You watched them walk up to the door, maybe turn and wave, and then they were gone inside. Now you're sitting in the car, and the back seat is quiet.
+
+Maybe there's a little shoe under the seat, or a juice box, or a drawing they left behind. Maybe you held it together the whole time. Smiling, high fives, see you soon, buddy. And now that they can't see you, it hits.
+
+If that's you, you're not alone. For a lot of dads, handoffs are one of the hardest parts of a split. And the fact that you held it together for them, that you kept it calm and warm so they didn't have to carry your feelings, that's love. That's you doing your job well.
+
+But you don't have to hold it anymore right now. Before you start the car, let your hands rest in your lap, and let your breathing slow down.
+
+[PAUSE 8 SECONDS]
+
+Whatever you're feeling, sadness, anger, guilt, emptiness, it makes sense. It means you love them.
+
+Here's your one thing for today. Make a plan for the first hour after every handoff, so you're not just driving home to an empty house. Call a friend on the way. Hit the gym. Grab dinner somewhere with people around. And put your next day with the kids on your calendar where you can see it, so you've got something to count down to.
+
+If your kids are old enough, send a short message later tonight. Love you, see you Thursday. Keep it light, and keep it about them.
+
+They're coming back. And you'll be ready when they do.
+"""),
+        mind("men_lonely_at_home", "men", MindKind.SESSION, "Loneliness", "Lonely in Your Own House", "When people are all around you, but no one really knows you.",
+            false, listOf(), """
+You can be surrounded by people and still be lonely. You've got a partner, maybe kids, coworkers, a group chat that never stops buzzing. And still, there's this feeling that nobody actually knows what's going on inside you.
+
+For a lot of men, it's because people know your role, not you. You're the dad. The boss. The fixer. The guy who's always fine. And somewhere along the way, playing that part got easier than being honest. So you carry the worry about money, or your health, or the job, or the thing from years ago, all by yourself, in a full house.
+
+Here's the thing. Loneliness isn't really about how many people are around you. It's about the gap between the connection you have and the connection you need. And that gap can be wide, even at your own dinner table.
+
+Let's sit with that for a moment. Ask yourself, what's one thing I'm carrying right now that nobody in my life knows about?
+
+[PAUSE 8 SECONDS]
+
+You don't have to do anything with it yet. Just notice how heavy it's been.
+
+Now here's your one thing for today. Tonight, tell one person in your life one true sentence about how you're really doing. Not a speech, just one sentence. Something like, work's been heavier than I've let on. Or, I've been in a strange headspace lately. Then let them respond, and listen.
+
+That one sentence lets someone see the man behind the role. And being seen is where this kind of lonely starts to ease.
+
+You don't have to be fine all the time. Let somebody in.
+"""),
+        mind("men_be_a_regular", "men", MindKind.SESSION, "Loneliness", "Somewhere to Be a Regular", "When your evenings are quiet and you're ready for people again.",
+            false, listOf(), """
+If your evenings and weekends have gotten quiet, too quiet, this is for you.
+
+Maybe you could go a whole weekend without a real conversation. The TV stays on just for the noise. You scroll, you eat, you go to bed, and Monday comes around again.
+
+Here's something worth knowing. A lot of men's friendships didn't come from effort. They came from places. The locker room. The job site. The dorm. The team. You saw the same faces over and over, and friendship just happened. When those places went away, a lot of those friendships went with them. That's not because something's wrong with you. It's because the place disappeared.
+
+So the answer usually isn't trying harder to be likable. It's finding a new place.
+
+Take a breath, and let's think about it together. Picture the week ahead. Where could you show up at the same time, around the same people? A gym class, a rec league, a volunteer crew, a woodworking shop, a running group, the same diner counter on Saturday mornings.
+
+[PAUSE 6 SECONDS]
+
+Got one in mind? That's your one thing for this week. Go there. Then go back next week, and the week after that. The first time might feel awkward, and that's normal. By the third or fourth time, people start nodding at you. Keep going, and pretty soon they know your name.
+
+You don't have to make a friend on day one. You just have to keep showing up until you're a regular.
+
+And if the quiet ever turns into a heaviness you can't shake, talk to your doctor. You deserve people around you, and you deserve help.
+"""),
+        mind("men_worst_day", "men", MindKind.SESSION, "Self-Worth", "More Than Your Worst Day", "When one mistake has you believing you are the mistake.",
+            false, listOf(), """
+Maybe you blew it. You said something you can't take back, lost money you couldn't afford to lose, or let down someone who was counting on you. And now it's playing on a loop. Underneath the replay there's a voice saying, this is who you really are. You're a screwup.
+
+Let's slow that down, because there are two different things going on.
+
+Guilt says, I did something bad. Shame says, I am bad. Guilt can actually be useful. It points to something you can fix, and it pushes you to make it right. Shame just makes you want to hide, numb out, or give up. And shame is a liar. It takes one moment and tries to turn it into your whole identity.
+
+Try this with me. Say the mistake in one plain sentence, out loud or in your head. Not the whole story, just the facts. Then add this. That's something I did. It isn't all I am.
+
+[PAUSE 6 SECONDS]
+
+Say it once more, and let it land. That's something I did. It isn't all I am.
+
+[PAUSE 4 SECONDS]
+
+Now here's your one thing for today. Take one step toward repair. Make the apology, with no excuses attached. Make the phone call. Set up the payment plan. Or if there's nothing left to fix, decide on one thing you'll do differently next time, and write it down.
+
+Then let it be done for today. Replaying it all night won't make it right. Doing the next right thing will.
+
+You're a man who made a mistake. That makes you human, not worthless. Your worst day doesn't get to define the rest of them.
+"""),
+        mind("men_measuring_up", "men", MindKind.SESSION, "Self-Worth", "Measuring Yourself Against Other Men", "When every other guy seems further ahead than you are.",
+            false, listOf(), """
+Be honest. How many times today did you compare yourself to another man? The guy from high school with the boat and the perfect family photos. The brother-in-law who just got promoted again. The friend with the bigger house, the better body, the kids who seem to have it all together.
+
+And every time, you come out behind.
+
+Comparing yourself to other men is about as human as it gets. But here's the problem. You're comparing your inside to their outside. You know all your own doubts, your debts, the arguments, the nights you lie awake. And all you see of them is the highlight reel. You don't see what they're carrying. Trust me, they're carrying something.
+
+And when you measure yourself against everybody else, you can never really win. There'll always be someone with more.
+
+Let's take a breath and step off that scoreboard for a minute.
+
+[BREATHE CALM 3]
+
+Now think about what you've actually carried. Not what you've got, but what you've gotten through. The hard year you survived. The job you showed up to when you didn't want to. The people who are better off because you're in their life.
+
+Here's your one thing for today. Grab a piece of paper or open the notes on your phone, and write down three hard things you've gotten through, and one way you've shown up for somebody else lately. Read it back slowly. That's your real record.
+
+Then, if there's one account or one feed that leaves you feeling small every time, mute it for a while.
+
+Your life isn't a race against other men. It's yours. Measure it by what you're building, and who you're becoming.
+"""),
         mind("women_emotions_valid", "women", MindKind.SESSION, "Anxiety", "Your Emotions Are Valid", "You were not built to feel less. Here's permission to feel it all.",
             true, listOf(), """
 If anyone has told you that you're too emotional — too sensitive, too much, too intense — this is for you.
@@ -433,6 +637,192 @@ Say it. And remember it.
 
 Breathe. You are still there.
 """),
+        mind("women_burnout_rest", "women", MindKind.SESSION, "Burnout", "When Rest Doesn't Reach You", "For the tired that a weekend off just can't touch.",
+            false, listOf(), """
+If you're tired in a way that sleep doesn't fix, this is for you. Maybe you took a day off and came back just as empty. Maybe you used to care about your work, your home and the people counting on you, and lately you mostly feel numb, or short-fused, or like you're watching yourself go through the motions.
+
+That's not laziness. It's what happens when you've been giving more than you get back for a long time, with no real break. Your body is telling you the truth.
+
+So let's give it a real break, right now. Let your shoulders drop. Unclench your jaw. Let your hands go loose. Breathe with me for a few slow rounds.
+
+[BREATHE CALM 3]
+
+Here's the thing about rest when you're burned out. Sometimes it doesn't reach you because part of you never clocks out. You're on the couch, but your mind is still answering emails and planning dinner. Real rest needs a door that closes, even for a few minutes.
+
+So today, do two small things. Pick one task that doesn't truly have to be yours, or doesn't have to happen this week, and let it go. Hand it off, push it back, or let it be good enough. Then give yourself ten minutes that belong to no one. No phone, no chores. Sit outside, take a slow shower, look out the window. You don't have to earn it.
+
+If this exhaustion has hung on for weeks, or it's sliding toward hopeless, talk to your doctor or a counselor. You deserve real help.
+
+You're not failing. You're depleted. And depleted can be refilled, a little at a time.
+"""),
+        mind("women_grief_waves", "women", MindKind.SESSION, "Grief", "When Grief Catches You Off Guard", "A song, a smell, a date. When the wave comes out of nowhere.",
+            false, listOf(), """
+Maybe it happened in the grocery store. A song came on, or you saw her favorite cereal, or someone laughed the way he used to laugh. And all of a sudden you were crying in the aisle, wondering where that came from when you'd been doing okay.
+
+If grief just caught you off guard, take a breath. You're not going backward. This is how grief moves. It doesn't keep a schedule. It comes in waves, and some of them arrive with no warning at all. A wave like this doesn't erase the healing you've done. It's love, showing up with nowhere to go.
+
+So let it be here for a moment. You don't have to push it down or explain it to anyone. Put one hand on your chest. Feel it rise and fall. Breathe in slowly, and let the breath out like a long sigh.
+
+[PAUSE 6 SECONDS]
+
+Now gently notice where you are. Feel your feet on the floor. Name three things you can see. You're here, in this moment, and you're safe enough to feel this.
+
+When you're ready, here's one thing for today. Give that love somewhere to go. Say their name out loud. Write them a few lines. Text someone who knew them and say, I was thinking about her today. Grief gets a little lighter when it's shared.
+
+And if the waves are so strong, for so long, that you can't eat, sleep or get through your days, please talk to a doctor or a grief counselor. You don't have to carry this alone.
+
+The wave will pass. The love stays.
+"""),
+        mind("women_pmdd_snap", "women", MindKind.SESSION, "PMS/PMDD", "After You Snap", "For the moment the hard week boils over, and what to do next.",
+            false, listOf(), """
+If you just snapped at someone you love, or you're shaking with a feeling that seems way too big for what just happened, and you know your period is coming, this is for you.
+
+First, take a breath. You're not a monster, and you're not broken. In the days before a period, some women's brains react strongly to normal hormone shifts. Irritability can rise fast. The fuse gets short. Things that would roll off you in another week suddenly feel unbearable. That's real, and it has a pattern.
+
+Right now, let's bring your body down a notch. Let your hands open. Drop your shoulders. Breathe with me.
+
+[BREATHE CALM 3]
+
+Now, let the shame step aside for a second. Shame says, you're terrible. The truth is more useful. You're having a hard week, and you reacted. Both things can be true: your feelings make sense, and the person on the other end may still need a repair.
+
+So here's one thing for today. When you're a little calmer, go back and say something simple. I'm sorry I snapped. It's my hard week, and it wasn't about you. That's not groveling. It's love. Then give yourself the same kindness. Cancel one thing if you can. Eat something real. Go to bed early.
+
+If this happens every month and it's wrecking your relationships or your work, write down how you feel each day for two cycles and take that to your doctor. PMDD is real, and it's treatable. And if your hard week ever brings thoughts of not wanting to be here, reach out to a crisis line where you live, right away.
+
+This week will end. You're still you.
+"""),
+        mind("women_night_feed", "women", MindKind.SESSION, "Postpartum", "Awake at the Night Feed", "For the quiet hours when it's just you, the baby and your thoughts.",
+            false, listOf(), """
+If you're up in the middle of the night with your baby, maybe feeding, maybe rocking, maybe just sitting in the dark waiting for the crying to stop, this is for you. You don't have to do anything right now except keep doing what you're doing.
+
+The night feeds can be the loneliest part of new motherhood. The house is quiet. Everyone else seems to be asleep. And your thoughts get loud. Am I doing this right? Why don't I feel the way I thought I would? If your mind is spinning like that, you're not the only one. Right now, all over the world, other new moms are awake in the dark, asking the same questions.
+
+Let your shoulders soften. Breathe in slowly, and breathe out even slower. Feel your body held by the chair or the bed beneath you.
+
+[PAUSE 5 SECONDS]
+
+You don't have to love every minute. Tired and loving can live in the same heart. So can grateful and overwhelmed.
+
+Here's one thing for today, when the sun comes up. Ask your partner, a friend or a family member to take a feeding or watch the baby for a few hours, so you can sleep without listening for every sound. Sleep isn't a luxury right now. It's part of how you heal.
+
+And if the heaviness lasts more than two weeks, or you're having scary thoughts, or you just don't feel like yourself, call your doctor or midwife. If you ever feel like you might harm yourself or your baby, call your local emergency number right away.
+
+You're not alone in the dark. Morning is coming.
+"""),
+        mind("women_gray_days", "women", MindKind.SESSION, "Depression", "When Everything Feels Gray", "For the flat, numb days when nothing seems to matter.",
+            false, listOf(), """
+If the color has drained out of things lately, this is for you. Maybe it's not sadness, exactly. It's more like flat. Food doesn't taste like much. The shows you used to love don't hold you. People talk and you nod along, but it's like you're behind glass.
+
+Let's be clear about one thing. Numbness isn't you being cold or ungrateful. It's one of the most common ways depression shows up. When your mind has carried too much for too long, it can turn the volume down on everything, the good along with the bad.
+
+So right now, I'm not going to ask you to feel joy. Just notice. Feel the air on your skin. Notice what you can hear, near and far. Let your breath come and go on its own.
+
+[PAUSE 5 SECONDS]
+
+That noticing counts. It's a small way of coming back into your body.
+
+Here's one thing for today. Do one small thing that used to bring you even a flicker of good, and do it without needing to enjoy it. Step outside for five minutes. Put on one song you used to love. Text one person a simple hello. Don't grade how it feels. You're just giving the color a chance to come back.
+
+If this gray has lasted more than two weeks, please tell your doctor or a counselor. Depression is common, and it's treatable. And if you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
+
+You're still in there. Gray isn't forever.
+"""),
+        mind("women_heavy_morning", "women", MindKind.SESSION, "Depression", "When Mornings Feel Impossible", "When getting out of bed feels like climbing a mountain.",
+            false, listOf(), """
+If you're lying in bed right now, and getting up feels like more than you can manage, this is for you. Maybe you've been staring at the ceiling, running through everything the day needs from you. Or maybe you just feel heavy, like your body is full of wet sand.
+
+For a lot of people with depression, mornings are the hardest part of the day. The weight is real. It isn't a lack of willpower, and you don't have to beat yourself up for it. Beating yourself up just adds more weight.
+
+So let's not tackle the whole day. Let's just take the next tiny step. Breathe with me, slow and easy.
+
+[BREATHE CALM 2]
+
+Now wiggle your fingers and your toes. Stretch your arms over your head if you can. Turn toward the light in the room.
+
+Here's the plan for today, and it's a small one. Sit up. Put your feet on the floor. Drink a glass of water. That counts. If you can, open a curtain and let some daylight in. Then pick just one more thing, like a shower or a slice of toast. Small steps aren't a sign that you're failing. They're how people climb out.
+
+If mornings like this have been going on for more than two weeks, please tell your doctor or a counselor. You deserve care, not just grit. And if you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
+
+Feet on the floor. That's your first win today, and it's a real one.
+"""),
+        mind("women_divorce_future", "women", MindKind.SESSION, "Divorce", "The Future You Pictured", "Grieving the life you planned, not just the marriage.",
+            false, listOf(), """
+If your marriage has ended, or it's ending right now, this is for you. Here's something people don't always say. You're not only losing a partner. You're losing a whole future you had pictured. The holidays you thought you'd have. The way you'd grow old. That's a real loss, and it deserves to be grieved.
+
+Maybe you chose to leave, and you still feel this. Maybe it wasn't your choice at all. Either way, you're allowed to mourn, even if part of you is also relieved, or angry, or numb. Mixed feelings don't mean you're doing it wrong.
+
+Take a slow breath with me. Let it fill your chest, and let it go.
+
+[PAUSE 4 SECONDS]
+
+Now picture that old future for a moment. Not to hurt yourself. Just to see it clearly. And then, quietly, tell it goodbye. You might say it in your head: I wanted that, and it's not coming, and I'm allowed to be sad.
+
+[PAUSE 4 SECONDS]
+
+Here's what's also true. An empty space is painful, but it's also open. You don't need a new plan today. You just need one small piece of a new life that's yours.
+
+So for today, do one thing the old version of your life didn't have room for. Rearrange a room. Cook the meal only you like. Sign up for the class you kept putting off. Call the friend who drifted away. It doesn't have to be big. It just has to be yours.
+
+And if the grief feels too heavy to carry, a counselor who works with divorce can help you sort through it.
+
+The future you pictured is gone. Your future isn't.
+"""),
+        mind("women_divorce_reply", "women", MindKind.SESSION, "Divorce", "Before You Hit Send", "When a message from your ex sets you on fire.",
+            false, listOf(), """
+If a message from your ex just landed, and your heart is pounding, and your thumbs are already itching to type something back, this is for you. Before you answer, give yourself two minutes.
+
+Whatever you're feeling makes sense. Maybe it's anger. Maybe hurt, or that old familiar feeling of being misunderstood. After a split, one text can pull you right back into every fight you ever had. Your body reacts before your mind can catch up. That's normal.
+
+But a reply written in the first rush of feeling usually isn't the one you'd choose later. So let's slow your body down first. Put the phone face down. Breathe with me.
+
+[BREATHE CALM 4]
+
+Now ask yourself a few quiet questions. What actually needs an answer here? Is there a fact, a time, or a decision about the kids? And does it need an answer right now, or can it wait until tomorrow?
+
+Here's one thing to do today. If you do need to respond, keep it brief, kind, informative and firm. Answer the practical part, skip the bait, and leave out the history. You don't have to defend yourself in every message. You don't have to win. Read it once more before you send it, and ask, would I be okay with a judge, or my kids someday, reading this?
+
+And if most of your conversations with your ex leave you feeling scared or controlled, that's worth telling a counselor or someone you trust. You deserve to feel safe.
+
+Your peace is worth more than the last word.
+"""),
+        mind("women_lonely_evening", "women", MindKind.SESSION, "Loneliness", "The Long Quiet Evening", "For when the day ends and there's no one to tell about it.",
+            false, listOf(), """
+If it's evening, and the house is quiet, and you've got no one to tell about your day, this is for you. Maybe something happened today, something funny or frustrating, and you reached for your phone and realized there wasn't really anyone to send it to. Maybe the TV's on just for the sound of voices.
+
+Loneliness at the end of the day can feel especially sharp. And it can whisper some unkind things. Nobody would notice if you disappeared for a week. Everyone else has their people. Let's be honest about what that voice is. Loneliness is a signal, like hunger or thirst. It tells you that you need connection. It doesn't tell you that you're unlovable.
+
+So let's take care of you for a moment. Get comfortable. Wrap yourself in a blanket if there's one nearby. Breathe with me, slowly.
+
+[BREATHE CALM 3]
+
+Now think of one person. Not a whole circle, just one. A cousin, an old coworker, a neighbor, the friend you lost touch with. Someone who'd probably be glad to hear from you.
+
+Here's your one thing for tonight. Send them a short message. You don't have to explain the gap or make it a big deal. Something like, hey, I was thinking about you, how are you? And then put the phone down and let it be. If they answer, wonderful. If not tonight, you still did something brave.
+
+If the loneliness has started to feel like a heavy, lasting low, talk to your doctor or a counselor. It's okay to need more support.
+
+You're not too much, and you're not forgotten. You're just ready for more connection.
+"""),
+        mind("women_new_town", "women", MindKind.SESSION, "Loneliness", "New Place, No People Yet", "When you've moved and haven't found your people.",
+            false, listOf(), """
+If you've moved recently, for a job, a partner, or a fresh start, and you don't have your people yet, this is for you. Maybe you know where the grocery store is now, but there's nobody you could call if your car broke down. Maybe weekends stretch out long and quiet, and photos of friends back home bring a pang every time.
+
+That ache is normal. Friendships take time to grow, and starting over as an adult is hard. It's not a sign that something's wrong with you. It's a sign that you left something that mattered, and you're ready to build again.
+
+Let's pause here. Put a hand on your heart, or on your stomach. Breathe in slowly, and let it out.
+
+[PAUSE 5 SECONDS]
+
+Here's something that helps. Instead of trying to find friends all at once, try finding a place you'll keep showing up. The same coffee shop on Saturday mornings. A weekly class. A volunteer shift. A walking group. When you keep seeing the same faces, small talk slowly turns into real talk. Most friendships grow out of repetition, not one perfect conversation.
+
+So for today, pick one place, and put it on your calendar for this week and next. Then go, even if you feel awkward. Say hi to one person. Learn one name. That's enough.
+
+And keep the old friendships going, too. A quick call home can carry you while the new ones grow.
+
+If you've been feeling low for weeks, it's worth finding a doctor or counselor in your new area. That's part of settling in, too.
+
+You're not behind. You're planting. Give it a few seasons.
+"""),
         mind("bstory_david_cave", "men", MindKind.STORY, "Depression", "David in the Cave", "The man after God's own heart hid in a cave and asked, How long? His honesty is where hope started.",
             true, listOf(), """
 This is a Bible story for the middle of your day. You don't have to close your eyes. Just listen.
@@ -483,7 +873,7 @@ Don't stay alone in the cave. David's family came. Then four hundred hurting men
 
 And get real help. Depression is common, and it's treatable. Talk to your doctor or a counselor. God works through them too.
 
-If it ever gets so dark you think about not being here, call or text nine eight eight, right now, any time. Someone will answer.
+If it ever gets so dark you think about not being here, reach out to a crisis line where you live, or call your local emergency number, right now. Someone will answer.
 
 The cave isn't the end of your story. Trust, and keep going.
 """),
@@ -543,7 +933,7 @@ Walk it off before you talk it out. Jonah walked out of the city. Go take a walk
 
 And if your anger is scaring the people you love, talk to a counselor. Strong men work on this all the time.
 
-Jonah wished he could die. If you ever feel that way, angry or not, call or text nine eight eight. Right away.
+Jonah wished he could die. If you ever feel that way, angry or not, reach out to a crisis line where you live, or call your local emergency number. Right away.
 
 Doest thou well to be angry? Sit with that question today.
 """),
@@ -593,7 +983,7 @@ Say their name. David said it again and again. Talking about the person you lost
 
 Let your people see you. David went back to the gate. Grieve, and let someone walk with you while you do.
 
-And if months go by and the heaviness won't lift, or you can't work or sleep, or you're numbing it with drinking, see your doctor. If you ever think about not being here, call or text nine eight eight.
+And if months go by and the heaviness won't lift, or you can't work or sleep, or you're numbing it with drinking, see your doctor. If you ever think about not being here, reach out to a crisis line where you live, or call your local emergency number.
 
 My son, my son. Love that deep deserves to be grieved out loud.
 """),
@@ -705,7 +1095,7 @@ Get a helper. God gave Elijah Elisha. Ask someone to take something off your pla
 
 Make some quiet. God wasn't in the fire. He was in the still small voice. Turn the noise down, even for ten minutes.
 
-Elijah asked to die. If you've felt like that, please talk to your doctor, and call or text nine eight eight any time.
+Elijah asked to die. If you've felt like that, please talk to your doctor, and reach out to a crisis line where you live, or call your local emergency number.
 
 Arise and eat. The journey is too great for you alone.
 """),
@@ -759,7 +1149,7 @@ Go back to the fire. Jesus met Peter in the same kind of place he'd failed, and 
 
 Find something to do for someone else. Feed my sheep. Helping another person is one of the surest signs you're coming back.
 
-Stay with your treatment and your people, even on good days. And if a hard season starts coming back, don't wait. Call your doctor. If you think about not being here, call or text nine eight eight.
+Stay with your treatment and your people, even on good days. And if a hard season starts coming back, don't wait. Call your doctor. If you think about not being here, reach out to a crisis line where you live, or call your local emergency number.
 
 Come and dine. Then take the next step.
 """),
@@ -873,7 +1263,7 @@ Tell the whole truth. She told Jesus all of it. You can bring all of it to God, 
 
 Plan gently for your hard week. Lighten your schedule where you can, rest more, and tell the people closest to you what helps.
 
-Some women with PMDD have very dark thoughts that week, even of not wanting to be here. If that's you, you're not alone. Call or text nine eight eight any time, and tell your doctor.
+Some women with PMDD have very dark thoughts that week, even of not wanting to be here. If that's you, you're not alone. Reach out to a crisis line where you live, or call your local emergency number, and tell your doctor.
 
 Daughter, go in peace. You are seen, and you belong.
 """),
@@ -921,14 +1311,17 @@ If you just had a baby and you feel exhausted, numb, scared, hopeless, or not li
 
 Tell someone what aileth you. Your doctor, your partner, a friend. You don't have to wait for your six week checkup. Call your doctor today, and tell them about any scary thoughts too.
 
-Save this number: one eight three three, T L C, M A M A. That's one eight three three, eight five two, six two six two. The National Maternal Mental Health Hotline. Call or text, any time, day or night.
+Find the number for a maternal mental health helpline where you live, and save it in your phone.
 
 Let people help with the nights. Sleep is part of healing.
 
-And if you ever have thoughts of harming yourself or your baby, or of not wanting to be here, call or text nine eight eight, or call nine one one, right away.
+And if you ever have thoughts of harming yourself or your baby, or of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number, right away.
 
 The well is there. Ask someone to help you see it.
 """),
+    )
+
+    private fun part2(): List<MindItem> = listOf(
         mind("bstory_naomi_ruth", "women", MindKind.STORY, "Grief", "Call Me Bitter", "Naomi lost her husband and both her sons, and changed her name to Bitter. She didn't walk home alone.",
             false, listOf(), """
 This is a Bible story for the middle of your day. Take a breath, and listen.
@@ -983,7 +1376,7 @@ Grief takes time. Naomi's story covers months, even years. There's no deadline f
 
 Watch for the small signs of life coming back. A laugh. A plan. A reason to get up. They don't erase the loss. They grow alongside it.
 
-If months go by and you can't eat, sleep, or get through your days, talk to your doctor or a grief counselor. And if you ever think about not wanting to be here, call or text nine eight eight.
+If months go by and you can't eat, sleep, or get through your days, talk to your doctor or a grief counselor. And if you ever think about not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 I went out full. But empty isn't the end of your story either.
 """),
@@ -1035,13 +1428,10 @@ Talk to yourself like someone you love. Would you say the things you say to your
 
 Step away from the comparisons that keep you small. Leah lived next to Rachel every day. Mute the accounts, or step back from the voices, that leave you feeling less.
 
-And if the voice in your head gets so loud it's hurting your life, or you start thinking about hurting yourself, please talk to a counselor or your doctor. You can always call or text nine eight eight.
+And if the voice in your head gets so loud it's hurting your life, or you start thinking about hurting yourself, please talk to a counselor or your doctor. You can always reach out to a crisis line where you live, or call your local emergency number.
 
 Now will I praise the Lord. You were seen all along.
 """),
-    )
-
-    private fun part2(): List<MindItem> = listOf(
         mind("bstory_martha", "women", MindKind.STORY, "Burnout", "Martha, Martha", "Martha was doing everything for everyone, and nobody was helping. Jesus said her name twice, gently.",
             false, listOf(), """
 This is a Bible story for the middle of your day. Even if you only have a few minutes, they're yours.
@@ -1096,7 +1486,7 @@ Drop one thing on purpose this week. Let something be good enough instead of per
 
 And sit at His feet, even for ten minutes. No list. No phone. Just rest.
 
-If the exhaustion doesn't lift, or you're feeling hopeless, talk to your doctor. Burnout can turn into depression. And if you ever think about not wanting to be here, call or text nine eight eight.
+If the exhaustion doesn't lift, or you're feeling hopeless, talk to your doctor. Burnout can turn into depression. And if you ever think about not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 Martha, Martha. You don't have to carry many things. One thing is needful.
 """),
@@ -1160,7 +1550,7 @@ Let God bind the wound. Pray honestly. Tell Him exactly how much it hurts. He he
 
 Don't carry it alone. Talk to your pastor, a counselor, a brother you trust. The months right after a split are the hardest for men.
 
-And if it ever gets so dark that you think about not being here, call or text nine eight eight. Any time, day or night.
+And if it ever gets so dark that you think about not being here, reach out to a crisis line where you live, or call your local emergency number.
 
 God is doing a new thing. You may not see it yet. But He's making a way, even here.
 """),
@@ -1224,9 +1614,1165 @@ Bring Him the whole story. Jesus already knows all things that ever you did, and
 
 Let your story help someone. Not today maybe. But one day, what you survived can give another woman hope.
 
-Get support. Talk to your pastor, a Christian counselor, or a women's group. And if you're leaving a relationship where you were hurt or threatened, your safety matters. Call the National Domestic Violence Hotline at one eight hundred, seven nine nine, seven two three three. If you ever think about not being here, call or text nine eight eight.
+Get support. Talk to your pastor, a Christian counselor, or a women's group. And if you're leaving a relationship where you were hurt or threatened, your safety matters. Reach out to a domestic violence helpline where you live, or call your local emergency number if you're in danger. If you ever think about not being here, reach out to a crisis line where you live.
 
 He healeth the broken in heart. That includes yours.
+"""),
+        mind("bstory_naaman_rage", "men", MindKind.STORY, "Anger", "Naaman Walks Away Angry", "A proud soldier's temper nearly cost him his healing.",
+            false, listOf(), """
+This is a Bible story for a man whose temper keeps getting in his way. You don't have to do anything but listen.
+
+[PAUSE 2 SECONDS]
+
+Naaman was the kind of man other men wanted to be. He was the commander of the whole army of Syria. Second Kings chapter five, verse one says he "was a great man with his master, and honorable," and that "he was also a mighty man of valor, but he was a leper."
+
+All that rank and respect, and under his armor, his skin was being eaten away by a disease nobody could cure. Here was one enemy he couldn't fight his way past.
+
+Then a young servant girl in his house, an Israelite who'd been taken captive, spoke up. She told Naaman's wife there was a prophet in Israel who could heal him. So Naaman loaded up silver and gold and fine clothes, got a letter from his king, and rode off to Israel with his horses and chariots.
+
+[PAUSE 2 SECONDS]
+
+He pulled up at the prophet Elisha's door, a great general waiting to be received, and Elisha didn't even come outside. He sent a messenger with a simple instruction. Verse ten: "Go and wash in the Jordan seven times, and your flesh shall come again to you, and you shall be clean."
+
+That should have been the best news of his life. Instead, verse eleven says, "But Naaman was angry, and went away." And he said, "Behold, I thought, 'He will surely come out to me, and stand, and call on the name of the Lord his God, and wave his hand over the place, and heal the leper.'"
+
+I thought. Do you hear it? Naaman had a picture in his head of how this was supposed to go, and how he deserved to be treated. When it didn't go that way, he felt disrespected, and he blew up. He even insulted the river. Verse twelve: "Aren't Abanah and Pharpar, the rivers of Damascus, better than all the waters of Israel?" And then, "So he turned and went away in a rage."
+
+The cure was right there, and his anger was about to carry him all the way home, still sick.
+
+[PAUSE 2 SECONDS]
+
+But Naaman had men around him who cared enough to speak up. They didn't shout back at him, and they didn't shame him. They came close and spoke gently. Verse thirteen: "My father, if the prophet had asked you to do some great thing, wouldn't you have done it? How much rather then, when he says to you, 'Wash, and be clean'?"
+
+My father. That's respect, and it got through. Naaman cooled down enough to listen. Verse fourteen says, "Then he went down and dipped himself seven times in the Jordan, according to the saying of the man of God; and his flesh was restored like the flesh of a little child, and he was clean."
+
+The proud general went down into that river, seven times, and came up with skin like a little child's. He didn't get healed in his anger. He got healed when he let it go and did the humble thing.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Notice your own version of, I thought. A lot of a man's anger comes from a picture in his head of how things should go. Ask yourself, what did I expect here, and is it worth what this anger is costing me?
+
+Look for the pride under the anger. Naaman wasn't really mad at a river. He felt small, and naming that takes away some of its grip.
+
+Keep men around you who'll tell you the truth, gently. And when one of them does, listen.
+
+Let your body cool down before you decide anything. A walk, a few slow breaths, ten minutes, can change everything.
+
+And if your anger is hurting the people you love, or it's getting physical, talk to a counselor. Strong men do this work all the time. If anger ever turns into thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
+
+Wash, and be clean. Sometimes the humble step is the one that heals you.
+"""),
+        mind("bstory_jacob_night_before", "men", MindKind.STORY, "Anxiety", "The Night Before Esau", "Jacob was terrified of what was coming. Here's what he did with it.",
+            false, listOf(), """
+This is a Bible story for a man who can't stop bracing for what's coming. Settle in, and listen.
+
+[PAUSE 2 SECONDS]
+
+Twenty years earlier, Jacob had tricked his twin brother Esau out of their father's blessing. Esau was so furious he swore he'd kill him, and Jacob ran for his life. He spent two decades far from home, working for his uncle Laban. He got married, had children, and built up flocks and herds. But he never made things right with his brother.
+
+Now God had told him to go home. And going home meant facing Esau.
+
+So Jacob sent messengers ahead with a careful, humble message. And they came back with news that made his stomach drop. Genesis chapter thirty-two, verse six: "We came to your brother Esau. He is coming to meet you, and four hundred men are with him."
+
+Four hundred men. That doesn't sound like a welcome party.
+
+[PAUSE 2 SECONDS]
+
+Verse seven says it plainly. "Then Jacob was greatly afraid and was distressed."
+
+Greatly afraid and distressed. The Bible doesn't dress it up. And watch what the fear does to Jacob's mind. He starts running the worst case. He splits his people and his animals into two camps, thinking, if Esau attacks one, at least the other might get away. That's what an anxious mind does. It plans for disaster, again and again, trying to control what it can't.
+
+But then Jacob does something else. He prays, and it's an honest prayer. He reminds God of His promise, and he admits he doesn't deserve any of what he's been given. Verse ten: "I am not worthy of the least of all the loving kindnesses, and of all the truth, which you have shown to your servant." And then he names the fear out loud. Verse eleven: "Please deliver me from the hand of my brother, from the hand of Esau; for I fear him."
+
+For I fear him. He doesn't pretend. He just says it.
+
+[PAUSE 2 SECONDS]
+
+That night, Jacob sent everyone he loved across the stream ahead of him. And verse twenty-four says, "Jacob was left alone, and wrestled with a man there until the breaking of the day."
+
+All night long, he wrestled. And when the sun came up, Jacob had been blessed and given a new name, Israel. But he walked away limping. Verse thirty-one: "The sun rose on him as he passed over Peniel, and he limped because of his thigh."
+
+He didn't come out of that night untouched. But he came out. And the sun rose.
+
+[PAUSE 2 SECONDS]
+
+Then came the moment he'd dreaded for twenty years. Jacob looked up, and there was Esau with his four hundred men. Jacob went out in front of everyone and bowed to the ground seven times as he walked toward his brother. And then, chapter thirty-three, verse four: "Esau ran to meet him, embraced him, fell on his neck, kissed him, and they wept."
+
+All that dread. All that planning for disaster. And what was actually waiting for him was a brother running with open arms.
+
+Let's slow down right here. Breathe in through your nose, and let it out slowly, longer than you breathed in.
+
+[BREATHE CALM 2]
+
+Here's what I want you to take with you.
+
+Anxiety tells you the worst version of the story, over and over. Jacob's mind was full of four hundred armed men. When your mind does that, remind yourself, this is a prediction, not a fact.
+
+Say the fear out loud. Jacob prayed, for I fear him. Naming what scares you, to God and to someone you trust, takes away some of its power.
+
+Keep walking, even while you're scared. Jacob went out in front toward his brother. Courage isn't feeling no fear. It's moving anyway.
+
+Get through the night. Hard nights end. The sun rose on Jacob, and it'll rise on you.
+
+And if anxiety is taking over your sleep, your work, or your body for weeks at a time, talk to your doctor or a counselor. Anxiety is very common, and it's very treatable.
+
+Greatly afraid, and still walking forward. That's what Jacob did, and you can too.
+"""),
+        mind("bstory_moses_jethro", "men", MindKind.STORY, "Burnout", "Too Heavy for You Alone", "Moses was wearing himself out. His father-in-law saw it first.",
+            false, listOf(), """
+This is a Bible story for a man who's carrying too much. Take a breath, and listen.
+
+[PAUSE 2 SECONDS]
+
+Moses had led a whole nation out of slavery in Egypt. He'd stood in front of Pharaoh. He'd watched the sea open. And now he was out in the wilderness with a huge crowd of people who all needed something from him.
+
+One day his father-in-law, Jethro, came to visit. He brought Moses' wife and his two sons with him, and the two men sat and talked about everything God had done.
+
+And then, the next morning, Jethro watched Moses go to work.
+
+Exodus chapter eighteen, verse thirteen: "On the next day, Moses sat to judge the people, and the people stood around Moses from the morning to the evening."
+
+From the morning to the evening. Every argument, every problem, every question in the whole camp came to one man. No breaks, no help, and a line that never got shorter.
+
+[PAUSE 2 SECONDS]
+
+Jethro watched it all day. And finally he asked, verse fourteen: "What is this thing that you do for the people? Why do you sit alone, and all the people stand around you from morning to evening?"
+
+Moses had his answer ready. They come to me. They need me. It's my job.
+
+You might have said the same thing. Who else is going to do it? People are counting on me.
+
+And then Jethro said what nobody else had been willing to say. Verse seventeen: "The thing that you do is not good." And verse eighteen: "You will surely wear away, both you, and this people that is with you; for the thing is too heavy for you. You are not able to perform it yourself alone."
+
+[PAUSE 2 SECONDS]
+
+You will surely wear away. That's burnout, described thousands of years ago. Notice that Jethro didn't call Moses lazy, or weak, or bad at his job. He said the load was too heavy for one man. And he said it wasn't only hurting Moses. It was wearing out the people too. When one man tries to carry everything, everybody ends up waiting on him.
+
+Then Jethro gave him a plan. Find capable, honest men. Let them handle the everyday matters, and bring only the hardest cases to you. And listen to the promise in verse twenty-two: "So shall it be easier for you, and they shall share the load with you." And in verse twenty-three: "then you will be able to endure."
+
+Able to endure. Not by trying harder, but by sharing the load.
+
+[PAUSE 2 SECONDS]
+
+And here's my favorite part. Verse twenty-four: "So Moses listened to the voice of his father-in-law, and did all that he had said."
+
+The man God had spoken to from a burning bush took advice from his father-in-law. He didn't get defensive. He listened, he let other men help, and he kept leading for years after that.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Ask yourself Jethro's question. Why do you sit alone? Look honestly at everything that runs through you, at work and at home, and notice where you've made yourself the only one who can do it.
+
+Hear it when someone tells you the load is too heavy. Maybe it's your partner, a friend, your boss, or your own body. That's not an insult. It might be the most loving thing anyone says to you this year.
+
+Share the load on purpose. Pick one thing this week you can hand to someone capable, and let them do it their way. Keep the hard cases, and let go of the small ones.
+
+Rest is part of enduring. Sleep, real meals, and time off that's actually off. Even Moses wasn't meant to run from morning to evening every single day.
+
+And if the exhaustion doesn't lift with rest, or you start feeling hopeless, talk to your doctor. Burnout and depression can overlap. If you ever think about not being here, reach out to a crisis line where you live, or call your local emergency number.
+
+Too heavy for you alone. That was never a failure. It was the truth, and it set Moses free.
+"""),
+        mind("bstory_jeremiah_mud", "men", MindKind.STORY, "Depression", "Jeremiah in the Mud", "Sunk in a pit with no way out, until a man brought ropes and rags.",
+            false, listOf(), """
+This is a Bible story for a man who feels stuck at the bottom. You don't have to do anything right now. Just listen.
+
+[PAUSE 2 SECONDS]
+
+Jeremiah was a prophet who spent most of his life telling people things they didn't want to hear. For that, he was mocked, beaten, and locked up. God told him not to marry, and he says himself that he sat alone. He carried a heaviness the Bible doesn't hide.
+
+Listen to how honest he gets. Jeremiah chapter twenty, verse eighteen: "Why did I come out of the womb to see labor and sorrow, that my days should be consumed with shame?"
+
+And in chapter fifteen, verse eighteen, he says, "Why is my pain perpetual, and my wound incurable, which refuses to be healed?"
+
+That's a man of God talking, a man who served Him faithfully and still felt like his pain would never end. If you've felt that way, you're in good company.
+
+[PAUSE 2 SECONDS]
+
+Then things got worse. Some powerful men in the city decided Jeremiah had to go. They went to the king, and the king said, he's in your hands. Chapter thirty-eight, verse six says, "Then they took Jeremiah and threw him into the dungeon of Malchijah the king's son, that was in the court of the guard. They let down Jeremiah with cords. In the dungeon there was no water, but mire; and Jeremiah sank in the mire."
+
+Jeremiah sank in the mire. Picture it. A deep, dark hole, thick mud pulling at his legs, and no way to climb out. That's about as clear a picture of depression as you'll find. You're stuck, you're sinking, and every time you try to move, it seems to pull you deeper.
+
+[PAUSE 2 SECONDS]
+
+But someone noticed. A man named Ebedmelech, an Ethiopian who served in the king's house, heard what had happened. And he didn't just feel bad about it. He went straight to the king and spoke up. Verse nine: "My lord the king, these men have done evil in all that they have done to Jeremiah the prophet, whom they have cast into the dungeon. He is likely to die in the place where he is."
+
+The king listened, and told him to take men and get Jeremiah out. Then Ebedmelech did something I love. Verse eleven says he went into the king's house and "took from there rags and worn-out garments, and let them down by cords into the dungeon to Jeremiah."
+
+And he called down, verse twelve: "Now put these rags and worn-out garments under your armpits under the cords." In other words, so the ropes won't cut into you while we pull. And the verse ends, "Jeremiah did so."
+
+Verse thirteen: "So they lifted Jeremiah up with the cords, and took him up out of the dungeon."
+
+[PAUSE 2 SECONDS]
+
+Jeremiah couldn't climb out on his own. He needed ropes, strong arms, and somebody who thought about little things, like padding for the ropes. But he had one thing to do himself. He had to put the rags under his arms and hold on.
+
+Later, God sent Ebedmelech a promise through Jeremiah to keep him safe. The man who pulled Jeremiah out of the pit wasn't forgotten.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Being low doesn't mean your faith is weak. Jeremiah loved God and still asked, why is my pain perpetual? You can be that honest too.
+
+You don't have to climb out alone, and needing help isn't a failure. Let someone lower the rope, whether it's a friend, your doctor, or a counselor.
+
+Do your part, even if it's small. Jeremiah's part was putting the rags under his arms and holding on. Yours might be making the appointment, telling one person, or taking a short walk today.
+
+And if you see a man sinking, be his Ebedmelech. Speak up. Bring the rope. Think about the rags.
+
+Depression is common, and it's treatable. If it ever gets so dark that you think about not being here, reach out to a crisis line where you live, or call your local emergency number right away.
+
+They lifted Jeremiah up. There are people who can help lift you too.
+"""),
+        mind("bstory_abram_lot", "men", MindKind.STORY, "Divorce", "When Abram and Lot Parted", "When a family has to split, and how to look up afterward.",
+            false, listOf(), """
+This is a Bible story for a man whose family is coming apart. You don't have to close your eyes. Just listen.
+
+[PAUSE 2 SECONDS]
+
+Abram and his nephew Lot had been through everything together. When Abram left his homeland, Lot came with him. They traveled hundreds of miles side by side, through Canaan, down into Egypt, and back again. Abram had no children of his own yet, so Lot was about as close to a son as he had.
+
+And over the years, they both did well. Maybe too well. Genesis chapter thirteen, verse six says, "The land was not able to bear them, that they might live together; for their possessions were so great that they couldn't live together."
+
+And verse seven: "There was strife between the herdsmen of Abram's livestock and the herdsmen of Lot's livestock."
+
+[PAUSE 2 SECONDS]
+
+Strife. Arguments over water and grazing land. It started with the men around them, but you can feel the tension creeping into the family.
+
+A lot of men know that feeling. Nobody planned for it to end this way. But the fighting has gotten so constant that staying under one roof is hurting everyone, including the kids who are watching it all.
+
+Here's what Abram did. Verse eight: "Abram said to Lot, 'Please, let there be no strife between you and me, and between your herdsmen and my herdsmen; for we are relatives.'"
+
+Please. He was the older man, the head of the family. He could have laid down the law. Instead, he said please. And then he made an offer that must have cost him something. Verse nine: "Isn't the whole land before you? Please separate yourself from me. If you go to the left hand, then I will go to the right. Or if you go to the right hand, then I will go to the left."
+
+[PAUSE 2 SECONDS]
+
+Abram let Lot choose first. And Lot looked out over the plain of the Jordan, green and well watered, and took the best land for himself. Verse eleven says, "they separated themselves from one another."
+
+Abram didn't fight over the split. He cared more about peace in the family than about winning. And then he was left standing there with less than he'd started with, watching Lot's dust disappear toward the east.
+
+But look at what happens next. Verse fourteen: "The Lord said to Abram, after Lot was separated from him, 'Now, lift up your eyes, and look from the place where you are.'"
+
+After Lot was separated from him. That's when God spoke. Not before, when everything was loud, but after, in the quiet. God told him to look up, from right where he stood, north and south and east and west, and promised him a future bigger than what he'd let go.
+
+[PAUSE 2 SECONDS]
+
+And Abram never stopped being family to Lot. In the very next chapter, when Lot was captured in a war, Abram gathered his men, went after him, and brought him back. They lived apart, but Abram still showed up for him.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+If your marriage or your family is coming apart, you can still choose how you walk through it. Let there be no strife between you and me. Lower the temperature, especially where your kids can hear.
+
+You don't have to win every piece of the split. Abram gave up the best land to keep the peace. Get good advice, protect what your kids need, and then ask yourself which fights are really worth it.
+
+Look up from where you are. After the separation is exactly where God met Abram. Take one honest look at what's still in front of you.
+
+Keep showing up. Abram still went to bat for Lot. If you have kids, be there, steady and on time, whatever the schedule looks like now.
+
+And don't go through this alone. Talk to a counselor, your pastor, or a man you trust. If it ever gets so dark that you think about not being here, reach out to a crisis line where you live, or call your local emergency number.
+
+Lift up your eyes. Your story keeps going, from right where you are.
+"""),
+        mind("bstory_david_jonathan", "men", MindKind.STORY, "Grief", "How the Mighty Have Fallen", "David lost his closest friend, and he didn't hide the grief.",
+            false, listOf(), """
+This is a Bible story for a man who has lost a close friend. Get comfortable, and listen.
+
+[PAUSE 2 SECONDS]
+
+When David was still a young shepherd, fresh off killing Goliath, he met the king's son, Jonathan. And something clicked between them right away. First Samuel chapter eighteen, verse one says, "the soul of Jonathan was knit with the soul of David, and Jonathan loved him as his own soul."
+
+Jonathan gave David his own robe, his sword, his bow, and his sash. He stood up for David when his father, King Saul, wanted David dead. And when David finally had to run for his life, the two of them said goodbye out in a field. The Bible says they kissed one another and wept with one another, "and David wept the most."
+
+That's a real friendship. The kind of friend a man might get once in his life.
+
+[PAUSE 2 SECONDS]
+
+Years later, while David was still on the run, there was a terrible battle on Mount Gilboa. A messenger came to David's camp with his clothes torn and dirt on his head. Saul was dead. And Jonathan was dead.
+
+Second Samuel chapter one, verse eleven: "Then David took hold of his clothes and tore them; and all the men who were with him did likewise."
+
+And verse twelve: "They mourned, wept, and fasted until evening for Saul and for Jonathan his son."
+
+Look at that. David didn't hold it in. And he wasn't alone in it, either. Every man with him tore his clothes too. Hard men, soldiers and fighters, sitting together and weeping until evening. Nobody told anybody to toughen up.
+
+[PAUSE 2 SECONDS]
+
+Then David did something else with his grief. He wrote a song, a lament. Verse eighteen says he commanded that it be taught to the people, so they would never forget. It's called the song of the bow, and Jonathan's bow is right there in it.
+
+The song keeps coming back to one line. Verse nineteen: "How the mighty have fallen!"
+
+And then, near the end, David stops talking about the battle and talks about his friend. Verse twenty-six: "I am distressed for you, my brother Jonathan. You have been very pleasant to me. Your love to me was wonderful."
+
+[PAUSE 2 SECONDS]
+
+My brother. Jonathan wasn't his brother by birth. But that's what he was. And David said so, out loud, in a song for the whole nation to sing. I am distressed for you. I'm wrecked, and I'm not going to pretend I'm not.
+
+And David didn't stop there. Years later, after he became king, he went looking for anyone left in Jonathan's family, so he could show them kindness for Jonathan's sake. His grief turned into a way of honoring his friend. The love kept going, even after Jonathan was gone.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Losing a close friend is a huge loss, even when people treat it like a smaller one. If your best friend, your brother, the guy you served with, or the friend you grew up with is gone, you're allowed to be wrecked by it.
+
+Grieve with other men if you can. David's men tore their clothes right alongside him. Call the other guys who loved him too. Sit together, and tell the stories.
+
+Give your grief words. David wrote a song. You could write a letter to your friend, say a few words at a gathering, or just say his name out loud and tell someone what he meant to you.
+
+Find a way to honor him. David looked for Jonathan's family. Check on his kids or his parents, or do something he would have loved. Grief that turns into kindness keeps the love moving.
+
+And if months go by and you can't sleep, can't work, or you're leaning on alcohol to get through the nights, talk to your doctor or a grief counselor. If you ever think about not being here, reach out to a crisis line where you live, or call your local emergency number.
+
+How the mighty have fallen. It's okay to say it, and it's okay to feel it.
+"""),
+        mind("bstory_prodigal_home", "men", MindKind.STORY, "Recovery", "The Long Walk Home", "He hit bottom in a pigpen. His father was watching the road.",
+            false, listOf(), """
+This is a Bible story for a man who's finding his way back. Wherever you are right now, just listen.
+
+[PAUSE 2 SECONDS]
+
+Jesus once told a story about a father and his two sons. The younger son couldn't wait. He went to his father and said, give me my share of the property now. Some Bible teachers say that was almost like saying, I wish you were already gone. And the father divided it and gave it to him.
+
+Luke chapter fifteen, verse thirteen: "Not many days after, the younger son gathered all of this together and traveled into a far country. There he wasted his property with riotous living."
+
+Riotous living. Partying, spending, living like there was no tomorrow. And for a while, it probably felt like freedom.
+
+[PAUSE 2 SECONDS]
+
+Then the money ran out. A famine hit that country, and he ended up taking the lowest job there was, feeding pigs. For a Jewish man in that day, it didn't get much lower than that. Verse sixteen: "He wanted to fill his belly with the pods that the pigs ate, but no one gave him any."
+
+Maybe you know what rock bottom looks like. It's different for every man. A night you don't fully remember. Money gone. A job lost. A partner who finally left. Kids who don't call. The moment you looked around and thought, how did I get here?
+
+[PAUSE 2 SECONDS]
+
+And then comes one of the most hopeful lines in the whole Bible. Verse seventeen: "But when he came to himself."
+
+When he came to himself. Like he'd been gone, and he finally woke up. He saw his situation clearly for the first time. And he made a decision. Verse eighteen: "I will get up and go to my father."
+
+He even worked out what he'd say on the way. I'm not worthy to be called your son anymore. Just let me work for you. Recovery often starts like that, with shame, a little rehearsed speech, and one honest decision to turn around.
+
+[PAUSE 2 SECONDS]
+
+But the father had other plans. Verse twenty: "But while he was still far off, his father saw him and was moved with compassion, and ran, fell on his neck, and kissed him."
+
+While he was still far off. That means the father was watching the road. Maybe he'd been watching it every day. And when he saw his son, ragged and thin, a long way off, he didn't wait for him to arrive. He ran. Respected older men in that culture didn't usually run, but this father did. He threw his arms around his son before the young man could even finish his speech.
+
+Then he called for the best robe, a ring, and sandals, and a feast. Verse twenty-four: "for this, my son, was dead and is alive again. He was lost and is found."
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Coming to yourself is the first step. That moment of clarity, when you see where you really are, isn't the end of your story. It's the turning point. If you're having that moment now, don't let it pass.
+
+Get up and go. The son didn't just feel bad. He started walking. For you, that might be a meeting, a call to your doctor, telling your partner the truth, or checking into a program. One step in the right direction.
+
+You're not too far gone. The father saw his son while he was still far off. Whatever you've done, however long you've been gone, the way home is still open.
+
+Recovery is a long walk, not a single step. There may be slips along the road. If you stumble, get back up and keep walking toward home. Stay close to your people, and stay with your treatment, even on the good days.
+
+And if shame ever gets so heavy that you think about not being here, reach out to a crisis line where you live, or call your local emergency number. Your life is worth the walk home.
+
+He was lost, and is found. That can be your story too.
+"""),
+        mind("bstory_bethesda_no_one", "men", MindKind.STORY, "Loneliness", "I Have No One", "A man sick for thirty-eight years, with nobody to help him.",
+            false, listOf(), """
+This is a Bible story for a man who feels like he's on his own. You don't have to do anything. Just listen.
+
+[PAUSE 2 SECONDS]
+
+In Jerusalem, near the sheep gate, there was a pool called Bethesda, surrounded by five covered porches. And those porches were crowded. John chapter five, verse three says, "In these lay a great multitude of those who were sick, blind, lame, or paralyzed, waiting for the moving of the water."
+
+John tells us that at certain times the water was stirred up, and whoever stepped in first after that was healed. So they waited, day after day, watching the water.
+
+And in that crowd, there was one man the Bible points out. Verse five: "A certain man was there who had been sick for thirty-eight years."
+
+[PAUSE 2 SECONDS]
+
+Thirty-eight years. That's longer than a lot of men listening have been alive. Think about what that does to a man. The people he grew up with went on with their lives. Maybe a few came by early on. But after a while, people move on. And there he was, surrounded by a crowd, and completely alone.
+
+Then Jesus walked into that place. Out of all those people, verse six says, "When Jesus saw him lying there, and knew that he had been sick for a long time, he asked him, 'Do you want to be made well?'"
+
+It sounds like a strange question. Of course he wants to be well. But listen to how the man answers. He doesn't say yes. He explains why it hasn't happened. Verse seven: "Sir, I have no one to put me into the pool when the water is stirred up, but while I'm coming, another steps down before me."
+
+[PAUSE 2 SECONDS]
+
+I have no one. Four words, and thirty-eight years of loneliness packed inside them. Every time the water moved, somebody else got there first. Somebody with a friend to help. Somebody with a brother to carry him. And he had no one.
+
+A lot of men could say those same words. Not because nobody's around, but because when it really counts, there's nobody to call. Nobody who'd carry you to the water. Somewhere along the way, the friendships thinned out, and it happened so slowly you didn't notice until you needed someone.
+
+[PAUSE 2 SECONDS]
+
+But Jesus didn't need the pool, and He didn't need the man to find a friend first. Verse eight: "Jesus said to him, 'Arise, take up your mat, and walk.'" And verse nine: "Immediately, the man was made well, and took up his mat and walked."
+
+The man who had no one wasn't overlooked after all. Out of that whole crowd, Jesus walked up to the loneliest man there, asked him a real question, and listened to his answer. And verse fourteen says that afterward, Jesus found him again in the temple.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+If you feel like you have no one, God sees you. You're not lost in the crowd. Jesus went straight to the man everybody else had stopped noticing.
+
+Be honest when someone asks how you're doing. The man told Jesus the truth. I have no one. Saying it out loud is hard, but it's often where things start to change.
+
+Answer the question, do you want to be made well? Sometimes loneliness becomes so familiar that we stop expecting anything different. Decide you want more, and take one step. Call an old friend. Try a men's group at church. Stay and talk with someone after the service.
+
+And look around for the man by the pool. There's probably a guy in your life who has no one to carry him. Be that friend, and check on him this week.
+
+If loneliness turns into a heaviness that won't lift, talk to your doctor or a counselor. And if you ever think about not being here, reach out to a crisis line where you live, or call your local emergency number.
+
+I have no one. Those words don't have to be the end of your story.
+"""),
+        mind("bstory_paul_before_winter", "men", MindKind.STORY, "Loneliness", "Come Before Winter", "Even Paul got lonely, and he wasn't too proud to say so.",
+            false, listOf(), """
+This is a Bible story for a man who's feeling alone. Take a breath, and listen.
+
+[PAUSE 2 SECONDS]
+
+The apostle Paul was one of the toughest men in the Bible. He'd been beaten, shipwrecked, stoned, and thrown in prison again and again. He'd crossed the Roman world on foot and by ship, starting churches everywhere he went. If anyone seemed like he didn't need anybody, it was Paul.
+
+But near the end of his life, Paul was in chains in Rome, and he knew his time was short. He wrote a letter to Timothy, a younger man he loved like a son. And in that letter, Paul says some of the most human things he ever wrote.
+
+[PAUSE 2 SECONDS]
+
+Second Timothy chapter four, verse nine: "Be diligent to come to me soon." In plain words, please hurry. Come see me.
+
+Then he explains why. Verse ten: "for Demas left me, having loved this present world, and went to Thessalonica." Others had gone off to other places. And verse eleven: "Only Luke is with me."
+
+Only Luke. The great apostle, who once drew crowds, was down to one friend. And Paul doesn't hide that it hurt. A few verses later, in verse sixteen, he writes, "At my first defense, no one came to help me, but all left me. May it not be held against them."
+
+All left me. When he had to stand trial, nobody stood with him. And even then, Paul chose not to hold it against them.
+
+[PAUSE 2 SECONDS]
+
+But Paul doesn't just sit with the loneliness. He does something about it. He asks for people. He tells Timothy to come. And in verse eleven he adds, "Take Mark and bring him with you, for he is useful to me for service."
+
+That's a big deal. Years before, Paul and Mark had a falling out. Mark had left them partway through a mission trip, and when Barnabas wanted to bring Mark along again, Paul refused. The argument got so sharp that Paul and Barnabas went their separate ways over it. And now, near the end, Paul says, bring Mark. I want him here.
+
+He reached back across an old rift and asked for a friend he'd once given up on.
+
+[PAUSE 2 SECONDS]
+
+He even asked for simple comforts. Verse thirteen: "Bring the cloak that I left at Troas with Carpus when you come, and the books, especially the parchments." A warm coat and something to read. And then, verse twenty-one: "Be diligent to come before winter."
+
+Come before winter. Before it gets cold, before it's too late. Come.
+
+And in the middle of all of that, Paul wrote this, in verse seventeen: "But the Lord stood by me and strengthened me." When people left, God stayed. Paul held on to that, and he still asked his friends to come.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Needing people isn't weakness. Paul was as strong as they come, and he still wrote, come to me soon. You're allowed to say, I need you, to the people in your life.
+
+Ask specifically. Paul didn't hint. He named Timothy, he named Mark, he even named the cloak. Text one person today and ask them to come by, grab lunch, or call you this week.
+
+Reach back across an old rift. Is there a friend you fell out with years ago, or a brother you stopped talking to? Paul and Mark found their way back. You might too.
+
+Don't wait for winter. Loneliness tends to get heavier with time. Reach out now, while it's still a small step.
+
+And remember who stays. When others leave, the Lord stands by you. Lean on that, and keep reaching out to people too.
+
+If loneliness turns into a low that won't lift, talk to your doctor or a counselor. And if you ever think about not being here, reach out to a crisis line where you live, or call your local emergency number.
+
+Come before winter. Someone may be waiting to hear those words from you.
+"""),
+        mind("bstory_gideon_winepress", "men", MindKind.STORY, "Self-Worth", "Mighty Man of Valor", "Gideon was hiding in a winepress when God called him brave.",
+            false, listOf(), """
+This is a Bible story for a man who doesn't think much of himself. You don't have to close your eyes. Just listen.
+
+[PAUSE 2 SECONDS]
+
+It was a hard time in Israel. For seven years, raiders from Midian had swept through the land like locusts, taking crops and livestock and leaving people with nothing. Families were hiding in caves in the hills. Everyone was afraid.
+
+And there was a young man named Gideon, trying to get a little grain for his family without getting caught. Judges chapter six, verse eleven says he "was beating out wheat in the wine press, to hide it from the Midianites."
+
+You don't usually thresh wheat in a winepress. You do it out in the open, where the wind can carry the chaff away. But Gideon was down in a pit, crouched over, working in secret and hoping nobody would see him.
+
+[PAUSE 2 SECONDS]
+
+And that's exactly where God found him. Verse twelve: "The Lord's angel appeared to him, and said to him, 'The Lord is with you, you mighty man of valor!'"
+
+Mighty man of valor. Said to a man hiding in a hole.
+
+Gideon couldn't take it in. He pushed back with all his questions and disappointments. If God is with us, why has all this happened? Where are all the wonders our fathers told us about? And when God told him to go and rescue Israel, Gideon gave the real reason he thought he couldn't. Verse fifteen: "O Lord, how shall I save Israel? Behold, my family is the poorest in Manasseh, and I am the least in my father's house."
+
+[PAUSE 2 SECONDS]
+
+The poorest family. The least in my father's house. Gideon had a whole story about himself, and in that story, he was nobody. Maybe someone had told him that growing up. Maybe he'd believed it so long it felt like a fact.
+
+A lot of men carry a story like that. I'm not smart enough. I come from nothing. I'm not the kind of man who does big things. My dad always said I'd never amount to much. And that story shapes everything. It keeps you hiding in the winepress.
+
+But listen to God's answer, in verse sixteen: "Surely I will be with you."
+
+God didn't argue with Gideon about his family's status. He didn't say, actually, you're more impressive than you think. He said, I will be with you. Gideon's worth wasn't going to come from where he came from, or from how confident he felt. It came from who was with him.
+
+[PAUSE 2 SECONDS]
+
+And God was patient with him. Gideon asked for signs more than once, and God gave them. Gideon was still afraid, and God made room for that too. And in time, the man who'd been hiding in a winepress led a small band of three hundred men and set his people free.
+
+God called him a mighty man of valor before he'd done a single brave thing. God saw what Gideon couldn't yet see in himself.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Notice the story you tell about yourself. The least. The poorest. Nobody. Ask where that story came from, and whether it's actually true or just old.
+
+Your worth doesn't come from your background, your bank account, or your job title. It comes from the One who made you, and who says, I will be with you.
+
+Let other people's good words land. When someone tells you that you did a good job, or that you matter, don't argue the way Gideon did. Say thank you, and let it sink in.
+
+Come out of the winepress a little at a time. Take one step this week that the old story says you can't. Apply for the thing. Speak up in the meeting. Say yes to what you've been dodging.
+
+And if the voice in your head gets so harsh that it drags you down every day, talk to a counselor. If you ever think about not being here, reach out to a crisis line where you live, or call your local emergency number.
+
+You mighty man of valor. God may see more in you than you do.
+"""),
+        mind("bstory_mephibosheth_table", "men", MindKind.STORY, "Self-Worth", "Invited to the Table", "He called himself a dead dog. The king gave him a place at his table.",
+            false, listOf(), """
+This is a Bible story for a man who feels like he doesn't count for much. Settle in, and listen.
+
+[PAUSE 2 SECONDS]
+
+Mephibosheth was a little boy, just five years old, when the news came that his father Jonathan and his grandfather, King Saul, had been killed in battle. His nurse grabbed him and ran. Second Samuel chapter four, verse four says, "As she hurried to flee, he fell and became lame."
+
+So in one terrible day, he lost his father, his grandfather, his family's future, and the use of his feet. He grew up far from the palace, in a place called Lo Debar. For a grandson of the old king, staying out of sight was probably the safest thing to do.
+
+[PAUSE 2 SECONDS]
+
+Years went by, and David became king. Then one day, David asked a question. Chapter nine, verse one: "Is there yet any who is left of Saul's house, that I may show him kindness for Jonathan's sake?"
+
+David had loved Jonathan like a brother, and he wanted to keep his word to his friend. A servant told him there was a son of Jonathan still alive. He's lame in his feet, the servant said, and he's living in Lo Debar.
+
+So David sent for him.
+
+Imagine being Mephibosheth and getting that summons. In those days, new kings often did away with the old king's family. He must have been terrified. He came before David and fell on his face.
+
+[PAUSE 2 SECONDS]
+
+And David said his name. Verse six: "David said, 'Mephibosheth?' He answered, 'Behold, your servant!'"
+
+Then David said something Mephibosheth never expected. Verse seven: "Don't be afraid, for I will surely show you kindness for Jonathan your father's sake, and will restore to you all the land of Saul your father. You will eat bread at my table continually."
+
+[PAUSE 2 SECONDS]
+
+Listen to how Mephibosheth answers. Verse eight: "He bowed down, and said, 'What is your servant, that you should look at such a dead dog as I am?'"
+
+A dead dog. That's how he saw himself. Not just unimportant, but worthless. Something you'd step around in the street. Years of hiding, years of limping, years of being the forgotten one, and that's the name he'd given himself.
+
+Maybe you've got a name like that for yourself. Washed up. A burden. Useless since the injury, or the layoff, or the divorce. The guy who never measured up.
+
+But David didn't agree with him. He didn't even argue. He just did what he said he'd do. Verse eleven says, "So Mephibosheth ate at the king's table like one of the king's sons."
+
+[PAUSE 2 SECONDS]
+
+Like one of the king's sons. And the very last verse of the chapter says, "He was lame in both his feet." The Bible makes a point of it. He didn't get a seat at the table because his feet were healed. He got it while he was still limping. His place was settled by the king's kindness, not by what he could do.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Notice the name you call yourself. Dead dog. Failure. Burden. Those names stick because we keep repeating them. Catch yourself saying it, and stop.
+
+Your worth isn't measured by what you can do right now. If an injury, an illness, a job loss, or age has slowed you down, you still have a place at the table. God's kindness doesn't wait for you to be fixed.
+
+Let people be kind to you. Mephibosheth could have refused that seat. Let someone help you, invite you, or show up for you, without feeling like you have to earn it.
+
+Come out of Lo Debar. If you've been hiding away, say yes to one invitation this week.
+
+And if the way you see yourself has gotten so dark that you feel like everyone would be better off without you, that's a lie depression tells. Talk to your doctor or a counselor, and reach out to a crisis line where you live, or call your local emergency number.
+
+Like one of the king's sons. That's the seat the King has saved for you.
+"""),
+        mind("bstory_jochebed_basket", "women", MindKind.STORY, "Anxiety", "The Basket in the Reeds", "Jochebed couldn't hide her baby any longer. She did her part.",
+            false, listOf(), """
+This is a Bible story for a worried heart. You don't have to close your eyes. Just listen.
+
+[PAUSE 2 SECONDS]
+
+Long ago in Egypt, the Hebrew people were living as slaves. And Pharaoh, the king, was afraid of how many of them there were. So he gave a terrible order. Exodus chapter one, verse twenty-two says, "Pharaoh commanded all his people, saying, 'You shall cast every son who is born into the river, and every daughter you shall save alive.'"
+
+Into that world, a Hebrew woman named Jochebed gave birth to a baby boy. Chapter two, verse two tells us what she did: "When she saw that he was a fine child, she hid him three months."
+
+Think about those three months. Every cry could give him away. Every knock at the door might be soldiers. She probably nursed him in the dark, hushed him the moment he stirred, listened for footsteps, and barely slept. That's what fear does to a mother. It makes you watch everything, all the time.
+
+[PAUSE 2 SECONDS]
+
+But a baby grows. He gets louder. And verse three says, "When she could no longer hide him, she took a papyrus basket for him, and coated it with tar and with pitch. She put the child in it, and laid it in the reeds by the river's bank."
+
+Notice what she did. She couldn't control Pharaoh. She couldn't control the river. She couldn't make the danger disappear. But she could do the part that was in her hands. She found a basket. She sealed it carefully so it wouldn't leak. She chose a spot in the reeds, where it wouldn't drift away. She did what she could, and she did it well.
+
+And then she had to let go. That's the hardest part of anxiety, isn't it? Doing everything you can, and then having to set it down, without knowing how it'll turn out.
+
+Let's take a breath together, right now.
+
+[BREATHE CALM 2]
+
+She didn't leave him completely alone, though. Verse four says, "His sister stood far off, to see what would be done to him." That was Miriam, his big sister, keeping watch from a distance.
+
+Then Pharaoh's own daughter came down to the river to bathe. She saw the basket among the reeds and sent her servant to get it. Verse six says, "She opened it, and saw the child, and behold, the baby cried. She had compassion on him."
+
+The danger Jochebed feared most came right up to the edge of that basket. And instead of harm, there was compassion.
+
+Then Miriam stepped up and asked if she should go find a Hebrew woman to nurse the baby. Pharaoh's daughter said, go. So Miriam ran and got her mother. And verse nine says, "Pharaoh's daughter said to her, 'Take this child away, and nurse him for me, and I will give you your wages.' The woman took the child, and nursed him."
+
+She got her baby back. Safe, in the open, and she was even paid to care for him. That baby was Moses, who would one day lead his people out of slavery.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Your worry makes sense. Jochebed had real reasons to be afraid, and so might you. Anxiety isn't a lack of love or faith. Often it comes from loving something so much you can't bear to lose it.
+
+Do the part that's yours, and do it well. Make the call, write the plan, seal the basket. Then name what isn't yours to control, and practice setting it down. You might even say it out loud. I've done what I can. The rest, I'm placing in God's hands.
+
+Let someone keep watch with you. Miriam stood nearby. Tell a friend, your partner, or someone you trust what you're carrying, so you're not the only one watching the river.
+
+And when your mind runs to the worst ending, remember that the river held a surprise. You can't see the whole story from the reeds.
+
+If anxiety is keeping you from sleeping, eating, or living your life, talk to your doctor or a counselor. It's common, and it's very treatable. God often sends help through people.
+
+She did what she could. Then she let go. And she wasn't alone.
+"""),
+        mind("bstory_widow_oil", "women", MindKind.STORY, "Burnout", "Nothing But a Pot of Oil", "A widow with nothing left was told to ask every neighbor for help.",
+            false, listOf(), """
+This is a Bible story for a woman running on empty. Even if you only have a few minutes, they're yours.
+
+[PAUSE 2 SECONDS]
+
+In Second Kings chapter four, there's a woman whose name we never learn. Her husband had belonged to a group of prophets, a man who honored God. And then he died. She was left with two sons, a pile of debt, and nobody to carry it with her.
+
+Verse one says she "cried out to Elisha, saying, 'Your servant my husband is dead. You know that your servant feared the Lord. Now the creditor has come to take for himself my two children to be slaves.'"
+
+Imagine that weight. Grief. Bills. Kids. And a deadline she couldn't meet. Everything depended on her, and she had nothing left to give.
+
+A lot of women know some version of that. Maybe not a creditor at the door, but the feeling of being the only one holding everything up, while the demands keep coming and your reserves keep dropping. That's what burnout feels like. Not just tired. Empty.
+
+[PAUSE 2 SECONDS]
+
+Elisha asked her two questions. Verse two: "'What should I do for you? Tell me, what do you have in the house?' She said, 'Your servant has nothing in the house, except a pot of oil.'"
+
+Nothing, except. Have you ever said that? I've got nothing left. Except a little. Except just enough to get through today.
+
+And here's what Elisha told her. Verse three: "Go, borrow empty containers from all your neighbors. Don't borrow just a few containers."
+
+Think about what that asked of her. She had to go door to door, and ask. Every neighbor would know she was in trouble. She couldn't fix this quietly, by herself, the way she probably wanted to. The miracle started with asking for help. And not a little help. Don't borrow just a few.
+
+[PAUSE 2 SECONDS]
+
+Then verse four: "Go in and shut the door on you and on your sons, and pour oil into all those containers; and set aside those which are full."
+
+Shut the door. After all that asking, she was told to close the door on the noise, and focus on what was right in front of her, with her boys beside her.
+
+So she poured. And the oil kept flowing. Jar after jar. Verse six says, "When the containers were full, she said to her son, 'Bring me another container.' He said to her, 'There isn't another container.' Then the oil stopped flowing."
+
+The oil didn't stop until the borrowed jars ran out. The only limit was how many empty containers she'd gathered.
+
+Then Elisha told her, in verse seven, "Go, sell the oil, and pay your debt; and you and your sons live on the rest."
+
+Not just enough to pay the debt. Enough to live on.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Be honest about what's left. She said, I have nothing except a pot of oil. You're allowed to say, I'm running on fumes. Telling the truth is the first step toward getting refilled.
+
+Borrow from your neighbors. Ask for help, and ask for more than a little. Can you take the kids on Saturday? Can you cover this meeting? Can you just sit with me? Your need isn't a burden to the people who love you. It's a chance for them to show up.
+
+Shut the door sometimes. Rest isn't selfish. Close the door on the noise, the notifications and the endless list, and give yourself quiet time with God and with the people closest to you.
+
+And remember, she didn't have to produce the oil. She only had to pour what she'd been given. You don't have to be the source of everything.
+
+If your exhaustion has lasted for weeks, or it's turning into hopelessness, talk to your doctor or a counselor. Burnout can slide into depression, and you deserve real care.
+
+Nothing, except a little oil. And with help, it was more than enough.
+"""),
+        mind("bstory_vashti_decree", "women", MindKind.STORY, "Divorce", "Vashti and the Decree", "Her marriage ended by a decree she never got to answer.",
+            false, listOf(), """
+This is a Bible story for a woman whose marriage has ended. You don't have to close your eyes. Just listen.
+
+[PAUSE 2 SECONDS]
+
+Before Esther ever became queen of Persia, there was another queen. Her name was Vashti. Most people skip right past her, but her story is in the very first chapter of the book of Esther.
+
+King Ahasuerus ruled a huge empire, and he threw a feast that went on for days. Wine flowed from golden cups. Meanwhile, Vashti was hosting her own feast for the women of the palace. Then, on the seventh day, Esther chapter one, verse ten says, "when the heart of the king was merry with wine," he sent seven servants to bring her in. Verse eleven says it was "to show the people and the princes her beauty; for she was beautiful."
+
+And verse twelve says, "But the queen Vashti refused to come at the king's commandment by the eunuchs. Therefore the king was very angry, and his anger burned in him."
+
+[PAUSE 2 SECONDS]
+
+The Bible never tells us why she said no. It doesn't give her a single line. It doesn't call her wicked, either. It just tells us what happened next.
+
+The king called in his advisers. And one of them, a man named Memucan, turned her decision into a crisis for the whole kingdom. He said every woman in the empire would hear about it. And he proposed a decree. Verse nineteen: "that Vashti may never again come before King Ahasuerus; and let the king give her royal estate to another who is better than she."
+
+The king agreed. Letters went out to every province, in every language. And just like that, her marriage was over.
+
+[PAUSE 2 SECONDS]
+
+If your marriage has ended, you might recognize some of this. Maybe decisions got made in rooms you weren't in, with lawyers, or with people who'd already taken sides. Maybe the story of what happened got told all over town, and nobody asked for your side. Maybe someone new stepped into your old place quickly, and it stung to hear words like, better than she.
+
+Or maybe you were the one who said no. Who finally said, I won't keep living like this. And you've paid a price for it you never expected.
+
+Either way, there's one more verse worth hearing. Chapter two, verse one: "After these things, when the wrath of King Ahasuerus was pacified, he remembered Vashti, and what she had done, and what was decreed against her."
+
+Once his anger cooled, even the king remembered her. The decree didn't get to erase her.
+
+[PAUSE 2 SECONDS]
+
+And she was never invisible to God. Long before Vashti's time, God spoke through the prophet Isaiah to His hurting people, and He used the picture of a woman who knew exactly this kind of pain. Isaiah chapter fifty-four, verse six says, "For the Lord has called you as a wife forsaken and grieved in spirit, even a wife of youth, when she is cast off, says your God."
+
+Forsaken. Grieved in spirit. Cast off. God uses those words. He doesn't look away from what happened. And a few verses later, in verse ten, He says, "For the mountains may depart, and the hills be removed, but my loving kindness will not depart from you."
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+You don't have to win the story. Other people may tell it wrong. Let the people who matter know the truth, and let the rest go.
+
+You are not replaced in God's eyes. Whatever anyone decided, your worth was never theirs to hand to someone else.
+
+Grieve what was lost. Even if you chose to leave, even if it was the right choice, you're allowed to mourn.
+
+Find a safe place to tell what happened. A counselor, a support group, a trusted friend. Your voice matters, even if no one asked for it in the room where it ended. And if you're leaving a relationship where you were hurt or threatened, your safety comes first. Call your local emergency number, or reach out to a domestic violence service where you live.
+
+His loving kindness will not depart from you. Not now, and not ever.
+"""),
+        mind("bstory_magdalene_tomb", "women", MindKind.STORY, "Grief", "She Heard Her Name", "Mary Magdalene stayed at the tomb, weeping. Then she heard her name.",
+            false, listOf(), """
+This is a Bible story for a grieving heart. Wherever you are, take a breath, and listen.
+
+[PAUSE 2 SECONDS]
+
+Mary Magdalene loved Jesus. Luke's Gospel tells us He had set her free from seven demons, and from then on she traveled with Him and helped support His work. She stood near the cross when He was crucified. She watched Him die. She saw where they laid His body.
+
+And then came the Sabbath, a whole day when there was nothing she could do but wait, and ache.
+
+John chapter twenty, verse one says, "Now on the first day of the week, Mary Magdalene went early, while it was still dark, to the tomb, and saw that the stone had been taken away from the tomb."
+
+While it was still dark. If you've grieved, you know those hours. When sleep won't come, and you get up because lying there is worse. When all you want is to be near the person you lost, even if all that's left is a grave.
+
+[PAUSE 2 SECONDS]
+
+But the stone was rolled away, and the body was gone. She ran to tell Peter and another disciple. They came running, saw the empty tomb, and then, verse ten says, "So the disciples went away again to their own homes."
+
+They went home. But verse eleven says, "But Mary was standing outside at the tomb weeping."
+
+She stayed. She couldn't leave yet. Some people grieve by going back to their routines. Some people need to stay a little longer at the graveside. Mary stayed, and she wept, and the Bible doesn't hurry her along.
+
+Two angels asked her why she was weeping. And she said, in verse thirteen, "Because they have taken away my Lord, and I don't know where they have laid him."
+
+It wasn't enough that He had died. Now even the last thing she had left of Him seemed to be gone too. Grief can be like that. Loss on top of loss.
+
+[PAUSE 2 SECONDS]
+
+Then she turned around and saw a man standing there. Verse fourteen says she "didn't know that it was Jesus."
+
+Grief does that, too. It fogs everything. You can be looking right at hope and not recognize it through the tears.
+
+He asked her, in verse fifteen, "Woman, why are you weeping? Who are you looking for?" She thought He was the gardener. And she begged Him, if you've carried Him away, tell me where, and I'll take Him.
+
+And then, verse sixteen: "Jesus said to her, 'Mary.' She turned and said to him, 'Rabboni!' which is to say, 'Teacher!'"
+
+One word. Her name. Said the way only He said it. And in that moment, she knew Him.
+
+[PAUSE 2 SECONDS]
+
+Then Jesus gave her something to do. He sent her to tell the others. Verse eighteen says, "Mary Magdalene came and told the disciples that she had seen the Lord." The woman who stayed weeping at the tomb was the first to see Him alive, and the first to carry the news.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+It's okay to stay a little longer. If others have gone back to their routines and you're still standing at the grave, you're not doing grief wrong. Mary stayed, and Jesus met her there.
+
+Let yourself weep. Tears aren't a lack of faith. They're love with nowhere to go.
+
+Be gentle with the fog. If you're forgetting things, missing things, not seeing what's right in front of you, that's grief, not failure.
+
+Listen for your name. God knows you by name, even in the dark before dawn. He hasn't forgotten you in your sorrow.
+
+And let someone walk with you. A friend, your pastor, a grief group, or a counselor. If months go by and you still can't eat, sleep, or get through your days, talk to your doctor. And if you ever think about not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
+
+She came while it was still dark. But the morning came, and so did her name.
+"""),
+        mind("bstory_hannah_yearly", "women", MindKind.STORY, "PMS/PMDD", "Hannah, Year After Year", "The same hard season came back every year. Hannah stopped hiding it.",
+            false, listOf(), """
+This is a Bible story for the hard days that keep coming back. Get comfortable, and listen.
+
+[PAUSE 2 SECONDS]
+
+Hannah lived in the hill country of Ephraim, a long time ago. She was married to a man named Elkanah, who loved her. But Elkanah had another wife, Peninnah, and Peninnah had children. Hannah didn't. And First Samuel chapter one, verse six says, "Her rival provoked her severely, to irritate her."
+
+Every year, the whole family made the trip to Shiloh to worship. And every year, it happened again. Verse seven says, "So year by year, when she went up to the Lord's house, her rival provoked her. Therefore she wept, and didn't eat."
+
+Year by year. Hannah's hard season wasn't a one-time thing. It came around on a schedule. She could probably feel it coming before they even packed for the trip. The same sharp words. The same ache. The same tears, and the same lost appetite.
+
+[PAUSE 2 SECONDS]
+
+A lot of women know what it's like to have a hard season that returns on schedule. For some, it's the week or two before your period. You can almost mark it on the calendar. The tears come easier. The irritability rises. Things that roll off you the rest of the month suddenly cut deep. And then it lifts, and you wonder why it felt so big.
+
+Hannah's husband tried to help. Verse eight: "Elkanah her husband said to her, 'Hannah, why do you weep? Why don't you eat? Why is your heart grieved? Am I not better to you than ten sons?'"
+
+He loved her. But he didn't quite get it. Maybe someone has said something like that to you. Why are you so upset? Isn't everything fine? It's hard to be in pain and misunderstood at the same time.
+
+[PAUSE 2 SECONDS]
+
+So Hannah got up from the table and went to the house of the Lord. Verse ten says, "She was in bitterness of soul, and prayed to the Lord, weeping bitterly."
+
+She prayed so deeply that her lips moved but no sound came out. And Eli the priest, watching from his seat, got it completely wrong. He thought she was drunk, and he scolded her.
+
+Imagine that. You finally let your pain out, and someone misreads it.
+
+But Hannah didn't shrink back. She spoke up for herself. Verse fifteen: "No, my lord, I am a woman of a sorrowful spirit. I have not been drinking wine or strong drink, but I poured out my soul before the Lord."
+
+I poured out my soul. She told the truth about what was going on inside her. And once Eli understood, he told her to go in peace, and he asked God to grant her request.
+
+Then verse eighteen says, "So the woman went her way and ate; and her facial expression wasn't sad any more."
+
+Nothing about her situation had changed yet. But she'd poured it out, she'd been heard, and she could eat again. Later, God answered her prayer, and she gave birth to a son named Samuel.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+If your hard days come back on a schedule, that's not a character flaw. Patterns are information. Track your mood, sleep and energy every day for at least two cycles, and bring it to your doctor. PMS and PMDD are real, and there's real help.
+
+Speak up when you're misread, like Hannah did. You can say, this isn't me being dramatic. This is something real, and I need you to understand it.
+
+Help the people who love you get it. Like Elkanah, they may want to help and not know how. In a good week, tell them what helps during the hard one.
+
+Pour out your soul. Tell God the whole truth, tears and all. Hannah didn't clean it up first.
+
+And if your hard week ever brings thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number, and tell your doctor.
+
+Year after year, it came back. But Hannah wasn't alone in it, and neither are you.
+"""),
+        mind("bstory_mary_ponder", "women", MindKind.STORY, "Postpartum", "Mary Pondered in Her Heart", "A birth far from home, a feeding trough, and a heart full of things.",
+            false, listOf(), """
+This is a Bible story for a new mother. Listen however you can, even if you're holding a baby right now.
+
+[PAUSE 2 SECONDS]
+
+We usually hear this story at Christmas, all candlelight and carols. But think about it for a moment from Mary's side.
+
+She was very pregnant, and she had to travel. A decree from Caesar meant Joseph had to go to Bethlehem to be registered, and Mary went with him, far from her home in Nazareth, far from everything familiar.
+
+Luke chapter two, verses six and seven say, "While they were there, the day had come for her to give birth. She gave birth to her firstborn son. She wrapped him in bands of cloth and laid him in a feeding trough, because there was no room for them in the inn."
+
+No room. A feeding trough for a crib. Not the birth anyone would plan. If your birth didn't go the way you hoped, if it was scary, or rushed, or nothing like the picture in your head, you're in good company.
+
+[PAUSE 2 SECONDS]
+
+And then, that very night, the visitors came. Shepherds, straight from the fields, with a story about angels. They found Mary and Joseph and the baby, and they told everyone what they'd heard.
+
+So here's Mary, just hours after giving birth, exhausted and sore, with strangers crowding in and everyone amazed and talking. And Luke tells us something quiet and beautiful. Verse nineteen: "But Mary kept all these sayings, pondering them in her heart."
+
+She didn't have to explain it all. She didn't have to have it figured out. She held it, all of it. The wonder and the overwhelm, side by side.
+
+New motherhood is like that. Joy and fear can live in the same moment. So can a love so big it scares you, and an exhaustion that goes all the way down.
+
+[PAUSE 2 SECONDS]
+
+When the days of purification set by the law were over, Mary and Joseph carried the baby to the temple in Jerusalem. They brought the offering the law allowed for families who couldn't afford a lamb, "a pair of turtledoves, or two young pigeons."
+
+There, an old man named Simeon took the baby in his arms and praised God. And then he turned to Mary and said something no new mother wants to hear. Verse thirty-five: "Yes, a sword will pierce through your own soul."
+
+A sword through your own soul. Every mother knows a little of that. Once you hold your child, it can feel like your heart is walking around outside your body. And that can be terrifying.
+
+But Mary wasn't left alone with those words. An old widow named Anna was there in the temple, and verse thirty-eight says, "Coming up at that very hour, she gave thanks to the Lord." An older woman, showing up at just the right moment, full of gratitude for this baby.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+You don't have to make sense of it all right now. Like Mary, you can hold the big feelings in your heart without sorting them. Mixed feelings don't make you a bad mother.
+
+Let the Annas in. Let the older women, the experienced moms and the friends who've been there come alongside you. Let them bring a meal, hold the baby, or tell you you're doing fine.
+
+Rest wherever you can, and accept help with the nights. Sleep is part of healing.
+
+And watch for signs that it's more than the baby blues. If you've felt hopeless, numb, anxious, or not like yourself for more than two weeks, or you're having scary thoughts, call your doctor or midwife. Postpartum depression and anxiety are common, and they're treatable. God often sends help through people. And if you ever have thoughts of harming yourself or your baby, call your local emergency number right away.
+
+Mary pondered these things in her heart. You can, too. And you don't have to ponder them alone.
+"""),
+        mind("bstory_alabaster_jar", "women", MindKind.STORY, "Self-Worth", "The Alabaster Jar", "They called her gift a waste. Jesus said she'd be remembered.",
+            false, listOf(), """
+This is a Bible story for any woman who's been told she's too much. You don't have to close your eyes. Just listen.
+
+[PAUSE 2 SECONDS]
+
+Just two days before the Passover, the week Jesus would be crucified, He was having dinner in the village of Bethany, at the house of a man known as Simon the leper. The room was full of guests, gathered around the table.
+
+And then a woman walked in. Mark chapter fourteen, verse three says she came "having an alabaster jar of ointment of pure nard." Pure nard was a perfume, and it was very costly, the kind of thing you'd save for something important. She broke the jar, and poured it over His head.
+
+Can you imagine the room? The fragrance spreading everywhere. Every head turning. Every conversation stopping.
+
+[PAUSE 2 SECONDS]
+
+And then the muttering started. Verses four and five: "But there were some who were indignant among themselves, saying, 'Why has this ointment been wasted? For this might have been sold for more than three hundred denarii and given to the poor.' So they grumbled against her."
+
+Three hundred denarii was close to a year's wages for a working man. And right in front of everyone, they called what she'd done a waste. Too much. Too emotional. Not practical. Not the right way to do it.
+
+Have you ever had people talk about you like that? You gave something with your whole heart, and someone rolled their eyes. You were too much, too loud, too sensitive, too extra. Maybe you've heard it so many times that you've started saying it to yourself.
+
+[PAUSE 2 SECONDS]
+
+But listen to Jesus. Verse six: "But Jesus said, 'Leave her alone. Why do you trouble her? She has done a good work for me.'"
+
+Leave her alone. He stepped right into the criticism and stood between her and the room. He didn't call her gift a waste. He called it a good work.
+
+Then verse eight: "She has done what she could. She has anointed my body beforehand for the burying."
+
+She has done what she could. Not everything. Not perfectly. What she could. And that was enough for Him. She may have understood something the others at that table hadn't yet, that He was about to die, and she honored Him while she still had the chance.
+
+[PAUSE 2 SECONDS]
+
+And then Jesus said something remarkable. Verse nine: "Most certainly I tell you, wherever this Good News may be preached throughout the whole world, that which this woman has done will also be spoken of for a memorial of her."
+
+Here's the thing. Mark never even tells us her name. The people in that room tried to make her small. But Jesus made sure the whole world would remember her love. And here we are, two thousand years later, still telling her story.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Your worth isn't set by the people grumbling at the table. Some people will always think your love is too much. Jesus didn't.
+
+Doing what you can is enough. You don't have to do everything, or be everything. What you give with an honest heart matters.
+
+Notice the voice that calls you a waste, or too much. Ask yourself, whose voice is that, really? Then answer it with what Jesus said. She has done a good work.
+
+Stay close to people who say, leave her alone. Look for friends who stand up for you, not ones who shrink you.
+
+And if the critical voice inside you has gotten so loud that it's affecting your sleep, your eating, or your will to keep going, talk to a counselor or your doctor. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live.
+
+They said she was wasteful. Jesus said she'd be remembered. He sees you the same way.
+"""),
+        mind("bstory_bent_woman", "women", MindKind.STORY, "Depression", "Bent Over for Eighteen Years", "She couldn't lift herself up. Jesus saw her, and called her over.",
+            false, listOf(), """
+This is a Bible story for a heavy heart. You don't have to do anything. Just listen.
+
+[PAUSE 2 SECONDS]
+
+One Sabbath day, Jesus was teaching in a synagogue. And somewhere in that crowd was a woman most people had probably stopped noticing.
+
+Luke chapter thirteen, verse eleven says, "Behold, there was a woman who had a spirit of infirmity eighteen years. She was bent over and could in no way straighten herself up."
+
+Eighteen years. Think about that. Eighteen years of looking at the ground. Of seeing people's feet instead of their faces. Of being unable to stand tall, no matter how hard she tried. She could in no way straighten herself up. It wasn't a matter of effort.
+
+[PAUSE 2 SECONDS]
+
+Depression isn't the same thing this woman had. But a lot of women with depression know what it feels like to be bent over on the inside. Everything feels heavy. Your thoughts keep pointing down. People tell you to look on the bright side, or try harder, or pull yourself together. And you would, if you could. But you can't just straighten yourself up.
+
+And yet, she came. That's worth noticing. Bent over and worn down, she still showed up at the synagogue that day. Sometimes just showing up is the bravest thing you'll do all week.
+
+[PAUSE 2 SECONDS]
+
+Then verse twelve says, "When Jesus saw her, he called her and said to her, 'Woman, you are freed from your infirmity.'"
+
+When Jesus saw her. In a crowded room, the woman who'd been looking at the floor for eighteen years was seen. He didn't wait for her to push her way to the front. He called her over.
+
+Verse thirteen: "He laid his hands on her, and immediately she stood up straight and glorified God."
+
+She stood up straight. For the first time in eighteen years, she could look people in the eye. She could see the sky.
+
+Notice the order of things. Jesus saw her first. Then He called her. Then He spoke freedom over her, and then He touched her. She didn't have to earn any of it, explain herself, or prove she'd tried hard enough.
+
+[PAUSE 2 SECONDS]
+
+But not everyone was happy. The ruler of the synagogue was indignant, because Jesus had healed on the Sabbath. He told the crowd there were six other days for that kind of thing.
+
+And Jesus answered him. He pointed out that every one of them would untie an ox or a donkey on the Sabbath and lead it to water. Then in verse sixteen, He asked, "Ought not this woman, being a daughter of Abraham," bound for eighteen long years, "be freed from this bondage on the Sabbath day?"
+
+A daughter of Abraham. That's a title of belonging and honor. The synagogue leader saw a rule being broken. Jesus saw a daughter who'd been weighed down far too long, and He wouldn't make her wait one more day.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+If you're bent over on the inside, you're not lazy, and you're not weak. You can't always straighten yourself up by trying harder. That isn't a failure of faith. It's a sign you need help, and help is out there.
+
+Keep showing up, even bent over. Get out of bed, step outside, go to the appointment. Small steps count.
+
+Let yourself be seen. Tell one person the truth about how heavy it's been. You don't have to push your way to the front by yourself.
+
+Get real help. Depression is common, and it's very treatable. Talk to your doctor or a counselor. God often works through them.
+
+And if it ever gets so dark that you think about not wanting to be here, reach out to a crisis line where you live, or call your local emergency number. Help works.
+
+Eighteen long years, and then one day, she stood up straight. You're a daughter, too, and you're worth lifting up.
+"""),
+        mind("bstory_zarephath_flour", "women", MindKind.STORY, "Depression", "The Last Handful of Flour", "She was ready to give up. Then came enough for one more day.",
+            false, listOf(), """
+This is a Bible story for a woman who's running low on hope. You don't have to close your eyes. Just listen.
+
+[PAUSE 2 SECONDS]
+
+There was a drought in the land. No rain, for a long, long time. Crops failed. Food ran out. And in a town called Zarephath, near the city of Sidon, there lived a widow with her son.
+
+We don't know her name. But we know where she was the day this story begins. She was at the town gate, gathering sticks.
+
+God had sent the prophet Elijah to that town. When he arrived, he saw her, and asked her for a little water. And as she went to get it, he called after her and asked for a piece of bread, too.
+
+She stopped. And she told him the truth. First Kings chapter seventeen, verse twelve: "As the Lord your God lives, I don't have anything baked, but only a handful of meal in a jar and a little oil in a jar. Behold, I am gathering two sticks, that I may go in and bake it for me and my son, that we may eat it, and die."
+
+[PAUSE 2 SECONDS]
+
+That we may eat it, and die. She wasn't being dramatic. She was grieving, worn out, and out of options, and she'd come to the end of what she could imagine. She couldn't see any future past that last meal.
+
+Some women know that kind of tired. Not just a bad day. A heaviness where it's hard to picture things ever getting better. Where you keep doing the next chore, gathering the sticks, but inside, you've stopped expecting anything good.
+
+If that's where you are, listen to what Elijah said next.
+
+[PAUSE 2 SECONDS]
+
+Verse thirteen: "Don't be afraid. Go and do as you have said; but make me a little cake from it first, and bring it out to me, and afterward make some for you and for your son."
+
+Don't be afraid. And then, one small step. Not a big plan for her whole future. Just, make a little cake. Do the next small thing.
+
+And then a promise. Verse fourteen: "For the Lord, the God of Israel, says, 'The jar of meal will not run out, and the jar of oil will not fail, until the day that the Lord sends rain on the earth.'"
+
+[PAUSE 2 SECONDS]
+
+Verse fifteen says, "She went and did according to the saying of Elijah; and she, he, and her household ate many days."
+
+Notice how it worked. The Bible doesn't say the jar overflowed. It doesn't say she got a storehouse full of grain. It says that, day after day, there was enough. Verse sixteen: "The jar of meal didn't run out and the jar of oil didn't fail."
+
+That's often what getting through a dark season looks like. Not a sudden flood of joy. Just enough for today. And then enough for tomorrow.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Tell someone the truth, like she did. She didn't pretend things were fine. If you've been feeling hopeless, say it out loud to someone who cares about you.
+
+Take one small step. Not the whole future. Just one little cake. Eat something. Take a shower. Step outside.
+
+Look for enough for today. You don't have to see how it all works out. You just have to get through this day, and let tomorrow bring its own handful of flour.
+
+Let help come to your door. God sent Elijah to her gate, and He still sends help through people. Talk to your doctor or a counselor. Depression is common, and it's treatable.
+
+And if you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number, right away. Help works, and you're worth it.
+
+A handful of flour, a little oil, and enough for one more day. Sometimes that's how hope comes back.
+"""),
+        mind("bstory_elizabeth_mary", "women", MindKind.STORY, "Loneliness", "When Mary Came to Elizabeth", "Elizabeth hid herself for months. Then the right friend came to stay.",
+            false, listOf(), """
+This is a Bible story for a lonely heart. Settle in, and listen.
+
+[PAUSE 2 SECONDS]
+
+Elizabeth was married to a priest named Zacharias. Luke tells us they were both righteous, and both well along in years. And they'd never had children. For years and years, in a world where that carried real shame, Elizabeth had lived with that hurt.
+
+Then the impossible happened. An angel told Zacharias they would have a son. Zacharias doubted, and he was left unable to speak until the promise came true. And Elizabeth, in her old age, became pregnant.
+
+You'd think she'd run to tell everyone. But Luke chapter one, verse twenty-four says, "After these days Elizabeth his wife conceived, and she hid herself five months."
+
+[PAUSE 2 SECONDS]
+
+Five months, tucked away at home. Her husband couldn't talk. Her body was changing in ways nobody expected at her age. And she was carrying something wonderful and strange that almost no one around her could understand.
+
+Verse twenty-five tells us what she said during that time: "Thus has the Lord done to me in the days in which he looked at me, to take away my reproach among men."
+
+She was grateful. But she was also alone with it. Sometimes the loneliest moments come in the middle of a big life change, even a good one. A new baby, a new city, a new diagnosis, a new season that nobody else around you is living.
+
+Maybe you know that feeling. You've pulled back from people. Partly because life got full and strange, and partly because you didn't think anyone would get it.
+
+[PAUSE 2 SECONDS]
+
+Then, in her sixth month, someone came to the door.
+
+Her relative Mary had just had her own visit from the angel Gabriel. Mary had just found out she was going to have a baby too, in a way nobody would believe. And verse thirty-nine says, "Mary arose in those days and went into the hill country with haste."
+
+With haste. Mary didn't wait. She went straight to the one person who might understand.
+
+And verse forty-one says, "When Elizabeth heard Mary's greeting, the baby leaped in her womb; and Elizabeth was filled with the Holy Spirit."
+
+Elizabeth called out with a loud voice. All those quiet months, and now she was shouting for joy. Verse forty-two: "Blessed are you among women, and blessed is the fruit of your womb!" And then verse forty-three: "Why am I so favored, that the mother of my Lord should come to me?"
+
+[PAUSE 2 SECONDS]
+
+Two women. One well along in years, one just starting out. Both carrying something nobody else could fully understand. And they found each other.
+
+And Mary didn't just drop by. Verse fifty-six says, "Mary stayed with her about three months, and then returned to her house."
+
+Three months. Long enough to share meals, and tired feet, and late-night talks. Long enough for a real bond to grow.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Notice if you've been hiding yourself away. Sometimes we pull back to rest, and that's okay. But if the hiding has turned into isolation, it might be time to open the door.
+
+You don't need a crowd. You need someone who gets it. Look for one person in a season like yours, through a moms' group, a support group, or a friend who's been there.
+
+Be someone's Mary. Somebody near you is carrying something alone. Go to them with haste. A text, a visit, a meal.
+
+Give friendship time. Mary stayed three months. Closeness grows with time together, not in one perfect conversation.
+
+And if loneliness has turned into a heavy, lasting low, talk to your doctor or a counselor. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live.
+
+Why am I so favored, Elizabeth asked, that you should come to me? May someone say that about you. And may you find someone to say it to.
+"""),
+        mind("bstory_lydia_river", "women", MindKind.STORY, "Loneliness", "The Women by the River", "Far from home, Lydia found a circle of women, then opened her door.",
+            false, listOf(), """
+This is a Bible story for anyone who's still looking for her people. You don't have to close your eyes. Just listen.
+
+[PAUSE 2 SECONDS]
+
+Philippi was a Roman colony, busy and proud. And living there was a businesswoman named Lydia. She wasn't from Philippi, though. She was from Thyatira, a city across the sea in what's now Turkey. And Lydia sold purple cloth, the kind of fabric only wealthy people could afford.
+
+So she was doing well. She ran her own business. She had a household. But she was also a long way from home, in a city where she was an outsider.
+
+Maybe you know that mix. From the outside, your life looks full. Work, responsibilities, people coming and going. But inside, there's a quiet ache. You moved, or life changed, and you never really found your people.
+
+[PAUSE 2 SECONDS]
+
+Here's what Lydia did. On the Sabbath, she went outside the city, down to the riverside, where a group of women gathered to pray.
+
+The apostle Paul and his friends had just arrived in Philippi, and they went looking for that place. Acts chapter sixteen, verse thirteen says, "On the Sabbath day we went outside of the city by a riverside, where we supposed there was a place of prayer, and we sat down and spoke to the women who had come together."
+
+The women who had come together. I love that. No building. No program. Just women by a river, making room for each other.
+
+[PAUSE 2 SECONDS]
+
+Then verse fourteen: "A certain woman named Lydia, a seller of purple, of the city of Thyatira, one who worshiped God, heard us. The Lord opened her heart to listen to the things which were spoken by Paul."
+
+The Lord opened her heart. Lydia believed, and she and her household were baptized.
+
+And then she did something brave. She invited these visitors home. Verse fifteen: "If you have judged me to be faithful to the Lord, come into my house and stay." And the very next line says, "So she persuaded us."
+
+She didn't wait for someone else to invite her. She opened her own door, and she insisted.
+
+[PAUSE 2 SECONDS]
+
+That door stayed open. Later in the same chapter, Paul and Silas were beaten and thrown in prison. And when they were finally released, where did they go? Verse forty: "They went out of the prison and entered into Lydia's house. When they had seen the brothers, they encouraged them, then departed."
+
+Lydia's house had become the place where the new believers gathered. A woman who'd been an outsider in that city now had a home full of people, a family of faith. And the church in Philippi, the one Paul later wrote to with so much love, grew from a few women by a river, and one open door.
+
+[PAUSE 2 SECONDS]
+
+Here's what I want you to take with you.
+
+Go where people gather. Lydia went down to the river. Look for your riverside. A Bible study, a small group, a class, a moms' morning out, a volunteer team. Somewhere people keep coming back.
+
+Keep showing up. Friendship grows from showing up again and again, not from one perfect meeting.
+
+Open your door. You don't need a fancy house or a perfect meal. Invite one person for coffee. Be the one who says, come in and stay.
+
+Let God open your heart. Loneliness can make us guarded. Ask Him to soften what's gotten hard, and to lead you to the right people.
+
+And if loneliness has settled into a heavy, lasting low, talk to your doctor or a counselor. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live.
+
+A few women by a river, and one open door. That's how a whole church began, and it's how your circle can begin, too.
 """),
         mind("mtalk_depression", "men", MindKind.TALK, "Depression", "When It Doesn't Look Like Sadness", "Depression in men often shows up as anger, numbness or overwork. Here's how to spot it.",
             true, listOf(MindSource("CDC NCHS Data Brief 564: Mental Health Treatment Among Adults, 2024", "https://www.cdc.gov/nchs/products/databriefs/db564.htm")), """
@@ -1246,7 +2792,7 @@ Make one call. Your regular doctor is a fine place to start. You can literally s
 
 Tell one person. Not everybody. One. A text like, hey, I've been in a weird place lately, is enough to open the door.
 
-And if it ever gets heavy enough that you think about not being here, call or text nine eight eight. Any time, day or night. Somebody will answer.
+And if it ever gets heavy enough that you think about not being here, reach out to a crisis line where you live, or call your local emergency number. Somebody will answer.
 
 You don't have to feel this way forever. Getting help is how a lot of strong men got their lives back.
 """),
@@ -1262,19 +2808,19 @@ Here's something important. These thoughts usually come in waves. They feel perm
 
 If you're in that wave right now, here's what to do.
 
-Call or text nine eight eight. That's the Suicide and Crisis Lifeline. It's free, it's confidential, and it's there twenty-four hours a day. You don't have to be on the edge to call. You can call because you're scared of your own thoughts. Veterans can press one.
+Reach out to a crisis line where you live, or call your local emergency number. You don't have to be on the edge to call. You can call because you're scared of your own thoughts.
 
 If there's anything in your home you've thought about using to hurt yourself, put some distance between you and it. Ask a friend or family member to hold onto it for a while. That one step saves lives. Time and distance matter.
 
 Tell one person. You can say, I've been having thoughts about not wanting to be here, and I need you to know. If saying it feels impossible, text it.
 
-And if you're in immediate danger, call nine one one or go to the nearest emergency room.
+And if you're in immediate danger, call your local emergency number or go to the nearest emergency room.
 
 Here's what I want you to take with you.
 
 The wave passes. You don't have to fix your whole life tonight. You just have to get through tonight, and reach out.
 
-Nine eight eight. Call or text. Any time.
+A crisis line where you live, or your local emergency number. Reach out.
 
 Distance from anything that could hurt you. Ask someone to hold it.
 
@@ -1424,7 +2970,7 @@ Rest is not quitting. It's maintenance.
 
 Drop one thing this week. Then see how it feels.
 
-And if you ever start thinking about not wanting to be here, call or text nine eight eight.
+And if you ever start thinking about not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 You can't pour from an empty tank. Fill it back up.
 """),
@@ -1456,7 +3002,7 @@ Tell people. Your partner, your friends, your network.
 
 Look at the money head on, with a plan.
 
-And watch for the signs of depression. If you're losing hope, not sleeping, or drinking more, see your doctor. If you ever think about not being here, call or text nine eight eight.
+And watch for the signs of depression. If you're losing hope, not sleeping, or drinking more, see your doctor. If you ever think about not being here, reach out to a crisis line where you live, or call your local emergency number.
 
 This is a chapter. It's not the whole book.
 """),
@@ -1484,7 +3030,7 @@ Tell one person what you're going through. Even just, it's been hard since my br
 
 Watch the numbing. If you're drinking to get through the nights, that's a sign to reach out.
 
-And if a year has gone by and you're still stuck, or you're having thoughts of not wanting to be here, talk to your doctor or a grief counselor. If you're in crisis, call or text nine eight eight.
+And if a year has gone by and you're still stuck, or you're having thoughts of not wanting to be here, talk to your doctor or a grief counselor. If you're in crisis, reach out to a crisis line where you live, or call your local emergency number.
 
 Grief is love with nowhere to go. Give it somewhere to go.
 """),
@@ -1512,12 +3058,12 @@ Find another dad. Somebody a few months ahead of you who'll tell you the truth a
 
 Tell your doctor. Ask to be screened for depression. And if your partner is seeing her doctor, it's fine to say, I'm having a hard time too.
 
-If you ever have thoughts of harming yourself or the baby, call or text nine eight eight, or call nine one one, right away.
+If you ever have thoughts of harming yourself or the baby, reach out to a crisis line where you live, or call your local emergency number, right away.
 
 Taking care of yourself is part of taking care of your family.
 """),
         mind("mtalk_alcohol", "men", MindKind.TALK, "Recovery", "When the Drink Stops Helping", "Alcohol can feel like relief, then make anxiety and depression worse. How to tell, and what to do.",
-            false, listOf(MindSource("Alcohol Research: Current Reviews (2019): Co-occurring alcohol use disorder and anxiety", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6927748/"), MindSource("SAMHSA National Helpline", "https://www.samhsa.gov/find-help/helplines/national-helpline")), """
+            false, listOf(MindSource("Alcohol Research: Current Reviews (2019): Co-occurring alcohol use disorder and anxiety", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6927748/")), """
 Let's be honest about drinking. For a lot of men, a couple of beers or a glass of whiskey is how the day ends. It takes the edge off. It helps you stop thinking. And at first, it kind of works.
 
 But here's the catch. Alcohol is a depressant. It slows your brain down, which feels relaxing in the moment. Then, as it wears off, your nervous system bounces back the other way. That's why a lot of people wake up the next day feeling anxious, jumpy, or low. Some people call it hangxiety. And it can turn into a loop. You drink to calm down, you feel worse the next day, so you drink again.
@@ -1538,14 +3084,14 @@ Don't drink to fall asleep. Alcohol wrecks the quality of your sleep, even if it
 
 Talk to your doctor. Be honest about how much. There are medications and programs that help, and they're more private than you might think.
 
-The SAMHSA National Helpline is free, confidential, and open all day, every day: one eight hundred, six six two, help. That's one eight hundred, six six two, four three five seven.
+Many places have a free, confidential helpline for alcohol and drug use. Look for one where you live, or ask your doctor where to start.
 
-And if drinking is tied up with thoughts of not wanting to be here, call or text nine eight eight.
+And if drinking is tied up with thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 It's not about willpower. It's about getting the right help.
 """),
         mind("mtalk_betting", "men", MindKind.TALK, "Recovery", "When the Bet Is Betting You", "Sports betting apps are everywhere now. How to tell when it's a problem, and where to call.",
-            false, listOf(MindSource("NBC News (2024): Gambling addiction hotlines say volume is up as online sports betting booms", "https://www.nbcnews.com/health/mental-health/gambling-addiction-hotline-calls-online-sports-betting-rcna145539"), MindSource("National Council on Problem Gambling: 1-800-MY-RESET", "https://www.ncpgambling.org/news/1-800-my-reset-announcement/")), """
+            false, listOf(MindSource("NBC News (2024): Gambling addiction hotlines say volume is up as online sports betting booms", "https://www.nbcnews.com/health/mental-health/gambling-addiction-hotline-calls-online-sports-betting-rcna145539")), """
 A few years ago, betting on a game meant knowing a guy, or taking a trip. Now it's an app on your phone, open twenty-four seven, with ads during every commercial break. And for a lot of men, that's become a real problem, fast.
 
 After the Supreme Court cleared the way in 2018, most states legalized sports betting. And problem gambling helplines across the country started seeing more calls. NBC News talked to directors of several problem gambling centers, and they said the callers are getting younger, often men in their twenties and thirties, and the situations are getting more serious. People losing savings, losing homes, losing relationships.
@@ -1564,9 +3110,9 @@ Tell someone. Gambling problems thrive on secrecy. Telling your partner or a fri
 
 Hand over control of money for a while, if you need to. Let someone you trust help manage it.
 
-And call the National Problem Gambling Helpline. In January 2026, the National Council on Problem Gambling launched a new number: one eight hundred, M Y, RESET. It's free and confidential. The older number, one eight hundred, five two two, four seven zero zero, still works too.
+And reach out to a problem gambling helpline where you live. Many are free and confidential.
 
-Gambling problems often come with depression, and with debt that feels hopeless. If you ever have thoughts of not wanting to be here, call or text nine eight eight.
+Gambling problems often come with depression, and with debt that feels hopeless. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 You're not the first, and you're not alone. People get their lives back from this all the time.
 """),
@@ -1650,7 +3196,7 @@ Watch the self-medicating. Alcohol and drugs numb things for a night and make PT
 
 Tell someone you trust what you're carrying. You don't have to share every detail.
 
-If you're a veteran, the VA has PTSD programs, and you can call nine eight eight and press one for the Veterans Crisis Line any time. Everyone else, call or text nine eight eight if you're in crisis.
+If you're a veteran, the VA has PTSD programs. And if you're ever in crisis, reach out to a crisis line where you live, or call your local emergency number.
 
 What happened to you was real. Healing is real too.
 """),
@@ -1678,7 +3224,7 @@ Be careful with your words, especially if you have kids. Don't put them in the m
 
 Give it time before jumping into something new. Not forever, but enough to know who you are on your own.
 
-And watch for signs that it's turning into depression. If weeks go by and you can't function, or you're losing hope, talk to your doctor or a counselor. If you ever have thoughts of not wanting to be here, call or text nine eight eight.
+And watch for signs that it's turning into depression. If weeks go by and you can't function, or you're losing hope, talk to your doctor or a counselor. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 This chapter ended. You didn't.
 """),
@@ -1702,7 +3248,7 @@ Train for what your body can do, not just how it looks. Strength, endurance, get
 
 Be very careful with steroids and unregulated supplements. They can seriously harm your heart, your hormones, and your mood. Talk to a doctor before taking anything.
 
-Talk to someone if it's taking over. If you're obsessed with your body, anxious about food, or exercising even when you're hurt, a counselor can help. Body image problems and eating disorders happen in men too, and they're treatable. The National Alliance for Eating Disorders has a helpline staffed by licensed therapists: one eight six six, six six two, one two three five.
+Talk to someone if it's taking over. If you're obsessed with your body, anxious about food, or exercising even when you're hurt, a counselor can help. Body image problems and eating disorders happen in men too, and they're treatable. Many places also have an eating disorder helpline you can reach out to.
 
 You are more than a body. And the body you have deserves respect, not punishment.
 """),
@@ -1730,7 +3276,7 @@ Give it a few sessions. The first one can feel awkward. That's normal. Most peop
 
 And remember, the strongest move isn't handling everything alone. It's knowing when to bring in help, just like you would for your truck, your taxes, or your knee.
 
-If you're in crisis before you can get an appointment, call or text nine eight eight.
+If you're in crisis before you can get an appointment, reach out to a crisis line where you live, or call your local emergency number.
 
 Going to therapy isn't admitting defeat. It's taking control.
 """),
@@ -1754,10 +3300,13 @@ Separate what you can control from what you can't. You can't control the economy
 
 Protect some time that isn't about being useful. An hour with your kids, a game with friends, a walk. You're a person, not just a provider.
 
-And watch for warning signs. Trouble sleeping, short temper, drinking more, losing interest in things. If those stick around, talk to your doctor. If you ever start thinking your family would be better off without you, that's depression lying to you. Call or text nine eight eight right away.
+And watch for warning signs. Trouble sleeping, short temper, drinking more, losing interest in things. If those stick around, talk to your doctor. If you ever start thinking your family would be better off without you, that's depression lying to you. Reach out to a crisis line where you live, or call your local emergency number, right away.
 
 You can carry a lot. You don't have to carry it alone.
 """),
+    )
+
+    private fun part3(): List<MindItem> = listOf(
         mind("mtalk_purpose", "men", MindKind.TALK, "Recovery", "Who Am I Now?", "Retirement, kids leaving, slowing down. Finding purpose in the second half of life.",
             false, listOf(MindSource("CDC: Suicide Data and Statistics", "https://www.cdc.gov/suicide/facts/data.html"), MindSource("U.S. Surgeon General Advisory: Our Epidemic of Loneliness and Isolation (2023)", "https://www.hhs.gov/sites/default/files/surgeon-general-social-connection-advisory.pdf")), """
 For years, your life had a clear shape. You got up, went to work, came home, took care of the family. You knew who you were, because you knew what you did. And then one day, things change. You retire. The kids move out. Your body slows down. Maybe you lose your partner.
@@ -1782,7 +3331,7 @@ Keep moving. Walking, swimming, strength training. It protects your body and you
 
 Get your health checked, including your mood. Depression in older men is often missed, because people assume being down is just part of getting older. It isn't.
 
-And if you ever feel like you're just a burden, or you think about not being here, please call or text nine eight eight. Right away.
+And if you ever feel like you're just a burden, or you think about not being here, please reach out to a crisis line where you live, or call your local emergency number. Right away.
 
 You've still got a lot to give. The world needs what you know.
 """),
@@ -1810,7 +3359,7 @@ Don't make big decisions in a rage. Don't quit the job, sell the house, or fire 
 
 Talk to a counselor. The APA says a psychologist can help you sort through decisions with less conflict. Lots of employers have a free assistance program. Check.
 
-And if you have any thoughts of ending your life, call or text nine eight eight, tonight. If there's a gun or anything else in the house you've thought about, ask a friend to hold it for a while.
+And if you have any thoughts of ending your life, reach out to a crisis line where you live, or call your local emergency number, tonight. If there's a gun or anything else in the house you've thought about, ask a friend to hold it for a while.
 
 You will not feel like this forever. The first months are the storm. Get through the storm, and there's a life on the other side.
 """),
@@ -1902,13 +3451,10 @@ Update the paperwork. Beneficiaries on your life insurance and retirement accoun
 
 Get real advice. A family law attorney or mediator for the settlement, and a fee-only financial planner or a nonprofit credit counselor for the budget. The APA says mediation is often a good alternative to a courtroom fight, and courtroom fights eat money.
 
-And if money stress is tipping into hopelessness, or you think about not being here, call or text nine eight eight. Money problems can be fixed. You can't be replaced.
+And if money stress is tipping into hopelessness, or you think about not being here, reach out to a crisis line where you live, or call your local emergency number. Money problems can be fixed. You can't be replaced.
 
 This tight season is not the rest of your life. Get steady, and then you rebuild.
 """),
-    )
-
-    private fun part3(): List<MindItem> = listOf(
         mind("mtalk_div_empty_house", "men", MindKind.TALK, "Divorce", "Loneliness and the Empty House", "No kids' noise, no one to talk to at dinner. What to do when the quiet gets loud.",
             false, listOf(MindSource("U.S. Surgeon General Advisory (2023): Our Epidemic of Loneliness and Isolation", "https://www.hhs.gov/sites/default/files/surgeon-general-social-connection-advisory.pdf"), MindSource("Wilson et al., Psychological Bulletin 2025: Suicidality in men following relationship breakdown (Orygen summary)", "https://orygen.org.au/About/News-And-Events/2025/World-first-study-reveals-heartbreaking-risk-facto")), """
 Let's talk about the quiet. You walk into the apartment after work, and there's nobody there. No kids yelling. No one asking about your day. The kids' room is empty on the weeks they're at their mom's. And the silence is loud.
@@ -1933,7 +3479,7 @@ Make the place feel like home. Hang a picture. Get a real bed for the kids. Cook
 
 Watch your coping habits. More drinking, more hours of scrolling, more hours of work, all of those can be loneliness in disguise.
 
-And if the loneliness turns into hopelessness, talk to your doctor or a counselor. If you ever think about not being here, call or text nine eight eight.
+And if the loneliness turns into hopelessness, talk to your doctor or a counselor. If you ever think about not being here, reach out to a crisis line where you live, or call your local emergency number.
 
 The quiet won't always feel this heavy. But you'll need to fill it on purpose, one person, one night, one week at a time.
 """),
@@ -1983,7 +3529,7 @@ Tell one person you trust. Depression thrives in isolation. Letting someone in i
 
 Be gentle with yourself. Depression makes everything harder, including getting help. Small steps count.
 
-And if you ever have thoughts of not wanting to be here, call or text nine eight eight, any time, day or night.
+And if you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 You deserve to feel like yourself again. And you can.
 """),
@@ -2041,12 +3587,12 @@ Name your hard week. Mark it on your calendar. Lighten your schedule if you can.
 
 Be kind to yourself that week. Your body is going through something real.
 
-Some women with PMDD have very dark thoughts during that week, even thoughts of not wanting to be here. If that's you, you're not alone, and it's not your fault. Call or text nine eight eight any time, and tell your doctor.
+Some women with PMDD have very dark thoughts during that week, even thoughts of not wanting to be here. If that's you, you're not alone, and it's not your fault. Reach out to a crisis line where you live, or call your local emergency number, and tell your doctor.
 
 It's real. It's common. And it's treatable.
 """),
         mind("wtalk_postpartum", "women", MindKind.TALK, "Postpartum", "Not the Joy You Expected", "About 1 in 8 new moms has symptoms of postpartum depression. It can start months later, too.",
-            false, listOf(MindSource("CDC: Identifying Maternal Depression (1 in 8 report symptoms)", "https://archive.cdc.gov/www_cdc_gov/reproductivehealth/vital-signs/identifying-maternal-depression/index.html"), MindSource("CDC Preventing Chronic Disease (2023): Timing of Postpartum Depressive Symptoms", "https://www.cdc.gov/pcd/issues/2023/23_0107.htm"), MindSource("HRSA: National Maternal Mental Health Hotline", "https://mchb.hrsa.gov/national-maternal-mental-health-hotline")), """
+            false, listOf(MindSource("CDC: Identifying Maternal Depression (1 in 8 report symptoms)", "https://archive.cdc.gov/www_cdc_gov/reproductivehealth/vital-signs/identifying-maternal-depression/index.html"), MindSource("CDC Preventing Chronic Disease (2023): Timing of Postpartum Depressive Symptoms", "https://www.cdc.gov/pcd/issues/2023/23_0107.htm")), """
 If you just had a baby and you don't feel the way you thought you would, please listen to this.
 
 Everyone talks about the joy. And there can be joy. But a lot of new moms also feel exhausted down to their bones, anxious, teary, numb, or overwhelmed. Some feel disconnected from their baby, and then crushed by guilt about it. Some have scary thoughts that come out of nowhere, about something bad happening to the baby, and those thoughts are terrifying.
@@ -2063,18 +3609,18 @@ Here's what I want you to take with you.
 
 Tell your doctor or midwife. You don't have to wait for your six week checkup. Call and say, I'm not okay. Tell them about scary thoughts, too. They hear this often, and they can help.
 
-Save this number: the National Maternal Mental Health Hotline. One eight three three, T L C, M A M A. That's one eight three three, eight five two, six two six two. It's free, confidential, and open twenty-four hours a day. You can call or text.
+Find the number for a maternal mental health helpline where you live, and save it in your phone.
 
 Let people help. Let your partner, your mom, or a friend take a feeding or a night, so you can sleep. Sleep is part of healing.
 
 Lower the bar. The house can be messy. Dinner can be cereal. You're keeping a person alive. That's enough.
 
-And if you ever have thoughts of harming yourself or your baby, or of not wanting to be here, call or text nine eight eight, or call nine one one, right away.
+And if you ever have thoughts of harming yourself or your baby, or of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number, right away.
 
 You're not alone in this. And you will feel like yourself again.
 """),
         mind("wtalk_pregnancy_anxiety", "women", MindKind.TALK, "Postpartum", "Worried All Through Pregnancy", "Anxiety during pregnancy is common and often missed. How to cope, and when to ask for help.",
-            false, listOf(MindSource("CDC: CDC Activities, Improving Maternal Mental Health Care", "https://www.cdc.gov/reproductive-health/depression/cdc-activities.html"), MindSource("HRSA: National Maternal Mental Health Hotline", "https://mchb.hrsa.gov/national-maternal-mental-health-hotline")), """
+            false, listOf(MindSource("CDC: CDC Activities, Improving Maternal Mental Health Care", "https://www.cdc.gov/reproductive-health/depression/cdc-activities.html")), """
 Pregnancy is supposed to be this glowing, happy time. But for a lot of women, it's also full of worry. Is the baby okay? Did I eat the wrong thing? What if something goes wrong at the next ultrasound? What if I'm not ready? What if labor is awful?
 
 Some worry is completely normal. You're growing a whole person, and you care deeply. But for some women, the worry takes over. You can't stop checking symptoms online. You can't sleep. You feel on edge all the time. Maybe you have panic attacks. Maybe you've been through a loss before, and every twinge brings it all back.
@@ -2095,9 +3641,9 @@ Practice calming your body. Slow breathing, a gentle walk, a warm shower, prenat
 
 If you've had a past loss, tell your care team. They can offer extra check-ins and support, and they won't think you're overreacting.
 
-Call the National Maternal Mental Health Hotline any time. One eight three three, T L C, M A M A. That's one eight three three, eight five two, six two six two. It's for pregnancy too, not just after the baby comes.
+Reach out to a maternal mental health helpline where you live. They're for pregnancy too, not just after the baby comes.
 
-And if you ever have thoughts of not wanting to be here, call or text nine eight eight.
+And if you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 Caring for your mind is caring for your baby.
 """),
@@ -2127,7 +3673,7 @@ Talk to your doctor if you're struggling. Especially if you have flashbacks, pan
 
 Know that it wasn't your fault. Most early losses happen because of things nobody could control.
 
-And if the grief ever turns into thoughts of not wanting to be here, call or text nine eight eight.
+And if the grief ever turns into thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 You loved them. That love is real, and so is this grief.
 """),
@@ -2155,7 +3701,7 @@ Ask about counseling. Many fertility clinics have counselors who specialize in t
 
 Set limits that make sense for you. Around money, time, and how much treatment you want. You get to decide what's right.
 
-And if you're feeling hopeless, or having thoughts of not wanting to be here, call or text nine eight eight, and talk to your doctor.
+And if you're feeling hopeless, or having thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number, and talk to your doctor.
 
 Your worth is not measured by what your body can or can't do.
 """),
@@ -2185,7 +3731,7 @@ Move and lift. Exercise helps mood, sleep, and bone strength, which matters more
 
 Talk to other women. You'd be amazed how many friends are going through the same thing quietly.
 
-And if you're feeling hopeless, or having thoughts of not wanting to be here, call or text nine eight eight.
+And if you're feeling hopeless, or having thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 This is a season of change, not the end of you.
 """),
@@ -2215,7 +3761,7 @@ Be honest with the people around you. A simple, I didn't sleep, I'm running low 
 
 Ask about brain fog, too. Trouble with memory and focus is common in this stage. It often improves, and there are ways to manage it.
 
-And if you're feeling persistently low or hopeless, talk to your doctor, and call or text nine eight eight if you ever think about not wanting to be here.
+And if you're feeling persistently low or hopeless, talk to your doctor. And if you ever think about not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 You deserve to sleep. And you deserve help getting there.
 """),
@@ -2241,7 +3787,7 @@ Focus on what your body does. It carries you, hugs people, climbs stairs, heals.
 
 Move for joy, not punishment. Dance, walk, swim, stretch. Exercise that feels good, not exercise to fix something.
 
-And if thoughts about your body or food are taking over your life, please reach out. The National Alliance for Eating Disorders has a free helpline staffed by licensed therapists: one eight six six, six six two, one two three five.
+And if thoughts about your body or food are taking over your life, please reach out. Talk to your doctor or a counselor, or look for an eating disorder helpline where you live.
 
 Your body isn't a project. It's your home.
 """),
@@ -2255,7 +3801,7 @@ Some warning signs to notice, in yourself or someone else. Skipping meals or mak
 
 Here's what's important to understand. Eating disorders often grow out of a need to feel in control, especially when life feels overwhelming. They can be tied up with anxiety, depression, trauma, or perfectionism. And they're very treatable, especially when caught early. Recovery is absolutely possible.
 
-You don't have to be in crisis, or have a certain diagnosis, to reach out. The National Alliance for Eating Disorders runs a free helpline staffed by licensed therapists who specialize in eating disorders. They can talk through what you're experiencing and help you find treatment. That number is one eight six six, six six two, one two three five. It's open weekdays, nine to seven Eastern.
+You don't have to be in crisis, or have a certain diagnosis, to reach out. Many places have an eating disorder helpline, staffed by people who understand. They can talk through what you're experiencing and help you find treatment. Look for one where you live, or ask your doctor.
 
 Here's what I want you to take with you.
 
@@ -2267,7 +3813,7 @@ Talk to your doctor. Eating disorders can affect your heart, your bones, and you
 
 If you're worried about someone else, approach them gently and privately. Lead with care, not comments about their weight or food. Tell them what you've noticed, and that you're there for them.
 
-And if you're having thoughts of harming yourself, or not wanting to be here, call or text nine eight eight right away.
+And if you're having thoughts of harming yourself, or not wanting to be here, reach out to a crisis line where you live, or call your local emergency number, right away.
 
 You deserve peace with food. And you deserve help finding it.
 """),
@@ -2295,7 +3841,7 @@ Protect a little time that's only yours. Even thirty minutes, a few times a week
 
 Say no to one thing this week. You're allowed.
 
-And watch for signs of depression. If rest isn't helping, you're losing interest in everything, or feeling hopeless, talk to your doctor. If you ever have thoughts of not wanting to be here, call or text nine eight eight.
+And watch for signs of depression. If rest isn't helping, you're losing interest in everything, or feeling hopeless, talk to your doctor. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 You're not supposed to carry it all alone. Put some of it down.
 """),
@@ -2323,7 +3869,7 @@ Keep your own appointments. Your health matters too. If you go down, everyone yo
 
 Find other caregivers. Support groups, in person or online, can be a lifeline. People who get it.
 
-And watch for signs of depression or burnout. If you're feeling hopeless, numb, or overwhelmed most days, talk to your doctor. If you ever have thoughts of not wanting to be here, call or text nine eight eight.
+And watch for signs of depression or burnout. If you're feeling hopeless, numb, or overwhelmed most days, talk to your doctor. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 Taking care of yourself isn't selfish. It's how you keep being able to take care of them.
 """),
@@ -2379,7 +3925,7 @@ Join something around an interest. A class, a book club, a walking group, a volu
 
 Put the phone down when you're with people. Scrolling can make you feel more connected while actually making you lonelier.
 
-And if loneliness has turned into a heavy, persistent low mood, talk to your doctor. If you ever have thoughts of not wanting to be here, call or text nine eight eight.
+And if loneliness has turned into a heavy, persistent low mood, talk to your doctor. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 You deserve to be known, not just needed.
 """),
@@ -2407,14 +3953,14 @@ If you have kids, protect them from the conflict. Keep them out of the middle. A
 
 If you're still together and struggling, consider couples counseling. Many couples find it helps them communicate and reconnect. You can also go on your own.
 
-And know the difference between hard and unsafe. If your partner controls you, threatens you, or hurts you, that's not a rough patch. The National Domestic Violence Hotline is free and confidential: one eight hundred, seven nine nine, seven two three three. You can also text the word START to eight eight seven eight eight.
+And know the difference between hard and unsafe. If your partner controls you, threatens you, or hurts you, that's not a rough patch. Reach out to a domestic violence helpline where you live, or call your local emergency number if you're in danger.
 
-And if you ever have thoughts of not wanting to be here, call or text nine eight eight.
+And if you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 This chapter may be ending, or changing. Your story isn't over.
 """),
         mind("wtalk_safety", "women", MindKind.TALK, "Self-Worth", "Is This Love, or Control?", "Abuse isn't always physical. Signs of an unhealthy relationship, and how to get confidential help.",
-            false, listOf(MindSource("National Domestic Violence Hotline", "https://www.thehotline.org")), """
+            false, listOf(MindSource("WHO: Violence against women (fact sheet)", "https://www.who.int/news-room/fact-sheets/detail/violence-against-women")), """
 Before we start, if you're listening somewhere you could be overheard or watched, it's okay to stop this and come back when you're safe.
 
 Let's talk about something that's hard to see from the inside. A relationship that's slowly become controlling, frightening, or hurtful.
@@ -2425,7 +3971,7 @@ One of the hardest parts is that it often comes mixed with love, apologies, and 
 
 If any of this sounds familiar, please hear this. It's not your fault. You don't deserve to be treated this way. And you're not alone.
 
-The National Domestic Violence Hotline is free, confidential, and available twenty-four hours a day. You can call one eight hundred, seven nine nine, S A F E. That's one eight hundred, seven nine nine, seven two three three. You can also text the word START to eight eight seven eight eight, or chat on their website, thehotline dot org. You don't have to be ready to leave to call. They can just listen, and help you think through your options and a safety plan.
+Reach out to a domestic violence helpline where you live. You don't have to be ready to leave to call. They can just listen, and help you think through your options and a safety plan.
 
 Here's what I want you to take with you.
 
@@ -2437,9 +3983,9 @@ Make a safety plan with an advocate. Things like a code word with a friend, impo
 
 Be careful with your devices. If someone may be checking your phone, use a safer phone or computer, and clear your history when needed.
 
-If you're in immediate danger, call nine one one.
+If you're in immediate danger, call your local emergency number.
 
-And if you're struggling with thoughts of not wanting to be here, call or text nine eight eight.
+And if you're struggling with thoughts of not wanting to be here, reach out to a crisis line where you live.
 
 You deserve to feel safe at home. Help is real, and it's confidential.
 """),
@@ -2467,7 +4013,7 @@ Be ready for the hard days. Plan ahead for anniversaries and holidays. Do someth
 
 If you were a caregiver, give yourself extra gentleness. You may be grieving the person and the role at the same time.
 
-And if a year has passed and you're still stuck, or you're having thoughts of not wanting to be here, please talk to your doctor or a grief counselor. If you're in crisis, call or text nine eight eight.
+And if a year has passed and you're still stuck, or you're having thoughts of not wanting to be here, please talk to your doctor or a grief counselor. If you're in crisis, reach out to a crisis line where you live, or call your local emergency number.
 
 Grief is love that's still looking for them. Let it be part of you.
 """),
@@ -2555,7 +4101,7 @@ Think about mediation instead of a courtroom fight, if it's safe to do so. The A
 
 Talk to a therapist. A counselor can help you grieve, think clearly, and make decisions you won't regret.
 
-And one important note. If you're leaving a relationship where you've been hurt, threatened, or controlled, your safety comes first. Call the National Domestic Violence Hotline at one eight hundred, seven nine nine, seven two three three, or text the word START to eight eight seven eight eight. And if you ever have thoughts of not wanting to be here, call or text nine eight eight.
+And one important note. If you're leaving a relationship where you've been hurt, threatened, or controlled, your safety comes first. Reach out to a domestic violence helpline where you live, or call your local emergency number if you're in danger. And if you ever have thoughts of not wanting to be here, reach out to a crisis line where you live.
 
 This is the hardest stretch. It does get lighter. One day at a time.
 """),
@@ -2651,7 +4197,7 @@ Update the paperwork. Beneficiaries, your will, passwords, and who has access to
 
 Get help with the plan. A fee-only financial planner or a nonprofit credit counselor can help you build a path forward.
 
-And if money stress is turning into hopelessness, talk to someone. If you ever think about not being here, call or text nine eight eight.
+And if money stress is turning into hopelessness, talk to someone. If you ever think about not being here, reach out to a crisis line where you live, or call your local emergency number.
 
 This is a hard season, not a life sentence. Many women rebuild stronger, because now every decision is theirs.
 """),
@@ -2677,7 +4223,7 @@ Make the space yours. Rearrange the furniture. Paint a wall. Make it feel like h
 
 Watch for numbing. A few more glasses of wine, hours of scrolling, shopping you can't afford. Those can be loneliness looking for a quick fix.
 
-And if the loneliness turns into a sadness that won't lift for weeks, talk to your doctor or a therapist. The APA says a psychologist can help you work through the emotions of a divorce. If you ever think about not wanting to be here, call or text nine eight eight.
+And if the loneliness turns into a sadness that won't lift for weeks, talk to your doctor or a therapist. The APA says a psychologist can help you work through the emotions of a divorce. If you ever think about not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
 
 The quiet is temporary. You're not starting over from nothing. You're starting over from experience.
 """),
@@ -2706,6 +4252,292 @@ Keep new partners away from the kids until it's real.
 Never send money to someone online, and meet in public.
 
 And remember, your marriage ending doesn't mean you failed at love. It means you know more now about what a good partner looks like. Including the one you see in the mirror.
+"""),
+        mind("mtalk_anger_heart", "men", MindKind.TALK, "Anger", "What Anger Does to Your Heart", "Even a short burst of anger affects your blood vessels. Here's how.",
+            false, listOf(MindSource("NIH Research Matters (2024): Anger may harm heart and blood vessel health", "https://www.nih.gov/news-events/nih-research-matters/anger-may-harm-heart-blood-vessel-health"), MindSource("American Heart Association News (2024): Anger's role in heart attack risk may start in the arteries", "https://www.heart.org/en/news/2024/05/01/angers-role-in-heart-attack-risk-may-start-in-the-arteries"), MindSource("American Psychological Association: Control anger before it controls you", "https://www.apa.org/topics/anger/control")), """
+Most guys think of anger as a mood. Something that blows in and blows back out. But your body doesn't treat it that way. The American Psychological Association explains that when you get angry, your heart rate and blood pressure go up, and so do your energy hormones, like adrenaline. Your whole system gets ready for a fight. And newer research suggests even a short burst of it can leave a mark.
+
+In 2024, researchers at Columbia University published a study in the Journal of the American Heart Association, funded by the National Institutes of Health. They took two hundred eighty healthy adults and randomly split them into groups. One group spent eight minutes recalling something that made them angry. Others recalled something that made them anxious, read sad sentences out loud, or simply counted.
+
+Then the researchers measured how well the lining of their blood vessels could open up, which is a sign of healthy arteries. In the anger group, that ability was cut by more than half compared with the neutral group. According to the American Heart Association, the effect peaked about forty minutes after the anger task, and then things went back to normal. Anxiety and sadness didn't have a significant effect.
+
+Now, these were young, healthy people, and the change was temporary. Nobody's saying one argument will give you a heart attack. But poor blood vessel function is linked to hardening of the arteries, and the researchers think repeated episodes of anger might add up over time. An expert quoted by the American Heart Association, who wasn't part of the study, said there's plenty of data showing that acute anger increases the risk of heart attacks.
+
+So if you're angry a lot, this isn't only about your relationships. It's about your heart.
+
+Here's what I want you to take with you.
+
+Notice how often you're running hot. Not just the big blowups, but the low simmer in traffic or at work.
+
+Cool your body down, not just your words. The APA recommends breathing deeply from your diaphragm, slowly repeating a calm word or phrase, picturing a relaxing scene, and doing slow, yoga-like stretches.
+
+And know when to get help. If your anger feels out of control and it's hurting your relationships or your work, the APA suggests talking with a psychologist or another licensed professional. Getting a handle on it is good for your family, and it's good for your heart.
+"""),
+        mind("mtalk_venting", "men", MindKind.TALK, "Anger", "Why Venting Backfires", "Hitting the bag or ranting can keep anger going. What works instead.",
+            false, listOf(MindSource("Kjærvik & Bushman, Clinical Psychology Review (2024): A meta-analytic review of anger management activities that increase or decrease arousal", "https://pubmed.ncbi.nlm.nih.gov/38518585/"), MindSource("Ohio State University News (2024): Breathe, don't vent: turning down the heat is key to managing anger", "https://news.osu.edu/breathe-dont-vent-turning-down-the-heat-is-key-to-managing-anger/"), MindSource("Mayo Clinic: Anger management, 10 tips to tame your temper", "https://www.mayoclinic.org/healthy-lifestyle/adult-health/in-depth/anger-management/art-20045434")), """
+There's an old idea that anger is like steam in a pressure cooker. If you don't let it out, you'll explode. So guys get told to blow off steam. Hit the heavy bag. Go for a hard run. Rant to whoever will listen.
+
+It sounds right. But the research says it mostly doesn't work.
+
+In 2024, researchers at Ohio State University published a big review in the journal Clinical Psychology Review. They pulled together one hundred fifty-four studies, with more than ten thousand participants, to see which ways of handling anger actually help. They sorted them into two groups. Activities that rev your body up, like hitting a bag, jogging, or cycling. And activities that calm your body down, like deep breathing, mindfulness, meditation, and slow yoga.
+
+The calming activities worked. They reduced anger and aggression, and that held up across men and women, different ages, and different backgrounds. The revving-up activities, on the other hand, didn't reduce anger overall. In the university's summary, jogging was actually the activity most likely to increase anger.
+
+And venting? The senior researcher, Brad Bushman, put it bluntly. He said there's not a shred of scientific evidence to support catharsis theory, the idea that letting it out makes it go away. He added that the good feeling people get from venting can actually reinforce aggression.
+
+Here's the logic. Anger is a state of high arousal. Your heart's pounding and your muscles are tight. Venting keeps that arousal high. What brings anger down is turning down the heat.
+
+That doesn't mean exercise is bad. It's great for stress and your overall health. It's just not the best tool in the middle of a hot moment.
+
+Here's what I want you to take with you.
+
+When you're angry, slow your body down first. A few slow breaths in through your nose, and long breaths out. The Mayo Clinic suggests deep breathing, imagining a relaxing scene, or repeating a calming word or phrase.
+
+Take a timeout. Step away until your body settles, then come back and talk.
+
+Skip the rant. Replaying the story out loud, again and again, keeps you hot. Talk it through once you're calm, to solve the problem, not to relive it.
+
+And if your anger seems out of control, or it's leading you to do things you regret, Mayo says that's the time to get help. A counselor can teach you skills that work.
+"""),
+        mind("mtalk_lonely_health", "men", MindKind.TALK, "Loneliness", "Loneliness Is a Health Issue", "Loneliness is tied to heart disease, depression and early death.",
+            false, listOf(MindSource("World Health Organization (June 2025): Social connection linked to improved health and reduced risk of early death", "https://www.who.int/news/item/30-06-2025-social-connection-linked-to-improved-heath-and-reduced-risk-of-early-death"), MindSource("CDC: Health Effects of Social Isolation and Loneliness", "https://www.cdc.gov/social-connectedness/risk-factors/index.html"), MindSource("CDC: Improving Social Connectedness", "https://www.cdc.gov/social-connectedness/improving/index.html")), """
+Most men wouldn't call themselves lonely. But if you go home most nights without one real conversation, if there's nobody you'd call at two in the morning, that's loneliness, even if you'd never use the word.
+
+Let's be clear about what it is. The World Health Organization describes loneliness as the painful feeling that comes from a gap between the connection you want and the connection you actually have. Social isolation is different. That's when you objectively don't have enough people in your life. You can be surrounded by people and still lonely.
+
+And it's common. The CDC reports that about one in three adults in this country say they feel lonely, and about one in four say they lack social and emotional support. Worldwide, the WHO estimates that about one in six people are affected by loneliness.
+
+Here's the part that surprises a lot of guys. This isn't just a feeling. In a report released in June of 2025, the WHO linked loneliness to an estimated eight hundred seventy-one thousand deaths every year. That's about a hundred people every hour. The CDC lists heart disease, stroke, type two diabetes, depression, anxiety, and dementia among the health risks of loneliness and isolation. And the WHO says lonely people are twice as likely to become depressed.
+
+So if you've been feeling low, short-tempered, or worn down, and you're also pretty cut off, those two things might be connected.
+
+The good news is that it works the other way too. The CDC says people with meaningful social connections tend to have less stress, better sleep, and a longer, healthier life.
+
+Here's what I want you to take with you.
+
+Call it what it is. Lonely isn't weak. Think of it as a signal, a bit like hunger, telling you that you need people.
+
+Start small. The WHO's suggestions are simple. Reach out to a friend. Put your phone away when you're talking with someone. Say hello to a neighbor. Join a local group, or volunteer.
+
+Focus on quality. The CDC encourages putting your energy into meaningful relationships.
+
+And if loneliness has turned into a heavy low that won't lift, talk to your doctor or a counselor. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
+
+You weren't built to do life alone. Your health depends on the people around you.
+"""),
+        mind("mtalk_friend_hours", "men", MindKind.TALK, "Loneliness", "Friendship Takes Hours", "How much time it really takes to turn a guy into a friend.",
+            false, listOf(MindSource("University of Kansas News: Study reveals number of hours it takes to make a friend (Hall, Journal of Social and Personal Relationships)", "https://news.ku.edu/news/article/2018/03/06/study-reveals-number-hours-it-takes-make-friend"), MindSource("CDC: Improving Social Connectedness", "https://www.cdc.gov/social-connectedness/improving/index.html")), """
+Ever met a guy you really liked, at work, at the gym, or at your kid's practice, and thought, we should hang out sometime? And then sometime never came?
+
+Here's something that might take the pressure off. Making a friend as an adult isn't mostly about chemistry or luck. A lot of it is hours.
+
+A researcher at the University of Kansas, Jeffrey Hall, wanted to know how long it actually takes. He studied adults who had recently moved and were looking for new friends, and college freshmen who had just arrived on campus. His findings were published in the Journal of Social and Personal Relationships.
+
+He found it takes roughly fifty hours together to go from acquaintance to casual friend. About ninety hours to become real friends. And more than two hundred hours to become close friends.
+
+Two hundred hours. That's a lot of fishing trips. And it might explain why so many men's friendships faded after school or sports ended. Back then, the hours came built in. Now you have to make them.
+
+The kind of time matters too. Hall found that hours spent working together counted for a lot less. What moved people toward friendship was time spent hanging out, joking around, and playing games together. So the coworker you see forty hours a week might not become a real friend until you two go to lunch or do something outside of work.
+
+As Hall put it, you can't make people spend time with you, but you can invite them.
+
+So friendship isn't something that just happens to you. It's something you build, a few hours at a time.
+
+Here's what I want you to take with you.
+
+Pick one or two guys to invest in. You can't put two hundred hours into everyone.
+
+Make it regular. A standing breakfast, a weekly game, a monthly project. The CDC suggests making time in your routine to contact people who care about you, and sharing activities you already do, like exercising or cooking, with others.
+
+Do the inviting. Plenty of men are waiting for someone else to go first. Be that guy.
+
+Join something with the same faces each week. The CDC suggests joining a group with shared interests. That's how the hours stack up without much planning.
+
+And if you've been lonely and low for a while, the CDC says it's worth talking with a professional.
+
+Every close friend you've ever had started out as a stranger. Start putting in the hours.
+"""),
+        mind("mtalk_inner_critic", "men", MindKind.TALK, "Self-Worth", "The Voice in Your Head", "Trade the drill sergeant in your head for a coach.",
+            false, listOf(MindSource("Mayo Clinic: Positive thinking, stop negative self-talk to reduce stress", "https://www.mayoclinic.org/healthy-lifestyle/stress-management/in-depth/positive-thinking/art-20043950"), MindSource("Ferrari et al., Mindfulness (2019): Self-Compassion Interventions and Psychosocial Outcomes, a Meta-Analysis of RCTs", "https://link.springer.com/10.1007/s12671-019-01134-6")), """
+Listen to the way you talk to yourself on a bad day. You idiot. You always mess this up. What's wrong with you? A lot of men have a voice in their head that sounds like the worst drill sergeant they ever had. And a lot of us think that voice is what keeps us sharp.
+
+But the research doesn't back that up.
+
+The Mayo Clinic calls this self-talk, the constant stream of thoughts running through your head. It describes some common patterns of negative self-talk. Focusing only on the bad parts. Assuming everything that goes wrong is your fault. Expecting the worst with no evidence. Demanding perfection. And seeing everything as all good or all bad. Sound familiar?
+
+Mayo also points out that a more positive outlook is linked with real health benefits, including lower rates of depression, less distress, better heart health, and better coping during stressful times.
+
+There's also research on something called self-compassion. That's not letting yourself off the hook. It's treating yourself with the same basic decency you'd give a friend who's struggling. In 2019, the journal Mindfulness published a review of twenty-seven randomized controlled trials of self-compassion training. Compared with control groups, people who learned these skills saw improvements in self-criticism, depression, anxiety, stress, and rumination, that habit of replaying things over and over.
+
+So being kinder to yourself isn't going soft. It's what helps you get back up.
+
+Think about the best coach you ever had. When you blew it, he didn't scream that you were worthless. He said, shake it off, here's what to fix, go again. That's the voice you want.
+
+Here's what I want you to take with you.
+
+Catch the voice. For one day, notice what you say to yourself when you make a mistake.
+
+Use the friend test. Mayo's advice is to talk to yourself with the same kindness you'd show someone else. If you wouldn't say it to your buddy or your son, don't say it to yourself.
+
+Swap the line. Instead of, I'm an idiot, try, that didn't go how I wanted, and here's what I'll do next time.
+
+And if that inner voice is dragging you down every day, talk to a counselor. If it ever tells you that people would be better off without you, reach out to a crisis line where you live, or call your local emergency number.
+
+You can hold yourself to a high standard and still be on your own side.
+"""),
+        mind("mtalk_feeling_fraud", "men", MindKind.TALK, "Self-Worth", "Feeling Like a Fraud", "Impostor feelings hit men too. Why they happen and how to quiet them.",
+            false, listOf(MindSource("Bravata et al., Journal of General Internal Medicine (2020): Prevalence, Predictors, and Treatment of Impostor Syndrome, a Systematic Review", "https://pmc.ncbi.nlm.nih.gov/articles/PMC7174434"), MindSource("Cleveland Clinic: A psychologist explains how to deal with imposter syndrome", "https://health.clevelandclinic.org/a-psychologist-explains-how-to-deal-with-imposter-syndrome/"), MindSource("American Psychological Association, Monitor on Psychology (2021): How to overcome impostor phenomenon", "https://www.apa.org/monitor/2021/06/cover-impostor-phenomenon")), """
+You got the promotion, the new job, or the bigger role. And instead of feeling proud, you feel like any day now somebody's going to figure out you don't belong there. That you got lucky. That you've been faking it.
+
+That feeling has a name. Impostor syndrome, or as many psychologists prefer to call it, the impostor phenomenon. It's not a medical diagnosis. The Cleveland Clinic describes it as a pattern where you keep feeling like a fraud, doubt that your success is legitimate, and worry about being exposed. People who have it tend to credit their wins to luck instead of their own ability.
+
+And it's not just a women's issue. The original research in the nineteen seventies focused on high-achieving women. But a large review in the Journal of General Internal Medicine looked at sixty-two studies with more than fourteen thousand people. Depending on how it was measured, anywhere from nine to eighty-two percent of people reported these feelings. Of the studies that compared men and women, about half found higher rates in women, and the other half found no difference at all. The authors' conclusion was simple. It affects men too.
+
+It matters for your health and your work. That same review found impostor feelings often show up alongside depression and anxiety, and they're linked to lower job satisfaction, weaker job performance, and burnout. The American Psychological Association adds that these feelings can make people less likely to take risks or negotiate their pay.
+
+A lot of men cope by overworking, which the Cleveland Clinic lists as one of the signs. That can hold for a while, until it wears you out.
+
+Here's what I want you to take with you.
+
+Separate feelings from facts. Feeling like a fraud doesn't make you one. You got hired, and people keep coming to you for a reason.
+
+Keep a file of wins. The Cleveland Clinic suggests saving kind notes and thank-you messages to look at on the doubtful days.
+
+Talk about it. The APA suggests sharing these feelings with people you trust. You may find out the guy you're comparing yourself to feels the same way.
+
+Let go of perfect. Aim for progress and good enough, and treat mistakes as part of learning.
+
+Expect it to come back during big changes. That's normal.
+
+And if these feelings are wearing you down, or feeding anxiety or depression, a therapist can help.
+
+You didn't sneak in. You earned your seat. Now let yourself sit in it.
+"""),
+        mind("wtalk_anxiety_body", "women", MindKind.TALK, "Anxiety", "When Anxiety Lives in Your Body", "Tight chest, upset stomach, sore shoulders. Anxiety is physical too.",
+            false, listOf(MindSource("NIMH: Generalized Anxiety Disorder, When Worry Gets Out of Control", "https://www.nimh.nih.gov/health/publications/generalized-anxiety-disorder-gad"), MindSource("Office on Women's Health (HHS): Anxiety disorders", "https://womenshealth.gov/a-z-topics/anxiety-disorders")), """
+A lot of women don't think of themselves as anxious. They think of themselves as tired, or tense, or someone with a sensitive stomach. Their shoulders live up around their ears. They get headaches most afternoons. Their heart races for no clear reason. But they wouldn't call it anxiety, because they don't feel scared. They just feel worn down.
+
+Here's what's going on. Anxiety isn't only a feeling in your mind. It's your body's alarm system switching on, getting you ready to deal with a threat. Your heart speeds up, your muscles tighten, your breathing changes, and your stomach can churn. That's helpful in a real emergency. But when the alarm keeps going off day after day, your body feels it.
+
+The National Institute of Mental Health lists physical symptoms right alongside worry for generalized anxiety disorder. Headaches, muscle aches, stomachaches and tension. Feeling restless or on edge. Trouble falling or staying asleep, and feeling tired. And it's common. The Office on Women's Health says women are more than twice as likely as men to get an anxiety disorder in their lifetime.
+
+So what helps? First, take it seriously enough to get checked. A doctor can ask about your history and may examine you, to make sure an unrelated physical problem isn't causing your symptoms. Second, know that anxiety is treatable. According to the National Institute of Mental Health, treatment usually involves talk therapy, medication, or both. Cognitive behavioral therapy, a well-researched kind of talk therapy, is commonly used, and it helps you learn new ways of thinking about and responding to the things that set off your alarm. Whether medication makes sense for you is a decision to make with your doctor.
+
+There are things you can do at home, too. The National Institute of Mental Health says stress management techniques, like exercise, mindfulness and meditation, can reduce anxiety symptoms. The Office on Women's Health adds that some women find yoga or meditation helpful. Those habits support treatment, but they don't replace it.
+
+Here's when to reach out. If the worry or the physical symptoms show up most days, get in the way of your work, sleep or relationships, or you've started avoiding things because of how your body reacts, talk to your doctor or a counselor. You don't have to wait until it's unbearable.
+
+Your body isn't betraying you. It's trying to protect you, and it can learn to stand down.
+"""),
+        mind("wtalk_depression_action", "women", MindKind.TALK, "Depression", "Don't Wait to Feel Like It", "Depression drains motivation. Here's why action can come first.",
+            false, listOf(MindSource("NIMH: Depression (publication: symptoms, treatment, self-help)", "https://www.nimh.nih.gov/health/publications/depression"), MindSource("The Lancet (2016): Behavioural Activation versus CBT for Depression (COBRA trial)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5007415"), MindSource("NIHR Evidence: Simpler, cheaper therapy, behavioural activation can be as good as CBT for depression", "https://evidence.nihr.ac.uk/alert/simpler-cheaper-therapy-behavioural-activation-can-be-as-good-as-cbt-for-treating-depression/")), """
+One of the cruelest things about depression is what it does to motivation. You know a walk might help, or calling a friend. But you don't feel like it. So you wait until you feel like it. And the feeling doesn't come. And the less you do, the flatter and heavier everything gets.
+
+If that sounds familiar, you're not lazy. The National Institute of Mental Health lists loss of interest or pleasure in hobbies and activities, along with fatigue and lack of energy, among the symptoms of depression. It also notes that women are diagnosed with depression more often than men. That empty tank is part of the illness, not a flaw in your character.
+
+But there's a well-studied approach that flips the usual order. It's called behavioral activation. Instead of waiting to feel better before you act, you act a little first, and let the feeling follow. With a therapist or a trained guide, you keep track of what you do each day, notice the habits that keep you stuck, cut back on avoiding things, and plan specific activities into your week.
+
+In a large trial published in The Lancet in twenty sixteen, researchers in the United Kingdom compared behavioral activation with cognitive behavioral therapy in four hundred forty adults with depression. A year later, behavioral activation had worked just as well. It was delivered by relatively inexperienced mental health workers with only five days of training in it, and it cost less to deliver. Britain's National Institute for Health and Care Research called it a simpler, cheaper option.
+
+So make your steps tiny and specific. Not, I'll exercise more. Try, I'll walk to the corner after lunch on Tuesday. Pick things that matter to you, or that bring a small sense of pleasure or accomplishment. Do them, and notice how you feel afterward, not before. And be patient. The National Institute of Mental Health says that once treatment begins, you should gradually start to feel better.
+
+Here's when to get more help. If you've felt low, empty or uninterested most of the day, nearly every day, for at least two weeks, talk to your doctor or a counselor. Therapy, medication, or both can help, and you don't have to figure it out alone. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number. Help works.
+
+Action first. The feeling can catch up.
+"""),
+        mind("wtalk_loneliness_loop", "women", MindKind.TALK, "Loneliness", "Why Loneliness Makes You Pull Away", "Loneliness changes how you read people. Here's how to break the loop.",
+            false, listOf(MindSource("Trends in Cognitive Sciences (2009): Cacioppo & Hawkley, Perceived Social Isolation and Cognition", "https://pmc.ncbi.nlm.nih.gov/articles/PMC2752489"), MindSource("Personality and Social Psychology Review (2011): Masi et al., A Meta-Analysis of Interventions to Reduce Loneliness", "https://pmc.ncbi.nlm.nih.gov/articles/PMC3865701"), MindSource("CDC: Health Effects of Social Isolation and Loneliness", "https://www.cdc.gov/social-connectedness/risk-factors/index.html")), """
+Have you ever noticed that the lonelier you feel, the harder it gets to reach out? A friend takes a day to text back, and you decide she's annoyed with you. You get invited somewhere and talk yourself out of going. You'd love to feel close to people, and yet something in you keeps pulling back.
+
+That's not a personality flaw. It's a pattern researchers understand well, and it can change.
+
+You're far from alone. The CDC reports that about one in three adults in the United States say they feel lonely. And it matters for your health. According to the CDC, loneliness and social isolation can raise the risk of heart disease and stroke, type two diabetes, depression and anxiety, and dementia.
+
+Here's the surprising part. In a two thousand nine review, loneliness researchers John Cacioppo and Louise Hawkley described how loneliness puts the brain on high alert for social threats. Lonely people tend to form more negative impressions of others, and to read them less charitably. Then, without meaning to, they act in self-protective ways, holding back, staying guarded, expecting rejection. And that can lead to more of the very interactions they were afraid of. It becomes a self-defeating loop.
+
+So what breaks it? A review of loneliness research published in twenty eleven looked at four approaches: building social skills, increasing social support, creating more chances to be around people, and changing unhelpful ways of thinking about others. In the strongest studies, the approach that worked best was the last one. Simply adding more chances for contact didn't do much on its own.
+
+Here's what that can look like for you. When you catch yourself thinking, she doesn't really want me there, treat it as a guess, not a fact. Ask, what else could explain this? Maybe she's busy. Maybe she's lonely too. Then take one small, warm step anyway. Answer the text. Say yes to the coffee. You don't have to feel confident first. You just have to stop letting the alarm make every decision. A counselor trained in cognitive behavioral therapy can help you practice this.
+
+And here's when to get more help. If loneliness has turned into a low mood that won't lift, talk to your doctor or a counselor. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live.
+
+That alarm means you care about connection. You can teach it to trust a little again.
+"""),
+        mind("wtalk_friend_hours", "women", MindKind.TALK, "Loneliness", "Friendship Takes Hours, Not Luck", "Making friends as an adult is slow. Research shows how slow.",
+            false, listOf(MindSource("University of Kansas (2018): Study reveals number of hours it takes to make a friend (Hall, Journal of Social and Personal Relationships)", "https://news.ku.edu/2018/03/06/study-reveals-number-hours-it-takes-make-friend"), MindSource("CDC: Improving Social Connectedness", "https://www.cdc.gov/social-connectedness/improving/index.html"), MindSource("World Health Organization (2025): Social connection linked to improved health and reduced risk of early death", "https://www.who.int/news/item/30-06-2025-social-connection-linked-to-improved-heath-and-reduced-risk-of-early-death")), """
+If you've tried to make friends as an adult and walked away thinking, why is this so hard, here's something that might help. It's not just you. Building a friendship takes a lot more time than most of us realize.
+
+First, why it matters. In twenty twenty-five, the World Health Organization reported that about one in six people worldwide is affected by loneliness, and that loneliness is linked to an estimated eight hundred seventy-one thousand deaths every year. The report says loneliness and isolation raise the risk of stroke, heart disease, diabetes and cognitive decline, and that lonely people are twice as likely to become depressed. Connection isn't a luxury. It's part of staying well.
+
+Now, the hours. Communication researcher Jeffrey Hall at the University of Kansas studied how much time it takes for people to become friends. His work was published in the Journal of Social and Personal Relationships. His estimates were about fifty hours together to go from acquaintance to casual friend, about ninety hours to become real friends, and more than two hundred hours to become close friends.
+
+And not all hours count the same. Hall found that time spent hanging out and joking around mattered more than time spent working side by side. So a coworker may stay a work friend unless you spend time together off the clock.
+
+Here's the encouraging part. Those numbers mean friendship isn't mostly about chemistry or luck. It's about showing up again and again. As Hall put it, you can't snap your fingers and make a friend.
+
+So here's what helps. Choose something that repeats, so the hours add up without a lot of planning. The CDC suggests making time in your routine to contact people who care about you, joining a group with shared interests, volunteering, and sharing things you already do, like exercising or cooking, with other people. Invite the same person more than once. Turn a one-time coffee into a standing walk. And when you're together, put your phone away, something the World Health Organization recommends too.
+
+Be patient with yourself. If the first few tries feel awkward, that's normal. You're early in the hours.
+
+And if loneliness has slid into a low mood that won't lift, talk to your doctor or a counselor. If you ever have thoughts of not wanting to be here, reach out to a crisis line where you live.
+
+Friendship is built, not found. One hour at a time.
+"""),
+        mind("wtalk_pme_cycle", "women", MindKind.TALK, "PMS/PMDD", "When Your Cycle Makes It Worse", "If depression or anxiety flares before your period, there's a name.",
+            false, listOf(MindSource("Frontiers in Psychiatry (2024): Understanding premenstrual exacerbation, the menstrual cycle and psychiatric illnesses", "https://pmc.ncbi.nlm.nih.gov/articles/PMC11338788"), MindSource("Office on Women's Health (HHS): Premenstrual syndrome (PMS)", "https://womenshealth.gov/menstrual-cycle/premenstrual-syndrome")), """
+Maybe you already live with depression or anxiety, and most of the month you've learned to manage it. But in the days before your period, it gets louder. The low mood sinks lower. The worry gets sharper. And then, once your period starts, it eases off again.
+
+If that sounds like you, you're not imagining it, and it may not be PMDD. There's a separate name for this pattern. It's called premenstrual exacerbation. Exacerbation just means worsening.
+
+Here's the difference. With PMS and PMDD, symptoms show up in the second half of your cycle, ease once your period starts, and stay away the rest of the month. With premenstrual exacerbation, you have a condition that's there all month long, like depression or an anxiety disorder, and it gets worse in the days before your period. A twenty twenty-four review in Frontiers in Psychiatry puts it this way: the symptoms of the existing condition are still present throughout the whole cycle.
+
+The Office on Women's Health says about half of women who need relief from PMS also have another health problem. Depression and anxiety are the most common, and their symptoms may get worse before or during your period. The review describes a large study where about two out of three women being treated for depression said it got worse before their period. That number came from women looking back, rather than tracking day by day, so the true figure isn't clear.
+
+Why does it matter? The review notes that standard treatment doesn't always cover these premenstrual flare-ups, and research on how best to treat them is still catching up. That's why your doctor needs to see your pattern.
+
+So here's what helps. Track every day, all month, for at least two cycles. Rate your mood, anxiety, sleep and energy, and mark the day your period starts. The review calls this kind of day by day tracking the gold standard, because memory blurs the pattern. Then bring it to your doctor or therapist and say, I think my symptoms get worse before my period. And plan ahead for that week, with a lighter schedule and extra sleep.
+
+If your hard days ever bring thoughts of not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
+
+You're not weak, and you're not making it up. Your cycle is turning up the volume, and that's something you and your doctor can plan for.
+"""),
+        mind("wtalk_pms_habits", "women", MindKind.TALK, "PMS/PMDD", "Small Habits for a Gentler Cycle", "Everyday changes that can ease PMS, and when to ask for more.",
+            false, listOf(MindSource("Office on Women's Health (HHS): Premenstrual syndrome (PMS)", "https://womenshealth.gov/menstrual-cycle/premenstrual-syndrome"), MindSource("Cleveland Clinic: PMS (Premenstrual Syndrome)", "https://my.clevelandclinic.org/health/diseases/24288-pms-premenstrual-syndrome")), """
+If the days before your period bring bloating, headaches, cramps, tiredness, or a mood that turns on a dime, you've got plenty of company. The Office on Women's Health says that most women, more than ninety percent, report getting some premenstrual symptoms. For many, those symptoms are mild. For others, they knock a few days out of every month.
+
+Researchers don't know exactly what causes PMS, but changing hormone levels during your cycle may play a role. Symptoms usually go away within a few days after your period starts. You can't stop your cycle, but everyday habits can help soften how it lands.
+
+Let's start with movement. The Office on Women's Health recommends regular aerobic activity throughout the month, and says exercise can help with depression, trouble concentrating, and fatigue. Cleveland Clinic suggests thirty minutes a day of moderate exercise, like walking, running or swimming, to relieve stress and lift your mood.
+
+Next, food and drink. The Office on Women's Health says that avoiding caffeine, salt and sugar in the two weeks before your period may ease many symptoms. Cleveland Clinic also suggests cutting back on fatty foods and alcohol during that time, and eating more fruits, vegetables and whole grains.
+
+Then there's sleep. Aim for about eight hours a night. The Office on Women's Health notes that too little sleep is linked to depression and anxiety and can make moodiness worse.
+
+Stress matters as well. Talking with friends, journaling, yoga, meditation and breathing exercises can all help you cope. And if you smoke, here's one more reason to get support to quit. Women who smoke report more PMS symptoms, and worse ones, than women who don't.
+
+What about supplements? The Office on Women's Health says studies show calcium can help reduce some PMS symptoms, like fatigue, cravings and depression. But supplements aren't regulated the way medicines are, and some can interact with other medications, so talk to your doctor before starting anything.
+
+Here's when to ask for more help. If your symptoms get in the way of work, relationships or daily life, or these changes aren't enough, see your doctor. Keep track of your symptoms and period dates for a few months, and bring that record with you. And if your mood ever gets so dark that you think about not wanting to be here, reach out to a crisis line where you live, or call your local emergency number.
+
+Small, steady changes add up. Your body is worth that kind of care.
+"""),
+        mind("wtalk_scary_thoughts", "women", MindKind.TALK, "Postpartum", "The Scary Thoughts Nobody Mentions", "Unwanted thoughts of harm are common after a baby. What they mean.",
+            false, listOf(MindSource("Archives of Women's Mental Health (2008): Fairbrother & Woody, New mothers' thoughts of harm related to the newborn", "https://link.springer.com/doi/10.1007/s00737-008-0016-7"), MindSource("The Journal of Clinical Psychiatry (2022): Postpartum thoughts of infant-related harm and OCD, relation to maternal physical aggression", "https://www.psychiatrist.com/jcp/postpartum-thoughts-infant-related-harm-obsessive-compulsive-disorder-relation-maternal-physical-aggression-toward-infant/"), MindSource("Mayo Clinic: Postpartum depression, symptoms and causes", "https://www.mayoclinic.org/diseases-conditions/postpartum-depression/symptoms-causes/syc-20376617")), """
+If you've had a baby and your mind has started showing you terrible pictures, this is for you. Maybe you're carrying the baby down the stairs and suddenly you see yourself tripping. Or maybe the thought is about you hurting your baby on purpose, and it horrifies you so much that you haven't told a single person.
+
+These are called intrusive thoughts. They're unwanted, and they're upsetting precisely because they're the opposite of what you want. And they're far more common than anyone tells new parents.
+
+In a two thousand eight study in the Archives of Women's Mental Health, researchers followed one hundred women from pregnancy into the months after birth. Thoughts of the baby being accidentally harmed were universal. Close to half of the mothers also had unwanted thoughts of harming their baby on purpose. Those thoughts were more likely when moms were under heavy parenting stress and had little support. The researchers called thoughts like these relatively normal in the early weeks after birth.
+
+Here's what matters most. A larger twenty twenty-two study from the same team in Canada, published in The Journal of Clinical Psychiatry, found no evidence that these unwanted thoughts made mothers more likely to harm their babies. The researchers called that reassuring. A scary thought isn't a plan, and having one doesn't make you dangerous.
+
+So what helps? Tell someone. Your doctor, midwife, therapist, or partner. Saying it out loud takes away a lot of its power. Get help with sleep and the practical load. And if the thoughts start taking over your day, or you find yourself avoiding your baby or checking things over and over, that deserves professional care.
+
+Watch your mood, too. Mayo Clinic notes that the baby blues may last up to two weeks. If you still feel down or not like yourself after that, or things are getting worse, call your doctor.
+
+And here's when it's an emergency. Mayo Clinic describes a rare condition called postpartum psychosis, which usually develops in the first week after delivery. It can involve confusion, hallucinations, paranoia, and attempts to harm yourself or your baby, and it needs immediate treatment. If a thought ever feels less like a horror and more like something you might act on, if you're seeing or hearing things others don't, or you're thinking about harming yourself, call your local emergency number right away.
+
+Most of the time, though, a scary thought just means you love your baby and you're exhausted. You deserve support, not shame.
 """),
     )
 
