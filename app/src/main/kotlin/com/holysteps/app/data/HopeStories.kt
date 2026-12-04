@@ -498,6 +498,212 @@ And the third lesson is this. Weeping may last for the night, but joy comes in t
 And please, please hear this last thing as clearly as I can possibly say it. If you ever have thoughts of harming yourself, or any frightening thoughts of harming your baby, that is the illness speaking, and it is a medical emergency, not a reflection of your heart. Call or text nine eight eight right away, or call your doctor immediately, day or night. Those thoughts are a symptom that needs urgent care, and getting help does not make you a bad mother. It makes you a mother protecting her child and herself. You are not alone, and there are people ready to help you this very moment.
 
 You are a good mother in a hard storm. Hear that again. You are a good mother, in a hard storm. The storm is not who you are, and it will not last. You will find yourself again, and you will delight in your child, and there will be ordinary mornings full of a love so big it surprises you. It worked out for Joy. It is going to work out for you. Rest now, as much as they will let you. The morning is coming.
+"""),
+
+        story("21", "A Kitchen of Her Own", "Divorce", SceneKind.DAWN, """
+I want to tell you about a woman named Renee, who signed her divorce papers at forty-four and drove home sure she'd failed at the one thing she'd promised God she'd never fail at.
+
+Eighteen years. Two kids, a mortgage, a church where everyone knew them as a pair. Then, slowly and then all at once, it came apart. There wasn't one villain in the story, just two people who'd drifted, and hurt each other, and couldn't find the way back. But the papers felt like a verdict. She dreaded walking into church alone on Sunday, sure every head was turning. And the weekends the kids spent at their dad's were the worst. The house got so quiet she could hear the refrigerator hum.
+
+Here's what divorce does that people don't talk about enough. It's a death without a funeral. You grieve the shared jokes, the future you'd pictured, the family photo that won't look the same. And right on top of the grief, shame piles on, whispering that a better person would have held it all together.
+
+What helped Renee first was a friend named Carla, who'd walked this road ten years earlier. She showed up with takeout on the first kid-free Friday and said, You're not doing these weekends alone anymore. Then she told Renee about a divorce recovery group that met on Tuesday nights across town. Renee almost didn't go. She went. And sitting in a circle of folding chairs, she heard someone else say her own secret thoughts out loud, and she wasn't the only one anymore.
+
+She saw a counselor too, who helped her sort out what was hers to own from what wasn't, and how to talk with her kids without making them pick sides. And every morning, before the kids woke up, she sat at the kitchen table with her coffee and read the same few lines. His mercies don't fail. They are new every morning. Great is your faithfulness. That's Lamentations, chapter three, verses twenty-two and twenty-three. New every morning, she'd think. Even this one.
+
+Small things started to add up. She learned to fix the leaky faucet from a video. She painted the kitchen the warm yellow she'd always wanted. She filled the quiet weekends with walks, naps and good books. And one Sunday she realized she'd walked into church and nobody was staring. Maybe nobody ever had been.
+
+Renee still grieves what was lost, and some days it stings. But she isn't living in the wreckage anymore. She's building a life with her own two hands, in a kitchen that finally feels like hers.
+
+So if a marriage has ended and you're standing in the rubble tonight, hold onto this. First, you're allowed to grieve, because divorce is a real loss, and grief isn't weakness. Second, don't do it alone, a friend who's been there, a recovery group or a good counselor can turn a lonely road into a shared one. And third, your divorce is part of your story, but it isn't the whole of who you are, and God's mercies didn't run out when the marriage did.
+
+I can't tell you exactly how your story goes from here. But there's mercy waiting in the morning, and the morning after that. Rest now. You're not starting over from nothing. You're starting over with God.
+"""),
+
+        story("22", "More Than a Name Badge", "Losing a job", SceneKind.DAY, """
+Let me tell you about a man named Luis, who worked at the same distribution center for twenty-two years and lost his job on a Tuesday, in a meeting that lasted eleven minutes.
+
+Restructuring, they called it. A cardboard box, a handshake, a name badge handed back at the front desk. Luis sat in his driveway for almost an hour before he could make himself go inside. He'd been the guy who fixed things, who trained the new hires, who knew every forklift by its sound. Now he was fifty-three, and as far as he could tell, nobody needed him at all.
+
+Those first weeks, he'd wake up at five out of habit with nowhere to go. He'd check the bank balance over and over. And he stopped going to the men's breakfast at church, because he couldn't stand the question everybody asks. So, what do you do? He didn't know how to answer anymore.
+
+Losing a job doesn't just take a paycheck. It grabs at who you think you are. When your worth has been tied to being useful, being let go can feel like being told you're worthless. That's a lie, but it's a loud one.
+
+The turn came from his friend Ernie, who noticed the empty chair at breakfast and called him. Ernie had been laid off himself years back. He just said, Come Thursday. You don't have to talk. Just eat some eggs with us. Luis went. And when somebody asked how he was doing, he told the truth for the first time, and instead of pulling back, three men leaned in. One knew someone who was hiring. Another helped him rewrite a resume he hadn't touched since the nineties. His daughter showed him how to apply online without losing his mind.
+
+He built a routine, because the empty days were eating him alive. Up at six, coffee, two hours of applications, a walk, then afternoons at the church food pantry, where he reorganized the whole storeroom and felt useful again. And on the hard mornings, he held onto a verse. Don't be afraid, for I have redeemed you. I have called you by your name. You are mine. That's Isaiah, chapter forty-three, verse one. Not called by his job title. Called by his name.
+
+It took five months, a lot of rejections, and more than one night when he wanted to quit trying. Then a smaller company hired him to run their warehouse. Less money and a smaller title, and Luis found he was okay with that. He knew now that his name meant more than any badge.
+
+So if you've lost your job and the ground feels gone, hold onto this. First, losing work is a real loss, and the fear and grief are normal, so don't hide it, tell the people around you, and if the low days stretch on, talk to a doctor or counselor. Second, give your days a shape, because a routine and one useful thing each day keep the lie of worthlessness quiet. And third, you are more than your job, God called you by your name long before anyone gave you a title.
+
+I can't promise how long your search will take or what's on the other side of it. But you don't have to walk it ashamed, and you don't have to walk it alone. Rest now. Your name is still known.
+"""),
+
+        story("23", "Every Tear Was Kept", "Pregnancy loss", SceneKind.NIGHT, """
+I want to tell you about a woman named Claire, and I'm going to tell it gently, because if you've lost a pregnancy, you know the particular kind of quiet that comes after.
+
+Claire was eleven weeks along. She and her partner had already chosen a name they only said to each other. She'd been tracking each week as the baby grew from the size of a blueberry to the size of a lime. And then one ordinary morning, something was wrong, and there was a long wait in an exam room, and a doctor with kind eyes who said she was so sorry. Just like that, the future she'd been carrying was gone.
+
+The grief was enormous, and almost nobody could see it. There was no funeral, and only a few people had even known. Some well-meaning folks said things that stung. At least it was early. Everything happens for a reason. You can always try again. And a cruel voice in her head kept asking what she'd done wrong. Was it the coffee? The long run? The heavy box she'd lifted that weekend?
+
+When she finally asked her doctor, through tears, the doctor took her hand and said what Claire needed to hear. Nothing you did caused this. Most early losses happen for reasons no one could have prevented. This isn't your fault. She had to hear it more than once before she could believe it. Maybe you need to hear it too. It wasn't your fault.
+
+Healing started when she let the loss be as big as it really was. At a pregnancy loss support group at the hospital, she sat for the first time in a room where nobody said at least. They just nodded. They knew. She and her partner learned that they grieved differently, he went quiet and she needed to talk, and instead of pulling apart, they made room for both. When the sadness sat heavy for weeks, she saw a counselor, and that helped too.
+
+She held onto a verse she'd skimmed past a hundred times. You count my wanderings. You put my tears into your container. Aren't they in your book? That's Psalm fifty-six, verse eight. The world had moved on quickly, but God hadn't. Not one of her tears had gone unseen. And she thought of the day Jesus walked toward the grave of His friend Lazarus. Jesus wept. That's John, chapter eleven, verse thirty-five. He didn't rush past grief. He stepped right into it.
+
+The ache softened, slowly. It didn't vanish, and she didn't want it to, because it was tied to love. In October, on the day set aside to remember babies like hers, she and her partner lit a candle that evening and said the name out loud. It hurt, and it was also beautiful, and she knew her little one had been loved for every single day.
+
+So if you're grieving a pregnancy tonight, hold this close. First, this was not your fault, and you don't have to carry that blame for one more night. Second, your grief is real and worth tending, so let a support group, a counselor or one safe person help you carry it. And third, God hasn't missed a single tear. He keeps every one.
+
+Your little one was loved, and still is. Be gentle with yourself tonight. You don't have to be okay yet. Rest now, and let yourself be held.
+"""),
+
+        story("24", "Opening the Envelopes", "Money worry and debt", SceneKind.DAY, """
+Let me tell you about a man named Andre, who had a drawer in his kitchen he was afraid to open.
+
+It was full of envelopes. Credit card statements, a hospital bill from when his son was sick, a past-due notice for the car. Andre was twenty-nine, worked hard, and had a little boy who thought he hung the moon. But one emergency had stacked on top of another, the transmission, the trip to the emergency room, a month of cut hours, and the balances grew faster than he could keep up. So he did what a lot of us do with things that scare us. He stopped looking. He'd shove the mail in the drawer unopened and tell himself he'd deal with it next week.
+
+But not looking didn't make it go away. It just moved the fear inside him. He lay awake doing math in the dark. His chest tightened every time the phone rang. He snapped at his partner over small things, and deep down he felt like a failure as a provider, which was the part he couldn't say out loud.
+
+Money worry is heavy in a particular way, because it comes wrapped in shame. And shame keeps you quiet, and quiet keeps you stuck.
+
+The night things turned, his partner found the drawer. Andre braced for anger. Instead she sat down at the kitchen table, pulled out a chair for him, and said, We're in this together. Let's look at it. They opened every envelope that night. It was bad, but it was a number now, not a monster. And you can work with a number.
+
+Their church offered a free money class, and an older couple there sat with them and helped them build a real budget. They found a reputable nonprofit credit counselor who helped them call each creditor and ask about payment plans, which Andre never knew he could do. They cut what they could. He picked up a weekend shift. They paid off the smallest balance first, and when it hit zero, they celebrated with two-dollar ice cream cones in the park.
+
+Andre found an old, practical line in Proverbs. Know well the state of your flocks, and pay attention to your herds. That's Proverbs, chapter twenty-seven, verse twenty-three. Looking wasn't the enemy. Looking was the first step out. And when the fear came back at night, he held onto a promise from Hebrews. I will in no way leave you, neither will I in any way forsake you. That's Hebrews, chapter thirteen, verse five.
+
+It took a long time. Years, honestly. There was no lucky break, just steady payments and a lot of small, boring, faithful choices. But the drawer stayed empty, and Andre started sleeping again.
+
+So if money worry is keeping you up tonight, hold onto this. First, open the envelopes, because the number on the page is almost always easier to face than the monster in your head. Second, don't carry it alone, tell the people closest to you, and reach for trustworthy help, a budgeting class or a reputable nonprofit counselor. And third, your worth isn't measured by your balance, and God hasn't left you, not even here.
+
+I can't promise how fast your numbers will change. But the fear can start to shrink long before the debt does. Rest now. Tomorrow, take one small step.
+"""),
+
+        story("25", "Carrying the One Who Carried Him", "Caring for an aging parent", SceneKind.DUSK, """
+This is about a man named Ray, who became his father's caregiver at forty-eight and found himself tired in ways he didn't have words for.
+
+His dad, Earl, had been the strongest man Ray knew. A roofer for forty years, hands like leather, the one who taught Ray to throw a ball and fix a fence. Then came the forgetting. Small at first, keys and names. Then the stove left on, and a drive to the store that ended two towns over. The diagnosis was dementia, and Ray's sister lived across the country, so Ray moved his dad into the spare room.
+
+Ray loved his father. But the days were long. Pills sorted on Sunday nights. The same question asked ten times before lunch. Nights broken up by his dad wandering the hall, unsure where he was. Ray stopped seeing friends. And then came the feelings he was ashamed of, flashes of frustration, even resentment, and then guilt for feeling them at all. Underneath it all ran a grief nobody talks about much, missing someone who's still sitting right there across the table.
+
+The turning point was his own checkup. His doctor took one look at his blood pressure and asked, Ray, who's taking care of you? He didn't have an answer. The doctor pointed him to a caregiver support group and told him about adult day programs nearby. Ray felt like he was abandoning his dad just by signing him up for two days a week. But his dad liked it. There was music and checkers and a volunteer who called him Mister Earl. And Ray got two afternoons to breathe.
+
+The support group helped even more. Sitting with other sons and daughters who understood, Ray learned that the frustration didn't make him a bad son. It made him a tired one. He started saying yes when a neighbor offered to sit with his dad for an evening. He called his sister and asked her to take over the insurance calls. Bear one another's burdens, and so fulfill the law of Christ. That's Galatians, chapter six, verse two. Ray had always been the one doing the carrying. Now he was learning to let others carry too.
+
+And he leaned on a promise for both of them. Even to old age I am he, and even to gray hairs I will carry you. That's Isaiah, chapter forty-six, verse four. Ray wasn't the only one holding his father. God was holding them both.
+
+Some evenings were still hard. But there were good moments too. One night Ray put on an old hymn, and his dad, who couldn't remember breakfast, sang every word of Amazing Grace. Ray sang along, and cried, and was grateful.
+
+So if you're caring for a parent tonight, hold onto this. First, the exhaustion and the mixed feelings don't make you a bad son or daughter, they make you a human being carrying something heavy. Second, taking care of yourself is part of taking care of them, so accept help, find a support group, and see your own doctor. And third, you're not carrying them alone, because the God who carried them through their whole life is carrying them still, and you along with them.
+
+Rest now. You're doing a hard and holy thing, and you're allowed to lean on others while you do it.
+"""),
+
+        story("26", "The Wound a Friend Left", "Betrayal", SceneKind.NIGHT, """
+I want to tell you about a woman named Monica, and I'll tell it gently, because if someone you trusted has betrayed you, you know it's a wound that goes deeper than most.
+
+Monica and her best friend had been close for fifteen years. They'd walked each other through weddings, new babies and a funeral. So when Monica's teenage son started struggling, she told her friend everything, over coffee, in confidence. A few weeks later, another mom at school brought it up casually, with details only one person could have known. Then Monica found out the story had been passed around a whole circle of friends, and not kindly.
+
+The ground went out from under her. It wasn't just the gossip. It was who it came from. She replayed every conversation they'd ever had, wondering what else had been shared and what had even been real. And then came the hardest part. She turned it on herself. How did I not see it? How could I have been so foolish to trust her? She pulled away from everyone, because if her closest friend could do this, who was safe?
+
+Here's what I want you to hear, and what Monica eventually heard. Trusting a friend isn't foolish. It's what love does. When someone breaks that trust, the failure belongs to the one who broke it, not to the one who believed.
+
+What helped Monica first was a counselor, who gave her room to be hurt and angry without hurrying her toward forgiveness. She helped Monica see that forgiveness and trust are two different things. Forgiveness is letting go of the debt over time, so the betrayal stops running your life. Trust has to be rebuilt, slowly, and sometimes it isn't. Monica could forgive her friend someday and still decide the friendship couldn't go back to what it was.
+
+She found that the Bible doesn't flinch from this kind of pain. David wrote about it. For it was not an enemy who insulted me, then I could have endured it. And a little further on, But it was you, a man like me, my companion, and my familiar friend. That's Psalm fifty-five, verses twelve and thirteen. Monica read those lines and felt seen. Even a king had known this ache. And so had Jesus, betrayed by one of His own close friends, with a kiss. He knows exactly what this feels like.
+
+Slowly, the sharpness eased. She let a couple of other friends in, a little at a time, and they proved trustworthy. She prayed for her old friend, some days through gritted teeth, and over many months the bitterness loosened its grip. She didn't pretend it hadn't happened. But it stopped being the loudest thing in her life.
+
+So if you've been betrayed and it still burns tonight, hold onto this. First, it's not your fault, trusting someone isn't a mistake, and their choice says nothing about your worth. Second, forgiveness and trust are different, so you can let go of bitterness in time without handing someone the keys to your heart again, and a counselor can help you sort that out. And third, Jesus knows this wound firsthand, and you're not alone in it.
+
+There are still safe people in this world, and your heart can learn to find them again. Rest now. You can heal, and still be wise.
+"""),
+
+        story("27", "The Quilt With Crooked Stitches", "Perfectionism", SceneKind.DAY, """
+This is about a young woman named Mei, who was so afraid of making a mistake that she was slowly running herself into the ground.
+
+Mei was twenty-four, in her first year as a staff accountant, and from the outside she looked like she had it all together. Inside, it was a different story. She'd reread a two-line email six times before sending it. She'd stay at the office until nine fixing a spreadsheet nobody else would ever look at that closely. When her manager praised her work, all she heard was the one small correction at the end. And when she made a real mistake, a single wrong number in a report that got caught and fixed in five minutes, she couldn't sleep for two nights. She was sure everyone could finally see she was a fraud.
+
+Perfectionism likes to pass itself off as high standards. But high standards say, Let's do good work. Perfectionism says, If it isn't flawless, you're a failure. One pushes you forward. The other keeps you frozen, because if nothing is ever good enough, even starting feels dangerous.
+
+The first crack in it came on a visit home. Mei was curled up on her parents' couch under the quilt her grandmother had made by hand, and for the first time she really looked at it. The stitches weren't even. One corner didn't quite line up. A few squares were a little crooked. And it was still the warmest, most loved thing in the house. Her mom saw her staring and smiled. Your grandmother made that with arthritis in both hands, she said. It was never perfect. That's why we love it.
+
+Back home, Mei started seeing a counselor, who helped her notice her all-or-nothing thinking and gave her small, slightly terrifying assignments. Send the email after one read. Leave the office at six. Turn in something good, not flawless, and see what happens. What happened, almost every time, was nothing. The world kept turning. People still trusted her. A few even said she seemed more relaxed.
+
+She also held onto a verse that loosened something deep inside her. For he knows how we are made. He remembers that we are dust. That's Psalm one hundred three, verse fourteen. God wasn't surprised by her limits. He'd never expected her to be flawless. He just loved her, crooked stitches and all.
+
+Mei still cares about doing good work, and that's a gift. But she doesn't have to earn her place every single day anymore. She makes mistakes, fixes them, and goes home at a reasonable hour.
+
+So if you're worn out from trying to be perfect, hold onto this. First, perfectionism isn't the same as excellence, and it usually keeps you stuck instead of making you better. Second, try small experiments with good enough, and let a counselor help you if the fear runs deep. And third, God knows how you're made, and He isn't waiting for you to be flawless before He loves you.
+
+Like that old quilt, you don't have to be perfect to be warm and good and deeply loved. Rest now. Good enough really is enough tonight.
+"""),
+
+        story("28", "Learning to Be Her Dad", "A new dad who felt lost", SceneKind.DAWN, """
+Let me tell you about a man named Malik, who became a father at thirty-two and was quietly sure he was getting it all wrong.
+
+He'd been excited for months. He'd built the crib, read the books, practiced with the car seat. And then his daughter arrived, and nothing in the books prepared him for how lost he'd feel. His partner was recovering, and she and the baby had this bond, this rhythm, and Malik felt like he was standing outside of it holding a burp cloth. When the baby cried in his arms, she'd settle the moment his partner took her, and every time, something in him sank. After two weeks he was back at work, running on three hours of sleep, and the guilt followed him everywhere. Guilty for leaving. Guilty for feeling relieved to leave. Guilty for not feeling the way he thought a dad should feel.
+
+He didn't tell anybody. Dads are supposed to be the steady ones, he figured. But he was irritable and flat, and some nights he sat in the car in the driveway for a while before going in, just to breathe.
+
+Here's something a lot of new fathers don't know. Feeling lost after a baby comes isn't a sign you're failing. It's common. And for some dads it goes deeper than adjusting and becomes real depression, which is treatable and nothing to be ashamed of.
+
+What changed things for Malik was an older man at church named Curtis, who'd raised four kids. After service one Sunday, Curtis asked how he was really doing, and Malik, too tired to pretend, told him. Curtis laughed, kindly. Son, I didn't know what I was doing for about a year. Nobody does. You become a dad by showing up, not by knowing how. He also told Malik to talk to his doctor about the low mood, and Malik did.
+
+So Malik started showing up in small ways. He took the early shift on weekends so his partner could sleep. He walked his daughter around the block at dawn, talking about nothing. He learned her cries, which one meant hungry and which one meant just hold me. He and his partner started really talking at night, and he learned she'd been scared too.
+
+He held onto a picture from Isaiah. He will gather the lambs in his arm, and carry them in his bosom. He will gently lead those who have their young. That's Isaiah, chapter forty, verse eleven. God wasn't standing over him with a clipboard. He was gently leading a brand-new dad, one feeding at a time.
+
+Then one morning, weeks later, around five, his daughter looked up at him in the gray light and smiled. A real smile. And Malik thought, I'm her dad. Not someday. Now.
+
+So if you're a new dad who feels lost tonight, hold onto this. First, you're not failing, nearly every new parent feels in over their head at first. Second, don't keep it bottled up, talk to your partner, an older dad you trust, and your doctor if the heaviness won't lift. And third, God gently leads those who have their young, and that includes you.
+
+You're becoming a dad one small moment at a time, and every one of them counts. Rest now, whenever the baby lets you.
+"""),
+
+        story("29", "The Room Down the Hall", "Empty nest", SceneKind.DUSK, """
+I want to tell you about a woman named Denise, who spent years getting her youngest ready to leave home, and still wasn't ready for how quiet it would be.
+
+She'd done the whole thing. Move-in day at the college three hours away, the mini fridge, the sheets for the extra-long twin bed, the hug in the parking lot that she stretched out as long as she could. She held it together all the way to the highway, and then she cried so hard she had to pull over. When she got home, the house felt enormous. No sneakers by the door. No music thumping down the hall. A week later she caught herself buying his favorite cereal, then stood in the aisle realizing nobody was home to eat it.
+
+The empty nest is a strange kind of grief, because it comes from something going right. Your child grew up. That was the whole point. But for so many years Denise's days had been shaped around someone else's needs, the rides, the meals, the late-night talks, and now she didn't quite know who she was without them. Some days she felt almost useless. And she felt silly for grieving something she'd worked so hard to make happen.
+
+What helped first was a friend from her small group, Patrice, who'd sent her own kids off a few years before. Patrice didn't tell her to cheer up. She just said, It's a real loss, Denise. Let it be one. A week later she invited Denise to help with the church's tutoring program on Wednesday afternoons. Denise almost said no. She said yes. And sitting next to a fourth grader working through fractions, she felt something in her wake back up.
+
+She started asking herself a question she hadn't asked in years. What did I love before life got this full? The answer surprised her. She used to paint. So she signed up for a watercolor class at the community center, and she was terrible at first, and she loved it. She and her partner started taking walks after dinner, getting to know each other again without the noise of a full house.
+
+She held onto a verse that gave her permission both to grieve and to move forward. For everything there is a season, and a time for every purpose under heaven. That's Ecclesiastes, chapter three, verse one. This was a season, not an ending.
+
+And her son? He still called, not as often as she wanted, but when he did, they talked differently, more like two adults. She realized she hadn't lost her son. The relationship was just changing shape.
+
+So if your nest is empty and the quiet feels too loud tonight, hold onto this. First, it's okay to grieve, because missing your children is a sign of love, not weakness. Second, ask what you loved before life got so full, and take one small step back toward it, a class, a friend, a way to serve. And third, this is a new season, not the end of your purpose, and God has good things for you in this one too.
+
+Your kids still need you, just differently now. And you still have so much to give. Rest now, and let the quiet slowly turn into peace.
+"""),
+
+        story("30", "A New Route at Sixty-Six", "Retirement and purpose", SceneKind.DAWN, """
+Let me tell you about a man named Walt, who carried the mail on the same route for thirty-one years, and didn't know what to do with himself the morning after he stopped.
+
+Everybody on Walt's route knew him. He knew which dogs to watch out for, which porch had lemonade waiting in the summer, which widow liked a few minutes of conversation along with her mail. At his retirement party they gave him a plaque and a cake shaped like a mailbox. And for the first couple of weeks, retirement felt like a vacation. He slept in, cleaned the gutters and watched a lot of ballgames.
+
+Then the days started to blur. He'd wake at five, the old habit, with nowhere to be. By noon he was in the recliner with the TV on, not really watching. He got short with his partner over nothing. He'd look at the calendar on the fridge, a week of blank squares, and feel something close to dread. He told himself he'd earned the rest, and he had. But at sixty-six he felt useless, and he didn't know how to say it.
+
+Here's the thing about retirement that doesn't make it onto the greeting cards. It's a real loss wearing a party hat. You lose the routine, the people, the feeling of being needed. And if a lot of who you are was tied up in what you did, it can feel like you've lost yourself too.
+
+At his yearly checkup, his doctor asked how retirement was treating him, and Walt surprised himself by telling the truth. She nodded. She said a lot of people feel low after they retire, that it's worth taking seriously, and that structure and purpose really help. She told him to come back and talk if the heaviness didn't lift.
+
+So Walt started small. He said yes when his pastor asked him to drive older folks to their doctor's appointments on Tuesdays. He signed up to read with second graders at the school down the road. He started walking his old route on Saturday mornings, just to wave, and found out half his old customers had missed him. He even fixed that widow's porch step.
+
+He found a verse that put a new spring in his step. They will still produce fruit in old age. They will be full of sap and green. That's Psalm ninety-two, verse fourteen. He'd been living like a tree that had been cut down. But God said he was still green. Still growing. Still meant to bear fruit.
+
+Walt's days look different now. No uniform, no mailbag. But there's a little boy who reads a bit better because of him, and an older neighbor who never misses an appointment, and a whole street that still calls him by name.
+
+So if you've retired and feel a little lost tonight, hold onto this. First, it's okay to grieve the end of your working years, because it's a real loss, and feeling low isn't a failure, so talk to your doctor if it hangs on. Second, give your week some shape, with one or two places where someone's counting on you. And third, your fruitful years aren't behind you, God says you can still bear fruit in old age.
+
+You're not done. You're just on a new route now. Rest well tonight, and tomorrow, go find somebody to bless.
 """)
     ) }
 }
