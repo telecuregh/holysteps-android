@@ -236,7 +236,7 @@ Lord, I'm scared. I don't have to pretend I'm not. I put my trust in You. Hold m
 
 [PAUSE 5 SECONDS]
 
-Keep breathing slowly. If you're in danger or thinking of hurting yourself, call or text 988, or your local emergency number, right now.
+Keep breathing slowly. If you're in danger or thinking of hurting yourself, call your local emergency number right now, or reach out to a crisis line where you live.
 """),
 
     k("cycle_knit_together", "Knit Together", "Body kindness for any day of your cycle, with Psalm 139",
@@ -582,7 +582,7 @@ Say to yourself, "I'm scared, and I'm still okay right now."
 
 [PAUSE 8 SECONDS]
 
-If you're in danger or thinking of hurting yourself, call or text 988, or your local emergency number, right now.
+If you're in danger or thinking of hurting yourself, call your local emergency number right now, or reach out to a crisis line where you live.
 """),
 
     k("w_cycle_listen", "Listen to Your Body", "A body check-in for any day of your cycle",

@@ -95,11 +95,11 @@ fun SeverityScreen(periodStarts: List<String>, onBack: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
                 Text("You don't have to get through this alone", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("If you're having thoughts of hurting yourself or that life isn't worth living, call or text 988 now. It's free and open 24/7. In danger right now, call 911. If days like this come before your period, tell your doctor: there is treatment that helps.",
+                Text("If you're having thoughts of hurting yourself or that life isn't worth living, call your local emergency number now, or reach out to a crisis line where you live. If days like this come before your period, tell your doctor: there is treatment that helps.",
                     color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
                 val ctxCall = LocalContext.current
-                Text("📞 Call or text 988", color = HarmonyGoldEdge, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 8.dp).clickable { runCatching { ctxCall.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:988"))) } })
+                Text("📞 Call emergency services", color = HarmonyGoldEdge, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 8.dp).clickable { com.holysteps.app.data.CrisisLine.openDialer(ctxCall) })
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -117,7 +117,7 @@ fun SeverityScreen(periodStarts: List<String>, onBack: () -> Unit) {
                 }
             }
             if (!any) Text("Needs at least 3 rated days in the week before a logged period, and 3 other days. Keep rating each day, ideally for 2 full cycles.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
-            Text("This is a record to show your doctor, not a diagnosis. Severe pain, symptoms that disrupt work or relationships, or any thoughts of hurting yourself are reasons to get care. In a crisis call or text 988.",
+            Text("This is a record to show your doctor, not a diagnosis. Severe pain, symptoms that disrupt work or relationships, or any thoughts of hurting yourself are reasons to get care. In a crisis, call your local emergency number or a crisis line where you live.",
                 color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }

@@ -118,7 +118,7 @@ object BloodPressure {
             if (v?.band == Numbers.Band.URGENT) return Alert(Numbers.Band.URGENT, "Your last reading was very high", v.words)
             if (perinatal && v?.band == Numbers.Band.HIGH) return Alert(Numbers.Band.HIGH, "High for pregnancy or after birth", v.words)
             if (last.sys < 90 && last.dia < 60) return Alert(Numbers.Band.WATCH, "Your last reading was low",
-                "Low readings are fine for some people. If you feel dizzy, faint, confused or very tired, call your doctor; if you faint or have chest pain, call 911.")
+                "Low readings are fine for some people. If you feel dizzy, faint, confused or very tired, call your doctor; if you faint or have chest pain, call your local emergency number.")
         }
         val week = window(s, 7, now)
         val avg = average(week)

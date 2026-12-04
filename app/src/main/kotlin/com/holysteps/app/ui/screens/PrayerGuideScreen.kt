@@ -222,16 +222,12 @@ fun PrayerTopicScreen(viewModel: AppViewModel, state: AppState, topicId: String,
         if (topic.id == "depression") {
             Spacer(Modifier.height(12.dp))
             GlassCard(Modifier.padding(horizontal = 20.dp)) {
-                Text("If you might hurt yourself, call or text 988 in the US, or your local emergency number, right now. You don't have to carry this alone.",
+                Text("If you might hurt yourself, call your local emergency number now, or reach out to a crisis line where you live. You don't have to carry this alone.",
                     color = TextPrimary, fontSize = 13.sp, lineHeight = 19.sp)
-                val country = remember { com.holysteps.app.data.phoneCountryIso(context) }
-                // 988 only answers in the US: elsewhere, the local emergency number and verified local lines.
-                val dial = if (com.holysteps.app.data.CrisisLine.has988(country)) "988" else com.holysteps.app.data.SafetyLogic.defaultEmergencyNumber(country)
-                Text("Call $dial", color = PurpleText, fontWeight = FontWeight.Bold, fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 6.dp).clickable {
-                        try { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dial"))) } catch (_: Exception) {}
-                    })
-                if (dial != "988") Text("Find a helpline", color = PurpleText, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                // The same in every country: the dialer opens empty, and Find a helpline lists crisis lines by country.
+                Text(com.holysteps.app.data.CrisisLine.CALL, color = PurpleText, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 6.dp).clickable { com.holysteps.app.data.CrisisLine.openDialer(context) })
+                Text("Find a helpline", color = PurpleText, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                     modifier = Modifier.padding(top = 6.dp).clickable {
                         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.holysteps.app.data.CrisisLine.DIRECTORY))) } catch (_: Exception) {}
                     })

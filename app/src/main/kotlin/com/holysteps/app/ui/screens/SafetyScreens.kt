@@ -72,7 +72,8 @@ private fun Context.openMap(lat: Double, lng: Double, label: String) {
     launchSafely(Intent(Intent.ACTION_VIEW, Uri.parse(q)))
 }
 
-private fun Context.dial(number: String) = launchSafely(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
+/** The person's own emergency number; with none set, the dialer opens empty so they dial their local number. */
+private fun Context.dial(number: String) = launchSafely(if (number.isBlank()) Intent(Intent.ACTION_DIAL) else Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
 
 private fun Context.textCircle(body: String) =
     launchSafely(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).putExtra("sms_body", body))
@@ -222,7 +223,7 @@ private fun SosDone(s: SosFlow.Done, local: SafetyLocal) {
         Button(
             onClick = { ctx.dial(local.emergencyNumber) }, modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(16.dp),
             colors = sosMainButton()
-        ) { Text("📞  Call ${local.emergencyNumber}", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
+        ) { Text(if (local.emergencyNumber.isBlank()) "📞  Call emergency services" else "📞  Call ${local.emergencyNumber}", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(
             onClick = { ctx.textCircle(SafetyLogic.smsBody(local.myName, s.lat, s.lng)) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
@@ -491,7 +492,7 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (lat != null && lng != null) Button(onClick = { ctx.openMap(lat, lng, a.name) }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = SosRed)) { Text("Open map") }
-                    OutlinedButton(onClick = { ctx.dial(local.emergencyNumber) }, shape = RoundedCornerShape(12.dp)) { Text("Call ${local.emergencyNumber}") }
+                    OutlinedButton(onClick = { ctx.dial(local.emergencyNumber) }, shape = RoundedCornerShape(12.dp)) { Text(if (local.emergencyNumber.isBlank()) "Call emergency services" else "Call ${local.emergencyNumber}") }
                 }
                 Spacer(Modifier.height(6.dp))
                 SBody("Try phoning ${a.name} first. If you can't reach them, call emergency services and give them this location.", TextMuted, 12)
@@ -680,8 +681,14 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
                 OutlinedTextField(
                     value = emergencyText, onValueChange = { emergencyText = it.take(16); SafetyManager.setEmergencyNumber(it) },
                     label = { Text("Emergency number to call") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    isError = SafetyLogic.cleanEmergencyNumber(emergencyText) == null,
-                    supportingText = { Text(if (SafetyLogic.cleanEmergencyNumber(emergencyText) == null) "Digits only, 3 to 15." else "911 in the US. Change it if you're elsewhere.") },
+                    isError = emergencyText.isNotBlank() && SafetyLogic.cleanEmergencyNumber(emergencyText) == null,
+                    supportingText = {
+                        Text(when {
+                            emergencyText.isBlank() -> "Enter your local emergency number. Until you do, Call opens your phone's dialer."
+                            SafetyLogic.cleanEmergencyNumber(emergencyText) == null -> "Digits only, 3 to 15."
+                            else -> "The SOS screen's Call button dials this number."
+                        })
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
                 )
                 SBody(SafetyText.TIMER_HELP, TextMuted, 12)
@@ -712,27 +719,15 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
 
             TextButton(onClick = { confirmLeave = true }) { Text("Leave this circle", color = TextMuted) }
         }
-        // Not safe at home: the US hotline where it connects, the local emergency number and a verified directory elsewhere.
-        run {
-            val country = remember { phoneCountryIso(ctx) }
-            SCard(border = Color(0xFFA78BFA).copy(alpha = 0.45f)) {
-                STitle("Not safe at home?")
-                if (CrisisLine.has988(country)) {
-                    SBody(HELP_DOMESTIC_VIOLENCE.detail, TextSecondary)
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { ctx.dial("18007997233") }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) { Text("Call") }
-                        OutlinedButton(onClick = { ctx.launchSafely(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:88788")).putExtra("sms_body", "START")) },
-                            shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) { Text("Text") }
-                        OutlinedButton(onClick = { ctx.launchSafely(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.thehotline.org"))) },
-                            shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) { Text("Chat") }
-                    }
-                } else {
-                    val n = SafetyLogic.defaultEmergencyNumber(country)
-                    SBody("Call $n if you're in danger now, or find a free, confidential domestic violence helpline in your country.", TextSecondary)
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick = { ctx.launchSafely(Intent(Intent.ACTION_VIEW, Uri.parse(CrisisLine.DIRECTORY))) }, shape = RoundedCornerShape(12.dp)) { Text("Find a helpline") }
-                }
+        // Not safe at home: the local emergency number (the dialer opens empty) and a directory of helplines by country.
+        SCard(border = Color(0xFFA78BFA).copy(alpha = 0.45f)) {
+            STitle("Not safe at home?")
+            SBody("If you're in danger now, call your local emergency number, or reach out to a domestic violence helpline where you live.", TextSecondary)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { ctx.launchSafely(CrisisLine.dialer()) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) { Text(CrisisLine.CALL) }
+                OutlinedButton(onClick = { ctx.launchSafely(Intent(Intent.ACTION_VIEW, Uri.parse(CrisisLine.DIRECTORY))) },
+                    shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) { Text("Find a helpline") }
             }
         }
         Spacer(Modifier.height(12.dp))

@@ -255,23 +255,24 @@ class SafetyCheckInTest {
         assertEquals("SOS", SafetyLogic.activeAlerts(listOf(a("1", "OVERDUE", now - 9_000), a("2", "CHECKIN", now - 5_000), a("3", "SOS", now - 1_000)), now)["kofi"]!!.kind)
     }
 
-    @Test fun emergencyNumberFollowsThePhonesCountry() {
-        assertEquals("911", SafetyLogic.defaultEmergencyNumber("us"))
-        assertEquals("112", SafetyLogic.defaultEmergencyNumber("GH"))   // Ghana
-        assertEquals("112", SafetyLogic.defaultEmergencyNumber("NG"))
-        assertEquals("999", SafetyLogic.defaultEmergencyNumber("GB"))
-        assertEquals("000", SafetyLogic.defaultEmergencyNumber("AU"))
-        assertEquals("911", SafetyLogic.defaultEmergencyNumber(""))     // unknown: the US default
+    @Test fun noEmergencyNumberIsAssumed() {
+        // HolySteps is used worldwide: the SOS number is only ever one the person entered; until then Call opens the
+        // phone's dialer empty.
+        assertEquals("", SAFETY_DEFAULT_EMERGENCY_NUMBER)
+        assertEquals("", SafetyLocal().emergencyNumber)
+        assertNull(SafetyLogic.cleanEmergencyNumber(""))
+        assertEquals("112", SafetyLogic.cleanEmergencyNumber("112"))
     }
 
-    @Test fun crisisLinesFollowTheCountry() {
-        assertTrue(CrisisLine.has988("US")); assertTrue(CrisisLine.has988("pr")); assertTrue(CrisisLine.has988(""))
-        assertFalse(CrisisLine.has988("GH"))
-        val us = localHelplines(listOf(HELP_CRISIS, HELP_SAMHSA, HELP_CELEBRATE_RECOVERY), "US")
-        assertEquals(3, us.size)
-        val gh = localHelplines(listOf(HELP_CRISIS, HELP_SAMHSA, HELP_CELEBRATE_RECOVERY), "GH")
-        assertEquals("112", gh.first().call)                                   // local emergency number first
-        assertTrue(gh.none { it.call == "988" || it.call == "18006624357" })  // no US-only numbers
-        assertTrue(gh.any { it === HELP_CELEBRATE_RECOVERY })                 // online groups still listed
+    @Test fun crisisHelpIsTheSameEverywhere() {
+        assertTrue(HELP_CRISIS.emergency)
+        assertEquals(CrisisLine.MESSAGE, HELP_CRISIS.detail)
+        assertEquals(CrisisLine.DIRECTORY, HELP_CRISIS.web)
+        assertTrue(CrisisLine.MESSAGE.contains("local emergency number"))
+        // Every helpline the app lists, in every Freedom profile and for new parents: no phone numbers anywhere.
+        val all = FreedomKind.values().flatMap { freedomProfile(it, true).helplines + freedomProfile(it, false).helplines } + Postpartum.HELP
+        assertTrue(all.isNotEmpty())
+        all.forEach { h -> assertFalse("${h.name} carries a number", Regex("""\d{3}""").containsMatchIn(h.name + " " + h.detail)) }
+        assertTrue(FreedomKind.values().all { k -> freedomProfile(k, true).helplines.any { it.emergency } })
     }
 }

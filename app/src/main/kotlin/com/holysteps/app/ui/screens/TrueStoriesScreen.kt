@@ -36,9 +36,6 @@ import com.holysteps.app.ui.theme.*
 @Composable
 fun TrueStoriesScreen(paid: Boolean, onNavigate: (String) -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val country = remember { phoneCountryIso(ctx) }
-    val us = CrisisLine.has988(country)
-    val dial = if (us) "988" else SafetyLogic.defaultEmergencyNumber(country)
     val stories = remember { HopeStories.ALL }
     fun open(url: String) = try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
 
@@ -62,18 +59,15 @@ fun TrueStoriesScreen(paid: Boolean, onNavigate: (String) -> Unit, onBack: () ->
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     Text("Thinking about ending your life?", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
-                    Text(if (us) "Call or text 988 now. It's free, open all day and night, and you can talk to someone right away."
-                         else "Call $dial now, or find a free crisis line in your country.",
+                    Text("Call your local emergency number now, or reach out to a crisis line where you live. You can talk to someone right away.",
                         color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { try { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dial"))) } catch (_: Exception) {} },
+                        Button(onClick = { CrisisLine.openDialer(ctx) },
                             colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold), shape = RoundedCornerShape(12.dp)) {
-                            Text("Call $dial", color = HarmonyOnGold, fontWeight = FontWeight.SemiBold)
+                            Text(CrisisLine.CALL, color = HarmonyOnGold, fontWeight = FontWeight.SemiBold)
                         }
-                        if (us) OutlinedButton(onClick = { try { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:988"))) } catch (_: Exception) {} },
-                            shape = RoundedCornerShape(12.dp)) { Text("Text 988", color = TextPrimary) }
-                        else OutlinedButton(onClick = { open(CrisisLine.DIRECTORY) }, shape = RoundedCornerShape(12.dp)) { Text("Find a helpline", color = TextPrimary) }
+                        OutlinedButton(onClick = { open(CrisisLine.DIRECTORY) }, shape = RoundedCornerShape(12.dp)) { Text("Find a helpline", color = TextPrimary) }
                     }
                 }
                 Spacer(Modifier.height(14.dp))

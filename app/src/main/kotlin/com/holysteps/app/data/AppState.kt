@@ -483,6 +483,8 @@ data class AppState(
     /** True once the first-launch "create an account or sign in" screen has been handled (created, signed in, or
      *  skipped). Shown once per new install, before onboarding, unless the phone already holds an account. */
     val hasSeenAccountPrompt: Boolean = false,
+    /** The welcome screen's tab when setup sent the person back to it ("signin" or "create"); "" = first launch. */
+    val accountPromptTab: String = "",
     val loaded: Boolean = false,               // true once DataStore has been read
     /** The [LegalText.VERSION] of the Terms + Privacy Policy this person accepted on this device ("" = never). */
     val legalAcceptedVersion: String = "",

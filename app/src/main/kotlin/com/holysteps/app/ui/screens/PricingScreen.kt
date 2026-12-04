@@ -217,7 +217,7 @@ internal fun freeFeatures(faith: Boolean): List<Pair<String, String>> = buildLis
     add("🌸" to "Period tracking (the deeper cycle insights are in the Cycle plan)")
     add("⏰" to "Period product and birth control reminders, with missed-pill help and heavy-bleeding warning signs")
     add("🛡️" to "Men's checkups, vaccines and monthly self-checks for your age")
-    add("🧠" to "A private mood check-in, with 988 one tap away")
+    add("🧠" to "A private mood check-in, with crisis help one tap away")
     add("💞" to "Support her cycle: share a private code with your partner")
     add("🛡️" to "A safety circle with SOS")
     add("🕊️" to "Freedom support")

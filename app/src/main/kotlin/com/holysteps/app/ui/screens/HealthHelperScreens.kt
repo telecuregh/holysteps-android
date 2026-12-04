@@ -132,19 +132,11 @@ fun HealthHelperScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
                         else "Your check-ins have been low for a while. That's worth talking about with someone: a friend, your doctor or a counselor.",
                         color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
                     Spacer(Modifier.height(8.dp))
-                    Text("If you ever feel you might hurt yourself, call or text 988 (Suicide & Crisis Lifeline, US) any time, or your local emergency number.",
+                    Text("If you ever feel you might hurt yourself, call your local emergency number now, or reach out to a crisis line where you live.",
                         color = TextPrimary, fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
-                    val country = remember { com.holysteps.app.data.phoneCountryIso(ctx) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (com.holysteps.app.data.CrisisLine.has988(country)) {
-                            Button(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:988")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Call 988") }
-                            OutlinedButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:988")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Text 988") }
-                        } else {
-                            // 988 only answers in the US: the local emergency number and verified local lines instead.
-                            val emergency = com.holysteps.app.data.SafetyLogic.defaultEmergencyNumber(country)
-                            Button(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$emergency")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Call $emergency") }
-                            OutlinedButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.holysteps.app.data.CrisisLine.DIRECTORY)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Find a helpline") }
-                        }
+                        Button(onClick = { com.holysteps.app.data.CrisisLine.openDialer(ctx) }) { Text(com.holysteps.app.data.CrisisLine.CALL) }
+                        OutlinedButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.holysteps.app.data.CrisisLine.DIRECTORY)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Find a helpline") }
                     }
                 } else {
                     Text("🌤️ A few low days this week", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)

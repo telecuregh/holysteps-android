@@ -87,7 +87,7 @@ fun MindHubTab(viewModel: AppViewModel, state: AppState, hub: String, onNavigate
         MindHubHeader(hub, big = false)
         if (hub == "men") MoodCheckRow(onNavigate)
         MindMerged(viewModel, state, hub, onNavigate)
-        Text("Not medical advice. If you're in crisis, call or text 988. In an emergency, call 911.", color = TextSubtle, fontSize = 12.sp,
+        Text("Not medical advice. In a crisis, call your local emergency number or a crisis line where you live.", color = TextSubtle, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
     }
 }
@@ -102,7 +102,7 @@ fun MindHubScreen(viewModel: AppViewModel, state: AppState, hub: String, onNavig
         MindHubHeader(hub, big = true)
         if (hub == "men") MoodCheckRow(onNavigate)
         MindMerged(viewModel, state, hub, onNavigate)
-        Text("Not medical advice. If you're in crisis, call or text 988.", color = TextSubtle, fontSize = 12.sp,
+        Text("Not medical advice. In a crisis, call your local emergency number or a crisis line where you live.", color = TextSubtle, fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
         Spacer(Modifier.height(80.dp))
     }
@@ -135,7 +135,7 @@ private fun MoodCheckRow(onNavigate: (String) -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("Mood check-in", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text("A private 1-minute check, with 988 one tap away", color = TextMuted, fontSize = 12.sp)
+            Text("A private 1-minute check, with crisis help one tap away", color = TextMuted, fontSize = 12.sp)
         }
         Text("›", color = TextMuted, fontSize = 20.sp)
     }
@@ -226,7 +226,7 @@ fun MindTalksScreen(viewModel: AppViewModel, state: AppState, hub: String, onNav
                         ", read by Grace. Every fact comes from a named source.",
                     color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp
                 )
-                Text("Not medical advice. In a crisis, call or text 988.", color = TextSubtle, fontSize = 11.sp)
+                Text("Not medical advice. In a crisis, call your local emergency number or a crisis line where you live.", color = TextSubtle, fontSize = 11.sp)
             }
         }
         item {

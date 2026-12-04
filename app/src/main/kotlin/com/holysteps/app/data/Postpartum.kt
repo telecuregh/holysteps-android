@@ -79,8 +79,8 @@ object Postpartum {
                 "Please reach out right now",
                 listOf(
                     "You said you've had thoughts of being better off dead or of hurting yourself. You deserve help today, and it works.",
-                    "Call or text 988, or call or text 1-833-TLC-MAMA (1-833-852-6262). Both are free and open 24/7.",
-                    "If you might act on these thoughts, or you're worried about the baby's safety, call 911 or go to the nearest emergency room.",
+                    "If you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live.",
+                    "If you might act on these thoughts, or you're worried about the baby's safety, call your local emergency number or go to the nearest emergency room.",
                     "Tell someone near you now, and ask them to stay with you.",
                 )
             )
@@ -90,7 +90,7 @@ object Postpartum {
                 listOf(
                     "${who}Your answers are in the range where treatment usually makes a big difference, and you shouldn't have to carry this alone.",
                     "Call your doctor, midwife or OB today, or your baby's pediatrician if that's easier. Say: \"I think I have postpartum depression.\"",
-                    "You can call or text 1-833-TLC-MAMA (1-833-852-6262) any time to talk it through first.",
+                    "If making that call feels hard, tell someone you trust and ask them to sit with you while you do.",
                 )
             )
             c.depression >= 10 -> Result(
@@ -99,7 +99,7 @@ object Postpartum {
                 listOf(
                     "${who}Scores of 10 or more are where doctors usually look closer. It's common after a birth, it isn't a failure, and it's very treatable.",
                     "Book a visit with your doctor, midwife or OB this week and show them this check.",
-                    "Postpartum Support International (1-800-944-4773) can connect you with free support groups and specialists near you.",
+                    "Your doctor or midwife can also point you to support groups and specialists near you.",
                 )
             )
             anxious -> Result(
@@ -108,7 +108,7 @@ object Postpartum {
                 listOf(
                     "Constant worry, racing thoughts or feeling on edge after a baby is common, and it's treatable just like depression.",
                     "Mention it at your next checkup, or sooner if it's getting in the way of sleep, eating or enjoying your baby.",
-                    "Postpartum Support International (1-800-944-4773) has free online groups for anxious new parents.",
+                    "Many places have free support groups for anxious new parents, in person or online.",
                 )
             )
             c.depression >= 5 -> Result(
@@ -163,7 +163,7 @@ object Postpartum {
         Condition("Depression in fathers and partners", "🧱",
             "About 1 in 10 new fathers, often 3 to 6 months after the birth, and more likely when the mother is depressed. It often looks like anger or irritability, working longer, withdrawing, drinking more, or numbness rather than sadness."),
         Condition("Postpartum psychosis: an emergency", "🚨",
-            "Rare (1 or 2 in 1,000 births), usually in the first weeks. Confusion, seeing or hearing things that aren't there, paranoid or strange beliefs, not sleeping for days without feeling tired, or very fast mood swings. Call 911 or go to the emergency room. Don't leave her alone with the baby. It's treatable, and recovery is the rule."),
+            "Rare (1 or 2 in 1,000 births), usually in the first weeks. Confusion, seeing or hearing things that aren't there, paranoid or strange beliefs, not sleeping for days without feeling tired, or very fast mood swings. Call your local emergency number or go to the emergency room. Don't leave her alone with the baby. It's treatable, and recovery is the rule."),
     )
 
     // ── Tips for each person ─────────────────────────────────────────────────────────────────────────────────
@@ -211,7 +211,7 @@ object Postpartum {
         "Heavy bleeding that soaks through one or more pads in an hour, clots bigger than an egg, or foul-smelling discharge",
         "A headache that won't go away or gets worse, dizziness or fainting, or vision changes",
         "A fever of 100.4°F or higher",
-        "Trouble breathing, chest pain, or a fast or irregular heartbeat: call 911",
+        "Trouble breathing, chest pain, or a fast or irregular heartbeat: call your local emergency number",
         "Swelling, redness, pain or warmth in one leg or arm",
         "Extreme swelling of your hands or face",
         "Severe belly pain that doesn't go away, or severe nausea and vomiting",
@@ -225,7 +225,7 @@ object Postpartum {
         "Says she's a bad mother, or that the family would be better off without her",
         "Pulls away from the baby, family or friends",
         "Constant worry, panic, or scary thoughts she can't shake",
-        "Talks about hurting herself or the baby: get help now, call 988 or 911",
+        "Talks about hurting herself or the baby: get help now, call your local emergency number",
     )
 
     // ── Faith (shown in faith mode) ──────────────────────────────────────────────────────────────────────────
@@ -245,16 +245,7 @@ object Postpartum {
     )
     const val FAITH_NOTE = "Struggling after a baby isn't a lack of faith. Prayer and good medical care work together: seeing a doctor or counselor is one way God answers."
 
-    // ── US help (checked against the official sites) ─────────────────────────────────────────────────────────
-    val HELP = listOf(
-        FreedomHelpline("National Maternal Mental Health Hotline",
-            "1-833-TLC-MAMA (1-833-852-6262). Free, confidential, 24/7 for pregnant and new moms and their families. English, Spanish and 60 more languages.",
-            call = "18338526262", text = "18338526262", web = "https://mchb.hrsa.gov/national-maternal-mental-health-hotline"),
-        FreedomHelpline("Postpartum Support International",
-            "1-800-944-4773. Information, support and local specialists for moms, dads and partners, plus free online support groups. Not a crisis line.",
-            call = "18009444773", text = "18009444773", web = "https://www.postpartum.net"),
-        HELP_CRISIS,
-        HELP_DOMESTIC_VIOLENCE,
-    )
-    const val EMERGENCY = "If you or your baby are in danger, or someone shows signs of postpartum psychosis, call 911 or go to the nearest emergency room."
+    // ── Help in every country: no hotline names or numbers, the dialer opens empty ─────────────────────────────
+    val HELP = listOf(HELP_CRISIS)
+    const val EMERGENCY = "If you or your baby are in danger, or someone shows signs of postpartum psychosis, call your local emergency number or go to the nearest emergency room."
 }

@@ -140,6 +140,23 @@ class AppTelemetryTest {
         assertEquals(listOf(30_000L, 120_000L, 480_000L), (1..3).map { TelemetryRules.backoffMs(it) })
     }
 
+    // ── The "Share app activity with HolySteps" switch in every hello ──
+
+    @Test fun helloCarriesTheActivitySwitch() {
+        val on = TelemetryRules.putActivity(org.json.JSONObject(), on = true, setAt = null)
+        assertTrue(on.getBoolean("activity"))
+        assertFalse(on.has("activitySetAt"))   // never flipped: no time, so an older "no" on the server stays
+        val off = TelemetryRules.putActivity(org.json.JSONObject().put("installId", "x"), on = false, setAt = 1_796_400_000_000L)
+        assertFalse(off.getBoolean("activity"))
+        assertEquals(1_796_400_000_000L, off.getLong("activitySetAt"))
+        assertEquals("x", off.getString("installId"))
+        assertFalse(TelemetryRules.putActivity(org.json.JSONObject(), true, 0L).has("activitySetAt"))
+        // AppTelemetry's hello adds both on every send.
+        val src = (File("src/main/kotlin/com/holysteps/app/data/AppTelemetry.kt").takeIf { it.exists() }
+            ?: File("app/src/main/kotlin/com/holysteps/app/data/AppTelemetry.kt")).readText()
+        assertTrue(src.contains("TelemetryRules.putActivity(o, shareOn(c), shareSetAt(c))"))
+    }
+
     // ── The phone ──
 
     @Test fun emulatorAndTestLabDetection() {

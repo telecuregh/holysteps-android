@@ -19,7 +19,8 @@ const val SAFETY_FREE_CIRCLE_MAX = 4
 const val SAFETY_FAMILY_CIRCLE_MAX = 10
 const val SAFETY_SOS_COUNTDOWN_SEC = 5
 const val SAFETY_SOS_HOLD_MS = 1500L
-const val SAFETY_DEFAULT_EMERGENCY_NUMBER = "911"
+/** No number is assumed: the person enters their own local emergency number, and until then Call opens the dialer empty. */
+const val SAFETY_DEFAULT_EMERGENCY_NUMBER = ""
 /** How long past a safe-walk timer the server waits before telling the circle (matches OVERDUE_GRACE_MS in safetyCore.ts). */
 const val SAFETY_OVERDUE_GRACE_MS = 3 * 60_000L
 
@@ -204,22 +205,7 @@ object SafetyLogic {
         return if (lat != null && lng != null && validCoords(lat, lng)) "$head Location: ${mapsUrl(lat, lng)}" else "$head I couldn't get a location."
     }
 
-    /** A local emergency number: digits (and a leading +), 3 to 15 characters. */
-    /**
-     * The emergency number for the country the phone's SIM (or, without one, its region setting) belongs to.
-     * 112 is the GSM standard, answered across Europe, Africa (Ghana, Nigeria, South Africa's mobiles) and much of
-     * Asia; the countries below use their own. A wrong default here would mean the SOS "Call" button reaches nobody.
-     */
-    fun defaultEmergencyNumber(countryIso: String): String = when (countryIso.uppercase(java.util.Locale.ROOT)) {
-        "US", "CA", "MX", "PR", "GU", "VI", "AS", "MP", "PH" -> "911"
-        "GB", "HK", "MY", "MO" -> "999"
-        "AU" -> "000"
-        "NZ" -> "111"
-        "JP", "KR" -> "119"
-        "CN" -> "120"
-        else -> if (countryIso.isBlank()) SAFETY_DEFAULT_EMERGENCY_NUMBER else "112"
-    }
-
+    /** A local emergency number the person typed: digits (and a leading +), 3 to 15 characters. */
     fun cleanEmergencyNumber(raw: String): String? {
         val s = raw.trim().replace(" ", "").replace("-", "")
         return s.takeIf { Regex("""^\+?[0-9]{3,15}$""").matches(it) }
@@ -342,9 +328,8 @@ object SafetyOutbox {
 }
 
 /**
- * Where the phone is: the network it's on first, since emergency numbers and helplines work by where you are, not where
- * the SIM came from (a visitor or new arrival with a home-country SIM still dials 911 and 988 in the US). Then the
- * SIM's country, then the phone's region setting ("" if none is known).
+ * Where the phone is: the network it's on first, since what works locally depends on where you are, not where the SIM
+ * came from. Then the SIM's country, then the phone's region setting ("" if none is known).
  */
 fun phoneCountryIso(ctx: android.content.Context): String {
     val tm = ctx.getSystemService(android.content.Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
@@ -353,14 +338,21 @@ fun phoneCountryIso(ctx: android.content.Context): String {
 }
 
 /**
- * Crisis lines. 988 (the Suicide & Crisis Lifeline) and 1-833-TLC-MAMA only answer in the US and its territories, so
- * elsewhere the app offers the local emergency number and Find A Helpline, a directory of verified crisis lines in
- * most countries, instead of a number that won't connect.
+ * Crisis help, the same in every country. HolySteps is used worldwide, so it never names a hotline or gives a phone
+ * number: people are told to call their local emergency number, or reach out to a crisis line where they live. The
+ * call button opens the phone's dialer empty, so the person dials their own local number, and Find a helpline opens
+ * a directory of crisis lines by country.
  */
 object CrisisLine {
     const val DIRECTORY = "https://findahelpline.com"
-    private val US = setOf("US", "PR", "GU", "VI", "AS", "MP")
+    /** The crisis sentence the screens show. */
+    const val MESSAGE = "If you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live."
+    /** The label of the button that opens the dialer empty. */
+    const val CALL = "Call emergency services"
 
-    /** True where 988 works; also when the country can't be told (HolySteps' home market is the US). */
-    fun has988(countryIso: String): Boolean = countryIso.isBlank() || countryIso.uppercase(java.util.Locale.ROOT) in US
+    /** The phone's dialer with no number in it. */
+    fun dialer(): android.content.Intent =
+        android.content.Intent(android.content.Intent.ACTION_DIAL).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun openDialer(ctx: android.content.Context) { runCatching { ctx.startActivity(dialer()) } }
 }

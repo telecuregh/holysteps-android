@@ -45,6 +45,7 @@ object AppTelemetry {
     private const val K_INSTALL = "install_id"
     private const val K_BUILD = "build"
     private const val K_SHARE = "share"
+    private const val K_SHARE_AT = "share_at"
     private const val PATH_HELLO = "/app/hello"
     private const val PATH_SCREENS = "/app/screens"
     const val SCREENS_GAP_MS = 60_000L
@@ -99,8 +100,11 @@ object AppTelemetry {
         return if (p.contains(K_SHARE)) p.getBoolean(K_SHARE, true) else FeatureUse.shareChoice(ctx) != false
     }
 
+    /** When the person last flipped the switch (ms), or null if they never have. */
+    fun shareSetAt(ctx: Context): Long? = sharePrefs(ctx).getLong(K_SHARE_AT, 0L).takeIf { it > 0 }
+
     fun setShare(ctx: Context, on: Boolean) {
-        sharePrefs(ctx).edit().putBoolean(K_SHARE, on).apply()
+        sharePrefs(ctx).edit().putBoolean(K_SHARE, on).putLong(K_SHARE_AT, System.currentTimeMillis()).apply()
         if (!on) {
             batch.clear()
             // The old account-linked usage stops too, and what it kept is deleted.
@@ -251,6 +255,7 @@ object AppTelemetry {
             .put("installer", TelemetryRules.installerKey(installerPackage(c)))
             .put("env", env)
             .also { o -> if (method != null && (event == "signin" || event == "signup")) o.put("signinMethod", method) }
+            .also { o -> TelemetryRules.putActivity(o, shareOn(c), shareSetAt(c)) }
     }
 
     private fun packageInfo(c: Context): PackageInfo? = runCatching {

@@ -23,7 +23,7 @@ import java.time.LocalDate
 /**
  * A one-tap daily mood scale and a pregnancy-test log. Both stay on the phone (SharedPreferences "cycle_log").
  * Nothing here diagnoses anything: a positive test points to a clinician, and a persistent low mood points to
- * help (988 for a crisis). Entries are "yyyy-MM-dd,value" lines, one per day (mood) or per test, sealed with this
+ * help (the local emergency number or a crisis line in a crisis). Entries are "yyyy-MM-dd,value" lines, one per day (mood) or per test, sealed with this
  * phone's Keystore key (LocalCrypto).
  */
 object CycleLog {
@@ -97,7 +97,7 @@ fun CycleLogScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
                 Text("A low week", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Your mood has been low most days this week. If it keeps up, or it gets heavy before your period each month, tell your doctor. If you are in crisis, call or text 988 any time.",
+                Text("Your mood has been low most days this week. If it keeps up, or it gets heavy before your period each month, tell your doctor. If you are in crisis, call your local emergency number or reach out to a crisis line where you live, any time.",
                     color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
             }
         }

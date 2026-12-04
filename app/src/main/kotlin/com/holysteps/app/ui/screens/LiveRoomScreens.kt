@@ -987,7 +987,7 @@ private fun ReportDialog(isRoom: Boolean, onDismiss: () -> Unit, onSend: (String
                 }
                 if (reason == "self_harm") {
                     Text(
-                        "If someone is in danger right now, call 911. You can call or text 988, the Suicide & Crisis Lifeline, any time, for yourself or someone else.",
+                        "If someone is in danger right now, call your local emergency number. You can also reach out to a crisis line where you live, any time, for yourself or someone else.",
                         fontSize = 12.sp, color = GoldText, modifier = Modifier.padding(vertical = 6.dp)
                     )
                 }

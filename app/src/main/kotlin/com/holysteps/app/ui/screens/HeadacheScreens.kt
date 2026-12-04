@@ -310,7 +310,7 @@ fun HeadacheScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
         }
 
         Spacer(Modifier.height(16.dp))
-        Text("Not medical advice. Call 911 for a sudden, severe \"worst ever\" headache, or one with weakness, confusion, trouble speaking, vision loss, a stiff neck with fever, or after a head injury. " +
+        Text("Not medical advice. Call your local emergency number for a sudden, severe \"worst ever\" headache, or one with weakness, confusion, trouble speaking, vision loss, a stiff neck with fever, or after a head injury. " +
             "If you're pregnant or gave birth in the last year, a headache that won't go away or comes with vision changes or swelling can be preeclampsia: get care right away.",
             color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 20.dp))
     }
@@ -417,7 +417,7 @@ internal fun HeadacheLogDialog(
                 Text("When you save, HolySteps also notes the air pressure, weather, light, screen time, sleep, steps and water for that day.",
                     color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 8.dp))
                 if (pain >= 9 || "Tingling or numbness" in symptoms)
-                    Text("If this came on suddenly, is the worst of your life, or comes with weakness, confusion or trouble speaking, call 911.",
+                    Text("If this came on suddenly, is the worst of your life, or comes with weakness, confusion or trouble speaking, call your local emergency number.",
                         color = Color(0xFFF43F5E).readable(), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
         },

@@ -120,7 +120,7 @@ fun MenstrualMigraineCard(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("Uses the medical definition: a headache from 2 days before to 3 days after your period starts, in at least 2 of 3 cycles. Log your period starts so this stays accurate. See a doctor for a sudden severe headache, or one with weakness, confusion or trouble speaking (call 911).",
+        Text("Uses the medical definition: a headache from 2 days before to 3 days after your period starts, in at least 2 of 3 cycles. Log your period starts so this stays accurate. See a doctor for a sudden severe headache, or one with weakness, confusion or trouble speaking (call your local emergency number).",
             color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
     }
 }
@@ -182,7 +182,7 @@ internal fun HeadacheDialog(
                 }
                 CheckRow("Took medicine for it", meds) { meds = it }
                 CheckRow("Had aura (vision changes, tingling before it)", aura) { aura = it }
-                if (pain >= 9) Text("If this is the worst headache of your life or came on suddenly, call 911.", color = Color(0xFFF43F5E).readable(), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                if (pain >= 9) Text("If this is the worst headache of your life or came on suddenly, call your local emergency number.", color = Color(0xFFF43F5E).readable(), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
         },
         confirmButton = {

@@ -139,13 +139,13 @@ fun menopauseSymptomCare(symptom: String, faith: Boolean = true): String? = when
     "Brain fog" in symptom ->
         "Very common in this transition and often improves. Sleep, movement, and writing things down help. Talk to your doctor if it's getting steadily worse."
     "Racing heart" in symptom ->
-        "Palpitations can come with hot flashes, but get new or frequent ones checked. Chest pain, fainting, or shortness of breath means call 911."
+        "Palpitations can come with hot flashes, but get new or frequent ones checked. Chest pain, fainting, or shortness of breath means call your local emergency number."
     "Bladder leaks" in symptom ->
         "Very common and very treatable: daily pelvic floor exercises help most women within a few months. A pelvic floor physical therapist can make a big difference."
     "Dryness" in symptom ->
         "Common, and nothing to be embarrassed about — over-the-counter moisturizers help, and your doctor has effective treatments."
     "Low mood" in symptom || "Anxious" in symptom ->
-        "Hormone shifts can affect mood. Reach out to someone you trust and get outside today. If it lasts two weeks or more, talk to your doctor — and if you ever feel unsafe, call or text 988."
+        "Hormone shifts can affect mood. Reach out to someone you trust and get outside today. If it lasts two weeks or more, talk to your doctor — and if you ever feel unsafe, call your local emergency number or a crisis line where you live."
     "Fatigue" in symptom ->
         "Short daylight walks and protein at breakfast help steady energy. Fatigue that doesn't lift with rest is worth a check-up (thyroid and iron are easy tests)."
     "Weight changes" in symptom ->

@@ -84,7 +84,9 @@ fun OnboardingScreen(viewModel: AppViewModel) {
         }
     }
     fun next() { val i = flow.indexOf(step); if (i in 0 until flow.size - 1) step = flow[i + 1] }
-    fun back() { val i = flow.indexOf(step); if (i > 0) step = flow[i - 1] }
+    // Back on the first step returns to the welcome screen (create an account or sign in) instead of leaving the app.
+    fun back() { FirstRunGate.previousStep(flow, step)?.let { step = it } ?: viewModel.reopenAccountPrompt(signIn = false) }
+    androidx.activity.compose.BackHandler { back() }
 
     Box(
         modifier = Modifier
@@ -92,12 +94,12 @@ fun OnboardingScreen(viewModel: AppViewModel) {
             .background(BgDark)
     ) {
         Column(Modifier.fillMaxSize()) {
-            // Progress bar + back
-            if (step != OnboardingStep.MODE) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 44.dp, start = 12.dp, end = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            // Back + progress bar, and on every step a way to sign in instead (the welcome screen's sign-in).
+            Row(
+                Modifier.fillMaxWidth().padding(top = 44.dp, start = 12.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (step != OnboardingStep.MODE) {
                     TextButton(onClick = { back() }) { Text("←", color = TextMuted, fontSize = 20.sp) }
                     val progress = flow.indexOf(step).toFloat() / (flow.size - 1)
                     Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(NeutralOverlay(0.1f))) {
@@ -105,6 +107,9 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             .clip(RoundedCornerShape(3.dp))
                             .background(Brush.horizontalGradient(listOf(HarmonyRingFaith, HarmonyPeachItalic, HarmonyRingBody))))
                     }
+                } else Spacer(Modifier.weight(1f))
+                TextButton(onClick = { viewModel.reopenAccountPrompt(signIn = true) }) {
+                    Text("Sign in", color = TextMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 

@@ -171,15 +171,14 @@ object PregnancyLoss {
         "Bleeding that is still going after two weeks, or no period after eight weeks",
     )
 
-    const val EMERGENCY = "Call 911 if you feel faint, dizzy or short of breath with heavy bleeding."
+    const val EMERGENCY = "Call your local emergency number if you feel faint, dizzy or short of breath with heavy bleeding."
 
     const val GRIEF =
         "Grief after a loss is real grief, however early it was. Your partner may grieve differently, or later. If sadness stays heavy for more than two weeks, or you can't get through the day, tell your doctor."
 
     val SUPPORT = listOf(
-        "Postpartum Support International: call or text 1-800-944-4773. They help after pregnancy loss too.",
-        "National Maternal Mental Health Hotline: call or text 1-833-852-6262, free, 24/7.",
-        "If you ever think about harming yourself, call or text 988.",
+        "Many places have support groups after pregnancy loss, in person or online. Your doctor or midwife can point you to one.",
+        "If you ever think about harming yourself, call your local emergency number now, or reach out to a crisis line where you live.",
     )
 
     const val TRYING_AGAIN =

@@ -17,7 +17,7 @@ object HealthProfile {
     )
 
     fun care(c: GynCondition): String? = when (c) {
-        GynCondition.PMDD -> "Mark the week before your period on your calendar and keep it lighter. Walks, steady meals and sleep help many women. If those days bring thoughts of hurting yourself, call or text 988 right away, and talk to your doctor: PMDD is treatable."
+        GynCondition.PMDD -> "Mark the week before your period on your calendar and keep it lighter. Walks, steady meals and sleep help many women. If those days bring thoughts of hurting yourself, call your local emergency number or a crisis line where you live right away, and talk to your doctor: PMDD is treatable."
         GynCondition.FIBROIDS -> "On heavy days, iron-rich food and gentle movement usually feel better than hard workouts. Soaking a pad or tampon every hour, or feeling faint, is a reason to call your doctor."
         GynCondition.IRREGULAR -> "Predictions are rough guides for you. Log every period start so the app learns your real pattern, and mention big changes to your doctor."
         GynCondition.THYROID -> "Take your medicine at the same time each day as prescribed. Energy can swing, so let the plan go gentler on sluggish days."

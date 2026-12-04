@@ -53,7 +53,7 @@ You're anxious and troubled about many things. Jesus knows. And He's inviting yo
         rec("02", "When the Dark Days Come", "Depression", SceneKind.MEADOW, listOf("https://holysteps.org/sermon-audio/facing_02a.b8927b2389cc.mp3", "https://holysteps.org/sermon-audio/facing_02b.ec6f862e08ec.mp3"), """
 Some days, the dark just shows up. You wake up and it's already there. Everything feels heavy. Things you used to love don't feel like anything. You're tired even after sleeping. And you can't explain it to anyone, because nothing terrible happened. It's just... gray. Everywhere. If that's where you are, I want you to know something before anything else. You're not weak. You're not failing God. And you're not alone in this.
 
-If you're having any thoughts of ending your life, please stop and call or text nine eight eight right now. Then come back to this.
+If you're having any thoughts of ending your life, please stop and call your local emergency number now, or reach out to a crisis line where you live. Then come back to this.
 
 There's a prayer in the Bible that sounds like it was written on a dark day. It's Psalm thirteen. David wrote it. And it starts like this. "How long, Lord? Will you forget me forever? How long will you hide your face from me? How long shall I take counsel in my soul, having sorrow in my heart every day?" That's Psalm thirteen, verses one and two.
 
@@ -85,12 +85,12 @@ Third, do one small thing each day. A shower. A short walk outside. Eating a rea
 
 Fourth, tell someone. A friend, a family member, a pastor. Don't carry this alone.
 
-And fifth, get help. If it's lasted more than two weeks, talk to your doctor or a counselor. And if you ever think about ending your life, call or text nine eight eight right away.
+And fifth, get help. If it's lasted more than two weeks, talk to your doctor or a counselor. And if you ever think about ending your life, call your local emergency number right away, or reach out to a crisis line where you live.
 
 The dark days are real. But they're not the whole story. Like David, you can say, but I trust in Your loving kindness. Even if all you can do today is say it.
 """),
         rec("03", "When Hope Feels Far Away", "Hopelessness", SceneKind.NIGHT, listOf("https://holysteps.org/sermon-audio/facing_03a.7fa7a6d74ae0.mp3", "https://holysteps.org/sermon-audio/facing_03b.e81736310cb6.mp3"), """
-Have you ever said the words, I used to hope? I used to hope my marriage would get better. I used to hope I'd get well. I used to hope my son would come home. I used to hope things would change. And now the hope feels gone. And you're just walking. Going through the days. If that's where you are, please hear this first. If you're thinking about ending your life, call or text nine eight eight right now. Someone will answer.
+Have you ever said the words, I used to hope? I used to hope my marriage would get better. I used to hope I'd get well. I used to hope my son would come home. I used to hope things would change. And now the hope feels gone. And you're just walking. Going through the days. If that's where you are, please hear this first. If you're thinking about ending your life, call your local emergency number now, or reach out to a crisis line where you live. Someone will answer.
 
 There's a story at the end of Luke that I think was written for people who've lost hope.
 
@@ -128,7 +128,7 @@ Third, take the next small step. You don't have to see the whole road. Just the 
 
 Fourth, get help. If hopelessness has lasted weeks, talk to your doctor or a counselor. Hopelessness is often part of depression, and depression is treatable.
 
-And fifth, if you're thinking about ending your life, call or text nine eight eight right now. Please. You matter.
+And fifth, if you're thinking about ending your life, call your local emergency number now, or reach out to a crisis line where you live. Please. You matter.
 
 We were hoping. Maybe that's your sentence right now. But the story didn't end there. And yours doesn't have to either.
 """),
@@ -159,7 +159,7 @@ Jesus also said, "Blessed are those who mourn, for they shall be comforted." Tha
 
 Picture a man whose wife of thirty-five years died last spring. For months, he kept her coffee mug in the cabinet. He couldn't sleep on her side of the bed. People told him it was time to move on. And he felt like something was wrong with him. Then he joined a grief support group at a local hospice. And he met other people who still cried in the grocery store. Who still talked to their spouses out loud. And he realized he wasn't broken. He was grieving. And it was okay to take as long as it took.
 
-Grief is normal, and it doesn't follow a schedule. But if, months later, you can't function, can't eat or sleep, feel hopeless, or think about not wanting to live, please talk to a counselor or your doctor. Sometimes grief gets stuck, and help can get it moving again. And if you're thinking about ending your life, call or text nine eight eight.
+Grief is normal, and it doesn't follow a schedule. But if, months later, you can't function, can't eat or sleep, feel hopeless, or think about not wanting to live, please talk to a counselor or your doctor. Sometimes grief gets stuck, and help can get it moving again. And if you're thinking about ending your life, call your local emergency number now, or reach out to a crisis line where you live.
 
 So here's what I'd love for you to hold onto.
 
@@ -446,7 +446,7 @@ Here are some things that really help with anger. Notice the early signs in your
 
 Picture a dad who yelled a lot. His father yelled too. And he swore he'd be different, but there he was, red-faced in the kitchen over spilled milk. One night his little girl said, Daddy, you scare me. And it broke him. He started seeing a counselor. He learned to notice his body heating up. He started saying, I'm getting angry, I'm going to step outside for a minute. His kids thought it was funny at first. Then they started doing it too. And slowly, the yelling stopped.
 
-If your anger has ever turned into hurting someone, or you're scared you might, please get help right away. Talk to a counselor or your doctor. And if someone else's anger is putting you in danger, you can call the National Domestic Violence Hotline at one, eight hundred, seven nine nine, seven two three three, or nine one one in an emergency.
+If your anger has ever turned into hurting someone, or you're scared you might, please get help right away. Talk to a counselor or your doctor. And if someone else's anger is putting you in danger, reach out to a domestic violence helpline where you live, or call your local emergency number in an emergency.
 
 So here's what I'd love for you to hold onto.
 
@@ -528,7 +528,7 @@ Here's something important to know. Trauma can change how your brain and body re
 
 Picture a man who served in the military. Years later, he still couldn't sleep through the night. Fireworks sent him under the table. He drank to numb it. His wife finally convinced him to see a counselor who specialized in trauma. It was hard work. But over time, the nightmares came less often. He started sleeping. He told his pastor, I used to think God couldn't touch those memories. Now I'm learning He's been binding up the wounds the whole time.
 
-If you're in danger right now, or someone is hurting you, please call nine one one. If memories are bringing thoughts of ending your life, call or text nine eight eight.
+If you're in danger right now, or someone is hurting you, please call your local emergency number. If memories are bringing thoughts of ending your life, reach out to a crisis line where you live.
 
 So here's what I'd love for you to hold onto.
 
@@ -565,7 +565,7 @@ Go home. Tell your story. Your freedom can help someone else.
 
 Recovery usually doesn't happen in one dramatic moment. For most people, it's a process. It involves God's help and other people's help. Support groups. Counselors. Doctors. Sometimes medicine or treatment programs. Sponsors. Honest friends. All of those can be how God sets people free.
 
-If you're struggling with substance use, you can call the national helpline at one, eight hundred, six six two, four three five seven. That's one, eight hundred, six six two, HELP. It's free, confidential, and open all day and night. They can help you find treatment near you.
+If you're struggling with substance use, talk to a doctor or a counselor. They can help you find treatment near you.
 
 And if you relapse, that doesn't erase your progress. Many people relapse on the road to recovery. Get back up. Call your support. Keep going.
 
@@ -577,7 +577,7 @@ First, Jesus comes to the tombs. He's not afraid of your darkest place. He'll cr
 
 Second, freedom is possible. Clothed and in your right mind. That can be you.
 
-Third, get real help. Meetings. A counselor. A doctor. A treatment program. The helpline. God works through people.
+Third, get real help. Meetings. A counselor. A doctor. A treatment program. God works through people.
 
 Fourth, if you slip, get back up. Relapse isn't the end. Call your support and keep going.
 
@@ -606,7 +606,7 @@ Heartbreak can feel a lot like grief, because it is grief. And it can bring sadn
 
 Picture a woman whose husband told her, after twelve years, that he didn't love her anymore. He moved out the next week. She felt like the ground disappeared. She couldn't eat. She couldn't focus at work. She kept checking his social media. And her friend gently took her phone, deleted the app, and said, you need to stop watching him and start taking care of you. They went on walks every evening. She started seeing a counselor. She went to a divorce recovery group. And slowly, she started building a life that was hers. A year later she said, I didn't think I'd survive it. But God really was near the brokenhearted. I felt Him in my friends.
 
-If heartbreak has turned into weeks of not functioning, hopelessness, or thoughts of not wanting to live, please talk to a counselor or your doctor. And call or text nine eight eight if you're thinking about ending your life.
+If heartbreak has turned into weeks of not functioning, hopelessness, or thoughts of not wanting to live, please talk to a counselor or your doctor. And if you're thinking about ending your life, call your local emergency number now, or reach out to a crisis line where you live.
 
 So here's what I'd love for you to hold onto.
 
@@ -702,7 +702,7 @@ Third, your inner self can be renewed daily. Even when your body is struggling, 
 
 Fourth, find people who get it. Support groups, online communities, friends who listen without fixing. You don't have to be alone.
 
-And fifth, care for your mind too. If you feel depressed or hopeless, talk to your doctor or a counselor. And if pain ever brings thoughts of ending your life, call or text nine eight eight.
+And fifth, care for your mind too. If you feel depressed or hopeless, talk to your doctor or a counselor. And if pain ever brings thoughts of ending your life, call your local emergency number now, or reach out to a crisis line where you live.
 
 The pain might not go away today. But you're not forgotten. Jesus calls you daughter, son. And one day, there will be no more pain. Until then, His grace is enough for this day.
 """),
@@ -776,9 +776,9 @@ The God who sees. He sees you. In that dark nursery at three in the morning. He 
 
 Now I want to talk plainly for a minute. A lot of new moms feel weepy and overwhelmed for the first week or two after having a baby. That's common. But when the sadness, the anxiety, the numbness, or the scary thoughts stick around longer than that, or get heavier, that can be postpartum depression or anxiety. It's real. It's a health condition, just like any other. It's nobody's fault. It's not a sign that you love your baby less, or that your faith is weak. And it's very treatable.
 
-There are people whose whole job is helping moms through this. You can call or text the National Maternal Mental Health Hotline anytime, day or night. The number is one, eight three three, eight five two, six two six two. That's eight three three, TLC MAMA. It's free and confidential. And there's also Postpartum Support International, at one, eight hundred, nine four four, four seven seven three. Tell your doctor or your baby's doctor too. They ask about this because it's so common.
+There are people whose whole job is helping moms through this. Many places have a helpline or a support group for new moms, and your doctor or midwife can point you to one near you. Tell your doctor or your baby's doctor too. They ask about this because it's so common.
 
-And if you ever have thoughts of harming yourself or your baby, or you feel confused, or you're seeing or hearing things that aren't there, that's an emergency. Call nine one one or nine eight eight right away. Getting help fast is the most loving thing you can do for both of you.
+And if you ever have thoughts of harming yourself or your baby, or you feel confused, or you're seeing or hearing things that aren't there, that's an emergency. Call your local emergency number right away. Getting help fast is the most loving thing you can do for both of you.
 
 Picture a young mom who smiled through every visitor for three weeks. And then one afternoon her sister found her sitting on the bathroom floor, crying, saying, I don't think I can do this. Her sister didn't lecture her. She just held her. And then she sat right next to her while she called her doctor. That call was the well of water. It had been there the whole time.
 
@@ -790,7 +790,7 @@ First, God sees you. Say it out loud. You are a God who sees. He's not disappoin
 
 Second, what you're feeling has a name, and it has help. Postpartum depression and anxiety are real and treatable. You don't have to push through alone.
 
-Third, make one call. The hotline, your doctor, a friend. Just one. Let someone help you find the well.
+Third, make one call. A helpline, your doctor, a friend. Just one. Let someone help you find the well.
 
 Fourth, let people carry some of the load. Let someone else do a night feeding. Let someone bring dinner. Sleep when you can. Accepting help isn't failing.
 

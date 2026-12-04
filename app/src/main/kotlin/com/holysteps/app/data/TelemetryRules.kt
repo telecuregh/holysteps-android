@@ -141,6 +141,17 @@ object TelemetryRules {
     const val RESUME_AFTER_MS = 30 * 60_000L
 
     /**
+     * The hello's "Share app activity with HolySteps" fields: `activity` (the switch) on every hello, and `activitySetAt`
+     * (when the person last flipped it, in ms) only once they have. The server keeps no screens while it is false and
+     * deletes the ones it kept; a missing time leaves an older "no" (the old "Share how I use HolySteps") in place.
+     */
+    fun putActivity(o: org.json.JSONObject, on: Boolean, setAt: Long?): org.json.JSONObject {
+        o.put("activity", on)
+        if (setAt != null && setAt > 0) o.put("activitySetAt", setAt)
+        return o
+    }
+
+    /**
      * Pure: the hello for coming to the foreground, or null. The first time in this process (a cold start) it is "launch",
      * or "update" on the first launch of a new version ([savedBuild] is the build the server last heard from, null on the
      * very first launch); after 30+ minutes away it is "resume".

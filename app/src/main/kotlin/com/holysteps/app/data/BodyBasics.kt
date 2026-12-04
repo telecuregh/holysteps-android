@@ -282,9 +282,9 @@ object Numbers {
         BodyBasics.NumberKind.BP -> {
             val sys = v; val dia = v2 ?: 0.0
             when {
-                perinatal && (sys >= 160 || dia >= 110) -> Verdict(Band.URGENT, "Very high for pregnancy or after birth. Call your doctor, midwife or labor and delivery now. Call 911 if you also have a severe headache, vision changes, chest pain, trouble breathing, confusion or a seizure.")
+                perinatal && (sys >= 160 || dia >= 110) -> Verdict(Band.URGENT, "Very high for pregnancy or after birth. Call your doctor, midwife or labor and delivery now. Call your local emergency number if you also have a severe headache, vision changes, chest pain, trouble breathing, confusion or a seizure.")
                 perinatal && (sys >= 140 || dia >= 90) -> Verdict(Band.HIGH, "High for pregnancy or after birth. Call your doctor or midwife today, and sooner if you have a headache, vision changes, belly pain or swelling of the face or hands.")
-                sys > 180 || dia > 120 -> Verdict(Band.URGENT, "Very high. If you also have chest pain, shortness of breath, weakness or trouble speaking, call 911. Otherwise, wait a few minutes, check again, and call your doctor today.")
+                sys > 180 || dia > 120 -> Verdict(Band.URGENT, "Very high. If you also have chest pain, shortness of breath, weakness or trouble speaking, call your local emergency number. Otherwise, wait a few minutes, check again, and call your doctor today.")
                 sys >= 140 || dia >= 90 -> Verdict(Band.HIGH, "High (stage 2). See your doctor soon.")
                 sys >= 130 || dia >= 80 -> Verdict(Band.HIGH, "High (stage 1). Worth talking to your doctor.")
                 sys >= 120 -> Verdict(Band.WATCH, "Elevated. Walking, less salt and less alcohol help.")

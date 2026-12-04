@@ -5,7 +5,8 @@ package com.holysteps.app.data
  * someone who went through that exact thing and came out the other side. Calmer and more personal than the facing
  * sermons: a real scene, honest about how hard it was, a verse to hold onto, and an ending where, in time, it worked
  * out. These have no recorded take, so the player voices them from the script (SanctuaryEngine). Comfort, not crisis
- * care — every one points to real help, and the crisis topics name 988 directly.
+ * care — every one points to real help, and the crisis topics point to the local emergency number and a crisis line where
+ * the listener lives (never a hotline name or number: HolySteps is used worldwide).
  */
 object HopeStories {
     private fun story(n: String, title: String, topic: String, scene: SceneKind, script: String) =
@@ -75,7 +76,7 @@ The second lesson is that saying it out loud is not weakness. It is the bravest 
 
 And the third lesson is that you can hand the weight over. You can set it down tonight, with one honest sentence, into hands stronger and more awake than yours. Cast it on him, because he cares for you. You are cared for, even in the dark, even tonight, even with your heart going fast.
 
-And hear this last thing clearly. If the worry ever turns into something darker, if you ever start to feel that the people you love would be better off without you, that is not the truth, that is pain talking, and it is the moment to reach out right away. Call or text nine eight eight, any time, day or night, and a real person will be there. You are worth that call. You matter more than your most frightened thoughts will admit.
+And hear this last thing clearly. If the worry ever turns into something darker, if you ever start to feel that the people you love would be better off without you, that is not the truth, that is pain talking, and it is the moment to reach out right away. Call your local emergency number now, or reach out to a crisis line where you live, any time, day or night, and a real person will be there. You are worth that call. You matter more than your most frightened thoughts will admit.
 
 But for right now, in this moment, there is no lion in the room. There is just you, and the quiet, and a breath you can let go of slowly. Let your shoulders come down. The list can wait until morning, and even then, you will only have to carry one thing at a time. Rest now. The quiet is coming back. For Dana it came back, and in time, it will come back for you too.
 """),
@@ -123,7 +124,7 @@ The second lesson is that you do not have to go through it alone, and you were n
 
 And the third lesson is this. God is not far from you in this, no matter how far away he feels. He is nearest, the Scripture says, to exactly the kind of crushed and broken spirit you might be carrying tonight. You do not have to feel his nearness for it to be true. He is in the gray with you right now.
 
-And please, please hear this last thing, as clearly as I can say it. If you have started to believe that the people you love would be better off without you, I need you to know that this is the depression lying to you. It is not the truth. It is a symptom, the way a fever is a symptom, and it is an emergency, not a weakness. Please call or text nine eight eight right now, any hour of the day or night, and a real person will be there with you. Do not carry that thought alone for one more minute. You are not a burden. You are a person in pain who deserves help and deserves to stay.
+And please, please hear this last thing, as clearly as I can say it. If you have started to believe that the people you love would be better off without you, I need you to know that this is the depression lying to you. It is not the truth. It is a symptom, the way a fever is a symptom, and it is an emergency, not a weakness. Please call your local emergency number right now, or reach out to a crisis line where you live, any hour of the day or night, and a real person will be there with you. Do not carry that thought alone for one more minute. You are not a burden. You are a person in pain who deserves help and deserves to stay.
 
 Stay. The color comes back. It came back for Marcus, and it is coming back for you, even if you cannot see it yet from inside the gray. Rest now. You have carried so much. You can set it down for tonight. And in the morning, you only have to get through the morning. That is all. One morning at a time, the light returns.
 """),
@@ -161,7 +162,7 @@ The second lesson is that you do not have to feel hope in order to take a step. 
 
 And the third lesson is this. The plans God has for you do not end in the room you are in tonight. The story is not over. You are not at the last page. You are in the middle, in the hardest part of the middle, which is exactly the place that feels like the end but is not.
 
-And please hear this last thing with everything in you. If the hopelessness has turned into thoughts of ending your life, if some part of you has started to believe there is no way forward and no reason to stay, I need you to reach out right now. Call or text nine eight eight, any time, day or night, and a real person will be there with you, no judgment, just help. That feeling that there is no future is the fog lying to you in its most dangerous voice. It is not the truth. Please stay to see how your story turns. Because it does turn. The road bends and keeps going, and there are chapters ahead that you cannot imagine from here.
+And please hear this last thing with everything in you. If the hopelessness has turned into thoughts of ending your life, if some part of you has started to believe there is no way forward and no reason to stay, I need you to reach out right now. Call your local emergency number now, or reach out to a crisis line where you live, any time, day or night, and a real person will be there with you, no judgment, just help. That feeling that there is no future is the fog lying to you in its most dangerous voice. It is not the truth. Please stay to see how your story turns. Because it does turn. The road bends and keeps going, and there are chapters ahead that you cannot imagine from here.
 
 Stay. Rest now. You have made it through every hard night so far, every single one, and you will make it through this one too. The morning is coming, and after it, in time, a future you cannot yet see. It was true for Eli. It is true for you.
 """),
@@ -495,7 +496,7 @@ The second lesson is to tell one person the real truth, today or tomorrow, and t
 
 And the third lesson is this. Weeping may last for the night, but joy comes in the morning. Your night feels endless right now. I know it does. But it is a night, not a permanent state, and your morning is coming. The love you are afraid you have lost is not lost. It is waiting for you on the other side of this.
 
-And please, please hear this last thing as clearly as I can possibly say it. If you ever have thoughts of harming yourself, or any frightening thoughts of harming your baby, that is the illness speaking, and it is a medical emergency, not a reflection of your heart. Call or text nine eight eight right away, or call your doctor immediately, day or night. Those thoughts are a symptom that needs urgent care, and getting help does not make you a bad mother. It makes you a mother protecting her child and herself. You are not alone, and there are people ready to help you this very moment.
+And please, please hear this last thing as clearly as I can possibly say it. If you ever have thoughts of harming yourself, or any frightening thoughts of harming your baby, that is the illness speaking, and it is a medical emergency, not a reflection of your heart. Call your local emergency number or a crisis line where you live right away, or call your doctor immediately, day or night. Those thoughts are a symptom that needs urgent care, and getting help does not make you a bad mother. It makes you a mother protecting her child and herself. You are not alone, and there are people ready to help you this very moment.
 
 You are a good mother in a hard storm. Hear that again. You are a good mother, in a hard storm. The storm is not who you are, and it will not last. You will find yourself again, and you will delight in your child, and there will be ordinary mornings full of a love so big it surprises you. It worked out for Joy. It is going to work out for you. Rest now, as much as they will let you. The morning is coming.
 """),

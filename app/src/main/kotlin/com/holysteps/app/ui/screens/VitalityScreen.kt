@@ -354,7 +354,7 @@ fun VitalityScreen(
         Column(Modifier.padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(14.dp))
             Text(
-                "General wellness guidance, not medical advice. For new or worsening symptoms — and always for any bleeding after menopause — talk with your doctor. In an emergency call 911.",
+                "General wellness guidance, not medical advice. For new or worsening symptoms — and always for any bleeding after menopause — talk with your doctor. In an emergency, call your local emergency number.",
                 color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp
             )
             TextButton(onClick = { onNavigate("profile") }) { Text("Life stage changed? Update it in Profile", color = TextMuted, fontSize = 11.sp) }

@@ -303,9 +303,8 @@ private fun HelplineRow(h: FreedomHelpline, onDark: Boolean = false) {
         Text(h.detail, color = body, fontSize = 12.sp, lineHeight = 16.sp)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            h.call?.let { n -> SmallAction("Call", onDark) { context.dial(n) } }
-            h.text?.let { n -> SmallAction("Text", onDark) { context.textTo(n, "") } }
-            h.web?.let { u -> SmallAction(if (h.call == null) "Find a group" else "Website", onDark) { context.openWeb(u) } }
+            if (h.emergency) SmallAction(com.holysteps.app.data.CrisisLine.CALL, onDark) { com.holysteps.app.data.CrisisLine.openDialer(context) }
+            h.web?.let { u -> SmallAction(if (h.emergency) "Find a helpline" else "Find a group", onDark) { context.openWeb(u) } }
         }
     }
 }
@@ -630,7 +629,7 @@ internal fun FreedomHome(state: AppState, fs: FreedomState, onAwardPoints: (Int)
                     Text("Add someone you trust in settings, so help is one tap away.", color = TextMuted, fontSize = 12.sp)
                     HorizontalDivider(Modifier.padding(vertical = 10.dp), color = NeutralOverlay(0.08f))
                 }
-                localHelplines(profile.helplines, remember { phoneCountryIso(context) }).forEach { HelplineRow(it) }
+                profile.helplines.forEach { HelplineRow(it) }
                 if (faith) {
                     HorizontalDivider(Modifier.padding(vertical = 10.dp), color = NeutralOverlay(0.08f))
                     Text("Celebrate Recovery", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -1404,8 +1403,8 @@ fun FreedomUrgeScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () 
                     VerseBlock(kind?.let { freedomProfile(it, faith).verses.first() } ?: freedomSlipVerses(faith).first(), onDark = true)
                     Spacer(Modifier.height(18.dp))
                     Text("Talk to someone now", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
-                    val lines = localHelplines(kind?.let { freedomProfile(it, faith).helplines } ?: listOf(HELP_CRISIS), remember { phoneCountryIso(context) })
-                    lines.filter { it.call != null }.forEach { HelplineRow(it, onDark = true) }
+                    val lines = kind?.let { freedomProfile(it, faith).helplines } ?: listOf(HELP_CRISIS)
+                    lines.filter { it.emergency }.forEach { HelplineRow(it, onDark = true) }
                     Spacer(Modifier.height(12.dp))
                     TextButton(onClick = { okayNow() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text("I'm okay now", color = Color.White.copy(alpha = 0.8f))

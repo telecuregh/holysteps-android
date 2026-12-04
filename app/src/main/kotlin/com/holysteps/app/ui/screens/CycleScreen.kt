@@ -1436,7 +1436,7 @@ private fun PostpartumCard(onOpen: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Feeling low, anxious or not like yourself for more than two weeks is common and treatable. Call or text the National Maternal Mental Health Hotline at 1-833-852-6262, any time. If you ever think about harming yourself or your baby, call 988 or 911 now.",
+            "Feeling low, anxious or not like yourself for more than two weeks is common and treatable. Talk to your doctor or midwife. If you ever think about harming yourself or your baby, call your local emergency number now, or reach out to a crisis line where you live.",
             color = TextPrimary, fontSize = 12.sp, lineHeight = 17.sp
         )
         Spacer(Modifier.height(8.dp))

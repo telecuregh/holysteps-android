@@ -262,12 +262,15 @@ fun freedomInsights(urges: List<UrgeLog>, struggleId: String, zone: TimeZone = T
 
 data class FreedomVerse(val text: String, val reference: String)
 
+/**
+ * Where to turn for help. No hotline names or phone numbers (HolySteps is used worldwide): [emergency] shows a button
+ * that opens the phone's dialer empty, so the person dials their own local emergency number.
+ */
 data class FreedomHelpline(
     val name: String,
     val detail: String,
-    val call: String? = null,
-    val text: String? = null,
-    val web: String? = null
+    val web: String? = null,
+    val emergency: Boolean = false
 )
 
 data class FreedomProfile(
@@ -323,45 +326,12 @@ const val FREEDOM_SLIP_PRAYER =
     "Lord, I fell again, and I won't pretend I didn't. Thank you that your mercy is bigger than my failure. Forgive me, wash me clean, and give me strength for tomorrow. I'm not giving up, because you haven't given up on me. Amen."
 
 /**
- * The helplines to show on this phone. The US numbers below only connect from the US, so elsewhere the list starts
- * with the local emergency number and Find A Helpline (verified crisis lines by country), and keeps only the entries
- * that work from anywhere (online groups).
+ * Crisis help, the same in every country: the local emergency number (the dialer opens empty) or a crisis line where
+ * the person lives (Find a helpline lists them by country).
  */
-fun localHelplines(lines: List<FreedomHelpline>, countryIso: String): List<FreedomHelpline> {
-    if (CrisisLine.has988(countryIso)) return lines
-    val n = SafetyLogic.defaultEmergencyNumber(countryIso)
-    val local = FreedomHelpline(
-        "Crisis help where you are",
-        "Call $n in an emergency, or find a free, confidential helpline in your country.",
-        call = n, web = CrisisLine.DIRECTORY
-    )
-    return listOf(local) + lines.filter { it.call == null && it.text == null }
-}
-
-// US helplines, checked against the official sites.
-
-/** National Domestic Violence Hotline (thehotline.org): call 1-800-799-7233 or text START to 88788, 24/7, English and Spanish. */
-val HELP_DOMESTIC_VIOLENCE = FreedomHelpline(
-    "National Domestic Violence Hotline",
-    "1-800-799-SAFE (1-800-799-7233), or text START to 88788. Free, confidential, 24/7, in English and Spanish. If someone may check your phone, call from a safe phone or use the website's quick exit.",
-    call = "18007997233", text = "88788", web = "https://www.thehotline.org"
-)
-
 val HELP_CRISIS = FreedomHelpline(
-    "988 Suicide & Crisis Lifeline", "If you feel hopeless or unsafe. Call or text 988, free and confidential, 24/7.",
-    call = "988", text = "988", web = "https://988lifeline.org"
-)
-val HELP_SAMHSA = FreedomHelpline(
-    "SAMHSA National Helpline", "1-800-662-4357. Free, confidential treatment referrals for alcohol, drugs and mental health, 24/7, in English and Spanish.",
-    call = "18006624357", web = "https://www.samhsa.gov/find-help/helplines/national-helpline"
-)
-val HELP_GAMBLING = FreedomHelpline(
-    "National Problem Gambling Helpline", "1-800-MY-RESET (1-800-697-3738). Call, text or chat, free and confidential, 24/7.",
-    call = "18006973738", text = "18006973738", web = "https://www.1800myreset.org"
-)
-val HELP_QUITLINE = FreedomHelpline(
-    "Quitline", "1-800-QUIT-NOW (1-800-784-8669). Free coaching to quit smoking or vaping.",
-    call = "18007848669"
+    "Crisis help where you are", CrisisLine.MESSAGE,
+    web = CrisisLine.DIRECTORY, emergency = true
 )
 val HELP_CELEBRATE_RECOVERY = FreedomHelpline(
     "Celebrate Recovery", "Christ-centered recovery groups for any hurt, habit or hang-up, at churches near you and online.",
@@ -399,7 +369,7 @@ private fun faithFreedomProfile(kind: FreedomKind): FreedomProfile = when (kind)
             "Let someone you trust help with your money for a season.",
             "Chasing losses never wins them back. The only way to stop losing is to stop."
         ),
-        helplines = listOf(HELP_GAMBLING, HELP_CELEBRATE_RECOVERY, HELP_CRISIS)
+        helplines = listOf(HELP_CELEBRATE_RECOVERY, HELP_CRISIS)
     )
     FreedomKind.ALCOHOL -> FreedomProfile(
         verses = listOf(V_SPIRIT, V_SOBER, V_MOCKER, V_ESCAPE),
@@ -410,7 +380,7 @@ private fun faithFreedomProfile(kind: FreedomKind): FreedomProfile = when (kind)
             "Stay away from the places and people you usually drink with, for now.",
             "Evenings are often hardest. Plan a walk, a call or an early night."
         ),
-        helplines = listOf(HELP_SAMHSA, HELP_CELEBRATE_RECOVERY, HELP_CRISIS),
+        helplines = listOf(HELP_CELEBRATE_RECOVERY, HELP_CRISIS),
         safetyNote = "If you drink heavily every day, talk to a doctor before you stop. Quitting suddenly can cause dangerous withdrawal, including seizures."
     )
     FreedomKind.DRUGS -> FreedomProfile(
@@ -421,8 +391,8 @@ private fun faithFreedomProfile(kind: FreedomKind): FreedomProfile = when (kind)
             "Plan for your hardest hours — who you'll call and where you'll go.",
             "Ask a doctor about treatment. Medicines and counseling can make this much easier."
         ),
-        helplines = listOf(HELP_SAMHSA, HELP_CELEBRATE_RECOVERY, HELP_CRISIS),
-        safetyNote = "If you've been using every day, talk to a doctor before you stop — withdrawal from some drugs and pills can be dangerous. After a break your tolerance drops, so the amount you used to take can cause an overdose. If opioids are involved, keep naloxone (Narcan) nearby; it's sold without a prescription. If someone may be overdosing, call 911."
+        helplines = listOf(HELP_CELEBRATE_RECOVERY, HELP_CRISIS),
+        safetyNote = "If you've been using every day, talk to a doctor before you stop — withdrawal from some drugs and pills can be dangerous. After a break your tolerance drops, so the amount you used to take can cause an overdose. If opioids are involved, keep naloxone (Narcan) nearby; it's sold without a prescription. If someone may be overdosing, call your local emergency number."
     )
     FreedomKind.SMOKING -> FreedomProfile(
         verses = listOf(V_TEMPLE, V_STRENGTH, V_ESCAPE),
@@ -430,9 +400,9 @@ private fun faithFreedomProfile(kind: FreedomKind): FreedomProfile = when (kind)
             "Cravings usually pass within a few minutes. Ride them out with slow breaths or a glass of water.",
             "Get rid of cigarettes, vapes, lighters and ashtrays.",
             "Change the routines you smoke with, like coffee breaks or the drive home.",
-            "Quit coaching and medicines like patches or gum can make it easier — ask your doctor or the Quitline."
+            "Quit coaching and medicines like patches or gum can make it easier — ask your doctor or pharmacist."
         ),
-        helplines = listOf(HELP_QUITLINE, HELP_CELEBRATE_RECOVERY, HELP_CRISIS)
+        helplines = listOf(HELP_CELEBRATE_RECOVERY, HELP_CRISIS)
     )
     FreedomKind.GAMING -> FreedomProfile(
         verses = listOf(V_REDEEM, V_COUNT_DAYS, V_NOT_MASTERED),
@@ -462,7 +432,7 @@ private fun faithFreedomProfile(kind: FreedomKind): FreedomProfile = when (kind)
             "Tell one person you trust.",
             "Have a plan for your hardest hour."
         ),
-        helplines = listOf(HELP_CELEBRATE_RECOVERY, HELP_SAMHSA, HELP_CRISIS)
+        helplines = listOf(HELP_CELEBRATE_RECOVERY, HELP_CRISIS)
     )
 }
 

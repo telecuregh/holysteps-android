@@ -325,7 +325,7 @@ Fourth, listen for the whisper. Don't only look for the big dramatic answer. Pay
 
 And fifth, you're not as alone as you feel. There are people around you who care, even when you can't see them from inside your cave. So this week, tell one person the truth. When someone asks how you're doing, try saying, "Honestly, I'm tired." Call that friend you've been meaning to call. Let somebody help. God sent Elisha to Elijah. He may be sending someone to you right now.
 
-And look, if you're somewhere really dark right now, like Elijah under that tree saying it's enough, please don't sit there alone. Talk to someone today. You can call or text nine eight eight anytime, day or night. Reaching out isn't weakness. It's exactly what Elijah's story shows us. God sends help, and it's okay to take it.
+And look, if you're somewhere really dark right now, like Elijah under that tree saying it's enough, please don't sit there alone. Talk to someone today. If you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live. Reaching out isn't weakness. It's exactly what Elijah's story shows us. God sends help, and it's okay to take it.
 
 So rest a little. Eat something good. Breathe. And remember what Isaiah wrote. "But those who wait for the Lord will renew their strength. They will mount up with wings like eagles. They will run, and not be weary. They will walk, and not faint."
 
@@ -551,7 +551,7 @@ Second, talk to yourself like the psalmist did. When your mind says, it's always
 
 Third, let people in. God gave Elijah a friend. Don't do this alone. Tell one person how you're really doing. Not the polite answer. The real one.
 
-And fourth, please hear me on this. If the darkness lasts for weeks, or if you're having thoughts of not wanting to be alive, like Elijah did under that tree, that's a reason to get help right away. Talk to your doctor. See a counselor. And if you're in the United States and you're thinking about ending your life, you can call or text nine eight eight, any time, day or night. Getting help is not a lack of faith. God uses doctors and counselors to heal people, the same way He used that angel with the bread.
+And fourth, please hear me on this. If the darkness lasts for weeks, or if you're having thoughts of not wanting to be alive, like Elijah did under that tree, that's a reason to get help right away. Talk to your doctor. See a counselor. And if you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live. Getting help is not a lack of faith. God uses doctors and counselors to heal people, the same way He used that angel with the bread.
 
 Psalm thirty, verse five, says, "Weeping may endure for a night, but joy cometh in the morning." Some nights are long. Some last more than one night. But morning is still coming.
 
@@ -657,7 +657,7 @@ Second, talk about them. Say their name. Tell stories. A lot of grieving people 
 
 Third, take care of your body. Grief is exhausting. It can mess with your sleep and your appetite. So try to rest, try to eat something, try to get outside a little. Be gentle with yourself.
 
-Fourth, don't walk through it alone. Lean on your friends and family. A lot of churches and hospitals have grief support groups, and they can be really helpful, because you're with people who understand. And if the grief feels so heavy that you can't function for a long time, or you're having thoughts of not wanting to live, please talk to a counselor or a doctor. And if you're in crisis, you can call or text nine eight eight.
+Fourth, don't walk through it alone. Lean on your friends and family. A lot of churches and hospitals have grief support groups, and they can be really helpful, because you're with people who understand. And if the grief feels so heavy that you can't function for a long time, or you're having thoughts of not wanting to live, please talk to a counselor or a doctor. And if you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live.
 
 And fifth, bring it all to God. Your questions. Your anger. Your sadness. Your memories. He can hold all of it. Remember, Jesus wept. He's not going to tell you to stop crying.
 
@@ -833,7 +833,7 @@ The fifth one is, take care of your body. I know that sounds a little unspiritua
 
 And the sixth one is, make it right when you blow it. Because we all will, sometimes. When you do, go back and apologize. Not a half apology, like, I'm sorry, but you made me mad. A real one. I was wrong to yell at you. I'm sorry. Will you forgive me? There's something healing about that, for everyone.
 
-And I want to say something really carefully here. If your anger ever turns into hurting people, physically, or with threats, or if someone else's anger is putting you in danger, please get help. Talk to a pastor, a counselor, or a doctor. And if you're not safe, call nine one one, or the National Domestic Violence Hotline at one eight hundred, seven nine nine, seven two three three. God never wants anyone to live in fear in their own home.
+And I want to say something really carefully here. If your anger ever turns into hurting people, physically, or with threats, or if someone else's anger is putting you in danger, please get help. Talk to a pastor, a counselor, or a doctor. And if you're not safe, call your local emergency number now, or reach out to a domestic violence helpline where you live. God never wants anyone to live in fear in their own home.
 
 There's also a kind of anger that's aimed at God himself. And a lot of people carry it secretly, because it feels like you're not allowed to say it out loud. Maybe you're angry about a prayer that wasn't answered the way you wanted. A death that didn't make sense. A diagnosis. A job loss. And you think, God, how could you let this happen?
 
@@ -1094,7 +1094,7 @@ Some other practical things that help. Get rid of the easy access. If you strugg
 
 And don't fight alone. Tell a trusted friend what you're struggling with, and ask them to check in on you. There's so much strength in having someone in your corner who knows. Temptation loves secrecy. It gets weaker in the light.
 
-And if what you're dealing with has turned into an addiction, something you can't stop on your own no matter how hard you try, please reach out for help. Talk to a doctor or a counselor, or look into a recovery group. Many churches have them. There's a free national helpline you can call any time, at one eight hundred, six six two, help. That's one eight hundred, six six two, four three five seven. God often brings freedom through other people.
+And if what you're dealing with has turned into an addiction, something you can't stop on your own no matter how hard you try, please reach out for help. Talk to a doctor or a counselor, or look into a recovery group. Many churches have them. God often brings freedom through other people.
 
 Okay, the third thing. What do you do when you fall?
 
@@ -1137,7 +1137,7 @@ And then life happens. Bills, and jobs, and kids, and sickness, and stress, and 
 
 If your marriage is in a hard season right now, I want to talk with you today. Not to lecture you, or hand you a list of rules. Just to be honest about it, and to look at what God says, and maybe find a little hope.
 
-Before anything else, I want to say one thing clearly. If you're in a marriage where you're being abused, physically, sexually, emotionally, or you're afraid for your safety or your kids' safety, that's not just a hard season. That's dangerous, and God doesn't want you to stay in harm's way. Please reach out for help. You can call the National Domestic Violence Hotline at one eight hundred, seven nine nine, seven two three three, or nine one one if you're in danger. Getting safe isn't a failure of faith.
+Before anything else, I want to say one thing clearly. If you're in a marriage where you're being abused, physically, sexually, emotionally, or you're afraid for your safety or your kids' safety, that's not just a hard season. That's dangerous, and God doesn't want you to stay in harm's way. Please reach out for help. If you're in danger, call your local emergency number now, or reach out to a domestic violence helpline where you live. Getting safe isn't a failure of faith.
 
 Okay. For everyone else who's just in a hard place, let's talk.
 
@@ -1351,7 +1351,7 @@ The fifth one is, forgive when you're ready. If the other person hurt you, holdi
 
 The sixth one is, be careful about rushing into something new. When you're hurting, it's really tempting to fill the empty space with someone else right away. But a rebound relationship usually just covers the wound without healing it. Give God time to heal your heart first.
 
-And if the sadness lasts a long time, or turns into something darker, where you can't function, or you're having thoughts of hurting yourself, please talk to a counselor or a doctor. And if you're in crisis, call or text nine eight eight. You matter so much.
+And if the sadness lasts a long time, or turns into something darker, where you can't function, or you're having thoughts of hurting yourself, please talk to a counselor or a doctor. And if you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live. You matter so much.
 
 I think about a young man who went through a really painful breakup. He'd been with his girlfriend for three years, and he was planning to propose. And then she ended it. He said he spent weeks just lying on his bed, staring at the ceiling. And one night, his roommate sat down on the floor next to him and said, I'm not going to try to fix this. I'm just going to stay here with you. And they sat there, mostly in silence, for an hour.
 
@@ -1725,7 +1725,7 @@ The fifth one is, set boundaries with love. If someone keeps hurting you, it's o
 
 The sixth one is, find your family in God's family too. If your own family is really broken, or you've had to keep distance for your safety, God still has a family for you. Psalm twenty-seven says, when my father and my mother forsake me, then the Lord will take me up. And he often does that through other believers who become like parents, siblings, and grandparents to you.
 
-And if family conflict involves abuse, or you feel unsafe, please reach out for help. Talk to a counselor, a pastor, or call the National Domestic Violence Hotline at one eight hundred, seven nine nine, seven two three three. Protecting yourself is not a lack of love.
+And if family conflict involves abuse, or you feel unsafe, please reach out for help. Talk to a counselor or a pastor, or reach out to a domestic violence helpline where you live. And if you're in danger, call your local emergency number. Protecting yourself is not a lack of love.
 
 There's a story of a woman who hadn't spoken to her sister in eleven years. It started over something about their mother's care before she died, and words were said that neither could take back. And one day, this woman heard a sermon about Jacob and Esau, and she went home and cried. And she wrote her sister a letter. Not defending herself. Just saying, I'm sorry for my part. I miss you. I'd love to see you, if you're willing.
 
@@ -4800,7 +4800,7 @@ The fifth one is, be kind to people who are unkind to you. This is the hardest o
 
 And the sixth one is, let kindness cost you something. The Samaritan gave his time, his oil and wine, his donkey, and his money. Real kindness often costs us something. Time, money, convenience, comfort. But that's what makes it powerful.
 
-And if you're listening today and you feel like that young man with the books, like you're carrying too much and you don't want to go on, please reach out right now. You can call or text nine eight eight, any time. You matter, and there are people who want to help you.
+And if you're listening today and you feel like that young man with the books, like you're carrying too much and you don't want to go on, please reach out right now. Call your local emergency number, or reach out to a crisis line where you live, any time. You matter, and there are people who want to help you.
 
 I want to tell you about one more act of kindness in the Bible, because it shows how kindness can echo across generations. It's the story of King David and a man named Mephibosheth.
 
@@ -4891,7 +4891,7 @@ The third one is, focus on today. His mercies are new every morning. You don't n
 
 The fourth one is, borrow hope from others. When you can't find hope on your own, lean on people who have it. Spend time with friends who believe for you, when you can't believe for yourself. Let them pray for you. Let them remind you of the truth.
 
-The fifth one is, take care of yourself. Sometimes hopelessness is connected to exhaustion, or depression. And if you've been feeling hopeless for a long time, please talk to a doctor or a counselor. That's not a lack of faith. And if you ever feel like giving up on life, please call or text nine eight eight, right away. There are people who want to help you hold on.
+The fifth one is, take care of yourself. Sometimes hopelessness is connected to exhaustion, or depression. And if you've been feeling hopeless for a long time, please talk to a doctor or a counselor. That's not a lack of faith. And if you ever feel like giving up on life, please call your local emergency number right away, or reach out to a crisis line where you live. There are people who want to help you hold on.
 
 And the sixth one is, look forward. Our ultimate hope isn't just that things will get better in this life, though often they do. It's that one day, God will make everything new. Revelation twenty-one says, he will wipe away every tear from their eyes. That's coming. And no matter how dark things get now, that day is coming.
 
@@ -5006,7 +5006,7 @@ There's a woman I heard about who'd been in an abusive marriage for years. She s
 
 She said, the day I left, I was shaking so hard I could barely drive. But I kept praying, Lord, be with me. Be with me. And she said, I felt him with me. Every mile. And now, years later, she's safe, healed, and helping other women find the courage to get out too.
 
-And if you're in a situation like that, please reach out. You can call the National Domestic Violence Hotline at one eight hundred, seven nine nine, seven two three three. You don't have to do this alone.
+And if you're in a situation like that, please reach out. If you're in danger, call your local emergency number, or reach out to a domestic violence helpline where you live. You don't have to do this alone.
 
 I want to spend a little more time with David and Goliath, because I think we often miss what it really teaches about courage.
 
@@ -5413,7 +5413,7 @@ And then you're trapped. You want to stop. You've tried to stop. You've made pro
 
 If you're fighting an addiction right now, whether it's alcohol, drugs, pornography, gambling, food, shopping, or something else, I want you to know first, you're not a bad person. You're a person who's hurting, and caught in something really powerful. And there's hope.
 
-And before we go any further, I want to make sure you know where to find help. In the United States, you can call the national helpline at one eight hundred, six six two, four three five seven, any time, day or night. It's free and confidential. And if you're ever in danger of overdose, or having thoughts of ending your life, please call nine one one or nine eight eight right away.
+And before we go any further, I want to make sure you know where to find help. A doctor or a counselor can help you find treatment near you, and many recovery groups meet online, for free. And if you're ever in danger of overdose, or having thoughts of ending your life, please call your local emergency number right away, or reach out to a crisis line where you live.
 
 Okay. Let's talk.
 
@@ -5497,7 +5497,7 @@ So if you've been stuck for a long time, I want you to hear Jesus asking you, ge
 
 So here's what I'd like to leave you with. If you're fighting addiction, you're not hopeless. Jesus came to set captives free. He offers forgiveness, power, a new identity, and community. Admit you need help, tell someone, get professional help, join a recovery group, deal with the pain underneath, build new habits, and take it one day at a time. If the Son makes you free, you will be free indeed.
 
-And here's one small step for today. Tell one person the truth about what you're struggling with. And then look up a recovery group near you, or call the helpline at one eight hundred, six six two, four three five seven.
+And here's one small step for today. Tell one person the truth about what you're struggling with. And then look up a recovery group near you, or talk to your doctor.
 
 Before you go, I'd love to pray for you.
 
@@ -5558,7 +5558,7 @@ The second one is, pace yourself. On good days, it's tempting to do everything, 
 
 The third one is, find people who understand. Look for a support group for people with your condition, or chronic pain in general. Being with people who get it can make you feel so much less alone. And let your friends and family know what you need. A lot of times they want to help, but they don't know how.
 
-The fourth one is, guard your mental health. Chronic pain and depression often go together. If you're feeling hopeless, or you've lost interest in things, or you're having dark thoughts, please talk to a doctor or a counselor. And if you're ever in crisis, call or text nine eight eight.
+The fourth one is, guard your mental health. Chronic pain and depression often go together. If you're feeling hopeless, or you've lost interest in things, or you're having dark thoughts, please talk to a doctor or a counselor. And if you're ever thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live.
 
 The fifth one is, find small joys. Pain can make life feel really small. But look for things that still bring you joy. A good book. Music. Time with a pet. A beautiful view. A phone call with a friend. Gratitude for small things can be a lifeline.
 
@@ -6428,7 +6428,7 @@ Hey, friend. I want to speak very gently today, because I'm going to talk about 
 
 I want to talk to the person who has wondered whether their life is worth anything. Who's looked at themselves and thought, I'm a burden. People would be better off. There's no future here for someone like me.
 
-If that's you today, I'm so glad you're listening. And before I say anything else, I want to say this. If you're thinking about ending your life, please don't stay alone with that. In the United States you can call or text nine eight eight, any hour, and someone will talk with you. Tell a person you trust. Today. That's not weakness. That's wisdom.
+If that's you today, I'm so glad you're listening. And before I say anything else, I want to say this. If you're thinking about ending your life, please don't stay alone with that. Call your local emergency number now, or reach out to a crisis line where you live, any hour, and someone will talk with you. Tell a person you trust. Today. That's not weakness. That's wisdom.
 
 Now let me tell you a true story. I won't use his name, but he's a real man, and he's told this himself all over the world.
 
@@ -6492,7 +6492,7 @@ Friend, you don't know what's in the chapters you haven't read. You don't know w
 
 So here's what I'd ask of you today.
 
-First, tell somebody. Don't carry this in the dark. Call or text nine eight eight. Talk to your doctor. Tell a friend, or a pastor.
+First, tell somebody. Don't carry this in the dark. Call your local emergency number, or reach out to a crisis line where you live. Talk to your doctor. Tell a friend, or a pastor.
 
 Second, borrow the faith if you can't find your own. If you can't believe today that your life has a purpose, let me believe it for you. Let that man believe it for you.
 
@@ -6595,7 +6595,7 @@ Before you grab your phone in the morning, before the news, before the worries s
 
 Second Corinthians chapter one says God comforts us in all our trouble, so that we can comfort others with the same comfort we've received. Your pain can become somebody else's lifeline. And fifth... don't walk this road alone. Talk to somebody you trust. A pastor, a friend, a family member. And hear me clearly on this: if the sadness won't lift, if you can't sleep, if you can't eat, if you feel stuck in that dark place for weeks... please talk to a doctor or a counselor. That's not weakness, and it's not a lack of faith.
 
-God uses people to help heal people. And if the pain ever gets so heavy that you think about ending your life, please reach out right now. Here in the United States, you can call or text nine, eight, eight, any time, day or night. Someone will answer. So here's a little practice for this week. When you feel the storm rising inside you, the racing heart, the heavy chest, the thoughts spinning... stop for a moment. Put your hand on your chest. Breathe in slowly, and say, "Peace..." Breathe out slowly, and say, "...be still."
+God uses people to help heal people. And if the pain ever gets so heavy that you think about ending your life, please reach out right now. Call your local emergency number, or reach out to a crisis line where you live, any time, day or night. Someone will answer. So here's a little practice for this week. When you feel the storm rising inside you, the racing heart, the heavy chest, the thoughts spinning... stop for a moment. Put your hand on your chest. Breathe in slowly, and say, "Peace..." Breathe out slowly, and say, "...be still."
 
 Do that a few times. Let your body hear what Jesus said to the sea. And then, if you can, whisper the words Horatio wrote: "It is well with my soul." Even if it doesn't feel well yet. Say it as a prayer. Say it as faith. Feelings often follow faith. Can I pray for you before you go? Father, thank You that You're in the boat with us. For my friend who's listening right now, and going through the storm, the grief, the worry, the heaviness... I ask You to speak those same words over their heart: "Peace, be still." Calm the waves inside them.
 
@@ -6640,7 +6640,7 @@ And hear me on this: going to a doctor or a counselor is not a lack of faith. Go
 
 I love that word, keep. Like God's peace is standing guard at the door of your heart. So here's my advice for this week. When that heaviness comes, slow down, and breathe with me. Breathe in slowly... and say, "The LORD is my shepherd." Now breathe out slowly... "I shall not want." Do that again, until your heart starts to settle. And then just do one small, faithful thing. Make your bed. Take a short walk. Call one person. Read one psalm. You don't have to climb the whole mountain today. You just have to take the next step.
 
-And listen... if the pain ever gets so heavy that you start thinking about ending your life, please don't sit under that juniper tree alone. Reach out to someone you trust, right now. Here in the United States, you can call or text nine, eight, eight, any time, day or night, and talk to someone who will listen. That's not weakness. That's you saying yes to the angel who says, "Arise." Can I pray with you before you go? Father, thank You that You're close to the brokenhearted. For my friend who's listening right now, tired, and cast down, and anxious... would You touch them the way You touched Elijah.
+And listen... if the pain ever gets so heavy that you start thinking about ending your life, please don't sit under that juniper tree alone. Reach out to someone you trust, right now. Call your local emergency number, or reach out to a crisis line where you live, any time, day or night, and talk to someone who will listen. That's not weakness. That's you saying yes to the angel who says, "Arise." Can I pray with you before you go? Father, thank You that You're close to the brokenhearted. For my friend who's listening right now, tired, and cast down, and anxious... would You touch them the way You touched Elijah.
 
 Give them rest. Give them strength for the journey. Send the right people into their life. Speak to them in that still small voice. And remind them, just like You reminded Charles Spurgeon, that the name of Jesus is still above every name, and that their story isn't over. Fill them with the peace that passes all understanding. In Jesus' name, Amen. Lift your head up, okay? Your soul might feel cast down today... but you shall yet praise Him. Joy is coming in the morning. I mean that. God bless you.
 """),

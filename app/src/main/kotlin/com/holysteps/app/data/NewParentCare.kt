@@ -228,7 +228,7 @@ object NewParentCare {
             "Having the thought doesn't mean you'll act on it. People with these thoughts are usually extra careful.",
             "Don't argue with it or push it away hard. Notice it — \"there's that scary thought again\" — and let it pass, like a car going by.",
             "If they come often, upset you a lot, or you start avoiding the baby because of them, tell your doctor. It's very treatable.",
-            "If you ever feel you might act on a thought, or you're seeing or hearing things others don't, call 988 or 911 now.",
+            "If you ever feel you might act on a thought, or you're seeing or hearing things others don't, call your local emergency number now.",
         )),
         Session("ground", "Right here, right now", "When everything feels like too much.", listOf(
             "Put both feet flat on the floor.",

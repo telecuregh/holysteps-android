@@ -293,7 +293,7 @@ fun HabitsScreen(onBack: () -> Unit) {
             else {
                 Text("Drinks: ${days.sumOf { it.drinks }} this week", color = TextPrimary, fontSize = 14.sp)
                 Text("Late caffeine: ${days.count { it.lateCaffeine }} days · late screens: ${days.count { it.lateScreens }} nights", color = TextSecondary, fontSize = 14.sp)
-                if (days.any { it.smoked }) Text("Smoked or vaped: ${days.count { it.smoked }} days. Free help: 1-800-QUIT-NOW (1-800-784-8669).", color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+                if (days.any { it.smoked }) Text("Smoked or vaped: ${days.count { it.smoked }} days. Your doctor or pharmacist can help you quit.", color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
                 if (days.sumOf { it.drinks } > 14) {
                     Spacer(Modifier.height(6.dp))
                     Text("That's more than 14 drinks in a week. Cutting back usually helps sleep, mood and weight within days.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)

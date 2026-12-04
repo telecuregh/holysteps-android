@@ -267,11 +267,15 @@ class WellnessModeTest {
         }
     }
 
-    @Test fun soberPlanShowsHelplineAndGamblingPlanShowsCrisisLine() {
+    @Test fun soberPlanSendsToADoctorAndGamblingPlanToLocalCrisisHelp() {
         val sober = freedomPlansFor(ContentMode.WELLNESS).getValue("sober_mind")
-        assertTrue(sober.days.any { d -> "1-800-662-4357" in (d.reflection + d.step + d.verse + d.prayer) })
+        assertTrue(sober.days.any { d -> "talk to a doctor" in (d.reflection + d.step + d.verse + d.prayer) })
         val gambling = freedomPlansFor(ContentMode.WELLNESS).getValue("content")
-        assertTrue(gambling.days.any { d -> "988" in (d.reflection + d.step + d.verse + d.prayer) })
+        assertTrue(gambling.days.any { d -> "local emergency number" in (d.reflection + d.step + d.verse + d.prayer) })
+        // No hotline numbers in any plan, Faith or Wellness (HolySteps is used worldwide).
+        (FREEDOM_PLANS.values + freedomPlansFor(ContentMode.WELLNESS).values).flatMap { it.days }.forEach { d ->
+            assertFalse(d.title, Regex("""\b(988|911)\b|1-8\d\d-""").containsMatchIn(d.reflection + d.step + d.prayer))
+        }
     }
 
     @Test fun freedomProfilesAreCleanInWellness() {

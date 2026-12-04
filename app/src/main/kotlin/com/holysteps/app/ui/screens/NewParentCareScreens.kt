@@ -333,11 +333,11 @@ fun SafetyPlanScreen(onBack: () -> Unit) {
     val plan by NewParentCare.plan.collectAsState()
     DetailScreen("🛟 YOUR SAFETY PLAN", "For the hardest moments", "Fill this in on a calmer day, so it's ready if a hard moment comes. Kept only on this phone, never uploaded or backed up.", NpRose, onBack) {
         GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-            Text("If you might act on thoughts of suicide or of hurting yourself or your baby, call or text 988, or call 911, now.", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
+            Text("If you might act on thoughts of suicide or of hurting yourself or your baby, call your local emergency number now, or reach out to a crisis line where you live.", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NpButton("Call 988", Modifier.weight(1f), filled = true) { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:988")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-                NpButton("Call 1-833-TLC-MAMA", Modifier.weight(1f)) { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:18338526262")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                NpButton(com.holysteps.app.data.CrisisLine.CALL, Modifier.weight(1f), filled = true) { com.holysteps.app.data.CrisisLine.openDialer(ctx) }
+                NpButton("Find a helpline", Modifier.weight(1f)) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(com.holysteps.app.data.CrisisLine.DIRECTORY)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             }
         }
         NewParentCare.SAFETY_SECTIONS.forEachIndexed { i, (key, title) ->
@@ -355,7 +355,7 @@ fun SafetyPlanScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         NpButton("Share my plan with someone I trust", Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
             shareText(ctx, "My safety plan\n\n" + NewParentCare.SAFETY_SECTIONS.joinToString("\n\n") { (k, t) -> "$t:\n${plan[k].orEmpty().ifBlank { "—" }}" } +
-                "\n\nCrisis help: call or text 988 · Maternal Mental Health Hotline 1-833-852-6262")
+                "\n\nCrisis help: call your local emergency number, or reach out to a crisis line where you live.")
         }
     }
 }

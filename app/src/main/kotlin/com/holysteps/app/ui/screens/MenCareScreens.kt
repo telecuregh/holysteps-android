@@ -56,14 +56,14 @@ private fun Expandable(emoji: String, title: String, lines: List<String>, accent
 fun EmergencyCard() {
     val ctx = LocalContext.current
     GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-        Text("🚨 Call 911 now for", color = Red, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text("🚨 Call your local emergency number now for", color = Red, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Text("Heart attack: chest pressure or pain; pain in the arm, back, neck or jaw; shortness of breath; cold sweat, nausea or lightheadedness.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(4.dp))
-        Text("Stroke — BE FAST: Balance loss, Eyes (vision loss), Face drooping, Arm weakness, Speech trouble, Time to call 911.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+        Text("Stroke — BE FAST: Balance loss, Eyes (vision loss), Face drooping, Arm weakness, Speech trouble, Time to call emergency services.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(4.dp))
         Text("Blood pressure above 180 and/or 120 with chest pain, shortness of breath, back pain, numbness, weakness, vision change or trouble speaking. No symptoms? Recheck in 5 minutes and call your doctor.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(8.dp))
-        Chip("📞 Call 911", false) { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:911"))) } }
+        Chip("📞 Call emergency services", false) { com.holysteps.app.data.CrisisLine.openDialer(ctx) }
         Text("Source: American Heart Association", color = TextMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
     }
     Spacer(Modifier.height(10.dp))
@@ -177,7 +177,7 @@ fun MenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> U
         Expandable("🧠", "When stress is more than stress", listOf(
             "In men, depression often looks like anger, irritability, working nonstop, risk-taking, drinking more, or aches with no clear cause.",
             "It's treatable. Take the private check-in, and talk to your doctor — or someone you trust.",
-            "Thinking about ending your life? Call or text 988 now. Veterans: dial 988 then press 1."))
+            "Thinking about ending your life? Call your local emergency number now, or reach out to a crisis line where you live."))
         Primary("Take the 1-minute mood check-in") { onNavigate("men_mood") }
     }
 }
@@ -196,15 +196,13 @@ fun CrisisBox() {
     val ctx = LocalContext.current
     GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
         Text("You don't have to carry this alone", color = Red, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Text("If you're thinking about hurting yourself, reach out right now. The 988 Suicide & Crisis Lifeline is free, private and open 24/7 — call or text. In danger right now? Call 911.",
+        Text("If you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live.",
             color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("📞 Call 988", false, Modifier.weight(1f)) { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:988"))) } }
-            Chip("💬 Text 988", false, Modifier.weight(1f)) { runCatching { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:988"))) } }
-            Chip("📞 911", false, Modifier.weight(1f)) { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:911"))) } }
+            Chip("📞 Call emergency services", false, Modifier.weight(1f)) { com.holysteps.app.data.CrisisLine.openDialer(ctx) }
+            Chip("Find a helpline", false, Modifier.weight(1f)) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.holysteps.app.data.CrisisLine.DIRECTORY))) } }
         }
-        Text("Veterans: call 988 and press 1, or text 838255.", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
     }
     Spacer(Modifier.height(10.dp))
 }
@@ -363,12 +361,12 @@ fun WomenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () ->
         SectionHeader("Know the warning signs")
         Expandable("❤️", "Heart attack signs in women", listOf(
             "Chest pain or pressure is still the most common sign, but women more often also have shortness of breath, nausea or vomiting, a cold sweat, lightheadedness, or pain in the back, jaw, neck or arm.",
-            "Some feel unusual tiredness for days before. Don't wait it out: call 911.",
+            "Some feel unusual tiredness for days before. Don't wait it out: call your local emergency number.",
             "Source: American Heart Association"))
         Expandable("🧠", "When stress is more than stress", listOf(
             "Feeling down, empty or on edge most days for two weeks or more, losing interest in things you enjoy, or sleep and appetite changes can be depression. After a baby, and around menopause, it's more common.",
             "It's treatable. Take the private check-in, and talk to your doctor — or someone you trust.",
-            "Thinking about ending your life? Call or text 988 now."))
+            "Thinking about ending your life? Call your local emergency number now, or reach out to a crisis line where you live."))
         Primary("Take the 1-minute mood check-in") { onNavigate("men_mood") }
     }
 }

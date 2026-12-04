@@ -175,7 +175,7 @@ fun PregnancyToolsScreen(onBack: () -> Unit) {
                     else "Your contractions have been regular, about 7 minutes apart or closer, for an hour. After a previous birth labor can move fast: call your provider or head to the hospital now.", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp)
             }
             if (contractions.isNotEmpty()) Text("Clear", color = HarmonyGoldEdge, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp).clickable { contractions.clear(); PregTools.saveContractions(ctx, emptyList()) })
-            Text("Call right away, whatever the timer says, if your water breaks, you have bleeding, the baby moves less, you have constant severe pain, or you are before 37 weeks and having regular contractions. If you've given birth before, live far from the hospital, or had a C-section, your provider may want you in sooner. Follow their numbers. In an emergency call 911.",
+            Text("Call right away, whatever the timer says, if your water breaks, you have bleeding, the baby moves less, you have constant severe pain, or you are before 37 weeks and having regular contractions. If you've given birth before, live far from the hospital, or had a C-section, your provider may want you in sooner. Follow their numbers. In an emergency, call your local emergency number.",
                 color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
         }
         Spacer(Modifier.height(12.dp))
@@ -205,7 +205,7 @@ fun PregnancyToolsScreen(onBack: () -> Unit) {
             if (err.isNotEmpty()) Text(err, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         }
         Spacer(Modifier.height(12.dp))
-        Text("General information, not a medical device or a diagnosis. Your doctor or midwife's instructions come first. In an emergency call 911.",
+        Text("General information, not a medical device or a diagnosis. Your doctor or midwife's instructions come first. In an emergency, call your local emergency number.",
             color = TextSubtle, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(horizontal = 20.dp))
     }
 }

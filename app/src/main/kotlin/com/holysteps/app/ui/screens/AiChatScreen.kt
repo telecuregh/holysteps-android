@@ -162,7 +162,7 @@ fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) 
         }
 
         Text(
-            "This can make mistakes and isn't medical advice. In an emergency, call 911.",
+            "This can make mistakes and isn't medical advice. In an emergency, call your local emergency number.",
             color = TextSubtle, fontSize = 10.sp,
             modifier = Modifier.fillMaxWidth().background(BgSurface).padding(start = 16.dp, end = 16.dp, top = 6.dp)
         )

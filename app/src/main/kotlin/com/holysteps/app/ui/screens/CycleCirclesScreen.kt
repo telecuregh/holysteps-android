@@ -296,7 +296,7 @@ private fun CirclePostRow(
             Spacer(Modifier.height(6.dp))
             Text("⚠️ Flagged for moderator review", color = Warning, fontSize = 10.sp)
             // Readers and the writer see help right away; a small circle's moderator may not be online.
-            Text("If you or someone here is thinking about suicide or self-harm, call or text 988 now (24/7). New or expecting moms can also call or text 1-833-TLC-MAMA (1-833-852-6262). In danger right now, call 911.",
+            Text("If you or someone here is thinking about suicide or self-harm, call your local emergency number now, or reach out to a crisis line where you live.",
                 color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
         }
         if (onReport != null && !canModerate) {
@@ -320,5 +320,5 @@ private fun CirclePostRow(
 /** House rules for every circle: peer support, not medical care, and where to go in a crisis. */
 internal const val CIRCLE_RULES =
     "Circle rules: be kind, keep others' stories private, and share experiences, not medical advice. Members aren't doctors and " +
-        "moderators aren't online all the time, so for anything urgent call your doctor, and in a crisis call or text 988 or call 911. " +
+        "moderators aren't online all the time, so for anything urgent call your doctor, and in a crisis call your local emergency number or a crisis line where you live. " +
         "Don't post names, phone numbers, addresses or photos that could identify anyone."

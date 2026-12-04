@@ -497,7 +497,7 @@ private val CONTENT_DAYS: List<FreedomPlanDay> = listOf(
         title = "He will finish it",
         reference = "Philippians 1:6",
         verse = "being confident of this very thing, that he who began a good work in you will complete it until the day of Jesus Christ.",
-        reflection = "Thirty days. God has started something in you, and he will finish it. Keep your doors closed, keep your accountability, keep checking in. If you need more support, call or text 1-800-MY-RESET or find a recovery group. The next thirty days can be stronger still.",
+        reflection = "Thirty days. God has started something in you, and he will finish it. Keep your doors closed, keep your accountability, keep checking in. If you need more support, find a recovery group or talk to a counselor. The next thirty days can be stronger still.",
         prayer = "Thank you, Lord, for these thirty days. Finish the good work you've begun in me.",
         step = "Choose what's next: start this plan again, or set a goal for the next 30 days.",
     ),
@@ -518,7 +518,7 @@ private val SOBER_MIND_DAYS: List<FreedomPlanDay> = listOf(
         verse = "Jesus answered them, “Those who are healthy have no need for a physician, but those who are sick do.",
         reflection = "Jesus didn't shame people for needing a doctor. If you've been drinking or using every day, stopping suddenly can be dangerous. Talking to a doctor isn't a lack of faith; it's wisdom. Medical care and prayer work together.",
         prayer = "Lord, give me the humility to get help for my body. Lead me to the right care.",
-        step = "If you've been using daily, talk to a doctor or call SAMHSA's helpline before you stop.",
+        step = "If you've been using daily, talk to a doctor before you stop.",
     ),
     FreedomPlanDay(
         title = "No condemnation",

@@ -74,7 +74,7 @@ object TempLog {
         val fever = isFever(e)
         val hours = feverHours(e, history)
         val baby = e.age != Age.ADULT
-        val emergency = if (baby) "Call 911 for trouble breathing, blue or gray lips, a seizure, or if your child is very hard to wake."
+        val emergency = if (baby) "Call your local emergency number for trouble breathing, blue or gray lips, a seizure, or if your child is very hard to wake."
             else "Get emergency care for trouble breathing, chest pain, confusion, a seizure, a stiff neck with a severe headache, or a rash that doesn't fade when pressed."
         val how = if (baby) "How your child looks and acts matters as much as the number. A child who is playing and drinking is usually less worrying than one who is limp or won't drink."
             else "Rest and drink plenty. How you feel matters as much as the number."
@@ -85,7 +85,7 @@ object TempLog {
                 "Under 97.5°F is low for a young baby and can be a sign of infection.",
                 "Hold your baby skin-to-skin, add a layer and a hat, and call your baby's doctor now, day or night.", emergency))
         if (e.age == Age.ADULT && e.f < 95.0)
-            return Advice(Level.CALL_NOW, "Very low: get emergency care", listOf("A body temperature under 95°F is hypothermia, a medical emergency. Call 911, and warm up slowly with dry clothes and blankets."))
+            return Advice(Level.CALL_NOW, "Very low: get emergency care", listOf("A body temperature under 95°F is hypothermia, a medical emergency. Call your local emergency number, and warm up slowly with dry clothes and blankets."))
 
         if (!fever) {
             val armpitNote = if (e.site == Site.ARMPIT && e.f >= 98.6 && baby) listOf("Armpit readings run lower than rectal ones. If your child seems unwell, check with a rectal or forehead thermometer.") else emptyList()

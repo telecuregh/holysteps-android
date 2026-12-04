@@ -127,9 +127,9 @@ fun HolyStepsNavHost(vm: AppViewModel) {
 
     val gateContext = androidx.compose.ui.platform.LocalContext.current
     val accountOnPhone = remember { com.holysteps.app.data.Account.username(gateContext) != null }
-    if (!state.hasCompletedOnboarding && !state.hasSeenAccountPrompt && !accountOnPhone) {
+    if (com.holysteps.app.data.FirstRunGate.showWelcome(state.hasCompletedOnboarding, state.hasSeenAccountPrompt, accountOnPhone, reopened = state.accountPromptTab.isNotEmpty())) {
         LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("signin") }
-        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(onDone = { vm.dismissAccountPrompt() }) }
+        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(startTab = state.accountPromptTab.ifEmpty { "create" }, onDone = { vm.dismissAccountPrompt() }) }
         return
     }
 

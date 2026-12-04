@@ -505,7 +505,7 @@ Fourth, listen for the whisper. Don't only look for the big dramatic answer. Pay
 
 And fifth, you're not as alone as you feel. There are people around you who care, even when you can't see them from inside your cave. So this week, tell one person the truth. When someone asks how you're doing, try saying, "Honestly, I'm tired." Call that friend you've been meaning to call. Let somebody help. God sent Elisha to Elijah. He may be sending someone to you right now.
 
-And look, if you're somewhere really dark right now, like Elijah under that tree saying it's enough, please don't sit there alone. Talk to someone today. You can call or text nine eight eight anytime, day or night. Reaching out isn't weakness. It's exactly what Elijah's story shows us. God sends help, and it's okay to take it.
+And look, if you're somewhere really dark right now, like Elijah under that tree saying it's enough, please don't sit there alone. Talk to someone today. If you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live. Reaching out isn't weakness. It's exactly what Elijah's story shows us. God sends help, and it's okay to take it.
 
 So rest a little. Eat something good. Breathe. And remember what Isaiah wrote. "But those who wait for the Lord will renew their strength. They will mount up with wings like eagles. They will run, and not be weary. They will walk, and not faint." That's Isaiah chapter forty, verse thirty-one.
 
@@ -821,7 +821,7 @@ Picture a guy in his thirties who just can't seem to shake it. Work's fine. Marr
 
 I want to say something clearly. If you're dealing with depression, getting help isn't a lack of faith. Doctors and counselors and medicine can be part of how God takes care of you. The psalmist prayed honestly. You can pray honestly and see a doctor. Both.
 
-And if the darkness ever gets to the point where you're thinking about not being here, please call or text nine eight eight. Right away. Day or night. You matter that much.
+And if the darkness ever gets to the point where you're thinking about not being here, please call your local emergency number, or reach out to a crisis line where you live. Right away. Day or night. You matter that much.
 
 One more verse. Psalm thirty-four says, "The Lord is near to those who have a broken heart, and saves those who have a crushed spirit." That's Psalm thirty-four, verse eighteen. Near. Not far away, waiting for you to cheer up. Near. Right next to the broken heart.
 
@@ -2773,9 +2773,9 @@ The God who sees. He sees you. In that dark nursery at three in the morning. He 
 
 Now I want to talk plainly for a minute. A lot of new moms feel weepy and overwhelmed for the first week or two after having a baby. That's common. But when the sadness, the anxiety, the numbness, or the scary thoughts stick around longer than that, or get heavier, that can be postpartum depression or anxiety. It's real. It's a health condition, just like any other. It's nobody's fault. It's not a sign that you love your baby less, or that your faith is weak. And it's very treatable.
 
-There are people whose whole job is helping moms through this. You can call or text the National Maternal Mental Health Hotline anytime, day or night. The number is one, eight three three, eight five two, six two six two. That's eight three three, TLC MAMA. It's free and confidential. And there's also Postpartum Support International, at one, eight hundred, nine four four, four seven seven three. Tell your doctor or your baby's doctor too. They ask about this because it's so common.
+There are people whose whole job is helping moms through this. Many places have a helpline or a support group for new moms, and your doctor or midwife can point you to one near you. Tell your doctor or your baby's doctor too. They ask about this because it's so common.
 
-And if you ever have thoughts of harming yourself or your baby, or you feel confused, or you're seeing or hearing things that aren't there, that's an emergency. Call nine one one or nine eight eight right away. Getting help fast is the most loving thing you can do for both of you.
+And if you ever have thoughts of harming yourself or your baby, or you feel confused, or you're seeing or hearing things that aren't there, that's an emergency. Call your local emergency number right away. Getting help fast is the most loving thing you can do for both of you.
 
 Picture a young mom who smiled through every visitor for three weeks. And then one afternoon her sister found her sitting on the bathroom floor, crying, saying, I don't think I can do this. Her sister didn't lecture her. She just held her. And then she sat right next to her while she called her doctor. That call was the well of water. It had been there the whole time.
 
@@ -2787,7 +2787,7 @@ First, God sees you. Say it out loud. You are a God who sees. He's not disappoin
 
 Second, what you're feeling has a name, and it has help. Postpartum depression and anxiety are real and treatable. You don't have to push through alone.
 
-Third, make one call. The hotline, your doctor, a friend. Just one. Let someone help you find the well.
+Third, make one call. A helpline, your doctor, a friend. Just one. Let someone help you find the well.
 
 Fourth, let people carry some of the load. Let someone else do a night feeding. Let someone bring dinner. Sleep when you can. Accepting help isn't failing.
 
@@ -2816,7 +2816,7 @@ A lot of dads are like that. Carrying fear and pressure without saying a word.
 
 Now here's what I want you to know. Fathers can have postpartum depression and anxiety too. It's real. It doesn't make you less of a man. It can show up as sadness. But in a lot of dads, it shows up as anger, irritability, working all the time, drinking more, pulling away, or feeling numb. And it can be treated.
 
-Postpartum Support International helps dads too. You can call them at one, eight hundred, nine four four, four seven seven three. And talking to your own doctor is a strong move, not a weak one.
+There are support groups for new dads too, and many of them meet online. And talking to your own doctor is a strong move, not a weak one.
 
 Picture a new dad who started staying later and later at work after the baby came. He told himself he was providing. But really, he was scared to go home. He felt useless with the baby, and every time she cried, his chest got tight. His wife thought he didn't care. And one night he finally broke down in the car and called his brother. And his brother said, man, I went through the same thing. Go talk to somebody. And he did. And a few months later, he was the one doing bath time every night. Laughing.
 
@@ -2931,7 +2931,7 @@ Tonight, when you lie down, say it with David. In peace I will lie down and slee
         rec("wellness_71", "When You Don't Want to Be Here Anymore", "2 Corinthians 1 and Psalm 88", SceneKind.DUSK, listOf("https://holysteps.org/sermon-audio/wellness_71.a78f5e87b62a.mp3"), """
 I want to talk to you gently for a few minutes. Because maybe you're in a place right now where life feels like too much. Where you're so tired of hurting that you've thought it would be easier not to be here. Maybe you haven't told anyone. Maybe you feel ashamed of even thinking it. If that's you, I'm really glad you're listening. And before anything else, I want you to know this. You are not alone. What you're feeling can change. And help is real.
 
-If you're in danger right now, please stop and call or text nine eight eight. Or call nine one one. Right now. Someone will answer. You can come back to this later.
+If you're in danger right now, please stop and call your local emergency number, or reach out to a crisis line where you live. Right now. Someone will answer. You can come back to this later.
 
 Let me tell you something that might surprise you. The Bible doesn't pretend people never feel this way. Some of the strongest people of faith felt it.
 
@@ -2949,7 +2949,7 @@ So here are a few things I'd ask you to do. Please.
 
 Tell someone today. A friend. A family member. A pastor. A counselor. Your doctor. Say the actual words: I've been having thoughts of not wanting to be here. It might be the hardest sentence you've ever said. But it's the beginning of getting help. People who love you would rather know.
 
-Call or text nine eight eight. Any time, day or night. You don't have to be in the middle of a crisis to call. You can call just because you're struggling. They're there to listen.
+Reach out to a crisis line where you live. Any time, day or night. You don't have to be in the middle of a crisis to call. You can call just because you're struggling. They're there to listen.
 
 Make your space safer. If there's anything around that you've thought about using to hurt yourself, ask someone you trust to hold onto it for a while. That one step can make a big difference during the hardest moments.
 
@@ -2957,7 +2957,7 @@ And make a plan for the hard moments. Write down a few people you can call. A fe
 
 Jesus said, "Come to me, all you who labor and are heavily burdened, and I will give you rest." That's Matthew chapter eleven, verse twenty-eight. He didn't say, come once you're feeling better. He said, come heavy. Come tired. Come as you are.
 
-Picture a young man who'd been hiding these thoughts for months. He finally texted his older sister late one night. Just, I'm not okay. And she called him right back and stayed on the phone until he agreed to call nine eight eight together with her. He started seeing a counselor that week. It took time. There were hard days. But a year later he said, I'm so glad I'm still here. I didn't think I'd ever say that.
+Picture a young man who'd been hiding these thoughts for months. He finally texted his older sister late one night. Just, I'm not okay. And she called him right back and stayed on the phone until he agreed to call a crisis line together with her. He started seeing a counselor that week. It took time. There were hard days. But a year later he said, I'm so glad I'm still here. I didn't think I'd ever say that.
 
 So here's what I'd love for you to take with you. Not just this week. Today.
 
@@ -2965,7 +2965,7 @@ First, you're not alone. Paul despaired of life. The psalmist sat in darkness. Y
 
 Second, tell one person today. Say the words. Let someone in.
 
-Third, call or text nine eight eight. Save the number in your phone right now.
+Third, find the crisis line where you live, and save the number in your phone right now.
 
 Fourth, make your space safer, and make a plan for the hard moments.
 
@@ -3160,7 +3160,7 @@ What I see in this mom is persistence. She didn't give up when Jesus was silent.
 
 That's what so many parents of struggling kids do. They keep showing up. They keep praying. They keep knocking on doors. They keep asking for help.
 
-Now let me say a few practical things. If your child is struggling with their mental health, you don't have to have all the answers. Their pediatrician or doctor is a good place to start. A licensed counselor who works with kids or teens can help a lot. And if your child ever talks about wanting to die or hurting themselves, take it seriously every time. Stay with them. Call or text nine eight eight together, or call nine one one if they're in danger. And make your home safer by putting away or locking up anything they could use to hurt themselves.
+Now let me say a few practical things. If your child is struggling with their mental health, you don't have to have all the answers. Their pediatrician or doctor is a good place to start. A licensed counselor who works with kids or teens can help a lot. And if your child ever talks about wanting to die or hurting themselves, take it seriously every time. Stay with them. Reach out to a crisis line together, or call your local emergency number if they're in danger. And make your home safer by putting away or locking up anything they could use to hurt themselves.
 
 And please, take care of yourself too. Parents of struggling kids often carry so much fear and guilt that they fall apart themselves. You can't pour from an empty cup. Find a support group for parents. Talk to a counselor yourself. Let your friends know what you're going through.
 
@@ -3176,7 +3176,7 @@ Second, keep knocking. Don't give up when help is slow. Call another doctor. Ask
 
 Third, get professional help. A doctor or counselor who works with young people can make a real difference. You don't have to figure it all out alone.
 
-Fourth, take warning signs seriously. If your child talks about wanting to die or hurting themselves, act right away. Call or text nine eight eight, or nine one one in an emergency.
+Fourth, take warning signs seriously. If your child talks about wanting to die or hurting themselves, act right away. Reach out to a crisis line where you live, or call your local emergency number in an emergency.
 
 And fifth, care for yourself too. Find support. Talk to someone. It's not your fault. And you can't carry this alone.
 
@@ -3486,7 +3486,7 @@ That's what I want you to hear tonight. Wherever you're lying down, whatever bro
 
 Nights can be the hardest time for people who are struggling. Anxiety gets louder in the dark. Loneliness feels heavier. Bad memories come back. If nights are hard for you, you're not alone in that. And it's worth building some gentle habits to help. A calming routine before bed. Dim lights. Putting your phone away. Writing down worries so your mind can let go of them. Listening to something peaceful. And praying. Even just Jacob's words. Lord, You're in this place.
 
-And if nighttime loneliness or fear is getting really heavy, or if you're having dark thoughts at night, reach out. Call a friend. Call or text nine eight eight. You don't have to wait until morning.
+And if nighttime loneliness or fear is getting really heavy, or if you're having dark thoughts at night, reach out. Call a friend. Reach out to a crisis line where you live. You don't have to wait until morning.
 
 Picture a young woman who moved across the country for her first job. She didn't know anyone. And the first few weeks, she'd lie in bed every night and cry. The apartment felt so empty. One night she read Genesis twenty-eight and stopped at, surely the Lord is in this place, and I didn't know it. And she wrote it on a sticky note and put it on the wall next to her bed. Every night, she'd read it before turning off the light. It didn't fix the loneliness overnight. But it reminded her she wasn't as alone as she felt. And slowly, she started making friends.
 
@@ -3500,12 +3500,12 @@ Third, make nights gentler. Build a calming routine. Dim lights. Phone away. Wri
 
 Fourth, put a promise where you can see it. Write Genesis twenty-eight fifteen on a note by your bed. I am with you. I will not leave you.
 
-And fifth, reach out at night if you need to. Don't wait until morning if it's heavy. Call a friend. Call or text nine eight eight.
+And fifth, reach out at night if you need to. Don't wait until morning if it's heavy. Call a friend. Reach out to a crisis line where you live.
 
 You might be sleeping on a rock tonight. But heaven isn't far. God is in this place. And He's not leaving.
 """),
         rec("wellness_85", "When You Feel Like You Can't Go On", "Numbers 11, Moses", SceneKind.MOUNTAIN, listOf("https://holysteps.org/sermon-audio/wellness_85.63a36b174174.mp3"), """
-I want to talk to anyone who's carrying so much that it feels like it's crushing you. Maybe you've even thought, I can't do this anymore. I'd rather not be here than keep living like this. If you're in that place right now, please hear this first. If you're in danger, call or text nine eight eight, or call nine one one. Right now. You can come back to this later.
+I want to talk to anyone who's carrying so much that it feels like it's crushing you. Maybe you've even thought, I can't do this anymore. I'd rather not be here than keep living like this. If you're in that place right now, please hear this first. If you're in danger, call your local emergency number, or reach out to a crisis line where you live. Right now. You can come back to this later.
 
 There's a moment in the book of Numbers where Moses hit the wall.
 
@@ -3533,7 +3533,7 @@ Say it out loud to God. Moses was completely honest. You can be too. God can han
 
 Then tell a person. Today. A friend, a family member, a pastor, a counselor, or your doctor. Use plain words. I've been feeling like I can't go on. Saying it to someone is how help begins.
 
-Call or text nine eight eight. Anytime. You don't have to be in immediate danger. You can reach out just because it's too heavy.
+Reach out to a crisis line where you live. Anytime. You don't have to be in immediate danger. You can reach out just because it's too heavy.
 
 Make your space safer. If there's anything around you've thought about using to hurt yourself, ask someone you trust to keep it for a while.
 
@@ -3549,7 +3549,7 @@ Second, God hears you. He didn't turn away from Moses. He won't turn away from y
 
 Third, God sends help through people. Let them in. Tell someone today.
 
-Fourth, call or text nine eight eight. Save it in your phone now.
+Fourth, find the crisis line where you live. Save the number in your phone now.
 
 And fifth, you don't have to bear it alone. That was God's promise to Moses. It's His promise to you.
 
@@ -3576,9 +3576,9 @@ God protected that baby. And He gave him back to his mother.
 
 Now let me say some things clearly, because they matter. A lot of new parents feel very anxious. And many have sudden, unwanted, scary thoughts about their baby getting hurt. Those thoughts can feel horrifying. But having them is common, and it doesn't mean you want them to happen or that you'll act on them. It's often part of postpartum anxiety, which is very treatable. Please tell your doctor. Saying it out loud to a professional is how you get help.
 
-You can also call or text the National Maternal Mental Health Hotline at one, eight three three, eight five two, six two six two. Or reach Postpartum Support International at one, eight hundred, nine four four, four seven seven three. They help moms and dads.
+Many places also have a helpline or a support group for new parents, and your doctor can point you to one. They help moms and dads.
 
-But if you're ever confused about what's real, hearing or seeing things others don't, or feel like you might act on thoughts of harming yourself or your baby, that's an emergency. Call nine one one or nine eight eight right away.
+But if you're ever confused about what's real, hearing or seeing things others don't, or feel like you might act on thoughts of harming yourself or your baby, that's an emergency. Call your local emergency number right away.
 
 Picture a new dad who couldn't stop checking whether his baby was breathing. Ten, fifteen times a night. He barely slept. And he kept having these flashes of awful things happening. He was ashamed. He thought something was wrong with him. Finally he told his wife, and she said, I've been having them too. They called their doctor together. And they learned it's common, it's treatable, and they weren't bad parents. They both got support. And the nights slowly got calmer.
 
@@ -3588,7 +3588,7 @@ First, your fear shows your love. Jochebed was afraid because she loved her baby
 
 Second, scary thoughts are common, and they're treatable. You don't have to hide them. Tell your doctor.
 
-Third, reach out for help. The hotline. Postpartum Support International. Your doctor. You don't have to do this alone.
+Third, reach out for help. A helpline. A support group. Your doctor. You don't have to do this alone.
 
 Fourth, let others help watch. Jochebed had Miriam. Let a partner, family member, or friend take some shifts so you can sleep.
 
@@ -3617,7 +3617,7 @@ Go home. Tell your story. Your freedom can help someone else.
 
 Recovery usually doesn't happen in one dramatic moment. For most people, it's a process. It involves God's help and other people's help. Support groups. Counselors. Doctors. Sometimes medicine or treatment programs. Sponsors. Honest friends. All of those can be how God sets people free.
 
-If you're struggling with substance use, you can call the national helpline at one, eight hundred, six six two, four three five seven. That's one, eight hundred, six six two, HELP. It's free, confidential, and open all day and night. They can help you find treatment near you.
+If you're struggling with substance use, talk to a doctor or a counselor. They can help you find treatment near you.
 
 And if you relapse, that doesn't erase your progress. Many people relapse on the road to recovery. Get back up. Call your support. Keep going.
 
@@ -3629,7 +3629,7 @@ First, Jesus comes to the tombs. He's not afraid of your darkest place. He'll cr
 
 Second, freedom is possible. Clothed and in your right mind. That can be you.
 
-Third, get real help. Meetings. A counselor. A doctor. A treatment program. The helpline. God works through people.
+Third, get real help. Meetings. A counselor. A doctor. A treatment program. God works through people.
 
 Fourth, if you slip, get back up. Relapse isn't the end. Call your support and keep going.
 

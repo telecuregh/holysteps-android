@@ -143,16 +143,16 @@ fun HomeWeekStrip(faith: Boolean, onNavigate: (String) -> Unit, summary: String?
     }
 }
 
-/** The help footer every Home ends with: 988 one tap away, and the safety circle. */
+/** The help footer every Home ends with: emergency services one tap away (the dialer opens empty), and the safety circle. */
 @Composable
 fun HomeHelpFooter(onNavigate: (String) -> Unit) {
-    val uri = LocalUriHandler.current
+    val ctx = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Having a hard time? You don't have to carry it alone.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("Call or text 988", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
-                modifier = Modifier.clickable(role = Role.Button) { runCatching { uri.openUri("tel:988") } }.padding(6.dp))
+            Text(CrisisLine.CALL, color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                modifier = Modifier.clickable(role = Role.Button) { CrisisLine.openDialer(ctx) }.padding(6.dp))
             Text("Safety help", color = TextMuted, fontSize = 13.sp,
                 modifier = Modifier.clickable(role = Role.Button) { onNavigate("safety") }.padding(6.dp))
         }

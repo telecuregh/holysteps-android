@@ -20,13 +20,15 @@ fun TrustScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
     DetailScreen("🤝 OUR PROMISES", "How we treat you", "Short and plain. The full text is in the Privacy Policy and Terms.", PurplePrimary, onBack) {
         Block("🔒 Your data", listOf(
             "We do not sell your personal information. There are no ad networks in HolySteps.",
+            "To keep your account secure, we record your phone model, app version, sign-ins and the city and country you connect from. We never collect what you write, log, pray or listen to.",
+            "We also keep a 90-day list of the screens you open (never health areas). Turn it off with “Share app activity with HolySteps” in Profile → Your data.",
             "Your mood check-ins stay on your phone. Your journal and prayers are only copied off it if you turn on backup.",
             "Backup is encrypted with a recovery code only you hold. We can't open it and we can't recover the code for you.",
             "Sharing your cycle with your partner sends only your phase dates, never symptoms, notes or moods. You choose how long the code works.",
             "Turn backup off and it's deleted."
         )) { Link("Read the Privacy Policy") { onNavigate("legal/privacy") } }
         Block("💳 Paying", listOf(
-            "Most of HolySteps is free for good. Safety help, including 988 and the mood check, is always free.",
+            "Most of HolySteps is free for good. Safety help, including crisis help and the mood check, is always free.",
             "Plans renew each month or year until you cancel. The price you see is the price you pay.",
             "If a plan is going to end, we tell you three days before, not after."
         )) { Link("See plans") { onNavigate("pricing") } }

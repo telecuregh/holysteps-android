@@ -341,7 +341,7 @@ private fun MensChipRows(symptoms: List<String>, selected: Set<String>, onToggle
 /** Practical, non-diagnostic care for what a man logged today; warning signs say when to get help. */
 internal fun mensSymptomCare(symptom: String): String? = when {
     "Tired" in symptom -> "An earlier bedtime, a short walk in daylight and water through the day help most. Tiredness that lasts for weeks is worth a check-up."
-    "Headache" in symptom -> "Drink water, rest your eyes from screens and try a cool cloth on your forehead. A sudden, severe headache, or one with weakness or confusion, means call 911."
+    "Headache" in symptom -> "Drink water, rest your eyes from screens and try a cool cloth on your forehead. A sudden, severe headache, or one with weakness or confusion, means call your local emergency number."
     "Back pain" in symptom -> "Keep moving gently: a short walk and easy stretches usually help more than bed rest. See a doctor for numbness, leg weakness or pain after a fall."
     "Sore muscles" in symptom -> "Light movement, a warm shower and protein with your next meal help recovery. Keep today's training easy."
     "Stressed" in symptom -> "Breathe in for 4 and out for 6, for two minutes. A 10-minute walk lowers stress for hours afterward."

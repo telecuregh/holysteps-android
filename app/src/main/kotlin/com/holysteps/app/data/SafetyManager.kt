@@ -510,6 +510,12 @@ object SafetyManager {
     fun setTellOnStart(on: Boolean) = update { it.copy(tellOnStart = on) }
 
     fun setEmergencyNumber(raw: String): Boolean {
+        if (raw.isBlank()) {
+            // Cleared: no number, so Call opens the phone's dialer empty again.
+            appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putBoolean("emergencyNumberChosen", false)?.apply()
+            update { it.copy(emergencyNumber = "") }
+            return true
+        }
         val n = SafetyLogic.cleanEmergencyNumber(raw) ?: return false
         appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putBoolean("emergencyNumberChosen", true)?.apply()
         update { it.copy(emergencyNumber = n) }
@@ -712,9 +718,10 @@ object SafetyManager {
             sosActive = p.getBoolean("sosActive", false), sosAt = p.getLong("sosAt", 0),
             shareNext = p.getBoolean("shareNext", false), nextHours = p.getInt("nextHours", 2), nextDueMin = p.getInt("nextDueMin", 0),
             tellOnStart = p.getBoolean("tellOnStart", true),
-            // Until the person picks a number, it follows the country the phone is in (older versions saved 911 for everyone).
+            // Only a number the person entered themselves; otherwise none, and Call opens the dialer empty
+            // (older versions saved a default number for everyone, which isn't kept).
             emergencyNumber = (if (p.getBoolean("emergencyNumberChosen", false)) SafetyLogic.cleanEmergencyNumber(p.getString("emergencyNumber", "") ?: "") else null)
-                ?: SafetyLogic.defaultEmergencyNumber(phoneCountryIso(ctx))
+                ?: SAFETY_DEFAULT_EMERGENCY_NUMBER
         )
     }
 }

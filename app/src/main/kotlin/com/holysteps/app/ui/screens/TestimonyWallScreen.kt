@@ -322,7 +322,7 @@ private fun TestimonyCard(
                     .background(Warning.copy(alpha = 0.12f)).padding(10.dp)
             ) {
                 Text(
-                    "If you're going through something heavy right now, please also talk to someone today — a friend, a pastor, or a counselor. In the US, you can call or text 988 (Suicide & Crisis Lifeline), free and available 24/7.",
+                    "If you're going through something heavy right now, please also talk to someone today — a friend, a pastor, or a counselor. If you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live.",
                     color = TextPrimary, fontSize = 11.sp, lineHeight = 15.sp
                 )
             }

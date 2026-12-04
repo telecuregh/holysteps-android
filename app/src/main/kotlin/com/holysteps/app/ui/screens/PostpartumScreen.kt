@@ -150,7 +150,7 @@ fun PostpartumScreen(
                 Column(
                     Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BgSurface).padding(14.dp)
                 ) {
-                    localHelplines(Postpartum.HELP, androidx.compose.ui.platform.LocalContext.current.let { c -> remember { phoneCountryIso(c) } }).forEach { PostpartumHelpline(it) }
+                    Postpartum.HELP.forEach { PostpartumHelpline(it) }
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -209,11 +209,10 @@ private fun EmergencyStrip() {
             .background(Crisis.copy(alpha = 0.12f)).border(1.dp, Crisis.copy(alpha = 0.4f), RoundedCornerShape(12.dp)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // The country's own emergency number (911 in the US, 112 in Ghana and most of the world).
-        val emergency = remember { SafetyLogic.defaultEmergencyNumber(phoneCountryIso(context)) }
-        Text(Postpartum.EMERGENCY.replace("call 911", "call $emergency"), color = TextPrimary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
+        // No number is named: the dialer opens empty, so the person dials their own local emergency number.
+        Text(Postpartum.EMERGENCY, color = TextPrimary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        PillAction("Call $emergency", Crisis) { context.dialNumber(emergency) }
+        PillAction(CrisisLine.CALL, Crisis) { CrisisLine.openDialer(context) }
     }
 }
 
@@ -280,18 +279,10 @@ private fun ResultBlock(c: Postpartum.Check, r: Postpartum.Result) {
         r.advice.forEach { Text("• $it", color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 2.dp)) }
         if (r.urgency == Postpartum.Urgency.CRISIS || r.urgency == Postpartum.Urgency.TODAY) {
             Spacer(Modifier.height(8.dp))
-            val country = remember { phoneCountryIso(context) }
+            // The same in every country: the dialer opens empty, and Find a helpline lists crisis lines by country.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (CrisisLine.has988(country)) {
-                    PillAction("Call 988", Crisis) { context.dialNumber("988") }
-                    PillAction("Text 988", Crisis) { context.textNumber("988") }
-                    PillAction("Call TLC-MAMA", Rose) { context.dialNumber("18338526262") }
-                } else {
-                    // 988 and TLC-MAMA only answer in the US: the local emergency number and verified local lines instead.
-                    val emergency = SafetyLogic.defaultEmergencyNumber(country)
-                    PillAction("Call $emergency", Crisis) { context.dialNumber(emergency) }
-                    PillAction("Find a helpline", Rose) { context.openUrl(CrisisLine.DIRECTORY) }
-                }
+                PillAction(CrisisLine.CALL, Crisis) { CrisisLine.openDialer(context) }
+                PillAction("Find a helpline", Rose) { context.openUrl(CrisisLine.DIRECTORY) }
             }
         }
     }
@@ -411,9 +402,8 @@ private fun PostpartumHelpline(h: FreedomHelpline) {
         Text(h.detail, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            h.call?.let { n -> PillAction("Call", PurplePrimary) { context.dialNumber(n) } }
-            h.text?.let { n -> PillAction("Text", PurplePrimary) { context.textNumber(n) } }
-            h.web?.let { u -> PillAction("Website", PurplePrimary) { context.openUrl(u) } }
+            if (h.emergency) PillAction(CrisisLine.CALL, PurplePrimary) { CrisisLine.openDialer(context) }
+            h.web?.let { u -> PillAction(if (h.emergency) "Find a helpline" else "Website", PurplePrimary) { context.openUrl(u) } }
         }
     }
 }
@@ -425,12 +415,6 @@ private fun PillAction(label: String, tone: Color, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp)
     ) { Text(label, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
 }
-
-private fun Context.dialNumber(number: String) =
-    runCatching { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-
-private fun Context.textNumber(number: String) =
-    runCatching { startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
 private fun Context.openUrl(url: String) =
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

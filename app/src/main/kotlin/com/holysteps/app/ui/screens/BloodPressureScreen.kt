@@ -60,7 +60,7 @@ fun BloodPressureScreen(state: AppState, onBack: () -> Unit, onNavigate: (String
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg.copy(alpha = 0.7f)).padding(14.dp)) {
                     Text("⚠️ ${a.title}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(a.words, color = Color.White, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
-                    if (a.level == Numbers.Band.URGENT) Text("Call 911 now if you have chest pain, shortness of breath, back pain, numbness or weakness, vision changes or trouble speaking.",
+                    if (a.level == Numbers.Band.URGENT) Text("Call your local emergency number now if you have chest pain, shortness of breath, back pain, numbness or weakness, vision changes or trouble speaking.",
                         color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 Spacer(Modifier.height(12.dp))
@@ -72,7 +72,7 @@ fun BloodPressureScreen(state: AppState, onBack: () -> Unit, onNavigate: (String
                 else -> ReportTab(context, readings, meds, onNavigate)
             }
             Spacer(Modifier.height(16.dp))
-            Text("Home readings help your doctor; they don't diagnose. Categories follow the 2025 AHA/ACC guideline. In an emergency, call 911.",
+            Text("Home readings help your doctor; they don't diagnose. Categories follow the 2025 AHA/ACC guideline. In an emergency, call your local emergency number.",
                 color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp)
             Spacer(Modifier.height(40.dp))
         }

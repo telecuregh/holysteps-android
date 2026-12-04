@@ -65,7 +65,7 @@ private fun WhatTheServerKeeps() {
             color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp
         )
         Text(
-            "Messages show up when either of you opens the app, or within about 15 minutes or more (later in battery saver) as a quiet notification that doesn't say what it's about. This isn't an emergency line. If you need someone now, call your trusted person, or call or text 988.",
+            "Messages show up when either of you opens the app, or within about 15 minutes or more (later in battery saver) as a quiet notification that doesn't say what it's about. This isn't an emergency line. If you need someone now, call your trusted person, or call your local emergency number or a crisis line where you live.",
             color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp)
         )
     }

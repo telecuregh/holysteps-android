@@ -130,11 +130,6 @@ $3.99/mo
 1 to 2 naps
 1 week
 1 year
-1-800-662-4357. Free, confidential treatment referrals for alcohol, drugs and mental health, 24/7, in English and Spanish.
-1-800-944-4773. Information, support and local specialists for moms, dads and partners, plus free online support groups. Not a crisis line.
-1-800-MY-RESET (1-800-697-3738). Call, text or chat, free and confidential, 24/7.
-1-800-QUIT-NOW (1-800-784-8669). Free coaching to quit smoking or vaping.
-1-833-TLC-MAMA (1-833-852-6262). Free, confidential, 24/7 for pregnant and new moms and their families. English, Spanish and 60 more languages.
 1. Acceptance of these Terms
 1. In your browser, go to holysteps.org\n2. Pick your plan\n3. Enter this code when you pay:
 1. Summary
@@ -259,8 +254,8 @@ $3.99/mo
 9. Our intellectual property
 9. Your choices and controls
 90 days
-911 in the US. Change it if you're elsewhere.
-988 Suicide & Crisis Lifeline
+Enter your local emergency number. Until you do, Call opens your phone's dialer.
+The SOS screen's Call button dials this number.
 : your heart slowed by {0} bpm
 A 2.5 km track circles it
 A 20th-century monk whose plain, practical spiritual counsel continues to guide pilgrims today.
@@ -585,7 +580,7 @@ A written AI check on every walk\ncomes with the Maximum plan.
 A young shepherd, a quiet field and a sky full of stars
 A {0}-minute walk now gets you to %,d
 A {0}-minute walk now puts you at %,d
-AI can make mistakes and isn't medical advice. In an emergency, call 911.
+AI can make mistakes and isn't medical advice. In an emergency, call your local emergency number.
 AI coach
 AI features are off, so nothing about your cycle is sent to the AI service.
 AI features are on, so the daily reflection, coach note and chats get your phase and cycle day (like “Luteal phase, day 22”), never your dates or symptoms. Turn AI off in Profile to stop it.
@@ -1330,12 +1325,10 @@ Calf and quad stretch
 Calf raises
 Calf raises & breath
 Call
-Call 911
-Call 988
-Call TLC-MAMA
+Call emergency services
 Call a friend instead of texting.
 Call it off (free in the first 24 hours)
-Call or text 988, or call or text 1-833-TLC-MAMA (1-833-852-6262). Both are free and open 24/7.
+If you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live.
 Call your doctor, midwife or OB today, or your baby's pediatrician if that's easier. Say: "I think I have postpartum depression."
 Call your person
 Call {0}
@@ -2682,7 +2675,7 @@ Gambling trains you to expect fast results. Saving does the opposite: tiny, bori
 Gambling turns money into a number to chase. A small gift to someone who needs it shifts the picture: money buys something real for another person. Keep it small and within your budget. The point is the shift in how you think about it.
 Gaming
 Gave away everything after her husband's sudden death and spent decades in humble, hidden service.
-General wellness guidance, not medical advice. For new or worsening symptoms — and always for any bleeding after menopause — talk with your doctor. In an emergency call 911.
+General wellness guidance, not medical advice. For new or worsening symptoms — and always for any bleeding after menopause — talk with your doctor. In an emergency, call your local emergency number.
 Generosity
 Generosity breaks greed
 Generosity breaks the grip
@@ -3237,7 +3230,7 @@ Honesty about the amount is where change begins.
 Honesty is the way back.
 Hope
 Hope is allowed on hard days. This one will pass.
-Hormone shifts can affect mood. Reach out to someone you trust and get outside today. If it lasts two weeks or more, talk to your doctor — and if you ever feel unsafe, call or text 988.
+Hormone shifts can affect mood. Reach out to someone you trust and get outside today. If it lasts two weeks or more, talk to your doctor — and if you ever feel unsafe, call your local emergency number or a crisis line where you live.
 Hormone therapy and non-hormone treatments both help many women. Ask your doctor which suits you; bring this log.
 Hormones, joints and mood all recover on their own schedule now. Treating rest days as part of the plan keeps you training for years instead of weeks.
 Hosanna, Jesus! Blessed is He who comes in the name of the Lord. Save us. Amen.
@@ -3542,33 +3535,32 @@ If it isn't recording by itself, a notification asks "Track with map?" (at most 
 If one joint suddenly becomes hot, red and very swollen, especially with a fever, get medical help the same day.
 If people close to you do not know the full picture, you are carrying a secret and they are making decisions with missing information. Telling the truth is frightening, and it is also the first real step toward repairing trust. Pick a calm time and keep it simple and factual.
 If she seems warm or flushed, a fan or a cold glass of water says "I see you" without a word.
-If someone is in danger right now, call 911. You can call or text 988, the Suicide & Crisis Lifeline, any time, for yourself or someone else.
+If someone is in danger right now, call your local emergency number. You can also reach out to a crisis line where you live, any time, for yourself or someone else.
 If the Son therefore shall make you free, ye shall be free indeed.
 If there is something you have been hiding, tell one trusted person today.
 If therefore the Son makes you free, you will be free indeed.
-If this is the worst headache of your life or came on suddenly, call 911.
+If this is the worst headache of your life or came on suddenly, call your local emergency number.
 If today is heavy, He is not far off. He comes close.
 If using has been part of your evening, that block of time now feels empty. Plan it from the moment you get home to bedtime: dinner, a walk, a call, a show, a project. A plan removes the question "what do I do now?" which is exactly when the old habit speaks up.
 If we confess our sins, he is faithful and righteous to forgive us the sins, and to cleanse us from all unrighteousness.
 If you add one, Freedom uses it instead.
-If you are in an emergency, call 911. If you are thinking about harming yourself or someone else, call or text 988 (the Suicide & Crisis Lifeline in the United States) or go to the nearest emergency room. HolySteps is not monitored in real time and cannot respond to emergencies.
+If you are in an emergency, call your local emergency number. If you are thinking about harming yourself or someone else, reach out to a crisis line where you live or go to the nearest emergency room. HolySteps is not monitored in real time and cannot respond to emergencies.
 If you are in the European Economic Area, the United Kingdom, or Switzerland, you also have the rights of access, rectification, erasure, restriction, portability, and objection, and the right to withdraw consent and to lodge a complaint with your data-protection authority. Our service providers may process data in the United States; where required we rely on appropriate transfer safeguards such as standard contractual clauses.
 If you can't keep it up for a month, it's too much.
 If you can, add a few minutes to today's walk, and thank God for every one of them.
 If you don't want to get pregnant, use contraception every time.
 If you drink heavily every day, talk to a doctor before you stop. Quitting suddenly can cause dangerous withdrawal, including seizures.
-If you drink heavily or use certain drugs every day, stopping suddenly can be medically dangerous, and with alcohol or sedatives it can be life-threatening. Please talk to a doctor first. If you are in the US, the free, confidential SAMHSA National Helpline (1-800-662-4357) is open 24 hours a day and can point you to help nearby.
-If you feel hopeless or unsafe. Call or text 988, free and confidential, 24/7.
+If you drink heavily or use certain drugs every day, stopping suddenly can be medically dangerous, and with alcohol or sedatives it can be life-threatening. Please talk to a doctor first. A doctor or a counselor can also point you to treatment nearby.
 If you feel tired, borrow His strength. It doesn't run out.
 If you gambled, stop the losses now. Tell your trusted person today, close the door you used, and look at what led to it. The worst move is to chase the loss. Restart in Freedom, change one thing, and keep going.
 If you have an accountability partner, you can have them told when protection goes off. Switch it on in their settings.
-If you have been using daily, talk to a doctor or call the SAMHSA helpline (1-800-662-4357) before you stop.
+If you have been using daily, talk to a doctor before you stop.
 If you have children or mentor someone younger, pray specifically for them by name today.
 If you lose your recovery code, nobody can open your backup, not even us. Keep it somewhere safe, like a password manager or on paper.
-If you might act on these thoughts, or you're worried about the baby's safety, call 911 or go to the nearest emergency room.
-If you might hurt yourself, call or text 988 in the US, or your local emergency number, right now. You don't have to carry this alone.
+If you might act on these thoughts, or you're worried about the baby's safety, call your local emergency number or go to the nearest emergency room.
+If you might hurt yourself, call your local emergency number now, or reach out to a crisis line where you live. You don't have to carry this alone.
 If you need support
-If you or your baby are in danger, or someone shows signs of postpartum psychosis, call 911 or go to the nearest emergency room.
+If you or your baby are in danger, or someone shows signs of postpartum psychosis, call your local emergency number or go to the nearest emergency room.
 If you pass a bakery, shop or kitchen, pray for families who don't have enough to eat.
 If you pass a tree on your walk, remember Jesus sees you and calls you by name.
 If you prayed as you walked, it counts as today's prayer.
@@ -3592,10 +3584,10 @@ If you used to drink or use to handle stress, you'll need new tools: prayer, slo
 If you used, stay calm and stay safe, especially if you have been abstinent for a while, because your tolerance is lower than it was. Tell your trusted person, use Freedom's restart, and look at what led to it. Many people slip on the way to lasting change.
 If you woke up heavy, hand it to Him before you get going.
 If you're carrying sorrow, let yourself feel it on this walk, with Jesus beside you.
-If you're going through something heavy right now, please also talk to someone today — a friend, a pastor, or a counselor. In the US, you can call or text 988 (Suicide & Crisis Lifeline), free and available 24/7.
+If you're going through something heavy right now, please also talk to someone today — a friend, a pastor, or a counselor. If you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live.
 If you're not part of a faith community, research one to visit this week.
-If you've been using daily, talk to a doctor or call SAMHSA's helpline before you stop.
-If you've been using every day, talk to a doctor before you stop — withdrawal from some drugs and pills can be dangerous. After a break your tolerance drops, so the amount you used to take can cause an overdose. If opioids are involved, keep naloxone (Narcan) nearby; it's sold without a prescription. If someone may be overdosing, call 911.
+If you've been using daily, talk to a doctor before you stop.
+If you've been using every day, talk to a doctor before you stop — withdrawal from some drugs and pills can be dangerous. After a break your tolerance drops, so the amount you used to take can cause an overdose. If opioids are involved, keep naloxone (Narcan) nearby; it's sold without a prescription. If someone may be overdosing, call your local emergency number.
 If you've gambled again, don't let shame turn one bet into a binge. The righteous fall and rise again. Be honest quickly, tell someone, close the door you used and restart. A slip is information, not your identity.
 If you've slipped, get up. A slip doesn't erase your progress, and it doesn't mean you can't stay sober. Be honest, tell someone, learn what led to it and start again today. After a break your tolerance is lower, so the amount you used to take can be dangerous.
 Ignoring real fatigue signals just because you "should" feel great
@@ -4633,7 +4625,7 @@ Mercy for the one who has fallen
 Merry Christmas!
 Message my partner
 Messages
-Messages show up when either of you opens the app, or within about 15 minutes or more (later in battery saver) as a quiet notification that doesn't say what it's about. This isn't an emergency line. If you need someone now, call your trusted person, or call or text 988.
+Messages show up when either of you opens the app, or within about 15 minutes or more (later in battery saver) as a quiet notification that doesn't say what it's about. This isn't an emergency line. If you need someone now, call your trusted person, or call your local emergency number or a crisis line where you live.
 Micah
 Midday Breath Reset
 Midday Reset
@@ -4687,7 +4679,7 @@ Money problems create a pull toward a fast fix, and gambling is the fast fix tha
 Money that is gone is gone. Chasing it only makes the hole bigger.
 Money worries
 Money worries can drive people back to gambling in search of a quick fix. Instead, bring every worry to God with prayer and thanksgiving. His peace guards your heart even before the problem is solved.
-Money worry can feel like a constant background hum. Putting your biggest worry on paper, with the facts and the next small step beside it, takes some of the weight off. If worry becomes overwhelming, or you ever have thoughts of harming yourself, contact local emergency services or a crisis line such as 988 in the US.
+Money worry can feel like a constant background hum. Putting your biggest worry on paper, with the facts and the next small step beside it, takes some of the weight off. If worry becomes overwhelming, or you ever have thoughts of harming yourself, call your local emergency number or reach out to a crisis line where you live.
 Month
 Monthly
 Mood
@@ -4856,8 +4848,6 @@ Name: {0}
 Naps: {0}
 Narration uses your phone's built-in voice. Ambience is generated live on your phone — no downloads, works offline.
 Narrator
-National Maternal Mental Health Hotline
-National Problem Gambling Helpline
 Nausea
 Nausea and fatigue may peak around now.
 Nazareth
@@ -5310,7 +5300,7 @@ Pain {0}/10 · {1}{2}
 Pain, tiredness or low mood that's getting worse week by week: book a visit with your doctor.
 Pain: {0} / 10
 Palm Sunday
-Palpitations can come with hot flashes, but get new or frequent ones checked. Chest pain, fainting, or shortness of breath means call 911.
+Palpitations can come with hot flashes, but get new or frequent ones checked. Chest pain, fainting, or shortness of breath means call your local emergency number.
 Parent PIN
 Parent PIN is set
 Park Bench Circuit
@@ -5567,8 +5557,8 @@ Post this week's sermon
 Post-Workout Cool-Down
 Post-Workout Gratitude
 Post-menopause — {0} day
-Postpartum Support International (1-800-944-4773) can connect you with free support groups and specialists near you.
-Postpartum Support International (1-800-944-4773) has free online groups for anxious new parents.
+Your doctor or midwife can also point you to support groups and specialists near you.
+Many places have free support groups for anxious new parents, in person or online.
 Postpartum anxiety and OCD
 Postpartum check-in, tips and help
 Postpartum depression
@@ -5803,8 +5793,7 @@ Quiet progress
 Quiet strength
 Quiet your mind and reset, especially for sleep or stress.
 Quiet your mind and rest in God's presence, especially for sleep or stress.
-Quit coaching and medicines like patches or gum can make it easier — ask your doctor or the Quitline.
-Quitline
+Quit coaching and medicines like patches or gum can make it easier — ask your doctor or pharmacist.
 R {0} min
 Race a personal best — pace, distance, or weight
 Racing heart
@@ -5815,7 +5804,7 @@ Raise your hand to speak
 Rameses, Egypt
 Ran {0} min. 
 Ranges for adults from ACOG and the NIH. Log each period start for a better picture. Not a diagnosis.
-Rare (1 or 2 in 1,000 births), usually in the first weeks. Confusion, seeing or hearing things that aren't there, paranoid or strange beliefs, not sleeping for days without feeling tired, or very fast mood swings. Call 911 or go to the emergency room. Don't leave her alone with the baby. It's treatable, and recovery is the rule.
+Rare (1 or 2 in 1,000 births), usually in the first weeks. Confusion, seeing or hearing things that aren't there, paranoid or strange beliefs, not sleeping for days without feeling tired, or very fast mood swings. Call your local emergency number or go to the emergency room. Don't leave her alone with the baby. It's treatable, and recovery is the rule.
 Rash
 Rating {0}
 Reach a Bible Journey stop / finish it
@@ -6967,7 +6956,7 @@ Talk to one trusted person today about how you are actually doing — not just '
 Talk to someone now
 Talk to yourself the way you'd talk to a friend.
 Talk, pray or study together.
-Talks about hurting herself or the baby: get help now, call 988 or 911
+Talks about hurting herself or the baby: get help now, call your local emergency number
 Tall · stories and Status
 Tandem stance — left foot front
 Tandem stance — right foot front
@@ -7054,7 +7043,6 @@ Testimony & Prayer Wall
 Testimony shared 🎉
 Testosterone also ticks up briefly around ovulation, which is part of why drive and confidence often feel sharper right now.
 Text
-Text 988
 Text one man today and schedule time together — in person, not just online.
 Text size and style
 Text {0}
@@ -7481,7 +7469,7 @@ Thirty brisk minutes — talk-but-not-sing pace. Steps count toward your goal.
 Thirty days is a beginning, not an ending.
 Thirty days. God has begun a good work in you, and he will carry it on. Keep your supports in place: your doctor, your community, your daily check-ins. The next thirty days can be stronger still.
 Thirty days. God has begun a good work in you, and he will complete it. Keep going with what helped you this month, and keep running to him in hard moments.
-Thirty days. God has started something in you, and he will finish it. Keep your doors closed, keep your accountability, keep checking in. If you need more support, call or text 1-800-MY-RESET or find a recovery group. The next thirty days can be stronger still.
+Thirty days. God has started something in you, and he will finish it. Keep your doors closed, keep your accountability, keep checking in. If you need more support, find a recovery group or talk to a counselor. The next thirty days can be stronger still.
 Thirty days. Whatever your counter says, God has been at work in you, and he finishes what he starts. This plan ends, but the journey continues. Keep checking in, keep reaching out, keep running to him in hard moments. The next thirty days can be stronger still.
 This Bible journey is part of a plan.\nWalk through more of Scripture.
 This Privacy Policy explains what information HolySteps (“we,” “us”), a product of Amdan Holdings, collects when you use our app and website, how we use and protect it, who we share it with, and the choices you have. HolySteps handles sensitive information — faith, health, and wellness — so we collect only what the features need and we do not sell it.
@@ -7887,7 +7875,7 @@ Uses fingers to feed herself some food
 Uses fingers to “rake” food towards himself
 Uses her arm to swing at toys
 Uses more gestures than just waving and pointing, like blowing a kiss or nodding yes
-Uses the medical definition: a headache from 2 days before to 3 days after your period starts, in at least 2 of 3 cycles. Log your period starts so this stays accurate. See a doctor for a sudden severe headache, or one with weakness, confusion or trouble speaking (call 911).
+Uses the medical definition: a headache from 2 days before to 3 days after your period starts, in at least 2 of 3 cycles. Log your period starts so this stays accurate. See a doctor for a sudden severe headache, or one with weakness, confusion or trouble speaking (call your local emergency number).
 Uses the phone's motion chip. Never your location.
 Uses your camera to check your exercise form in real time.
 Using often hurts other people, and many people find recovery gets lighter when they begin to make things right. This is not about long speeches. Start by listing who you may owe an honest apology or a repair. You do not have to act on the list today.
@@ -7957,7 +7945,7 @@ Walk
 Walk 1 min+
 Walk Safety
 Walk Safety (safety circle):
-Walk Safety (the safety circle, live walk sharing, the safe-walk timer, and SOS) lets people you invite follow your walk and be alerted if you press SOS or miss a check-in. It depends on your phone having power, a signal, and location turned on, on notifications being allowed on the other phones, and on the other person seeing the alert and acting on it, so an alert can fail or arrive late. It is not an emergency service, we do not monitor it, and it does not contact the police, an ambulance, or anyone else on its own. In an emergency, call 911 (or your local emergency number) first, and do not make Walk Safety your only safety measure.
+Walk Safety (the safety circle, live walk sharing, the safe-walk timer, and SOS) lets people you invite follow your walk and be alerted if you press SOS or miss a check-in. It depends on your phone having power, a signal, and location turned on, on notifications being allowed on the other phones, and on the other person seeing the alert and acting on it, so an alert can fail or arrive late. It is not an emergency service, we do not monitor it, and it does not contact the police, an ambulance, or anyone else on its own. In an emergency, call your local emergency number first, and do not make Walk Safety your only safety measure.
 Walk Safety needs a phone signal to reach your circle and isn't a replacement for emergency services. 
 Walk a little faster for one stretch today and remember the Father who ran.
 Walk a little slower today, and use the pace to be still with God.
@@ -8630,7 +8618,7 @@ You can always pray in your own words, or add it to your Prayer List.
 You can ask us to give you a copy of your information, correct it, or delete your account and the data tied to it. Use Profile → Delete my account in the app, or email support@holysteps.org from an address we can associate with your request (for website purchases) or include your account ID from the Profile screen. We will respond within 30 days, and sooner where the law requires. Deleting your account removes your profile, posts you can be linked to, group memberships, and redeemed-code links, and it releases any license seat. It also takes you out of any safety circle (the circle passes to another member, or is deleted if you were the last) and deletes your live walk, safe-walk timer, and notification address. It also deletes any encrypted backup saved from your account. Live rooms you are hosting end, rooms you hosted no longer show your name, and the reports you sent are deleted. A subscription purchased through Google Play must also be canceled in Google Play. We may need to verify your identity before acting on a request.
 You can be grateful for the body you have and still look after it better.
 You can call it off free within 24 hours.
-You can call or text 1-833-TLC-MAMA (1-833-852-6262) any time to talk it through first.
+If making that call feels hard, tell someone you trust and ask them to sit with you while you do.
 You can celebrate without drinking or using. Joy in God's presence doesn't leave a hangover. Learn new ways to celebrate: a special meal, time with people you love, music, the outdoors.
 You can come back to this anytime.
 You can delete your account and its data from Profile at any time.
@@ -10604,7 +10592,7 @@ Learned from your own days, kept on this phone. It never diagnoses anything: for
 💛 You've had a heavy couple of weeks
 Your check-ins have been low for a while. That's worth talking about with someone: a friend, your doctor, a counselor or your pastor.
 Your check-ins have been low for a while. That's worth talking about with someone: a friend, your doctor or a counselor.
-If you ever feel you might hurt yourself, call or text 988 (Suicide & Crisis Lifeline, US) any time, or your local emergency number.
+If you ever feel you might hurt yourself, call your local emergency number now, or reach out to a crisis line where you live.
 🌤️ A few low days this week
 Be gentle with yourself. Small things help: a short walk in daylight, a prayer, a call with someone you trust.
 Be gentle with yourself. Small things help: a short walk in daylight, a calm session, a call with someone you trust.
@@ -10976,7 +10964,6 @@ Everything in Freedom stays on this phone, encrypted with a key that never leave
 If you or your baby are in danger, or someone shows signs of postpartum psychosis, call {0} or go to the nearest emergency room.
 Find a helpline
 Crisis help where you are
-Call {0} in an emergency, or find a free, confidential helpline in your country.
 3 to 24 letters or numbers. Don't use your real name if you'd rather stay private.
 An account is optional. Without one, HolySteps keeps everything on this phone only.
 Back up this phone
@@ -11080,7 +11067,7 @@ Amdan Holdings — HolySteps. Last updated: November 15, 2026.
 • Encrypted backup (optional, off until you turn it on in Profile → Backup & restore): the app makes a copy of its data on your phone, including your settings and logs (cycle and pregnancy, Body & energy, journals, prayer lists or intentions, the baby tracker and your walks), and Freedom only if you switch that on separately. It encrypts the copy on your phone with a key made from a 24-character recovery code that only you are shown (AES-256-GCM), and sends us only the encrypted file. We keep that file, its size, when it was saved, and a one-way hash of your account ID so each account keeps a single backup; we never receive the recovery code or the key, so we cannot read the backup, and we cannot recover it if you lose the code. The app saves a new backup about once a day. To restore on a new phone, you enter the recovery code, or sign in to your HolySteps account.
 • HolySteps account (optional, in Profile → Account): you choose a username and password. On your phone, the password is turned into two keys (PBKDF2-SHA256, 600,000 rounds); your password itself never leaves the phone. One key is used to sign in through Firebase Authentication, which stores your username in the form username@id.holysteps.org (an address that receives no email) and a protected version of the sign-in key. The other key encrypts your backup's recovery code on your phone; we keep that encrypted code and a one-way hash (SHA-256) of a value made from your recovery code, so the code can reset a forgotten password. We cannot read your recovery code, your backup, or your password. Signing out of a phone removes HolySteps' data from that phone after a last backup.
 We keep information for as long as your account is active and as needed to provide the Service. When you ask us to delete your account, we delete or de-identify the data tied to your account ID, subject to the next sentence. We may keep limited information for as long as needed to meet legal, tax, fraud-prevention, and security obligations (for example payment and license records, and administrator audit logs). Crash reports are kept for the period set by Firebase Crashlytics. Content you posted in a group may be removed or anonymized when your account is deleted. Walk Safety data is short-lived: a live walk is deleted when sharing stops, a timer is deleted when you answer or it fires, an invite code stops working after 24 hours or one use, alerts are kept for about three days, and a circle is deleted when its last member leaves. Live room voice is never stored. A room’s details stay with its group (and go when the group is deleted), and reports are kept while our team reviews them and afterward as moderation records. An encrypted backup is deleted when you turn backup off, when your account is deleted, or when it has not been updated for 400 days. A HolySteps account (username, sign-in key and encrypted recovery code) is kept until you delete the account. A shared baby log is deleted when someone in the family chooses Stop sharing for everyone, or after two years in which nobody in the family has used it.
-You can ask us to give you a copy of your information, correct it, or delete your account and the data tied to it. Use Profile → Delete my account in the app, or email support@holysteps.org from an address we can associate with your request (for website purchases) or include your account ID from the Profile screen. We will respond within 30 days, and sooner where the law requires. Deleting your account removes your profile, posts you can be linked to, group memberships, and redeemed-code links, and it releases any license seat. It also takes you out of any safety circle (the circle passes to another member, or is deleted if you were the last) and deletes your live walk, safe-walk timer, and notification address. It also deletes any encrypted backup saved from your account and, if you created one, your username, sign-in key and encrypted recovery code. Live rooms you are hosting end, rooms you hosted no longer show your name, and the reports you sent are deleted. A subscription purchased through Google Play must also be canceled in Google Play. We may need to verify your identity before acting on a request.
+You can ask us to give you a copy of your information, correct it, or delete your account and the data tied to it. Use Profile → Delete my account in the app, or email support@holysteps.org from an address we can associate with your request (for website purchases) or include your account ID from the Profile screen. We will respond within 30 days, and sooner where the law requires. Deleting your account removes your profile, posts you can be linked to, group memberships, and redeemed-code links, and it releases any license seat. It also deletes your account activity: your devices, app sessions, screen timeline, and sign-in history. It also takes you out of any safety circle (the circle passes to another member, or is deleted if you were the last) and deletes your live walk, safe-walk timer, and notification address. It also deletes any encrypted backup saved from your account and, if you created one, your username, sign-in key and encrypted recovery code. Live rooms you are hosting end, rooms you hosted no longer show your name, and the reports you sent are deleted. A subscription purchased through Google Play must also be canceled in Google Play. We may need to verify your identity before acting on a request.
 • If you pair with a partner, we store the pairing (both account IDs, when it was made, and the first part of the invite code). The first name or nickname you chose, the short items you switch on (such as the date your streak began or your last check-in date), and the messages you and your partner send (up to 200 characters) are encrypted on your phone with a key carried in the second part of the invite code, which we never receive. We store them only in that encrypted form, with who sent each one and when, and we cannot read them. If you turn alerts on, a message is sent when you record a slip or when the filter is switched off; we cannot tell what kind of message it is. We do not store which struggle you are working on. Either of you can end the pairing, which removes it.
 • Partner coaching: if you invite a partner, we store the link (both account IDs, the names you each chose, its status, and the first part of the invite code) and each day's tip. The tip, and anything you choose to share with it (your cycle phase, the days until your period, today's fertility level, or your pregnancy week), is encrypted on your phone with a key carried in the second part of the invite code, which we never receive. Only you and your partner can read it; we cannot.
 That code isn't complete. Ask your partner to send the whole code again.

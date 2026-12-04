@@ -1396,7 +1396,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissAccountPrompt() {
         viewModelScope.launch {
             dataStore.edit { prefs -> prefs[PrefKeys.ACCOUNT_PROMPT_DONE] = true }
-            _state.update { it.copy(hasSeenAccountPrompt = true) }
+            _state.update { it.copy(hasSeenAccountPrompt = true, accountPromptTab = "") }
+        }
+    }
+
+    /**
+     * From setup (onboarding), back to the welcome screen: its "Sign in" button ([signIn] true) or system back on the
+     * first step. Signing in there is the same sign-in as on first launch; "Continue without an account" returns to setup.
+     */
+    fun reopenAccountPrompt(signIn: Boolean) {
+        if (_state.value.hasCompletedOnboarding) return
+        val tab = FirstRunGate.welcomeTab(signIn, Account.username(getApplication()) != null)
+        viewModelScope.launch {
+            dataStore.edit { prefs -> prefs[PrefKeys.ACCOUNT_PROMPT_DONE] = false }
+            _state.update { it.copy(hasSeenAccountPrompt = false, accountPromptTab = tab) }
         }
     }
 
@@ -2873,12 +2886,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return CRISIS_WORDS.any { t.contains(it) }
     }
 
-    /** The crisis line for where the phone is: 988 in the US, otherwise the local emergency number and a directory. */
+    /** Crisis help, the same in every country: the local emergency number or a crisis line where they live, no hotline numbers. */
     private fun crisisNote(): ChatMessage {
-        val country = phoneCountryIso(getApplication())
-        val text = if (CrisisLine.has988(country))
-            "I'm really glad you told me. You don't have to carry this alone. Please call or text 988 right now. It's free, open all day and night, and someone will listen. If you're in danger right now, call 911."
-        else "I'm really glad you told me. You don't have to carry this alone. Please call ${SafetyLogic.defaultEmergencyNumber(country)} right now, or find a free crisis line in your country at findahelpline.com."
+        val text = "I'm really glad you told me. You don't have to carry this alone. ${CrisisLine.MESSAGE} Someone will listen."
         return ChatMessage(id = LOCAL_NOTE_PREFIX + UUID.randomUUID().toString(), role = "assistant", content = text)
     }
 
@@ -3501,7 +3511,7 @@ Respond with:
 3. One brief closing prayer sentence (1 sentence, starts with "Lord,")
 
 Keep the total response under 100 words. Be warm, faith-centered, and genuine.
-Never invent a verse or a reference. If the entry mentions self-harm or wanting to die, gently urge them to call or text 988 now.""" + "\n\n" + Experts.accuracy(true)
+Never invent a verse or a reference. If the entry mentions self-harm or wanting to die, gently urge them to call their local emergency number now, or reach out to a crisis line where they live. Never give a hotline name or phone number.""" + "\n\n" + Experts.accuracy(true)
                         val msgs = listOf(ChatMessage(id = "s", role = "user", content = "My journal entry: $text"))
                         reflection = callAI(systemPrompt, msgs)
                     } catch (_: Exception) { /* use default */ }

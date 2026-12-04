@@ -659,11 +659,11 @@ private val WLine @Composable get() = HarmonyGoldEdge.copy(alpha = 0.28f)
 /** @param onDone called once an account is made, the person is signed in, or they choose to continue without one. */
 @Composable
 @OptIn(ExperimentalComposeUiApi::class)   // AutofillType, so password managers can fill these fields
-fun WelcomeAuthScreen(onDone: () -> Unit) {
+fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val online by remember { ConnectivityObserver.observe(context) }.collectAsState(initial = ConnectivityObserver.isOnlineNow(context))
-    var tab by rememberSaveable { mutableStateOf("create") }   // "create" | "signin" | "forgot"
+    var tab by rememberSaveable { mutableStateOf(startTab) }   // "create" | "signin" | "forgot"
     var username by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     // After the account is made: the sign-up email, while its 6-digit code is entered (or "I'll verify later").
