@@ -99,10 +99,10 @@ fun DrawScope.richWarmLight(light: Boolean) {
     ))
 }
 
-/** A done check: a green gem, lit at the upper left. */
+/** A done check: a satin gold gem, lit at the upper left (gold is the app's one accent). */
 fun DrawScope.drawRichCheck(light: Boolean) {
-    val stops = if (light) arrayOf(0f to Color(0xFF6FDDB0), 0.6f to Color(0xFF23A874), 1f to Color(0xFF17855A))
-        else arrayOf(0f to Color(0xFF7CF0C2), 0.6f to Color(0xFF2FCB8C), 1f to Color(0xFF1E9C6A))
+    val stops = if (light) arrayOf(0f to Color(0xFFE9C77E), 0.6f to Color(0xFFB98D48), 1f to Color(0xFF8A6A2E))
+        else arrayOf(0f to Color(0xFFF7E3B0), 0.6f to Color(0xFFE2BE76), 1f to Color(0xFFB98D48))
     drawCircle(Brush.radialGradient(
         *stops,
         center = Offset(size.width * 0.35f, size.height * 0.3f), radius = (size.minDimension * 0.8f).coerceAtLeast(1f)
@@ -157,18 +157,18 @@ fun Modifier.richPill(shape: Shape, light: Boolean): Modifier = this.clip(shape)
     )
     .border(1.dp, if (light) Color(0xFFD2C3A8) else Color(0xFF3A4766), shape)
 
-/** A list row inside a card; a done row is rich emerald (Dark) or soft green (Light). */
+/** A list row inside a card; a done row is warm gold-on-navy (Dark) or soft gold sand (Light). */
 fun Modifier.richRow(shape: Shape, light: Boolean, done: Boolean): Modifier {
     val fill = when {
-        light && done -> Brush.horizontalGradient(listOf(Color(0xFFCFE6D7), Color(0xFFBFDCCB)))
+        light && done -> Brush.horizontalGradient(listOf(Color(0xFFF4E6C6), Color(0xFFEEDCB4)))
         light -> Brush.horizontalGradient(listOf(Color(0xFFF1E9DC), Color(0xFFEAE1D1)))
-        done -> Brush.horizontalGradient(0f to Color(0xFF17614D), 0.7f to Color(0xFF11463C), 1f to Color(0xFF0F3B35))
+        done -> Brush.horizontalGradient(0f to Color(0xFF2E2D33), 0.7f to Color(0xFF242436), 1f to Color(0xFF1D2034))
         else -> Brush.horizontalGradient(listOf(Color(0xFF1F2944), Color(0xFF19213A)))
     }
     val rim = when {
-        light && done -> Color(0xFF8CC4A6)
+        light && done -> Color(0xFFD2B57A)
         light -> Color(0xFFDCCFB8)
-        done -> Color(0x7350D2A0)
+        done -> Color(0x73E2BE76)
         else -> Color(0x297891D2)
     }
     return this.clip(shape).background(fill).border(1.dp, rim, shape)
@@ -182,5 +182,5 @@ fun Modifier.richCircle(light: Boolean): Modifier = this.clip(CircleShape)
     )
     .border(1.dp, if (light) Color(0x73B98C3C) else Color(0x4DE2BE76), CircleShape)
 
-/** Text on a rich done (emerald) row in Dark: lighter than muted so it reads on the green. */
-val RichDoneSubtext = Color(0xFFCFE3DA)
+/** Text on a rich done row in Dark: a warm pale gold, lighter than muted so it reads on the row. */
+val RichDoneSubtext = Color(0xFFE9DCC0)

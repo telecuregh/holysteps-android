@@ -28,7 +28,7 @@ enum class MensPhase(
     val mindsetTipPool: List<String>
 ) {
     PEAK(
-        "Peak Drive", "⚡", "#10B981",
+        "Peak Drive", "⚡", "#E2BE76",
         "Your sleep and recovery look good: a fine day for a harder workout, a longer walk or your biggest task.",
         moveIdeasPool = listOf(
             "Heaviest lifting session of the week",
@@ -55,7 +55,7 @@ enum class MensPhase(
         )
     ),
     BUILD(
-        "Build Mode", "💪", "#F59E0B",
+        "Build Mode", "💪", "#E8CC93",
         "A steady day. Keep your usual routine, build your step streak and repeat what worked yesterday.",
         moveIdeasPool = listOf(
             "Repeat a workout that worked well earlier this week",
@@ -82,7 +82,7 @@ enum class MensPhase(
         )
     ),
     REST(
-        "Active Rest", "🌙", "#8B5CF6",
+        "Active Rest", "🌙", "#8FA6D6",
         "Your body shows some strain (short sleep, a higher resting heart rate or a big day yesterday). Keep it easy: gentle walks, mobility, good sleep.",
         moveIdeasPool = listOf(
             "Easy walk, no pace targets",
@@ -109,7 +109,7 @@ enum class MensPhase(
         )
     ),
     RESET(
-        "Reset Day", "🔄", "#F43F5E",
+        "Reset Day", "🔄", "#C9B48A",
         "Several signs point to rest. Prioritize sleep, keep movement gentle, and spend time with people you love.",
         moveIdeasPool = listOf(
             "Walk with no goal other than being outside",
@@ -359,11 +359,12 @@ data class UserProfile(
 )
 
 // ── Cycle phase (women) ───────────────────────────────────────────────────────
+/** [colorHex] is the phase's tone on screen, in the navy and gold system: rose for period days, muted blue, gold, champagne. */
 enum class CyclePhase(val label: String, val emoji: String, val colorHex: String) {
-    MENSTRUAL("Menstrual", "🌹", "#F43F5E"),
-    FOLLICULAR("Follicular", "🌱", "#10B981"),
-    OVULATION("Ovulation", "✨", "#F59E0B"),
-    LUTEAL("Luteal", "🌙", "#8B5CF6")
+    MENSTRUAL("Menstrual", "🌹", "#E57A9E"),
+    FOLLICULAR("Follicular", "🌱", "#8FA6D6"),
+    OVULATION("Ovulation", "✨", "#E2BE76"),
+    LUTEAL("Luteal", "🌙", "#C9B48A")
 }
 
 /**

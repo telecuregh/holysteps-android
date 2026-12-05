@@ -24,18 +24,21 @@ import androidx.compose.ui.res.imageResource
 import com.holysteps.app.data.ThemeMode
 
 // ── Brand accents ─────────────────────────────────────────────────────────────
-val PurplePrimary = Color(0xFF8B5CF6)
-val PurpleLight = Color(0xFFA78BFA)
-val PurpleDark = Color(0xFF6C3CE1)
-val GreenPrimary = Color(0xFF059669)
-val GreenLight = Color(0xFF34D399)
-val GreenDark = Color(0xFF064E3B)
-val PinkCycle = Color(0xFFF43F5E)
-val GreenCycle = Color(0xFF10B981)
-val AmberCycle = Color(0xFFF59E0B)
-val PurpleCycle = Color(0xFF8B5CF6)
-val GoldPrimary = Color(0xFFF59E0B)
-val GoldLight = Color(0xFFFBBF24)
+// One accent: gold on deep navy. The old purple, green and amber names are kept (hundreds of screens use them) but
+// now all resolve to the gold family, so nothing off-brand shows as chrome. Deep gold (white text reads at about 5:1)
+// for fills on the light page; satin gold for lines and text on navy. Rose stays for period days only.
+val PurplePrimary = Color(0xFF8A6A2E)
+val PurpleLight = Color(0xFFE2BE76)
+val PurpleDark = Color(0xFF6B4F22)
+val GreenPrimary = Color(0xFF8A6A2E)
+val GreenLight = Color(0xFFE8CC93)
+val GreenDark = Color(0xFF3A2C12)
+val PinkCycle = Color(0xFFE57A9E)
+val GreenCycle = Color(0xFF8FA6D6)
+val AmberCycle = Color(0xFFE2BE76)
+val PurpleCycle = Color(0xFFC9B48A)
+val GoldPrimary = Color(0xFFD9AE5E)
+val GoldLight = Color(0xFFE8CC93)
 
 // ── Harmony Design System Tokens (matches design-target.jpg) ──────────────────
 /** True while the Sea theme is chosen: the Harmony tokens below turn to slate and champagne (set by HolyStepsTheme). */
@@ -53,10 +56,10 @@ val HarmonyPeachItalic: Color get() = if (SeaActive.value) Color(0xFFECDDC4) els
 val HarmonyGoldButton: Color get() = if (SeaActive.value) Color(0xFFD4BC9E) else Color(0xFFE2BE76)  // gold as one color (fills use satinGold where they can)
 val HarmonyOnGold = Color(0xFF2B2110)
 
-// Four-pillar ring palette
-val HarmonyRingFaith = Color(0xFF9D7FEA)   // violet
-val HarmonyRingBody = Color(0xFF56B892)    // green
-val HarmonyRingMind = Color(0xFF64A5E8)    // blue
+// Four-pillar ring palette, toned to the navy and gold system: two golds, a muted navy blue, and rose for the cycle.
+val HarmonyRingFaith = Color(0xFFE8CC93)   // pale gold
+val HarmonyRingBody = Color(0xFFE2BE76)    // satin gold
+val HarmonyRingMind = Color(0xFF8FA6D6)    // muted navy blue
 val HarmonyRingCycle = Color(0xFFE57A9E)   // rose
 
 data class HolyStepsColors(
@@ -128,8 +131,8 @@ private val LightPalette = HolyStepsColors(
     textSubtle = Color(0xFF6B6458),
     warning = Color(0xFFA4281B),
     isLight = true,
-    purpleText = Color(0xFF6A4E8C),
-    greenText = Color(0xFF3E6A4C),
+    purpleText = Color(0xFF7F5C2B),
+    greenText = Color(0xFF6E5427),
     goldText = Color(0xFF7F5C2B),
     overlayTint = RichOverlayLight,
 )
@@ -162,8 +165,8 @@ private val CanvasLightPalette = HolyStepsColors(
     textSubtle = Color(0xFF6B6458),
     warning = Color(0xFFA4281B),
     isLight = true,
-    purpleText = Color(0xFF5A4A8C),
-    greenText = Color(0xFF2E6A4C),
+    purpleText = Color(0xFF7F5C2B),
+    greenText = Color(0xFF6E5427),
     goldText = Color(0xFF7F5C2B),
     overlayTint = RichOverlayLight,
 )
@@ -240,13 +243,13 @@ private fun colorSchemeBase(p: HolyStepsColors) = if (p.isLight) {
         // Deep polished gold (white text on it reads at 5:1).
         primary = Color(0xFF7F5C2B),
         onPrimary = Color(0xFFFFFFFF),
-        secondary = Color(0xFF4F6F5E),
+        secondary = Color(0xFF6E5427),
         onSecondary = Color(0xFFFBF8F3),
         background = p.bgDark,
         onBackground = p.textPrimary,
         surface = p.bgSurface,
         onSurface = p.textPrimary,
-        tertiary = Color(0xFF4F6F5E),
+        tertiary = Color(0xFF6E5427),
         outline = Color(0xFFE4DCCF),
         surfaceVariant = Color(0xFFEAE3D8),
         onSurfaceVariant = p.textMuted,
