@@ -49,7 +49,7 @@ internal fun shareSeasonWalk(ctx: android.content.Context, walk: SeasonWalk) {
 fun SeasonHomeCard(state: AppState, onOpen: (String) -> Unit, todayOverride: String? = null) {
     if (!state.user.contentMode.isFaith) return
     val today = todayOverride ?: remember(state.todaySteps / 500, state.planClock) { todayString() }
-    val walk = SeasonWalks.current(today) ?: return
+    val walk = SeasonWalks.current(today, state.user.faithTradition == FaithTradition.ORTHODOX) ?: return
     val p = SeasonWalks.progress(walk, state.stepHistory, state.todaySteps, today)
     val unit = state.user.distanceUnit
     val ctx = LocalContext.current

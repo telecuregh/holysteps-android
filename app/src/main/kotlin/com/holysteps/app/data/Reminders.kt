@@ -130,7 +130,7 @@ internal suspend fun postFaithReminder(ctx: Context): ReminderTime {
     val thought = reflectionOfTheDay(dayOfYear).thought
 
     // A season walk (Advent's Walk to Bethlehem) on one of its days: today's reading is the reminder.
-    val season = if (faith) SeasonWalks.current(today)?.takeIf { it.dayNumber(today) in 1..it.dayCount } else null
+    val season = if (faith) SeasonWalks.current(today, prefs[PrefKeys.FAITH_TRADITION] == FaithTradition.ORTHODOX.name)?.takeIf { it.dayNumber(today) in 1..it.dayCount } else null
     val seasonDay = season?.days?.getOrNull(season.dayNumber(today) - 1)
     // The Sabbath: no streak nudges, only rest.
     val sabbath = DayPlan.isSabbath(today, prefs[PrefKeys.SABBATH_DAY] ?: 0)

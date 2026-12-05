@@ -581,7 +581,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             }
             val ringsSection: @Composable () -> Unit = {
                 HomeHarmonyRings(state, isMale, onNavigate)
-                if (state.user.contentMode.isFaith && SeasonWalks.current(todayString()) != null) Spacer(Modifier.height(16.dp))
+                if (state.user.contentMode.isFaith && SeasonWalks.current(todayString(), state.user.faithTradition == FaithTradition.ORTHODOX) != null) Spacer(Modifier.height(16.dp))
             }
             val shortcutsSection: @Composable () -> Unit = {
                 // The six things this person uses most, learned on this phone (their onboarding picks until then).

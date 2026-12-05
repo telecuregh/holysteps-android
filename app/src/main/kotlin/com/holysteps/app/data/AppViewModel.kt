@@ -1797,7 +1797,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val stillDone = prayerKeys.count { (prefs[it] ?: "") == today }
             // A season-walk day prayed today also holds today's streak, so it stays.
             val read = (prefs[PrefKeys.SEASON_READ] ?: "").split("|").toSet()
-            val seasonToday = SeasonWalks.ALL.any { w -> runCatching { "${w.id}:${w.dayNumber(today)}" in read }.getOrDefault(false) }
+            val seasonToday = SeasonWalks.around(today, prefs[PrefKeys.FAITH_TRADITION] == FaithTradition.ORTHODOX.name).any { w -> runCatching { "${w.id}:${w.dayNumber(today)}" in read }.getOrDefault(false) }
             val u = PrayerUndo.unmark(PrayerUndo.today(prefs[PrefKeys.PRAYER_UNDO], today), index, stillDone, seasonToday)
             val r = PrayerUndo.today(prefs[PrefKeys.PRAYER_UNDO], today)
             if (u.restoreStreak) {

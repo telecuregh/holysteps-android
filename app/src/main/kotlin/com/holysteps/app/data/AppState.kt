@@ -1335,39 +1335,6 @@ fun phasePlan(phase: CyclePhase, daySeed: Int = todayEpochDay()): PhasePlan {
     )
 }
 
-// ── Daily verses (expanded for 30-day rotation) ───────────────────────────────
-val DAILY_VERSES = listOf(
-    DailyVerse("Be still, and know that I am God: I will be exalted among the heathen, I will be exalted in the earth.", "Psalm 46:10"),
-    DailyVerse("I can do all things through Christ which strengtheneth me.", "Philippians 4:13"),
-    DailyVerse("The Lord is my shepherd; I shall not want.", "Psalm 23:1"),
-    DailyVerse("Trust in the Lord with all thine heart; and lean not unto thine own understanding.", "Proverbs 3:5"),
-    DailyVerse("For I know the thoughts that I think toward you, saith the Lord, thoughts of peace, and not of evil, to give you an expected end.", "Jeremiah 29:11"),
-    DailyVerse("Casting all your care upon him; for he careth for you.", "1 Peter 5:7"),
-    DailyVerse("The Lord thy God in the midst of thee is mighty; he will save, he will rejoice over thee with joy; he will rest in his love, he will joy over thee with singing.", "Zephaniah 3:17"),
-    DailyVerse("Strength and honour are her clothing; and she shall rejoice in time to come.", "Proverbs 31:25"),
-    DailyVerse("Come unto me, all ye that labour and are heavy laden, and I will give you rest.", "Matthew 11:28"),
-    DailyVerse("The joy of the Lord is your strength.", "Nehemiah 8:10"),
-    DailyVerse("I will praise thee; for I am fearfully and wonderfully made: marvellous are thy works; and that my soul knoweth right well.", "Psalm 139:14"),
-    DailyVerse("Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.", "Matthew 5:16"),
-    DailyVerse("Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God.", "Philippians 4:6"),
-    DailyVerse("He giveth power to the faint; and to them that have no might he increaseth strength.", "Isaiah 40:29"),
-    DailyVerse("Have not I commanded thee? Be strong and of a good courage; be not afraid, neither be thou dismayed: for the Lord thy God is with thee whithersoever thou goest.", "Joshua 1:9"),
-    DailyVerse("The Lord is my light and my salvation; whom shall I fear? the Lord is the strength of my life; of whom shall I be afraid?", "Psalm 27:1"),
-    DailyVerse("Delight thyself also in the Lord; and he shall give thee the desires of thine heart.", "Psalm 37:4"),
-    DailyVerse("And whatsoever ye do, do it heartily, as to the Lord, and not unto men.", "Colossians 3:23"),
-    DailyVerse("Two are better than one; because they have a good reward for their labour.", "Ecclesiastes 4:9"),
-    DailyVerse("Have not I commanded thee? Be strong and of a good courage; be not afraid, neither be thou dismayed: for the Lord thy God is with thee whithersoever thou goest.", "Joshua 1:9"),
-    DailyVerse("Walk worthy of the vocation wherewith ye are called.", "Ephesians 4:1"),
-    DailyVerse("Thy word is a lamp unto my feet, and a light unto my path.", "Psalm 119:105"),
-    DailyVerse("But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you.", "Matthew 6:33"),
-    DailyVerse("Greater love hath no man than this, that a man lay down his life for his friends.", "John 15:13"),
-    DailyVerse("I press toward the mark for the prize of the high calling of God in Christ Jesus.", "Philippians 3:14"),
-    DailyVerse("Therefore if any man be in Christ, he is a new creature: old things are passed away; behold, all things are become new.", "2 Corinthians 5:17"),
-    DailyVerse("And let us not be weary in well doing: for in due season we shall reap, if we faint not.", "Galatians 6:9"),
-    DailyVerse("Now faith is the substance of things hoped for, the evidence of things not seen.", "Hebrews 11:1"),
-    DailyVerse("Being confident of this very thing, that he which hath begun a good work in you will perform it until the day of Jesus Christ.", "Philippians 1:6"),
-    DailyVerse("And be not conformed to this world: but be ye transformed by the renewing of your mind, that ye may prove what is that good, and acceptable, and perfect, will of God.", "Romans 12:2"),
-)
 
 // ── Whole-Person Daily Score (cross-tab) ───────────────────────────────────────
 // One number each morning blending spiritual, physical, and body-rhythm signals —
