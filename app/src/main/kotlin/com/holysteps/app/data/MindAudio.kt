@@ -2797,10 +2797,10 @@ And if it ever gets heavy enough that you think about not being here, reach out 
 You don't have to feel this way forever. Getting help is how a lot of strong men got their lives back.
 """),
         mind("mtalk_dark_thoughts", "men", MindKind.TALK, "Depression", "If You've Thought About Not Being Here", "You're not the only one, and these thoughts can pass. What to do right now.",
-            true, listOf(MindSource("CDC: Suicide Data and Statistics", "https://www.cdc.gov/suicide/facts/data.html"), MindSource("SAMHSA NSDUH 2024: Treatment among adults with serious thoughts of suicide", "https://www.samhsa.gov/data/sites/default/files/reports/rpt56991/2025-nsduh-mh-tx-adult-suicide.pdf")), """
+            true, listOf(MindSource("CDC: Suicide Data and Statistics", "https://www.cdc.gov/suicide/facts/data.html"), MindSource("National Survey on Drug Use and Health 2024: Treatment among adults with serious thoughts of suicide", "https://www.samhsa.gov/data/sites/default/files/reports/rpt56991/2025-nsduh-mh-tx-adult-suicide.pdf")), """
 If you're listening to this because you've had thoughts about not wanting to be alive, I'm really glad you pressed play. Stay with me for a few minutes.
 
-First, you're not the only one. A national survey from SAMHSA estimated that in 2024, about fourteen million adults in this country had serious thoughts of suicide. Fourteen million. That's a lot of people sitting with the same heavy thing you are, most of them not saying it out loud.
+First, you're not the only one. A large national survey estimated that in 2024, about fourteen million adults in this country had serious thoughts of suicide. Fourteen million. That's a lot of people sitting with the same heavy thing you are, most of them not saying it out loud.
 
 And this hits men especially hard. The CDC reports that men make up about half the population but nearly eighty percent of suicide deaths. Men are also less likely to reach out first. So if you're a man feeling this, you're right in the middle of something a lot of men face, and a lot of men have come through.
 
@@ -3091,7 +3091,7 @@ And if drinking is tied up with thoughts of not wanting to be here, reach out to
 It's not about willpower. It's about getting the right help.
 """),
         mind("mtalk_betting", "men", MindKind.TALK, "Recovery", "When the Bet Is Betting You", "Sports betting apps are everywhere now. How to tell when it's a problem, and where to call.",
-            false, listOf(MindSource("NBC News (2024): Gambling addiction hotlines say volume is up as online sports betting booms", "https://www.nbcnews.com/health/mental-health/gambling-addiction-hotline-calls-online-sports-betting-rcna145539")), """
+            false, listOf(MindSource("NBC News (2024): Online sports betting and gambling addiction", "https://www.nbcnews.com/health/mental-health/gambling-addiction-hotline-calls-online-sports-betting-rcna145539")), """
 A few years ago, betting on a game meant knowing a guy, or taking a trip. Now it's an app on your phone, open twenty-four seven, with ads during every commercial break. And for a lot of men, that's become a real problem, fast.
 
 After the Supreme Court cleared the way in 2018, most states legalized sports betting. And problem gambling helplines across the country started seeing more calls. NBC News talked to directors of several problem gambling centers, and they said the callers are getting younger, often men in their twenties and thirties, and the situations are getting more serious. People losing savings, losing homes, losing relationships.
@@ -3253,7 +3253,7 @@ Talk to someone if it's taking over. If you're obsessed with your body, anxious 
 You are more than a body. And the body you have deserves respect, not punishment.
 """),
         mind("mtalk_therapy", "men", MindKind.TALK, "Recovery", "Your First Therapy Appointment", "What therapy actually is, what happens the first time, and how to find someone who fits.",
-            false, listOf(MindSource("CDC NCHS Data Brief 564: Mental Health Treatment Among Adults, 2024", "https://www.cdc.gov/nchs/products/databriefs/db564.htm"), MindSource("SAMHSA: FindTreatment.gov", "https://findtreatment.gov")), """
+            false, listOf(MindSource("CDC NCHS Data Brief 564: Mental Health Treatment Among Adults, 2024", "https://www.cdc.gov/nchs/products/databriefs/db564.htm"), MindSource("FindTreatment.gov (treatment locator)", "https://findtreatment.gov")), """
 A lot of men have never been to therapy, and honestly, a lot of men have no idea what it even looks like. So let's take the mystery out of it.
 
 First, you'd be in the minority if you went. The CDC's most recent data, from 2024, found that about eleven percent of men got counseling or therapy from a mental health professional in the past year. Women were more likely to go. So if you've never been, that's normal. But it doesn't mean it isn't for you.

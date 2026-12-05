@@ -71,6 +71,26 @@ test("cycle circle: join by code with your name, post, and limits", async () => 
   await assertFails(setDoc(doc(db("stranger"), "cycleCircles/c1/posts/p5"), post("stranger")));
 });
 
+test("cycle circle: anonymous posts carry a pseudonym, never the account id", async () => {
+  await seed(async d => {
+    await setDoc(doc(d, "users/ama"), { isPremium: true, premiumExpiresAt: 0 });
+    await setDoc(doc(d, "users/efua"), { isPremium: true, premiumExpiresAt: 0 });
+    await setDoc(doc(d, "cycleCircles/c1"), { ...circle("ama"), memberUids: ["ama", "efua"], memberNames: ["Ama", "Efua"] });
+  });
+  const e = db("efua");
+  const anon = { pseudonym: "a1b2c3d4e5f6a7b8", text: "Hard week", createdAt: now(), flagged: false, hidden: false };
+  const batch = (id, data, owner) => { const b = writeBatch(e); b.set(doc(e, `cycleCircles/c1/posts/${id}`), data); b.set(doc(e, `cycleCircles/c1/postOwners/${id}`), { uid: owner }); return b.commit(); };
+  await assertSucceeds(batch("a1", anon, "efua"));
+  await assertFails(batch("a2", anon, "ama"));                                           // claiming someone else as owner
+  await assertFails(batch("a3", { ...anon, authorUid: "efua" }, "efua"));                // no account id on an anonymous post
+  await assertFails(setDoc(doc(e, "cycleCircles/c1/posts/a4"), anon));                   // the owner record is required
+  await assertFails(getDoc(doc(db("ama"), "cycleCircles/c1/postOwners/a1")));            // members can't map a post to a person
+  await assertSucceeds(getDoc(doc(e, "cycleCircles/c1/postOwners/a1")));
+  await assertSucceeds(updateDoc(doc(e, "cycleCircles/c1/posts/a1"), { hidden: true }));
+  await assertSucceeds(deleteDoc(doc(e, "cycleCircles/c1/posts/a1")));
+  await assertSucceeds(deleteDoc(doc(e, "cycleCircles/c1/postOwners/a1")));
+});
+
 test("banned accounts can't post", async () => {
   await seed(async d => {
     await setDoc(doc(d, "users/bad"), { displayName: "Bad", banned: true });

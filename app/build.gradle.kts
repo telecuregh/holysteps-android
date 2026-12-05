@@ -184,6 +184,8 @@ dependencies {
     // call Firestore/Auth's Task-based APIs as plain suspend functions.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("com.google.android.gms:play-services-location:21.0.1")
+    // Block Store: keeps the backup recovery code on the phone and moves it to a new phone (the default, no server copy).
+    implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
     // Play Integrity API — enterprise-grade device attestation (LocationIntegrityChecker, Play build).
     // Token verification happens server-side; client requests the token and relays it via integrityListener.
     implementation("com.google.android.play:integrity:1.4.0")

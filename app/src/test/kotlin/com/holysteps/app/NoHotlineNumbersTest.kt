@@ -16,7 +16,7 @@ class NoHotlineNumbersTest {
 
     private val hotline = Regex(
         """(?<![\w.,])(988|911|741741|838255)(?![\w])|\b1-8\d\d-[\dA-Z]|nine[ ,-]+eight[ ,-]+eight|nine[ ,-]+one[ ,-]+one|""" +
-            """one,? eight (hundred|three three)|nueve[ ,-]+ocho[ ,-]+ocho|Crisis Text Line|Crisis Lifeline|TLC.MAMA""",
+            """one,? eight (hundred|three three)|nueve[ ,-]+ocho[ ,-]+ocho|Crisis Text Line|Crisis Lifeline|TLC.MAMA|(?<![\w./])SAMHSA(?![\w.])|National Helpline|Violence Hotline""",
         RegexOption.IGNORE_CASE
     )
 

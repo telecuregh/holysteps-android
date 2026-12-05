@@ -527,8 +527,11 @@ data class CycleCircleDoc(
 )
 
 data class CycleCirclePostDoc(
+    /** Blank on anonymous posts: those carry only [pseudonym]; who wrote one is in posts' postOwners/{postId}. */
     val authorUid: String = "",
     val authorName: String = "",
+    /** A random id per circle per person, the same on iPhone and Android, never the account id. */
+    val pseudonym: String = "",
     val text: String = "",
     val createdAt: Long = 0L,
     val flagged: Boolean = false,

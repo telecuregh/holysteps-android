@@ -6100,7 +6100,6 @@ Runs
 Russian Wonderworker
 Ruth
 Ruth in the Barley Fields
-SAMHSA National Helpline
 SOS from {0}. They need help.
 SOS is active. Tap if you're safe
 SOS, missed safe-walk timers, and "I'm safe" or "checked in" from people in your safety circle

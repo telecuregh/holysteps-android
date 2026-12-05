@@ -37,16 +37,34 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 @Composable
-fun JournalScreen(viewModel: AppViewModel, state: AppState) {
+fun JournalScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
     var showNewEntry by remember { mutableStateOf(false) }
     var selectedEntry by remember { mutableStateOf<JournalEntry?>(null) }
+    // An entry with crisis words: the local crisis card first; its text goes to the AI only on "Send to AI anyway".
+    var crisisText by remember { mutableStateOf<String?>(null) }
+    crisisText?.let { t ->
+        val aiPossible = com.holysteps.app.data.AiHealthContext.journalMayUseAi(state.aiFeaturesOn, state.aiHealthContext)
+        androidx.compose.ui.window.Dialog(onDismissRequest = { crisisText = null }) {
+            Column(Modifier.clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(16.dp)) {
+                com.holysteps.app.ui.components.CrisisCard(onSafetyPlan = { crisisText = null; showNewEntry = false; onNavigate(com.holysteps.app.data.CrisisWords.SAFETY_PLAN_ROUTE) })
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { viewModel.saveJournalEntry(t); crisisText = null; showNewEntry = false }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Save on my phone only")
+                }
+                if (aiPossible) TextButton(onClick = { viewModel.saveJournalEntry(t, sendAnyway = true); crisisText = null; showNewEntry = false }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Save and send to AI anyway", color = TextMuted)
+                }
+                TextButton(onClick = { crisisText = null }, modifier = Modifier.fillMaxWidth()) { Text("Keep writing", color = TextMuted) }
+            }
+        }
+    }
 
     when {
         showNewEntry -> NewJournalEntryView(
             isLoading = state.journalLoading,
             onSave = { text ->
-                viewModel.saveJournalEntry(text)
-                showNewEntry = false
+                if (com.holysteps.app.data.CrisisWords.matches(text)) crisisText = text
+                else { viewModel.saveJournalEntry(text); showNewEntry = false }
             },
             onBack = { showNewEntry = false }
         )

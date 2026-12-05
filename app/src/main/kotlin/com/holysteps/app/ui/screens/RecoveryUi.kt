@@ -81,6 +81,8 @@ internal fun RecoveryEmailSteps(
     var info by remember { mutableStateOf("") }
     var cooldown by remember { mutableStateOf(0) }
     var autoSent by rememberSaveable { mutableStateOf(false) }
+    // Server escrow of the recovery code: opt-in, off by default.
+    var escrow by rememberSaveable { mutableStateOf(Recovery.escrowOn(context)) }
     // The code was right but the email is another account's recovery email: offer to move it here, or use another.
     var inUse by remember { mutableStateOf<Recovery.EmailInUse?>(null) }
     // "Restore my backup": with the backup's code when the server sent it, otherwise through the recovery email.
@@ -102,7 +104,7 @@ internal fun RecoveryEmailSteps(
             val ready = if (setUpBackup) Recovery.ensureBackup(context) else Result.success(Unit)
             if (ready.isFailure) {
                 error = ready.exceptionOrNull()?.message ?: "Backup couldn't be turned on. Try again."
-            } else Recovery.enroll(context, email).fold(
+            } else Recovery.enroll(context, email, escrow).fold(
                 { phase = "code"; code = ""; cooldown = RESEND_SECONDS; if (resend) info = "We sent a new code to ${Recovery.normalizeEmail(email)}." },
                 { error = it.message ?: "We couldn't send the email right now. Try again later." })
             if (error.isNotEmpty() && requireEmail && emailSaved)
@@ -114,7 +116,8 @@ internal fun RecoveryEmailSteps(
 
     when (phase) {
         "done" -> {
-            Text("Your recovery email is verified. If you lose your phone, password or recovery code, HolySteps can help you get back in with ${Recovery.normalizeEmail(email)}.",
+            Text(if (escrow) "Your recovery email is verified. If you lose your phone, password or recovery code, HolySteps can send your recovery code to ${Recovery.normalizeEmail(email)}."
+                else "Your recovery email is verified. It can help you get back into your account. Your backup still opens only with your recovery code, so keep it safe.",
                 color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(14.dp))
             CarePill("Done", tone, Modifier.fillMaxWidth(), filled = true) { onFinished(true) }
@@ -124,6 +127,11 @@ internal fun RecoveryEmailSteps(
             Spacer(Modifier.height(10.dp))
             RecoveryEmailField(email, { email = it; error = "" }, null)
             Text(Recovery.PRIVACY_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = escrow, onCheckedChange = { escrow = it })
+                Text(Recovery.ESCROW_LABEL, color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
+            }
+            if (escrow) Text(Recovery.ESCROW_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (emailSaved) CarePill(laterLabel, tone, Modifier.weight(1f)) { if (!sending) onFinished(false) }
@@ -192,32 +200,52 @@ internal fun RecoveryEmailSteps(
 }
 
 /**
- * The required "Add your email" step, full screen: shown once to anyone on this phone who hasn't given an email
- * (people without an account right after the welcome screen, and people already using HolySteps). It can't be
- * skipped; only verifying the email may wait. It makes sure there's a recovery code and a daily encrypted backup,
- * then sends the 6-digit code to the email, exactly like sign-up.
+ * The one-time "Back up your data" step, full screen, and skippable ("Not now"). The default is an encrypted backup
+ * whose recovery code stays with the person: on this phone and in Google's Block Store (which moves it to their next
+ * Android phone), never on HolySteps' server. A recovery email, which makes HolySteps keep a sealed copy of the code
+ * (server escrow), is optional and only added if they choose it here or later in Backup & restore.
  */
 @Composable
 fun RecoveryEmailGate(onDone: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var withEmail by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().background(BgDark).statusBarsPadding().navigationBarsPadding().imePadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp)
     ) {
-        Text("Add your email", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 26.sp)
+        Text("Back up your data", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 26.sp)
         Spacer(Modifier.height(8.dp))
-        Text("HolySteps keeps an encrypted backup of your data that only your recovery code can open. Your email is how we help you get back in if you lose your phone, password or recovery code.",
+        Text("HolySteps can keep an encrypted backup of your data that only your recovery code can open. The code stays with you: on this phone, and in Google's Block Store, which brings it to your next Android phone (end-to-end encrypted when your phone has a screen lock). HolySteps' server never gets the code.",
             color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
         Spacer(Modifier.height(6.dp))
-        Text("You can see your recovery code any time in Profile, Backup & restore.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+        Text("You can see your recovery code any time in Profile, Backup & restore. No email needed.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
         // Someone coming back after a reinstall brings their old data back instead of starting a new backup.
         var restoring by remember { mutableStateOf(false) }
         if (restoring) RestoreDialog(onDismiss = { restoring = false })
         Spacer(Modifier.height(10.dp))
         RLink("Already have a backup? Restore it", RGreen) { restoring = true }
         Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(20.dp)) {
-            RecoveryEmailSteps(initialEmail = null, autoSend = false, tone = RGreen, laterLabel = "I'll verify later",
-                requireEmail = true, setUpBackup = true) { onDone() }
+        CarePill(if (busy) "Turning on…" else "Turn on encrypted backup", RGreen, Modifier.fillMaxWidth(), filled = !busy) {
+            if (busy) return@CarePill
+            busy = true; error = ""
+            scope.launch {
+                Recovery.ensureBackup(context).fold({ Recovery.markStepSeen(context); onDone() }, { error = it.message ?: "Backup couldn't be turned on. Try again." })
+                busy = false
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        CarePill("Not now", RGreen, Modifier.fillMaxWidth()) { if (!busy) { Recovery.markStepSeen(context); onDone() } }
+        if (error.isNotBlank()) Text(error, color = RRed, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        Spacer(Modifier.height(16.dp))
+        if (!withEmail) RLink("Optional: also add a recovery email", TextMuted) { withEmail = true }
+        else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(20.dp)) {
+            Text("Recovery email (optional)", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Spacer(Modifier.height(6.dp))
+            RecoveryEmailSteps(initialEmail = null, autoSend = false, tone = RGreen, laterLabel = "Cancel",
+                requireEmail = false, setUpBackup = true) { verified -> if (verified) { Recovery.markStepSeen(context); onDone() } else withEmail = false }
         }
     }
 }
@@ -279,7 +307,8 @@ fun RecoveryCard(compact: Boolean = false) {
             state.on -> {
                 CareTitle("Recovery email is on")
                 Spacer(Modifier.height(6.dp))
-                Text("If you lose your phone, password or recovery code, HolySteps can help you get back in with $email.",
+                Text(if (Recovery.escrowOn(context)) "If you lose your phone, password or recovery code, HolySteps can send your recovery code to $email."
+                    else "$email can help you get back into your account. Your backup opens only with your recovery code (also kept in Google's Block Store on this phone).",
                     color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
                 if (!compact) Text(Recovery.PRIVACY_NOTE, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
                 Spacer(Modifier.height(10.dp))

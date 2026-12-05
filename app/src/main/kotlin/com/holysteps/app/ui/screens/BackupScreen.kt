@@ -281,6 +281,10 @@ fun RestoreDialog(onDismiss: () -> Unit, presetCode: String? = null, presetEmail
         }
         busy = false
     }
+    // A code Block Store brought over from the old phone: filled in, so restoring needs no email and no server copy.
+    LaunchedEffect(Unit) {
+        if (presetCode == null && code.isBlank()) com.holysteps.app.data.BlockStoreBackup.read(context)?.let { if (code.isBlank()) code = Vault.grouped(it) }
+    }
     val emailFirst = presetEmail?.takeIf { presetCode == null && it.isNotBlank() }
     var emailRecovery by remember { mutableStateOf(emailFirst != null) }
     if (emailRecovery) {

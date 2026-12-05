@@ -929,7 +929,7 @@ private fun CyclePrivacyCard(viewModel: AppViewModel, state: AppState, onNavigat
         onDismissRequest = { confirmDelete = false }, containerColor = SolidSurface,
         title = { Text("Delete your cycle data?", color = TextPrimary) },
         text = {
-            Text("This removes every period date, flow and symptom log, sign, headache log, prediction and pregnancy detail from this phone. It can't be undone. Download a copy first if you might want it. To stop what Partner Coaching shares, end Partner Coaching too.",
+            Text("This removes every period date, flow and symptom log, sign, headache log, prediction and pregnancy detail, your birth control and period product logs (and their reminders) and fertility settings from this phone. It can't be undone. Download a copy first if you might want it. To stop what Partner Coaching shares, end Partner Coaching too.",
                 color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
         },
         confirmButton = { TextButton(onClick = { viewModel.deleteCycleData(); CycleLog.clear(context); PregTools.clear(context); SeverityLog.clear(context); PregnancyLoss.clear(context); confirmDelete = false; status = "Your cycle data was deleted from this phone." }) { Text("Delete", color = Color(0xFFFCA5A5)) } },

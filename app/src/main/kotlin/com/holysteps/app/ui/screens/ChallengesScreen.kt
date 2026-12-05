@@ -92,7 +92,7 @@ fun ChallengesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Uni
             if (active.isNotEmpty()) {
                 item { SectionHeader("Active (${active.size})") }
                 items(active, key = { it.id }) { c ->
-                    ActiveChallengeCard(c, onCancel = { viewModel.cancelChallenge(c.id) }, onBack = { cents -> viewModel.backChallengeWithMoney(c.id, cents) })
+                    ActiveChallengeCard(c, onCancel = { viewModel.cancelChallenge(c.id) }, onBack = { cents, to -> viewModel.backChallengeWithMoney(c.id, cents, to) })
                 }
                 item { Spacer(Modifier.height(10.dp)) }
             }
@@ -180,7 +180,7 @@ private fun PledgeDisclosureBanner() {
 }
 
 @Composable
-private fun ActiveChallengeCard(c: Challenge, onCancel: () -> Unit, onBack: (Long) -> Unit) {
+private fun ActiveChallengeCard(c: Challenge, onCancel: () -> Unit, onBack: (Long, com.holysteps.app.data.WebStakes.ForfeitTo) -> Unit) {
     var confirmCancel by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     val faith = com.holysteps.app.data.LocalContentMode.current.isFaith
@@ -234,6 +234,10 @@ private fun ActiveChallengeCard(c: Challenge, onCancel: () -> Unit, onBack: (Lon
     }
     if (picking) {
         var amt by remember { mutableLongStateOf(1000L) }
+        val stakeCtx = androidx.compose.ui.platform.LocalContext.current
+        var yearText by remember { mutableStateOf(com.holysteps.app.data.WebStakes.ageYear(stakeCtx).takeIf { it > 0 }?.toString().orEmpty()) }
+        var forfeit by remember { mutableStateOf(com.holysteps.app.data.WebStakes.ForfeitTo.CHARITY) }
+        val yearOk = yearText.toIntOrNull()?.let { com.holysteps.app.data.WebStakes.adult(it) } == true
         AlertDialog(
             onDismissRequest = { picking = false }, containerColor = SolidSurface,
             title = { Text("Back your pledge with your card", color = TextPrimary) },
@@ -247,10 +251,27 @@ private fun ActiveChallengeCard(c: Challenge, onCancel: () -> Unit, onBack: (Lon
                         }
                     }
                     Spacer(Modifier.height(10.dp))
+                    Text("If you miss it, give it to:", color = TextPrimary, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        com.holysteps.app.data.WebStakes.ForfeitTo.values().forEach { f ->
+                            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (f == forfeit) accentFill(GoldPrimary) else NeutralOverlay(0.06f)).clickable { forfeit = f }.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                Text(f.label, color = if (f == forfeit) Color.Black else TextPrimary, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(yearText, { yearText = it.filter { ch -> ch.isDigit() }.take(4) }, singleLine = true,
+                        label = { Text("Your birth year (18+ only)") },
+                        isError = yearText.length == 4 && !yearOk,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                    if (yearText.length == 4 && !yearOk) Text("Money challenges are for adults 18 and older.", color = Warning, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
                     Text(com.holysteps.app.data.WebStakes.TERMS, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
                 }
             },
-            confirmButton = { TextButton(onClick = { onBack(amt); picking = false }) { Text("Save card on Stripe") } },
+            confirmButton = { TextButton(enabled = yearOk, onClick = {
+                com.holysteps.app.data.WebStakes.setAgeYear(stakeCtx, yearText.toInt()); onBack(amt, forfeit); picking = false
+            }) { Text("Save card on Stripe") } },
             dismissButton = { TextButton(onClick = { picking = false }) { Text("Not now") } }
         )
     }

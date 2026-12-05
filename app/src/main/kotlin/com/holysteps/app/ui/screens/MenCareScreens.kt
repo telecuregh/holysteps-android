@@ -198,17 +198,7 @@ private fun Primary(label: String, onClick: () -> Unit) {
 
 @Composable
 fun CrisisBox() {
-    val ctx = LocalContext.current
-    GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-        Text("You don't have to carry this alone", color = Red, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Text("If you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live.",
-            color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("📞 Call emergency services", false, Modifier.weight(1f)) { com.holysteps.app.data.CrisisLine.openDialer(ctx) }
-            Chip("Find a helpline", false, Modifier.weight(1f)) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.holysteps.app.data.CrisisLine.DIRECTORY))) } }
-        }
-    }
+    com.holysteps.app.ui.components.CrisisCard(Modifier.padding(horizontal = 20.dp), onSafetyPlan = null)
     Spacer(Modifier.height(10.dp))
 }
 
@@ -222,9 +212,11 @@ fun MenMoodScreen(faith: Boolean, onBack: () -> Unit) {
     var saved by remember { mutableStateOf<Int?>(null) }
     val shown = if (full) 9 else 2
     val last = MenCare.moodHistory(ctx).lastOrNull()
+    val last2 = MenCare.phq2History(ctx).lastOrNull()
 
     DetailScreen("🧠 MIND", "Mood check-in", "Over the last 2 weeks, how often have you been bothered by the following? Private — it stays on your phone.", Color(0xFFA78BFA), onBack) {
-        last?.let { (d, s) -> Text("Last check-in ${date(d)}: ${PHQ.band(s)} ($s)", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
+        last?.let { (d, s) -> Text("Last full check-in (PHQ-9) ${date(d)}: ${PHQ.band(s)} ($s of 27)", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
+        last2?.let { (d, s) -> Text("Last quick check-in (PHQ-2) ${date(d)}: $s of 6", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
         Spacer(Modifier.height(8.dp))
         for (i in 0 until shown) {
             GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
@@ -247,7 +239,7 @@ fun MenMoodScreen(faith: Boolean, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Primary("Continue (7 more)") { full = true }
             } else {
-                Primary("See my result") { val s = if (full) a.sum() else a.take(2).sum(); MenCare.saveMood(ctx, s); saved = s }
+                Primary("See my result") { val s = if (full) a.sum() else a.take(2).sum(); MenCare.saveMood(ctx, s, fullPhq9 = full); saved = s }
             }
         }
         saved?.let { s ->

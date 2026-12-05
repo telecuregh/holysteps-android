@@ -29,7 +29,9 @@ object Recovery {
     private const val K_OLD = "old_email"           // a previous email to turn off once the new one is verified
     private const val K_REDEEMED_EMAIL = "redeemed_email"
     private const val K_REDEEMED_FP = "redeemed_fp"
-    private const val K_GIVEN = "email_given"       // an email was given at least once (the one-time "Add your email" step is done)
+    private const val K_GIVEN = "email_given"
+    private const val K_STEP_SEEN = "step_seen"
+    private const val K_ESCROW = "escrow"           // the person opted in to HolySteps keeping a sealed copy of the code     // the optional one-time backup step was shown (and maybe skipped)       // an email was given at least once (the one-time "Add your email" step is done)
     private val JSON = mapOf("Content-Type" to "application/json")
     private val EMAIL_RE = Regex("^[^\\s@]{1,64}@[^\\s@]{1,255}\\.[^\\s@]{2,}$")   // the same check as the server
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -47,13 +49,19 @@ object Recovery {
     /** Clears everything about the recovery email except that one was given, so the one-time step doesn't come back. */
     private fun clearKeepingGiven(p: android.content.SharedPreferences) {
         val given = p.getBoolean(K_GIVEN, false)
-        p.edit().clear().putBoolean(K_GIVEN, given).apply()
+        val seen = p.getBoolean(K_STEP_SEEN, false)
+        p.edit().clear().putBoolean(K_GIVEN, given).putBoolean(K_STEP_SEEN, seen).apply()
     }
 
     // ── Input ────────────────────────────────────────────────────────────────
 
     const val EMAIL_NOTE = "We'll only use this to help you get back into your account if you lose your phone, password or recovery code. No marketing."
-    const val PRIVACY_NOTE = "Adding a recovery email means HolySteps keeps a sealed copy of your recovery code. We use it only to help you restore if you lose your phone, password or recovery code."
+    const val PRIVACY_NOTE = "Optional. A recovery email helps you get back into your account. Your backup still opens only with your recovery code, unless you also choose below to let HolySteps keep a sealed copy of it."
+    const val ESCROW_LABEL = "Also let HolySteps keep a sealed copy of my recovery code, so it can send it to this email if I lose it"
+    const val ESCROW_NOTE = "With this on, HolySteps' server holds a sealed copy of your code, so your backup is no longer opened only by you. Off by default."
+
+    /** Whether this phone opted in to server escrow of the recovery code. */
+    fun escrowOn(ctx: Context): Boolean = prefs(ctx).getBoolean(K_ESCROW, false)
 
     fun normalizeEmail(input: String): String = input.trim().lowercase(java.util.Locale.ROOT)
 
@@ -111,7 +119,10 @@ object Recovery {
      * Everyone gives one (with or without an account); only verifying it may wait. Someone who later turns the
      * recovery email (or backup) off on purpose isn't asked again.
      */
-    fun needsEmailStep(ctx: Context): Boolean = state(ctx).email == null && !prefs(ctx).getBoolean(K_GIVEN, false)
+    fun needsEmailStep(ctx: Context): Boolean = state(ctx).email == null && !prefs(ctx).getBoolean(K_GIVEN, false) && !prefs(ctx).getBoolean(K_STEP_SEEN, false)
+
+    /** The one-time backup step was shown and skipped ("Not now"): it isn't shown again. The email stays optional. */
+    fun markStepSeen(ctx: Context) { prefs(ctx).edit().putBoolean(K_STEP_SEEN, true).apply() }
 
     /** Keeps [emailInput] on this phone (sealed) as the recovery email still to be confirmed. No network. */
     fun saveEmail(ctx: Context, emailInput: String): Result<Unit> {
@@ -147,14 +158,16 @@ object Recovery {
     // ── Setting it up ────────────────────────────────────────────────────────
 
     /** Sends this phone's recovery code to be sealed under [emailInput]; the server emails a 6-digit code to confirm. */
-    suspend fun enroll(ctx: Context, emailInput: String): Result<Unit> {
+    suspend fun enroll(ctx: Context, emailInput: String, escrow: Boolean = escrowOn(ctx)): Result<Unit> {
         emailProblem(emailInput)?.let { return fail(it) }
         val email = normalizeEmail(emailInput)
         val raw = Backup.recoveryCode(ctx) ?: return fail("Turn on backup first, so there's a recovery code to protect.")
         val code = Vault.normalizeRecoveryCode(raw) ?: raw
         // Remember the email right away, so "verify later" can pick it up even if the email is slow or the send failed.
         remember(ctx, email, code)
-        val r = call("PUT", "/recovery/enroll", JSONObject().put("email", email).put("code", code))
+        prefs(ctx).edit().putBoolean(K_ESCROW, escrow).apply()
+        // The recovery code goes to the server only when the person opted in to escrow.
+        val r = call("PUT", "/recovery/enroll", JSONObject().put("email", email).apply { if (escrow) put("code", code) })
         if (!r.ok) return fail(when (r.code) {
             503 -> "We couldn't send the email right now. Try again later."
             else -> r.error()
