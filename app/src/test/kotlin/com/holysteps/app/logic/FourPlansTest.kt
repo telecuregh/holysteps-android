@@ -117,8 +117,8 @@ class FourPlansTest {
         assertEquals(HABIT_CIRCLE_PREMIUM_LIMIT, all.habitCircleLimit(now))
         assertEquals("Complete", all.planName(now))
         assertTrue(all.hasAllPlans(now))
-        // The next day, nothing.
-        Feature.entries.forEach { assertFalse(it.name, all.canUse(it, now + 2 * d)) }
+        // The next day, nothing but what is free for everyone (reading and hearing the Bible, highlights and notes).
+        Feature.entries.forEach { assertEquals(it.name, it in FREE_LIKE_BIBLE_APPS, all.canUse(it, now + 2 * d)) }
         assertEquals(HABIT_CIRCLE_FREE_LIMIT, all.habitCircleLimit(now + 2 * d))
         assertEquals("Free", all.planName(now + 2 * d))
         assertEquals("Faith + Cycle", user(PlanEnds(faith = now + d, cycle = now + d)).planName(now))
