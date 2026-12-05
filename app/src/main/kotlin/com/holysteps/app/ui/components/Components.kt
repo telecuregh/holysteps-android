@@ -44,6 +44,9 @@ fun GlassCard(
     glowAtEnd: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    // One accent: a card's corner glow is always soft gold, whatever tone the screen asked for (the old per-card
+    // violet, green, blue and rose glows read as extra accents). A glow given already faded keeps its own soft tone.
+    val glow = glow?.let { g -> if (g.alpha < 0.99f) g else HarmonyGoldButton.copy(alpha = 0.55f) }
     val harmony = LocalHarmonyTheme.current && !IsLightTheme
     val r = when {
         harmony -> 20.dp
