@@ -28,6 +28,16 @@ service cloud.firestore {
       return !exists(p) || get(p).data.get('banned', false) != true;
     }
 
+    // A time stamp (milliseconds) that has to be the server's time, request.time, give or take a phone clock's drift:
+    // at most 5 minutes ahead, and at most a day behind (a post written offline reaches the server later). Nobody can
+    // date a post into the future to keep it pinned at the top of a feed. The apps take this time from the server's
+    // clock (PlanClock on Android).
+    function nearServerTime(v) {
+      return v is number
+        && v <= request.time.toMillis() + 300000
+        && v >= request.time.toMillis() - 86400000;
+    }
+
     // ---------------- Plans for doing things with others ----------------
     // Groups and anything done with other people need a plan; a church needs all four (Complete, or a Family or
     // Church seat). The free week counts (it sets all four end dates). An admin grant and an older full-access code
@@ -714,8 +724,22 @@ service cloud.firestore {
     // ---------------- Scripture Memory Duels ----------------
     match /duelQueue/{uid} {
       allow read: if isSignedIn();
+      // Only the fields of a queue entry (DuelQueueDoc), each small, and a "searching since" no later than now.
+      function duelQueueClean(d) {
+        return d.keys().hasOnly(['uid', 'displayName', 'rating', 'queuedAt', 'duelId', 'matchedUid', 'pairedUid', 'ready', 'mode', 'v'])
+          && d.get('uid', uid) == uid
+          && d.get('displayName', '') is string && d.get('displayName', '').size() <= 100
+          && d.get('rating', 1000) is int && d.get('rating', 1000) >= 0 && d.get('rating', 1000) <= 10000
+          && d.get('queuedAt', 0) is number && d.get('queuedAt', 0) <= request.time.toMillis() + 300000
+          && d.get('duelId', '') is string && d.get('duelId', '').size() <= 64
+          && d.get('matchedUid', '') is string && d.get('matchedUid', '').size() <= 128
+          && d.get('pairedUid', '') is string && d.get('pairedUid', '').size() <= 128
+          && d.get('ready', false) is bool
+          && d.get('mode', '') is string && d.get('mode', '').size() <= 32
+          && d.get('v', 0) is int && d.get('v', 0) >= 0 && d.get('v', 0) <= 1000;
+      }
       // Duels are free for everyone (Nov 30 2026): anyone signed in may look for one, except a banned account.
-      allow create, update: if isSelf(uid) && notBanned();
+      allow create, update: if isSelf(uid) && notBanned() && duelQueueClean(request.resource.data);
       allow delete: if isSelf(uid);
     }
 
@@ -874,7 +898,14 @@ service cloud.firestore {
           && request.auth.uid in get(/databases/$(database)/documents/familyRelays/$(familyId)).data.memberUids;
         allow create: if isSignedIn()
           && request.auth.uid in get(/databases/$(database)/documents/familyRelays/$(familyId)).data.memberUids
-          && request.resource.data.uid == request.auth.uid;
+          && request.resource.data.uid == request.auth.uid
+          // The fields of one entry (BatonLogEntryDoc), each small; passedAt is the server's time.
+          && request.resource.data.keys().hasOnly(['uid', 'displayName', 'stepsContributed', 'faithComplete', 'passedAt'])
+          && request.resource.data.get('displayName', '') is string && request.resource.data.get('displayName', '').size() <= 100
+          && request.resource.data.get('stepsContributed', 0) is int
+          && request.resource.data.get('stepsContributed', 0) >= 0 && request.resource.data.get('stepsContributed', 0) <= 1000000
+          && request.resource.data.get('faithComplete', false) is bool
+          && nearServerTime(request.resource.data.get('passedAt', 0));
         allow update, delete: if false;
       }
 
@@ -948,8 +979,15 @@ service cloud.firestore {
     match /cycleCircles/{circleId} {
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
       allow create: if isSignedIn() && hasAnyPlan()
+        && request.resource.data.keys().hasOnly(['name', 'memberUids', 'memberNames', 'inviteCode', 'moderatorUid', 'createdAt'])
         && request.resource.data.memberUids == [request.auth.uid]
-        && request.resource.data.moderatorUid == request.auth.uid;
+        && request.resource.data.moderatorUid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.get('memberNames', []) is list && request.resource.data.get('memberNames', []).size() <= 1
+        && (request.resource.data.get('memberNames', []).size() == 0
+            || (request.resource.data.memberNames[0] is string && request.resource.data.memberNames[0].size() <= 100))
+        && request.resource.data.get('inviteCode', '') is string && request.resource.data.get('inviteCode', '').size() <= 64
+        && request.resource.data.get('createdAt', 0) is number;
       allow update: if isSignedIn() && (
         (request.auth.uid in resource.data.memberUids && onlyChanged(['name'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 120)
@@ -989,11 +1027,16 @@ service cloud.firestore {
               && request.resource.data.pseudonym is string && request.resource.data.pseudonym.matches('^[A-Za-z0-9_-]{8,64}$')
               && getAfter(/databases/$(database)/documents/cycleCircles/$(circleId)/postOwners/$(postId)).data.uid == request.auth.uid)
           );
+        // The moderator may hide or show a post and set or clear its flag. Its author may only hide it or flag it, never
+        // show a post again or clear a flag, so a post the moderator hid stays hidden.
         allow update: if isSignedIn()
-          && (request.auth.uid == resource.data.get('authorUid', '')
-              || ownsAnonPost(postId)
-              || request.auth.uid == circleDoc().moderatorUid)
-          && onlyChanged(['flagged', 'hidden']);
+          && onlyChanged(['flagged', 'hidden'])
+          && request.resource.data.flagged is bool && request.resource.data.hidden is bool
+          && (request.auth.uid == circleDoc().moderatorUid
+              || ((request.auth.uid == resource.data.get('authorUid', '') || ownsAnonPost(postId))
+                  && (request.resource.data.hidden == true || request.resource.data.hidden == resource.data.get('hidden', false))
+                  && (request.resource.data.flagged == true || request.resource.data.flagged == resource.data.get('flagged', false))
+                  && !(resource.data.get('hidden', false) == true && request.resource.data.hidden == false)));
         allow delete: if isSignedIn()
           && (request.auth.uid == resource.data.get('authorUid', '')
               || ownsAnonPost(postId)
@@ -1225,8 +1268,17 @@ service cloud.firestore {
           && d.createdAt is number && d.updatedAt is number;
       }
 
+      // The church plan's license code lives in churches/{id}/private/plan, which only the church's leaders can read,
+      // so an ordinary member can't copy it and hand the seats to strangers. Churches linked before that still carry
+      // it on the church doc until a leader re-links it or the server moves it (sponsor.ts migrateChurchPlanCodes).
+      function churchPlanPath() {
+        return /databases/$(database)/documents/churches/$(churchId)/private/plan;
+      }
+      function churchPlanCodeOf(c) {
+        return exists(churchPlanPath()) ? get(churchPlanPath()).data.get('planCode', '') : c.get('planCode', '');
+      }
       function churchSeatOpen(c) {
-        let code = c.get('planCode', '');
+        let code = churchPlanCodeOf(c);
         let p = /databases/$(database)/documents/licenses/$(code);
         return code is string && code != '' && exists(p)
           && get(p).data.get('revoked', false) != true
@@ -1258,13 +1310,14 @@ service cloud.firestore {
         || (onlyChanged(['memberUids'])
             && request.auth.uid != resource.data.ownerUid
             && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids))
-        // A leader links the church plan's license code ("" unlinks). It must be a real code for a group (2+ seats).
-        || (leaderOfThis() && onlyChanged(['planCode'])
-            && request.resource.data.planCode is string
-            && (request.resource.data.planCode == ''
-                || (request.resource.data.planCode.size() <= 32
-                    && exists(/databases/$(database)/documents/licenses/$(request.resource.data.planCode))
-                    && get(/databases/$(database)/documents/licenses/$(request.resource.data.planCode)).data.maxRedemptions >= 2)))
+        // A leader links the church plan's code in private/plan (below) and, in the same batch, sets planLinked here so
+        // members can see that there is a plan without seeing its code. An older church's code on this doc may only be
+        // taken off ("" or deleted), never put back.
+        || (leaderOfThis() && onlyChanged(['planLinked', 'planCode'])
+            && request.resource.data.get('planCode', '') == ''
+            && request.resource.data.get('planLinked', false) is bool
+            && request.resource.data.get('planLinked', false)
+               == (existsAfter(churchPlanPath()) && getAfter(churchPlanPath()).data.get('planCode', '') != ''))
         // A leader sets the centre of the church's prayer-walk map (rounded by the app to about 100 m).
         || (leaderOfThis() && onlyChanged(['center'])
             && request.resource.data.center is map
@@ -1279,6 +1332,20 @@ service cloud.firestore {
 
       function leaderOfThis() {
         return request.auth.uid in resource.data.adminUids && request.auth.uid in resource.data.memberUids;
+      }
+
+      // The church plan's license code: leaders (and the owner) only. Members switch on their seat through the server
+      // (POST /holysteps/api/church/seat), which checks they belong to the church. It must be a real group code (2+ seats).
+      match /private/{docId} {
+        allow read: if docId == 'plan' && (isChurchLeader() || (isSignedIn() && request.auth.uid == church().ownerUid));
+        allow create, update: if docId == 'plan' && isChurchLeader()
+          && request.resource.data.keys().hasOnly(['planCode'])
+          && request.resource.data.planCode is string
+          && (request.resource.data.planCode == ''
+              || (request.resource.data.planCode.size() <= 32
+                  && exists(/databases/$(database)/documents/licenses/$(request.resource.data.planCode))
+                  && get(/databases/$(database)/documents/licenses/$(request.resource.data.planCode)).data.maxRedemptions >= 2));
+        allow delete: if false;
       }
       function challengeClean(c) {
         return c is map
@@ -1658,7 +1725,7 @@ service cloud.firestore {
         && (request.resource.data.anonymous == false || request.resource.data.get('authorName', '') == '')
         && request.resource.data.get('flagged', false) is bool
         && request.resource.data.get('answeredNote', '') == ''
-        && request.resource.data.get('createdAt', 0) is number
+        && nearServerTime(request.resource.data.get('createdAt', 0))
         && request.resource.data.type in ['TESTIMONY', 'PRAYER_REQUEST', 'DISCUSSION']
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
@@ -1724,7 +1791,7 @@ service cloud.firestore {
           && request.resource.data.anonymous is bool
           && request.resource.data.get('authorName', '') is string && request.resource.data.get('authorName', '').size() <= 100
           && (request.resource.data.anonymous == false || request.resource.data.get('authorName', '') == '')
-          && request.resource.data.get('createdAt', 0) is number
+          && nearServerTime(request.resource.data.get('createdAt', 0))
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 300
