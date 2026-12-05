@@ -257,7 +257,7 @@ private fun EarnRow(emoji: String, action: String, points: String, color: Color)
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(emoji, fontSize = 20.sp)
+            com.holysteps.app.ui.components.EmojiLineIcon(emoji, tint = GoldText, size = 20.dp)
             Text(action, color = TextPrimary, fontSize = 13.sp)
         }
         Spacer(Modifier.width(10.dp))
