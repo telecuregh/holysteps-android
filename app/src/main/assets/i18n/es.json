@@ -75,9 +75,6 @@
 "\"What's been the hardest part this week?\"": "\"¿Qué ha sido lo más difícil esta semana?\"",
 "\"When you fast… your Father, who sees what is done in secret, will reward you.\" — Matthew 6:17-18": "\"Cuando ayunas… tu Padre que ve en secreto te recompensará en público\". — Mateo 6:17-18",
 "\"{0}\" calms you most: your heart slows about {1} bpm.": "\"{0}\" es lo que más te calma: tu corazón baja unos {1} lpm.",
-"$2.71/mo": "US$2.71/mes",
-"$3.33/mo": "US$3.33/mes",
-"$3.99/mo": "US$3.99/mes",
 "%,d / %,d steps": "%,d / %,d pasos",
 "%,d / %,d steps · a gentler goal today": "%,d / %,d pasos · una meta más suave hoy",
 "%,d / %,d steps · your pacing budget": "%,d / %,d pasos · tu presupuesto de ritmo",
@@ -8187,8 +8184,6 @@
 "Try again": "Intentar de nuevo",
 "Try box breathing: in 4, hold 4, out 4, hold 4. Repeat 4 times.": "Prueba la respiración en caja: inhala 4, sostén 4, exhala 4, sostén 4. Repite 4 veces.",
 "Try every part of HolySteps free for 7 days. No card, and nothing to cancel: it simply ends.": "Prueba todo HolySteps gratis durante 7 días. Sin tarjeta y sin nada que cancelar: simplemente termina.",
-"Try everything free for 7 days": "Prueba todo gratis por 7 días",
-"Try everything free for 7 days, then plans from $3.99 a month": "Prueba todo gratis por 7 días, y luego planes desde $3.99 al mes",
 "Try phoning {0} first. If you can't reach them, call emergency services and give them this location.": "Intenta llamar a {0} primero. Si no te contesta, llama a los servicios de emergencia y dales esta ubicación.",
 "Try starting a little earlier, or turn on the sleep timer.": "Prueba empezar un poco antes, o activa el temporizador de sueño.",
 "Try the workout you've been putting off because it felt too hard": "Prueba el entrenamiento que has estado posponiendo porque te parecía muy difícil",
@@ -21749,9 +21744,6 @@
 "A backup is already running. It finishes by itself.": "Ya se está haciendo una copia de seguridad. Termina por sí sola.",
 "Your settings, streaks, journals, prayers, Bible highlights, walks, medicines, health logs (cycle, blood pressure, headaches, temperature), Body & energy and the baby tracker, backed up every hour.": "Tus ajustes, rachas, diarios, oraciones, caminatas, Cuerpo y energía y el seguimiento del bebé, respaldados cada hora.",
 "Keep everything you've started: Complete is {0} a year, or pick just the plan you use. Tap to see them.": "Conserva todo lo que empezaste: Complete cuesta {0} al año, o elige solo el plan que usas. Toca para verlos.",
-"Or all four as Complete for {0}/yr, less than these {1} on their own.": "O los cuatro juntos en Complete por {0} al año, menos que estos {1} por separado.",
-"Or all four as Complete for {0}/yr, the same as these {1} on their own.": "O los cuatro juntos en Complete por {0} al año, lo mismo que estos {1} por separado.",
-"Or all four as Complete for {0}/yr, just {1} more than these {2}.": "O los cuatro juntos en Complete por {0} al año, solo {1} más que estos {2}.",
 "This email already has a HolySteps backup.": "Este correo ya tiene una copia de seguridad de HolySteps.",
 "Restore it to bring your data back to this phone.": "Restáurala para traer tus datos de vuelta a este teléfono.",
 "Restore my backup": "Restaurar mi copia",
@@ -21840,5 +21832,8 @@
 "Your evening check-in reminder": "Tu recordatorio del registro de la noche",
 "Notifications are off for HolySteps": "Las notificaciones de HolySteps están desactivadas",
 "Your reminders can't show until they're on.": "Tus recordatorios no pueden mostrarse hasta que las actives.",
-"Without this, Android can deliver a reminder up to an hour late.": "Sin esto, Android puede entregar un recordatorio hasta una hora tarde."
+"Without this, Android can deliver a reminder up to an hour late.": "Sin esto, Android puede entregar un recordatorio hasta una hora tarde.",
+"Or all four as Complete for {0} a year, {1} less than these {2} on their own.": "O los cuatro juntos en Complete por {0} al año, {1} menos que estos {2} por separado.",
+"Or all four as Complete for {0} a year, the same as these {1} on their own.": "O los cuatro juntos en Complete por {0} al año, lo mismo que estos {1} por separado.",
+"Or all four as Complete for {0} a year, just {1} more than these {2}.": "O los cuatro juntos en Complete por {0} al año, solo {1} más que estos {2}."
 }

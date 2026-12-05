@@ -156,32 +156,24 @@ fun MensPhase.mindsetTipToday(daySeed: Int = todayEpochDay()): String = dailyPic
 // ── Subscription plans ────────────────────────────────────────────────────────
 enum class SubscriptionPlan(
     val displayName: String,
-    val price: String,
-    val pricePerMonth: String,
     val billingPeriod: String,
     val savingsBadge: String,
     val skuId: String
 ) {
     MONTHLY(
         displayName    = "Monthly",
-        price          = "$3.99",
-        pricePerMonth  = "$3.99/mo",
         billingPeriod  = "Billed monthly",
         savingsBadge   = "",
         skuId          = "holysteps_premium_monthly"
     ),
     ANNUAL(
         displayName    = "1 Year",
-        price          = "$39.99",
-        pricePerMonth  = "$3.33/mo",
         billingPeriod  = "Billed yearly · Save 17%",
         savingsBadge   = "POPULAR",
         skuId          = "holysteps_premium_annual"
     ),
     TWO_YEAR(
         displayName    = "2 Years",
-        price          = "$64.99",
-        pricePerMonth  = "$2.71/mo",
         billingPeriod  = "Billed every 2 years · Save 32%",
         savingsBadge   = "BEST VALUE",
         skuId          = "holysteps_premium_2yr"

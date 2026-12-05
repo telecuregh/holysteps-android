@@ -69,9 +69,6 @@
 "What's been the hardest part this week?"
 "When you fast… your Father, who sees what is done in secret, will reward you." — Matthew 6:17-18
 "{0}" calms you most: your heart slows about {1} bpm.
-$2.71/mo
-$3.33/mo
-$3.99/mo
 %,d / %,d steps
 %,d / %,d steps · a gentler goal today
 %,d / %,d steps · your pacing budget
@@ -7725,8 +7722,6 @@ Trusting God's Timing
 Try a new class or activity you've been curious about
 Try again
 Try box breathing: in 4, hold 4, out 4, hold 4. Repeat 4 times.
-Try everything free for 7 days
-Try everything free for 7 days, then plans from $3.99 a month
 Try phoning {0} first. If you can't reach them, call emergency services and give them this location.
 Try starting a little earlier, or turn on the sleep timer.
 Try the workout you've been putting off because it felt too hard
@@ -11409,9 +11404,6 @@ This week: {0} of 7 days at your step goal
 Open your week
 Your plan is for {0} people now. Everyone gets all four plans. From 100 people, it's {1} a person a year.
 Keep everything you've started: Complete is {0} a year, or pick just the plan you use. Tap to see them.
-Or all four as Complete for {0}/yr, less than these {1} on their own.
-Or all four as Complete for {0}/yr, the same as these {1} on their own.
-Or all four as Complete for {0}/yr, just {1} more than these {2}.
 This email already has a HolySteps backup.
 Restore it to bring your data back to this phone.
 Restore my backup
@@ -11500,3 +11492,6 @@ Your evening check-in reminder
 Notifications are off for HolySteps
 Your reminders can't show until they're on.
 Without this, Android can deliver a reminder up to an hour late.
+Or all four as Complete for {0} a year, {1} less than these {2} on their own.
+Or all four as Complete for {0} a year, the same as these {1} on their own.
+Or all four as Complete for {0} a year, just {1} more than these {2}.

@@ -113,7 +113,7 @@ enum class Plan(
         listOf("Kindness walk map: a good wish for each place you pass", "Sleep stories, wind-downs and kids' bedtime stories",
             "The full Calm Sessions library: every session and soundscape",
             "Every walking journey", "Every guided plan"),
-        2.00, 20.00),
+        6.99, 49.99),
     FITNESS("fitness", "Fitness", "Fitness", "👣", "Move with purpose", "Move with purpose",
         listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans, with month and year statistics",
             "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Sleep and heart insights from your ring or watch",
@@ -121,19 +121,19 @@ enum class Plan(
         listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans, with month and year statistics",
             "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Sleep and heart insights from your ring or watch",
             "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", "A safety circle of up to 10 people"),
-        4.00, 40.00),
+        7.99, 59.99),
     CYCLE("cycle", "Cycle", "Cycle", "🌸", "For women — know your body and your season", "For women — know your body and your season",
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
-        2.00, 20.00),
+        6.99, 29.99),
     WELLNESS("wellness", "Wellness", "Wellness", "💚", "For men — strength and health for every stage", "For men — strength and health for every stage",
         listOf("Your whole men's health plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
             "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", BABY_LINE, BODY_LINE),
         listOf("Your whole men's health plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
             "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", BABY_LINE, BODY_LINE),
-        2.00, 20.00);
+        6.99, 49.99);
 
     fun nameFor(faith: Boolean): String = if (faith) displayName else calmName
     fun taglineFor(faith: Boolean): String = if (faith) tagline else calmTagline

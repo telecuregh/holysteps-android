@@ -99,16 +99,16 @@ class FourPlansTest {
             val fam = WebStore.FAMILY
             assertEquals(79.99, fam.priceUsd, 0.001)
             assertFalse(fam.onSale)
-            assertEquals(20.00, WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR).priceUsd, 0.001)
-            assertEquals(8.00, WebStore.complete(WebStore.Term.MONTH).priceUsd, 0.001)
+            assertEquals(29.99, WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR).priceUsd, 0.001)
+            assertEquals(14.99, WebStore.complete(WebStore.Term.MONTH).priceUsd, 0.001)
             // Lines written as sentences follow the website's prices too.
-            assertEquals("Plans from \$2 a month", "Plans from ${WebStore.lowestMonthly().shortText} a month")
+            assertEquals("Plans from \$6.49 a month", "Plans from ${WebStore.lowestMonthly().shortText} a month")
             assertTrue(PlanReminder.text("soon", PlanReminder.TRIAL).second.contains("Complete is \$39.99 a year"))
         } finally {
             WebStore.applyLive(emptyMap())
         }
-        assertEquals(80.00, WebStore.complete(WebStore.Term.YEAR).priceUsd, 0.001)
-        assertTrue(PlanReminder.text("soon", PlanReminder.TRIAL).second.contains("Complete is \$80 a year"))
+        assertEquals(99.99, WebStore.complete(WebStore.Term.YEAR).priceUsd, 0.001)
+        assertTrue(PlanReminder.text("soon", PlanReminder.TRIAL).second.contains("Complete is \$99.99 a year"))
     }
 
     @Test fun completeOpensEverythingAndAPlanStopsOnItsEndDate() {
@@ -179,18 +179,19 @@ class FourPlansTest {
         assertEquals("faith_monthly", WebStore.planItem(Plan.FAITH, WebStore.Term.MONTH).id)
         assertEquals("wellness_yearly", WebStore.planItem(Plan.WELLNESS, WebStore.Term.YEAR).id)
         // The usual prices set in the admin console (no discounts): a month, then a year.
-        val prices = mapOf(Plan.FAITH to (2.00 to 20.00), Plan.FITNESS to (4.00 to 40.00), Plan.CYCLE to (2.00 to 20.00), Plan.WELLNESS to (2.00 to 20.00))
+        // Each plan has its own price now (Cycle's year costs less than Faith's or Wellness's).
+        val prices = mapOf(Plan.FAITH to (6.99 to 49.99), Plan.FITNESS to (7.99 to 59.99), Plan.CYCLE to (6.99 to 29.99), Plan.WELLNESS to (6.99 to 49.99))
         prices.forEach { (p, mY) ->
             assertEquals(p.name, mY.first, WebStore.planItem(p, WebStore.Term.MONTH).priceUsd, 0.001)
             assertEquals(p.name, mY.second, WebStore.planItem(p, WebStore.Term.YEAR).priceUsd, 0.001)
             assertFalse(p.name, WebStore.planItem(p, WebStore.Term.YEAR).onSale)
         }
-        assertEquals("\$40.00", WebStore.planItem(Plan.FITNESS, WebStore.Term.YEAR).priceText)
+        assertEquals("\$59.99", WebStore.planItem(Plan.FITNESS, WebStore.Term.YEAR).priceText)
         assertEquals(listOf("complete_monthly", "complete_yearly", "complete_2yr"), WebStore.COMPLETE.map { it.id })
-        assertEquals(listOf(8.00, 80.00, 140.00), WebStore.COMPLETE.map { it.priceUsd })
-        assertEquals(70.99, WebStore.COUPLE.priceUsd, 0.001)
+        assertEquals(listOf(14.99, 99.99, 179.99), WebStore.COMPLETE.map { it.priceUsd })
+        assertEquals(149.99, WebStore.COUPLE.priceUsd, 0.001)
         assertEquals(2, WebStore.COUPLE.seats)
-        assertEquals(100.00, WebStore.FAMILY.priceUsd, 0.001)
+        assertEquals(179.99, WebStore.FAMILY.priceUsd, 0.001)
         assertEquals(6, WebStore.FAMILY.seats)
         // Church: 10, 15, 25, 80 or 100 people (bigger: Upgrade from the church page, or contact us).
         assertEquals(listOf(10, 15, 25, 80, 100), WebStore.CHURCH.map { it.seats })
@@ -232,9 +233,23 @@ class FourPlansTest {
         assertEquals("\$1,000", WebStore.sentencePrice(1000.0))
         assertEquals("\$70.99", WebStore.sentencePrice(70.99))
         assertEquals("\$300.60", WebStore.sentencePrice(300.6))
-        assertEquals(2.00, WebStore.lowestMonthly().priceUsd, 0.001)
-        assertEquals("\$2", WebStore.lowestMonthly().shortText)
-        assertEquals("\$80", WebStore.complete(WebStore.Term.YEAR).shortText)
+        assertEquals(6.99, WebStore.lowestMonthly().priceUsd, 0.001)
+        assertEquals("\$6.99", WebStore.lowestMonthly().shortText)
+        assertEquals("\$99.99", WebStore.complete(WebStore.Term.YEAR).shortText)
+    }
+
+    /** The setup card's Complete line reads right whichever is cheaper (each plan has its own price). */
+    @Test fun setupCompleteLineReadsRight() {
+        fun apart(vararg p: Plan) = p.sumOf { WebStore.planItem(it, WebStore.Term.YEAR).priceUsd }
+        val c = WebStore.complete(WebStore.Term.YEAR).priceUsd
+        // Faith + Fitness + Wellness: $159.97 apart.
+        assertEquals("Or all four as Complete for \$99.99 a year, \$59.98 less than these 3 on their own.",
+            com.holysteps.app.ui.screens.completeVsApart(c, apart(Plan.FAITH, Plan.FITNESS, Plan.WELLNESS), 3))
+        // Faith + Cycle: $79.98 apart.
+        assertEquals("Or all four as Complete for \$99.99 a year, just \$20.01 more than these 2.",
+            com.holysteps.app.ui.screens.completeVsApart(c, apart(Plan.FAITH, Plan.CYCLE), 2))
+        assertEquals("Or all four as Complete for \$99.99 a year, the same as these 2 on their own.",
+            com.holysteps.app.ui.screens.completeVsApart(99.99, 99.99, 2))
     }
 
     @Test fun nextEndIsTheSoonestStillToCome() {

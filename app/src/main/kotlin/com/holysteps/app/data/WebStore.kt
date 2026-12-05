@@ -144,11 +144,11 @@ object WebStore {
         val percentOff: Int get() = if (onSale) Math.round((1.0 - priceUsd / listUsd) * 100).toInt() else 0
         /** "$39.99", or with a discount running "$39.99 (was $54.99, save 27%)". */
         val priceLabel: String get() = if (onSale) "$priceText (was $listText, save $percentOff%)" else priceText
-        /** The price for a sentence: "$2" or "$80" for whole dollars, "$70.99" otherwise ("Plans from $2 a month"). */
+        /** The price for a sentence: "$80" for whole dollars, "$6.99" otherwise ("Plans from $6.99 a month"). */
         val shortText: String get() = sentencePrice(priceUsd)
     }
 
-    /** "$2", "$1,000" or "$70.99": whole dollars without the cents, for prices written into a sentence. */
+    /** "$500", "$1,000" or "$6.99": whole dollars without the cents, for prices written into a sentence. */
     fun sentencePrice(usd: Double): String =
         if (Math.abs(usd - Math.rint(usd)) < 0.005) String.format(Locale.US, "$%,d", Math.round(usd))
         else String.format(Locale.US, "$%,.2f", usd)
@@ -176,13 +176,13 @@ object WebStore {
             if (term == Term.TWO_YEARS) Term.YEAR else term, if (term == Term.MONTH) p.monthlyUsd else p.yearlyUsd))
 
     private val BASE_COMPLETE: List<Item> = listOf(
-        Item("complete_monthly", "Complete", Plan.ALL, 1, Term.MONTH, 8.00),
-        Item("complete_yearly", "Complete", Plan.ALL, 1, Term.YEAR, 80.00),
-        Item("complete_2yr", "Complete", Plan.ALL, 1, Term.TWO_YEARS, 140.00)
+        Item("complete_monthly", "Complete", Plan.ALL, 1, Term.MONTH, 14.99),
+        Item("complete_yearly", "Complete", Plan.ALL, 1, Term.YEAR, 99.99),
+        Item("complete_2yr", "Complete", Plan.ALL, 1, Term.TWO_YEARS, 179.99)
     )
     /** Husband and wife: one code for two people. Faith for both, Cycle for her, Wellness (men's health) for him. */
-    private val BASE_COUPLE = Item("couple_yearly", "Couple", setOf(Plan.FAITH, Plan.CYCLE, Plan.WELLNESS), 2, Term.YEAR, 70.99)
-    private val BASE_FAMILY = Item("family_yearly", "Family", Plan.ALL, 6, Term.YEAR, 100.00)
+    private val BASE_COUPLE = Item("couple_yearly", "Couple", setOf(Plan.FAITH, Plan.CYCLE, Plan.WELLNESS), 2, Term.YEAR, 149.99)
+    private val BASE_FAMILY = Item("family_yearly", "Family", Plan.ALL, 6, Term.YEAR, 179.99)
     // Church, a year: 10 people $300.60, 15 $400.40, 25 $500.00, 80 $700.80, 100 $1,000.00; more than 100, $10.00 a
     // person (see [churchYearCents]). The server's storeCore.ts is the source of truth; these are the display/fallback
     // values and must match it.
@@ -213,7 +213,7 @@ object WebStore {
         return c1 + Math.round((c2 - c1) * (seats - n1).toDouble() / (n2 - n1))
     }
 
-    /** The single plan with the lowest monthly price now (the website's, once the app has it): "Plans from $2 a month". */
+    /** The single plan with the lowest monthly price now (the website's, once the app has it): "Plans from $6.99 a month". */
     fun lowestMonthly(): Item = Plan.entries.map { planItem(it, Term.MONTH) }.minBy { it.priceUsd }
 
     val COMPLETE: List<Item> get() = BASE_COMPLETE.map { priced(it) }

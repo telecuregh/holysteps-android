@@ -927,16 +927,25 @@ private fun PlansForYouCard(profile: UserProfile) {
             val complete = WebStore.complete(WebStore.Term.YEAR)
             val apart = fits.sumOf { WebStore.planItem(it, WebStore.Term.YEAR).priceUsd }
             Spacer(Modifier.height(6.dp))
-            Text(
-                when {
-                    apart - complete.priceUsd > 0.004 -> "Or all four as Complete for ${complete.priceText}/yr, less than these ${fits.size} on their own."
-                    complete.priceUsd - apart <= 0.004 -> "Or all four as Complete for ${complete.priceText}/yr, the same as these ${fits.size} on their own."
-                    else -> "Or all four as Complete for ${complete.priceText}/yr, just ${String.format(java.util.Locale.US, "$%.2f", complete.priceUsd - apart)} more than these ${fits.size}."
-                },
+            Text(completeVsApart(complete.priceUsd, apart, fits.size),
                 color = GoldText, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold
             )
         }
         Text("Nothing is charged now. You can try them right after this, or anytime in Profile.", color = TextSubtle, fontSize = 11.sp,
             modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/**
+ * The setup card's Complete line, from the prices now: how much less all four cost than the [count] plans that fit
+ * ([apartUsd] together), the same, or how much more. Each plan has its own price, so any of the three can be true.
+ */
+internal fun completeVsApart(completeUsd: Double, apartUsd: Double, count: Int): String {
+    val c = String.format(java.util.Locale.US, "$%,.2f", completeUsd)
+    val diff = String.format(java.util.Locale.US, "$%,.2f", kotlin.math.abs(apartUsd - completeUsd))
+    return when {
+        apartUsd - completeUsd > 0.004 -> "Or all four as Complete for $c a year, $diff less than these $count on their own."
+        completeUsd - apartUsd <= 0.004 -> "Or all four as Complete for $c a year, the same as these $count on their own."
+        else -> "Or all four as Complete for $c a year, just $diff more than these $count."
     }
 }
