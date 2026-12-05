@@ -67,9 +67,10 @@ private fun pickFill(c: Color): Color = HarmonyGoldButton.copy(alpha = 0.22f)
 @Composable
 private fun pickRing(c: Color): Color = HarmonyGoldEdge
 
+// Phases in the navy and gold system: gold for the work, muted blue and champagne for the easy parts.
 private val PhaseColors = mapOf(
-    PhaseKind.WARM_UP to Color(0xFFF59E0B), PhaseKind.MAIN to Color(0xFF22C55E),
-    PhaseKind.RECOVER to Color(0xFF38BDF8), PhaseKind.COOL_DOWN to Color(0xFF8B5CF6)
+    PhaseKind.WARM_UP to Color(0xFFE8CC93), PhaseKind.MAIN to Color(0xFFE2BE76),
+    PhaseKind.RECOVER to Color(0xFF8FA6D6), PhaseKind.COOL_DOWN to Color(0xFFC9B48A)
 )
 
 /** The plan drawn as a bar: one colored block per phase, with how far along the walk is. */
@@ -397,16 +398,16 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
         Spacer(Modifier.height(44.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("‹", color = TextMuted, fontSize = 28.sp, modifier = Modifier.clickable(onClick = onBack).padding(end = 10.dp))
-            Text(if (live.auto) "🚶 Walk detected" else "${live.plan.emoji} ${live.plan.title}", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
+            Text(if (live.auto) "Walk detected" else live.plan.title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
             if (!live.plan.isFree) VoiceToggle(coachOn, {
                 coachOn = !coachOn
                 com.holysteps.app.audio.TrainingVoice.saveOn(context, coachOn)
             })
             val (gpsText, gpsColor) = when (live.gps) {
                 GpsState.NOT_USED -> (if (live.venue == WalkVenue.INDOOR) "Indoor · steps" else "Steps only") to Color(0xFF94A3B8)
-                GpsState.SEARCHING -> "Finding location…" to Color(0xFFF59E0B)
-                GpsState.GOOD -> "Location good" to Color(0xFF22C55E)
-                GpsState.WEAK -> "Location weak" to Color(0xFFF59E0B)
+                GpsState.SEARCHING -> "Finding location…" to Color(0xFF94A3B8)
+                GpsState.GOOD -> "Location good" to HarmonyGoldButton
+                GpsState.WEAK -> "Location weak" to Color(0xFFE8CC93)
                 GpsState.LOST -> "Location lost" to Color(0xFFEF4444)
             }
             Chip(gpsText, gpsColor)
@@ -417,11 +418,11 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
         if (!live.plan.isFree) {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background((PhaseColors[phase?.kind] ?: GreenPrimary).copy(alpha = 0.15f))
-                    .border(1.dp, (PhaseColors[phase?.kind] ?: GreenPrimary).copy(alpha = 0.4f), RoundedCornerShape(16.dp)).padding(14.dp)
+                    .background((PhaseColors[phase?.kind] ?: HarmonyGoldButton).copy(alpha = 0.10f))
+                    .border(1.dp, (PhaseColors[phase?.kind] ?: HarmonyGoldButton).copy(alpha = 0.35f), RoundedCornerShape(16.dp)).padding(14.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (live.cursor.finished) "✅ Plan complete" else "${phase?.kind?.emoji ?: ""} ${phase?.kind?.label ?: ""}",
+                    Text(if (live.cursor.finished) "Plan complete" else phase?.kind?.label ?: "",
                         color = TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                     if (!live.cursor.finished) Text(formatClock(live.cursor.secLeftInPhase), color = TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
                 }
@@ -429,7 +430,7 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
                     Spacer(Modifier.height(4.dp))
                     val status = when {
                         bandOrd == null -> "Start moving to begin"
-                        bandOrd >= target.ordinal -> "On target: ${target.label} ✓"
+                        bandOrd >= target.ordinal -> "On target: ${target.label}"
                         else -> "Aim for ${target.label}: pick it up a little"
                     }
                     Text(status, color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -467,10 +468,10 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
         Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val b = live.band
             if (live.paused) Chip("Paused", Color(0xFF94A3B8))
-            else if (b != null) Chip("${b.emoji} ${b.label}", paceColor(b.ordinal))
+            else if (b != null) Chip(b.label, paceColor(b.ordinal))
             else Chip("Standing", standingColor())
-            if (live.movement == Movement.RUNNING) Chip("🏃 Running", Color(0xFFEF4444))
-            if (live.movement == Movement.VEHICLE) Chip("🚗 In a vehicle: on hold", Color(0xFFF59E0B))
+            if (live.movement == Movement.RUNNING) Chip("Running", HarmonyGoldButton)
+            if (live.movement == Movement.VEHICLE) Chip("In a vehicle: on hold", Color(0xFF94A3B8))
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -500,7 +501,7 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
                 onClick = { confirmFinish = true },
                 modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = accentFill(GreenPrimary))
-            ) { Text("Finish", fontWeight = FontWeight.Bold, color = PremiumText) }
+            ) { Text("Finish", fontWeight = FontWeight.Bold, color = onAccent(GreenPrimary)) }
         }
         Spacer(Modifier.height(100.dp))
     }

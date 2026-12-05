@@ -35,7 +35,8 @@ import java.util.Locale
 
 private val dayFmt get() = SimpleDateFormat("EEE, MMM d · h:mm a", Locale.US)
 
-private fun toneColor(t: CheckTone) = when (t) { CheckTone.GOOD -> Color(0xFF22C55E); CheckTone.OK -> Color(0xFF38BDF8); CheckTone.TIP -> Color(0xFFF59E0B) }
+// One accent: gold for good news, muted blue for neutral, champagne for a tip.
+private fun toneColor(t: CheckTone) = when (t) { CheckTone.GOOD -> Color(0xFFE2BE76); CheckTone.OK -> Color(0xFF8FA6D6); CheckTone.TIP -> Color(0xFFE8CC93) }
 
 @Composable
 internal fun WalkCheckCard(r: WalkRecord, unit: DistanceUnit) {
@@ -46,7 +47,7 @@ internal fun WalkCheckCard(r: WalkRecord, unit: DistanceUnit) {
         lines.forEach { l ->
             Spacer(Modifier.height(12.dp))
             Row {
-                Text(l.emoji, fontSize = 20.sp, modifier = Modifier.width(30.dp))
+                Box(Modifier.width(30.dp)) { com.holysteps.app.ui.components.EmojiLineIcon(l.emoji, tint = GoldText, size = 20.dp) }
                 Column(Modifier.weight(1f)) {
                     Text(l.title, color = toneColor(l.tone).readable(), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(l.detail, color = TextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
@@ -86,10 +87,10 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
         val plan = record.plan
         Text(dayFmt.format(java.util.Date(record.startMs)), color = TextSecondary, fontSize = 13.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-            Chip("${plan.emoji} ${plan.title}", PurplePrimary)
-            Chip(if (record.venue == WalkVenue.OUTDOOR) "🌳 Outdoor" else "🏠 Indoor", GreenPrimary)
-            if (record.auto) Chip("📱 Recorded automatically", Color(0xFF38BDF8))
-            if (prayerAnswers[record.id] == true) Chip("🙏 Prayer walk", GoldPrimary)
+            Chip(plan.title, PurplePrimary)
+            Chip(if (record.venue == WalkVenue.OUTDOOR) "Outdoor" else "Indoor", GreenPrimary)
+            if (record.auto) Chip("Recorded automatically", HarmonyRingMind)
+            if (prayerAnswers[record.id] == true) Chip("Prayer walk", GoldPrimary)
             if (record.id in prayerAnswers && record.auto) Text("Undo", color = TextMuted, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                 if (walkPrayer >= 0) viewModel.unmarkPrayerItem(walkPrayer)
                 walkPrayer = -1
@@ -192,7 +193,7 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
                 val s = record.bandSec.getOrElse(i) { 0 }
                 if (s > 0) Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(paceColor(i)))
-                    Text("  ${b.emoji} ${b.label}", color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("  ${b.label}", color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Text("${if (s < 30) "under 1 min" else formatMinutes(s)} · ${s * 100 / total}%", color = TextMuted, fontSize = 12.sp)
                 }
             }
@@ -386,13 +387,17 @@ fun WalkStatsScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
             insights.forEachIndexed { i, ins ->
                 if (i < 2 || canPlus) {
                     GlassCard(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                        Text("${ins.emoji} ${ins.title}", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            com.holysteps.app.ui.components.EmojiLineIcon(ins.emoji, tint = GoldText, size = 16.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(ins.title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
                         Text(ins.body, color = TextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
             }
             if (insights.size > 2 && !canPlus) {
-                Text("👑 ${insights.size - 2} more insight${if (insights.size - 2 == 1) "" else "s"} with ${com.holysteps.app.data.Feature.WALK_PLUS.planLabel(com.holysteps.app.data.LocalContentMode.current.isFaith)}", color = GoldPrimary.readable(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                Text("${insights.size - 2} more insight${if (insights.size - 2 == 1) "" else "s"} with ${com.holysteps.app.data.Feature.WALK_PLUS.planLabel(com.holysteps.app.data.LocalContentMode.current.isFaith)}", color = GoldPrimary.readable(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable { viewModel.showPaywall(PaywallReason.WALK_PLUS) }.padding(vertical = 4.dp))
             }
         }
@@ -407,7 +412,9 @@ fun WalkStatsScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
                 DetectedKind.entries.forEach { k ->
                     val s = noticed[k] ?: 0
                     if (s >= 60) Row(Modifier.padding(vertical = 3.dp)) {
-                        Text("${k.emoji} ${k.label}", color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        com.holysteps.app.ui.components.EmojiLineIcon(k.emoji, tint = GoldText, size = 16.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(k.label, color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         Text(formatMinutes(s), color = TextMuted, fontSize = 13.sp)
                     }
                 }
