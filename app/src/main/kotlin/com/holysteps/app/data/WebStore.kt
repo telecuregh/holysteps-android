@@ -144,7 +144,14 @@ object WebStore {
         val percentOff: Int get() = if (onSale) Math.round((1.0 - priceUsd / listUsd) * 100).toInt() else 0
         /** "$39.99", or with a discount running "$39.99 (was $54.99, save 27%)". */
         val priceLabel: String get() = if (onSale) "$priceText (was $listText, save $percentOff%)" else priceText
+        /** The price for a sentence: "$2" or "$80" for whole dollars, "$70.99" otherwise ("Plans from $2 a month"). */
+        val shortText: String get() = sentencePrice(priceUsd)
     }
+
+    /** "$2", "$1,000" or "$70.99": whole dollars without the cents, for prices written into a sentence. */
+    fun sentencePrice(usd: Double): String =
+        if (Math.abs(usd - Math.rint(usd)) < 0.005) String.format(Locale.US, "$%,d", Math.round(usd))
+        else String.format(Locale.US, "$%,.2f", usd)
 
     /** A price as the website has it now: what the checkout charges, the usual price, and when a discount stops (0 = no end). */
     data class Live(val priceUsd: Double, val listUsd: Double, val saleEndsAt: Long = 0L)
@@ -169,22 +176,45 @@ object WebStore {
             if (term == Term.TWO_YEARS) Term.YEAR else term, if (term == Term.MONTH) p.monthlyUsd else p.yearlyUsd))
 
     private val BASE_COMPLETE: List<Item> = listOf(
-        Item("complete_monthly", "Complete", Plan.ALL, 1, Term.MONTH, 15.00),
-        Item("complete_yearly", "Complete", Plan.ALL, 1, Term.YEAR, 100.00),
-        Item("complete_2yr", "Complete", Plan.ALL, 1, Term.TWO_YEARS, 180.00)
+        Item("complete_monthly", "Complete", Plan.ALL, 1, Term.MONTH, 8.00),
+        Item("complete_yearly", "Complete", Plan.ALL, 1, Term.YEAR, 80.00),
+        Item("complete_2yr", "Complete", Plan.ALL, 1, Term.TWO_YEARS, 140.00)
     )
     /** Husband and wife: one code for two people. Faith for both, Cycle for her, Wellness (men's health) for him. */
-    private val BASE_COUPLE = Item("couple_yearly", "Couple", setOf(Plan.FAITH, Plan.CYCLE, Plan.WELLNESS), 2, Term.YEAR, 89.99)
-    private val BASE_FAMILY = Item("family_yearly", "Family", Plan.ALL, 6, Term.YEAR, 140.00)
-    // Church: $7.48 a person a month, billed yearly = $89.76 a person a year (server storeCore.ts is the source of truth;
-    // these are the display/fallback values and must match it).
+    private val BASE_COUPLE = Item("couple_yearly", "Couple", setOf(Plan.FAITH, Plan.CYCLE, Plan.WELLNESS), 2, Term.YEAR, 70.99)
+    private val BASE_FAMILY = Item("family_yearly", "Family", Plan.ALL, 6, Term.YEAR, 100.00)
+    // Church, a year: 10 people $300.60, 15 $400.40, 25 $500.00, 80 $700.80, 100 $1,000.00; more than 100, $10.00 a
+    // person (see [churchYearCents]). The server's storeCore.ts is the source of truth; these are the display/fallback
+    // values and must match it.
     private val BASE_CHURCH: List<Item> = listOf(
-        Item("church10_yearly", "Church · 10 people", Plan.ALL, 10, Term.YEAR, 897.60),
-        Item("church15_yearly", "Church · 15 people", Plan.ALL, 15, Term.YEAR, 1346.40),
-        Item("church25_yearly", "Church · 25 people", Plan.ALL, 25, Term.YEAR, 2244.00),
-        Item("church80_yearly", "Church · 80 people", Plan.ALL, 80, Term.YEAR, 7180.80),
-        Item("church100_yearly", "Church · 100 people", Plan.ALL, 100, Term.YEAR, 8976.00)
+        Item("church10_yearly", "Church · 10 people", Plan.ALL, 10, Term.YEAR, 300.60),
+        Item("church15_yearly", "Church · 15 people", Plan.ALL, 15, Term.YEAR, 400.40),
+        Item("church25_yearly", "Church · 25 people", Plan.ALL, 25, Term.YEAR, 500.00),
+        Item("church80_yearly", "Church · 80 people", Plan.ALL, 80, Term.YEAR, 700.80),
+        Item("church100_yearly", "Church · 100 people", Plan.ALL, 100, Term.YEAR, 1000.00)
     )
+
+    /** What a church plan costs a year above 100 people, a person, in cents. */
+    const val CHURCH_SEAT_CENTS_OVER_100 = 1000L
+
+    /**
+     * A church plan for [seats] people, a year, in cents: the price of that size above; between two of those sizes, the
+     * price on the straight line between them; more than 100 people, $10.00 a person ($1,000.00 at 100, so it
+     * carries straight on); under 10 people, the 10-person price. Must match churchYearCents in storeCore.ts.
+     */
+    fun churchYearCents(seats: Int): Long {
+        val sizes = BASE_CHURCH.map { it.seats to Math.round(it.priceUsd * 100) }
+        val (topSeats, topCents) = sizes.last()
+        if (seats <= sizes.first().first) return sizes.first().second
+        if (seats >= topSeats) return topCents + (seats - topSeats) * CHURCH_SEAT_CENTS_OVER_100
+        val i = sizes.indexOfFirst { it.first >= seats }
+        val (n1, c1) = sizes[i - 1]
+        val (n2, c2) = sizes[i]
+        return c1 + Math.round((c2 - c1) * (seats - n1).toDouble() / (n2 - n1))
+    }
+
+    /** The single plan with the lowest monthly price now (the website's, once the app has it): "Plans from $2 a month". */
+    fun lowestMonthly(): Item = Plan.entries.map { planItem(it, Term.MONTH) }.minBy { it.priceUsd }
 
     val COMPLETE: List<Item> get() = BASE_COMPLETE.map { priced(it) }
     val FAMILY: Item get() = priced(BASE_FAMILY)

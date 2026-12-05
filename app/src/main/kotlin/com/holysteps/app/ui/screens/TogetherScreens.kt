@@ -1349,7 +1349,7 @@ private fun UpgradeChurchDialog(seats: Int, busy: Boolean, onDismiss: () -> Unit
         title = { Text("Add more people", color = TextPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                Text("Your plan is for $seats people now. Everyone gets all four plans, at ${ChurchUpgrade.money(ChurchUpgrade.SEAT_CENTS)} a person a year.",
+                Text("Your plan is for $seats people now. Everyone gets all four plans. From 100 people, it's ${ChurchUpgrade.money(ChurchUpgrade.SEAT_CENTS)} a person a year.",
                     color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(10.dp))
                 options.forEach { n ->

@@ -926,15 +926,15 @@ private fun PlansForYouCard(profile: UserProfile) {
         if (profile.recommendsComplete()) {
             val complete = WebStore.complete(WebStore.Term.YEAR)
             val apart = fits.sumOf { WebStore.planItem(it, WebStore.Term.YEAR).priceUsd }
-            if (apart > complete.priceUsd) {
-                Spacer(Modifier.height(6.dp))
-                Text("Or all four as Complete for ${complete.priceText}/yr, less than these ${fits.size} on their own.",
-                    color = GoldText, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
-            } else {
-                Spacer(Modifier.height(6.dp))
-                Text("Or all four as Complete for ${complete.priceText}/yr, just ${String.format(java.util.Locale.US, "$%.2f", complete.priceUsd - apart)} more than these ${fits.size}.",
-                    color = GoldText, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
-            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                when {
+                    apart - complete.priceUsd > 0.004 -> "Or all four as Complete for ${complete.priceText}/yr, less than these ${fits.size} on their own."
+                    complete.priceUsd - apart <= 0.004 -> "Or all four as Complete for ${complete.priceText}/yr, the same as these ${fits.size} on their own."
+                    else -> "Or all four as Complete for ${complete.priceText}/yr, just ${String.format(java.util.Locale.US, "$%.2f", complete.priceUsd - apart)} more than these ${fits.size}."
+                },
+                color = GoldText, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold
+            )
         }
         Text("Nothing is charged now. You can try them right after this, or anytime in Profile.", color = TextSubtle, fontSize = 11.sp,
             modifier = Modifier.padding(top = 6.dp))

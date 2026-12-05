@@ -314,12 +314,14 @@ object PastorCare {
 
 // ── Church plan sizes ─────────────────────────────────────────────────────────────────────────────────────────────
 
-/** A church moves up from its church page: $7.48 a person a month, billed yearly = $89.76 a person a year
- *  (the server's storeCore.ts has the same number). */
+/** A church moves up from its church page to 100, 200 … 1,000 people. From 100 people a church plan is $10.00 a person a
+ *  year ($1,000.00 for 100); smaller sizes cost more a person (see WebStore.churchYearCents, which matches the server's
+ *  storeCore.ts). */
 object ChurchUpgrade {
-    const val SEAT_CENTS = 8976L
+    /** A person a year at every size a church can move up to here (all 100 or more). */
+    const val SEAT_CENTS = WebStore.CHURCH_SEAT_CENTS_OVER_100
     val SIZES = listOf(100, 200, 300, 400, 500, 600, 700, 800, 900, 1000)
     fun options(seats: Int): List<Int> = SIZES.filter { it > seats }
-    fun yearCents(seats: Int): Long = seats * SEAT_CENTS
+    fun yearCents(seats: Int): Long = WebStore.churchYearCents(seats)
     fun money(cents: Long): String = "$" + String.format(java.util.Locale.US, "%,.2f", cents / 100.0)
 }

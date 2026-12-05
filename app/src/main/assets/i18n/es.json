@@ -5806,7 +5806,7 @@
 "Plans are sold on our website, holysteps.org. Open it in your browser and pay by card ": "Los planes se venden en nuestro sitio web, holysteps.org. Ábrelo en tu navegador y paga con tarjeta",
 "Plans aren't available in this app in your country. If you have a license key, redeem it under Profile → Redeem a code.": "Los planes no están disponibles en esta app en tu país. Si tienes una clave de licencia, canjéala en Perfil → Canjear un código.",
 "Plans fail for lack of counsel, but with many advisers they succeed.": "Los pensamientos son frustrados donde no hay consejo; mas en la multitud de consejeros se afirman.",
-"Plans from $3.99 a month, or all four in Complete": "Planes desde $3.99 al mes, o los cuatro en Complete",
+"Plans from {0} a month, or all four in Complete": "Planes desde {0} al mes, o los cuatro en Complete",
 "Plans succeed with many counselors. A financial counselor, a pastor, a support group or a trusted friend can help you see what you can't. Letting someone help with your money for a season isn't weakness; it's wisdom.": "Los planes se afirman con muchos consejeros. Un asesor financiero, un pastor, un grupo de apoyo o un amigo de confianza pueden ayudarte a ver lo que tú no ves. Dejar que alguien te ayude con tu dinero por una temporada no es debilidad; es sabiduría.",
 "Plans you bought: they come back with the purchase itself (sign in with the same Google account, or your license code).": "Los planes que compraste: regresan con la compra misma (inicia sesión con la misma cuenta de Google, o usa tu código de licencia).",
 "Plans you can read": "Planes que puedes leer",
@@ -12667,7 +12667,7 @@
 "Upgrade: add more people": "Ampliar: agregar más personas",
 "More than 1,000 people? Email support@holysteps.org.": "¿Más de 1,000 personas? Escribe a support@holysteps.org.",
 "Add more people": "Agregar más personas",
-"Your plan is for {0} people now. Everyone gets all four plans, at {1} a person a year.": "Tu plan es para {0} personas ahora. Todos reciben los cuatro planes, a {1} por persona al año.",
+"Your plan is for {0} people now. Everyone gets all four plans. From 100 people, it's {1} a person a year.": "Tu plan es para {0} personas ahora. Todos reciben los cuatro planes. Desde 100 personas, son {1} por persona al año.",
 "{0} people": "{0} personas",
 "{0} / year": "{0} / año",
 "We'll email the person who bought the plan. They see exactly what it costs (only the difference for the rest of this year) and confirm. Nothing is charged until they do. More than 1,000 people? Email support@holysteps.org.": "Enviaremos un correo a quien compró el plan. Verá exactamente lo que cuesta (solo la diferencia por el resto de este año) y lo confirmará. No se cobra nada hasta entonces. ¿Más de 1,000 personas? Escribe a support@holysteps.org.",
@@ -21747,5 +21747,9 @@
 "Backed up. HolySteps keeps your backup up to date every hour.": "Copia hecha. HolySteps mantiene tu copia de seguridad al día cada hora.",
 "The backup is taking longer than usual. HolySteps keeps trying by itself every hour.": "La copia está tardando más de lo normal. HolySteps sigue intentándolo por sí sola cada hora.",
 "A backup is already running. It finishes by itself.": "Ya se está haciendo una copia de seguridad. Termina por sí sola.",
-"Your settings, streaks, journals, prayers, Bible highlights, walks, medicines, health logs (cycle, blood pressure, headaches, temperature), Body & energy and the baby tracker, backed up every hour.": "Tus ajustes, rachas, diarios, oraciones, caminatas, Cuerpo y energía y el seguimiento del bebé, respaldados cada hora."
+"Your settings, streaks, journals, prayers, Bible highlights, walks, medicines, health logs (cycle, blood pressure, headaches, temperature), Body & energy and the baby tracker, backed up every hour.": "Tus ajustes, rachas, diarios, oraciones, caminatas, Cuerpo y energía y el seguimiento del bebé, respaldados cada hora.",
+"Keep everything you've started: Complete is {0} a year, or pick just the plan you use. Tap to see them.": "Conserva todo lo que empezaste: Complete cuesta {0} al año, o elige solo el plan que usas. Toca para verlos.",
+"Or all four as Complete for {0}/yr, less than these {1} on their own.": "O los cuatro juntos en Complete por {0} al año, menos que estos {1} por separado.",
+"Or all four as Complete for {0}/yr, the same as these {1} on their own.": "O los cuatro juntos en Complete por {0} al año, lo mismo que estos {1} por separado.",
+"Or all four as Complete for {0}/yr, just {1} more than these {2}.": "O los cuatro juntos en Complete por {0} al año, solo {1} más que estos {2}."
 }

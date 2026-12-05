@@ -537,7 +537,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                             Text("Choose a plan", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text(
                                 if (com.holysteps.app.data.WebPayments.ENABLED) {
-                                    "Plans from $10 a month, or all four in Complete"
+                                    "Plans from ${com.holysteps.app.data.WebStore.lowestMonthly().shortText} a month, or all four in Complete"
                                 } else "7 plans from ${PlanTier.BASIC.priceText(BillingPeriod.MONTHLY)} a month · pick what you use",
                                 color = TextMuted, fontSize = 12.sp
                             )

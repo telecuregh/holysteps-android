@@ -5496,7 +5496,7 @@ Plans are one-time payments. Nothing renews by itself;
 Plans are sold on our website, holysteps.org. Open it in your browser and pay by card 
 Plans aren't available in this app in your country. If you have a license key, redeem it under Profile → Redeem a code.
 Plans fail for lack of counsel, but with many advisers they succeed.
-Plans from $3.99 a month, or all four in Complete
+Plans from {0} a month, or all four in Complete
 Plans succeed with many counselors. A financial counselor, a pastor, a support group or a trusted friend can help you see what you can't. Letting someone help with your money for a season isn't weakness; it's wisdom.
 Plans you bought: they come back with the purchase itself (sign in with the same Google account, or your license code).
 Plans you can read
@@ -11407,3 +11407,8 @@ Off: no screen activity is sent.
 Your device, app version and sign-ins are always kept, for account security.
 This week: {0} of 7 days at your step goal
 Open your week
+Your plan is for {0} people now. Everyone gets all four plans. From 100 people, it's {1} a person a year.
+Keep everything you've started: Complete is {0} a year, or pick just the plan you use. Tap to see them.
+Or all four as Complete for {0}/yr, less than these {1} on their own.
+Or all four as Complete for {0}/yr, the same as these {1} on their own.
+Or all four as Complete for {0}/yr, just {1} more than these {2}.

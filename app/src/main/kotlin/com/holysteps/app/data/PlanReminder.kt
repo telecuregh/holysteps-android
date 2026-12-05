@@ -72,7 +72,7 @@ object PlanReminder {
     /** What the reminder says. */
     fun text(kind: String, planName: String): Pair<String, String> = when {
         planName == TRIAL && kind == "soon" ->
-            "Your free week ends in 3 days" to "Keep everything you've started: Complete is $69.99 a year, or pick just the plan you use. Tap to see them."
+            "Your free week ends in 3 days" to "Keep everything you've started: Complete is ${WebStore.complete(WebStore.Term.YEAR).shortText} a year, or pick just the plan you use. Tap to see them."
         planName == TRIAL ->
             "Your free week has ended" to "You're back on the free app, and everything you saved is still here. Tap to pick a plan whenever you like."
         kind == "soon" ->
