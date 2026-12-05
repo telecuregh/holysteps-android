@@ -264,7 +264,9 @@ internal fun PeriodDaysEditor(
             }
 
             // ── Cancel / Save ──
-            Row(Modifier.fillMaxWidth().background(SolidSurface).padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Cancel and Save sit above the phone's own navigation bar (a full-screen dialog draws under it), with room to tap.
+            Row(Modifier.fillMaxWidth().background(SolidSurface).navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = { leave() }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)) {
                     Text("Cancel", color = TextPrimary)
                 }
