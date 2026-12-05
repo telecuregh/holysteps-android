@@ -515,7 +515,7 @@ fun DevotionalScreen(viewModel: AppViewModel, state: AppState) {
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
                         ) {
-                            Text("Complete Day $currentDay · +20pts", color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("Complete Day $currentDay", color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
                     }
                 }

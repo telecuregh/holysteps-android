@@ -11,6 +11,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Eco
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,17 +111,18 @@ fun BibleQuizScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
             val perfect = score == BibleQuiz.PER_DAY
             GlassCard {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (perfect) "🏆" else if (score > 0) "📖" else "🌱", fontSize = 44.sp)
+                    Icon(if (perfect) Icons.Outlined.EmojiEvents else if (score > 0) Icons.Outlined.MenuBook else Icons.Outlined.Eco,
+                        contentDescription = null, tint = GoldText, modifier = Modifier.size(44.dp))
                     Text("$score of ${BibleQuiz.PER_DAY}", color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                     Text(
                         when {
-                            perfect -> "Perfect! +${BibleQuiz.points(score)} points"
-                            score > 0 -> "+${BibleQuiz.points(score)} points. Well done."
+                            perfect -> "Perfect! Well done."
+                            score > 0 -> "Well done."
                             else -> "Every question is a chance to learn. Try again tomorrow."
                         } + if (seconds in 1..600) " · ${seconds}s" else "",
                         color = GoldText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center
                     )
-                    if (streak > 1) Text("🔥 $streak days in a row", color = TextMuted, fontSize = 13.sp)
+                    if (streak > 1) Text("$streak days in a row", color = TextMuted, fontSize = 13.sp)
                     Spacer(Modifier.height(4.dp))
                     Text("Your correct answers count toward your Faith League this week.", color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(14.dp))
@@ -156,17 +164,18 @@ fun BibleQuizCard(state: AppState, onOpen: () -> Unit) {
     val streak = BibleQuiz.streak(state.quizLog.keys, today)
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp).clickable(onClick = onOpen)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("🧠", fontSize = 26.sp)
+            Icon(Icons.Outlined.Psychology, contentDescription = null, tint = GoldText, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Daily Bible quiz", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (played != null) "Today: $played of ${BibleQuiz.PER_DAY}" + (if (streak > 1) " · 🔥 $streak days" else "") + " · new one tomorrow"
-                    else "3 questions · 30 seconds · up to +${BibleQuiz.points(BibleQuiz.PER_DAY)} points",
+                    if (played != null) "Today: $played of ${BibleQuiz.PER_DAY}" + (if (streak > 1) " · $streak days" else "") + " · new one tomorrow"
+                    else "3 questions · 30 seconds",
                     color = TextMuted, fontSize = 12.sp
                 )
             }
-            Text(if (played != null) "✓" else "Play →", color = if (played != null) GreenText else HarmonyPeachItalic, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            if (played != null) Icon(Icons.Default.Check, contentDescription = null, tint = GoldText, modifier = Modifier.size(18.dp))
+            else Text("Play →", color = HarmonyPeachItalic, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
     }
 }

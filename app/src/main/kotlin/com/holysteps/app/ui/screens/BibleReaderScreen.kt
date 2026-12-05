@@ -382,7 +382,7 @@ internal fun ListeningBar(s: BibleListening.State, onOpenPlans: () -> Unit, onGo
             Text("Listen to any chapter of the Bible, with the best-loved read by Grace or Michael, with the Faith plan.",
                 color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onOpenPlans, colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)) { Text("See the Faith plan 👑", color = HarmonyOnGold, fontWeight = FontWeight.SemiBold) }
+                Button(onClick = onOpenPlans, colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)) { Text("See the Faith plan", color = HarmonyOnGold, fontWeight = FontWeight.SemiBold) }
                 TextButton(onClick = { BibleListening.stop() }) { Text("Not now", color = TextMuted) }
             }
             return@Column

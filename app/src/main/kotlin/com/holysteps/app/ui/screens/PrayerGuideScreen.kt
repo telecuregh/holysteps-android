@@ -316,7 +316,7 @@ fun PrayerTopicScreen(viewModel: AppViewModel, state: AppState, topicId: String,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
-            ) { Text("🙏 Amen, I prayed", color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+            ) { Text("Amen, I prayed", color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
         } else {
             GlassCard(Modifier.padding(horizontal = 20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -229,7 +230,9 @@ fun TodayStepCard(viewModel: AppViewModel, state: AppState, onPray: () -> Unit, 
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Done for today 🙌", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Icon(Icons.Default.Check, contentDescription = null, tint = GoldText, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Done for today", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 // Tapped by mistake: takes back the prayer marked last (and the streak, when it was today's only one).
                 Text("Undo", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable { viewModel.undoLastPrayer() }.padding(8.dp))
             }

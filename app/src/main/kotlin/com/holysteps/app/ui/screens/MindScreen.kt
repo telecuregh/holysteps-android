@@ -150,7 +150,7 @@ fun MindScreen(
         val achieved = state.prayerRequests.count { it.answered }
         // Same grouping as the Faith tab: something to listen to, help for the mind, reflecting, and people.
         ToolSection("Listen", listOf(
-            ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Calm Sessions", "Breathing, sleep and focus", "+15 pts", onNavigateToAudio),
+            ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Calm Sessions", "Breathing, sleep and focus", null, onNavigateToAudio),
             ToolItem(Icons.Default.Bedtime, HarmonyRingMind, "Sleep stories", "Stories and wind-downs for sleep") { onNavigate("sleep") }
         ))
         Spacer(Modifier.height(14.dp))
@@ -171,9 +171,9 @@ fun MindScreen(
             if (state.aiFeaturesOn) ToolItem(Icons.Default.Forum, HarmonyPeachItalic, "Coach Chat",
                 if (unlimited) "Unlimited questions" else if (state.freeAiQueriesLeft > 0) "${state.freeAiQueriesLeft} free questions left" else "Unlimited with Premium",
                 if (unlimited) null else "👑", onNavigateToChat) else null,
-            ToolItem(Icons.Default.Book, HarmonyRingBody, "Journal", "${state.journalEntries.size} ${if (state.journalEntries.size == 1) "entry" else "entries"} · daily prompt", "+10 pts", onNavigateToJournal),
+            ToolItem(Icons.Default.Book, HarmonyRingBody, "Journal", if (state.journalEntries.isEmpty()) "Write your first entry today" else "${state.journalEntries.size} ${if (state.journalEntries.size == 1) "entry" else "entries"} · daily prompt", null, onNavigateToJournal),
             ToolItem(Icons.Default.Checklist, HarmonyRingFaith, "Intentions", "${state.prayerRequests.size - achieved} in progress · $achieved achieved") { onNavigate("prayer_list") },
-            ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, "Mindful Walk", "Prompts for calm and focus", "+40 pts") { onNavigate("mindful_walk") }
+            ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, "Mindful Walk", "Prompts for calm and focus", null) { onNavigate("mindful_walk") }
         ))
         Spacer(Modifier.height(14.dp))
         ToolSection("Together", listOf(
@@ -248,17 +248,14 @@ private fun HourglassWeek(state: AppState) {
         }
         Spacer(Modifier.width(14.dp))
         Column {
-            Row(verticalAlignment = Alignment.Bottom) {
+            // No zeros and no points here: a welcome until the week has begun.
+            if (daysThisWeek > 0) Row(verticalAlignment = Alignment.Bottom) {
                 Text("$daysThisWeek", color = TextPrimary, fontSize = 17.sp)
                 Text(" of 7 days this week", color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 2.dp))
-            }
-            Row(verticalAlignment = Alignment.Bottom) {
+            } else Text("Your week starts with one quiet minute", color = TextPrimary, fontSize = 14.sp)
+            if (state.journalEntries.isNotEmpty()) Row(verticalAlignment = Alignment.Bottom) {
                 Text("${state.journalEntries.size}", color = TextPrimary, fontSize = 13.sp)
                 Text(if (state.journalEntries.size == 1) " journal entry" else " journal entries", color = TextMuted, fontSize = 12.sp)
-            }
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("%,d".format(state.user.rewardPoints), color = HarmonyGoldButton, fontSize = 13.sp)
-                Text(" points", color = TextMuted, fontSize = 12.sp)
             }
             Text(
                 if (state.prayerStreakDays > 1) "${state.prayerStreakDays}-day streak · turns over Sunday" else "Each day you show up falls to the bottom",

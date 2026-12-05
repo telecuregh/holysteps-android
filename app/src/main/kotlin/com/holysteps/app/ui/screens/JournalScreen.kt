@@ -348,11 +348,11 @@ private fun NewJournalEntryView(
             enabled = text.isNotBlank() && !isLoading
         ) {
             if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = onAccent(PurplePrimary), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
-                Text("Preparing your reflection...", color = Color.White)
+                Text("Preparing your reflection...", color = onAccent(PurplePrimary))
             } else {
-                Text("Save Entry · +10pts", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Save Entry", color = onAccent(PurplePrimary), fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
 

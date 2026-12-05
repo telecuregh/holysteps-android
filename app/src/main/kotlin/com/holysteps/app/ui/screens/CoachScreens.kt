@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -359,17 +360,19 @@ fun CoachScreen(
                 Text(d.reflection, color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
                 Spacer(Modifier.height(10.dp))
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(PurplePrimary.copy(alpha = 0.12f)).padding(12.dp)) {
-                    Text(if (faith) "🙏 ${d.prayer}" else "🌱 Try this: ${d.prayer}", color = TextPrimary, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text(if (faith) d.prayer else "Try this: ${d.prayer}", color = TextPrimary, fontSize = 13.sp, lineHeight = 19.sp)
                 }
                 Spacer(Modifier.height(10.dp))
                 if (state.coachWordDoneToday) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (faith) "✅ Amen — received today" else "✅ Done for today", color = GreenText, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Icon(Icons.Default.Check, contentDescription = null, tint = GoldText, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (faith) "Amen — received today" else "Done for today", color = GoldText, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
                         TextButton(onClick = onUndoAmen) { Text("Undo", color = TextMuted, fontSize = 12.sp) }
                     }
                 } else {
                     OutlinedButton(onClick = onAmen, shape = RoundedCornerShape(12.dp)) {
-                        Text(if (faith) "Amen · +5 pts" else "Done · +5 pts", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text(if (faith) "Amen" else "Done", color = TextPrimary, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

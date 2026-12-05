@@ -20,6 +20,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.FilterDrama
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -377,12 +382,25 @@ fun SpatialSanctuaryScreen(viewModel: AppViewModel, state: AppState, onBack: () 
 
 // ─── Spirit & stress ─────────────────────────────────────────────────────────
 
-private data class SpiritMood(val id: Int, val face: String, val title: String, val valence: Double)
+private data class SpiritMood(val id: Int, val title: String, val valence: Double)
 
 private val SPIRIT_MOODS = listOf(
-    SpiritMood(0, "🌧️", "Heavy", -0.8), SpiritMood(1, "☁️", "Unsettled", -0.35), SpiritMood(2, "🌤️", "Okay", 0.05),
-    SpiritMood(3, "☀️", "At peace", 0.55), SpiritMood(4, "🌈", "Full of joy", 0.9),
+    SpiritMood(0, "Heavy", -0.8), SpiritMood(1, "Unsettled", -0.35), SpiritMood(2, "Okay", 0.05),
+    SpiritMood(3, "At peace", 0.55), SpiritMood(4, "Full of joy", 0.9),
 )
+
+/** The five-step scale as line icons: rain cloud, cloud, partly sunny, sun, sunrise (no sparkles). */
+@Composable
+private fun SpiritIcon(id: Int, tint: Color, size: androidx.compose.ui.unit.Dp) {
+    val m = Modifier.size(size)
+    when (id) {
+        0 -> com.holysteps.app.ui.components.RainCloudIcon(tint, size)
+        1 -> Icon(Icons.Outlined.Cloud, contentDescription = null, tint = tint, modifier = m)
+        2 -> Icon(Icons.Outlined.FilterDrama, contentDescription = null, tint = tint, modifier = m)
+        3 -> Icon(Icons.Outlined.WbSunny, contentDescription = null, tint = tint, modifier = m)
+        else -> Icon(Icons.Outlined.WbTwilight, contentDescription = null, tint = tint, modifier = m)
+    }
+}
 
 /** How you feel after you pray, kept on this phone, and how mood and heart rate variability compare on prayer days. */
 private object SpiritLog {
@@ -427,7 +445,11 @@ fun SpiritStressCard(viewModel: AppViewModel, state: AppState) {
         Text("Spirit & Stress", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         val s = saved
-        if (s != null) Text("Saved: ${s.title}", color = GoldText, fontSize = 13.sp)
+        if (s != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            SpiritIcon(s.id, GoldText, 20.dp)
+            Spacer(Modifier.width(8.dp))
+            Text("Saved: ${s.title}", color = GoldText, fontSize = 13.sp)
+        }
         else {
             Text("How do you feel right now?", color = TextSecondary, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
@@ -436,7 +458,8 @@ fun SpiritStressCard(viewModel: AppViewModel, state: AppState) {
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) {
                         SpiritLog.log(ctx, m); saved = m; moods = SpiritLog.byDay(ctx)
                     }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(m.face, fontSize = 26.sp)
+                        SpiritIcon(m.id, GoldText, 28.dp)
+                        Spacer(Modifier.height(4.dp))
                         Text(m.title, color = TextMuted, fontSize = 11.sp, maxLines = 1)
                     }
                 }
@@ -452,7 +475,7 @@ fun SpiritStressCard(viewModel: AppViewModel, state: AppState) {
                 Text("Days you prayed or read the Bible, against the other days, over the last 30 days. Higher HRV usually means less stress.",
                     color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
             } else {
-                Text("🔒 See how prayer days compare with the Faith plan", color = GoldText, fontSize = 12.sp,
+                Text("See how prayer days compare with the Faith plan", color = GoldText, fontSize = 12.sp,
                     modifier = Modifier.clickable { viewModel.showPaywall(PaywallReason.SANCTUARY) }.padding(vertical = 6.dp))
             }
         }

@@ -99,7 +99,7 @@ fun FaithScreen(
 
                 Spacer(Modifier.height(12.dp))
 
-                FaithStatsPill(state.prayerStreakDays, (state.bibleReadingDay - 1).coerceAtLeast(0), state.user.rewardPoints)
+                FaithStatsPill(state.prayerStreakDays, (state.bibleReadingDay - 1).coerceAtLeast(0))
             }
         }
 
@@ -282,7 +282,8 @@ fun FaithScreen(
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(if (filled) "🔥" else "○", fontSize = 14.sp, color = if (filled) GoldText else TextMuted)
+                                    if (filled) Icon(Icons.Default.Check, contentDescription = null, tint = GoldText, modifier = Modifier.size(16.dp))
+                                    else Text("○", fontSize = 14.sp, color = TextMuted)
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(if (ago == 0) "Today" else dayLabel.format(cal.time), color = TextMuted, fontSize = 11.sp)
@@ -298,7 +299,7 @@ fun FaithScreen(
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("🛡️", fontSize = 18.sp)
+                        Icon(Icons.Outlined.Shield, contentDescription = null, tint = GoldText, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(
                             "${state.streakShieldBalance} Streak Shield${if (state.streakShieldBalance == 1) "" else "s"} · protects your streak if you miss a day",
@@ -323,7 +324,7 @@ fun FaithScreen(
                     if (state.activeDevotionalPlanId != null) if (state.devotionalReadToday) "Day ${(state.devotionalDay - 1).coerceAtLeast(1)} · done today" else "Day ${state.devotionalDay} · continue" else "21 and 30-day plans",
                     if (state.devotionalReadToday) "✓" else null, locked = if (state.activeDevotionalPlanId == null && !state.user.canUse(Feature.DEVOTIONAL_PLANS)) Feature.DEVOTIONAL_PLANS.lockLabel() else null, lockedFor = Feature.DEVOTIONAL_PLANS, onClick = onNavigateToDevotional),
                 ToolItem(Icons.Default.MenuBook, HarmonyRingBody, "Walk through the Bible", bibleWalkSubtitle(viewModel.bibleWalkProgress(state), state.user.distanceUnit), "Free") { onNavigate("bible_walk") },
-                ToolItem(Icons.Default.Psychology, HarmonyPeachItalic, "Verse Memory", "${state.memorizedVerses.size} of ${MEMORY_VERSES.size} mastered", "+30 pts") { onNavigate("verses") },
+                ToolItem(Icons.Default.Psychology, HarmonyPeachItalic, "Verse Memory", if (state.memorizedVerses.isEmpty()) "Hide one verse in your heart this week" else "${state.memorizedVerses.size} of ${MEMORY_VERSES.size} mastered", null) { onNavigate("verses") },
                 // Same list as the iPhone's Bible section.
                 ToolItem(Icons.Default.EditNote, HarmonyRingBody, "Highlights and notes", "Every verse you marked, in one place") { onNavigate("bible_highlights") },
                 ToolItem(Icons.Default.School, HarmonyPeachItalic, "Bible studies", "61 studies read by Grace, with questions and a prayer", null) { onNavigate("bible_studies") },
@@ -335,7 +336,7 @@ fun FaithScreen(
             ProgramsEntryCard(state, onNavigate)
             Spacer(Modifier.height(16.dp))
             ToolSection("Reflect", listOfNotNull(
-                ToolItem(Icons.Default.Book, HarmonyRingBody, "Faith Journal", "${state.journalEntries.size} entries", "+10 pts", onNavigateToJournal),
+                ToolItem(Icons.Default.Book, HarmonyRingBody, "Faith Journal", if (state.journalEntries.isEmpty()) "Write your first entry today" else "${state.journalEntries.size} ${if (state.journalEntries.size == 1) "entry" else "entries"}", null, onNavigateToJournal),
                 ToolItem(Icons.Default.EditNote, HarmonyRingFaith, "Sermon notes", "Private notes, kept on this phone", null) { onNavigate("sermon_notes") },
                 if (state.aiFeaturesOn) ToolItem(Icons.Default.Forum, HarmonyPeachItalic, "Faith Chat",
                     if (state.user.canUse(Feature.AI_UNLIMITED)) "Ask anything about faith" else "${state.freeAiQueriesLeft} free questions left",
@@ -354,10 +355,10 @@ fun FaithScreen(
             ToolSection("Ways to pray", listOfNotNull(
                 if (state.user.faithTradition != FaithTradition.NON_DENOMINATIONAL)
                     ToolItem(Icons.Default.Church, HarmonyPeachItalic, "Your practice: ${state.user.faithTradition.label}",
-                        "Today's prayers for the way you pray", state.user.faithTradition.emoji) { onNavigate("tradition_practice") } else null,
+                        "Today's prayers for the way you pray", null) { onNavigate("tradition_practice") } else null,
                 ToolItem(Icons.Default.VolunteerActivism, HarmonyRingFaith, "Pray about…", "Sickness, a job, grief: words and verses to pray, for you or someone", null) { onNavigate("pray_about") },
                 ToolItem(Icons.Default.Checklist, HarmonyPeachItalic, "Prayer List", "${state.prayerRequests.size - answered} praying · $answered answered") { onNavigate("prayer_list") },
-                ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, "Prayer Walk", "Pray as you walk · ${state.prayerWalksCompleted} done", "+40 pts") { onNavigate("prayer_walk") },
+                ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, "Prayer Walk", if (state.prayerWalksCompleted > 0) "Pray as you walk · ${state.prayerWalksCompleted} done" else "Pray as you walk", null) { onNavigate("prayer_walk") },
                 ToolItem(Icons.Default.Map, HarmonyRingFaith, "Prayer Walk Map", "A prayer for each place you pass", null, locked = if (canMap) null else Feature.PRAYER_WALK_MAP.lockLabel(), lockedFor = Feature.PRAYER_WALK_MAP) {
                     onNavigate("walk_live?venue=outdoor&prayer=1")
                 },
@@ -368,7 +369,7 @@ fun FaithScreen(
             WeeklySermonCard(onNavigate, paid = state.user.canUse(com.holysteps.app.data.Feature.SANCTUARY_FULL), more = true)
             Spacer(Modifier.height(16.dp))
             ToolSection("Listen", listOf(
-                ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Audio Sanctuary", "Guided prayer and soundscapes", "+15 pts", onNavigateToAudio),
+                ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Audio Sanctuary", "Guided prayer and soundscapes", null, onNavigateToAudio),
                 ToolItem(Icons.Default.Bedtime, HarmonyRingMind, "Bible Sleep Stories", "Stories and night prayers for sleep") { onNavigate("sleep") },
                 ToolItem(Icons.Default.MusicNote, HarmonyPeachItalic, "Hymns", "Classic hymns like Amazing Grace, instrumental") { onNavigate("music_hymns") },
                 ToolItem(Icons.Default.MusicNote, HarmonyPeachItalic, "Gospel songs", "Songs on Bible passages, and your own music") { onNavigate("music") }
@@ -783,15 +784,29 @@ private fun WeeklySermonCard(onNavigate: (String) -> Unit, paid: Boolean, more: 
 }
 
 
-/** Prayer, Bible and Points in one thin pill, each with a small ring. */
+/** Prayer and Bible in one thin pill, each with a small gold ring (no points on faith screens). Before either has
+ *  started, a welcoming next step in place of zeros. */
 @Composable
-private fun FaithStatsPill(prayerDays: Int, bibleDay: Int, points: Int) {
+private fun FaithStatsPill(prayerDays: Int, bibleDay: Int) {
     val light = IsLightTheme
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    val gold = if (light) Color(0xFF8A6A2E) else Color(0xFFE2BE76)
+    if (prayerDays == 0 && bibleDay == 0) {
+        Row(
+            Modifier.fillMaxWidth().height(32.dp).clip(shape)
+                .background(if (light) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.06f))
+                .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.45f), shape),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.WbTwilight, contentDescription = null, tint = gold, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Begin today with one short prayer", color = TextSecondary, fontSize = 12.sp)
+        }
+        return
+    }
     val items = listOf(
-        Triple("$prayerDays", "Prayer", Color(0xFFC77D92)) to (prayerDays.coerceAtMost(7) / 7f),
-        Triple("$bibleDay", "Bible", Color(0xFF7FA86A)) to (bibleDay.coerceAtMost(365) / 365f),
-        Triple("$points", "Points", Color(0xFFD6AA6E)) to ((points % 100) / 100f)
+        Triple(if (prayerDays > 0) "$prayerDays" else "", if (prayerDays > 0) (if (prayerDays == 1) "day of prayer" else "days of prayer") else "Pray today", gold) to (prayerDays.coerceAtMost(7) / 7f),
+        Triple(if (bibleDay > 0) "$bibleDay" else "", if (bibleDay > 0) (if (bibleDay == 1) "Bible day" else "Bible days") else "Read today", gold) to (bibleDay.coerceAtMost(365) / 365f),
     )
     Row(
         Modifier
@@ -813,7 +828,7 @@ private fun FaithStatsPill(prayerDays: Int, bibleDay: Int, points: Int) {
                     drawCircle(ring, radius = 2.dp.toPx())
                 }
                 Spacer(Modifier.width(6.dp))
-                Text(num, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                if (num.isNotEmpty()) Text(num, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(3.dp))
                 Text(label, color = TextMuted, fontSize = 11.sp)
             }
@@ -840,7 +855,7 @@ private fun FaithYourTools(state: AppState, onNavigate: (String) -> Unit) {
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { onNavigate(l.route) }.padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(NeutralOverlay(0.08f)), contentAlignment = Alignment.Center) {
-                        Text(l.emoji, fontSize = 18.sp)
+                        com.holysteps.app.ui.components.EmojiLineIcon(l.emoji, route = l.route, tint = GoldText, size = 19.dp)
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(com.holysteps.app.i18n.tr(l.title), color = TextSecondary, fontSize = 11.sp, maxLines = 1)
