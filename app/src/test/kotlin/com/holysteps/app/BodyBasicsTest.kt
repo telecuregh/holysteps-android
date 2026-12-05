@@ -61,14 +61,23 @@ class BodyBasicsTest {
     }
 
     @Test fun checkupsFollowAgeAndSex() {
-        val man60 = Numbers.checkups(60, male = true, smoked = false).map { it.title }
-        assertTrue("Prostate (PSA) test" in man60)
-        assertTrue("Colon cancer screening" in man60)
-        assertFalse("Mammogram" in man60)
-        val woman30 = Numbers.checkups(30, male = false, smoked = false).map { it.title }
-        assertTrue("Cervical screening" in woman30)
-        assertFalse("Colon cancer screening" in woman30)
-        assertTrue(Numbers.checkups(0, true, false).isEmpty())
+        val man60 = MenCareRules.checkupsFor(MenCareRules.Profile(60, false, false, false), women = false).map { it.id }
+        assertTrue("psa" in man60)
+        assertTrue("colon" in man60)
+        assertFalse("w_breast" in man60)
+        val woman30 = MenCareRules.checkupsFor(MenCareRules.Profile(30, false, false, false), women = true).map { it.id }
+        assertTrue("w_cervix" in woman30)
+        assertFalse("colon" in woman30)
+        assertTrue(MenCareRules.checkupsFor(MenCareRules.Profile(30, false, false, false), women = true).none { it.vaccine })
+    }
+
+    @Test fun colonIntervalFollowsTheChosenTest() {
+        val colon = MenCareRules.ALL.first { it.id == "colon" }
+        val done = 20_000L
+        assertEquals(done + 365, MenCareRules.nextDue(colon, MenCareRules.Profile(50, false, false, false, colonEvery = 1), done, done + 10))
+        assertEquals(done + 3650, MenCareRules.nextDue(colon, MenCareRules.Profile(50, false, false, false), done, done + 10))
+        val psa = MenCareRules.ALL.first { it.id == "psa" }
+        assertTrue("55–69" in psa.what && "decision" in psa.what)
     }
 
     @Test fun everyMindTrackHasSevenFullDays() {

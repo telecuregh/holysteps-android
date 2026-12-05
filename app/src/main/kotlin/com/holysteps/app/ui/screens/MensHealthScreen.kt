@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.holysteps.app.data.AppState
 import com.holysteps.app.data.AppViewModel
 import com.holysteps.app.data.MensPhase
+import com.holysteps.app.data.MensReadiness
 import com.holysteps.app.data.mindsetTipToday
 import com.holysteps.app.data.moveIdeasToday
 import com.holysteps.app.data.nourishTipsToday
@@ -51,10 +52,11 @@ import java.util.Calendar
 fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
     val calendar = Calendar.getInstance()
     val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
-    val phase = MensPhase.fromDay(dayOfWeek)
+    // Today's mode comes from his own sleep, heart and steps (MensReadiness), never from the weekday.
+    val readiness = remember(state.stepHistory, state.checkIns) { MensReadiness.today(state.stepHistory, state.checkIns, todayString()) }
+    val phase = readiness.phase
     val phaseColor = Color(android.graphics.Color.parseColor(phase.colorHex))
-    // The week runs Monday to Sunday, like the rhythm: Monday is day 1.
-    val weekDay = (dayOfWeek - Calendar.MONDAY + 7) % 7 + 1
+    val modeStep = when (phase) { MensPhase.PEAK -> 4; MensPhase.BUILD -> 3; MensPhase.REST -> 2; MensPhase.RESET -> 1 }
 
     // Reopening the screen shows the energy already saved today, so "Update" works without picking it again.
     // The full check-in saves on its own scale (Drained, Low, Okay, Good, Peak), one step below this one.
@@ -71,7 +73,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
         Box(Modifier.fillMaxWidth().padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
             Column {
                 Text("Men", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
-                HarmonyItalicAccent(text = "your rhythm & strength", fontSize = 19, textAlign = TextAlign.Start)
+                HarmonyItalicAccent(text = "your readiness & strength", fontSize = 19, textAlign = TextAlign.Start)
             }
             // Same search button as Home: opens the app-wide feature search.
             com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") }, modifier = Modifier.align(Alignment.TopEnd))
@@ -87,8 +89,8 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
             GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(), glow = phaseColor, warm = true) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     StatRing(
-                        progress = weekDay / 7f, size = 150.dp, color = phaseColor,
-                        value = "Day $weekDay", label = "of 7 · your week", strokeWidth = 14f
+                        progress = modeStep / 4f, size = 150.dp, color = phaseColor,
+                        value = phase.emoji, label = "today's readiness", strokeWidth = 14f
                     )
                     Spacer(Modifier.height(10.dp))
                     Text("${phase.emoji} ${phase.label}", color = HarmonyAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -97,7 +99,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
                     Text(phase.tip, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 8.dp))
                     Spacer(Modifier.height(14.dp))
-                    WeekStrip(dayOfWeek)
+                    readiness.reasons.forEach { Text("• ${com.holysteps.app.i18n.tr(it)}", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.fillMaxWidth()) }
                     Spacer(Modifier.height(16.dp))
                     Text("Energy today", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
@@ -293,27 +295,6 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
         }
         }
         Spacer(Modifier.height(96.dp))
-    }
-}
-
-/** Monday to Sunday with today's mode lit, inside the hero card. */
-@Composable
-private fun WeekStrip(today: Int) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf(
-            Calendar.MONDAY to "M", Calendar.TUESDAY to "T", Calendar.WEDNESDAY to "W", Calendar.THURSDAY to "T",
-            Calendar.FRIDAY to "F", Calendar.SATURDAY to "S", Calendar.SUNDAY to "S"
-        ).forEach { (day, label) ->
-            val dayColor = Color(android.graphics.Color.parseColor(MensPhase.fromDay(day).colorHex))
-            val isToday = day == today
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(label, color = if (isToday) TextPrimary else TextMuted, fontSize = 10.sp,
-                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
-                Spacer(Modifier.height(4.dp))
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
-                    .background(if (isToday) dayColor else dayColor.copy(alpha = 0.3f)))
-            }
-        }
     }
 }
 

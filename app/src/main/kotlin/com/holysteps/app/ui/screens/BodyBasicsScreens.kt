@@ -456,18 +456,23 @@ fun NumbersScreen(state: AppState, onBack: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         SectionHeader("Check-ups for you")
         GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-            val age = if (state.user.birthYear in 1900..2100) Calendar.getInstance().get(Calendar.YEAR) - state.user.birthYear else 0
-            val list = Numbers.checkups(age, male, smoked = habits.values.any { it.smoked })
+            // The same table as the Checkups screen (MenCareRules), so the two never disagree.
+            com.holysteps.app.data.MenCare.version.collectAsState().value
+            val profile = com.holysteps.app.data.MenCare.profile(ctx, state.user.birthYear)?.let { p ->
+                if (habits.values.any { it.smoked }) p.copy(smoked = true) else p
+            }
+            val list = profile?.let { com.holysteps.app.data.MenCareRules.checkupsFor(it, women = !male) }.orEmpty()
             if (list.isEmpty()) Text("Add your birth year in Profile and you'll see which check-ups are due at your age.", color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
             else {
                 list.forEach { c ->
                     Column(Modifier.padding(vertical = 6.dp)) {
                         Text(c.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text(c.how, color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                        Text(c.what, color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                        Text(c.source, color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp)
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("Based on US Preventive Services Task Force guidance for people at average risk. Your doctor may suggest something different for you.", color = TextSubtle, fontSize = 12.sp, lineHeight = 16.sp)
+                Text("Rules as of ${com.holysteps.app.data.MenCareRules.VERSION}, for people at average risk. Your doctor may suggest something different for you.", color = TextSubtle, fontSize = 12.sp, lineHeight = 16.sp)
             }
         }
     }

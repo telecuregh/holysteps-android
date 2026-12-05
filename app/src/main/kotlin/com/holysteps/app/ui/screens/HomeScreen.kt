@@ -67,7 +67,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
     }
 
     val dayOfWeek = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
-    val mensPhase = MensPhase.fromDay(dayOfWeek)
+    val mensPhase = state.mensPhase
     val postMenopause = state.isPostMenopause()
     val vitality = vitalityFocusFor(dayOfWeek)
     val phaseEmoji = when { isMale -> mensPhase.emoji; postMenopause -> vitality.emoji; else -> state.cyclePhase.emoji }
@@ -670,7 +670,7 @@ private fun formatSteps(steps: Int): String =
     if (steps >= 1000) "${steps / 1000}.${(steps % 1000) / 100}k" else steps.toString()
 
 private fun getMensInsight(phase: MensPhase, faith: Boolean = true): String = when (phase) {
-    MensPhase.PEAK  -> if (faith) "Push hard on steps and lean into bold prayer today." else "Push hard on steps and take on something bold today."
+    MensPhase.PEAK  -> if (faith) "You're well rested: push your steps and lean into bold prayer today." else "You're well rested: push your steps and take on something bold today."
     MensPhase.BUILD -> "Great energy for consistency. Stack your habits and trust the compound effect."
     MensPhase.REST  -> "Recovery is not weakness. A quiet walk and reflection will restore you."
     MensPhase.RESET -> if (faith) "Full recovery, worship, and planning. The man who plans with God leads with wisdom."

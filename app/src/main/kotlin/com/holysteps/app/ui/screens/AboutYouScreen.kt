@@ -113,8 +113,8 @@ fun AboutYouScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
             val dow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
             when {
                 isMale -> {
-                    val p = MensPhase.fromDay(dow)
-                    Stage("This week's rhythm: ${p.label}", p.tip)
+                    val p = state.mensPhase
+                    Stage("Today's readiness: ${p.label}", p.tip)
                     LinkLine("See today's plan") { onNavigate("mens_health") }
                 }
                 postMeno -> {

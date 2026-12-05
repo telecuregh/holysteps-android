@@ -730,7 +730,7 @@ internal fun baseZone(input: CoachInput): Pair<EnergyZone, String> {
         CyclePhase.FOLLICULAR ->
             EnergyZone.HIGH to "🌱 Follicular phase (day ${input.cycleDay}): rising estrogen, and many women feel more energetic."
         CyclePhase.OVULATION ->
-            EnergyZone.HIGH to "✨ Around ovulation (day ${input.cycleDay}): many women feel their strongest this week."
+            EnergyZone.HIGH to "✨ Around ovulation (day ${input.cycleDay}): some women feel more energetic now and others notice no change. Go by how you feel."
         CyclePhase.LUTEAL ->
             if (daysLeft <= 0) EnergyZone.LOW to "🌙 Your period is due: energy often dips around now, so gentler training usually feels better."
             else if (daysLeft <= 5) EnergyZone.LOW to "🌙 Late luteal ($daysLeft day${if (daysLeft == 1) "" else "s"} before your period): energy often dips — gentler training usually feels better."

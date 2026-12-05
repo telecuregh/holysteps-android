@@ -105,15 +105,17 @@ object Programs {
     )
 
     /**
-     * Today's tune: lighter during a period, in the days before one, or when the app suggests taking it easy;
-     * a little stronger in the follicular and ovulation days. Postpartum programs never go stronger.
+     * Today's tune: lighter during a period, in the days before one, or when the app suggests taking it easy.
+     * Never harder because of the cycle phase (no reliable evidence for it). Postpartum programs never go stronger.
      */
     fun tuneFor(kind: ProgramKind, tracksCycle: Boolean, phase: CyclePhase, premenstrual: Boolean, takeEasy: Boolean): Pair<Tune, String?> = when {
         takeEasy -> Tune.LIGHTER to "Lighter today: your last few days look rough, so go easy."
         tracksCycle && phase == CyclePhase.MENSTRUAL -> Tune.LIGHTER to "Lighter today for your period. Move gently and stop if it hurts."
-        tracksCycle && premenstrual -> Tune.LIGHTER to "Lighter today: your period is due soon, when energy often dips."
+        tracksCycle && premenstrual -> Tune.LIGHTER to "Lighter today, since your period is due soon and energy can dip. Go by how you feel."
+        // No harder workout by cycle phase: studies find at most a trivial difference across the cycle, so
+        // individual feel wins over a general rule (McNulty et al., Sports Med 2020).
         tracksCycle && kind != ProgramKind.POSTPARTUM && (phase == CyclePhase.FOLLICULAR || phase == CyclePhase.OVULATION) ->
-            Tune.STRONGER to "A little stronger today: this part of your cycle is often your strongest."
+            Tune.NORMAL to "Some women feel stronger at this point in their cycle and others don't. Go by how you feel today."
         else -> Tune.NORMAL to null
     }
 

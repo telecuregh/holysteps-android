@@ -71,7 +71,7 @@ object ComfortWords {
         ),
         ComfortMoment.STRONG to listOf(
             ComfortVerse("Psalm 139:14", "I will praise thee; for I am fearfully and wonderfully made: marvellous are thy works; and that my soul knoweth right well.",
-                "Many women feel their strongest this week. Enjoy the body God made."),
+                "Some women feel more energetic around now. However you feel, enjoy the body God made."),
             ComfortVerse("Proverbs 31:25", "Strength and honour are her clothing; and she shall rejoice in time to come.",
                 "Strong today, and strong for the days ahead.")
         ),
@@ -159,7 +159,7 @@ object ComfortWords {
         ComfortMoment.PERIOD_PAIN to "Pain is real. Rest, warmth and gentleness are the right plan today.",
         ComfortMoment.PERIOD to "Your body is doing hard work this week. Slowing down is not falling behind.",
         ComfortMoment.FRESH_START to "Energy is building. A good week to start something new.",
-        ComfortMoment.STRONG to "Many people feel their strongest around now. Enjoy what your body can do.",
+        ComfortMoment.STRONG to "Some people feel more energetic around now. Go by how you feel, and enjoy what your body can do.",
         ComfortMoment.LATE_LUTEAL to "If feelings run high this week, that's your body, not a failing. Be kind to yourself.",
         ComfortMoment.LUTEAL to "Steady is enough this week.",
         ComfortMoment.SHORT_SLEEP to "A short night. Go gently today, and aim for an earlier evening.",

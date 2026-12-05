@@ -15,7 +15,7 @@ enum class ThemeMode {
     CANVAS_LIGHT,
 }
 
-// ── Men's wellness phases (testosterone / hormone-driven weekly rhythm) ───────
+// ── Men's daily modes, set by MensReadiness from his own sleep, heart and steps (no weekday or hormone rule) ──
 enum class MensPhase(
     val label: String,
     val emoji: String,
@@ -29,7 +29,7 @@ enum class MensPhase(
 ) {
     PEAK(
         "Peak Drive", "⚡", "#10B981",
-        "Push day in your week: go hard on steps, heavy workouts and your biggest tasks.",
+        "Your sleep and recovery look good: a fine day for a harder workout, a longer walk or your biggest task.",
         moveIdeasPool = listOf(
             "Heaviest lifting session of the week",
             "Push for your longest or fastest walk/run",
@@ -48,7 +48,7 @@ enum class MensPhase(
             "Don't let a big training day turn into a big skipped-meal day"
         ),
         mindsetTipPool = listOf(
-            "Use this high-energy window for the task you'd normally avoid.",
+            "Use today's good energy for the task you'd normally avoid.",
             "Spend today's energy on your hardest priority, not just your busiest one.",
             "This is the day to have the conversation you've been putting off.",
             "Peak energy doesn't last — use it on purpose, not just on autopilot."
@@ -56,7 +56,7 @@ enum class MensPhase(
     ),
     BUILD(
         "Build Mode", "💪", "#F59E0B",
-        "Great energy for consistency. Build your step streak and repeat yesterday's habits.",
+        "A steady day. Keep your usual routine, build your step streak and repeat what worked yesterday.",
         moveIdeasPool = listOf(
             "Repeat a workout that worked well earlier this week",
             "Steady-pace walk or run — consistency over intensity",
@@ -83,7 +83,7 @@ enum class MensPhase(
     ),
     REST(
         "Active Rest", "🌙", "#8B5CF6",
-        "Recovery time. Focus on gentle walks, mobility work, and good sleep.",
+        "Your body shows some strain (short sleep, a higher resting heart rate or a big day yesterday). Keep it easy: gentle walks, mobility, good sleep.",
         moveIdeasPool = listOf(
             "Easy walk, no pace targets",
             "Mobility work — hips, shoulders, lower back",
@@ -110,7 +110,7 @@ enum class MensPhase(
     ),
     RESET(
         "Reset Day", "🔄", "#F43F5E",
-        "Full reset. Prioritize sleep, time with people you love, and planning the week.",
+        "Several signs point to rest. Prioritize sleep, keep movement gentle, and spend time with people you love.",
         moveIdeasPool = listOf(
             "Walk with no goal other than being outside",
             "Play — a sport or game that doesn't feel like training",
@@ -130,19 +130,74 @@ enum class MensPhase(
         ),
         mindsetTipPool = listOf(
             "Plan next week's priorities today, while your mind is clear.",
-            "Full rest today pays off as full energy later in the week.",
+            "Real rest today pays off as better energy in the days ahead.",
             "Reflect before you plan — what actually worked this week?",
             "Protect today's downtime; the week will ask for output again soon enough."
         )
     );
 
-    companion object {
-        fun fromDay(dayOfWeek: Int): MensPhase = when (dayOfWeek) {
-            java.util.Calendar.MONDAY, java.util.Calendar.TUESDAY -> PEAK
-            java.util.Calendar.WEDNESDAY, java.util.Calendar.THURSDAY -> BUILD
-            java.util.Calendar.FRIDAY -> REST
-            else -> RESET // SAT, SUN
+}
+
+/**
+ * Today's mode for men, from his own data, never from the weekday: last night's sleep (watch, or how he rated it in
+ * the check-in), resting heart rate and heart rate variability against his own usual (when a ring or watch shares
+ * them), yesterday's steps against his own 7-day average, and today's energy. Men have no weekly hormone cycle, so
+ * nothing here claims one. With no data at all it says so and stays on a steady day. Pure, unit-tested.
+ */
+object MensReadiness {
+    data class Input(
+        val sleepMin: Int? = null, val sleepRated: String? = null, val energy: Int? = null,
+        val rhr: Int? = null, val rhrBaseline: Int? = null, val hrv: Int? = null, val hrvBaseline: Int? = null,
+        val stepsYesterday: Int? = null, val stepsAvg7: Int? = null,
+    )
+    data class Read(val phase: MensPhase, val reasons: List<String>, val hasData: Boolean)
+
+    fun read(i: Input): Read {
+        val strain = ArrayList<String>(); val good = ArrayList<String>()
+        when {
+            i.sleepMin != null && i.sleepMin in 60..960 -> when {
+                i.sleepMin < 6 * 60 -> strain += "Short sleep last night (${i.sleepMin / 60}h ${i.sleepMin % 60}m)."
+                i.sleepMin >= 7 * 60 -> good += "A full night's sleep (${i.sleepMin / 60}h ${i.sleepMin % 60}m)."
+            }
+            i.sleepRated == "poor" -> strain += "You said you slept poorly."
+            i.sleepRated == "great" -> good += "You said you slept well."
         }
+        if (i.rhr != null && i.rhrBaseline != null && i.rhrBaseline > 0) {
+            if (i.rhr >= i.rhrBaseline + 5) strain += "Resting heart rate ${i.rhr - i.rhrBaseline} bpm above your usual."
+            else if (i.rhr <= i.rhrBaseline) good += "Resting heart rate at or below your usual."
+        }
+        if (i.hrv != null && i.hrvBaseline != null && i.hrvBaseline > 0) {
+            if (i.hrv <= i.hrvBaseline * 0.85) strain += "Heart rate variability below your usual."
+            else if (i.hrv >= i.hrvBaseline) good += "Heart rate variability at or above your usual."
+        }
+        val bigDay = i.stepsYesterday != null && i.stepsAvg7 != null && i.stepsAvg7 > 0 && i.stepsYesterday >= i.stepsAvg7 * 1.5
+        if (bigDay) strain += "Yesterday was a big day: ${i.stepsYesterday} steps, well above your usual."
+        if (i.energy != null) { if (i.energy <= 2) strain += "You said your energy is low."; if (i.energy >= 4) good += "You said your energy is good." }
+        val has = strain.isNotEmpty() || good.isNotEmpty() || i.sleepMin != null || i.rhr != null || i.stepsYesterday != null || i.energy != null
+        val phase = when {
+            strain.size >= 2 -> MensPhase.RESET
+            strain.size == 1 -> MensPhase.REST
+            good.size >= 2 -> MensPhase.PEAK
+            else -> MensPhase.BUILD
+        }
+        val reasons = (strain + good).ifEmpty {
+            listOf(if (has) "Nothing stands out today." else "Check in, or connect a ring or watch, and today's mode will follow your own sleep, heart and steps.")
+        }
+        return Read(phase, reasons, has)
+    }
+
+    /** From the app's own logs and (if connected) the ring or watch. */
+    fun today(stepHistory: Map<String, Int>, checkIns: List<DailyCheckIn>, today: String): Read {
+        val w = runCatching { com.holysteps.app.health.HealthSync.ui.value.snapshot }.getOrNull()
+        val ci = checkIns.lastOrNull { it.date == today }
+        val yesterday = SeasonDates.plusDays(today, -1)
+        val week = (2..8).mapNotNull { stepHistory[SeasonDates.plusDays(today, -it)] }.filter { it > 0 }
+        return read(Input(
+            sleepMin = w?.sleepByDay?.get(today) ?: w?.sleep?.minutes?.takeIf { w.sleepByDay.isEmpty() },
+            sleepRated = ci?.sleep?.takeIf { it.isNotBlank() }, energy = ci?.energy?.takeIf { it in 1..5 },
+            rhr = w?.restingHr, rhrBaseline = w?.restingHrBaseline, hrv = w?.hrvMs, hrvBaseline = w?.hrvBaseline,
+            stepsYesterday = stepHistory[yesterday]?.takeIf { it > 0 }, stepsAvg7 = week.takeIf { it.size >= 3 }?.average()?.toInt(),
+        ))
     }
 }
 

@@ -91,7 +91,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         HarmonyIconBadge(icon = Icons.Outlined.DirectionsRun, tint = HarmonyRingBody, size = 30.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("BIOMETRIC TELEMETRY", color = GreenText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
+                        Text("YOUR BODY & ACTIVITY", color = GreenText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${state.walkStreakDays}-day goal streak", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -103,7 +103,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                 Spacer(Modifier.height(10.dp))
                 Text("Wellness & Progress", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)
                 HarmonyItalicAccent(
-                    text = "Movement, readiness and performance diagnostics",
+                    text = "Your steps, walks, sleep and how rested you are",
                     fontSize = 17,
                     textAlign = TextAlign.Start
                 )
@@ -171,6 +171,14 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                         color = if (stepProgress >= 1f) GreenText else GoldText,
                         fontWeight = FontWeight.SemiBold, fontSize = 13.sp, textAlign = TextAlign.Center
                     )
+                    // A goal from her own last week (StepGoalAdvice), with "7,000 is enough" framing.
+                    if (!state.pacingMode) StepGoalAdvice.advise(state.stepHistory, com.holysteps.app.data.todayString(), state.user.stepGoal)?.let { a ->
+                        Spacer(Modifier.height(10.dp))
+                        Text(a.line, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
+                        androidx.compose.material3.TextButton(onClick = { viewModel.updateStepGoal(a.suggested) }) {
+                            Text("Use %,d as my goal".format(a.suggested), color = GreenText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
 

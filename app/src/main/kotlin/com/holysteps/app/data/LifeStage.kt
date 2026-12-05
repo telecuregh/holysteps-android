@@ -49,7 +49,7 @@ fun AppState.isPerimenopause(): Boolean =
  * actually know (no period logged yet) or one that doesn't exist (post-menopause).
  */
 fun AppState.bodyRhythmLabel(): String = when {
-    user.gender == UserGender.MALE -> "${mensPhase.label} (weekly energy rhythm)"
+    user.gender == UserGender.MALE -> "${mensPhase.label} (today's readiness from his own sleep and activity)"
     isPostMenopause() -> "Post-menopause — ${vitalityFocusFor(todayDayOfWeek()).label} day"
     // Says nothing about why: this line can reach the smart features.
     PregnancyLoss.pausing -> "Cycle tracking paused — keep today gentle"

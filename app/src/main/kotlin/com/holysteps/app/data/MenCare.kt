@@ -20,7 +20,13 @@ import java.time.ZoneId
 object MenCareRules {
     const val VERSION = "Nov 2026"
 
-    data class Profile(val age: Int, val smoked: Boolean, val heavySmoker: Boolean, val higherProstateRisk: Boolean, val boneRisk: Boolean = false)
+    /** [colonEvery]: years between colon screenings for the test chosen (USPSTF 2021: colonoscopy 10, FIT yearly,
+     *  stool DNA-FIT every 1–3 years, CT colonography or flexible sigmoidoscopy every 5). */
+    data class Profile(val age: Int, val smoked: Boolean, val heavySmoker: Boolean, val higherProstateRisk: Boolean, val boneRisk: Boolean = false,
+                       val colonEvery: Int = 10)
+
+    /** The colon tests a person can choose, with the years until the next one. */
+    val COLON_TESTS: List<Pair<String, Int>> = listOf("Colonoscopy" to 10, "FIT (yearly)" to 1, "Stool DNA-FIT" to 3, "CT colonography" to 5)
 
     data class Rule(
         val id: String, val emoji: String, val title: String, val what: String,
@@ -39,14 +45,14 @@ object MenCareRules {
             { 5 }, { it.age in 40..75 }, "USPSTF 2022 (B)"),
         Rule("sugar", "🍬", "Blood sugar (diabetes)", "An A1C or fasting glucose test.",
             { 3 }, { it.age in 35..70 }, "USPSTF 2021 (B, if overweight) · ADA: everyone 35+"),
-        Rule("colon", "🔎", "Colon cancer screening", "Colonoscopy every 10 years, or a yearly FIT stool test, or a stool DNA test every 1–3 years. Ask which fits you.",
-            { 10 }, { it.age in 45..75 }, "USPSTF 2021 (A at 50–75, B at 45–49)",
-            note = "Did a FIT instead? Mark it done each year — this reminder still counts colonoscopy's 10 years."),
-        Rule("psa", "🧔", "Prostate (PSA) — talk with your doctor", "A PSA blood test is your choice after talking over the benefits and harms.",
+        Rule("colon", "🔎", "Colon cancer screening", "Colonoscopy every 10 years, a FIT stool test every year, a stool DNA-FIT test every 1–3 years, or CT colonography every 5. Ask which fits you, then pick it below so the reminder comes at the right time.",
+            { it.colonEvery.coerceIn(1, 10) }, { it.age in 45..75 }, "USPSTF 2021 (A at 50–75, B at 45–49)"),
+        Rule("psa", "🧔", "Prostate (PSA) — talk with your doctor",
+            "At 55–69, whether to have a PSA blood test is a decision to make with your doctor after talking over the possible benefits and harms (false alarms, biopsies, treating a cancer that would never have caused trouble). The American Cancer Society (Nov 2026) goes further and advises a test every 2 years from 50.",
             { if (it.higherProstateRisk) 1 else 2 },
             { if (it.higherProstateRisk) it.age in 45..69 else it.age in 50..69 },
-            "ACS Nov 2026: every 2 yrs at 50–69, yearly from 45 if higher risk · USPSTF 2018: individual choice at 55–69",
-            note = "At 70–74 it's an individual decision; after 75 most men don't need it."),
+            "USPSTF 2018 (C): shared decision at 55–69 · ACS Nov 2026: every 2 yrs at 50–69, yearly from 45 for Black men or a close relative diagnosed before 65",
+            note = "Only one relative, diagnosed at 65 or older? ACS says every 2 years from 45. At 70 and older, USPSTF advises against routine PSA screening."),
         Rule("lung", "🫁", "Lung cancer CT", "A yearly low-dose CT scan.",
             { 1 }, { it.heavySmoker && it.age in 50..80 }, "USPSTF 2021 (B): 20+ pack-years, smoke now or quit within 15 years"),
         Rule("aaa", "🫀", "Aorta ultrasound (AAA)", "One painless belly ultrasound.",
@@ -95,6 +101,9 @@ object MenCareRules {
             else -> r
         }
     }
+
+    /** The checkups (not vaccines) that apply to [p], from the one table (men's or women's). */
+    fun checkupsFor(p: Profile, women: Boolean): List<Rule> = (if (women) WOMEN else ALL).filter { !it.vaccine && it.applies(p) }
 
     enum class Status { DUE, SOON, OK }
 
@@ -151,8 +160,13 @@ object MenCare {
 
     fun profile(ctx: Context, profileYear: Int): MenCareRules.Profile? {
         val y = birthYear(ctx, profileYear); if (y <= 0) return null
-        return MenCareRules.Profile(LocalDate.now().year - y, flag(ctx, "smoked"), flag(ctx, "heavy"), flag(ctx, "prostate_risk"), flag(ctx, "bone_risk"))
+        return MenCareRules.Profile(LocalDate.now().year - y, flag(ctx, "smoked"), flag(ctx, "heavy"), flag(ctx, "prostate_risk"), flag(ctx, "bone_risk"),
+            colonEvery(ctx))
     }
+
+    /** Years until the next colon screening, for the test the person chose (10 = colonoscopy, the default). */
+    fun colonEvery(ctx: Context) = prefs(ctx).getInt("colon_every", 10).coerceIn(1, 10)
+    fun setColonEvery(ctx: Context, years: Int) { prefs(ctx).edit().putInt("colon_every", years.coerceIn(1, 10)).apply(); bump() }
 
     fun done(ctx: Context, id: String) = prefs(ctx).getLong("done_$id", 0L)
     fun markDone(ctx: Context, id: String, epoch: Long = today()) { prefs(ctx).edit().putLong("done_$id", epoch).apply(); bump() }

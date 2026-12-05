@@ -130,6 +130,9 @@ fun MenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> U
                             }
                             Text(r.what, color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
                             r.note?.let { Text(it, color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp) }
+                            if (r.id == "colon") Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                MenCareRules.COLON_TESTS.forEach { (label, yrs) -> Chip(label, p.colonEvery == yrs) { MenCare.setColonEvery(ctx, yrs) } }
+                            }
                             Text(r.source, color = TextMuted, fontSize = 9.sp, modifier = Modifier.padding(top = 2.dp))
                         }
                         Spacer(Modifier.height(8.dp))
@@ -330,6 +333,9 @@ fun WomenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () ->
                             }
                             Text(r.what, color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
                             r.note?.let { Text(it, color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp) }
+                            if (r.id == "colon") Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                MenCareRules.COLON_TESTS.forEach { (label, yrs) -> Chip(label, p.colonEvery == yrs) { MenCare.setColonEvery(ctx, yrs) } }
+                            }
                             Text(r.source, color = TextMuted, fontSize = 9.sp, modifier = Modifier.padding(top = 2.dp))
                         }
                         Spacer(Modifier.height(8.dp))

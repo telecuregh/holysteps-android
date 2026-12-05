@@ -1139,7 +1139,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Cycle math
                 val cycleDay  = if (lastPeriod.isNotBlank()) computeCycleDay(lastPeriod, cycleLen) else 1
                 val cyclePhase = cyclePhaseFor(cycleDay, periodLen, cycleLen)
-                val mensPhase  = MensPhase.fromDay(cal.get(Calendar.DAY_OF_WEEK))
 
                 // Cycle prediction — always recomputed so it rolls forward with time
                 // Long past due (she stopped logging, or forgot), or predictions paused: no dates are guessed.
@@ -1244,7 +1243,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         todaySteps = todaySteps,
                         currentCycleDay = cycleDay,
                         cyclePhase = cyclePhase,
-                        mensPhase = mensPhase,
+                        mensPhase = if (gender == UserGender.MALE) MensReadiness.today(stepHistory, checkIns, today).phase else MensPhase.BUILD,
                         prayerStreakDays = prayerStreak,
                         bibleReadingDay = bibleDay,
                         dailyVerse = verse,

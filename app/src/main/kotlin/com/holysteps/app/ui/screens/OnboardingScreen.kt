@@ -66,7 +66,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
     // Everyone
     var faithStage by remember { mutableStateOf<FaithStage?>(null) }
     var faithTradition by remember { mutableStateOf<FaithTradition?>(null) }
-    var stepGoal by remember { mutableStateOf(8000) }
+    var stepGoal by remember { mutableStateOf(7000) }
     var reminder by remember { mutableStateOf(ReminderTime.MORNING) }
 
     val isFemale = selectedGender == UserGender.FEMALE
@@ -204,16 +204,16 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                     )
                     OnboardingStep.ACTIVITY -> ChoiceStep(
                         title = "How active are you\nright now?",
-                        subtitle = "This sets your daily step goal. You can change it anytime.",
+                        subtitle = "This sets your starting step goal. After a week, HolySteps suggests one from your own steps. About 7,000 a day is enough for most of the health benefit.",
                         options = listOf(
                             Triple("🪑", "Getting started", "5,000 steps a day"),
-                            Triple("🚶", "Lightly active", "8,000 steps a day"),
+                            Triple("🚶", "Lightly active", "7,000 steps a day"),
                             Triple("🏃", "Active", "10,000 steps a day"),
                             Triple("⚡", "Very active", "12,500 steps a day")
                         ),
-                        selectedIndex = listOf(5000, 8000, 10000, 12500).indexOf(stepGoal),
+                        selectedIndex = listOf(5000, 7000, 10000, 12500).indexOf(stepGoal),
                         accent = GreenPrimary,
-                        onSelect = { stepGoal = listOf(5000, 8000, 10000, 12500)[it] },
+                        onSelect = { stepGoal = listOf(5000, 7000, 10000, 12500)[it] },
                         onNext = { next() }
                     )
                     OnboardingStep.GOALS -> GoalsStep(

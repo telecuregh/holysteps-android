@@ -272,7 +272,7 @@ object Strength {
     fun fmtLb(lb: Double) = if (lb % 1.0 == 0.0) "${lb.toInt()} lb" else "%.1f lb".format(Locale.US, lb)
 }
 
-/** Usual ranges for health numbers, and which check-ups are due by age. Education, never a diagnosis. */
+/** Usual ranges for health numbers. Education, never a diagnosis. */
 object Numbers {
     enum class Band { GOOD, WATCH, HIGH, URGENT }
     data class Verdict(val band: Band, val words: String)
@@ -321,26 +321,7 @@ object Numbers {
 
     fun bmi(lb: Double, heightCm: Int): Double? = if (heightCm !in 100..230 || lb <= 0) null else (lb * 0.45359237) / ((heightCm / 100.0) * (heightCm / 100.0))
 
-    data class Checkup(val title: String, val how: String)
-
-    /** Check-ups that apply at this age, from US Preventive Services Task Force guidance (simplified). */
-    fun checkups(age: Int, male: Boolean, smoked: Boolean): List<Checkup> {
-        if (age !in 18..110) return emptyList()
-        return buildList {
-            add(Checkup("Blood pressure", if (age >= 40) "Every year." else "At least every 3 to 5 years; yearly if it has been high."))
-            add(Checkup("Cholesterol", "Every 4 to 6 years for most adults; more often if it's high or runs in your family."))
-            if (age in 35..70) add(Checkup("Blood sugar (prediabetes)", "Every 3 years if you're overweight."))
-            if (age in 45..75) add(Checkup("Colon cancer screening", "From 45 to 75. Ask your doctor which test suits you."))
-            if (male && age in 55..69) add(Checkup("Prostate (PSA) test", "From 55 to 69 it's a personal choice; talk it through with your doctor. Ask sooner if your father or brother had prostate cancer."))
-            if (!male && age in 21..65) add(Checkup("Cervical screening", "Every 3 to 5 years from 21 to 65, depending on the test."))
-            if (!male && age in 40..74) add(Checkup("Mammogram", "Every 2 years from 40 to 74."))
-            if (!male && age >= 65) add(Checkup("Bone density", "From 65."))
-            if (smoked && age in 50..80) add(Checkup("Lung cancer screening", "From 50 to 80 if you smoked a lot (20 pack-years) and still smoke or quit in the last 15 years."))
-            if (smoked && male && age in 65..75) add(Checkup("Abdominal aortic ultrasound", "Once, between 65 and 75, for men who have ever smoked."))
-            add(Checkup("Dentist", "Every 6 to 12 months."))
-            add(Checkup("Mood check", "Tell your doctor if you've felt low or lost interest in things for two weeks or more."))
-        }
-    }
+    // Which check-ups are due comes from MenCareRules (one table, with sources and a date), not a second list here.
 }
 
 /** Short 7-day mind tracks: a thought, one thing to do, one question to write about. */

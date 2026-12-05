@@ -15,7 +15,8 @@ import java.util.Locale
 
 /**
  * A one- or two-page summary of the last 30 or 90 days to show a doctor: steps and walks, sleep, resting heart rate,
- * check-ins, cycle, headaches and medicines. Made on the phone from what the person logged and shared only to the
+ * check-ins, cycle, headaches, medicines with dose-level adherence, home blood pressure, lab and weight numbers, and
+ * every checkup logged. Made on the phone from what the person logged and shared only to the
  * app they pick. It says plainly that it isn't a diagnosis.
  */
 object DoctorSummary {
@@ -119,13 +120,67 @@ object DoctorSummary {
         // Medicines
         val meds = HealthHelper.meds.value
         if (meds.isNotEmpty()) {
-            val taken = HealthHelper.taken.value.filter { inRange(it.date) }
             out += "Medicines with reminders" to meds.map { m ->
-                "${m.name}: ${m.times.joinToString(", ") { HealthHelper.timeText(it) }} · marked taken on ${taken.filter { it.medId == m.id }.map { it.date }.distinct().size} days"
+                "${m.name}: ${m.times.joinToString(", ") { HealthHelper.timeText(it) }} · " + adherenceText(m, HealthHelper.taken.value, from, today)
             }
         }
         return out
     }
+
+    /**
+     * Dose-level adherence: doses marked taken out of doses scheduled, each day counting at most its scheduled doses, from
+     * the later of [from] and the first dose ever logged (a medicine added mid-month isn't "missed" before it existed).
+     */
+    fun adherenceText(m: HealthHelper.Medicine, taken: List<HealthHelper.Taken>, from: String, today: String): String {
+        val mine = taken.filter { it.medId == m.id }
+        val first = mine.minOfOrNull { it.date } ?: return "no doses marked taken yet"
+        val start = maxOf(from, first)
+        if (start > today || m.times.isEmpty()) return "no doses marked taken yet"
+        val days = (SeasonDates.daysBetween(start, today) + 1).coerceAtLeast(1)
+        val scheduled = days * m.times.size
+        val got = mine.filter { it.date in start..today }.groupingBy { it.date }.eachCount().values.sumOf { it.coerceAtMost(m.times.size) }
+        return "$got of $scheduled scheduled doses marked taken (${got * 100 / scheduled}%) since ${shortDate(start)}"
+    }
+
+    /**
+     * Home blood pressure for the visit, as the AHA/ACC 2025 guideline asks for it: the 7-day home average from sittings
+     * (2 readings 1 minute apart, morning and evening), the morning and evening averages, the 30-day average, how
+     * many of the 7 morning and 7 evening sittings were done, and the average on days every dose was taken vs missed.
+     */
+    fun bloodPressureLines(list: List<BloodPressure.Reading>, meds: List<HealthHelper.Medicine>, taken: List<HealthHelper.Taken>,
+                           now: Long = System.currentTimeMillis()): List<String> {
+        val s = BloodPressure.sittings(list)
+        val week = BloodPressure.window(s, 7, now)
+        if (BloodPressure.window(s, 30, now).isEmpty()) return emptyList()
+        val out = mutableListOf<String>()
+        BloodPressure.average(week)?.let { a ->
+            out += "7-day home average: ${a.sys}/${a.dia} mmHg from ${a.sittings} sittings (${BloodPressure.category(a.sys, a.dia)})" +
+                if (a.sittings < 6) " — the guideline asks for a morning and an evening sitting on each of 7 days" else ""
+        }
+        BloodPressure.average(week.filter { it.morning })?.let { out += "Morning average (7 days): ${it.sys}/${it.dia} from ${it.sittings} sittings" }
+        BloodPressure.average(week.filter { !it.morning })?.let { out += "Evening average (7 days): ${it.sys}/${it.dia} from ${it.sittings} sittings" }
+        val (am, pm) = BloodPressure.weekCheck(list, now)
+        out += "Sittings in the last 7 days: $am of 7 mornings, $pm of 7 evenings"
+        BloodPressure.average(BloodPressure.window(s, 30, now))?.let { out += "30-day average: ${it.sys}/${it.dia} from ${it.sittings} sittings (${BloodPressure.category(it.sys, it.dia)})" }
+        BloodPressure.medicineEffect(list, meds, taken)?.let { (on, off) ->
+            out += "Days every dose was taken: ${on.sys}/${on.dia} (${on.sittings} sittings) · days a dose was missed: ${off.sys}/${off.dia} (${off.sittings} sittings)"
+        }
+        out += "Measured at home; each sitting is the average of the readings taken together. Categories from the 2025 AHA/ACC guideline."
+        return out
+    }
+
+    /** "Know your numbers": the latest of each, its date, and the change since the one before. */
+    fun numberLines(readings: List<BodyBasics.Reading>): List<String> =
+        readings.groupBy { it.kind }.toSortedMap().mapNotNull { (k, l) ->
+            val sorted = l.sortedBy { it.date }
+            val r = sorted.lastOrNull() ?: return@mapNotNull null
+            fun v(x: Double) = if (x % 1.0 == 0.0) x.toInt().toString() else "%.1f".format(Locale.US, x)
+            val shown = if (k == BodyBasics.NumberKind.BP) "${v(r.value)}/${v(r.value2 ?: 0.0)}" else v(r.value)
+            val prev = sorted.dropLast(1).lastOrNull()
+            val change = if (prev != null && k != BodyBasics.NumberKind.BP && prev.value != r.value)
+                " (${if (r.value > prev.value) "up" else "down"} ${v(kotlin.math.abs(r.value - prev.value))} since ${shortDate(prev.date)})" else ""
+            "${k.label}: $shown ${k.unit} on ${shortDate(r.date)}$change"
+        }
 
     /** Period products, heavy-flow signs and birth control (women); checkups and mood check-ins (men). */
     fun careSections(ctx: Context, s: AppState): List<Pair<String, List<String>>> = runCatching {
@@ -143,7 +198,9 @@ object DoctorSummary {
             if (m.isPill) BirthControl.hoursLate(ctx).takeIf { it > 0 }?.let { "Current pill is about ${it.toInt()} hours late" } else null)
         val mood = MenCare.moodHistory(ctx).takeLast(6)
         if (mood.isNotEmpty()) out += "Mood check-ins (PHQ)" to mood.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: score $sc" }
-        val done = MenCareRules.ALL.mapNotNull { r -> MenCare.done(ctx, r.id).takeIf { it > 0 }?.let { "${r.title}: ${LocalDate.ofEpochDay(it)}" } }
+        // Men's and women's checkups (mammogram, cervical, bone density, STI tests) and vaccines, from the one table.
+        val done = (MenCareRules.ALL + MenCareRules.WOMEN).distinctBy { it.id }
+            .mapNotNull { r -> MenCare.done(ctx, r.id).takeIf { it > 0 }?.let { "${r.title}: ${LocalDate.ofEpochDay(it)}" } }
         if (done.isNotEmpty()) out += "Checkups and vaccines logged" to done
         out
     }.getOrDefault(emptyList())
@@ -189,7 +246,15 @@ object DoctorSummary {
             " (${shortDate(shiftDate(today, -(days - 1)))} – ${shortDate(today)}, ${LocalDate.now().year})", body)
         line(tr("Made by the HolySteps app from what this person logged and, if connected, their watch. It is not a diagnosis."), small, gap = 10f)
         val patterns = runCatching { WholeYou.analyze(ctx, s).first.take(5) }.getOrDefault(emptyList())
-        val secs = sections(s, days, today) + careSections(ctx, s) + (if (patterns.isEmpty()) emptyList() else listOf(
+        val bp = runCatching {
+            if (BloodPressure.readings.value.isEmpty()) BloodPressure.init(ctx)
+            bloodPressureLines(BloodPressure.readings.value, HealthHelper.meds.value, HealthHelper.taken.value)
+        }.getOrDefault(emptyList())
+        val nums = runCatching { BodyBasics.init(ctx); numberLines(BodyBasics.numbers.value) }.getOrDefault(emptyList())
+        val secs = sections(s, days, today) +
+            (if (bp.isEmpty()) emptyList() else listOf("Home blood pressure" to bp)) +
+            (if (nums.isEmpty()) emptyList() else listOf("Know your numbers (labs, weight, measurements)" to nums)) +
+            careSections(ctx, s) + (if (patterns.isEmpty()) emptyList() else listOf(
             "Patterns in their own logs (associations, not causes)" to patterns.map { "${tr(it.detail)} ${tr(it.evidence)}" }))
         if (secs.isEmpty()) line(tr("Nothing was logged in these days yet."), body)
         for ((h, lines) in secs) {
