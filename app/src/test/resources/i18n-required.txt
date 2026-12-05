@@ -410,7 +410,7 @@ A monk known for his hesychastic prayer and the gentle counsel, "Acquire a peace
 A month changes more than you notice from inside.
 A morning in New York's famous park · about 10 km
 A mountain town on the Italian side, good for a rest day and an espresso.
-A mystic who fearlessly counseled popes and kings to pursue peace and reform.
+A mystic who fearlessly counseled church leaders and kings to pursue peace and reform.
 A new baby in the family?
 A new commandment I give unto you, That ye love one another; as I have loved you, that ye also love one another.
 A new creation
@@ -1381,7 +1381,7 @@ Cast thy burden upon the Lord, and he shall sustain thee: he shall never suffer 
 Casting all your care upon him; for he careth for you.
 Cat-cow
 Catch one harsh thought today and rephrase it kindly.
-Catholic
+Rosary and saints
 Cause me to hear thy lovingkindness in the morning; for in thee do I trust: cause me to know the way wherein I should walk.
 Celebrate Recovery
 Celebrate one sober week in a healthy way.
@@ -2000,7 +2000,7 @@ Don’t be drunken with wine, in which is dissipation, but be filled with the Sp
 Don’t be drunken with wine, in which is dissipation, but be filled with the Spirit.
 Don’t weary yourself to be rich. In your wisdom, show restraint. Why do you set your eyes on that which is not? For it certainly sprouts wings like an eagle and flies in the sky.
 Dose taken on {0} of {1} days logged
-Douay-Rheims (Catholic)
+Douay-Rheims (73 books)
 Down
 Download my data
 Downloaded and verified. Tap Install on the Android screen to finish. HolySteps will restart on the new version.
@@ -4971,7 +4971,7 @@ Nobody else is in your circle yet. Invite someone below.
 Nobody is sharing a walk right now. You'll see them here, live, when they start.
 Nobody new can join. Everyone here stays.
 Nobody's phone could be alerted yet. Phone them. They may not have opened HolySteps since joining.
-Non-denominational
+Simply Christian
 None
 Not a method of birth control. Cycles shift, sperm can live up to 5 days, and with typical use up to about 1 in 4 people relying on fertility awareness alone get pregnant within a year. 
 Not a perfect day — this day. Find one ordinary thing to rejoice in before lunch.
@@ -5238,7 +5238,7 @@ Or don’t you know that your body is a temple of the Holy Spirit who is in you,
 Or just the plan you use
 Or type a distance
 Ordinary days
-Orthodox
+Jesus Prayer and saints
 Other
 Other days
 Other devotionals
@@ -5540,7 +5540,7 @@ Poor appetite or overeating
 Poor sleep
 Poor sleep logged — recovery beats intensity today.
 Poor sleep, hunger and long stretches of sitting all increase cravings and lower your resistance. Looking after the basics is not separate from this work. It is a big part of it.
-Pope for 27 Years
+Shepherd of Millions
 Popular
 Porn promises that the next image will finally satisfy. It never does; the eye is never full. That's why it always wants more, newer, stronger. Seeing this clearly takes away some of its power. What you're truly longing for — to be known, loved and at peace — can't be found on a screen.
 Pornography
@@ -5728,7 +5728,7 @@ Protein at every meal helps protect the muscle that protects your bones.
 Protein still matters on rest days — don't skip it entirely
 Protein with every meal to help blunt cravings
 Protein with every meal to support harder training
-Protestant
+Scripture-first
 Proud of you. Keep going.
 Proverbs
 Proverbs in a month
@@ -7694,7 +7694,7 @@ Trainer {0}
 Transformation is not behavior management — it starts with the mind. The lies culture feeds us — about worth, beauty, success, identity — are countered not by willpower but by daily renewal in truth. What you think becomes how you live.
 Transforming Your Mind
 Travel and safety
-Traveled further than any pope before him, carrying the Gospel across the globe.
+Traveled further than any church leader before him, carrying the Gospel across the globe.
 Treadmill or Indoor Walk
 Treadmill or at home: steps
 Treasure that lasts
@@ -8572,7 +8572,7 @@ Writing today's note…
 Writing today's reflection for you…
 Written by AI
 Written today
-Wrote a Divine Liturgy still served today and shaped the monastic rules of the Eastern Church.
+Wrote a Divine Liturgy still served today and shaped monastic life for centuries.
 Wrote the Spiritual Exercises, still used today to discern God's will in daily life.
 Year
 Yearly

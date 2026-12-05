@@ -321,8 +321,8 @@ fun FaithScreen(
             Spacer(Modifier.height(16.dp))
             ToolSection("Ways to pray", listOfNotNull(
                 if (state.user.faithTradition != FaithTradition.NON_DENOMINATIONAL)
-                    ToolItem(Icons.Default.Church, HarmonyPeachItalic, "${state.user.faithTradition.label} practice",
-                        "Today's prayers from your tradition", state.user.faithTradition.emoji) { onNavigate("tradition_practice") } else null,
+                    ToolItem(Icons.Default.Church, HarmonyPeachItalic, "Your practice: ${state.user.faithTradition.label}",
+                        "Today's prayers for the way you pray", state.user.faithTradition.emoji) { onNavigate("tradition_practice") } else null,
                 ToolItem(Icons.Default.VolunteerActivism, HarmonyRingFaith, "Pray about…", "Sickness, a job, grief: words and verses to pray, for you or someone", "New") { onNavigate("pray_about") },
                 ToolItem(Icons.Default.Checklist, HarmonyPeachItalic, "Prayer List", "${state.prayerRequests.size - answered} praying · $answered answered") { onNavigate("prayer_list") },
                 ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, "Prayer Walk", "Pray as you walk · ${state.prayerWalksCompleted} done", "+40 pts") { onNavigate("prayer_walk") },
@@ -352,7 +352,7 @@ fun FaithScreen(
                 ToolItem(Icons.Default.School, HarmonyPeachItalic, "Bible studies", "61 studies read by Grace, with questions and a prayer", "New") { onNavigate("bible_studies") },
                 ToolItem(Icons.Default.AutoStories, HarmonyPeachItalic, "Bible stories for hard days", "Grace reads Scripture stories about anxiety, grief, burnout and more") { onNavigate("bible_hard_days") },
                 // Kept apart from the 66 books: 1 Enoch and the Apocrypha, each with a note on who reads it as scripture.
-                ToolItem(Icons.Default.AutoStories, HarmonyRingFaith, "Other ancient writings", "1 Enoch and the Apocrypha, kept apart from the Bible", "New") { onNavigate("ancient") },
+                ToolItem(Icons.Default.AutoStories, HarmonyRingFaith, "Other ancient writings", "1 Enoch and the Deuterocanonical books, kept apart from the Bible", "New") { onNavigate("ancient") },
             ))
             Spacer(Modifier.height(12.dp))
             ProgramsEntryCard(state, onNavigate)

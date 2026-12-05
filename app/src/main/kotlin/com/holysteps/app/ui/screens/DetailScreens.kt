@@ -58,8 +58,8 @@ fun FastingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
 @Composable
 fun TraditionPracticeScreen(state: AppState, onBack: () -> Unit) {
     val t = state.user.faithTradition
-    DetailScreen("${t.emoji} FAITH", "Your ${t.label} practice",
-        if (t == FaithTradition.NON_DENOMINATIONAL) "Pick a tradition in Profile to get its daily prayers here." else "Today's prayers from your tradition.",
+    DetailScreen("${t.emoji} FAITH", "Your practice: ${t.label}",
+        if (t == FaithTradition.NON_DENOMINATIONAL) "Pick how you pray in Profile to get daily prayers here." else "Today's prayers for the way you pray.",
         PurplePrimary, onBack) {
         if (t != FaithTradition.NON_DENOMINATIONAL) TraditionPracticeCard(state)
     }

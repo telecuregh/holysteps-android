@@ -1443,21 +1443,22 @@ fun computeDailyScore(state: AppState): DailyScoreBreakdown {
 // ── Denominational content tracks ───────────────────────────────────────────────
 // Picked once in onboarding (changeable later in Profile). Each tradition gets its
 // own prayer structure and saint content — no single prayer app serves all four.
+// The keys (CATHOLIC, …) are stored settings and stay as they are; the labels name the practice, never a church.
 enum class FaithTradition(val label: String, val emoji: String, val description: String) {
     CATHOLIC(
-        "Catholic", "✝️",
+        "Rosary and saints", "📿",
         "Daily Rosary mystery, saints, and the Hail Mary / Glory Be."
     ),
     PROTESTANT(
-        "Protestant", "📖",
+        "Scripture-first", "📖",
         "Scripture-first prayer with the ACTS model — Adoration, Confession, Thanksgiving, Supplication."
     ),
     ORTHODOX(
-        "Orthodox", "☦️",
+        "Jesus Prayer and saints", "🕯️",
         "The Jesus Prayer, the Trisagion, and the saints of the Church."
     ),
     NON_DENOMINATIONAL(
-        "Non-denominational", "🙏",
+        "Simply Christian", "🙏",
         "A simple, broadly Christian daily walk with God."
     )
 }
@@ -1480,9 +1481,9 @@ val CATHOLIC_SAINTS = listOf(
     Saint("St. Ignatius of Loyola", "Founder of the Jesuits", "Wrote the Spiritual Exercises, still used today to discern God's will in daily life."),
     Saint("St. Padre Pio", "Capuchin Friar", "Known for his devotion to the Eucharist and for spending hours each day hearing confessions."),
     Saint("St. Monica", "Mother of St. Augustine", "Prayed for her son's conversion for nearly two decades before seeing it answered."),
-    Saint("St. John Paul II", "Pope for 27 Years", "Traveled further than any pope before him, carrying the Gospel across the globe."),
+    Saint("St. John Paul II", "Shepherd of Millions", "Traveled further than any church leader before him, carrying the Gospel across the globe."),
     Saint("St. Maximilian Kolbe", "Martyr of Charity", "A Polish friar who offered his own life in a Nazi camp so a stranger with a family could live."),
-    Saint("St. Catherine of Siena", "Doctor of the Church", "A mystic who fearlessly counseled popes and kings to pursue peace and reform."),
+    Saint("St. Catherine of Siena", "Doctor of the Church", "A mystic who fearlessly counseled church leaders and kings to pursue peace and reform."),
     Saint("St. Benedict of Nursia", "Father of Western Monasticism", "His Rule of balanced prayer and work still shapes monastic life 1,500 years later."),
     Saint("St. Bernadette Soubirous", "Visionary of Lourdes", "A poor, sickly teenager whose reported visions of Mary made Lourdes a place of healing pilgrimage."),
     Saint("St. Faustina Kowalska", "Apostle of Divine Mercy", "Spread devotion to the boundless mercy of God through her diary and the Divine Mercy image."),
@@ -1491,7 +1492,7 @@ val CATHOLIC_SAINTS = listOf(
 
 val ORTHODOX_SAINTS = listOf(
     Saint("St. John Chrysostom", "The Golden-Mouthed", "An Archbishop of Constantinople so famed for his preaching that the Church's main Divine Liturgy bears his name."),
-    Saint("St. Basil the Great", "Bishop of Caesarea", "Wrote a Divine Liturgy still served today and shaped the monastic rules of the Eastern Church."),
+    Saint("St. Basil the Great", "Bishop of Caesarea", "Wrote a Divine Liturgy still served today and shaped monastic life for centuries."),
     Saint("St. Gregory the Theologian", "Archbishop of Constantinople", "Defended the doctrine of the Trinity with such clarity that the Church calls him simply \"the Theologian.\""),
     Saint("St. Nicholas of Myra", "Wonderworker", "A bishop so famed for quiet generosity that his legend became the basis for Santa Claus."),
     Saint("St. Mary of Egypt", "Penitent of the Desert", "Left a life of excess to spend decades alone in the desert in radical repentance and prayer."),
@@ -1563,8 +1564,8 @@ val AppState.groupStepHistory: Map<String, Int> get() = GroupSteps.counted(stepH
 
 
 /**
- * The reader's translation: the one chosen, or else one in the phone's language (a Catholic one for Catholics when there
- * is one), falling back to Douay-Rheims for Catholics and King James for everyone else.
+ * The reader's translation: the one chosen, or else one in the phone's language (a 73-book one for those who read the 73-book Bible, when there
+ * is one), falling back to Douay-Rheims for them and King James for everyone else.
  */
 // King James first for everyone; anyone can change it in the reader or in Profile.
 fun AppState.bibleTranslationId(): String = bibleTranslation.ifBlank { "KJV" }
