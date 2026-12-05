@@ -1127,10 +1127,11 @@ private fun SettingsItem(emoji: String, title: String, value: String, accentColo
         Box(
             modifier = Modifier
                 .size(36.dp)
-                .background(accentColor.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
+                .background(HarmonyGoldButton.copy(alpha = 0.10f), RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Text(emoji, fontSize = 16.sp)
+            // One accent: a gold line icon in place of the emoji.
+            com.holysteps.app.ui.components.EmojiLineIcon(emoji, tint = GoldText, size = 18.dp)
         }
         Column(Modifier.weight(1f)) {
             Text(title, color = TextPrimary, fontSize = 14.sp)

@@ -39,7 +39,7 @@ object LineIcons {
         "☁", "🌧", "🌦", "⛈" -> Icons.Outlined.Cloud
         "💪", "🏋", "🏋‍♀", "🏋‍♂" -> Icons.Outlined.FitnessCenter
         "🌸", "🌹", "🌺", "🌷", "💐" -> Icons.Outlined.LocalFlorist
-        "🌱", "🌿", "🍃", "🌳" -> Icons.Outlined.Eco
+        "🌱", "🌿", "🍃" -> Icons.Outlined.Eco
         "📊" -> Icons.Outlined.BarChart
         "📈" -> Icons.Outlined.TrendingUp
         "🧠" -> Icons.Outlined.Psychology
@@ -79,6 +79,22 @@ object LineIcons {
         "🔒", "🔐" -> Icons.Outlined.Lock
         "⚙" -> Icons.Outlined.Settings
         "❓", "❔" -> Icons.Outlined.HelpOutline
+        "🔔" -> Icons.Outlined.NotificationsNone
+        "📏" -> Icons.Outlined.Straighten
+        "🙈" -> Icons.Outlined.VisibilityOff
+        "👤", "🧑", "👩", "👨" -> Icons.Outlined.PersonOutline
+        "⌚" -> Icons.Outlined.Watch
+        "🎂" -> Icons.Outlined.Cake
+        "🗑" -> Icons.Outlined.DeleteOutline
+        "💳", "💰" -> Icons.Outlined.CreditCard
+        "📦" -> Icons.Outlined.Inventory
+        "💻", "🖥" -> Icons.Outlined.Computer
+        "🎉", "🙌", "🥳" -> Icons.Outlined.Celebration
+        "🏠", "🏡" -> Icons.Outlined.Home
+        "🌳", "🏞" -> Icons.Outlined.Park
+        "📷", "📸" -> Icons.Outlined.PhotoCamera
+        "🚗" -> Icons.Outlined.DirectionsCar
+        "👑", "💎" -> Icons.Outlined.WorkspacePremium
         "😊", "🙂", "😌" -> Icons.Outlined.SentimentSatisfied
         else -> null
     }
