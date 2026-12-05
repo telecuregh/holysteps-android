@@ -154,16 +154,17 @@ fun HomeWeekStrip(faith: Boolean, onNavigate: (String) -> Unit, summary: String?
 fun HomeWeekChart(state: AppState, faith: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val light = IsLightTheme
     val gold = if (light) Color(0xFF8A6A2E) else Color(0xFFE8C77A)
-    val bar = if (light) Color(0xFF3A3135).copy(alpha = 0.28f) else Color.White.copy(alpha = 0.5f)
+    // Light: strong enough to read on the ivory page (0.28 was about 1.7:1). Same on the iPhone.
+    val bar = if (light) Color(0xFF3A3135).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.5f)
     val label = if (light) Color(0xFF3A3135).copy(alpha = 0.7f) else Color.White.copy(alpha = 0.75f)
     val goal = state.user.stepGoal.coerceAtLeast(1)
     val days = (6 downTo 0).map { daysAgoString(it) }
     val steps = days.mapIndexed { i, d -> if (i == 6) state.todaySteps else state.stepHistory[d] ?: 0 }
     val showedUp = days.map { d -> d in state.sleepListenDays || (faith && d in state.activeDays) }
-    val letters = days.map { d ->
-        val day = java.time.LocalDate.parse(d).dayOfWeek
-        day.getDisplayName(java.time.format.TextStyle.NARROW, if (com.holysteps.app.i18n.I18n.spanish) java.util.Locale("es") else java.util.Locale.US)
-    }
+    // Fixed letters, Monday first: with desugared java.time a "narrow" name is just the first letter of the full name,
+    // so Spanish came out lowercase with Tuesday and Wednesday both "m" (Spanish uses X for miércoles).
+    val names = if (com.holysteps.app.i18n.I18n.spanish) listOf("L", "M", "X", "J", "V", "S", "D") else listOf("M", "T", "W", "T", "F", "S", "S")
+    val letters = days.map { d -> names[java.time.LocalDate.parse(d).dayOfWeek.value - 1] }
     val atGoal = steps.count { it >= goal }
     val summary = com.holysteps.app.i18n.tr("This week: {0} of 7 days at your step goal").replace("{0}", "$atGoal")
     Column(

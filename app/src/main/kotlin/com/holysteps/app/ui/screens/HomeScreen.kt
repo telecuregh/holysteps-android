@@ -587,7 +587,15 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 // The six things this person uses most, learned on this phone (their onboarding picks until then).
                 HomeShortcuts(state, onNavigate)
             }
-            HomeOrder.forHour(homeHour).forEach { section ->
+            // A section with nothing to show today is left out, so it doesn't leave an empty gap between the cards.
+            val suggestionCards = listOf(HomeRanking.Card.REFLECTION, HomeRanking.Card.SESSION, HomeRanking.Card.SEASON, HomeRanking.Card.FOR_YOU)
+            HomeOrder.forHour(homeHour).filter { section ->
+                when (section) {
+                    HomeOrder.Section.RIGHT_NOW -> HomeRanking.Card.RIGHT_NOW in cards
+                    HomeOrder.Section.SUGGESTIONS -> suggestionCards.any { it in cards }
+                    else -> true
+                }
+            }.forEach { section ->
                 key(section) {
                     when (section) {
                         HomeOrder.Section.VERSE -> verseSection()

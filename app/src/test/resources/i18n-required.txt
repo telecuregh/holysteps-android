@@ -11405,3 +11405,5 @@ Share app activity with HolySteps
 On: which screens you open and when, so we can fix problems for you. Health screens show only as "Health area". Never what you write, log or listen to.
 Off: no screen activity is sent.
 Your device, app version and sign-ins are always kept, for account security.
+This week: {0} of 7 days at your step goal
+Open your week
