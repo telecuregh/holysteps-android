@@ -132,7 +132,9 @@ object SeasonWalks {
         pitch = "Walk with Jesus on His last journey, from Galilee to Jerusalem",
         arriveBy = "Holy Saturday",
         celebrate = "He is risen tomorrow!",
-        siteAnchor = "seasons"
+        siteAnchor = "seasons",
+        // A Lent prayer challenge: the first week's readings are free, the rest come with the Faith plan. Steps stay free.
+        freeDays = 7
     )
 
     /** Easter week of [year]: the road to Emmaus and back the same night (Luke 24:13-35), about 11 km each way. */
