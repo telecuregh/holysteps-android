@@ -37,6 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -139,6 +141,53 @@ fun HomeWeekStrip(faith: Boolean, onNavigate: (String) -> Unit, summary: String?
                 Text(summary ?: if (faith) "Your week with God and your body" else "Your week: body, sleep and mind", color = TextMuted, fontSize = 12.sp)
             }
             Text("›", color = TextMuted, fontSize = 20.sp)
+        }
+    }
+}
+
+/**
+ * Home's hero chart, in place of the old "working together as one" line: the last seven days at a glance. Each bar is
+ * that day's steps against the step goal (today's in gold); a gold dot above a day means they prayed or listened
+ * (Faith) or listened (Wellness) that day. Tapping it opens the weekly report. Still, no animation. Same on the iPhone.
+ */
+@Composable
+fun HomeWeekChart(state: AppState, faith: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val light = IsLightTheme
+    val gold = if (light) Color(0xFF8A6A2E) else Color(0xFFE8C77A)
+    val bar = if (light) Color(0xFF3A3135).copy(alpha = 0.28f) else Color.White.copy(alpha = 0.5f)
+    val label = if (light) Color(0xFF3A3135).copy(alpha = 0.7f) else Color.White.copy(alpha = 0.75f)
+    val goal = state.user.stepGoal.coerceAtLeast(1)
+    val days = (6 downTo 0).map { daysAgoString(it) }
+    val steps = days.mapIndexed { i, d -> if (i == 6) state.todaySteps else state.stepHistory[d] ?: 0 }
+    val showedUp = days.map { d -> d in state.sleepListenDays || (faith && d in state.activeDays) }
+    val letters = days.map { d ->
+        val day = java.time.LocalDate.parse(d).dayOfWeek
+        day.getDisplayName(java.time.format.TextStyle.NARROW, if (com.holysteps.app.i18n.I18n.spanish) java.util.Locale("es") else java.util.Locale.US)
+    }
+    val atGoal = steps.count { it >= goal }
+    val summary = com.holysteps.app.i18n.tr("This week: {0} of 7 days at your step goal").replace("{0}", "$atGoal")
+    Column(
+        modifier.clickable(role = Role.Button, onClickLabel = com.holysteps.app.i18n.tr("Open your week")) { onOpen() }
+            .semantics(mergeDescendants = true) { contentDescription = summary }
+            .padding(top = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Bottom) {
+            steps.forEachIndexed { i, n ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(4.dp).clip(CircleShape).background(if (showedUp[i]) gold else Color.Transparent))
+                    Spacer(Modifier.height(3.dp))
+                    val frac = (n.toFloat() / goal).coerceIn(0f, 1f)
+                    Box(
+                        Modifier.width(11.dp).height((3 + 25 * frac).dp)
+                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
+                            .background(if (i == 6) gold else bar)
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(letters[i], color = if (i == 6) gold else label, fontSize = 9.sp,
+                        fontWeight = if (i == 6) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
         }
     }
 }

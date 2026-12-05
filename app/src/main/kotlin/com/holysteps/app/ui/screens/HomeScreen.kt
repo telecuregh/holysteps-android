@@ -398,7 +398,8 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                     overflow = TextOverflow.Ellipsis,
                     lineHeight = 24.sp
                 )
-                HarmonyMark(Modifier.padding(top = 6.dp))
+                // The week at a glance (steps against the goal, days they prayed or listened), in place of the old tagline.
+                HomeWeekChart(state, faith, onOpen = { onNavigate("weekly_report") })
             }
         }
 
