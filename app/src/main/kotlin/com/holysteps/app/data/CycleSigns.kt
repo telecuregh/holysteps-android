@@ -107,6 +107,29 @@ object CycleSigns {
     fun cycleLengths(starts: List<String>): List<Int> =
         starts.sorted().zipWithNext { a, b -> SeasonDates.daysBetween(a, b) }.filter { it in 15..90 }
 
+    /**
+     * Bleeding logged this soon after a period started is that period's day 2, 3 and so on, never a new period (as Flo,
+     * Clue and Apple Health keep a period's days together). Without this, tapping "Log period start" again on day 2
+     * started the cycle over at Day 1 and taught the app a one-day cycle.
+     */
+    const val SAME_PERIOD_DAYS = 10
+
+    /** Period starts with any start less than [SAME_PERIOD_DAYS] after the one before it folded into that period
+     *  (its earliest day stays the start). Sorted, no repeats. */
+    fun mergeStarts(starts: List<String>): List<String> {
+        val out = mutableListOf<String>()
+        for (s in starts.filter { it.length == 10 }.distinct().sorted()) {
+            val prev = out.lastOrNull()
+            val gap = prev?.let { runCatching { SeasonDates.daysBetween(it, s) }.getOrNull() }
+            if (prev == null || gap == null || gap >= SAME_PERIOD_DAYS) out += s
+        }
+        return out
+    }
+
+    /** The current period's start from the saved last start and history, with same-period days folded together. */
+    fun currentStart(last: String?, starts: String?): String =
+        mergeStarts((starts ?: "").split("|") + listOfNotNull(last)).lastOrNull() ?: (last ?: "")
+
     /** A period counts as late from the day after it was due; past this many days the app assumes logging stopped. */
     const val LATE_MAX_DAYS = 60
 

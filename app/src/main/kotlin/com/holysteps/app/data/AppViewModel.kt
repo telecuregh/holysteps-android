@@ -999,7 +999,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val gender       = try { UserGender.valueOf(genderStr) } catch (_: Exception) { UserGender.UNSET }
                 val cycleLen     = prefs[PrefKeys.CYCLE_LENGTH] ?: 28
                 val periodLen    = prefs[PrefKeys.PERIOD_LENGTH] ?: 5
-                val lastPeriod   = prefs[PrefKeys.LAST_PERIOD] ?: ""
+                // Days of one period logged as separate starts (before SAME_PERIOD_DAYS) count from the first of them.
+                val lastPeriod   = CycleSigns.currentStart(prefs[PrefKeys.LAST_PERIOD], prefs[PrefKeys.PERIOD_STARTS])
                 val stepGoal     = (prefs[PrefKeys.STEP_GOAL] ?: 8000).coerceIn(1000, 30_000)   // never 0: it is a divisor
                 val totalSteps   = prefs[PrefKeys.TOTAL_STEPS] ?: 0L
                 val rewardPoints = prefs[PrefKeys.REWARD_POINTS] ?: 0
@@ -1248,7 +1249,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         bibleLast = prefs[PrefKeys.BIBLE_LAST] ?: "",
                         kidsProfiles = Kids.parse(prefs[PrefKeys.KIDS_PROFILES]),
                         cycleSigns = CycleSigns.parse(prefs[PrefKeys.CYCLE_SIGNS]),
-                        periodStarts = (prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|").filter { it.length == 10 },
+                        periodStarts = CycleSigns.mergeStarts((prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|")),
                         pacingMode = prefs[PrefKeys.PACING_MODE] ?: false,
                         pacingDays = Pacing.parse(prefs[PrefKeys.PACING_DAYS]),
                         bodyConditions = BodyEnergy.parseConditions(prefs[PrefKeys.BODY_CONDITIONS]),
@@ -3423,7 +3424,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         dataStore.edit { prefs ->
             val starts = (prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|").filter { it.length == 10 }
             val lastLogged = prefs[PrefKeys.LAST_PERIOD] ?: ""
-            val kept = (starts + listOfNotNull(lastLogged.takeIf { it.length == 10 })).distinct().filter { it != dateYMD }.sorted()
+            val kept = CycleSigns.mergeStarts((starts + listOfNotNull(lastLogged.takeIf { it.length == 10 })).filter { it != dateYMD })
             prefs[PrefKeys.PERIOD_STARTS] = kept.joinToString("|")
             if (kept.isEmpty()) prefs.remove(PrefKeys.LAST_PERIOD) else prefs[PrefKeys.LAST_PERIOD] = kept.last()
             if (kept.size >= 2) prefs[PrefKeys.CYCLE_LENGTH] = CycleSigns.predictedCycleLength(kept, prefs[PrefKeys.CYCLE_LENGTH] ?: 28)
@@ -3440,20 +3441,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun logPeriodStart(dateYMD: String) = viewModelScope.launch {
+        var latest = ""
+        var newPeriod = true
         editAndCelebrate("Period logged — predictions updated", "🌹") { prefs ->
             val previous = prefs[PrefKeys.LAST_PERIOD] ?: ""
-            prefs[PrefKeys.LAST_PERIOD] = dateYMD
-            val starts = ((prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|").filter { it.length == 10 } + listOfNotNull(previous.takeIf { it.length == 10 }) + dateYMD)
-            val kept = starts.distinct().sorted().takeLast(24)
+            val had = CycleSigns.mergeStarts((prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|") + listOfNotNull(previous.takeIf { it.length == 10 }))
+            // A day of a period already logged (day 2, 3…) stays part of it; an earlier day moves its start back.
+            val kept = CycleSigns.mergeStarts(had + dateYMD).takeLast(24)
+            newPeriod = kept.size > had.size
             prefs[PrefKeys.PERIOD_STARTS] = kept.joinToString("|")
             // Predict from the logged cycles themselves (recent typical average, one-off cycles left out),
             // the way Clue and Flo do, rather than nudging a single number one log at a time.
             prefs[PrefKeys.CYCLE_LENGTH] = CycleSigns.predictedCycleLength(kept, prefs[PrefKeys.CYCLE_LENGTH] ?: 28)
             // A period logged earlier than the latest one (filling in history) must not move "last period" back.
-            prefs[PrefKeys.LAST_PERIOD] = kept.last()
-            prefs.awardCapped("period", 1, 5)
+            latest = kept.last()
+            prefs[PrefKeys.LAST_PERIOD] = latest
+            if (newPeriod) prefs.awardCapped("period", 1, 5) else 0
         }
-        recomputeCyclePrediction(lastPeriod = maxOf(dateYMD, _state.value.user.lastPeriodStart))
+        recomputeCyclePrediction(lastPeriod = latest)
+        if (!newPeriod) {
+            val day = runCatching { SeasonDates.daysBetween(latest, todayString()) + 1 }.getOrDefault(1)
+            celebrate(RewardEvent(points = 0, title = "Day $day of your period. It's already logged, so your cycle keeps counting", emoji = "🌹"))
+        }
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -4109,7 +4118,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
             val had = ((prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|").filter { it.length == 10 } +
                 listOfNotNull((prefs[PrefKeys.LAST_PERIOD] ?: "").takeIf { it.length == 10 })).distinct()
             // The cycle history keeps the last 24 periods, as it does for periods logged here.
-            val kept = (had + starts).distinct().sorted().takeLast(24)
+            val kept = CycleSigns.mergeStarts(had + starts).takeLast(24)
             added = kept.count { it !in had }
             prefs[PrefKeys.PERIOD_STARTS] = kept.joinToString("|")
             prefs[PrefKeys.CYCLE_LENGTH] = CycleSigns.predictedCycleLength(kept, prefs[PrefKeys.CYCLE_LENGTH] ?: 28)

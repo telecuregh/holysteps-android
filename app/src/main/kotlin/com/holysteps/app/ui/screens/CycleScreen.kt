@@ -184,6 +184,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
 
     if (showLogSheet) {
         LogPeriodDialog(
+            currentStart = state.user.lastPeriodStart,
             onLog = { ymd -> viewModel.logPeriodStart(ymd); PregnancyLoss.periodLogged(lossCtx, ymd); showLogSheet = false },
             onDismiss = { showLogSheet = false }
         )
@@ -932,7 +933,7 @@ private fun CycleStrip(state: AppState) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LogPeriodDialog(onLog: (String) -> Unit, onDismiss: () -> Unit) {
+private fun LogPeriodDialog(currentStart: String = "", onLog: (String) -> Unit, onDismiss: () -> Unit) {
     val ymd = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
     val dayFmt = remember { SimpleDateFormat("EEE", Locale.getDefault()) }
     val monFmt = remember { SimpleDateFormat("MMM", Locale.getDefault()) }
@@ -984,6 +985,13 @@ private fun LogPeriodDialog(onLog: (String) -> Unit, onDismiss: () -> Unit) {
                     },
                     color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                 )
+                // A day of the period already logged (day 2, 3…) is part of it, not a new period.
+                val dayOfPeriod = remember(picked, currentStart) {
+                    runCatching { com.holysteps.app.data.SeasonDates.daysBetween(currentStart, picked) }.getOrNull()
+                        ?.takeIf { it in 1 until com.holysteps.app.data.CycleSigns.SAME_PERIOD_DAYS }
+                }
+                if (dayOfPeriod != null) Text("That's day ${dayOfPeriod + 1} of the period you already logged. It stays one period, and your cycle keeps counting.",
+                    color = HarmonyAccent, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(6.dp))
                 Text("Logging each period, even late, teaches HolySteps your real cycle length.", color = TextMuted, fontSize = 12.sp)
             }
