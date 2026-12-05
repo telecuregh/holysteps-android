@@ -569,6 +569,10 @@ data class AppState(
     /** Fertility signs by day, period starts (oldest first), a due date when pregnant, and partner sharing. */
     val cycleSigns: Map<String, CycleSigns.Day> = emptyMap(),
     val periodStarts: List<String> = emptyList(),
+    /** Every day she bled, with its flow (see PeriodDays), and the starts logged before days were kept ("legacy"):
+     *  those are shown as start + her period length until she edits one. */
+    val periodDays: Map<String, String> = emptyMap(),
+    val legacyPeriodStarts: List<String> = emptyList(),
     /** Pacing mode (see Pacing): adaptive step goal from pain and fatigue, rest days keep the streak. */
     val pacingMode: Boolean = false,
     val pacingDays: List<Pacing.Day> = emptyList(),

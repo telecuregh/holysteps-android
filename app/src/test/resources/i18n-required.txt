@@ -11419,3 +11419,22 @@ Move this email to this phone instead
 If you move it, the other backup can no longer be recovered with this email.
 Already have a backup? Restore it
 Had a backup before? Restore it
+🌹 Log period
+🌹 Edit period days
+Edit period days
+Period days
+Tap the days you had your period, and tap again to unmark one. A new period fills in your usual length; untap any day that's wrong.
+Lighter days are periods you logged before each day was kept. Tap one to edit that period.
+Mark a day to set its flow
+Press and hold a marked day to change its flow.
+Flow on {0}
+Spotting doesn't count as a period.
+This period: {0} days
+Logged earlier
+Predicted
+Previous month
+Next month
+Save your changes?
+Your changes to your period days aren't saved yet.
+Saved. You're on day {0} of your cycle
+Saved

@@ -177,16 +177,23 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
     val hasData = state.user.lastPeriodStart.isNotBlank()
     val phaseColor = Color(android.graphics.Color.parseColor(state.cyclePhase.colorHex))
     val selected = state.symptomsToday
-    var showLogSheet by remember { mutableStateOf(false) }
+    // The period calendar (see PeriodDaysEditor). From "Log period" while she isn't on her period, today comes pre-marked.
+    var showEditor by rememberSaveable { mutableStateOf(false) }
+    var premarkToday by rememberSaveable { mutableStateOf(false) }
     val lossCtx = androidx.compose.ui.platform.LocalContext.current
     val lossSince by PregnancyLoss.since.collectAsState()
     val lossPaused by PregnancyLoss.paused.collectAsState()
+    val onPeriodNow = hasData && state.cyclePhase == CyclePhase.MENSTRUAL
 
-    if (showLogSheet) {
-        LogPeriodDialog(
-            currentStart = state.user.lastPeriodStart,
-            onLog = { ymd -> viewModel.logPeriodStart(ymd); PregnancyLoss.periodLogged(lossCtx, ymd); showLogSheet = false },
-            onDismiss = { showLogSheet = false }
+    if (showEditor) {
+        PeriodDaysEditor(
+            state = state, premarkToday = premarkToday,
+            onSave = { days, converted ->
+                viewModel.savePeriodDays(days, converted)
+                // A period logged after a pregnancy loss brings predictions back, as logging one always did.
+                PeriodDays.starts(days, state.legacyPeriodStarts - converted).lastOrNull()?.let { PregnancyLoss.periodLogged(lossCtx, it) }
+            },
+            onClose = { showEditor = false }
         )
     }
 
@@ -300,13 +307,14 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                     if (!(hasData && state.user.cycleGoal == CycleGoal.PREGNANT && state.pregnancyDue.length == 10)) {
                     Spacer(Modifier.height(14.dp))
                     Button(
-                        onClick = { showLogSheet = true },
+                        onClick = { premarkToday = hasData && !onPeriodNow; showEditor = true },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
                     ) { Text(when {
                             !hasData -> "🌹 Log my last period"
                             state.user.cycleGoal == CycleGoal.POSTPARTUM || lossPaused -> "🌹 Log when your period returns"
-                            else -> "🌹 Log period start"
+                            onPeriodNow -> "🌹 Edit period days"
+                            else -> "🌹 Log period"
                         }, fontWeight = FontWeight.Bold, color = HarmonyOnGold) }
                     }
                 }
@@ -636,7 +644,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 SignsCard(state, onLog = { viewModel.logCycleSign(it) })
                 Spacer(Modifier.height(12.dp))
                 NormalCard(state)
-                PeriodHistoryCard(state, onRemove = { viewModel.removePeriodStart(it) })
+                PeriodHistoryCard(state, onRemove = { viewModel.removePeriodStart(it) }, onEdit = { premarkToday = false; showEditor = true })
                 Spacer(Modifier.height(12.dp))
             }
             CycleFactsCard()
@@ -923,115 +931,6 @@ private fun CycleStrip(state: AppState) {
                 Text(p.label, color = TextMuted, fontSize = 10.sp)
             }
         }
-    }
-}
-
-/**
- * Pick the day the period started. Today is selected first, the last 45 days scroll in a row, and
- * "Earlier date" opens a calendar for anything up to two years back, so a period she forgot to log
- * can be added later (Flo, Clue and Apple Health all allow back-dating). Future days can't be picked.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LogPeriodDialog(currentStart: String = "", onLog: (String) -> Unit, onDismiss: () -> Unit) {
-    val ymd = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
-    val dayFmt = remember { SimpleDateFormat("EEE", Locale.getDefault()) }
-    val monFmt = remember { SimpleDateFormat("MMM", Locale.getDefault()) }
-    val longFmt = remember { SimpleDateFormat("EEE, MMM d, yyyy", Locale.getDefault()) }
-    val todayKey = remember { ymd.format(Calendar.getInstance().time) }
-    var picked by remember { mutableStateOf(todayKey) }
-    var calendarOpen by remember { mutableStateOf(false) }
-    val days = remember {
-        (0 until 45).map { i -> Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -i) } }
-    }
-    val inStrip = days.any { ymd.format(it.time) == picked }
-    val pickedDate = remember(picked) { runCatching { ymd.parse(picked) }.getOrNull() }
-    val daysAgo = remember(picked) {
-        pickedDate?.let { d ->
-            val t = ymd.parse(todayKey)!!
-            ((t.time - d.time) / 86_400_000L).toInt()
-        } ?: 0
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = SolidSurface,
-        title = { Text("When did your period start?", color = TextPrimary) },
-        text = {
-            Column {
-                Text("Forgot to log it? Pick the day it actually started.", color = TextSecondary, fontSize = 13.sp)
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!inStrip && pickedDate != null) {
-                        item {
-                            DayChip(top = dayFmt.format(pickedDate), mid = SimpleDateFormat("d", Locale.getDefault()).format(pickedDate),
-                                bottom = monFmt.format(pickedDate), selected = true, onClick = { calendarOpen = true })
-                        }
-                    }
-                    items(days) { cal ->
-                        val key = ymd.format(cal.time)
-                        DayChip(top = if (key == todayKey) "Today" else dayFmt.format(cal.time), mid = "${cal.get(Calendar.DAY_OF_MONTH)}",
-                            bottom = monFmt.format(cal.time), selected = key == picked, onClick = { picked = key })
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text("📅 Earlier date", color = HarmonyAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { calendarOpen = true }.padding(vertical = 6.dp, horizontal = 2.dp))
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Started " + (pickedDate?.let { longFmt.format(it) } ?: "") + when (daysAgo) {
-                        0 -> " (today)"
-                        1 -> " (yesterday)"
-                        else -> " ($daysAgo days ago)"
-                    },
-                    color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
-                )
-                // A day of the period already logged (day 2, 3…) is part of it, not a new period.
-                val dayOfPeriod = remember(picked, currentStart) {
-                    runCatching { com.holysteps.app.data.SeasonDates.daysBetween(currentStart, picked) }.getOrNull()
-                        ?.takeIf { it in 1 until com.holysteps.app.data.CycleSigns.SAME_PERIOD_DAYS }
-                }
-                if (dayOfPeriod != null) Text("That's day ${dayOfPeriod + 1} of the period you already logged. It stays one period, and your cycle keeps counting.",
-                    color = HarmonyAccent, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
-                Spacer(Modifier.height(6.dp))
-                Text("Logging each period, even late, teaches HolySteps your real cycle length.", color = TextMuted, fontSize = 12.sp)
-            }
-        },
-        confirmButton = { TextButton(onClick = { onLog(picked) }) { Text("Log · +5", color = HarmonyAccent, fontWeight = FontWeight.Bold) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) } }
-    )
-    if (calendarOpen) {
-        // The date picker works in UTC days. Allow two years back through today, never a future day.
-        val utc = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") } }
-        val lastMs = remember { utc.parse(todayKey)!!.time }
-        val firstMs = remember { lastMs - 730L * 86_400_000L }
-        val ps = rememberDatePickerState(
-            initialSelectedDateMillis = runCatching { utc.parse(picked)?.time }.getOrNull(),
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in firstMs..lastMs
-            }
-        )
-        DatePickerDialog(onDismissRequest = { calendarOpen = false },
-            confirmButton = { TextButton(onClick = {
-                ps.selectedDateMillis?.let { picked = utc.format(java.util.Date(it)) }
-                calendarOpen = false
-            }) { Text("Choose") } },
-            dismissButton = { TextButton(onClick = { calendarOpen = false }) { Text("Cancel") } }) { DatePicker(state = ps) }
-    }
-}
-
-@Composable
-private fun DayChip(top: String, mid: String, bottom: String, selected: Boolean, onClick: () -> Unit) {
-    Column(
-        Modifier.width(54.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (selected) HarmonyGoldButton.copy(alpha = 0.25f) else NeutralOverlay(0.05f))
-            .border(if (selected) 2.dp else 1.dp, if (selected) HarmonyGoldEdge else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(top, color = TextMuted, fontSize = 10.sp)
-        Text(mid, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(bottom, color = TextMuted, fontSize = 10.sp)
     }
 }
 
@@ -1344,7 +1243,7 @@ private fun SignsCard(state: AppState, onLog: (CycleSigns.Day) -> Unit) {
 
 /** The period starts she has logged, newest first, each removable if it was logged by mistake. */
 @Composable
-private fun PeriodHistoryCard(state: AppState, onRemove: (String) -> Unit) {
+private fun PeriodHistoryCard(state: AppState, onRemove: (String) -> Unit, onEdit: () -> Unit) {
     val starts = remember(state.periodStarts, state.user.lastPeriodStart) {
         (state.periodStarts + listOfNotNull(state.user.lastPeriodStart.takeIf { it.length == 10 })).distinct().sortedDescending()
     }
@@ -1370,7 +1269,11 @@ private fun PeriodHistoryCard(state: AppState, onRemove: (String) -> Unit) {
                 TextButton(onClick = { confirm = d }) { Text("Remove", color = TextMuted, fontSize = 12.sp) }
             }
         }
-        if (starts.size > 6) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Show fewer" else "Show all ${starts.size}") }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (starts.size > 6) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Show fewer" else "Show all ${starts.size}") }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onEdit) { Text("Edit period days", color = HarmonyAccent, fontWeight = FontWeight.SemiBold) }
+        }
     }
     confirm?.let { d ->
         AlertDialog(
