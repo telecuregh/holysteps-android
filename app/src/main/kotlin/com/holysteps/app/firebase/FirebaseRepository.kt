@@ -783,8 +783,12 @@ class FirebaseRepository {
         awaitClose { reg.remove() }
     }
 
+    /** A named post: exactly the six named-post keys the rules allow (never the anonymous post's pseudonym). */
     suspend fun createPost(circleId: String, post: CycleCirclePostDoc) {
-        db.collection("cycleCircles").document(circleId).collection("posts").document().set(post).await()
+        db.collection("cycleCircles").document(circleId).collection("posts").document().set(mapOf(
+            "authorUid" to post.authorUid, "authorName" to post.authorName, "text" to post.text,
+            "createdAt" to post.createdAt, "flagged" to post.flagged, "hidden" to post.hidden,
+        )).await()
     }
 
     /**

@@ -23,7 +23,9 @@ class FirestoreShapeTest {
     @Test fun testimony() = assertEquals(setOf("authorKey", "authorName", "anonymous", "type", "text", "createdAt", "prayingCount", "commentCount",
         "lastCommentId", "reportCount", "flagged", "answered", "answeredNote"), fields(TestimonyPostDoc()))
     @Test fun testimonyComment() = assertEquals(setOf("authorKey", "authorName", "anonymous", "text", "createdAt"), fields(TestimonyCommentDoc()))
-    @Test fun cyclePost() = assertEquals(setOf("authorUid", "authorName", "text", "createdAt", "flagged", "hidden"), fields(CycleCirclePostDoc()))
+    // Read shape: named posts have authorUid/authorName, anonymous ones only pseudonym. Writes use explicit maps
+    // (FirebaseRepository.createPost / createAnonymousPost) with exactly the keys firestore.rules allows.
+    @Test fun cyclePost() = assertEquals(setOf("authorUid", "authorName", "pseudonym", "text", "createdAt", "flagged", "hidden"), fields(CycleCirclePostDoc()))
     @Test fun inviteCode() = assertEquals(setOf("type", "targetId", "createdBy", "createdAt"), fields(InviteCodeDoc()))
     @Test fun partnerLink() = assertEquals(setOf("ownerUid", "ownerName", "partnerUid", "partnerName", "status", "inviteCode", "createdAt", "updatedAt"), fields(PartnerLinkDoc()))
     @Test fun partnerTip() = assertEquals(setOf("tipText", "cyclePhaseLabel", "generatedAt", "sharePredictions", "daysToPeriod", "fertileLevel", "pregnancyWeek"), fields(PartnerDailyTipDoc()))
