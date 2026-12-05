@@ -418,8 +418,8 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         val restingHr = state.health?.restingHr
         val journey = journeyById(state.activeJourneyId)
         Spacer(Modifier.height(8.dp))
-            // Most important first: a new person's first week, today's four steps, the one thing for right now, how
-            // they feel, today's verse; then suggestions, progress and their shortcuts (same order on the iPhone).
+            // Home follows the day (HomeOrder): what fits this part of the day comes first, and as the day moves on the
+            // cards move with it. A new person's first week always leads; the week and the help footer always end it.
             // At most three smart cards, the most useful first (HomeRanking); the feelings question always shows.
             val homeCtx = androidx.compose.ui.platform.LocalContext.current
             val homeUses by Habits.uses.collectAsState()
@@ -427,158 +427,181 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             val declarationPlans by DeclarationPlanner.plans.collectAsState()
             val cards = remember(homeUses, listenPlans, declarationPlans, state.user, state.journalEntries.size) { HomeRanking.pick(homeCtx, state, homeUses) }
             if (HomeRanking.Card.FIRST_WEEK in cards) FirstWeekCard(state, wellnessRoute, onNavigate)
-            val todayWhy = todayPlan.reasons.drop(1).firstOrNull { !it.startsWith("Check in") } ?: todayPlan.reasons.firstOrNull().orEmpty()
-            val shortNight = (state.wearForInsights()?.sleep?.minutes ?: Int.MAX_VALUE) < 6 * 60
-            val tonight = if (todayPlan.zone == EnergyZone.LOW || todayPlan.zone == EnergyZone.RECOVER || shortNight || sabbath)
-                sanctuaryJourneyById(todayPlan.journeyId) else null
-            // Four rows in a fixed order (faith, learn, move, care); what each says fits this person (LivingHome.steps).
-            val planItems = livingSteps.map { PlanItem(it.emoji, it.title, it.subtitle, it.done, it.route) }
-            val doneCount = planItems.count { it.done }
+            val homeHour = forcedHour?.toInt() ?: java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(clock), java.time.ZoneId.systemDefault()).hour
+            val stepsSection: @Composable () -> Unit = {
+                val todayWhy = todayPlan.reasons.drop(1).firstOrNull { !it.startsWith("Check in") } ?: todayPlan.reasons.firstOrNull().orEmpty()
+                val shortNight = (state.wearForInsights()?.sleep?.minutes ?: Int.MAX_VALUE) < 6 * 60
+                val tonight = if (todayPlan.zone == EnergyZone.LOW || todayPlan.zone == EnergyZone.RECOVER || shortNight || sabbath)
+                    sanctuaryJourneyById(todayPlan.journeyId) else null
+                // Four rows in a fixed order (faith, learn, move, care); what each says fits this person (LivingHome.steps).
+                val planItems = livingSteps.map { PlanItem(it.emoji, it.title, it.subtitle, it.done, it.route) }
+                val doneCount = planItems.count { it.done }
 
-            GlassCard(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp)
-                    .fillMaxWidth()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            if (state.perfectDayToday) "Perfect Day complete!" else "$doneCount of 4 complete",
-                            color = if (state.perfectDayToday) GoldText else TextPrimary,
-                            fontWeight = FontWeight.SemiBold, fontSize = 15.sp
-                        )
-                        Text(
-                            if (state.perfectDayToday) "${state.perfectDaysTotal} perfect days so far"
-                            else "Finish all 4 for a Perfect Day · +50 pts",
-                            color = TextMuted, fontSize = 12.sp
-                        )
-                    }
-                    StatRing(progress = doneCount / 4f, size = 48.dp, color = GoldPrimary, value = "$doneCount/4", label = "", strokeWidth = 6f)
-                }
-                Spacer(Modifier.height(12.dp))
-                planItems.forEach { item ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                            .then(
-                                // Rich: navy (or warm sand) rows; a done row is rich emerald (soft green in Light).
-                                if (richLook) Modifier.richRow(RoundedCornerShape(14.dp), lightPage, item.done)
-                                else Modifier.clip(RoundedCornerShape(14.dp))
-                                    .background(if (item.done) HarmonyRingBody.copy(alpha = 0.14f) else NeutralOverlay(0.04f))
-                            )
-                            .clickable { if (item.route == "checkin") viewModel.openCheckIn() else onNavigate(item.route) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            Modifier.size(26.dp).clip(CircleShape)
-                                .then(
-                                    when {
-                                        richLook && item.done -> Modifier.drawBehind { drawRichCheck(lightPage) }
-                                        richLook -> Modifier
-                                            .background(if (lightPage) Color(0xFFEAE0CF) else Color(0xFF26304A))
-                                            .border(1.dp, if (lightPage) Color(0xFFD2C3A8) else Color(0xFF3A4766), CircleShape)
-                                        else -> Modifier
-                                            .background(if (item.done) accentFill(GreenPrimary) else NeutralOverlay(0.06f))
-                                            .border(1.dp, if (item.done) HarmonyRingBody else NeutralOverlay(0.15f), CircleShape)
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                if (item.done) "✓" else item.emoji,
-                                color = when {
-                                    richLook && item.done -> if (lightPage) Color.White else Color(0xFF08251A)
-                                    item.done -> HarmonyOnGold
-                                    richLook && lightPage -> Color(0xFF7F5C2B)
-                                    else -> Color.White
-                                },
-                                fontSize = if (item.done) 13.sp else 12.sp, fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
+                GlassCard(
+                    modifier = Modifier
+                        .padding(horizontal = 20.dp)
+                        .fillMaxWidth()
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(item.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text(item.subtitle, color = if (richDarkPage && item.done) RichDoneSubtext else TextMuted, fontSize = 11.sp)
+                            Text(
+                                if (state.perfectDayToday) "Perfect Day complete!" else "$doneCount of 4 complete",
+                                color = if (state.perfectDayToday) GoldText else TextPrimary,
+                                fontWeight = FontWeight.SemiBold, fontSize = 15.sp
+                            )
+                            Text(
+                                if (state.perfectDayToday) "${state.perfectDaysTotal} perfect days so far"
+                                else "Finish all 4 for a Perfect Day · +50 pts",
+                                color = TextMuted, fontSize = 12.sp
+                            )
                         }
-                        if (!item.done) Text("›", color = TextMuted, fontSize = 20.sp)
+                        StatRing(progress = doneCount / 4f, size = 48.dp, color = GoldPrimary, value = "$doneCount/4", label = "", strokeWidth = 6f)
                     }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            if (HomeRanking.Card.RIGHT_NOW in cards) RightNowCard(state, onNavigate)
-            FeelingCard(state, onNavigate)
-            Spacer(Modifier.height(12.dp))
-            // What today needs (a heavy start, a tired day, a hard body day, period days, the Sabbath, a win), chosen
-            // once a day and kept all day; null is the normal rotation, shown without a reason line.
-            val (verseNeed, chosenVerse) = remember(today) {
-                LivingHomeStore.verseToday(livingCtx, today)?.let { (ref, needName) ->
-                    val need = LivingHome.Need.values().firstOrNull { it.name == needName }
-                    need to (if (need == null) null else LivingHome.verseByRef(ref))
-                } ?: run {
-                    val need = LivingHome.verseNeed(
-                        heavy = heavyToday, shortNight = shortNightNow,
-                        takeItEasy = com.holysteps.app.health.HealthLogic.readiness(wear).first == com.holysteps.app.health.Readiness.TAKE_IT_EASY,
-                        flareOrPain = state.bodyToday(today)?.let { it.flare || it.pain >= 4 } == true,
-                        periodDay = periodDayNow, sabbath = sabbath,
-                        winYesterday = perfectYesterday || state.prayerStreakDays in LivingHome.MILESTONES || state.walkStreakDays in LivingHome.MILESTONES,
-                    )
-                    val v = if (need != null && faith) LivingHome.verseFor(need, todayEpochDay().toLong()) else null
-                    LivingHomeStore.keepVerse(livingCtx, today, need, v?.reference.orEmpty())
-                    need to v
-                }
-            }
-            if (faith) {
-                val verse = chosenVerse ?: state.dailyVerse
-                SectionHeader("Today's Verse")
-                GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    if (verseNeed != null && chosenVerse != null) {
-                        Text(verseNeed.faithReason, color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(6.dp))
-                    }
-                    Text("\"${verse.text}\"", color = TextPrimary, fontSize = 15.sp, lineHeight = 24.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("— ${verse.reference}", color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            com.holysteps.app.ui.ShareQuoteLink(verse.text, verse.reference, asCard = true)
-                            Text("Memorize →", color = GoldText, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("verses") })
+                    Spacer(Modifier.height(12.dp))
+                    planItems.forEach { item ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .then(
+                                    // Rich: navy (or warm sand) rows; a done row is rich emerald (soft green in Light).
+                                    if (richLook) Modifier.richRow(RoundedCornerShape(14.dp), lightPage, item.done)
+                                    else Modifier.clip(RoundedCornerShape(14.dp))
+                                        .background(if (item.done) HarmonyRingBody.copy(alpha = 0.14f) else NeutralOverlay(0.04f))
+                                )
+                                .clickable { if (item.route == "checkin") viewModel.openCheckIn() else onNavigate(item.route) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.size(26.dp).clip(CircleShape)
+                                    .then(
+                                        when {
+                                            richLook && item.done -> Modifier.drawBehind { drawRichCheck(lightPage) }
+                                            richLook -> Modifier
+                                                .background(if (lightPage) Color(0xFFEAE0CF) else Color(0xFF26304A))
+                                                .border(1.dp, if (lightPage) Color(0xFFD2C3A8) else Color(0xFF3A4766), CircleShape)
+                                            else -> Modifier
+                                                .background(if (item.done) accentFill(GreenPrimary) else NeutralOverlay(0.06f))
+                                                .border(1.dp, if (item.done) HarmonyRingBody else NeutralOverlay(0.15f), CircleShape)
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    if (item.done) "✓" else item.emoji,
+                                    color = when {
+                                        richLook && item.done -> if (lightPage) Color.White else Color(0xFF08251A)
+                                        item.done -> HarmonyOnGold
+                                        richLook && lightPage -> Color(0xFF7F5C2B)
+                                        else -> Color.White
+                                    },
+                                    fontSize = if (item.done) 13.sp else 12.sp, fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(item.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(item.subtitle, color = if (richDarkPage && item.done) RichDoneSubtext else TextMuted, fontSize = 11.sp)
+                            }
+                            if (!item.done) Text("›", color = TextMuted, fontSize = 20.sp)
                         }
                     }
                 }
-            } else {
-                val fitted = remember(today, verseNeed) { LivingHome.reflectionFor(verseNeed, todayEpochDay().toLong()) }
-                val rotation = remember { reflectionOfTheDay() }
-                val reflection = fitted ?: rotation
-                SectionHeader("Today's Reflection")
-                GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    if (verseNeed != null && fitted != null) {
-                        Text(verseNeed.reason, color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(6.dp))
+            }
+            val rightNowSection: @Composable () -> Unit = {
+                if (HomeRanking.Card.RIGHT_NOW in cards) RightNowCard(state, onNavigate)
+            }
+            val feelingSection: @Composable () -> Unit = {
+                FeelingCard(state, onNavigate)
+            }
+            val verseSection: @Composable () -> Unit = {
+                // What today needs (a heavy start, a tired day, a hard body day, period days, the Sabbath, a win), chosen
+                // once a day and kept all day; null is the normal rotation, shown without a reason line.
+                val (verseNeed, chosenVerse) = remember(today) {
+                    LivingHomeStore.verseToday(livingCtx, today)?.let { (ref, needName) ->
+                        val need = LivingHome.Need.values().firstOrNull { it.name == needName }
+                        need to (if (need == null) null else LivingHome.verseByRef(ref))
+                    } ?: run {
+                        val need = LivingHome.verseNeed(
+                            heavy = heavyToday, shortNight = shortNightNow,
+                            takeItEasy = com.holysteps.app.health.HealthLogic.readiness(wear).first == com.holysteps.app.health.Readiness.TAKE_IT_EASY,
+                            flareOrPain = state.bodyToday(today)?.let { it.flare || it.pain >= 4 } == true,
+                            periodDay = periodDayNow, sabbath = sabbath,
+                            winYesterday = perfectYesterday || state.prayerStreakDays in LivingHome.MILESTONES || state.walkStreakDays in LivingHome.MILESTONES,
+                        )
+                        val v = if (need != null && faith) LivingHome.verseFor(need, todayEpochDay().toLong()) else null
+                        LivingHomeStore.keepVerse(livingCtx, today, need, v?.reference.orEmpty())
+                        need to v
                     }
-                    Text("\"${reflection.thought}\"", color = TextPrimary, fontSize = 15.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic)
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(reflection.theme, color = GreenText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Read more →", color = GoldText, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("faith") })
+                }
+                if (faith) {
+                    val verse = chosenVerse ?: state.dailyVerse
+                    SectionHeader("Today's Verse")
+                    GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        if (verseNeed != null && chosenVerse != null) {
+                            Text(verseNeed.faithReason, color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        Text("\"${verse.text}\"", color = TextPrimary, fontSize = 15.sp, lineHeight = 24.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("— ${verse.reference}", color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                com.holysteps.app.ui.ShareQuoteLink(verse.text, verse.reference, asCard = true)
+                                Text("Memorize →", color = GoldText, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("verses") })
+                            }
+                        }
+                    }
+                } else {
+                    val fitted = remember(today, verseNeed) { LivingHome.reflectionFor(verseNeed, todayEpochDay().toLong()) }
+                    val rotation = remember { reflectionOfTheDay() }
+                    val reflection = fitted ?: rotation
+                    SectionHeader("Today's Reflection")
+                    GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        if (verseNeed != null && fitted != null) {
+                            Text(verseNeed.reason, color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        Text("\"${reflection.thought}\"", color = TextPrimary, fontSize = 15.sp, lineHeight = 24.sp, fontStyle = FontStyle.Italic)
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(reflection.theme, color = GreenText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Read more →", color = GoldText, fontSize = 12.sp, modifier = Modifier.clickable { onNavigate("faith") })
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            if (HomeRanking.Card.REFLECTION in cards) SermonReflectionCard(state, onSaveJournal = { viewModel.saveJournalEntry(it) }, onNavigate = onNavigate)
-            if (HomeRanking.Card.SESSION in cards) RhythmSessionCard(state, onNavigate)
-            if (HomeRanking.Card.SEASON in cards) SeasonHomeCard(state = state, onOpen = onNavigate)
-            // What HolySteps has learned about this person: their usual things for now, and what their days show.
-            if (HomeRanking.Card.FOR_YOU in cards) HomeForYou(state, onNavigate, onCheckIn = { viewModel.openCheckIn() }, modifier = Modifier.padding(vertical = 6.dp))
-            Spacer(Modifier.height(12.dp))
-            HomeHarmonyRings(state, isMale, onNavigate)
-            if (state.user.contentMode.isFaith && SeasonWalks.current(todayString()) != null) Spacer(Modifier.height(16.dp))
-            Spacer(Modifier.height(12.dp))
-            Spacer(Modifier.height(16.dp))
-            // The six things this person uses most, learned on this phone (their onboarding picks until then).
-            HomeShortcuts(state, onNavigate)
-            Spacer(Modifier.height(16.dp))
+            val suggestionsSection: @Composable () -> Unit = {
+                if (HomeRanking.Card.REFLECTION in cards) SermonReflectionCard(state, onSaveJournal = { viewModel.saveJournalEntry(it) }, onNavigate = onNavigate)
+                if (HomeRanking.Card.SESSION in cards) RhythmSessionCard(state, onNavigate)
+                if (HomeRanking.Card.SEASON in cards) SeasonHomeCard(state = state, onOpen = onNavigate)
+                // What HolySteps has learned about this person: their usual things for now, and what their days show.
+                if (HomeRanking.Card.FOR_YOU in cards) HomeForYou(state, onNavigate, onCheckIn = { viewModel.openCheckIn() }, modifier = Modifier.padding(vertical = 6.dp))
+            }
+            val ringsSection: @Composable () -> Unit = {
+                HomeHarmonyRings(state, isMale, onNavigate)
+                if (state.user.contentMode.isFaith && SeasonWalks.current(todayString()) != null) Spacer(Modifier.height(16.dp))
+            }
+            val shortcutsSection: @Composable () -> Unit = {
+                // The six things this person uses most, learned on this phone (their onboarding picks until then).
+                HomeShortcuts(state, onNavigate)
+            }
+            HomeOrder.forHour(homeHour).forEach { section ->
+                key(section) {
+                    when (section) {
+                        HomeOrder.Section.VERSE -> verseSection()
+                        HomeOrder.Section.STEPS -> stepsSection()
+                        HomeOrder.Section.RIGHT_NOW -> rightNowSection()
+                        HomeOrder.Section.FEELING -> feelingSection()
+                        HomeOrder.Section.SUGGESTIONS -> suggestionsSection()
+                        HomeOrder.Section.RINGS -> ringsSection()
+                        HomeOrder.Section.SHORTCUTS -> shortcutsSection()
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+
 
         // The iPhone Home ends here: the week and the help footer. Everything else lives in its own tab.
             Spacer(Modifier.height(14.dp))
