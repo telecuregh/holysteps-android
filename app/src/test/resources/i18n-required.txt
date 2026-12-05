@@ -11466,3 +11466,20 @@ It goes to the next person in the family right away, and it can't be taken back.
 Pass it on
 🙏 Prayed · tap to undo
 ✓ This month · Undo
+Is this a new period?
+It's {0} days after the period that started {1}.
+Yes, a new period
+No, day {0} of that one
+It was logged as starting {0}. Removing it takes it out of your history and predictions.
+Remove this period
+Lighter days are periods you logged before each day was kept. Tap one to edit that period, or press and hold it to remove it.
+Undone. Your period days are back as they were
+Day {0} since your last period
+Period days saved
+Predictions are paused
+They come back when you log your next period.
+Log my period
+Turn predictions back on
+It's been a while
+It's been a while. Log your last period, or pause predictions.
+Pause predictions

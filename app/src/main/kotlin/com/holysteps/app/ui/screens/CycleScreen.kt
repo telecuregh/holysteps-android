@@ -188,10 +188,10 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
     if (showEditor) {
         PeriodDaysEditor(
             state = state, premarkToday = premarkToday,
-            onSave = { days, converted ->
-                viewModel.savePeriodDays(days, converted)
+            onSave = { days, converted, newStarts ->
+                viewModel.savePeriodDays(days, converted, newStarts)
                 // A period logged after a pregnancy loss brings predictions back, as logging one always did.
-                PeriodDays.starts(days, state.legacyPeriodStarts - converted).lastOrNull()?.let { PregnancyLoss.periodLogged(lossCtx, it) }
+                PeriodDays.starts(days, state.legacyPeriodStarts - converted, newStarts).lastOrNull()?.let { PregnancyLoss.periodLogged(lossCtx, it) }
             },
             onClose = { showEditor = false }
         )
@@ -286,6 +286,8 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                         } else if (lossPaused) {
                             Text("Predictions are paused while you heal. Log your period when it returns.",
                                 color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 12.dp))
+                        } else if (state.cycleLongGap) {
+                            Text("Day ${state.currentCycleDay} since your last period", color = TextSecondary, fontSize = 14.sp)
                         } else if (pred != null && !peri) {
                             Text(
                                 when {
@@ -316,6 +318,44 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                             onPeriodNow -> "🌹 Edit period days"
                             else -> "🌹 Log period"
                         }, fontWeight = FontWeight.Bold, color = HarmonyOnGold) }
+                    }
+                }
+            }
+            // Saved a moment ago: Undo for 10 seconds puts the period days back exactly as they were.
+            val undoUntil by viewModel.periodUndoUntil.collectAsState()
+            var undoNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+            LaunchedEffect(undoUntil) { while (System.currentTimeMillis() < undoUntil) { kotlinx.coroutines.delay(500); undoNow = System.currentTimeMillis() } ; undoNow = System.currentTimeMillis() }
+            if (undoNow < undoUntil) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SolidSurface).padding(horizontal = 14.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Period days saved", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { viewModel.undoPeriodSave() }) { Text("Undo", color = HarmonyAccent, fontWeight = FontWeight.Bold) }
+                }
+            }
+            // A long gap since the last period: no dates are guessed; log it or pause predictions.
+            if (hasData && (state.cycleLongGap || state.predictionsPaused) && !(state.user.cycleGoal == CycleGoal.PREGNANT || state.user.cycleGoal == CycleGoal.POSTPARTUM)) {
+                Spacer(Modifier.height(12.dp))
+                GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), glow = HarmonyRingCycle) {
+                    if (state.predictionsPaused) {
+                        Text("Predictions are paused", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("They come back when you log your next period.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { premarkToday = false; showEditor = true }) { Text("Log my period", color = TextPrimary) }
+                            TextButton(onClick = { viewModel.setPredictionsPaused(false) }) { Text("Turn predictions back on", color = HarmonyAccent) }
+                        }
+                    } else {
+                        Text("It's been a while", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("It's been a while. Log your last period, or pause predictions.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { premarkToday = false; showEditor = true }, shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)) {
+                                Text("Log my period", color = HarmonyOnGold, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(onClick = { viewModel.setPredictionsPaused(true) }) { Text("Pause predictions", color = TextPrimary) }
+                        }
                     }
                 }
             }
@@ -353,6 +393,17 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             // ── Flow (during period) ────────────────────────────────────────────
             if (hasData && state.cyclePhase == CyclePhase.MENSTRUAL && !state.user.cycleGoal.pausesPredictions) {
                 SectionHeader("Flow today")
+                var flowAsk by remember { mutableStateOf<Pair<String, PeriodDays.Fold>?>(null) }
+                flowAsk?.let { (f, fold) ->
+                    AlertDialog(
+                        onDismissRequest = { flowAsk = null }, containerColor = SolidSurface,
+                        title = { Text("Is this a new period?", color = TextPrimary) },
+                        text = { Text("It's ${fold.gap} days after the period that started ${prettyDate(fold.start)}.", color = TextSecondary) },
+                        confirmButton = { TextButton(onClick = { flowAsk = null; viewModel.logFlow(f, newPeriod = true); PregnancyLoss.periodLogged(lossCtx, todayString()) }) {
+                            Text("Yes, a new period", color = HarmonyAccent, fontWeight = FontWeight.Bold) } },
+                        dismissButton = { TextButton(onClick = { flowAsk = null; viewModel.logFlow(f) }) { Text("No, day ${fold.gap + 1} of that one", color = TextMuted) } }
+                    )
+                }
                 val flows = listOf("Spotting", "Light", "Medium", "Heavy")
                 val flowIdx = flows.indexOf(state.periodFlowToday)
                 var slide by remember(state.periodFlowToday) { mutableStateOf(if (flowIdx < 0) 1f else flowIdx.toFloat()) }
@@ -376,7 +427,15 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                     Slider(
                         value = slide,
                         onValueChange = { slide = it },
-                        onValueChangeFinished = { viewModel.logFlow(flows[slide.toInt().coerceIn(0, 3)]) },
+                        onValueChangeFinished = {
+                            val f = flows[slide.toInt().coerceIn(0, 3)]
+                            // Real flow today, a few days after a period started and with a gap before it: ask first.
+                            val today = todayString()
+                            val fold = if (PeriodDays.isBleeding(PeriodDays.fromLabel(f))) PeriodDays.foldsInto(state.periodDays, state.legacyPeriodStarts,
+                                state.confirmedPeriodStarts, PeriodDays.shownLegacy(state.legacyPeriodStarts, state.periodDays, state.confirmedPeriodStarts,
+                                    state.user.periodLength, today).keys, today) else null
+                            if (fold != null) flowAsk = f to fold else viewModel.logFlow(f)
+                        },
                         valueRange = 0f..3f, steps = 2,
                         colors = SliderDefaults.colors(thumbColor = HarmonyGoldEdge, activeTrackColor = Color(0xFFF43F5E), inactiveTrackColor = HarmonyGoldEdge.copy(alpha = 0.22f))
                     )

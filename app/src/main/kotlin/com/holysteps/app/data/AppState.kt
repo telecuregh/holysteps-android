@@ -394,7 +394,10 @@ enum class GynCondition(val label: String, val emoji: String, val description: S
 }
 
 /** Pregnancy and the months after a birth have no cycle to predict. */
-val CycleGoal.pausesPredictions: Boolean get() = this == CycleGoal.PREGNANT || this == CycleGoal.POSTPARTUM || PregnancyLoss.pausing
+val CycleGoal.pausesPredictions: Boolean get() = this == CycleGoal.PREGNANT || this == CycleGoal.POSTPARTUM || PregnancyLoss.pausing || CyclePause.on
+
+/** Predictions paused by her choice (PrefKeys.PREDICTIONS_PAUSED), mirrored here for [pausesPredictions], which has no Context. */
+object CyclePause { @Volatile var on: Boolean = false }
 
 enum class ReminderTime(val label: String, val emoji: String, val hour: Int) {
     MORNING("Morning · 7:00 AM", "🌅", 7),
@@ -573,6 +576,12 @@ data class AppState(
      *  those are shown as start + her period length until she edits one. */
     val periodDays: Map<String, String> = emptyMap(),
     val legacyPeriodStarts: List<String> = emptyList(),
+    /** Days she confirmed as new periods ("Is this a new period?" → Yes). */
+    val confirmedPeriodStarts: Set<String> = emptySet(),
+    /** Long past the latest start (see PeriodDays.longGap): predictions are hidden and the app asks her to log or pause. */
+    val cycleLongGap: Boolean = false,
+    /** She paused period predictions. */
+    val predictionsPaused: Boolean = false,
     /** Steps of each walk added by hand today that can still be taken back (newest last). */
     val manualWalksToday: List<Int> = emptyList(),
     /** Pacing mode (see Pacing): adaptive step goal from pain and fatigue, rest days keep the streak. */

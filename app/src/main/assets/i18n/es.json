@@ -21806,5 +21806,22 @@
 "It goes to the next person in the family right away, and it can't be taken back.": "Pasa enseguida a la siguiente persona de la familia y no se puede deshacer.",
 "Pass it on": "Pásalo",
 "🙏 Prayed · tap to undo": "🙏 Orado · toca para deshacer",
-"✓ This month · Undo": "✓ Este mes · Deshacer"
+"✓ This month · Undo": "✓ Este mes · Deshacer",
+"Is this a new period?": "¿Es un periodo nuevo?",
+"It's {0} days after the period that started {1}.": "Es {0} días después del periodo que empezó el {1}.",
+"Yes, a new period": "Sí, un periodo nuevo",
+"No, day {0} of that one": "No, es el día {0} de ese",
+"It was logged as starting {0}. Removing it takes it out of your history and predictions.": "Se registró como iniciado el {0}. Si lo quitas, sale de tu historial y de las predicciones.",
+"Remove this period": "Quitar este periodo",
+"Lighter days are periods you logged before each day was kept. Tap one to edit that period, or press and hold it to remove it.": "Los días más claros son periodos que registraste antes de que se guardara cada día. Toca uno para editar ese periodo o mantenlo presionado para quitarlo.",
+"Undone. Your period days are back as they were": "Deshecho. Tus días del periodo volvieron a como estaban",
+"Day {0} since your last period": "Día {0} desde tu último periodo",
+"Period days saved": "Días del periodo guardados",
+"Predictions are paused": "Las predicciones están en pausa",
+"They come back when you log your next period.": "Vuelven cuando registres tu próximo periodo.",
+"Log my period": "Registrar mi periodo",
+"Turn predictions back on": "Reanudar las predicciones",
+"It's been a while": "Ha pasado un tiempo",
+"It's been a while. Log your last period, or pause predictions.": "Ha pasado un tiempo. Registra tu último periodo o pon en pausa las predicciones.",
+"Pause predictions": "Pausar las predicciones"
 }

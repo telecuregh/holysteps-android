@@ -135,7 +135,7 @@ object CycleSigns {
 
     /**
      * The cycle length to predict with, learned from the logged periods the way the big trackers do: the average of
-     * the last 6 typical cycles out of the last 12. A one-off cycle more than 9 days from the usual (a missed log, a
+     * the last 6 typical cycles out of the last 12, the 3 latest weighted 3, 2 and 1. A one-off cycle more than 9 days from the usual (a missed log, a
      * pill-skipped period, a miscarriage) is left out so it doesn't throw every later prediction off. With fewer than
      * 3 logged cycles, the length the person entered still counts as one cycle, so early guesses stay steady.
      */
@@ -146,7 +146,10 @@ object CycleSigns {
         if (lens.size < 3) return ((lens.sum() + base) / (lens.size + 1.0)).roundToInt()
         val median = lens.sorted()[lens.size / 2]
         val typical = lens.filter { kotlin.math.abs(it - median) <= 9 }.ifEmpty { lens }
-        return typical.takeLast(6).average().roundToInt().coerceIn(15, 90)
+        // Recent cycles count most: weights 3, 2, 1 for the three latest and 1 for older ones (up to 6).
+        val recent = typical.takeLast(6).reversed()
+        val weights = recent.indices.map { i -> when (i) { 0 -> 3.0; 1 -> 2.0; else -> 1.0 } }
+        return (recent.indices.sumOf { recent[it] * weights[it] } / weights.sum()).roundToInt().coerceIn(15, 90)
     }
 
     /**

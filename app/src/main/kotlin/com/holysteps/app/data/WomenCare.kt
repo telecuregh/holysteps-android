@@ -138,6 +138,22 @@ object PeriodCare {
         bump()
     }
 
+    /** Cancels every product's change reminder (no period now, or the cycle data was deleted). The log is kept. */
+    fun cancelAll(ctx: Context) {
+        PeriodProduct.ALL.forEach { cancel(ctx, it) }
+        PeriodProduct.ALL.forEach { NotificationManagerCompat.from(ctx).cancel(notifId(it)) }
+        bump()
+    }
+
+    /**
+     * After the period days change and she isn't on her period: the change reminders stop, but never while a product
+     * might still be in (a change logged in the last 12 hours keeps its reminder, for safety: the FDA's 8-hour tampon limit).
+     */
+    fun cancelAllIfIdle(ctx: Context) {
+        val now = System.currentTimeMillis()
+        if (changes(ctx).none { now - it.ms < 12 * 3_600_000L }) cancelAll(ctx)
+    }
+
     /** Today-only yes/no signs: clots, doubling up, a night change. */
     fun flag(ctx: Context, k: String): Boolean = prefs(ctx).getString("flag_$k", "") == today()
     fun flag(ctx: Context, k: String, on: Boolean) { prefs(ctx).edit().putString("flag_$k", if (on) today() else "").apply(); bump() }

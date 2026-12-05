@@ -141,6 +141,11 @@ object PrefKeys {
     /** Every day she bled, with its flow ("yyyy-MM-dd:medium|…", see PeriodDays). PERIOD_STARTS and LAST_PERIOD are
      *  worked out from these (plus starts logged before days were kept) and written beside them for every older reader. */
     val PERIOD_DAYS          = stringPreferencesKey("period_days")
+    /** Days she confirmed as the start of a new period ("Is this a new period?" → Yes): never folded into the period
+     *  before, however close ("yyyy-MM-dd|…", see PeriodDays). */
+    val PERIOD_NEW_STARTS    = stringPreferencesKey("period_new_starts")
+    /** She paused period predictions (a long gap, stopped logging); a new period logged turns them back on. */
+    val PREDICTIONS_PAUSED   = booleanPreferencesKey("predictions_paused")
     /** What today's prayer-tile marks changed, so un-marking one takes back exactly that (see PrayerUndo). */
     val PRAYER_UNDO          = stringPreferencesKey("prayer_undo")
     /** "date|the last-read date before it", so today's Bible reading marked by mistake can be taken back. */
@@ -1028,7 +1033,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val cycleLen     = prefs[PrefKeys.CYCLE_LENGTH] ?: 28
                 val periodLen    = prefs[PrefKeys.PERIOD_LENGTH] ?: 5
                 // Days of one period logged as separate starts (before SAME_PERIOD_DAYS) count from the first of them.
-                val lastPeriod   = CycleSigns.currentStart(prefs[PrefKeys.LAST_PERIOD], prefs[PrefKeys.PERIOD_STARTS])
+                // Once period days are kept, LAST_PERIOD is the latest start exactly as worked out when it was saved (a
+                // confirmed new period included), so it isn't folded again here. Older data without days keeps the repair.
+                val keptDays = !prefs[PrefKeys.PERIOD_DAYS].isNullOrBlank() || !prefs[PrefKeys.PERIOD_NEW_STARTS].isNullOrBlank()
+                val lastPeriod   = if (keptDays) (prefs[PrefKeys.LAST_PERIOD] ?: "").takeIf { it.length == 10 } ?: ""
+                    else CycleSigns.currentStart(prefs[PrefKeys.LAST_PERIOD], prefs[PrefKeys.PERIOD_STARTS])
                 val stepGoal     = (prefs[PrefKeys.STEP_GOAL] ?: 8000).coerceIn(1000, 30_000)   // never 0: it is a divisor
                 val totalSteps   = prefs[PrefKeys.TOTAL_STEPS] ?: 0L
                 val rewardPoints = prefs[PrefKeys.REWARD_POINTS] ?: 0
@@ -1133,7 +1142,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val mensPhase  = MensPhase.fromDay(cal.get(Calendar.DAY_OF_WEEK))
 
                 // Cycle prediction — always recomputed so it rolls forward with time
-                val prediction = if (lastPeriod.isNotBlank()) computeCyclePrediction(lastPeriod, cycleLen, periodLen)
+                // Long past due (she stopped logging, or forgot), or predictions paused: no dates are guessed.
+                val predictionsPaused = prefs[PrefKeys.PREDICTIONS_PAUSED] == true
+                CyclePause.on = predictionsPaused
+                val longGap = PeriodDays.longGap(lastPeriod, cycleLen, today)
+                val prediction = if (lastPeriod.isNotBlank() && !longGap && !predictionsPaused) computeCyclePrediction(lastPeriod, cycleLen, periodLen)
                                  else null
 
                 // Faith chat
@@ -1280,11 +1293,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         bibleLast = prefs[PrefKeys.BIBLE_LAST] ?: "",
                         kidsProfiles = Kids.parse(prefs[PrefKeys.KIDS_PROFILES]),
                         cycleSigns = CycleSigns.parse(prefs[PrefKeys.CYCLE_SIGNS]),
-                        periodStarts = CycleSigns.mergeStarts((prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|")),
+                        periodStarts = if (keptDays) (prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|").filter { PeriodDays.validDate(it) }.distinct().sorted()
+                            else CycleSigns.mergeStarts((prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|")),
+                        confirmedPeriodStarts = PeriodDays.parseStarts(prefs[PrefKeys.PERIOD_NEW_STARTS]),
+                        cycleLongGap = longGap,
+                        predictionsPaused = predictionsPaused,
                         periodDays = periodDays,
                         manualWalksToday = UndoStack.entries(prefs[PrefKeys.MANUAL_WALK_UNDO], today).mapNotNull { ManualWalkUndo.parse(it)?.steps },
                         legacyPeriodStarts = PeriodDays.legacyStarts(
-                            (prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|") + listOfNotNull(prefs[PrefKeys.LAST_PERIOD]), periodDays),
+                            (prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|") + listOfNotNull(prefs[PrefKeys.LAST_PERIOD]), periodDays,
+                            PeriodDays.parseStarts(prefs[PrefKeys.PERIOD_NEW_STARTS])),
                         pacingMode = prefs[PrefKeys.PACING_MODE] ?: false,
                         pacingDays = Pacing.parse(prefs[PrefKeys.PACING_DAYS]),
                         bodyConditions = BodyEnergy.parseConditions(prefs[PrefKeys.BODY_CONDITIONS]),
@@ -2163,7 +2181,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Today's flow from the Flow today slider ("Spotting", "Light", "Medium", "Heavy"). Today becomes a period day with
      *  that flow (spotting is kept but never starts or extends a period), and the cycle is worked out again. */
-    fun logFlow(flow: String) {
+    fun logFlow(flow: String, newPeriod: Boolean = false) {
         viewModelScope.launch {
             val today = todayString()
             var save: PeriodSave? = null
@@ -2173,6 +2191,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val f = PeriodDays.fromLabel(flow) ?: return@edit
                 val days = PeriodDays.parse(prefs[PrefKeys.PERIOD_DAYS])
                 val legacy = prefs.legacyPeriodStarts(days)
+                // "Yes, a new period": today starts one, and the start before it isn't turned into days.
+                if (newPeriod && PeriodDays.isBleeding(f)) {
+                    val draft = PeriodDays.Draft(days, newStarts = prefs.confirmedPeriodStarts())
+                    val d = PeriodDays.tapNewPeriod(draft, today, f, prefs[PrefKeys.PERIOD_LENGTH] ?: 5, today)
+                    save = prefs.writePeriodDays(d.days, legacy, today, d.newStarts)
+                    return@edit
+                }
                 val draft = PeriodDays.logFlow(PeriodDays.Draft(days), legacy, today, f, prefs[PrefKeys.PERIOD_LENGTH] ?: 5, today)
                 save = prefs.writePeriodDays(draft.days, legacy - draft.converted, today)
             }
@@ -3695,7 +3720,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Every stored cycle record (not the plan's billing date or the person's mode settings), for export and deletion. */
     private val cycleDataKeys: List<Preferences.Key<*>> = listOf(
-        PrefKeys.CYCLE_LENGTH, PrefKeys.PERIOD_LENGTH, PrefKeys.LAST_PERIOD, PrefKeys.PERIOD_STARTS, PrefKeys.PERIOD_DAYS, PrefKeys.FLOW_DATE, PrefKeys.FLOW_TODAY,
+        PrefKeys.CYCLE_LENGTH, PrefKeys.PERIOD_LENGTH, PrefKeys.LAST_PERIOD, PrefKeys.PERIOD_STARTS, PrefKeys.PERIOD_DAYS, PrefKeys.PERIOD_NEW_STARTS, PrefKeys.PREDICTIONS_PAUSED, PrefKeys.FLOW_DATE, PrefKeys.FLOW_TODAY,
         PrefKeys.SYMPTOMS_TODAY, PrefKeys.SYMPTOM_DATE, PrefKeys.SYMPTOM_HISTORY, PrefKeys.CYCLE_PREDICTION, PrefKeys.LH_POSITIVE_DAYS,
         PrefKeys.CYCLE_SIGNS, PrefKeys.HEADACHE_LOG, PrefKeys.MM_HEADSUP_DATE, PrefKeys.PERIOD_NOTICE, PrefKeys.PREGNANCY_DUE, PrefKeys.POSTPARTUM_CHECKS,
         PrefKeys.CYCLE_REGULARITY, PrefKeys.CYCLE_CONDITIONS,
@@ -3723,14 +3748,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val days = PeriodDays.parse(prefs[PrefKeys.PERIOD_DAYS])
             // The period's logged days go with it (spotting before it belongs to the cycle before, so it stays).
             val legacy = prefs.legacyPeriodStarts(days).filter { it != dateYMD }
-            save = prefs.writePeriodDays(PeriodDays.removePeriod(days, dateYMD), legacy, todayString())
+            save = prefs.writePeriodDays(PeriodDays.removePeriod(days, dateYMD, prefs.confirmedPeriodStarts()), legacy, todayString())
             prefs.remove(PrefKeys.PERIOD_NOTICE)
         }
         save?.let { afterPeriodSave(it) }
     }
 
+    /** Pauses period predictions (or turns them back on). Logging a new period turns them back on by itself. */
+    fun setPredictionsPaused(on: Boolean) = viewModelScope.launch {
+        dataStore.edit { p -> if (on) p[PrefKeys.PREDICTIONS_PAUSED] = true else p.remove(PrefKeys.PREDICTIONS_PAUSED) }
+    }
+
     /** Deletes every cycle record from this phone. Partner Coaching tips already shared stay until it is ended. */
     fun deleteCycleData() = viewModelScope.launch {
+        // No reminder outlives the data it was set from.
+        runCatching { PeriodCare.cancelAll(getApplication()) }
         dataStore.edit { p -> cycleDataKeys.forEach { k -> p.remove(k) } }
     }
 
@@ -3766,23 +3798,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * periods logged before days were kept that she edited into real days. The starts, cycle length, period length and
      * predictions are worked out again; points only when a new period was added.
      */
-    fun savePeriodDays(newDays: Map<String, String>, convertedLegacy: Set<String> = emptySet()) = viewModelScope.launch {
+    fun savePeriodDays(newDays: Map<String, String>, convertedLegacy: Set<String> = emptySet(), newStarts: Set<String>? = null) = viewModelScope.launch {
         val today = todayString()
         var save: PeriodSave? = null
         var awarded = 0
         var beforeLevel = 0
         var afterLevel = 0
         var mode = ContentMode.FAITH
+        var before: Map<Preferences.Key<*>, Any?> = emptyMap()
         dataStore.edit { prefs ->
             mode = prefs.contentMode()
             beforeLevel = levelFor(prefs[PrefKeys.LIFETIME_POINTS] ?: (prefs[PrefKeys.REWARD_POINTS] ?: 0), mode).number
+            before = periodSaveKeys.associateWith { prefs[it] }
             val legacy = prefs.legacyPeriodStarts(PeriodDays.parse(prefs[PrefKeys.PERIOD_DAYS])) - convertedLegacy
-            val s = prefs.writePeriodDays(newDays, legacy, today)
+            val s = prefs.writePeriodDays(newDays, legacy, today, newStarts ?: prefs.confirmedPeriodStarts())
             save = s
             if (s.newPeriod) awarded = prefs.awardCapped("period", 1, 5)
             afterLevel = levelFor(prefs[PrefKeys.LIFETIME_POINTS] ?: 0, mode).number
         }
         val s = save ?: return@launch
+        // For 10 seconds "Undo" puts back exactly what was saved before (and the points this save paid).
+        periodUndo = before to awarded
+        _periodUndoUntil.value = System.currentTimeMillis() + PERIOD_UNDO_MS
         afterPeriodSave(s)
         if (afterLevel > beforeLevel) {
             val lvl = levelsFor(mode).first { it.number == afterLevel }
@@ -3794,8 +3831,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Every key a period-days save writes, so "Undo" can put each back as it was. */
+    private val periodSaveKeys: List<Preferences.Key<*>> = listOf(
+        PrefKeys.PERIOD_DAYS, PrefKeys.PERIOD_NEW_STARTS, PrefKeys.PERIOD_STARTS, PrefKeys.LAST_PERIOD, PrefKeys.CYCLE_LENGTH,
+        PrefKeys.PERIOD_LENGTH, PrefKeys.CYCLE_PREDICTION, PrefKeys.FLOW_TODAY, PrefKeys.FLOW_DATE, PrefKeys.PERIOD_NOTICE,
+        PrefKeys.PREDICTIONS_PAUSED,
+    )
+    private var periodUndo: Pair<Map<Preferences.Key<*>, Any?>, Int>? = null
+    private val _periodUndoUntil = MutableStateFlow(0L)
+    /** Until when (epoch ms) the calendar's last Save can be undone; 0 when it can't. */
+    val periodUndoUntil: StateFlow<Long> = _periodUndoUntil.asStateFlow()
+    private val PERIOD_UNDO_MS = 10_000L
+
+    /** Undoes the calendar's last Save (within 10 seconds): every period key back exactly as it was, and its points. */
+    fun undoPeriodSave() = viewModelScope.launch {
+        val (before, awarded) = periodUndo ?: return@launch
+        if (System.currentTimeMillis() > _periodUndoUntil.value) return@launch
+        periodUndo = null; _periodUndoUntil.value = 0L
+        dataStore.edit { prefs ->
+            before.forEach { (k, v) -> @Suppress("UNCHECKED_CAST") if (v == null) prefs.remove(k) else prefs[k as Preferences.Key<Any>] = v }
+            if (awarded > 0) prefs.unawardCapped("period", awarded)
+        }
+        celebrate(RewardEvent(points = 0, title = "Undone. Your period days are back as they were", emoji = "↩️"))
+    }
+
     /** What a period-days save changed. */
-    private data class PeriodSave(val oldCount: Int, val starts: List<String>, val newCount: Int, val cycleLength: Int, val periodLength: Int) {
+    private data class PeriodSave(val oldCount: Int, val starts: List<String>, val newCount: Int, val cycleLength: Int, val periodLength: Int,
+                                  val inPeriodToday: Boolean = true) {
         val latest: String get() = starts.lastOrNull() ?: ""
         /** A period that wasn't there before (moving a start or adding days to one isn't a new period). */
         val newPeriod: Boolean get() = newCount > oldCount
@@ -3807,7 +3869,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Periods logged before days were kept (only their start is known), as PeriodDays.legacyStarts. */
     private fun MutablePreferences.legacyPeriodStarts(days: Map<String, String>): List<String> =
-        PeriodDays.legacyStarts(storedPeriodStarts(), days)
+        PeriodDays.legacyStarts(storedPeriodStarts(), days, confirmedPeriodStarts())
+
+    private fun MutablePreferences.confirmedPeriodStarts(): Set<String> = PeriodDays.parseStarts(this[PrefKeys.PERIOD_NEW_STARTS])
 
     /**
      * Writes the period days and everything worked out from them, so every older reader (predictions, the coach, partner
@@ -3815,32 +3879,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * (the latest start); CYCLE_LENGTH learned from the starts when they changed (as Clue and Flo do, so editing a flow
      * never nudges it); PERIOD_LENGTH learned from the last 6 periods. Days after [today] are never kept.
      */
-    private fun MutablePreferences.writePeriodDays(days: Map<String, String>, legacy: List<String>, today: String): PeriodSave {
-        val oldAll = CycleSigns.mergeStarts(storedPeriodStarts())
-        val old = oldAll.takeLast(24)
-        val clean = PeriodDays.clean(days).filterKeys { it <= today }
-        val all = PeriodDays.starts(clean, legacy)
-        val starts = all.takeLast(24)
+    private fun MutablePreferences.writePeriodDays(days: Map<String, String>, legacy: List<String>, today: String,
+                                                   confirmed: Set<String> = confirmedPeriodStarts()): PeriodSave {
+        val oldAll = PeriodDays.mergeKeeping(storedPeriodStarts(), confirmedPeriodStarts())
+        // Everything comes from one derivation of the days, confirmed starts and legacy starts, written together here.
+        val d = PeriodDays.derive(days, legacy, confirmed, today, oldAll, this[PrefKeys.CYCLE_LENGTH] ?: 28, this[PrefKeys.PERIOD_LENGTH] ?: 5)
+        val clean = d.days
+        val conf = d.confirmed
+        val starts = d.starts
+        if (conf.isEmpty()) remove(PrefKeys.PERIOD_NEW_STARTS) else this[PrefKeys.PERIOD_NEW_STARTS] = PeriodDays.serializeStarts(conf)
         if (clean.isEmpty()) remove(PrefKeys.PERIOD_DAYS) else this[PrefKeys.PERIOD_DAYS] = PeriodDays.serialize(clean)
         // The Flow today slider shows what the calendar says about today.
         val todayFlow = clean[today]
         if (todayFlow != null) { this[PrefKeys.FLOW_TODAY] = PeriodDays.label(todayFlow); this[PrefKeys.FLOW_DATE] = today }
         else if (this[PrefKeys.FLOW_DATE] == today) { remove(PrefKeys.FLOW_TODAY); remove(PrefKeys.FLOW_DATE) }
+        if (starts != oldAll.takeLast(24)) remove(PrefKeys.PERIOD_NOTICE)
         this[PrefKeys.PERIOD_STARTS] = starts.joinToString("|")
-        if (starts.isEmpty()) remove(PrefKeys.LAST_PERIOD) else this[PrefKeys.LAST_PERIOD] = starts.last()
-        if (starts != old) {
-            this[PrefKeys.CYCLE_LENGTH] = CycleSigns.predictedCycleLength(starts, this[PrefKeys.CYCLE_LENGTH] ?: 28)
-            remove(PrefKeys.PERIOD_NOTICE)
-        }
-        val periodLength = PeriodDays.learnedPeriodLength(PeriodDays.periods(clean), this[PrefKeys.PERIOD_LENGTH] ?: 5, today)
-        this[PrefKeys.PERIOD_LENGTH] = periodLength
-        return PeriodSave(oldAll.size, starts, all.size, this[PrefKeys.CYCLE_LENGTH] ?: 28, periodLength)
+        if (starts.isEmpty()) remove(PrefKeys.LAST_PERIOD) else this[PrefKeys.LAST_PERIOD] = d.lastPeriod
+        this[PrefKeys.CYCLE_LENGTH] = d.cycleLength
+        this[PrefKeys.PERIOD_LENGTH] = d.periodLength
+        // The prediction is written in the same step, so nothing reads new starts with an old prediction.
+        if (d.lastPeriod.isBlank()) remove(PrefKeys.CYCLE_PREDICTION)
+        else this[PrefKeys.CYCLE_PREDICTION] = serializePrediction(computeCyclePrediction(d.lastPeriod, d.cycleLength, d.periodLength))
+        // A new period ends a pause of predictions she asked for.
+        if (d.allStarts > oldAll.size) remove(PrefKeys.PREDICTIONS_PAUSED)
+        val yesterday = SeasonDates.plusDays(today, -1)
+        return PeriodSave(oldAll.size, starts, d.allStarts, d.cycleLength, d.periodLength,
+            inPeriodToday = today in clean || yesterday in clean || PeriodDays.periods(clean, conf).any { today >= it.start && today <= it.lastDay })
     }
 
-    /** Predictions follow the new starts; with no period left there is nothing to predict from. */
-    private suspend fun afterPeriodSave(s: PeriodSave) {
-        if (s.latest.isNotBlank()) recomputeCyclePrediction(s.cycleLength, s.periodLength, s.latest)
-        else dataStore.edit { it.remove(PrefKeys.CYCLE_PREDICTION) }
+    /** The period-product change reminders follow the saved days: once she isn't on her period, none are left armed. */
+    private fun afterPeriodSave(s: PeriodSave) {
+        if (!s.inPeriodToday) runCatching { PeriodCare.cancelAllIfIdle(getApplication()) }
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -5162,15 +5232,9 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     // ══════════════════════════════════════════════════════════════════════════
 
     /** 1-based day of the current cycle. Pure calendar-day math, so the time of day and DST never shift it. */
-    private fun computeCycleDay(lastPeriodStart: String, cycleLength: Int): Int {
-        if (cycleLength <= 0) return 1
-        val diff = daysBetween(lastPeriodStart, todayString())
-        if (diff < 0) return 1   // blank/invalid date, or a start date in the future
-        // A late period keeps counting (day 31 of 28) instead of quietly starting a new cycle, as Flo and Clue do.
-        // Far past due, the person has most likely stopped logging, so the days roll on with the usual length.
-        if (diff < cycleLength + CycleSigns.LATE_MAX_DAYS) return diff + 1
-        return (diff % cycleLength) + 1
-    }
+    private fun computeCycleDay(lastPeriodStart: String, cycleLength: Int): Int =
+        PeriodDays.cycleDay(lastPeriodStart, cycleLength, todayString())
+
 
     private fun computeCyclePrediction(lastPeriod: String, cycleLen: Int, periodLen: Int): CyclePrediction {
         return try {

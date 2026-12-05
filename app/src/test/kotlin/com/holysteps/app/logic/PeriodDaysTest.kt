@@ -8,6 +8,7 @@ import com.holysteps.app.data.PeriodDays.MEDIUM
 import com.holysteps.app.data.PeriodDays.SPOTTING
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -146,9 +147,12 @@ class PeriodDaysTest {
         // "Log period start" again on day 2 of a period logged earlier.
         val again = PeriodDays.logStart(Draft(emptyMap()), legacy, "2026-12-02", 5, "2026-12-02")
         assertEquals(listOf("2026-12-01"), PeriodDays.starts(again.days, legacy - again.converted))
-        // Untapping the first shown day of a legacy period in the calendar moves its start to the next day.
-        val untap = PeriodDays.tap(Draft(emptyMap()), legacy, "2026-12-01", MEDIUM, 4, "2026-12-10")
-        assertEquals(listOf("2026-12-02", "2026-12-03", "2026-12-04"), untap.days.keys.toList())
+        // Tapping a lighter day of a legacy period makes the period real days; its start stays (it used to unmark the day).
+        val tapLight = PeriodDays.tap(Draft(emptyMap()), legacy, "2026-12-01", MEDIUM, 4, "2026-12-10")
+        assertEquals(listOf("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"), tapLight.days.keys.toList())
+        assertEquals(listOf("2026-12-01"), PeriodDays.starts(tapLight.days, legacy - tapLight.converted))
+        // Tapping it again (now a real day) unmarks it, which moves the start to the next day.
+        val untap = PeriodDays.tap(tapLight, legacy, "2026-12-01", MEDIUM, 4, "2026-12-10")
         assertEquals(listOf("2026-12-02"), PeriodDays.starts(untap.days, legacy - untap.converted))
         // A day logged earlier than a legacy start moves the start back.
         val earlier = PeriodDays.logStart(Draft(emptyMap()), legacy, "2026-11-29", 5, "2026-12-05")
@@ -162,5 +166,61 @@ class PeriodDaysTest {
         assertEquals(d, PeriodDays.removePeriod(d, "2026-09-01"))
         assertFalse(PeriodDays.startsNewPeriod(d, "2026-11-05"))
         assertTrue(PeriodDays.startsNewPeriod(d, "2026-11-20"))
+    }
+
+    // ── "Is this a new period?" ──
+
+    @Test fun aConfirmedStartAfterALegacyGuessIsDayOne() {
+        // Onboarding guessed Nov 28; her period really started Dec 5 (7 days later) and she said "Yes, a new period".
+        val legacy = listOf("2026-11-28")
+        val shown = PeriodDays.shownLegacy(legacy, emptyMap(), emptySet(), 5, "2026-12-05").keys
+        val fold = PeriodDays.foldsInto(emptyMap(), legacy, emptySet(), shown, "2026-12-05")
+        assertEquals(PeriodDays.Fold("2026-11-28", 7), fold)
+        val draft = PeriodDays.tapNewPeriod(Draft(emptyMap()), "2026-12-05", MEDIUM, 5, "2026-12-05")
+        assertEquals(setOf("2026-12-05"), draft.newStarts)
+        val starts = PeriodDays.starts(draft.days, legacy, draft.newStarts)
+        assertEquals(listOf("2026-12-05"), starts)                        // the guess is dropped
+        assertEquals(1, com.holysteps.app.data.SeasonDates.daysBetween(starts.last(), "2026-12-05") + 1)
+        // Saved and read back, the guess isn't a legacy start any more either.
+        assertTrue(PeriodDays.legacyStarts(starts + legacy, draft.days, draft.newStarts).isEmpty())
+    }
+
+    @Test fun aConfirmedStartAfterRealDaysIsASecondPeriod() {
+        val logged = days("2026-11-27" to MEDIUM, "2026-11-28" to MEDIUM, "2026-11-29" to LIGHT)
+        val fold = PeriodDays.foldsInto(logged, emptyList(), emptySet(), emptySet(), "2026-12-05")
+        assertEquals(PeriodDays.Fold("2026-11-27", 8), fold)
+        val draft = PeriodDays.tapNewPeriod(Draft(logged), "2026-12-05", HEAVY, 5, "2026-12-05")
+        val ps = PeriodDays.periods(draft.days, draft.newStarts)
+        assertEquals(2, ps.size)
+        assertEquals("2026-11-29", ps[0].lastDay)                          // the earlier period ends at its last bleeding day
+        assertEquals(listOf("2026-11-27", "2026-12-05"), PeriodDays.starts(draft.days, emptyList(), draft.newStarts))
+        // Not folded back when the saved starts are merged again.
+        assertEquals(listOf("2026-11-27", "2026-12-05"), PeriodDays.mergeKeeping(listOf("2026-11-27", "2026-12-05"), draft.newStarts))
+    }
+
+    @Test fun answeringNoKeepsOnePeriod() {
+        val logged = days("2026-11-27" to MEDIUM, "2026-11-28" to MEDIUM)
+        val no = PeriodDays.tap(Draft(logged), emptyList(), "2026-12-03", MEDIUM, 5, "2026-12-05")
+        assertEquals(listOf("2026-11-27"), PeriodDays.starts(no.days, emptyList(), no.newStarts))
+        assertEquals(1, PeriodDays.periods(no.days).size)
+        // No question for a day 2 (the day before bled) or for a day far from any period.
+        assertNull(PeriodDays.foldsInto(logged, emptyList(), emptySet(), emptySet(), "2026-11-29"))
+        assertNull(PeriodDays.foldsInto(logged, emptyList(), emptySet(), emptySet(), "2026-12-20"))
+        // Untapping a confirmed start forgets it.
+        val yes = PeriodDays.tapNewPeriod(Draft(logged), "2026-12-03", MEDIUM, 5, "2026-12-05")
+        assertTrue(PeriodDays.tap(yes, emptyList(), "2026-12-03", MEDIUM, 5, "2026-12-05").newStarts.isEmpty())
+    }
+
+    @Test fun aLegacyPeriodCanBeRemoved() {
+        val legacy = listOf("2026-10-01", "2026-11-01")
+        val d = PeriodDays.removeLegacy(Draft(emptyMap()), "2026-11-01")
+        assertEquals(listOf("2026-10-01"), PeriodDays.starts(d.days, legacy - d.converted, d.newStarts))
+        assertEquals(setOf("2026-11-01", "2026-11-02"), PeriodDays.shownLegacy(listOf("2026-11-01"), emptyMap(), emptySet(), 2, "2026-12-05").keys)
+    }
+
+    @Test fun confirmedStartsRoundTrip() {
+        val s = setOf("2026-12-05", "2026-11-02")
+        assertEquals(s, PeriodDays.parseStarts(PeriodDays.serializeStarts(s)))
+        assertEquals("2026-11-02|2026-12-05", PeriodDays.serializeStarts(s + "bad"))
     }
 }

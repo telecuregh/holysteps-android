@@ -76,42 +76,59 @@ private fun dayLabel(ymd: String): String {
 internal fun PeriodDaysEditor(
     state: AppState,
     premarkToday: Boolean,
-    onSave: (days: Map<String, String>, convertedLegacy: Set<String>) -> Unit,
+    onSave: (days: Map<String, String>, convertedLegacy: Set<String>, newStarts: Set<String>) -> Unit,
     onClose: () -> Unit,
 ) {
     val today = remember { todayString() }
     val periodLength = state.user.periodLength.coerceIn(PeriodDays.MIN_LENGTH, PeriodDays.MAX_LENGTH)
     val legacy = state.legacyPeriodStarts
-    val saved = remember(state.periodDays) { PeriodDays.Draft(PeriodDays.clean(state.periodDays)) }
+    val saved = remember(state.periodDays, state.confirmedPeriodStarts) {
+        PeriodDays.Draft(PeriodDays.clean(state.periodDays), newStarts = state.confirmedPeriodStarts)
+    }
+    // Opened from "Log period" when today falls a few days after a period already logged: ask before marking it.
+    val openAsk = remember {
+        if (!premarkToday || today in saved.days) null
+        else PeriodDays.foldsInto(saved.days, legacy, saved.newStarts,
+            PeriodDays.shownLegacy(legacy, saved.days, saved.newStarts, periodLength, today).keys, today)
+    }
 
-    // The draft survives a rotation: days as PERIOD_DAYS text, converted legacy starts joined with "|".
+    // The draft survives a rotation: days as PERIOD_DAYS text, then converted (or removed) legacy starts, then the
+    // confirmed new starts, each joined with "|".
     var daysRaw by rememberSaveable {
         val base = saved
         val legacyNear = legacy.any { SeasonDates.daysBetween(it, today) in 0 until com.holysteps.app.data.CycleSigns.SAME_PERIOD_DAYS }
-        val start = if (premarkToday && today !in base.days && !legacyNear && PeriodDays.startsNewPeriod(base.days, today))
+        val start = if (premarkToday && openAsk == null && today !in base.days && !legacyNear && PeriodDays.startsNewPeriod(base.days, today))
             PeriodDays.tap(base, legacy, today, PeriodDays.MEDIUM, periodLength, today) else base
-        mutableStateOf(PeriodDays.serialize(start.days) + "#" + start.converted.joinToString("|"))
+        mutableStateOf(encode(start))
     }
-    val draft = remember(daysRaw) {
-        val (d, c) = daysRaw.split("#", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-        PeriodDays.Draft(PeriodDays.parse(d), c.split("|").filter { it.isNotBlank() }.toSet())
+    val draft = remember(daysRaw) { decode(daysRaw) }
+    // Tapping the same day again right after puts back exactly what was there (the days a new period filled in too),
+    // as PeriodDays.retap does; any other change starts afresh.
+    var lastTap by rememberSaveable { mutableStateOf("") }
+    var beforeTap by rememberSaveable { mutableStateOf("") }
+    fun update(d: PeriodDays.Draft) { daysRaw = encode(d); lastTap = ""; beforeTap = "" }
+    fun tapped(day: String, change: (PeriodDays.Draft) -> PeriodDays.Draft): PeriodDays.Draft {
+        val e = PeriodDays.retap(PeriodDays.Edit(draft, lastTap.ifBlank { null }, beforeTap.takeIf { it.isNotBlank() }?.let { decode(it) }), day, change)
+        daysRaw = encode(e.draft)
+        lastTap = e.lastDay ?: ""; beforeTap = e.before?.let { encode(it) } ?: ""
+        return e.draft
     }
-    fun update(d: PeriodDays.Draft) { daysRaw = PeriodDays.serialize(d.days) + "#" + d.converted.joinToString("|") }
+    // "Is this a new period?" for a day (and the period it would join); "Remove this period?" for a lighter one.
+    var ask by remember { mutableStateOf(openAsk?.let { today to it }) }
+    var removeAsk by remember { mutableStateOf<String?>(null) }
 
     var monthOffset by rememberSaveable { mutableIntStateOf(0) }    // 0 = this month
     var selected by rememberSaveable { mutableStateOf(if (today in draft.days && today !in saved.days) today else "") }
     var askLeave by remember { mutableStateOf(false) }
-    val dirty = draft.days != saved.days || draft.converted.isNotEmpty()
+    val dirty = draft.days != saved.days || draft.converted.isNotEmpty() || draft.newStarts != saved.newStarts
     fun leave() { if (dirty) askLeave = true else onClose() }
-    fun save() { if (dirty) onSave(draft.days, draft.converted); onClose() }
+    fun save() { if (dirty) onSave(draft.days, draft.converted, draft.newStarts); onClose() }
 
     // Lighter days: periods logged before each day was kept (start + her usual length), until she edits one.
-    val shownLegacy = remember(draft, legacy, periodLength) {
-        val all = (legacy + PeriodDays.periods(draft.days).map { it.start }).distinct()
-        legacy.filter { it !in draft.converted }
-            .flatMap { PeriodDays.legacyDays(it, periodLength, today, all) }
-            .filter { it !in draft.days }.toSet()
+    val shownLegacyStarts = remember(draft, legacy, periodLength) {
+        PeriodDays.shownLegacy(legacy.filter { it !in draft.converted }, draft.days, draft.newStarts, periodLength, today)
     }
+    val shownLegacy = shownLegacyStarts.keys
     // The next period as predicted from what's saved (dashed).
     val predicted = remember(state.cyclePrediction, periodLength, state.user.cycleGoal) {
         val next = state.cyclePrediction?.nextPeriodDate
@@ -120,7 +137,10 @@ internal fun PeriodDaysEditor(
     }
 
     Dialog(onDismissRequest = { leave() }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        Column(Modifier.fillMaxSize().background(BgDark)) {
+        // A dialog sits in its own window: the glass themes' background is see-through (BgDark is transparent), so
+        // the screen gets a solid color of its own and nothing behind it shows through.
+        val screenBg = (if (BgDark.alpha < 1f) SolidSurface else BgDark).copy(alpha = 1f)
+        Column(Modifier.fillMaxSize().background(screenBg)) {
             // ── Title ──
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { leave() }) { Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = TextPrimary) }
@@ -179,15 +199,20 @@ internal fun PeriodDaysEditor(
                                             today = d == today, future = d > today, selected = d == selected,
                                             label = tr(MONTHS[month - 1]) + " " + n,
                                             onTap = {
-                                                val t = PeriodDays.tap(draft, legacy, d, PeriodDays.MEDIUM, periodLength, today)
-                                                update(t)
-                                                selected = if (d in t.days) d else ""
+                                                // A few days after a period with a gap before it: is it a new period?
+                                                val fold = if (d in draft.days || d == lastTap) null
+                                                    else PeriodDays.foldsInto(draft.days, legacy.filter { it !in draft.converted }, draft.newStarts, shownLegacy, d)
+                                                if (fold != null) ask = d to fold
+                                                else {
+                                                    val t = tapped(d) { PeriodDays.tap(it, legacy.filter { l -> l !in it.converted }, d, PeriodDays.MEDIUM, periodLength, today) }
+                                                    selected = if (d in t.days) d else ""
+                                                }
                                             },
-                                            // Press and hold: choose a marked day's flow (a lighter day becomes real days first).
+                                            // Press and hold: a marked day's flow; a lighter day (logged earlier) can be removed.
                                             onHold = {
-                                                val t = if (d in shownLegacy) PeriodDays.convertNear(draft, legacy, d, periodLength, today) else draft
-                                                if (t !== draft) update(t)
-                                                if (d in t.days) selected = d
+                                                val legacyStart = shownLegacyStarts[d]
+                                                if (legacyStart != null) removeAsk = legacyStart
+                                                else if (d in draft.days) selected = d
                                             },
                                         )
                                     }
@@ -200,7 +225,7 @@ internal fun PeriodDaysEditor(
                 Legend(hasLegacy = shownLegacy.isNotEmpty(), hasPredicted = predicted.isNotEmpty())
                 if (shownLegacy.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text("Lighter days are periods you logged before each day was kept. Tap one to edit that period.",
+                    Text("Lighter days are periods you logged before each day was kept. Tap one to edit that period, or press and hold it to remove it.",
                         color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
                 }
 
@@ -250,6 +275,32 @@ internal fun PeriodDaysEditor(
             }
         }
 
+        ask?.let { (d, fold) ->
+            AlertDialog(
+                onDismissRequest = { ask = null }, containerColor = SolidSurface,
+                title = { Text("Is this a new period?", color = TextPrimary) },
+                text = { Text("It's ${fold.gap} days after the period that started ${dayLabel(fold.start)}.", color = TextSecondary) },
+                confirmButton = { TextButton(onClick = {
+                    ask = null
+                    tapped(d) { PeriodDays.tapNewPeriod(it, d, PeriodDays.MEDIUM, periodLength, today) }; selected = d
+                }) { Text("Yes, a new period", color = HarmonyAccent, fontWeight = FontWeight.Bold) } },
+                dismissButton = { TextButton(onClick = {
+                    ask = null
+                    val t = tapped(d) { PeriodDays.tap(it, legacy.filter { l -> l !in it.converted }, d, PeriodDays.MEDIUM, periodLength, today) }
+                    selected = if (d in t.days) d else ""
+                }) { Text("No, day ${fold.gap + 1} of that one", color = TextMuted) } }
+            )
+        }
+        removeAsk?.let { start ->
+            AlertDialog(
+                onDismissRequest = { removeAsk = null }, containerColor = SolidSurface,
+                title = { Text("Remove this period?", color = TextPrimary) },
+                text = { Text("It was logged as starting ${dayLabel(start)}. Removing it takes it out of your history and predictions.", color = TextSecondary) },
+                confirmButton = { TextButton(onClick = { removeAsk = null; update(PeriodDays.removeLegacy(draft, start)) }) {
+                    Text("Remove this period", color = HarmonyAccent, fontWeight = FontWeight.Bold) } },
+                dismissButton = { TextButton(onClick = { removeAsk = null }) { Text("Keep", color = TextMuted) } }
+            )
+        }
         if (askLeave) AlertDialog(
             onDismissRequest = { askLeave = false }, containerColor = SolidSurface,
             title = { Text("Save your changes?", color = TextPrimary) },
@@ -339,4 +390,14 @@ private fun Legend(hasLegacy: Boolean, hasPredicted: Boolean) {
 @Composable
 private fun FlowRowCompat(content: @Composable () -> Unit) {
     FlowRow(Modifier.fillMaxWidth()) { content() }
+}
+
+/** The draft as one saveable line: days, then converted (or removed) legacy starts, then confirmed new starts. */
+private fun encode(d: PeriodDays.Draft): String =
+    PeriodDays.serialize(d.days) + "#" + d.converted.joinToString("|") + "#" + d.newStarts.joinToString("|")
+
+private fun decode(raw: String): PeriodDays.Draft {
+    val f = raw.split("#")
+    fun set(i: Int) = f.getOrElse(i) { "" }.split("|").filter { it.isNotBlank() }.toSet()
+    return PeriodDays.Draft(PeriodDays.parse(f.getOrElse(0) { "" }), set(1), set(2))
 }
