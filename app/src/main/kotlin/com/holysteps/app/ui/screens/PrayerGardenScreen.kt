@@ -99,7 +99,8 @@ fun PrayerGardenScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 48.dp)) {
             Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
             Spacer(Modifier.height(10.dp))
-            Text("Your prayer garden", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            Text("PRAYER GARDEN & WALK", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+            Text("Botanical Sanctuary Garden", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
             Text("Every prayer is planted here. It grows as you keep praying and blooms when God answers.",
                 color = HarmonyPeachItalic, fontSize = 14.sp, fontStyle = FontStyle.Italic, lineHeight = 20.sp)
             Spacer(Modifier.height(6.dp))

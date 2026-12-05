@@ -91,7 +91,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         HarmonyIconBadge(icon = Icons.Outlined.DirectionsRun, tint = HarmonyRingBody, size = 30.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Fitness", color = GreenText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
+                        Text("BIOMETRIC TELEMETRY", color = GreenText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${state.walkStreakDays}-day goal streak", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -101,9 +101,9 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("Move with Purpose", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)
+                Text("Wellness & Progress", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)
                 HarmonyItalicAccent(
-                    text = "Every step strengthens body and spirit",
+                    text = "Movement, readiness and performance diagnostics",
                     fontSize = 17,
                     textAlign = TextAlign.Start
                 )

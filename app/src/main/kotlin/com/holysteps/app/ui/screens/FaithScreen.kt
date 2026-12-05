@@ -3,6 +3,7 @@ package com.holysteps.app.ui.screens
 import com.holysteps.app.data.lockLabel
 import com.holysteps.app.ui.premium.Text
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -81,15 +84,15 @@ fun FaithScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         HarmonyIconBadge(icon = Icons.Outlined.VolunteerActivism, tint = HarmonyRingFaith, size = 30.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Faith", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
+                        Text("FAITH WORKSPACE", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
                     }
                     // Same search button as Home: opens the app-wide feature search.
                     com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") })
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("Daily Devotion", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)
+                Text("Scripture & Study", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)
                 HarmonyItalicAccent(
-                    text = "Grow closer to God, one day at a time",
+                    text = "Read, pray, listen and grow in one place",
                     fontSize = 17,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Start
                 )
@@ -101,7 +104,7 @@ fun FaithScreen(
         }
 
         Spacer(Modifier.height(4.dp))
-        var tab by rememberSaveable { mutableIntStateOf(0) }
+        var tab by rememberSaveable { mutableIntStateOf(2) }
         SubTabs(listOf("Today", "Pray", "Bible", "Listen", "Mind", "Together"), tab, { tab = it })
         LaunchedEffect(tab) { scrollState.scrollTo(0) }
         Spacer(Modifier.height(16.dp))
@@ -334,6 +337,9 @@ fun FaithScreen(
             ))
         }
         2 -> {
+            FaithWorkspaceShowcase(state, onNavigateToDevotional, onNavigate)
+            Spacer(Modifier.height(18.dp))
+            SectionHeader("More faith tools")
             ToolSection("Read", listOf(
                 ToolItem(Icons.Default.MenuBook, HarmonyPeachItalic, "Read the Bible", "37 translations in 30 languages · works offline", "New") { onNavigate("bible") },
                 ToolItem(Icons.Default.MenuBook, HarmonyRingFaith, "Devotional Plans",
@@ -416,6 +422,87 @@ fun FaithScreen(
         }
 
         Spacer(Modifier.height(100.dp))
+    }
+}
+
+@Composable
+private fun FaithWorkspaceShowcase(
+    state: AppState,
+    onDevotional: () -> Unit,
+    onNavigate: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        SectionHeader("Curated Devotional")
+        GlassCard(
+            modifier = Modifier.padding(horizontal = 20.dp).clickable(onClick = onDevotional)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(com.holysteps.app.R.drawable.screen_church),
+                    contentDescription = "Church at sunrise",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(112.dp, 86.dp).clip(RoundedCornerShape(15.dp))
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Quiet Strength in Busy Seasons", color = TextPrimary, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Read by Grace · 6 min", color = TextMuted, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = onDevotional,
+                        colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
+                    ) { Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Listen Now") }
+                }
+            }
+        }
+
+        SectionHeader("Advanced Scripture Reader")
+        GlassCard(modifier = Modifier.padding(horizontal = 20.dp).clickable { onNavigate("bible") }) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("John 1 · KJV", color = GoldText, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                Text("Ref. John 1:1–14", color = TextMuted, fontSize = 11.sp, modifier = Modifier.background(NeutralOverlay(0.06f), RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 5.dp))
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("In the beginning was the Word, and the Word was with God, and the Word was God. In him was life; and the life was the light of men…", color = TextPrimary, fontSize = 16.sp, lineHeight = 23.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = { onNavigate("bible") }, label = { Text("Highlight") })
+                AssistChip(onClick = { onNavigate("bible_highlights") }, label = { Text("Cross-references") })
+            }
+        }
+
+        SectionHeader("Digital Prayer Garden")
+        GlassCard(modifier = Modifier.padding(horizontal = 20.dp).clickable { onNavigate("prayer_garden") }) {
+            Box(Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(18.dp))) {
+                Image(
+                    painter = painterResource(com.holysteps.app.R.drawable.screen_faith),
+                    contentDescription = "Prayer garden",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD07150F)))))
+                Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+                    Text("VIRTUAL SANCTUARY", color = Color(0xFFE7C987), fontSize = 11.sp, letterSpacing = 1.sp)
+                    Text("${state.prayerRequests.size} prayers planted", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${state.prayerRequests.count { it.answered }} answered · tap to enter", color = Color(0xFFB9DCCB), fontSize = 12.sp)
+                }
+            }
+        }
+
+        GlassCard(modifier = Modifier.padding(horizontal = 20.dp).clickable { onNavigate("bible_studies") }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp).clip(CircleShape).background(GoldText.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.School, null, tint = GoldText)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("61 Guided Bible Studies", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Sermon on the Mount · continue lesson 3", color = TextMuted, fontSize = 12.sp)
+                }
+                Icon(Icons.Default.ChevronRight, null, tint = GoldText)
+            }
+        }
     }
 }
 

@@ -400,9 +400,9 @@ fun DevotionalScreen(viewModel: AppViewModel, state: AppState) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("📖 DAILY DEVOTIONAL", color = HarmonyAccent, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.4.sp)
+                        Text("DEVOTIONALS & PRAYER", color = HarmonyAccent, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.4.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text(activePlan.title, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Light)
+                        Text("Quiet Strength in Busy Seasons", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Light)
                         HarmonyItalicAccent(
                             text = "Day $currentDay of ${activePlan.days.size}",
                             fontSize = 17,
