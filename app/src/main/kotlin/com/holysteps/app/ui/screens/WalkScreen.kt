@@ -91,10 +91,12 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         HarmonyIconBadge(icon = Icons.Outlined.DirectionsRun, tint = HarmonyRingBody, size = 30.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("YOUR BODY & ACTIVITY", color = GreenText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
+                        Text("YOUR BODY & ACTIVITY", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${state.walkStreakDays}-day goal streak", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        // No "0-day streak": until there is one, a welcome to start it.
+                        Text(if (state.walkStreakDays > 0) "${state.walkStreakDays}-day goal streak" else "Start a streak today",
+                            color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.width(4.dp))
                         // Same search button as Home: opens the app-wide feature search.
                         com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") })
@@ -112,7 +114,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
 
         var tab by rememberSaveable { mutableIntStateOf(0) }
         LaunchedEffect(SubTabRequest.fitness) { SubTabRequest.fitness?.let { tab = it; SubTabRequest.fitness = null } }
-        SubTabs(listOf("Today", "Train", "Progress", "Together"), tab, { tab = it }, accent = GreenPrimary)
+        SubTabs(listOf("Today", "Train", "Progress", "Together"), tab, { tab = it }, accent = GoldPrimary)
         var scrolledTab by rememberSaveable { mutableIntStateOf(tab) }
         LaunchedEffect(tab) { if (tab != scrolledTab) { scrolledTab = tab; scrollState.scrollTo(0) } }
         Spacer(Modifier.height(16.dp))
@@ -138,14 +140,16 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                         Text(
                             if (cb.done == 0) "Win back your ${cb.lost}-day streak: hit your goal ${StreakComeback.DAYS_TO_RETURN} days in a row, starting ${if (cb.deadline == todayString()) "today" else "by $by"}"
                             else "${cb.left} more goal day${if (cb.left == 1) "" else "s"} in a row wins back your ${cb.lost}-day streak · by $by",
-                            color = GreenText, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center,
+                            color = GoldText, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(10.dp))
                     }
                     StatRing(
-                        progress = stepProgress, size = 168.dp, color = HarmonyRingBody,
-                        value = "%,d".format(state.todaySteps), label = "steps today", strokeWidth = 14f
+                        progress = stepProgress, size = 168.dp, color = GoldPrimary,
+                        // Before the first step: a welcome, not a zero.
+                        value = if (state.todaySteps > 0) "%,d".format(state.todaySteps) else "Ready",
+                        label = if (state.todaySteps > 0) "steps today" else "for your first steps", strokeWidth = 14f
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
@@ -168,7 +172,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                             stepProgress >= 0.75f -> "So close — %,d more steps to your goal".format(ringGoal - state.todaySteps)
                             else -> "%,d steps to your goal · +20 pts when you hit it".format(ringGoal - state.todaySteps)
                         },
-                        color = if (stepProgress >= 1f) GreenText else GoldText,
+                        color = GoldText,
                         fontWeight = FontWeight.SemiBold, fontSize = 13.sp, textAlign = TextAlign.Center
                     )
                     // A goal from her own last week (StepGoalAdvice), with "7,000 is enough" framing.
@@ -176,7 +180,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                         Spacer(Modifier.height(10.dp))
                         Text(a.line, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
                         androidx.compose.material3.TextButton(onClick = { viewModel.updateStepGoal(a.suggested) }) {
-                            Text("Use %,d as my goal".format(a.suggested), color = GreenText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Use %,d as my goal".format(a.suggested), color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -184,20 +188,34 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
 
             Spacer(Modifier.height(14.dp))
 
-            Row(
-                modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                StatCard("🔥", "$calories", "kcal", HarmonyPeachItalic, Modifier.weight(1f))
-                StatCard("📍", state.user.distanceUnit.valueText(distanceKm, 2), state.user.distanceUnit.short, HarmonyRingMind, Modifier.weight(1f))
-                StatCard("⏱️", estimateMinutes(state.todaySteps), "walking", HarmonyRingBody, Modifier.weight(1f))
-            }
+            if (state.todaySteps > 0) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatCard(Icons.Outlined.LocalFireDepartment, "$calories", "kcal", Modifier.weight(1f))
+                    StatCard(Icons.Outlined.Place, state.user.distanceUnit.valueText(distanceKm, 2), state.user.distanceUnit.short, Modifier.weight(1f))
+                    StatCard(Icons.Outlined.Timer, estimateMinutes(state.todaySteps), "walking", Modifier.weight(1f))
+                }
 
-            Text(
-                "Calories are the total your body used while walking, including what it burns at rest.",
-                color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp, textAlign = TextAlign.Center,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp).fillMaxWidth()
-            )
+                Text(
+                    "Calories are the total your body used while walking, including what it burns at rest.",
+                    color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp).fillMaxWidth()
+                )
+            } else {
+                // No wall of zeros before the first step: one welcoming line in place of three empty tiles.
+                GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.DirectionsWalk, contentDescription = null, tint = GoldText, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Your first walk starts here", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Distance, time and calories show up as you move.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                        }
+                    }
+                }
+            }
             if (!state.walkBody.isSet || (state.walkBody.heightCm !in 100..230 && !state.walkBody.hasLearnedStep)) {
                 Text(
                     "Calories and distance are for an average adult. Add your weight and height under Start a Walk to get your own.",
@@ -240,7 +258,10 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
+            // Insights from her own last week and nights (only with enough data; worked out on this phone).
+            FitnessInsights(state, onNavigate)
+            Spacer(Modifier.height(8.dp))
             if (state.pacingMode) {
                 PacingCard(
                     state,
@@ -303,7 +324,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                 ) {
                     Text(
                         "Pacing is on. Your budget, morning check and off switch are on Today ›",
-                        color = GreenText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                        color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -319,9 +340,9 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
             Spacer(Modifier.height(10.dp))
             SectionHeader("This Week")
             Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("👟", "%,d".format(weekTotal), "steps", HarmonyRingBody, Modifier.weight(1f))
-                StatCard("🎯", "$goalDays/7", "goal days", HarmonyRingFaith, Modifier.weight(1f))
-                StatCard("📈", "%,d".format(if (week.isEmpty()) 0 else weekTotal / 7), "daily avg", HarmonyRingMind, Modifier.weight(1f))
+                StatCard(Icons.Outlined.DirectionsWalk, "%,d".format(weekTotal), "steps", Modifier.weight(1f))
+                StatCard(Icons.Outlined.TrackChanges, "$goalDays/7", "goal days", Modifier.weight(1f))
+                StatCard(Icons.Outlined.TrendingUp, "%,d".format(if (week.isEmpty()) 0 else weekTotal / 7), "daily avg", Modifier.weight(1f))
             }
             Spacer(Modifier.height(14.dp))
             WeeklyBars(week = week, goal = state.user.stepGoal)
@@ -398,7 +419,7 @@ internal fun AdaptiveCoachCard(viewModel: AppViewModel, state: AppState) {
         Text("How did you sleep?", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("poor" to "😴 Poor", "okay" to "😐 Okay", "great" to "😊 Great").forEach { (key, label) ->
+            listOf("poor" to "Poor", "okay" to "Okay", "great" to "Great").forEach { (key, label) ->
                 val isSel = state.sleepQualityToday == key
                 Box(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
@@ -517,15 +538,16 @@ fun JourneyTrack(journey: BibleJourney, km: Double) {
 }
 
 @Composable
-private fun StatCard(emoji: String, value: String, unit: String, color: Color, modifier: Modifier = Modifier) {
+private fun StatCard(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, unit: String, modifier: Modifier = Modifier) {
     GlassCard(modifier = modifier) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(emoji, fontSize = 18.sp)
+            // One accent: a gold line icon, the number in plain text.
+            Icon(icon, contentDescription = null, tint = GoldText, modifier = Modifier.size(18.dp))
             Spacer(Modifier.height(4.dp))
-            Text(value, color = color.readable(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(value, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(unit, color = TextMuted, fontSize = 11.sp)
         }
     }
@@ -555,7 +577,7 @@ private fun WeeklyBars(week: List<Pair<String, Int>>, goal: Int) {
                 val hitGoal = steps >= goal
                 val h = (steps / maxVal * 80f).coerceIn(4f, 80f)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (hitGoal) Text("✓", color = GreenText, fontSize = 11.sp)
+                    if (hitGoal) Icon(Icons.Default.Check, contentDescription = null, tint = GoldText, modifier = Modifier.size(12.dp))
                     Box(
                         modifier = Modifier
                             .width(26.dp)
@@ -563,9 +585,8 @@ private fun WeeklyBars(week: List<Pair<String, Int>>, goal: Int) {
                             .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                             .background(
                                 when {
-                                    hitGoal -> HarmonyRingBody
-                                    isToday -> HarmonyPeachItalic
-                                    else -> HarmonyRingBody.copy(alpha = 0.35f)
+                                    hitGoal || isToday -> com.holysteps.app.ui.components.ChartGold
+                                    else -> com.holysteps.app.ui.components.ChartNavy
                                 }
                             )
                     )
