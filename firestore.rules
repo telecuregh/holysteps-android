@@ -1556,12 +1556,12 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['reporterUid', 'kind', 'reason', 'refPath', 'authorUid', 'excerpt', 'details', 'status', 'createdAt'])
         && request.resource.data.keys().hasAll(['reporterUid', 'kind', 'reason', 'refPath', 'authorUid', 'excerpt', 'details', 'status', 'createdAt'])
         && request.resource.data.reporterUid == request.auth.uid
-        && request.resource.data.kind in ['ai', 'testimony', 'testimonyComment', 'readingNote', 'sermon', 'circlePost']
+        && request.resource.data.kind in ['ai', 'testimony', 'testimonyComment', 'readingNote', 'sermon', 'circlePost', 'churchComment', 'habitNote', 'displayName']
         && request.resource.data.reason in ['hate', 'harassment', 'sexual', 'violence', 'selfharm', 'advice', 'spam', 'other']
         && request.resource.data.refPath is string
         && ((request.resource.data.kind == 'ai' && request.resource.data.refPath == '')
             || (request.resource.data.kind != 'ai' && request.resource.data.refPath.size() <= 300
-                && request.resource.data.refPath.matches('^(testimonies/[^/]{1,128}(/comments/[^/]{1,128})?|readingGroups/[^/]{1,128}/notes/[^/]{1,128}|churches/[^/]{1,128}/sermons/[^/]{1,128}|cycleCircles/[^/]{1,128}/posts/[^/]{1,128})$')))
+                && request.resource.data.refPath.matches('^(testimonies/[^/]{1,128}(/comments/[^/]{1,128})?|readingGroups/[^/]{1,128}/notes/[^/]{1,128}|churches/[^/]{1,128}/sermons/[^/]{1,128}|cycleCircles/[^/]{1,128}/posts/[^/]{1,128}|churches/[^/]{1,128}/sermons/[^/]{1,128}/comments/[^/]{1,128}|habitCircles/[^/]{1,128}/(checkins|members)/[^/]{1,128}|duelQueue/[^/]{1,128}|leagues/[^/]{1,128}/members/[^/]{1,128})$')))
         && request.resource.data.authorUid is string && request.resource.data.authorUid.size() <= 128
         && request.resource.data.authorUid != request.auth.uid
         && request.resource.data.excerpt is string && request.resource.data.excerpt.size() <= 8000
