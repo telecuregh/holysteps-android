@@ -682,10 +682,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             setThemeMode(ThemeMode.DARK)
         }
         startChurchStepLoop()
-        // Upgrade offers at good moments: re-checked whenever a streak, the devotional day or the plans change.
+        // Upgrade offers at good moments: re-checked whenever a streak, the devotional day or the plans change, and when
+        // the server answers about the free week (cards wait for that answer).
         viewModelScope.launch {
             _state.map { s -> listOf(s.loaded, s.hasCompletedOnboarding, s.walkStreakDays, s.prayerStreakDays, s.devotionalDay,
-                s.user.trialUsedAt, s.planClock, s.firebaseUid.isNotBlank()) }
+                s.user.trialUsedAt, s.planClock, s.firebaseUid.isNotBlank(), s.trialChecked, s.trialBlocked != null, s.trialBusy) }
                 .distinctUntilChanged()
                 .collect { evaluateMoments() }
         }
@@ -3773,7 +3774,8 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                 }
                 is WebCheckout.TrialResult.Refused -> {
                     // The server said no for good (the week was used, on this account or this phone): the offer goes away.
-                    _state.update { it.copy(trialBusy = false, trialMessage = r.message, trialBlocked = r.message, trialChecked = true) }
+                    // Started by itself: nothing is said (the next upgrade card would otherwise show this line).
+                    _state.update { it.copy(trialBusy = false, trialMessage = if (auto) null else r.message, trialBlocked = r.message, trialChecked = true) }
                     if (!auto) android.widget.Toast.makeText(getApplication(), com.holysteps.app.i18n.tr(r.message), android.widget.Toast.LENGTH_LONG).show()
                 }
                 is WebCheckout.TrialResult.Failed -> _state.update { it.copy(trialBusy = false, trialMessage = if (auto) null else r.message) }
@@ -3822,8 +3824,10 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                 val now = System.currentTimeMillis()
                 val p = dataStore.data.first()
                 val shown = (p[PrefKeys.MOMENT_SHOWN] ?: "").split(',').filter { it.isNotBlank() }.toSet()
-                // Until the server has said whether the free week can start here, no card is shown (it might offer it).
-                if (s.user.trialUsedAt == 0L && !s.user.hasAnyPlan(now) && !s.user.isPremium && !s.trialChecked) return@withLock
+                // A new person's free week starts by itself: until it has started, or the server has said this account or
+                // phone already had one, no card is shown (not while the server is asked, nor while the week is starting).
+                if (s.user.trialUsedAt == 0L && !s.user.hasAnyPlan(now) && !s.user.isPremium &&
+                    (!s.trialChecked || s.trialBusy || s.trialOffered(now))) return@withLock
                 val m = UpgradeMoments.pick(UpgradeMoments.Inputs(
                     faith = s.user.contentMode.isFaith, name = s.user.name, goals = s.user.goals,
                     hasPlan = s.user.hasAnyPlan(now) || s.user.isPremium,
