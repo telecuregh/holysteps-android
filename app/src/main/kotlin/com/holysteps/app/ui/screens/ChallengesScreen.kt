@@ -193,7 +193,7 @@ private fun ActiveChallengeCard(c: Challenge, onCancel: () -> Unit, onBack: (Lon
         warm = true
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(c.metric.emojiFor(faith), fontSize = 20.sp)
+            com.holysteps.app.ui.components.EmojiLineIcon(c.metric.emojiFor(faith), tint = GoldText, size = 20.dp)
             Spacer(Modifier.width(8.dp))
             Text(c.metric.labelFor(faith), color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
             Text("$%.2f".format(dollars), color = GoldText, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
@@ -333,7 +333,7 @@ private fun PastChallengeCard(c: Challenge, onDelete: () -> Unit) {
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(emoji, fontSize = 20.sp)
+        com.holysteps.app.ui.components.EmojiLineIcon(emoji, tint = GoldText, size = 20.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text("${c.metric.labelFor(faith)} · ${c.durationDays}d", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)

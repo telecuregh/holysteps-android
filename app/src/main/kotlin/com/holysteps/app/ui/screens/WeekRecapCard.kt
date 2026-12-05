@@ -41,7 +41,7 @@ internal fun WeekRecapCard(state: AppState, uses: List<Habits.Use>, onSeePlans: 
         }
         offer.used.forEach { u ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(u.emoji, fontSize = 20.sp)
+                com.holysteps.app.ui.components.EmojiLineIcon(u.emoji, tint = GoldText, size = 20.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(u.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

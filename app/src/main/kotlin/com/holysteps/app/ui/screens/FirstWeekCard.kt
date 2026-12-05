@@ -49,7 +49,7 @@ internal fun FirstWeekCard(state: AppState, wellnessRoute: String, onNavigate: (
             Modifier.fillMaxWidth().padding(vertical = 8.dp).clickable { onNavigate(step.route) },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(step.emoji, color = TextSecondary, fontSize = 22.sp)
+            com.holysteps.app.ui.components.EmojiLineIcon(step.emoji, tint = GoldText, size = 22.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(step.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

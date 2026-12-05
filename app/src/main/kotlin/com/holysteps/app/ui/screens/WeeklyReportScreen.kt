@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -64,20 +65,24 @@ fun WeeklyReportScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
 
         report.sections.forEach { s ->
             GlassCard(Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth(), color = NeutralOverlay(0.04f)) {
-                Text("${s.emoji} ${s.title}", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.semantics { heading() })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.holysteps.app.ui.components.EmojiLineIcon(s.emoji, tint = GoldText, size = 18.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(s.title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.semantics { heading() })
+                }
                 Spacer(Modifier.height(4.dp))
                 s.lines.forEach { Text(it, color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 1.dp)) }
             }
         }
 
-        GlassCard(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth(), color = Color(0xFF10B981).copy(alpha = 0.08f)) {
-            Text("✨ What helps you", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        GlassCard(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth()) {
+            Text("What helps you", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Spacer(Modifier.height(4.dp))
             when {
                 !unlocked -> {
                     Text("HolySteps compares your own days, like your mood on walk days vs other days, or your sleep after morning light, to show what really works for you.",
                         color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
-                    Text("👑 Unlock what helps you", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    Text("Unlock what helps you", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable { viewModel.showPaywall(PaywallReason.TRENDS) }.padding(vertical = 4.dp))
                 }
                 report.helps.isEmpty() -> Text("Not enough days yet. After a few weeks of check-ins, the patterns that matter to you will show here.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)

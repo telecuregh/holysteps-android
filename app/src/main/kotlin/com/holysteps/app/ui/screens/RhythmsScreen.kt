@@ -339,7 +339,7 @@ fun HomeShortcuts(state: AppState, onNavigate: (String) -> Unit) {
                 }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     // Rich: a navy (or warm sand) circle with a faint gold rim.
                     Box(Modifier.size(40.dp).then(if (rich) Modifier.richCircle(light) else Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.08f))),
-                        contentAlignment = Alignment.Center) { Text(l.emoji, fontSize = 18.sp) }
+                        contentAlignment = Alignment.Center) { com.holysteps.app.ui.components.EmojiLineIcon(l.emoji, route = l.route, tint = GoldText, size = 19.dp) }
                     Spacer(Modifier.height(4.dp))
                     Text(com.holysteps.app.i18n.tr(l.title), color = TextSecondary, fontSize = 11.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)

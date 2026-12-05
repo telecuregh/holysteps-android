@@ -111,7 +111,7 @@ private fun ResultList(items: List<FeatureSearch.Item>, state: AppState, onNavig
             ) {
                 // Locked: the emoji and words are grayed out, the lock label stays fully readable, and a tap opens the plans.
                 val dim = if (paid != null) Modifier.lockedDim() else Modifier
-                Text(item.emoji, color = TextSecondary, fontSize = 18.sp, modifier = dim)
+                com.holysteps.app.ui.components.EmojiLineIcon(item.emoji, modifier = dim, tint = GoldText, size = 20.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f).then(dim)) {
                     Text(item.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

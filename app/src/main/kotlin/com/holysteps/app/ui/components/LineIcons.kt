@@ -79,6 +79,7 @@ object LineIcons {
         "🔒", "🔐" -> Icons.Outlined.Lock
         "⚙" -> Icons.Outlined.Settings
         "❓", "❔" -> Icons.Outlined.HelpOutline
+        "ℹ" -> Icons.Outlined.Info
         "🔔" -> Icons.Outlined.NotificationsNone
         "📏" -> Icons.Outlined.Straighten
         "🙈" -> Icons.Outlined.VisibilityOff

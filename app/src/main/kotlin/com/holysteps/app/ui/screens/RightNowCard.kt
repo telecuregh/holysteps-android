@@ -114,7 +114,7 @@ internal fun RightNowCard(state: AppState, onNavigate: (String) -> Unit) {
             Modifier.fillMaxWidth().clickable { onNavigate(pick.route) }.padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(pick.emoji, color = TextSecondary, fontSize = 22.sp)
+            com.holysteps.app.ui.components.EmojiLineIcon(pick.emoji, tint = GoldText, size = 22.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(pick.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

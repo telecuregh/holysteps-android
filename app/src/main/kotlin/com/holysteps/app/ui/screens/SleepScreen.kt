@@ -82,7 +82,7 @@ fun SleepScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -
                     glow = HarmonyRingMind,
                     warm = true
                 ) {
-                    Text("🌙 SLEEP", color = HarmonyAccent, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.4.sp)
+                    Text("SLEEP", color = HarmonyAccent, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.4.sp)
                     Spacer(Modifier.height(4.dp))
                     Text("Sleep", color = TextPrimary, fontSize = 26.sp,
                         fontWeight = FontWeight.Light, modifier = Modifier.semantics { heading() })
@@ -251,7 +251,7 @@ private fun FallAsleepSoundsCard() {
     val timers = listOf(15, 30, 60, com.holysteps.app.audio.BabyNoise.ALL_NIGHT_MINUTES)
 
     GlassCard(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth(), glow = HarmonyRingMind) {
-        Text("🎧 Sounds to fall asleep to", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("Sounds to fall asleep to", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Spacer(Modifier.height(4.dp))
         Text("Rain, waves or a soft hum. They keep playing with the screen off and fade out when the timer ends.",
             color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
