@@ -148,6 +148,7 @@ object Account {
 
     private const val PREFS = "hs_vault"            // excluded from backups, like the recovery code itself
     private const val K_USER = "acct_user"
+    private const val K_EXISTING = "acct_existing"   // signed in to an account made before (not one made just now)
     private const val K_PENDING = "acct_pending"
     private const val K_CODE_FP = "acct_code_fp"
 
@@ -160,6 +161,9 @@ object Account {
     private val auth get() = FirebaseAuth.getInstance()
 
     fun username(ctx: Context): String? = prefs(ctx).getString(K_USER, null)
+
+    /** Signed in on this phone to an account that existed before (so setup's questions aren't asked again). */
+    fun signedInToExisting(ctx: Context): Boolean = prefs(ctx).getBoolean(K_EXISTING, false)
 
     fun refresh(ctx: Context) {
         val p = prefs(ctx)
@@ -230,7 +234,7 @@ object Account {
             remember(ctx, username, code, AccountRules.sealCode(d, username, code))
             uploadPending(ctx)                                // offline or failed: retried by sync()
             refresh(ctx)
-            AppTelemetry.signedIn(ctx, signup = true, method = "password")
+            prefs(ctx).edit().putBoolean(K_EXISTING, false).apply(); AppTelemetry.signedIn(ctx, signup = true, method = "password")
             Result.success(Unit)
         }
     }
@@ -256,7 +260,7 @@ object Account {
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, password) }
             leaveOldIdentity()
             signInWith(ctx, username, d)?.let { return@withContext SignIn.Failed(it) }
-            AppTelemetry.signedIn(ctx, signup = false, method = "password")
+            prefs(ctx).edit().putBoolean(K_EXISTING, true).apply(); AppTelemetry.signedIn(ctx, signup = false, method = "password")
             val r = Vault.request("GET", "/account/key", emptyMap())
             val code = if (r.ok) runCatching { JSONObject(r.text()).getString("wrapped") }.getOrNull()
                 ?.let { AccountRules.openCode(d, username, android.util.Base64.decode(it, android.util.Base64.NO_WRAP)) } else null
@@ -324,7 +328,7 @@ object Account {
             leaveOldIdentity()
             signInWith(ctx, username, d)?.let { return@withContext SignIn.Failed(it) }
             // Signed in with the recovery code, either kept by the person or sent to their email.
-            AppTelemetry.signedIn(ctx, signup = false, method = if (Recovery.redeemedHere(ctx, code)) "email-code" else "restore")
+            prefs(ctx).edit().putBoolean(K_EXISTING, true).apply(); AppTelemetry.signedIn(ctx, signup = false, method = if (Recovery.redeemedHere(ctx, code)) "email-code" else "restore")
             remember(ctx, username, code, AccountRules.sealCode(d, username, code))
             uploadPending(ctx)
             refresh(ctx)

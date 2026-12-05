@@ -1394,11 +1394,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Marks the first-launch "create an account or sign in" screen as handled (account made, signed in, or
-     *  skipped), so it only ever appears once per install. */
+     *  skipped), so it only ever appears once per install. Someone who signed in to an account they already had is
+     *  not asked the setup questions again: a backup brings their answers back; an account with no backup yet starts
+     *  with the usual choices (Faith mode, their account name), all changeable in Profile. */
     fun dismissAccountPrompt() {
         viewModelScope.launch {
             dataStore.edit { prefs -> prefs[PrefKeys.ACCOUNT_PROMPT_DONE] = true }
             _state.update { it.copy(hasSeenAccountPrompt = true, accountPromptTab = "") }
+            val app = getApplication<android.app.Application>()
+            if (Account.status.value.signedIn && Account.signedInToExisting(app) && dataStore.data.first()[PrefKeys.ONBOARDING_DONE] != true) {
+                val name = _state.value.user.name.ifBlank { Account.username(app).orEmpty() }
+                completeOnboarding(name = name, gender = _state.value.user.gender)
+            }
         }
     }
 

@@ -133,7 +133,8 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                     )
                     OnboardingStep.WELCOME -> WelcomeStep(faith = faith, onNext = { next() })
                     OnboardingStep.PERSONA -> {
-                        val opts = Persona.values().filter { it != Persona.FAITH || faith }
+                        // UNSET is "not answered", never a choice (it showed as an empty last card).
+                        val opts = Persona.values().filter { it != Persona.UNSET && (it != Persona.FAITH || faith) }
                         MultiChoiceStep(
                             title = "What brings you here?",
                             subtitle = "Choose all that apply. We'll open HolySteps at your first choice; everything else is one tap away.",
