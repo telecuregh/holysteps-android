@@ -81,7 +81,10 @@ class BodyBasicsTest {
     }
 
     @Test fun everyMindTrackHasSevenFullDays() {
-        assertEquals(4, MindTracks.ALL.size)
+        assertEquals(8, MindTracks.ALL.size)
+        assertEquals(4, MindTracks.forGender(UserGender.MALE).size)
+        assertEquals(4, MindTracks.forGender(UserGender.FEMALE).size)
+        assertEquals(8, MindTracks.forGender(UserGender.UNSET).size)
         MindTracks.ALL.forEach { t ->
             assertEquals(t.id, 7, t.days.size)
             t.days.forEach { d -> assertTrue(d.read.isNotBlank() && d.doThis.isNotBlank() && d.write.isNotBlank() && d.ref.isNotBlank()) }

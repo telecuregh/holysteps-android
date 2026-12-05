@@ -146,7 +146,9 @@ fun BibleReaderScreen(viewModel: AppViewModel, state: AppState, startBook: Strin
     val family = if (prefs.font == ReaderFont.SERIF) FontFamily.Serif else FontFamily.SansSerif
 
     Column(Modifier.fillMaxSize().background(pageBg)) {
-        Row(Modifier.fillMaxWidth().padding(top = 44.dp, start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("SCRIPTURE READER", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+            modifier = Modifier.padding(top = 44.dp, start = 20.dp, end = 20.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp, start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("←", color = TextMuted, fontSize = 22.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
             Text(
                 "${t?.display(book) ?: if (book == "Psalms") "Psalm" else book} $ch ▾", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold,

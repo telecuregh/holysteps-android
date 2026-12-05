@@ -83,8 +83,8 @@ fun DuelsScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit, on
         ) {
             IconButton(onClick = { goBack() }) { Icon(Icons.Default.ArrowBack, "Back", tint = TextPrimary) }
             Column(Modifier.weight(1f)) {
-                Text("⚔️ SCRIPTURE DUELS", color = Color(0xFFFBBF24).readable(), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text(if (doc == null) "Pick a duel, head-to-head" else DuelMode.of(doc.mode).title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("SCRIPTURE DUELS & FELLOWSHIP", color = Color(0xFFFBBF24).readable(), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(if (doc == null) "Scripture Duels · All 6 Modes" else DuelMode.of(doc.mode).title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             Box(
                 Modifier.clip(RoundedCornerShape(10.dp)).background(BgSurface).padding(horizontal = 10.dp, vertical = 6.dp)
