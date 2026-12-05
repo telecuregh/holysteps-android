@@ -25,7 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.holysteps.app.data.trialOffered
 import com.holysteps.app.data.AppState
 import com.holysteps.app.data.AppViewModel
 import com.holysteps.app.data.COMPLETE_EXTRAS
@@ -116,8 +115,6 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
     var gift by remember { mutableStateOf(false) }
     var showRedeem by remember { mutableStateOf(false) }
     if (showRedeem) RedeemCodeDialog(viewModel, appState, onDismiss = { showRedeem = false })
-    // Only where it can really start: never used here, on this account or this phone (the server has said so).
-    val trialOpen = appState.trialOffered(now)
 
     fun buy(item: WebStore.Item) = viewModel.buyOnWebsite(item, gift)
 
@@ -147,10 +144,6 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 YourPlansLine(appState, now)
             }
 
-            if (trialOpen) {
-                Spacer(Modifier.height(16.dp))
-                TrialCard(appState, onStart = { viewModel.startTrial() })
-            }
 
             Spacer(Modifier.height(18.dp))
             TermToggle(term, onChange = { term = it }, modifier = Modifier.padding(horizontal = 20.dp))
@@ -402,40 +395,6 @@ private fun YourPlansLine(appState: AppState, now: Long) {
     if (lines.isEmpty()) return
     Spacer(Modifier.height(10.dp))
     lines.forEach { Text(it, color = Color(0xFFFCD34D), fontSize = 13.sp, textAlign = TextAlign.Center) }
-}
-
-@Composable
-private fun TrialCard(appState: AppState, onStart: () -> Unit) {
-    GlassCard(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-        glow = HarmonyGoldButton,
-        warm = true
-    ) {
-        Text("Try everything free for 7 days", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
-        Text("All four plans. No card, nothing to cancel: after a week you're simply back on the free app, with everything you saved.",
-            color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
-        Spacer(Modifier.height(12.dp))
-        val blocked = appState.trialBlocked
-        Button(
-            onClick = onStart, enabled = !appState.trialBusy && blocked == null,
-            modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold,
-                disabledContainerColor = Color(0x33FFFFFF), disabledContentColor = TextMuted)
-        ) {
-            Text(when { appState.trialBusy -> "Starting…"; blocked != null && "already" in blocked -> "Free week already used"; blocked != null -> "Free week not available"; else -> "Start my free week" },
-                color = if (blocked != null) TextMuted else HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        }
-        blocked?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        }
-        // Say why right here, under the button, so a "no" never looks like nothing happened.
-        appState.trialMessage?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, color = Color(0xFFFCA5A5), fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        }
-    }
 }
 
 @Composable

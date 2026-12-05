@@ -41,9 +41,6 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
     val running = user.runningPlans(now)
     var showRedeem by remember { mutableStateOf(false) }
     if (showRedeem) RedeemCodeDialog(viewModel, state, onDismiss = { showRedeem = false })
-    // Only where it can really start: never used here, on this account or this phone (the server has said so).
-    val trialOpen = state.trialOffered(now)
-    LaunchedEffect(Unit) { viewModel.refreshTrialStatus() }
     val onSite = !(WebPayments.viaPlay && WebPayments.PLAY_LINK_OUT && PlayLinkOut.available != true)
 
     Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()).padding(bottom = 60.dp)) {
@@ -89,10 +86,6 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 }
                 user.hasAnyPlan(now) -> Text("👑 ${user.planName(now)}", color = TextPrimary, fontSize = 14.sp)
                 else -> Text("You're on the free version.", color = TextPrimary, fontSize = 14.sp)
-            }
-            if (trialOpen) {
-                Spacer(Modifier.height(6.dp))
-                Text("New here? Try every plan free for ${WebStore.TRIAL_DAYS} days, once. No card needed.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
 
@@ -189,7 +182,7 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
-        ) { Text(if (trialOpen) "See plans or start the free week" else "See plans", color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+        ) { Text("See plans", color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
         Spacer(Modifier.height(10.dp))
         Text(
             "Have a license key or QR code?", color = HarmonyAccent, fontSize = 14.sp, textAlign = TextAlign.Center,

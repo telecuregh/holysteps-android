@@ -713,9 +713,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
 
-        // Plans are measured against a clock that only moves forward (see PlanClock), and a phone that held tracker
-        // records before they were part of a plan keeps them. The free week never starts by itself: a reinstall used to
-        // spend a phone's one free week before the person had chosen it. Ask the server whether it can still start.
+        // Plans are measured against a clock that only moves forward (see PlanClock), a phone that held tracker
+        // records before they were part of a plan keeps them, and a new person's free week starts by itself (it is
+        // never offered as a button: the server says whether this account on this phone can still have it).
         viewModelScope.launch { runPlanClock() }
         viewModelScope.launch { loadLegacyTrackers() }
         viewModelScope.launch { checkTrialWhenReady() }
@@ -3774,8 +3774,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                 is WebCheckout.TrialResult.Refused -> {
                     // The server said no for good (the week was used, on this account or this phone): the offer goes away.
                     _state.update { it.copy(trialBusy = false, trialMessage = r.message, trialBlocked = r.message, trialChecked = true) }
-                    // The offer goes away with this answer, so say it where it will be seen.
-                    android.widget.Toast.makeText(getApplication(), com.holysteps.app.i18n.tr(r.message), android.widget.Toast.LENGTH_LONG).show()
+                    if (!auto) android.widget.Toast.makeText(getApplication(), com.holysteps.app.i18n.tr(r.message), android.widget.Toast.LENGTH_LONG).show()
                 }
                 is WebCheckout.TrialResult.Failed -> _state.update { it.copy(trialBusy = false, trialMessage = if (auto) null else r.message) }
             }
@@ -3797,7 +3796,12 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         viewModelScope.launch {
             // No answer (offline, server busy): leave it unchecked, so no offer shows that might not work; asked again later.
             when (val r = runCatching { WebCheckout.trialStatus(WebStore.trialDeviceHash(androidId)) }.getOrNull()) {
-                is WebCheckout.TrialStatus.Available -> _state.update { it.copy(trialBlocked = null, trialChecked = true) }
+                is WebCheckout.TrialStatus.Available -> {
+                    _state.update { it.copy(trialBlocked = null, trialChecked = true) }
+                    // Starts by itself: nobody is asked to choose it, and no offer of it is ever shown.
+                    val now = _state.value
+                    if (now.hasCompletedOnboarding && !now.trialBusy && now.trialOffered()) startTrial(auto = true)
+                }
                 is WebCheckout.TrialStatus.Blocked -> _state.update { it.copy(trialBlocked = r.reason, trialChecked = true) }
                 else -> {}
             }
@@ -3823,7 +3827,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                 val m = UpgradeMoments.pick(UpgradeMoments.Inputs(
                     faith = s.user.contentMode.isFaith, name = s.user.name, goals = s.user.goals,
                     hasPlan = s.user.hasAnyPlan(now) || s.user.isPremium,
-                    trialOpen = s.trialOffered(now),
+                    trialOpen = false,   // the free week starts by itself; cards only ever offer the plans
                     walkStreak = s.walkStreakDays, prayerStreak = s.prayerStreakDays, devotionalDay = s.devotionalDay,
                     pending = p[PrefKeys.MOMENT_PENDING] ?: "", shown = shown,
                     lastShownAt = p[PrefKeys.MOMENT_LAST_AT] ?: 0L, now = now,
@@ -4068,8 +4072,9 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         _legacyTrackers.value = had
     }
 
-    /** Once setup is done and the account has arrived: can the free week still start here? (Offers wait for this.)
-     *  Asked again whenever the account changes (signing in to another account). */
+    /** Once setup is done and the account has arrived, the free week starts by itself when the server says it can
+     *  (never used on this account or this phone). Asked again on every launch and whenever the account changes, so a
+     *  phone an admin frees ("Allow free week") gets it the next time HolySteps opens. */
     private suspend fun checkTrialWhenReady() {
         _state.map { it.firebaseUid }.distinctUntilChanged().collectLatest { uid ->
             _state.update { it.copy(trialChecked = false, trialBlocked = null) }
