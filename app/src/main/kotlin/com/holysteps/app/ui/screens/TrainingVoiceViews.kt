@@ -31,7 +31,7 @@ import com.holysteps.app.ui.theme.NeutralOverlay
 import com.holysteps.app.ui.theme.TextMuted
 import kotlinx.coroutines.delay
 
-/** One [TrainingVoice] for the life of a workout screen; its speech engine is released when the screen goes. */
+/** One [TrainingVoice] for the life of a workout screen; its player and tones are released when the screen goes. */
 @Composable
 fun rememberTrainingVoice(): TrainingVoice {
     val context = LocalContext.current
@@ -53,7 +53,7 @@ fun VoiceToggle(on: Boolean, onToggle: () -> Unit, tint: Color = TextMuted) {
 }
 
 /**
- * Says why the coach can't be heard, when that is the reason: no speech voice on the phone (tap to install one), or the
+ * Says why the coach can't be heard, when that is the reason: Grace's coaching recordings couldn't be loaded, or the
  * media volume turned all the way down. Shows nothing when all is well or when the person turned coaching off.
  */
 @Composable

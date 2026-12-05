@@ -281,7 +281,8 @@ fun WalkStatsScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
     val today = todayString()
     val dates = remember(period, today) { lastNDates(today, period.days) }
     val stats = remember(dates, state.stepHistory, state.walkRecords, state.user.stepGoal) { periodStats(dates, state.stepHistory, state.walkRecords, state.user.stepGoal) }
-    val weekActive = remember(state.walkRecords, today) { weeklyActiveMinutes(state.walkRecords, today) }
+    val weekActive = remember(state.walkRecords, state.coachLog, today) { state.weekActiveMinutesAll(today) }
+    val weekStrength = remember(state.coachLog, state.programDates, state.formCoachLog, today) { state.weekStrengthDays(today) }
     val insights = remember(state.walkRecords, state.stepHistory, state.user.stepGoal, today, unit) {
         walkInsights(state.walkRecords, state.stepHistory, state.user.stepGoal, today, unit)
     }
@@ -348,7 +349,17 @@ fun WalkStatsScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
             Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(progress = { pct }, modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)), color = GreenPrimary, trackColor = NeutralOverlay(0.1f))
             Spacer(Modifier.height(6.dp))
-            Text("Minutes at a moderate pace or faster (power pace and running count double), from the walks recorded in the last 7 days." + (if (period != StatPeriod.WEEK) " In this period: ${stats.activeMin} min." else ""), color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("Minutes at a moderate pace or faster (power pace and running count double) from your recorded walks, plus your cardio, HIIT and strength workouts, since Monday." + (if (period != StatPeriod.WEEK) " Walks in this period: ${stats.activeMin} min." else ""), color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+            Spacer(Modifier.height(10.dp))
+            // The other half of the guidelines: muscle strengthening on 2 or more days a week.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Strength days this week", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text("$weekStrength / $WEEKLY_STRENGTH_TARGET_DAYS", color = GreenText, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(progress = { (weekStrength.toFloat() / WEEKLY_STRENGTH_TARGET_DAYS).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)), color = GreenPrimary, trackColor = NeutralOverlay(0.1f))
+            Spacer(Modifier.height(6.dp))
+            Text("Strength workouts, program days, logged lifts and Form Coach sets. Guidelines suggest working all major muscle groups on 2 or more days a week.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
         }
 
         // Insights

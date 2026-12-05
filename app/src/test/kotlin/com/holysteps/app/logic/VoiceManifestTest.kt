@@ -29,9 +29,11 @@ class VoiceManifestTest {
             BreathPhase.values().map { it.cue } + VOICE_PREVIEW_LINE
         packs["breath"] = 0.78 to breath.distinct()
         // Every Freedom urge session in one pack, so the download never reveals which struggle.
-        packs["freedom"] = 0.78 to FREEDOM_URGE_JOURNEYS.flatMap { says(it.segments) }.distinct()
+        // Wellness-mode urge sessions share the same pack (journeyPackId maps "wfreedom_" there too), so Grace records them as well.
+        packs["freedom"] = 0.78 to (FREEDOM_URGE_JOURNEYS + WELLNESS_URGE_JOURNEYS).flatMap { says(it.segments) }.distinct()
         // One small pack per workout, so a workout only downloads its own cues.
-        ROUTINES.filter { it.steps.isNotEmpty() }.forEach { r -> packs[coachPackId(r.id)] = 0.95 to routineCueTexts(r) }
+        // Wellness mode swaps a few cue lines (forMode), so both versions are recorded.
+        ROUTINES.filter { it.steps.isNotEmpty() }.forEach { r -> packs[coachPackId(r.id)] = 0.95 to routineCoachLines(r) }
         // The wake-up alarm: every prayer, verse and motivation the narrator can wake someone with.
         packs[WakeScripts.PACK_ID] = 0.9 to WakeScripts.allLines()
 
@@ -74,32 +76,7 @@ class VoiceManifestTest {
         packs[com.holysteps.app.audio.GraceExtras.PRAYERS] =
             PrayerGuide.TOPICS.flatMap { t -> PrayerGuide.spokenLines(t, false) + PrayerGuide.spokenLines(t, true) }
 
-        val coach = mutableListOf<String>()
-        Programs.ALL.forEach { p ->
-            (1..p.dayCount).forEach { day ->
-                Programs.Tune.values().forEach { tune ->
-                    val steps = Programs.workout(p, day, tune)
-                    steps.indices.forEach { coach += TrainingCues.programStep(steps, it) }
-                }
-                coach += TrainingCues.programDone(day)
-            }
-        }
-        coach += listOf(TEN_SECONDS_CUE, TrainingCues.PLAN_DONE, TrainingCues.FORM_INTRO, TrainingCues.FORM_READY, TrainingCues.FORM_LOST)
-        WALK_PLANS.forEach { plan ->
-            listOf(plan, plan.withoutWarmCool()).forEach { pl ->
-                pl.phases.forEachIndexed { i, ph ->
-                    coach += TrainingCues.phaseStart(ph)
-                    pl.phases.getOrNull(i + 1)?.let { coach += "Ten seconds. Next: ${TrainingCues.phaseName(it)}." }
-                }
-            }
-        }
-        (1..150).forEach { reps ->
-            val n = "${TrainingCues.spokenNumber(reps)}."
-            coach += n
-            if (reps % 5 == 0) { coach += "$n Nice work."; coach += "$n Keep going." }
-            else FormExercise.values().forEach { coach += "$n ${TrainingCues.shallowCorrection(it)}" }
-        }
-        packs[com.holysteps.app.audio.GraceExtras.COACH] = coach
+        packs[com.holysteps.app.audio.GraceExtras.COACH] = graceCoachCueLines()
 
         val root = JSONObject(); val packsJson = JSONObject(); var lines = 0
         packs.forEach { (id, texts) ->
@@ -141,4 +118,41 @@ class VoiceManifestTest {
         assertEquals("Warm-up walk. 4 minutes. Start easy.", stepAnnouncement(warmUp, 0))
         assertEquals("Rest. 90 seconds. Next up: Fast effort 1 of 6.", spokenText(stepAnnouncement(warmUp, 1)))
     }
+}
+
+/** Every line the daily coach can say during [r], in Faith and in Wellness mode (pack "c_<id>"). */
+internal fun routineCoachLines(r: GuidedRoutine): List<String> =
+    (routineCueTexts(r) + routineCueTexts(r.forMode(false))).distinct()
+
+/**
+ * Every line in Grace's shared coaching pack ([com.holysteps.app.audio.GraceExtras.COACH]): program steps, walk-plan
+ * phases, Form Coach cues and rep counts. [com.holysteps.app.audio.TrainingVoice] looks each one up by narrationKey.
+ */
+internal fun graceCoachCueLines(): List<String> {
+    val coach = mutableListOf<String>()
+    Programs.ALL.forEach { p ->
+        (1..p.dayCount).forEach { day ->
+            Programs.Tune.values().forEach { tune ->
+                val steps = Programs.workout(p, day, tune)
+                steps.indices.forEach { coach += TrainingCues.programStep(steps, it) }
+            }
+            coach += TrainingCues.programDone(day)
+        }
+    }
+    coach += listOf(TEN_SECONDS_CUE, WORKOUT_DONE_CUE, TrainingCues.PLAN_DONE, TrainingCues.FORM_INTRO, TrainingCues.FORM_READY, TrainingCues.FORM_LOST)
+    WALK_PLANS.forEach { plan ->
+        listOf(plan, plan.withoutWarmCool()).forEach { pl ->
+            pl.phases.forEachIndexed { i, ph ->
+                coach += TrainingCues.phaseStart(ph)
+                pl.phases.getOrNull(i + 1)?.let { coach += "Ten seconds. Next: ${TrainingCues.phaseName(it)}." }
+            }
+        }
+    }
+    (1..150).forEach { reps ->
+        val n = "${TrainingCues.spokenNumber(reps)}."
+        coach += n
+        if (reps % 5 == 0) { coach += "$n Nice work."; coach += "$n Keep going." }
+        else FormExercise.values().forEach { coach += "$n ${TrainingCues.shallowCorrection(it)}" }
+    }
+    return coach.distinct()
 }

@@ -87,7 +87,8 @@ class AiSafetyTest {
         assertTrue(CrisisWords.matches("I just want to die"))
         assertTrue(CrisisWords.matches("I don’t want to live"))
         assertFalse(CrisisWords.matches("I walked 5 miles today"))
-        val text = listOf(CrisisWords.ACT_NOW, CrisisWords.TRUSTED, CrisisWords.CALL, CrisisWords.journalReflection(true)).joinToString(" ")
+        val text = listOf(CrisisWords.ACT_NOW, CrisisWords.TRUSTED, CrisisWords.CALL, CrisisWords.FIND_HELPLINE, CrisisWords.FIND_HELPLINE_NOTE,
+            CrisisWords.COMMUNITY_HELD, CrisisWords.COMMUNITY_SHARE, CrisisWords.journalReflection(true)).joinToString(" ")
         assertFalse(Regex("""\d{3}""").containsMatchIn(text))
         assertTrue(CrisisWords.ACT_NOW.contains("local emergency number"))
     }

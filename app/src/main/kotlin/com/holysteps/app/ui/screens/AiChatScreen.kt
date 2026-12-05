@@ -43,6 +43,10 @@ import com.holysteps.app.ui.theme.*
 @Composable
 fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
     if (!state.aiFeaturesOn) { AiTurnedOff(state.user.contentMode.isFaith, onTurnOn = { viewModel.setAiFeatures(true) }); return }
+    // 18+ only: the birth year is asked once (one given in Profile or before a stake is reused).
+    val aiYear = remember(state.user.birthYear) { viewModel.aiBirthYear() }
+    if (aiYear == 0) { AiAgeQuestion(onSave = { viewModel.setAiBirthYear(it) }); return }
+    if (!com.holysteps.app.data.AiAge.adult(aiYear)) { AiUnder18(); return }
     val listState = rememberLazyListState()
     var inputText by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
@@ -384,5 +388,35 @@ private fun AiTurnedOff(faith: Boolean, onTurnOn: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
         Button(onClick = onTurnOn) { Text("Turn smart features on") }
+    }
+}
+
+/** Asked once, before the first chat. */
+@Composable
+private fun AiAgeQuestion(onSave: (Int) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val year = text.toIntOrNull() ?: 0
+    Column(Modifier.fillMaxSize().background(BgDark).padding(horizontal = 28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(com.holysteps.app.data.AiAge.ASK_TITLE, color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(com.holysteps.app.data.AiAge.ASK_BODY, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(value = text, onValueChange = { v -> text = v.filter { it.isDigit() }.take(4) }, singleLine = true,
+            label = { Text("Birth year") },
+            keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number, imeAction = ImeAction.Done))
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = { onSave(year) }, enabled = com.holysteps.app.data.AiAge.valid(year)) { Text("Continue") }
+    }
+}
+
+/** Under 18: no chat, and nothing is sent. */
+@Composable
+private fun AiUnder18() {
+    Column(Modifier.fillMaxSize().background(BgDark).padding(horizontal = 28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Chat isn't available", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(com.holysteps.app.data.AiAge.UNDER_18, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }

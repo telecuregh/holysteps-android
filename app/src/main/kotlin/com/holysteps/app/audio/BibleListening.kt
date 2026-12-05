@@ -17,8 +17,6 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -40,14 +38,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
-import kotlin.coroutines.resume
 
 /**
- * Plays the Bible aloud, verse by verse, from any chapter on: the narrator's recording where one exists (the
- * best-loved KJV chapters), otherwise the phone's own voice in the translation's language. Keeps going into the next
+ * Plays the Bible aloud, verse by verse, from any chapter on, in Grace's recordings only (the phone's own
+ * text-to-speech is never used; a translation she hasn't recorded says so instead). Keeps going into the next
  * chapter, follows a sleep timer, and pauses for calls, other audio and unplugged headphones. Listening comes with the
  * Faith plan; without it the first [PREVIEW_VERSES] verses play as a preview.
  */
@@ -77,7 +72,7 @@ object BibleListening {
         val sleepEndsAt: Long = 0L,
         /** Repeat for memorizing: 0 off, 1 this verse, 2 this chapter. The sleep timer still ends it. */
         val repeat: Int = 0,
-        /** Who is reading: "Grace", "Michael" or "your phone's voice". */
+        /** Who is reading (always "Grace"). */
         val reader: String = "",
         val preview: Boolean = false,
         /** The free preview finished: the screen offers the Faith plan. */
@@ -93,10 +88,8 @@ object BibleListening {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
     private var app: Context? = null
-    private var voice: String = VoicePacks.DEVICE_VOICE
+    private var voice: String = "af_heart"
     private var lang: String = "en"
-    private var tts: TextToSpeech? = null
-    private var ttsLang: String = ""
     private var focus: AudioFocusRequest? = null
     /** Verses heard in the current preview (kept across pause and resume). */
     private var previewHeard = 0
@@ -143,7 +136,6 @@ object BibleListening {
 
     fun pause() {
         job?.cancel(); job = null
-        runCatching { tts?.stop() }
         _state.update { it.copy(playing = false, loading = false) }
         releaseFocus()
     }
@@ -159,7 +151,6 @@ object BibleListening {
 
     fun stop() {
         job?.cancel(); job = null
-        runCatching { tts?.stop() }
         releaseFocus()
         _state.value = State(speed = _state.value.speed, repeat = _state.value.repeat)
     }
@@ -171,7 +162,6 @@ object BibleListening {
         val target = (s.verse + delta).coerceIn(1, s.verseCount.coerceAtLeast(1))
         val wasPlaying = s.playing
         job?.cancel(); job = null
-        runCatching { tts?.stop() }
         _state.update { it.copy(verse = target) }
         if (wasPlaying && !s.previewEnded) { _state.update { it.copy(playing = true) }; job = scope.launch { run(target) } }
     }
@@ -261,55 +251,6 @@ object BibleListening {
             } ?: run { stop(); return }
             _state.update { it.copy(book = next.first, ch = next.second, verse = 1, loading = true) }
             verse = 1
-        }
-    }
-
-    // ─── The phone's voice ───────────────────────────────────────────────────────────────────────
-
-    private suspend fun ensureTts(ctx: Context): Boolean {
-        val engine = tts ?: initTts(ctx) ?: return false
-        if (ttsLang != lang) {
-            val loc = Locale.forLanguageTag(lang)
-            val r = runCatching { engine.setLanguage(loc) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
-            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) return false
-            ttsLang = lang
-        }
-        voice.removePrefix(VoicePacks.DEVICE_VOICE).removePrefix(":").takeIf { it.isNotBlank() }?.let { wanted ->
-            runCatching { engine.voices?.firstOrNull { it.name == wanted && it.locale.language == Locale.forLanguageTag(lang).language }?.let { engine.voice = it } }
-        }
-        return true
-    }
-
-    private suspend fun initTts(ctx: Context): TextToSpeech? = withTimeoutOrNull(6_000) {
-        suspendCancellableCoroutine<TextToSpeech?> { cont ->
-            var engine: TextToSpeech? = null
-            engine = TextToSpeech(ctx) { status ->
-                val e = engine
-                if (status == TextToSpeech.SUCCESS && e != null) {
-                    e.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                    tts = e
-                    if (cont.isActive) cont.resume(e)
-                } else if (cont.isActive) cont.resume(null)
-            }
-        }
-    }
-
-    private suspend fun speak(text: String, speed: Float) {
-        val engine = tts ?: return
-        engine.setSpeechRate((0.95f * speed).coerceIn(0.4f, 2.2f))
-        withTimeoutOrNull(60_000) {
-            suspendCancellableCoroutine<Unit> { cont ->
-                val id = "bible_${System.nanoTime()}"
-                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { if (utteranceId == id && cont.isActive) cont.resume(Unit) }
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) { if (utteranceId == id && cont.isActive) cont.resume(Unit) }
-                    override fun onStop(utteranceId: String?, interrupted: Boolean) { if (utteranceId == id && cont.isActive) cont.resume(Unit) }
-                })
-                cont.invokeOnCancellation { runCatching { engine.stop() } }
-                if (cont.isActive) cont.resume(Unit)   // the phone's own voice is never used
-            }
         }
     }
 

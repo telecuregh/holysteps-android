@@ -110,26 +110,18 @@ private fun bandColor(b: Numbers.Band) = when (b) {
 // Readiness (Wellness Today)
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** The one readiness engine (Readiness.gather + score), the same one behind the men's daily mode. */
 @Composable
 fun readinessFor(state: AppState): Readiness.Result? {
     val ctx = LocalContext.current
     val lifts by BodyBasics.lifts.collectAsState()
     val habits by BodyBasics.habits.collectAsState()
-    val watch = remember(state.checkIns) { runCatching { WholeYou.watchHistory(ctx) }.getOrDefault(emptyMap<String, Int>() to emptyMap()) }
+    val nights by PhoneSleep.nights.collectAsState()
     val today = todayString(); val yday = daysAgoString(1)
-    val (sleep, rhr) = watch
-    val baseline = Readiness.median(rhr.filterKeys { it < today && it >= daysAgoString(28) }.values)
-    val c = state.todayCheckIn
-    return Readiness.score(Readiness.Input(
-        sleepMin = sleep[today] ?: state.wearForInsights()?.sleep?.minutes,
-        sleepRated = c?.sleep?.takeIf { it.isNotBlank() } ?: state.sleepQualityToday.takeIf { it.isNotBlank() },
-        rhrToday = rhr[today], rhrBaseline = baseline,
-        stepsYesterday = state.stepHistory[yday], stepGoal = state.user.stepGoal,
-        workedOutYesterday = state.coachLog.any { it.date == yday } || yday in state.programDates,
-        liftSetsYesterday = lifts.filter { it.date == yday }.sumOf { it.sets.size },
-        drinksLastNight = habits[yday]?.drinks ?: 0,
-        energyToday = c?.energy,
-    ))
+    return remember(state.checkIns, state.stepHistory, state.sleepQualityToday, state.coachLog, state.programDates, state.health, lifts, habits, nights, today) {
+        Readiness.score(Readiness.gather(ctx, today, state.stepHistory, state.user.stepGoal, state.todayCheckIn, state.sleepQualityToday,
+            workedOutYesterday = state.coachLog.any { it.date == yday } || yday in state.programDates))
+    }
 }
 
 @Composable
@@ -197,7 +189,7 @@ fun QuickLogCard(onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-fun FoodWaterScreen(onBack: () -> Unit) {
+fun FoodWaterScreen(onBack: () -> Unit, gender: UserGender = UserGender.UNSET, pregnant: Boolean = false) {
     val ctx = LocalContext.current
     val food by BodyBasics.food.collectAsState()
     val f = food[todayString()] ?: BodyBasics.FoodDay(todayString())
@@ -206,7 +198,10 @@ fun FoodWaterScreen(onBack: () -> Unit) {
     var full by remember { mutableStateOf(0) }
     DetailScreen("🥗 BODY", "Food & water", "A few taps a day. No calorie counting: what matters is enough water, enough protein, and mostly real food.", GreenPrimary, onBack) {
         GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-            Stepper("Water", f.water, "of 8 glasses (8 oz)", { BodyBasics.addWater(ctx, -1) }, { BodyBasics.addWater(ctx, 1) })
+            val waterGoal = SelfCareReminders.waterGoalFor(gender, pregnant)
+            Stepper("Water", f.water, "of $waterGoal glasses (8 oz)", { BodyBasics.addWater(ctx, -1) }, { BodyBasics.addWater(ctx, 1) })
+            Text("All drinks count. Drink more on hot days and when you work out. If your doctor has limited your fluids, follow that instead.",
+                color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(12.dp))
             Stepper("Protein", f.protein, "palm-size servings (aim for one each meal)", { BodyBasics.addProtein(ctx, -1) }, { BodyBasics.addProtein(ctx, 1) },
                 unitOne = "palm-size serving (aim for one each meal)")
@@ -271,7 +266,7 @@ private fun defaultMeal(): MealKind = Calendar.getInstance().get(Calendar.HOUR_O
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-fun HabitsScreen(onBack: () -> Unit) {
+fun HabitsScreen(onBack: () -> Unit, gender: UserGender = UserGender.UNSET, pregnant: Boolean = false) {
     val ctx = LocalContext.current
     val map by BodyBasics.habits.collectAsState()
     val h = map[todayString()] ?: BodyBasics.HabitDay(todayString())
@@ -297,9 +292,10 @@ fun HabitsScreen(onBack: () -> Unit) {
                 Text("Drinks: ${days.sumOf { it.drinks }} this week", color = TextPrimary, fontSize = 14.sp)
                 Text("Late caffeine: ${days.count { it.lateCaffeine }} days · late screens: ${days.count { it.lateScreens }} nights", color = TextSecondary, fontSize = 14.sp)
                 if (days.any { it.smoked }) Text("Smoked or vaped: ${days.count { it.smoked }} days. Your doctor or pharmacist can help you quit.", color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
-                if (days.sumOf { it.drinks } > 14) {
+                // NIAAA low-risk limits by sex: women 7 a week (3 a day), men 14 (4 a day); none in pregnancy.
+                DrinkLimits.warning(days.map { it.drinks }, gender, pregnant)?.let { w ->
                     Spacer(Modifier.height(6.dp))
-                    Text("That's more than 14 drinks in a week. Cutting back usually helps sleep, mood and weight within days.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text(w, color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
                 }
             }
         }
@@ -424,11 +420,25 @@ fun NumbersScreen(state: AppState, onBack: () -> Unit) {
             }
         }
         val latest = readings.groupBy { it.kind }.mapValues { (_, l) -> l.sortedBy { it.date } }
-        if (latest.isNotEmpty()) {
+        // Blood pressure lives in the one blood pressure store and is judged by the home average, not one reading.
+        LaunchedEffect(Unit) { BloodPressure.ensure(ctx) }
+        val bp by BloodPressure.readings.collectAsState()
+        val perinatal = state.user.cycleGoal == com.holysteps.app.data.CycleGoal.PREGNANT || state.user.cycleGoal == com.holysteps.app.data.CycleGoal.POSTPARTUM
+        val bpSummary = remember(bp, perinatal) { BloodPressure.summary(bp, perinatal) }
+        if (latest.isNotEmpty() || bpSummary != null) {
             Spacer(Modifier.height(20.dp))
             SectionHeader("Your numbers")
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                NumberKind.values().forEach { k ->
+                if (bpSummary != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(BgSurface).padding(12.dp)) {
+                    val last = bp.last()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(NumberKind.BP.label, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text("${last.sys}/${last.dia} ${NumberKind.BP.unit}", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(bpSummary, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                    Text("${bp.size} reading${if (bp.size == 1) "" else "s"} · edit them in Blood pressure", color = TextSubtle, fontSize = 12.sp)
+                }
+                NumberKind.values().filter { it != NumberKind.BP }.forEach { k ->
                     val list = latest[k] ?: return@forEach
                     val r = list.last(); val prev = list.dropLast(1).lastOrNull()
                     val shown = if (k == NumberKind.BP) "${r.value.toInt()}/${r.value2?.toInt() ?: 0}" else if (r.value % 1.0 == 0.0) "${r.value.toInt()}" else "${r.value}"

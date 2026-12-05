@@ -98,6 +98,15 @@ object BodyBasics {
             o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { a -> (0 until a.length()).map { a.getInt(it) }.toSet() } }
         }.getOrElse { emptyMap() }
         loaded = true
+        // One blood pressure store: readings older versions kept here move to BloodPressure (averaged by sitting and
+        // by week there). Moved first, then taken off this list, so a crash in between only leaves a duplicate that
+        // the next start skips.
+        val oldBp = _numbers.value.filter { it.kind == NumberKind.BP }
+        if (oldBp.isNotEmpty()) runCatching {
+            BloodPressure.importLegacy(ctx, oldBp.map { Triple(it.date, it.value.roundToInt(), (it.value2 ?: 0.0).roundToInt()) })
+            _numbers.value = _numbers.value - oldBp.toSet()
+            save(ctx)
+        }
     }
 
     private fun save(ctx: Context) {
@@ -151,7 +160,14 @@ object BodyBasics {
     }
     fun removeLift(ctx: Context, atMs: Long) { _lifts.value = _lifts.value.filterNot { it.atMs == atMs }; save(ctx) }
 
-    fun addReading(ctx: Context, r: Reading) { _numbers.value = _numbers.value + r; save(ctx) }
+    /** Blood pressure goes to the one blood pressure store ([BloodPressure]); every other number is kept here. */
+    fun addReading(ctx: Context, r: Reading) {
+        if (r.kind == NumberKind.BP) {
+            BloodPressure.add(ctx, BloodPressure.Reading(BloodPressure.timeForDay(r.date), r.value.roundToInt(), (r.value2 ?: 0.0).roundToInt()))
+            return
+        }
+        _numbers.value = _numbers.value + r; save(ctx)
+    }
     fun removeReading(ctx: Context, r: Reading) { _numbers.value = _numbers.value - r; save(ctx) }
 
     fun markTrackDay(ctx: Context, trackId: String, day: Int) {
@@ -169,10 +185,15 @@ object BodyBasics {
 // Pure logic (no Android), unit-tested.
 // ════════════════════════════════════════════════════════════════════════════
 
-/** The morning readiness number. */
+/**
+ * The ONE morning readiness engine. Both the Insights "Readiness today" card and the men's daily mode (MensReadiness,
+ * the Men "Today" ring and the daily coach) read this, so they can never disagree. Inputs: sleep (ring or watch, else
+ * this phone's own estimate, marked "estimated", else the check-in rating), resting heart rate and HRV against the
+ * person's own usual, yesterday's load against their usual steps (or step goal), last night's drinks, and today's energy.
+ */
 object Readiness {
     data class Input(
-        val sleepMin: Int?,            // last night, from a ring or watch
+        val sleepMin: Int?,            // last night, from a ring or watch (or this phone, see sleepEstimated)
         val sleepRated: String?,       // "poor" | "okay" | "great", from today's check-in
         val rhrToday: Int?,
         val rhrBaseline: Int?,         // their usual, the median of the last weeks
@@ -182,6 +203,12 @@ object Readiness {
         val liftSetsYesterday: Int,
         val drinksLastNight: Int,
         val energyToday: Int?,         // 1..5 from today's check-in
+        val hrv: Int? = null,
+        val hrvBaseline: Int? = null,
+        /** Their usual daily steps (7-day average); when known, "a big day" is judged against it rather than the goal. */
+        val stepsUsual: Int? = null,
+        /** [sleepMin] is this phone's own estimate (no ring or watch): said so in the reasons. */
+        val sleepEstimated: Boolean = false,
     )
 
     data class Result(val score: Int, val label: String, val advice: String, val reasons: List<String>)
@@ -194,7 +221,8 @@ object Readiness {
             known++
             val h = i.sleepMin / 60.0
             s += when { h >= 7.5 -> 15.0; h >= 6.5 -> 5.0; h >= 5.5 -> -10.0; else -> -25.0 }
-            reasons += "You slept ${i.sleepMin / 60}h ${i.sleepMin % 60}m" + when { h >= 7.5 -> ", a full night."; h >= 6.5 -> "."; else -> ", less than you need." }
+            reasons += (if (i.sleepEstimated) "You slept about ${i.sleepMin / 60}h ${i.sleepMin % 60}m (estimated by your phone)" else "You slept ${i.sleepMin / 60}h ${i.sleepMin % 60}m") +
+                when { h >= 7.5 -> ", a full night."; h >= 6.5 -> "."; else -> ", less than you need." }
         } else if (i.sleepRated != null && i.sleepRated.isNotBlank()) {
             known++
             when (i.sleepRated) { "great" -> { s += 10; reasons += "You said you slept well." }; "poor" -> { s -= 20; reasons += "You said you slept poorly." }; else -> reasons += "You said you slept okay." }
@@ -208,8 +236,17 @@ object Readiness {
                 d <= -2 -> { s += 5; reasons += "Your resting heart rate is below your normal: well recovered." }
             }
         }
-        val big = (i.stepsYesterday != null && i.stepGoal > 0 && i.stepsYesterday >= i.stepGoal * 1.5) || (i.workedOutYesterday && i.liftSetsYesterday >= 12)
-        val rest = i.stepsYesterday != null && i.stepGoal > 0 && i.stepsYesterday < i.stepGoal * 0.5 && !i.workedOutYesterday && i.liftSetsYesterday == 0
+        if (i.hrv != null && i.hrvBaseline != null && i.hrvBaseline > 0 && i.hrv > 0) {
+            known++
+            when {
+                i.hrv <= i.hrvBaseline * 0.7 -> { s -= 20; reasons += "Your heart rate variability is well below your usual, a sign your body is under strain." }
+                i.hrv <= i.hrvBaseline * 0.85 -> { s -= 10; reasons += "Your heart rate variability is below your usual." }
+                i.hrv >= i.hrvBaseline -> { s += 5; reasons += "Your heart rate variability is at or above your usual." }
+            }
+        }
+        val usual = i.stepsUsual?.takeIf { it > 0 } ?: i.stepGoal
+        val big = (i.stepsYesterday != null && usual > 0 && i.stepsYesterday >= usual * 1.5) || (i.workedOutYesterday && i.liftSetsYesterday >= 12)
+        val rest = i.stepsYesterday != null && usual > 0 && i.stepsYesterday < usual * 0.5 && !i.workedOutYesterday && i.liftSetsYesterday == 0
         if (i.stepsYesterday != null || i.workedOutYesterday || i.liftSetsYesterday > 0) {
             known++
             if (big) { s -= 10; reasons += "Yesterday was a big day for your body." }
@@ -232,6 +269,55 @@ object Readiness {
         }
         return Result(score, label, advice, reasons)
     }
+
+    /** The men's daily mode for a readiness result: the same four bands as the card's labels. No data: a normal day. */
+    fun phaseFor(r: Result?): MensPhase = when {
+        r == null -> MensPhase.BUILD
+        r.score >= 80 -> MensPhase.PEAK
+        r.score >= 60 -> MensPhase.BUILD
+        r.score >= 40 -> MensPhase.REST
+        else -> MensPhase.RESET
+    }
+
+    /**
+     * Today's input from everything on the phone: the ring or watch (sleep, resting heart rate and HRV with their
+     * baselines), this phone's sleep estimate when there's no wearable night, today's check-in, yesterday's steps,
+     * workouts and lifts, and last night's drinks. [wear] is the latest ring or watch reading (none when nothing is connected).
+     */
+    fun gather(
+        ctx: Context?, today: String, stepHistory: Map<String, Int>, stepGoal: Int, checkIn: DailyCheckIn?,
+        sleepQualityToday: String = "", workedOutYesterday: Boolean = false,
+        wear: com.holysteps.app.health.HealthSnapshot? = runCatching { com.holysteps.app.health.HealthSync.ui.value.snapshot }.getOrNull(),
+    ): Input {
+        val yday = SeasonDates.plusDays(today, -1)
+        val watch = ctx?.let { runCatching { WholeYou.watchHistory(it) }.getOrNull() } ?: (emptyMap<String, Int>() to emptyMap())
+        val (sleepHist, rhrHist) = watch
+        val monthAgo = SeasonDates.plusDays(today, -28)
+        val rhrBase = median(rhrHist.filterKeys { it < today && it >= monthAgo }.values) ?: wear?.restingHrBaseline
+        val wearSleep = sleepHist[today] ?: wear?.sleepByDay?.get(today) ?: wear?.sleep?.minutes?.takeIf { wear.sleepByDay.isEmpty() }
+        val phoneSleep = if (wearSleep == null) phoneSleepLastNight(today) else null
+        val week = (2..8).mapNotNull { stepHistory[SeasonDates.plusDays(today, -it)] }.filter { it > 0 }
+        return Input(
+            sleepMin = wearSleep ?: phoneSleep,
+            sleepRated = checkIn?.sleep?.takeIf { it.isNotBlank() } ?: sleepQualityToday.takeIf { it.isNotBlank() },
+            rhrToday = rhrHist[today] ?: wear?.restingHr, rhrBaseline = rhrBase,
+            stepsYesterday = stepHistory[yday]?.takeIf { it > 0 }, stepGoal = stepGoal,
+            workedOutYesterday = workedOutYesterday,
+            liftSetsYesterday = BodyBasics.lifts.value.filter { it.date == yday }.sumOf { it.sets.size },
+            drinksLastNight = BodyBasics.habits.value[yday]?.drinks ?: 0,
+            energyToday = checkIn?.energy?.takeIf { it in 1..5 },
+            hrv = wear?.hrvMs, hrvBaseline = wear?.hrvBaseline,
+            stepsUsual = week.takeIf { it.size >= 3 }?.average()?.toInt(),
+            sleepEstimated = wearSleep == null && phoneSleep != null,
+        )
+    }
+
+    /** Minutes of the phone's sleep estimate for the night that ended on [today], or null. */
+    private fun phoneSleepLastNight(today: String): Int? = runCatching {
+        PhoneSleep.nights.value.lastOrNull {
+            java.time.Instant.ofEpochMilli(it.endMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == today
+        }?.minutes?.takeIf { it in 60..960 }
+    }.getOrNull()
 
     fun median(values: Collection<Int>): Int? = values.sorted().takeIf { it.isNotEmpty() }?.let { it[it.size / 2] }
 }

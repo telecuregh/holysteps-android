@@ -38,12 +38,13 @@ import kotlin.coroutines.resume
  * small "voice pack": every spoken line as its own MP3, joined into one file, plus
  * a JSON index of where each line sits. A pack is downloaded once, checked against
  * its SHA-256, kept on the phone, and works offline from then on. A line with no
- * recording (or no pack at all) simply falls back to the phone's own voice.
+ * recording (or no pack at all) is never read by the phone's own text-to-speech:
+ * callers skip it, keep time silently, or (the workout coach) give a short beep.
  */
 object VoicePacks {
 
     const val BASE_URL = "https://holysteps.org/voice"
-    /** The narrator preference value for "use the phone's built-in voice". */
+    /** A narrator value older builds saved for the phone's built-in voice. Never played: it is treated as Grace. */
     const val DEVICE_VOICE = "device"
 
     data class Voice(val id: String, val name: String, val description: String, val gender: String)
@@ -136,7 +137,7 @@ object VoicePacks {
      * (a re-recorded version, if the server has one, is fetched quietly in the background);
      * otherwise it is downloaded, with [onProgress] from 0 to 1. [latest] insists on the
      * server's current version when it can be had. Returns null when no copy can be had
-     * (offline on first use, server down) — callers then use the phone voice.
+     * (offline on first use, server down) — callers then say so or beep; never the phone's voice.
      *
      * In Spanish, a session the server has no Spanish recording of (it isn't in the voice index) plays Grace's English
      * recording instead of nothing ([fallbackVoice]).
@@ -461,7 +462,7 @@ object VoicePacks {
 }
 
 /**
- * The narrator this person hears: their saved choice, or Grace by default. "device" / "device:<name>" mean the phone's own voice.
+ * The narrator this person hears: their saved choice, or Grace by default. A phone voice saved by an older build becomes Grace.
  */
 fun AppState.narratorVoice(): String {
     val saved = sanctuaryVoice

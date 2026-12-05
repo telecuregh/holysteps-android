@@ -146,7 +146,9 @@ class CoachLogicTest {
     private fun ci(energy: Int, sleep: String = "", mood: Int = 3) = DailyCheckIn("2026-11-10", mood, energy, 3, 3, sleep)
 
     @Test fun checkInTunesTheZone() {
-        assertEquals(EnergyZone.HIGH, buildDailyCoachPlan(input()).zone)
+        // The cycle phase never sets the day harder: follicular is a steady day until she says she feels great.
+        assertEquals(EnergyZone.STEADY, buildDailyCoachPlan(input()).zone)
+        assertEquals(EnergyZone.HIGH, buildDailyCoachPlan(input(checkIn = ci(5))).zone)
         assertEquals(EnergyZone.RECOVER, buildDailyCoachPlan(input(checkIn = ci(1))).zone)
         assertEquals(EnergyZone.LOW, buildDailyCoachPlan(input(checkIn = ci(2))).zone)
         assertEquals(EnergyZone.STEADY, buildDailyCoachPlan(input(checkIn = ci(4, sleep = "poor"))).zone)

@@ -53,8 +53,9 @@ import java.util.Locale
  * is the point — it just also shows a gentle crisis-resource note.
  */
 @Composable
-fun TestimonyWallScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) {
+fun TestimonyWallScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit, onNavigate: (String) -> Unit = {}) {
     val wall by viewModel.testimonyWall.collectAsState()
+    val crisisHold by viewModel.communityCrisis.collectAsState()
     var showCompose by remember { mutableStateOf(false) }
     var showAnswer by remember { mutableStateOf(false) }
     val question = remember { DailyQuestion.today() }
@@ -180,6 +181,15 @@ fun TestimonyWallScreen(viewModel: AppViewModel, state: AppState, onBack: () -> 
         ComposeTestimonyDialog(
             onPost = { type, text, anon -> viewModel.postTestimony(type, text, anon); showCompose = false },
             onDismiss = { showCompose = false }
+        )
+    }
+
+    // Crisis words in a post or comment: the private crisis card first, before anything is posted or any plan check.
+    if (crisisHold != null) {
+        com.holysteps.app.ui.components.CommunityCrisisDialog(
+            onShare = { viewModel.publishAfterCrisisCard() },
+            onSafetyPlan = { viewModel.dismissCommunityCrisis(); onNavigate(com.holysteps.app.data.CrisisWords.SAFETY_PLAN_ROUTE) },
+            onDismiss = { viewModel.dismissCommunityCrisis() }
         )
     }
 
@@ -315,7 +325,7 @@ private fun TestimonyCard(
             }
         }
 
-        if (post.flagged && isPrayerRequest) {
+        if (post.flagged) {   // every post type with crisis words, not only prayer requests
             Spacer(Modifier.height(8.dp))
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))

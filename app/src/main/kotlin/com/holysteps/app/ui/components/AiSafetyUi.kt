@@ -37,8 +37,9 @@ fun AiNotAPersonLabel(modifier: Modifier = Modifier) {
 }
 
 /**
- * The local crisis card: shown on the phone (no AI) when a chat message or journal entry has crisis words, and for any
- * screening answer about self-harm. No hotline names or numbers; the call button opens the dialer empty.
+ * The local crisis card: shown on the phone (no AI) when a chat message, journal entry or community post/comment has
+ * crisis words, and for any screening answer about self-harm. No hotline names or numbers: the call button opens the
+ * dialer empty, and "Find a helpline near you" opens an international directory of crisis lines by country.
  * [onSafetyPlan] opens the safety plan (null hides that button).
  */
 @Composable
@@ -54,9 +55,44 @@ fun CrisisCard(modifier: Modifier = Modifier, onSafetyPlan: (() -> Unit)?) {
         Text(CrisisWords.TRUSTED, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(10.dp))
         CrisisButton("📞 ${CrisisWords.CALL}", filled = true) { CrisisLine.openDialer(ctx) }
+        Spacer(Modifier.height(8.dp))
+        // A directory of crisis lines by country: the app itself never names a hotline or a number.
+        CrisisButton(CrisisWords.FIND_HELPLINE, filled = false) { openHelplineDirectory(ctx) }
+        Text(CrisisWords.FIND_HELPLINE_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
         if (onSafetyPlan != null) {
             Spacer(Modifier.height(8.dp))
             CrisisButton(CrisisWords.SAFETY_PLAN, filled = false, onClick = onSafetyPlan)
+        }
+    }
+}
+
+private fun openHelplineDirectory(ctx: android.content.Context) {
+    runCatching {
+        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(CrisisLine.DIRECTORY))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+/**
+ * The private crisis card for a community post or comment with crisis words (Testimony Wall, Cycle Circles). It shows
+ * before anything is posted and before any plan check, for free and paid users alike. Nothing is shared unless the
+ * person taps [onShare]; [onSafetyPlan] and [onDismiss] post nothing.
+ */
+@Composable
+fun CommunityCrisisDialog(onShare: () -> Unit, onSafetyPlan: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SolidSurface)
+                .verticalScroll(rememberScrollState()).padding(16.dp)
+        ) {
+            CrisisCard(onSafetyPlan = onSafetyPlan)
+            Spacer(Modifier.height(12.dp))
+            Text(CrisisWords.COMMUNITY_HELD, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text(CrisisWords.COMMUNITY_NOT_NOW) }
+                OutlinedButton(onClick = onShare, modifier = Modifier.weight(1f)) { Text(CrisisWords.COMMUNITY_SHARE, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+            }
         }
     }
 }

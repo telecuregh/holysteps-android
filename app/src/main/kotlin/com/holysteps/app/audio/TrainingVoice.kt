@@ -21,7 +21,8 @@ import kotlinx.coroutines.launch
  *
  * The voice is always Grace: her recordings of every coaching line live in one small pack ([GraceExtras.COACH]),
  * downloaded once and kept for offline use. The phone's own text-to-speech is never used. A line that has no
- * recording is skipped (the beeps still count the person down), and [status] says when the recordings can't be had.
+ * recording (or no pack at all) gives a short soft tone instead, so the person still hears that something changed,
+ * and [status] says when the recordings can't be had.
  * The countdown tones are made on their own, so they keep working with the voice off.
  */
 class TrainingVoice(context: Context) {
@@ -40,7 +41,9 @@ class TrainingVoice(context: Context) {
         /** A new step begins. */
         CHANGE(ToneGenerator.TONE_PROP_BEEP2, 250),
         /** The workout is finished. */
-        DONE(ToneGenerator.TONE_PROP_ACK, 400)
+        DONE(ToneGenerator.TONE_PROP_ACK, 400),
+        /** A coaching line Grace hasn't recorded (or her recordings couldn't be had): a short tone in its place. */
+        CUE(ToneGenerator.TONE_PROP_PROMPT, 150)
     }
 
     private val app = context.applicationContext
@@ -50,6 +53,8 @@ class TrainingVoice(context: Context) {
     private var speaking: Job? = null
     @Volatile private var pack: VoicePacks.Pack? = null
     @Volatile private var closed = false
+    /** When the last tone sounded, so a missing line right after a step-change beep doesn't double it. */
+    @Volatile private var lastBeepAt = 0L
 
     private val _status = MutableStateFlow(Status.STARTING)
     val status: StateFlow<Status> = _status.asStateFlow()
@@ -73,10 +78,18 @@ class TrainingVoice(context: Context) {
         speaking = scope.launch {
             if (!flush) previous?.join()
             loading.join()
-            val p = pack ?: return@launch
             if (muted || closed) return@launch
-            if (!(I18n.spanish && VoicePacks.playCue(app, p, tr(text)))) VoicePacks.playCue(app, p, text)
+            val p = pack
+            // Grace's recording (her Spanish one first in Spanish). No recording: a short tone, never the phone's voice.
+            val played = p != null && ((I18n.spanish && VoicePacks.playCue(app, p, tr(text))) || VoicePacks.playCue(app, p, text))
+            if (!played && !muted && !closed) cueTone()
         }
+    }
+
+    /** The stand-in for a line with no recording; skipped when another tone sounded a moment ago. */
+    private fun cueTone() {
+        if (android.os.SystemClock.elapsedRealtime() - lastBeepAt < CUE_TONE_GAP_MS) return
+        beep(Beep.CUE)
     }
 
     /** Stops speaking now (a pause, a skip, leaving the screen). */
@@ -84,8 +97,11 @@ class TrainingVoice(context: Context) {
 
     fun beep(kind: Beep) {
         if (closed) return
-        val t = tone ?: runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, TONE_VOLUME) }.getOrNull()?.also { tone = it } ?: return
-        runCatching { t.startTone(kind.tone, kind.ms) }
+        synchronized(this) {
+            val t = tone ?: runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, TONE_VOLUME) }.getOrNull()?.also { tone = it } ?: return
+            lastBeepAt = android.os.SystemClock.elapsedRealtime()
+            runCatching { t.startTone(kind.tone, kind.ms) }
+        }
     }
 
     /** True when the music volume is all the way down, which would make the coach and the beeps inaudible. */
@@ -94,13 +110,16 @@ class TrainingVoice(context: Context) {
     fun shutdown() {
         closed = true
         scope.cancel()
-        runCatching { tone?.release() }
-        tone = null
+        synchronized(this) {
+            runCatching { tone?.release() }
+            tone = null
+        }
     }
 
     companion object {
         private const val GRACE = "af_heart"
         private const val TONE_VOLUME = 70
+        private const val CUE_TONE_GAP_MS = 700L
         private const val PREFS = "training_voice"
         private const val KEY_ON = "spoken_coaching"
 

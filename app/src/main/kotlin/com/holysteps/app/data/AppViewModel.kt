@@ -1245,7 +1245,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         todaySteps = todaySteps,
                         currentCycleDay = cycleDay,
                         cyclePhase = cyclePhase,
-                        mensPhase = if (gender == UserGender.MALE) MensReadiness.today(stepHistory, checkIns, today).phase else MensPhase.BUILD,
+                        mensPhase = if (gender == UserGender.MALE) SeasonDates.plusDays(today, -1).let { yd ->
+                            MensReadiness.today(stepHistory, checkIns, today, getApplication(), stepGoal,
+                                coachLog.any { it.date == yd } || yd in (prefs[PrefKeys.PROGRAM_DATES] ?: "").split("|"), sleepQuality).phase
+                        } else MensPhase.BUILD,
                         prayerStreakDays = prayerStreak,
                         bibleReadingDay = bibleDay,
                         dailyVerse = verse,
@@ -2231,6 +2234,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val current = prefs[PrefKeys.USER_GENDER]?.let { runCatching { UserGender.valueOf(it) }.getOrNull() } ?: UserGender.UNSET
             if (current == UserGender.UNSET) prefs[PrefKeys.USER_GENDER] = gender.name
         }
+    }
+    /** The self-attested birth year for AI chat (see AiAge): Profile's, else the stakes one, else 0. */
+    fun aiBirthYear(): Int = AiAge.year(_state.value.user.birthYear, WebStakes.ageYear(getApplication()))
+
+    /** Saved once from the chat's age question: kept as the profile birth year (and for stakes, if not given yet). */
+    fun setAiBirthYear(year: Int) {
+        if (!AiAge.valid(year)) return
+        if (WebStakes.ageYear(getApplication()) <= 0) WebStakes.setAgeYear(getApplication(), year)
+        _state.update { it.copy(user = it.user.copy(birthYear = year)) }
+        updateBirthYear(year)
     }
     fun updateBirthYear(year: Int) = viewModelScope.launch {
         dataStore.edit { prefs -> if (year <= 0) prefs.remove(PrefKeys.BIRTH_YEAR) else prefs[PrefKeys.BIRTH_YEAR] = year }
@@ -5110,9 +5123,13 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
             val systemPrompt = if (fullPrompt.length > 7900) fullPrompt.take(7900) else fullPrompt
             // The person turned AI off (Profile): nothing leaves the phone, whoever asks.
             if (!_state.value.aiFeaturesOn) throw Exception("AI features are turned off in Profile.")
+            // 18+ only (asked once before the first chat; the server checks it again). Nothing is sent otherwise.
+            val birthYear = aiBirthYear()
+            if (birthYear == 0) throw Exception(AiAge.ASK_TITLE)
+            if (!AiAge.adult(birthYear)) throw Exception(AiAge.UNDER_18)
             // 1) HolySteps' own server: the AI keys live there, not in the app.
             val proxyFailure: Exception? = try {
-                AiProxy.chat(systemPrompt, history, healthCtx)?.let { return@withContext it }
+                AiProxy.chat(systemPrompt, history, healthCtx, birthYear)?.let { return@withContext it }
                 null
             } catch (e: AiProxy.Unavailable) { e }
 
@@ -6313,7 +6330,9 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     }
 
     /** [anonymous]: the post shows "A member" instead of a name (the circle's moderator can still remove it). */
-    fun postToCycleCircle(text: String, anonymous: Boolean = false) {
+    fun postToCycleCircle(text: String, anonymous: Boolean = false, afterCrisisCard: Boolean = false) {
+        // Crisis words: the private crisis card comes first, for free and paid alike, before any plan check.
+        if (!afterCrisisCard && holdForCrisisCard(text) { postToCycleCircle(text, anonymous, afterCrisisCard = true) }) return
         if (needsPlanForGroups()) return
         val circleId = _cycleCircles.value.selectedCircleId.ifBlank { return }
         val uid = _state.value.firebaseUid.ifBlank { return }
@@ -6798,13 +6817,17 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     /** `type` is TESTIMONY or PRAYER_REQUEST; `text` is trimmed/length-capped
      *  to match firestore.rules (600 chars). A self-harm-keyword flag never
      *  hides the post — community support is the point — it only tells the
-     *  UI to show a gentle crisis-resource note alongside it. */
-    fun postTestimony(type: TestimonyType, text: String, anonymous: Boolean) {
+     *  UI to show a gentle crisis-resource note alongside it. The writer sees
+     *  the private crisis card first (before any plan check), and a flagged
+     *  post earns no points or celebration. */
+    fun postTestimony(type: TestimonyType, text: String, anonymous: Boolean, afterCrisisCard: Boolean = false) {
+        if (!afterCrisisCard && holdForCrisisCard(text) { postTestimony(type, text, anonymous, afterCrisisCard = true) }) return
         if (needsPlanForGroups()) return
         val uid = _state.value.firebaseUid.ifBlank { return }
         val display = _state.value.firebaseDisplayName.ifBlank { "A believer" }
         val trimmed = text.trim().take(600)
         if (trimmed.isBlank()) return
+        val flagged = circlePostNeedsFlag(trimmed)
         viewModelScope.launch {
             try {
                 repo.createTestimony(
@@ -6812,10 +6835,11 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                     TestimonyPostDoc(
                         authorKey = wallKeyFor(anonymous), authorName = if (anonymous) "" else display, anonymous = anonymous,
                         type = type.name, text = trimmed, createdAt = System.currentTimeMillis(),
-                        flagged = circlePostNeedsFlag(trimmed)
+                        flagged = flagged
                     )
                 )
-                celebrate(
+                // No points, confetti or "shared!" for a post with crisis words.
+                if (!flagged) celebrate(
                     RewardEvent(
                         points = 8,
                         title = when (type) { TestimonyType.TESTIMONY -> "Testimony shared 🎉"; TestimonyType.PRAYER_REQUEST -> "Prayer request shared 🙏"; TestimonyType.DISCUSSION -> "Answer shared 💬" },
@@ -6915,7 +6939,9 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         _testimonyWall.update { it.copy(openPostId = "", comments = emptyList()) }
     }
 
-    fun postTestimonyComment(postId: String, text: String, anonymous: Boolean) {
+    fun postTestimonyComment(postId: String, text: String, anonymous: Boolean, afterCrisisCard: Boolean = false) {
+        // Comments get the same crisis check as posts: the private card first, then (if they choose) the comment.
+        if (!afterCrisisCard && holdForCrisisCard(text) { postTestimonyComment(postId, text, anonymous, afterCrisisCard = true) }) return
         if (needsPlanForGroups()) return
         val uid = _state.value.firebaseUid.ifBlank { return }
         val display = _state.value.firebaseDisplayName.ifBlank { "A believer" }
@@ -6927,12 +6953,38 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                     uid, postId,
                     TestimonyCommentDoc(
                         authorKey = wallKeyFor(anonymous), authorName = if (anonymous) "" else display,
-                        anonymous = anonymous, text = trimmed, createdAt = System.currentTimeMillis()
+                        anonymous = anonymous, text = trimmed, createdAt = System.currentTimeMillis(),
+                        flagged = circlePostNeedsFlag(trimmed)
                     )
                 )
             } catch (_: Exception) {}
         }
     }
+
+    // ── Crisis card before community posting ──────────────────────────────────
+    // A post or comment with crisis words (CrisisWords, the one shared list) is held on the phone and the private
+    // crisis card shows first, for free and paid users alike, before any plan check. The person can still share it
+    // afterwards (that path needs a plan like any post); help never waits behind the plans screen.
+
+    private val _communityCrisis = MutableStateFlow<CommunityCrisisHold?>(null)
+    val communityCrisis: StateFlow<CommunityCrisisHold?> = _communityCrisis.asStateFlow()
+
+    /** True (and the card shown) when [text] has crisis words; [publish] runs only if the person chooses to share. */
+    private fun holdForCrisisCard(text: String, publish: () -> Unit): Boolean {
+        if (text.isBlank() || !CrisisWords.matches(text)) return false
+        _communityCrisis.value = CommunityCrisisHold(publish)
+        return true
+    }
+
+    /** "Share it anyway" on the crisis card: posts it now (the plans screen still applies to posting). */
+    fun publishAfterCrisisCard() {
+        val hold = _communityCrisis.value ?: return
+        _communityCrisis.value = null
+        hold.publish()
+    }
+
+    /** "Not now", back, or leaving for the safety plan: nothing is posted. */
+    fun dismissCommunityCrisis() { _communityCrisis.value = null }
 
     fun deleteTestimonyComment(postId: String, commentId: String) {
         val mine = commentId in _testimonyWall.value.myCommentIds

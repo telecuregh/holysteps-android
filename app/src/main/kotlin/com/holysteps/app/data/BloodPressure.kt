@@ -55,7 +55,13 @@ object BloodPressure {
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    @Volatile private var loaded = false
+
+    /** Loads the saved readings once, so a save never writes over readings that weren't read yet. */
+    fun ensure(ctx: Context) { if (!loaded) init(ctx) }
+
     fun init(ctx: Context) {
+        loaded = true
         val p = prefs(ctx)
         val arr = runCatching { JSONArray(LocalCrypto.openString(p.getString("r", null)) ?: "[]") }.getOrElse { JSONArray() }
         _readings.value = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { o ->
@@ -69,8 +75,47 @@ object BloodPressure {
         prefs(ctx).edit().putString("r", LocalCrypto.sealString(arr.toString())).apply()
     }
 
-    fun add(ctx: Context, r: Reading) { _readings.value = (_readings.value + r).sortedBy { it.atMs }.takeLast(2000); save(ctx) }
-    fun remove(ctx: Context, r: Reading) { _readings.value = _readings.value - r; save(ctx) }
+    fun add(ctx: Context, r: Reading) { ensure(ctx); _readings.value = (_readings.value + r).sortedBy { it.atMs }.takeLast(2000); save(ctx) }
+    fun remove(ctx: Context, r: Reading) { ensure(ctx); _readings.value = _readings.value - r; save(ctx) }
+
+    // ── One store: "Know your numbers" saves blood pressure here too (BodyBasics.addReading) ──
+
+    /** When a reading logged by day only ([date], yyyy-MM-dd) is counted: now for today, else noon that day. */
+    fun timeForDay(date: String, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Long {
+        val d = runCatching { LocalDate.parse(date) }.getOrNull() ?: return now
+        return if (d == Instant.ofEpochMilli(now).atZone(zone).toLocalDate()) now else d.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+    }
+
+    /** Pure: [have] plus the old "Know your numbers" readings ([legacy]: date, top, bottom), without duplicates. */
+    fun merged(have: List<Reading>, legacy: List<Triple<String, Int, Int>>, zone: ZoneId = ZoneId.systemDefault()): List<Reading> {
+        val keys = have.map { Triple(it.atMs, it.sys, it.dia) }.toMutableSet()
+        val add = legacy.mapNotNull { (date, sys, dia) ->
+            if (sys <= 0 || dia <= 0) return@mapNotNull null
+            val t = runCatching { LocalDate.parse(date).atTime(12, 0).atZone(zone).toInstant().toEpochMilli() }.getOrNull() ?: return@mapNotNull null
+            Reading(t, sys, dia, note = "Know your numbers").takeIf { keys.add(Triple(t, sys, dia)) }
+        }
+        return (have + add).sortedBy { it.atMs }.takeLast(2000)
+    }
+
+    /** Moves blood pressure entries kept by older versions in "Know your numbers" into this store (BodyBasics.init). */
+    fun importLegacy(ctx: Context, legacy: List<Triple<String, Int, Int>>) {
+        if (legacy.isEmpty()) return
+        ensure(ctx)
+        _readings.value = merged(_readings.value, legacy)
+        save(ctx)
+    }
+
+    /**
+     * What "Know your numbers" shows for blood pressure: classified by the home average (AHA/ACC 2025), never by one
+     * reading, except that a very high reading (or a high one in pregnancy or after birth) is said at once.
+     */
+    fun summary(list: List<Reading>, perinatal: Boolean, now: Long = System.currentTimeMillis()): String? {
+        val s = sittings(list); val last = s.lastOrNull() ?: return null
+        alert(list, perinatal, now)?.takeIf { it.level == Numbers.Band.URGENT || (perinatal && it.level == Numbers.Band.HIGH) }?.let { return it.words }
+        val week = window(s, 7, now); val avg = average(week)
+        return if (avg != null && week.size >= 6) "Your 7-day home average is ${avg.sys}/${avg.dia} from ${avg.sittings} sittings: ${category(avg.sys, avg.dia).lowercase()}."
+            else "Last: ${last.sys}/${last.dia}. One reading can't tell your blood pressure: for 7 days, sit 5 minutes and take 2 readings each morning and evening. Your average shows here and in Blood pressure."
+    }
 
     fun setReminders(ctx: Context, rem: Reminders) {
         _reminders.value = rem

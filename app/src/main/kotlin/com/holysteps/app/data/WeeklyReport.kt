@@ -23,7 +23,10 @@ object WeeklyReport {
         val calm: List<CalmReading> = emptyList(),
         val breath: List<BreathPace.Reading> = emptyList(),
         val prayerStreak: Int = 0,
-        val nowMs: Long = System.currentTimeMillis()
+        val nowMs: Long = System.currentTimeMillis(),
+        /** Last 7 days: active minutes from walks plus workouts, and days with strength work (null = not known). */
+        val activeMinutes: Int? = null,
+        val strengthDays: Int? = null
     )
 
     data class Section(val emoji: String, val title: String, val lines: List<String>)
@@ -59,6 +62,15 @@ object WeeklyReport {
         }
         val workouts = week.count { it in i.coachDays }
         if (workouts > 0) body += "Workouts: $workouts this week."
+        // The US activity guidelines: 150 active minutes (walks and workouts) and strength work on 2 days a week.
+        i.activeMinutes?.takeIf { it > 0 }?.let { m ->
+            body += if (m >= WEEKLY_ACTIVE_TARGET_MIN) "Active minutes: $m, past the $WEEKLY_ACTIVE_TARGET_MIN a week guidelines recommend."
+                else "Active minutes: $m of $WEEKLY_ACTIVE_TARGET_MIN, from walks and workouts."
+        }
+        i.strengthDays?.let { d ->
+            if (d > 0 || (i.activeMinutes ?: 0) > 0) body += if (d >= WEEKLY_STRENGTH_TARGET_DAYS) "Strength days: $d, the $WEEKLY_STRENGTH_TARGET_DAYS a week guidelines recommend."
+                else "Strength days: $d of $WEEKLY_STRENGTH_TARGET_DAYS."
+        }
         if (body.isNotEmpty()) sections += Section("💪", "Body", body)
 
         // Sleep
@@ -148,6 +160,8 @@ fun AppState.weeklyReport(soundNights: List<SleepSounds.Night>): WeeklyReport.Re
         today = todayString(), faith = user.contentMode.isFaith, stepGoal = user.stepGoal,
         stepHistory = stepHistory + (todayString() to todaySteps), checkIns = checkIns, coachDays = coachLog.map { it.date }.toSet(),
         sleepByDay = wearForInsights()?.sleepByDay ?: emptyMap(), soundNights = soundNights, storyWakeDays = sleepListenDays,
-        lightDays = morningLightDays, calm = calmChecks, breath = breathReadings, prayerStreak = prayerStreakDays
+        lightDays = morningLightDays, calm = calmChecks, breath = breathReadings, prayerStreak = prayerStreakDays,
+        activeMinutes = lastNDates(todayString(), 7).toSet().let { d -> walkRecords.filter { recordDate(it) in d }.sumOf { it.activeMinutes } + workoutActiveMinutes(coachLog, d) },
+        strengthDays = strengthDaysOn(lastNDates(todayString(), 7).toSet())
     )
 )

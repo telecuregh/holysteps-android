@@ -5,7 +5,6 @@ import com.holysteps.app.ui.premium.Text
 import com.holysteps.app.ui.components.GlassCard
 import android.content.Intent
 import android.os.SystemClock
-import android.speech.tts.TextToSpeech
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,7 +53,7 @@ import kotlinx.coroutines.delay
 import java.util.Calendar
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Audio Sanctuary — immersive guided audio: narration (device voice), live
+// Audio Sanctuary — immersive guided audio: narration (Grace's recordings), live
 // ambience, breath pacing, curated by the moment of the day.
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -504,7 +503,7 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
     // Bedtime and kids' stories are always read by their own narrator (Grace, who recorded them), a sermon by its
     // preacher and a declaration by Grace; every other journey uses the narrator the listener picked.
     val ownReader = journey.narrator.takeIf { sleepy || journey.id.startsWith("sermon_") || Declarations.isDeclaration(journey.id) }
-    // Who reads this one: Joel for the recorded sermons, otherwise the listener's chosen narrator (or the phone voice).
+    // Who reads this one: Joel for the recorded sermons, otherwise the listener's chosen narrator (never the phone's voice).
     val previewReader = run {
         val recorded = journey.recordedUrl != null || journey.recordedTakes.isNotEmpty()
         if (recorded) "Joel"
@@ -671,6 +670,11 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
                                 Text("Listening for snoring and coughs · nothing is recorded", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
                             }
                         }
+                    } else if (!playback.ambientOnly) {
+                        // Every session can fade out and stop on a timer (the engine already supports it); outside the
+                        // sleep library the choice isn't saved as the bedtime default.
+                        Spacer(Modifier.height(10.dp))
+                        SleepTimerRow(playback) { m -> SanctuaryEngine.setSleepTimer(m) }
                     }
                     Spacer(Modifier.height(6.dp))
                     // Ends it and leaves the player, so the tap always visibly does something (a sleep story used to
@@ -808,7 +812,6 @@ private fun clock(sec: Int) = String.format(java.util.Locale.US, "%d:%02d", sec 
 @Composable
 private fun SoundSettingsSheet(actions: SanctuaryActions, state: AppState, journey: SanctuaryJourney, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val voices by SanctuaryEngine.voices.collectAsState()
     val playback by SanctuaryEngine.state.collectAsState()
     val premium = state.user.canUse(Feature.SANCTUARY_FULL)
     val currentScape = if (playback.active && playback.journeyId == journey.id) playback.soundscape else soundscapeFor(state, journey)
@@ -866,6 +869,25 @@ private fun SoundSettingsSheet(actions: SanctuaryActions, state: AppState, journ
                 }
             }
             if (playback.active) Text("Applies from your next session.", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+
+            // Playback speed of the recorded voice: the same shared pace as Profile (VoicePace), from the next line on.
+            // A console-uploaded recording plays its file as it is, so it isn't offered there.
+            if (journey.recordedUrl == null && journey.recordedTakes.isEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Text("Voice pace", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Spacer(Modifier.height(8.dp))
+                var pace by remember { mutableStateOf(com.holysteps.app.audio.VoicePace.choice) }
+                val paceRate = com.holysteps.app.audio.VoicePace.current
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.holysteps.app.audio.VoicePace.Choice.entries.forEach { c ->
+                        val sel = pace == c || (pace == null && kotlin.math.abs(paceRate - c.rate) < 0.01f)
+                        Box(
+                            Modifier.clip(RoundedCornerShape(12.dp)).background(if (sel) accentFill(PurplePrimary) else NeutralOverlay(0.05f))
+                                .clickable { pace = c; com.holysteps.app.audio.VoicePace.set(context, c) }.padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) { Text(c.label, color = if (sel) onAccent(PurplePrimary) else TextPrimary, fontSize = 12.sp) }
+                    }
+                }
+            }
 
             Spacer(Modifier.height(16.dp))
             Text("Narrator", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)

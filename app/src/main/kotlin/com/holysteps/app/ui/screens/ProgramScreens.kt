@@ -132,7 +132,7 @@ fun ProgramScreen(viewModel: AppViewModel, state: AppState, programId: String, o
     var confirmRestart by remember { mutableStateOf(false) }
 
     playing?.let { day ->
-        ProgramPlayer(p, day, HealthToday.tune(p, state).first, state.user.gender, state.user.lifeStage, onClose = { playing = null }, onDone = {
+        ProgramPlayer(p, day, HealthToday.tune(p, state, day).first, state.user.gender, state.user.lifeStage, onClose = { playing = null }, onDone = {
             viewModel.completeProgramDay(p.id, day)
             playing = null
             open = (day + 1).coerceAtMost(p.dayCount)
@@ -173,7 +173,7 @@ fun ProgramScreen(viewModel: AppViewModel, state: AppState, programId: String, o
             val day = open
             val info = p.dayInfo(day)
             val week = p.week(day)
-            val (tune, tuneNote) = remember(p.id, state.cyclePhase, state.currentCycleDay, state.checkIns, state.stepHistory) { HealthToday.tune(p, state) }
+            val (tune, tuneNote) = remember(p.id, day, state.cyclePhase, state.currentCycleDay, state.checkIns, state.stepHistory, state.user.birthYear, state.user.cycleGoal) { HealthToday.tune(p, state, day) }
             val steps = remember(p.id, day, tune) { Programs.workout(p, day, tune) }
             val isDone = "${p.id}:$day" in state.programDone
             val locked = day > next

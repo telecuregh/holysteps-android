@@ -119,6 +119,30 @@ object Programs {
         else -> Tune.NORMAL to null
     }
 
+    /** Jumping moves (high impact). */
+    private val JUMPS = setOf("JUMP_JACK", "HIGH_KNEES", "SQUAT_JUMP", "BURPEE_DOWN", "SKATER")
+
+    /** Whether [day]'s circuit has a jumping move. */
+    fun hasJumps(p: Program, day: Int): Boolean {
+        if (p.isRest(day)) return false
+        val circuits = CIRCUITS.getValue(p.kind)
+        return circuits[((day - 1) / 7).coerceIn(0, circuits.size - 1)].any { it in JUMPS }
+    }
+
+    /**
+     * Safety on top of [tuneFor], by age and pregnancy (CDC/WHO 2020 for older adults; ACOG for pregnancy): pregnancy
+     * and 65+ always get the lighter version, which swaps every jump and very hard move for a low-impact one; from 50 a
+     * day with jumping moves does too. (The lighter version is the one the coach's recorded cues already cover.)
+     */
+    fun safeTune(base: Pair<Tune, String?>, p: Program, day: Int, age: Int?, pregnancyWeek: Int?): Pair<Tune, String?> = when {
+        pregnancyWeek != null -> Tune.LIGHTER to
+            if (pregnancyWeek > PREGNANCY_SUPINE_AFTER_WEEK) "Pregnant: the lighter, no-jump version. Do floor moves on your side or on hands and knees, not flat on your back, and stop if anything feels wrong."
+            else "Pregnant: the lighter, no-jump version. Keep to a pace where you can still talk, and stop if anything feels wrong."
+        (age ?: 0) >= 65 -> Tune.LIGHTER to "The low-impact version for 65 and over: no jumping. Hold a counter or chair for balance if you need to."
+        (age ?: 0) >= 50 && base.first != Tune.LIGHTER && hasJumps(p, day) -> Tune.LIGHTER to "Over 50: jumping moves are swapped for low-impact ones today."
+        else -> base
+    }
+
     fun workout(p: Program, day: Int, tune: Tune = Tune.NORMAL): List<ProgramStep> {
         if (p.isRest(day)) return listOf(ProgramStep("WALK", if (tune == Tune.LIGHTER) 15 * 60 else 20 * 60), ProgramStep("STRETCH", 120))
         val weekIdx = (day - 1) / 7

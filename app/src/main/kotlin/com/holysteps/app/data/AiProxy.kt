@@ -30,12 +30,17 @@ object AiProxy {
      * [healthContext]: health details the person chose to share ("Use my health info in coaching"). They go only in
      * their own field with healthConsent: true; the server adds them to the prompt only then, and drops them otherwise.
      */
-    suspend fun chat(system: String, history: List<ChatMessage>, healthContext: String? = null): String? {
+    /**
+     * [birthYear]: the person's self-attested birth year (asked once before the first chat; the stakes birth year is
+     * reused). Sent with ageConfirmed: true only when it makes them 18 or older; the server refuses chat otherwise.
+     */
+    suspend fun chat(system: String, history: List<ChatMessage>, healthContext: String? = null, birthYear: Int = 0): String? {
         val msgs = history.takeLast(10).filter { it.content.isNotBlank() }
         if (msgs.isEmpty()) return null
         val body = JSONObject().apply {
             put("system", (system.take(8000 - 300) + com.holysteps.app.i18n.I18n.aiInstruction()))
             if (!healthContext.isNullOrBlank()) { put("healthContext", healthContext.take(1500)); put("healthConsent", true) }
+            if (AiAge.adult(birthYear)) { put("ageConfirmed", true); put("birthYear", birthYear) }
             put("messages", JSONArray().also { arr ->
                 msgs.forEach { arr.put(JSONObject().put("role", if (it.role == "assistant") "assistant" else "user").put("content", it.content.take(6000))) }
             })
@@ -47,6 +52,7 @@ object AiProxy {
             when (code) {
                 200 -> return try { JSONObject(text).optString("reply").trim().ifBlank { null } } catch (_: Exception) { null }
                 401 -> continue   // stale sign-in token: refresh once and retry
+                403 -> throw Unavailable(serverError(text).ifBlank { AiAge.UNDER_18 })
                 429 -> throw RateLimited(serverError(text).ifBlank { "You're going a little fast. Try again in a minute." })
                 502, 503 -> throw Unavailable(serverError(text).ifBlank { "The service didn't answer. Try again in a moment." })
                 else -> return null

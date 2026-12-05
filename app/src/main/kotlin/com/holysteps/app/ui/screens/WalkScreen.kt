@@ -119,7 +119,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
 
         val faithMode = LocalContentMode.current.isFaith
         val canMap = state.user.canUse(Feature.PRAYER_WALK_MAP)
-        val activeMin = remember(state.walkRecords) { weeklyActiveMinutes(state.walkRecords, todayString()) }
+        val activeMin = remember(state.walkRecords, state.coachLog) { state.weekActiveMinutesAll(todayString()) }
         val activeCount = state.challenges.count { it.status == com.holysteps.app.data.ChallengeStatus.ACTIVE }
         val week = lastSevenDays(state)
         val weekTotal = week.sumOf { it.second }
@@ -272,7 +272,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                 ToolItem(Icons.Default.CameraAlt, HarmonyPeachItalic, "Form Coach", "Squats, push-ups, lunges and more, checked on-device",
                     null, locked = if (state.user.canUse(Feature.FORM_COACH)) null else Feature.FORM_COACH.lockLabel(faithMode)) { onNavigate("form_coach") },
                 ToolItem(Icons.Default.SportsGymnastics, HarmonyRingBody, "Workouts",
-                    "${libraryRoutines(null, state.user.gender, state.user.lifeStage, state.user.contentMode.isFaith).size} guided sessions with a coach's voice") { onNavigate("coach") },
+                    "${libraryRoutines(null, state.user.gender, state.user.lifeStage, state.user.contentMode.isFaith, state.pregnancyWeekOrNull()).size} guided sessions with a coach's voice") { onNavigate("coach") },
                 ToolItem(Icons.Default.FitnessCenter, HarmonyRingBody, "Strength log", "Sets, reps, weight and your bests") { onNavigate("strength_log") },
                 ToolItem(Icons.Default.Add, HarmonyRingMind, "Log a Walk", "Walked without your phone? Add it") { showManual = true },
                 ToolItem(Icons.Default.Psychology, HarmonyRingFaith, "Adaptive Coach", "Sleep and stress shape today's plan") { onNavigate("adaptive_coach") },

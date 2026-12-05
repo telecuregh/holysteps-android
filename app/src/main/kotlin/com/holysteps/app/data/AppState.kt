@@ -144,60 +144,44 @@ enum class MensPhase(
  * them), yesterday's steps against his own 7-day average, and today's energy. Men have no weekly hormone cycle, so
  * nothing here claims one. With no data at all it says so and stays on a steady day. Pure, unit-tested.
  */
+/**
+ * The men's daily mode. It is the one readiness engine ([Readiness], also behind the Insights card) read as a mode, so
+ * the ring and the card can never disagree: Ready to push = Peak Drive, Steady = Build, Go easy = Rest, Rest and
+ * recover = Reset. Driven by his own sleep, heart and load, never the weekday.
+ */
 object MensReadiness {
     data class Input(
         val sleepMin: Int? = null, val sleepRated: String? = null, val energy: Int? = null,
         val rhr: Int? = null, val rhrBaseline: Int? = null, val hrv: Int? = null, val hrvBaseline: Int? = null,
         val stepsYesterday: Int? = null, val stepsAvg7: Int? = null,
+        val drinksLastNight: Int = 0, val sleepEstimated: Boolean = false,
     )
     data class Read(val phase: MensPhase, val reasons: List<String>, val hasData: Boolean)
 
-    fun read(i: Input): Read {
-        val strain = ArrayList<String>(); val good = ArrayList<String>()
-        when {
-            i.sleepMin != null && i.sleepMin in 60..960 -> when {
-                i.sleepMin < 6 * 60 -> strain += "Short sleep last night (${i.sleepMin / 60}h ${i.sleepMin % 60}m)."
-                i.sleepMin >= 7 * 60 -> good += "A full night's sleep (${i.sleepMin / 60}h ${i.sleepMin % 60}m)."
-            }
-            i.sleepRated == "poor" -> strain += "You said you slept poorly."
-            i.sleepRated == "great" -> good += "You said you slept well."
-        }
-        if (i.rhr != null && i.rhrBaseline != null && i.rhrBaseline > 0) {
-            if (i.rhr >= i.rhrBaseline + 5) strain += "Resting heart rate ${i.rhr - i.rhrBaseline} bpm above your usual."
-            else if (i.rhr <= i.rhrBaseline) good += "Resting heart rate at or below your usual."
-        }
-        if (i.hrv != null && i.hrvBaseline != null && i.hrvBaseline > 0) {
-            if (i.hrv <= i.hrvBaseline * 0.85) strain += "Heart rate variability below your usual."
-            else if (i.hrv >= i.hrvBaseline) good += "Heart rate variability at or above your usual."
-        }
-        val bigDay = i.stepsYesterday != null && i.stepsAvg7 != null && i.stepsAvg7 > 0 && i.stepsYesterday >= i.stepsAvg7 * 1.5
-        if (bigDay) strain += "Yesterday was a big day: ${i.stepsYesterday} steps, well above your usual."
-        if (i.energy != null) { if (i.energy <= 2) strain += "You said your energy is low."; if (i.energy >= 4) good += "You said your energy is good." }
-        val has = strain.isNotEmpty() || good.isNotEmpty() || i.sleepMin != null || i.rhr != null || i.stepsYesterday != null || i.energy != null
-        val phase = when {
-            strain.size >= 2 -> MensPhase.RESET
-            strain.size == 1 -> MensPhase.REST
-            good.size >= 2 -> MensPhase.PEAK
-            else -> MensPhase.BUILD
-        }
-        val reasons = (strain + good).ifEmpty {
-            listOf(if (has) "Nothing stands out today." else "Check in, or connect a ring or watch, and today's mode will follow your own sleep, heart and steps.")
-        }
-        return Read(phase, reasons, has)
+    fun read(i: Input): Read = read(Readiness.Input(
+        sleepMin = i.sleepMin, sleepRated = i.sleepRated, rhrToday = i.rhr, rhrBaseline = i.rhrBaseline,
+        stepsYesterday = i.stepsYesterday, stepGoal = 0, workedOutYesterday = false, liftSetsYesterday = 0,
+        drinksLastNight = i.drinksLastNight, energyToday = i.energy, hrv = i.hrv, hrvBaseline = i.hrvBaseline,
+        stepsUsual = i.stepsAvg7, sleepEstimated = i.sleepEstimated,
+    ))
+
+    fun read(i: Readiness.Input): Read {
+        val r = Readiness.score(i)
+        val reasons = r?.reasons?.ifEmpty { null } ?: listOf(
+            if (r != null) "Nothing stands out today." else "Check in, or connect a ring or watch, and today's mode will follow your own sleep, heart and steps.")
+        return Read(Readiness.phaseFor(r), reasons, r != null)
     }
 
-    /** From the app's own logs and (if connected) the ring or watch. */
-    fun today(stepHistory: Map<String, Int>, checkIns: List<DailyCheckIn>, today: String): Read {
-        val w = runCatching { com.holysteps.app.health.HealthSync.ui.value.snapshot }.getOrNull()
-        val ci = checkIns.lastOrNull { it.date == today }
-        val yesterday = SeasonDates.plusDays(today, -1)
-        val week = (2..8).mapNotNull { stepHistory[SeasonDates.plusDays(today, -it)] }.filter { it > 0 }
-        return read(Input(
-            sleepMin = w?.sleepByDay?.get(today) ?: w?.sleep?.minutes?.takeIf { w.sleepByDay.isEmpty() },
-            sleepRated = ci?.sleep?.takeIf { it.isNotBlank() }, energy = ci?.energy?.takeIf { it in 1..5 },
-            rhr = w?.restingHr, rhrBaseline = w?.restingHrBaseline, hrv = w?.hrvMs, hrvBaseline = w?.hrvBaseline,
-            stepsYesterday = stepHistory[yesterday]?.takeIf { it > 0 }, stepsAvg7 = week.takeIf { it.size >= 3 }?.average()?.toInt(),
-        ))
+    /** From the app's own logs, this phone's sleep estimate and (if connected) the ring or watch. */
+    fun today(stepHistory: Map<String, Int>, checkIns: List<DailyCheckIn>, today: String, ctx: android.content.Context? = null,
+              stepGoal: Int = 0, workedOutYesterday: Boolean = false, sleepQualityToday: String = ""): Read =
+        read(Readiness.gather(ctx, today, stepHistory, stepGoal, checkIns.lastOrNull { it.date == today }, sleepQualityToday, workedOutYesterday))
+
+    /** Exactly what the Insights card scores (Readiness.gather with the same inputs), read as today's mode. */
+    fun today(s: AppState, ctx: android.content.Context?, today: String = todayString()): Read {
+        val yday = SeasonDates.plusDays(today, -1)
+        return today(s.stepHistory, s.checkIns, today, ctx, s.user.stepGoal,
+            s.coachLog.any { it.date == yday } || yday in s.programDates, s.sleepQualityToday)
     }
 }
 
@@ -772,7 +756,7 @@ data class AppState(
 
     // Audio Sanctuary — listening history (date to journeyId) + saved player preferences
     val sanctuaryLog: List<Pair<String, String>> = emptyList(),
-    val sanctuaryVoice: String = "",            // TextToSpeech voice name ("" = best available)
+    val sanctuaryVoice: String = "",            // chosen Kokoro narrator id ("" = Grace); never a phone voice
     /** "Use AI features" (Profile). Off: no chat, no AI-written notes, nothing sent to the AI service. */
     val aiFeaturesOn: Boolean = true,
     /** "Use my health info in coaching": a separate consent, off by default. Off: no cycle, mood, journal, prayer or ring data in AI prompts. */

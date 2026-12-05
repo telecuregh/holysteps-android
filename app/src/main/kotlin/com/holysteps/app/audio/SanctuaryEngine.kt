@@ -5,12 +5,8 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
-import android.os.Bundle
 import android.os.SystemClock
-import android.speech.tts.TextToSpeech
 import android.widget.Toast
-import android.speech.tts.UtteranceProgressListener
-import android.speech.tts.Voice
 import com.holysteps.app.data.BreathPattern
 import com.holysteps.app.data.BreathPhase
 import com.holysteps.app.data.SanctuaryJourney
@@ -27,14 +23,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.coroutines.resume
 
 /**
  * The Audio Sanctuary player: narrates a journey with a Kokoro neural voice
- * (downloaded once as a voice pack, see [VoicePacks]) or, when that isn't
- * available, the phone's own text-to-speech voice; runs breath pacing; and mixes
+ * (downloaded once as a voice pack, see [VoicePacks]); the phone's own
+ * text-to-speech is never used. Runs breath pacing and mixes
  * live ambience underneath
  * (see [AmbientSynth]). Lives for the whole process so playback continues with
  * the screen off while [SanctuaryPlaybackService] keeps the app in the
@@ -43,8 +36,6 @@ import kotlin.coroutines.resume
 object SanctuaryEngine {
     /** Fires when a recording needs a plan, so the app opens the plans screen (a free listener is told it's paid). */
     val planNeeded = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-
-    data class VoiceOption(val name: String, val label: String, val network: Boolean)
 
     data class PlaybackState(
         /** A journey is loaded (the foreground service runs while this is true). */
@@ -70,11 +61,10 @@ object SanctuaryEngine {
         val afterglowEndMs: Long = 0L,
         val soundscape: Soundscape = Soundscape.NONE,
         val volume: Float = 0.08f,
-        val ttsAvailable: Boolean = true,
         /** Downloading the narrator's recordings before the first play of a journey. */
         val preparing: Boolean = false,
         val prepareProgress: Float = 0f,
-        /** Who is speaking: a narrator's name, or "Phone voice". */
+        /** Who is speaking: a narrator's name. */
         val narrator: String = "",
         /** True when no recording could be had (offline, or not on the server yet); playback waits for the listener. */
         val narratorFallback: Boolean = false,
@@ -86,9 +76,6 @@ object SanctuaryEngine {
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
-    private val _voices = MutableStateFlow<List<VoiceOption>>(emptyList())
-    val voices: StateFlow<List<VoiceOption>> = _voices.asStateFlow()
-
     /** Called once when a journey's narration completes (wired by AppViewModel). */
     @Volatile var onJourneyCompleted: ((String) -> Unit)? = null
     /** Called when a session ends for any reason: (journeyId, line reached, lines in all, finished). */
@@ -98,19 +85,13 @@ object SanctuaryEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val synth = AmbientSynth()
 
-    private var tts: TextToSpeech? = null
-    private var ttsInit: CompletableDeferred<Boolean>? = null
-    private val pending = ConcurrentHashMap<String, CancellableContinuation<Unit>>()
-
     private var items: List<NarrationItem> = emptyList()
     private var itemStarts: IntArray = IntArray(0)   // estimated start second of each item
     private var itemStartedAt = 0L
-    private var voiceName = ""           // device TTS voice name ("" = best available)
     private var narratorPack: VoicePacks.Pack? = null
     private var sentenceGapMs = 120L
     private var sermon = false
     private var journeyNarrator: String? = null   // the journey's own recorded reader, the last resort before stopping
-    private var ttsGapMs = 350L
     private var cuePack: VoicePacks.Pack? = null
     private var narratorId: String? = null    // the Kokoro narrator loaded (or loading) for this session
     /** Set while a recorded journey (a console-added sermon or kids' story) is playing; null for narrated journeys. */
@@ -134,14 +115,14 @@ object SanctuaryEngine {
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-    /** Warm up text-to-speech early (e.g. when the Sanctuary opens) so voices are listed. */
+    /** Remembers the app context early (e.g. when the Sanctuary opens). */
     fun prepare(context: Context) {
         if (app == null) app = context.applicationContext
     }
 
     /**
-     * Starts [journey]. [voice] is a Kokoro narrator id (see [VoicePacks.NARRATORS]),
-     * [VoicePacks.DEVICE_VOICE], or "device:<name>" for a specific phone voice.
+     * Starts [journey]. [voice] is a Kokoro narrator id (see [VoicePacks.NARRATORS]); anything else
+     * (such as a phone voice saved by an older build) plays as Grace.
      */
     fun play(
         context: Context,
@@ -176,7 +157,6 @@ object SanctuaryEngine {
         sermon = journey.id.startsWith("sermon_")
         journeyNarrator = journey.narrator
         sentenceGapMs = if (journey.id.startsWith("sermon_")) SERMON_GAP_MS else NARRATOR_GAP_MS
-        ttsGapMs = if (journey.id.startsWith("sermon_")) SERMON_TTS_GAP_MS else TTS_GAP_MS
         cuePack = null
         // Sermons are preached a paragraph at a time, and Grace recorded the Mental Health sessions, talks and stories
         // a paragraph at a time too (the way the iPhone plays them), so those keys are whole paragraphs. Splitting them
@@ -192,7 +172,6 @@ object SanctuaryEngine {
         this.afterglowMinutes = afterglowMinutes
         // Grace reads everything: a saved phone voice (or anything unknown) becomes Grace.
         val narrator = VoicePacks.voiceById(voice) ?: VoicePacks.voiceById("af_heart")!!
-        voiceName = ""
         val total = items.sumOf { estimate(it) }
         val needsDownload = narrator != null &&
             !VoicePacks.isDownloaded(context, narrator.id, VoicePacks.journeyPackId(journey.id))
@@ -395,7 +374,6 @@ object SanctuaryEngine {
             return
         }
         playJob?.cancel(); tickJob?.cancel(); afterglowJob?.cancel()
-        tts?.stop()
         synth.setVolume(0f)
         _state.update { it.copy(playing = false) }
     }
@@ -452,7 +430,7 @@ object SanctuaryEngine {
 
     /**
      * Switches narrator from the next line on (downloading the recordings if needed).
-     * While a narrator is still downloading, choosing another — or the phone voice —
+     * While a narrator is still downloading, choosing another
      * starts the session with that voice instead.
      */
     fun setVoice(name: String) {
@@ -466,21 +444,8 @@ object SanctuaryEngine {
         loadNarrator(narrator, s.journeyId, startWhenReady = s.preparing || s.playing, switching = !s.preparing && s.playing)
     }
 
-    private fun useDeviceVoice(deviceVoiceName: String) {
-        val s = _state.value
-        val startNow = s.active && s.preparing && s.playing
-        prepareJob?.cancel(); prepareJob = null; prepareToken = null
-        narratorId = null
-        voiceName = deviceVoiceName
-        narratorPack = null; cuePack = null
-        retime()
-        _state.update { it.copy(narrator = "Phone voice", narratorFallback = false, preparing = false) }
-        if (startNow) runFrom(s.itemIndex, leadInMs = 300)
-        else Unit
-    }
-
     /**
-     * Lets the listener hear a narrator (or a phone voice) before choosing. A session
+     * Lets the listener hear a narrator before choosing. A session
      * that is speaking pauses for the sample and picks up again afterwards.
      */
     fun previewVoice(context: Context, name: String) {
@@ -503,7 +468,6 @@ object SanctuaryEngine {
             } finally {
                 if (previewJob === job) {
                     previewJob = null
-                    applyVoice() // the session's own phone voice again
                     if (resumeAfterPreview) {
                         resumeAfterPreview = false
                         if (_state.value.active && !_state.value.playing) resume()
@@ -555,7 +519,6 @@ object SanctuaryEngine {
     private fun runFrom(index: Int, leadInMs: Long = 0L) {
         playJob?.cancel()
         playJob = scope.launch {
-            _state.update { it.copy(ttsAvailable = true) }   // Grace's recordings; the phone's voice is never needed
             if (leadInMs > 0) delay(leadInMs)
             var i = index
             while (i < items.size && isActive) {
@@ -622,19 +585,6 @@ object SanctuaryEngine {
         // A line with no recording keeps the captions moving at a calm reading pace instead of being read by the phone.
         if (!voiced) delay(estimateSpeechSeconds(text) * 1000L)
         delay(sentenceGapMs) // a quick breath between sentences (shorter and livelier in a sermon)
-    }
-
-    private suspend fun ttsSpeakAndWait(engine: TextToSpeech, spoken: String) {
-        val id = "say${System.nanoTime()}"
-        suspendCancellableCoroutine<Unit> { cont ->
-            pending[id] = cont
-            cont.invokeOnCancellation { pending.remove(id); engine.stop() }
-            val result = TextToSpeech.ERROR   // the phone's own voice is never used
-            if (result != TextToSpeech.SUCCESS) {
-                pending.remove(id)
-                if (cont.isActive) cont.resume(Unit)
-            }
-        }
     }
 
     private fun narrationFinished() {
@@ -724,7 +674,6 @@ object SanctuaryEngine {
         val targetSec = (s.elapsedSec + deltaSeconds).coerceIn(0, s.totalSec)
         var idx = itemStarts.indexOfLast { it <= targetSec }.coerceAtLeast(0)
         if (deltaSeconds > 0 && idx <= s.itemIndex) idx = (s.itemIndex + 1).coerceAtMost(items.size - 1)
-        tts?.stop()
         _state.update { it.copy(itemIndex = idx, elapsedSec = itemStarts[idx], breathPhase = null) }
         if (s.playing) runFrom(idx)
     }
@@ -736,100 +685,8 @@ object SanctuaryEngine {
         recorded?.let { runCatching { it.stop() }; runCatching { it.release() } }
         recorded = null
         voiceGain = 1f
-        tts?.stop()
-        pending.clear()
         synth.stop()
         abandonFocus()
-    }
-
-    // ── Text-to-speech ────────────────────────────────────────────────────────
-
-    /** The phone's own voice is never used: Grace's recordings read everything. */
-    @Suppress("UNUSED_PARAMETER")
-    private suspend fun ensureTts(): Boolean {
-        if (true) return false
-        val ctx = app ?: return false
-        val existing = ttsInit
-        if (existing != null) return withTimeoutOrNull(8_000) { existing.await() } ?: false
-        val init = CompletableDeferred<Boolean>()
-        ttsInit = init
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(ctx) { status ->
-            val ok = status == TextToSpeech.SUCCESS
-            if (ok) {
-                engine?.let { e ->
-                    e.language = com.holysteps.app.i18n.I18n.speechLocale()
-                    e.setSpeechRate(0.9f)
-                    e.setPitch(0.98f)
-                    e.setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                            .build()
-                    )
-                    e.setOnUtteranceProgressListener(listener)
-                    _voices.value = listVoices(e)
-                }
-            } else {
-                engine?.shutdown()
-                tts = null
-                ttsInit = null // allow a retry on the next play
-            }
-            init.complete(ok)
-        }
-        tts = engine
-        return withTimeoutOrNull(8_000) { init.await() } ?: false
-    }
-
-    private val listener = object : UtteranceProgressListener() {
-        override fun onStart(utteranceId: String?) {}
-        override fun onDone(utteranceId: String?) { finish(utteranceId) }
-        @Deprecated("Deprecated in Java")
-        override fun onError(utteranceId: String?) { finish(utteranceId) }
-        override fun onError(utteranceId: String?, errorCode: Int) { finish(utteranceId) }
-        private fun finish(id: String?) {
-            val cont = id?.let { pending.remove(it) } ?: return
-            scope.launch { if (cont.isActive) cont.resume(Unit) }
-        }
-    }
-
-    private fun applyVoice() {
-        val engine = tts ?: return
-        val all = engine.voices ?: return
-        val chosen = all.firstOrNull { it.name == voiceName } ?: bestDefaultVoice(all)
-        if (chosen != null && engine.voice?.name != chosen.name) runCatching { engine.voice = chosen }
-    }
-
-    internal fun looksMale(name: String): Boolean = maleVoice(name)
-
-    private fun usable(v: Voice) =
-        v.locale.language == "en" && !v.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
-
-    /** When the phone's voice has to step in, a man's voice if the phone has one, so it sounds like our narrators. */
-    private fun bestDefaultVoice(all: Set<Voice>): Voice? {
-        val offline = all.filter { usable(it) && !it.isNetworkConnectionRequired }
-        val us = offline.filter { it.locale.country == "US" }
-        return (us.filter { looksMale(it.name) } + offline.filter { looksMale(it.name) }).maxByOrNull { it.quality }
-            ?: us.maxByOrNull { it.quality } ?: offline.maxByOrNull { it.quality }
-    }
-
-    private fun listVoices(engine: TextToSpeech): List<VoiceOption> {
-        val all = engine.voices.orEmpty().filter { usable(it) }
-        val sorted = all.sortedWith(
-            compareBy<Voice>({ it.locale.country != "US" }, { it.isNetworkConnectionRequired }, { -it.quality }, { it.name })
-        ).take(14)
-        val perRegion = HashMap<String, Int>()
-        return sorted.map { v ->
-            val region = when (v.locale.country) {
-                "US" -> "American"; "GB" -> "British"; "AU" -> "Australian"; "IN" -> "Indian"
-                "NG" -> "Nigerian"; "CA" -> "Canadian"; "IE" -> "Irish"; "ZA" -> "South African"
-                else -> v.locale.displayCountry.ifBlank { "English" }
-            }
-            val n = (perRegion[region] ?: 0) + 1
-            perRegion[region] = n
-            val quality = if (v.quality >= Voice.QUALITY_HIGH) " · HD" else ""
-            VoiceOption(v.name, "$region voice $n$quality${if (v.isNetworkConnectionRequired) " · online" else ""}", v.isNetworkConnectionRequired)
-        }
     }
 
     // ── Audio focus ───────────────────────────────────────────────────────────
@@ -885,11 +742,9 @@ object SanctuaryEngine {
     // Sermons play a touch faster and with a shorter breath between paragraphs — friend-talking-one-on-one pace.
     private const val SERMON_SPEED = 1.22f
     private const val SERMON_GAP_MS = 650L
-    private const val SERMON_TTS_GAP_MS = 220L
-    private const val TTS_GAP_MS = 350L
 
     private fun estimate(item: NarrationItem): Int = when (item) {
-        // A recorded line's real length is known; the phone voice's is estimated.
+        // A recorded line's real length is known; a line with no recording is estimated.
         is NarrationItem.Say -> narratorPack?.clipFor(item.text)?.let {
             val spd = if (sermon) SERMON_SPEED else NARRATOR_SPEED
             val gap = if (sermon) SERMON_GAP_MS else NARRATOR_GAP_MS
@@ -917,11 +772,4 @@ object SanctuaryEngine {
         return ((words * 60.0) / NARRATION_WORDS_PER_MINUTE).toInt().coerceAtLeast(1)
     }
 
-}
-
-/** Names phone engines give their men's voices: Google ("en-us-x-iom"), Samsung ("SMTm"), or "male" outright. */
-internal fun maleVoice(name: String): Boolean {
-    val n = name.lowercase()
-    if ("female" in n) return false
-    return "male" in n || "smtm" in n || listOf("-x-iol", "-x-iom", "-x-tpd", "-x-gbd", "-x-rjs", "-x-gbb").any { it in n }
 }

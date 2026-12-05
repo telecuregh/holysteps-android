@@ -1,6 +1,5 @@
 package com.holysteps.app.ui.screens
 
-import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.holysteps.app.ui.theme.*
-import java.util.Locale
 
 // ── Data ──────────────────────────────────────────────────────────────────────
 
@@ -106,28 +104,17 @@ fun MindCompanionScreen(
     val context = LocalContext.current
     val stories = if (gender == "women") womenStories else menStories
     var selectedStory by remember { mutableStateOf<CompanionStory?>(null) }
-    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
-
-    DisposableEffect(Unit) {
-        tts = TextToSpeech(context) { }
-        onDispose {
-            tts?.stop()
-            tts?.shutdown()
-        }
-    }
 
     fun playStory(story: CompanionStory) {
         val fullText = story.bubbles.joinToString(" ") +
             " Coping skills that can help you: " +
             story.copingSkills.joinToString(", ") { it.replace(Regex("^[^ ]+ "), "") }
-        tts?.language = Locale.US
-        // The phone's own voice is never used; these talks are read by Grace in the Mind hub.
+        // Only Grace's recordings are ever played; the phone's own text-to-speech is never used.
         isPlaying = true
     }
 
     fun stopPlaying() {
-        tts?.stop()
         isPlaying = false
     }
 
@@ -187,7 +174,6 @@ fun MindCompanionScreen(
                     TopicCard(story = story, accentColor = accentColor) {
                         selectedStory = story
                         isPlaying = false
-                        tts?.stop()
                     }
                     Spacer(Modifier.height(10.dp))
                 }

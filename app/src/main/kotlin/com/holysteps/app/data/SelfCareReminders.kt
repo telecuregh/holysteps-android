@@ -25,7 +25,26 @@ import java.util.Calendar
 object SelfCareReminders {
     const val ACTION_FIRE = "com.holysteps.app.alarm.SELFCARE"
     const val ACTION_DRANK = "com.holysteps.app.alarm.WATER_DRANK"
+    /** Fallback only: the goal now comes from [waterGoalFor]. */
     const val WATER_GOAL = 8
+
+    /**
+     * Daily drinks goal in 8 oz glasses (all drinks count, not only water). National Academies adequate intake for
+     * total beverages: about 3.0 L for men and 2.2 L for women, 2.3 L in pregnancy (about 20% more water comes from
+     * food). Unknown sex gets the lower goal. More on hot days and workout days; a doctor's fluid limit comes first.
+     */
+    fun waterGoalFor(gender: UserGender, pregnant: Boolean = false): Int = when {
+        gender == UserGender.MALE -> 13
+        pregnant -> 10
+        else -> 9
+    }
+
+    private suspend fun waterGoal(ctx: Context): Int {
+        val p = ctx.holyDataStore.data.first()
+        val g = runCatching { UserGender.valueOf(p[PrefKeys.USER_GENDER] ?: "UNSET") }.getOrDefault(UserGender.UNSET)
+        val pregnant = p[PrefKeys.CYCLE_GOAL] == CycleGoal.PREGNANT.name
+        return waterGoalFor(g, pregnant)
+    }
 
     enum class Kind(val id: String, val requestCode: Int, val notificationId: Int,
                     val defaultEvery: Int, val defaultStart: Int, val defaultEnd: Int, val repeats: Boolean) {
@@ -99,20 +118,21 @@ object SelfCareReminders {
     }
 
     /** "I drank one" on the water reminder: one more glass today, and the notification says so. */
-    fun drank(ctx: Context) {
+    suspend fun drank(ctx: Context) {
         BodyBasics.init(ctx)
         BodyBasics.addWater(ctx, 1)
         val glasses = BodyBasics.food.value[todayString()]?.water ?: 1
-        notify(ctx, Kind.WATER, "💧 Nice! $glasses of $WATER_GOAL glasses today",
-            if (glasses >= WATER_GOAL) "You reached today's goal. Well done." else "Keep it up. Another reminder will come later.", withAction = false)
+        val goal = waterGoal(ctx)
+        notify(ctx, Kind.WATER, "💧 Nice! $glasses of $goal glasses today",
+            if (glasses >= goal) "You reached today's goal. Well done." else "Keep it up. Another reminder will come later.", withAction = false)
     }
 
-    private fun post(ctx: Context, k: Kind, faith: Boolean) {
+    private suspend fun post(ctx: Context, k: Kind, faith: Boolean) {
         when (k) {
             Kind.WATER -> {
                 BodyBasics.init(ctx)
                 val glasses = BodyBasics.food.value[todayString()]?.water ?: 0
-                notify(ctx, k, "💧 Time for a glass of water", "$glasses of $WATER_GOAL glasses so far today.", withAction = true)
+                notify(ctx, k, "💧 Time for a glass of water", "$glasses of ${waterGoal(ctx)} glasses so far today.", withAction = true)
             }
             Kind.MOVE -> notify(ctx, k, "🚶 Stand up and move",
                 "A minute of walking or stretching helps your back, your mood and your focus.", withAction = false)

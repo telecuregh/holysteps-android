@@ -201,6 +201,10 @@ object DoctorSummary {
         if (mood.isNotEmpty()) out += "Depression check-ins (PHQ-9, 0-27)" to mood.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 27" }
         val quick = MenCare.phq2History(ctx).takeLast(6)
         if (quick.isNotEmpty()) out += "Quick mood check-ins (PHQ-2, 0-6)" to quick.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 6" }
+        val gad = MenCare.scaleHistory(ctx, GAD7.HISTORY_KEY).takeLast(6)
+        if (gad.isNotEmpty()) out += "Anxiety check-ins (GAD-7, 0-21)" to gad.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 21 (${GAD7.band(sc).lowercase()})" }
+        val audit = MenCare.scaleHistory(ctx, AuditC.HISTORY_KEY).takeLast(6)
+        if (audit.isNotEmpty()) out += "Alcohol check-ins (AUDIT-C, 0-12)" to audit.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 12" }
         val older = MenCare.legacyMoodHistory(ctx).takeLast(6)
         if (older.isNotEmpty()) out += "Earlier mood check-ins (PHQ-2 or PHQ-9, not labeled)" to older.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: score $sc" }
         // Men's and women's checkups (mammogram, cervical, bone density, STI tests) and vaccines, from the one table.

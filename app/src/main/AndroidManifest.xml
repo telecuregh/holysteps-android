@@ -86,11 +86,8 @@
          still confirms on the system screen). Only used when the app was not installed from Google Play. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Android 11+ package visibility: lets TextToSpeech find the installed speech engine. -->
+    <!-- Android 11+ package visibility. -->
     <queries>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
         <!-- Health Connect on Android 9–13 is its own app. -->
         <package android:name="com.google.android.apps.healthdata" />
     </queries>

@@ -76,7 +76,8 @@ internal fun rememberCoachPlan(state: AppState): DailyCoachPlan =
     remember(
         state.checkIns, state.coachLog, state.symptomsToday, state.cyclePhase, state.currentCycleDay,
         state.user.gender, state.user.lifeStage, state.user.lastPeriodStart, state.user.contentMode, todayString(),
-        state.health, state.user.sabbathDay, state.user.planEnds, state.planClock
+        state.health, state.user.sabbathDay, state.user.planEnds, state.planClock,
+        state.user.birthYear, state.user.cycleGoal, state.pregnancyDue
     ) { buildDailyCoachPlan(coachInputFrom(state)) }
 
 /** Today's finished session, if any — shown instead of the plan once you've moved. */
@@ -457,8 +458,9 @@ private fun WorkoutLibrary(
     onStart: (GuidedRoutine) -> Unit
 ) {
     val venue = when (filter) { "indoor" -> Venue.INDOOR; "outdoor" -> Venue.OUTDOOR; else -> null }
-    val list = remember(filter, state.user.gender, state.user.lifeStage, state.user.contentMode) {
-        libraryRoutines(venue, state.user.gender, state.user.lifeStage, state.user.contentMode.isFaith)
+    val pregnancyWeek = state.pregnancyWeekOrNull()
+    val list = remember(filter, state.user.gender, state.user.lifeStage, state.user.contentMode, pregnancyWeek) {
+        libraryRoutines(venue, state.user.gender, state.user.lifeStage, state.user.contentMode.isFaith, pregnancyWeek)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf<Pair<String?, String>>(null to "All", "indoor" to "🏠 Indoor", "outdoor" to "🌳 Outdoor").forEach { (key, label) ->
@@ -556,12 +558,13 @@ fun RoutinePlayerScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    // Voice cues + countdown beeps. One voice for every workout screen: it picks a language the phone can speak,
-    // ducks music while it talks, and tells the person (below) when it can't be heard.
+    // Voice cues + countdown beeps. One voice for every workout screen: Grace's recordings (Spanish first in Spanish),
+    // ducking music while she talks, a short tone for a line she hasn't recorded, and a hint (below) when she can't be heard.
     val voice = rememberTrainingVoice()
     SideEffect { voice.muted = !voiceOn }
 
-    // The coach's voice: the chosen Kokoro narrator (downloaded once), else the phone's voice.
+    // The coach's voice: the chosen Kokoro narrator's pack for this workout (downloaded once), else Grace's shared coach
+    // pack through [voice]. The phone's own text-to-speech is never used.
     val narrator = state.narratorVoice()
     var coachPack by remember { mutableStateOf<VoicePacks.Pack?>(null) }
     LaunchedEffect(narrator) { coachPack = VoicePacks.ensure(context, narrator, coachPackId(routine.id)) }
@@ -572,10 +575,13 @@ fun RoutinePlayerScreen(
         if (!voiceOn) return
         cueJob?.cancel()
         val pack = coachPack
-        if (pack?.clipFor(text) != null) {
+        // In Spanish the workout's pack holds her Spanish lines: look the translated line up first, then the English one.
+        val es = com.holysteps.app.i18n.I18n.spanish
+        val line = if (es && pack?.clipFor(com.holysteps.app.i18n.tr(text)) != null) com.holysteps.app.i18n.tr(text) else text
+        if (pack?.clipFor(line) != null) {
             voice.stop()
-            // A recording that won't play falls back to the phone's voice instead of leaving a gap.
-            cueJob = cueScope.launch { if (!VoicePacks.playCue(context, pack, text)) voice.say(text) }
+            // A recording that won't play falls back to Grace's shared coach pack (or a short tone) instead of a gap.
+            cueJob = cueScope.launch { if (!VoicePacks.playCue(context, pack, line)) voice.say(text) }
             return
         }
         voice.say(text)

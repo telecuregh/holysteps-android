@@ -73,7 +73,7 @@ fun VitalityScreen(
     val focus = vitalityFocusFor(todayDayOfWeek())
     val (scene, people) = vitalityScene(focus)
     val style = figureStyleFor(state.user.gender, state.user.lifeStage)
-    val plan = remember(state.checkIns, state.coachLog, state.symptomsToday, state.user.contentMode, today) { buildDailyCoachPlan(coachInputFrom(state)) }
+    val plan = remember(state.checkIns, state.coachLog, state.symptomsToday, state.user.contentMode, today, state.user.birthYear) { buildDailyCoachPlan(coachInputFrom(state)) }
     val week = remember(state.coachLog, today) { vitalityWeek(state.coachLog, thisWeekDates(today)) }
     val day = todayEpochDay().toInt()
     val faith = state.user.contentMode.isFaith

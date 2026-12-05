@@ -549,19 +549,17 @@ data class CycleCircleUiState(
 /** Very small client-side moderation pass — real moderation (not a stub), just
  *  conservative in scope for v1: flags a post for the moderator's attention
  *  rather than silently blocking it, since false positives on a support forum
- *  are worse than a moderator seeing one extra post. */
-private val CIRCLE_FLAG_KEYWORDS = listOf(
-    "kill myself", "suicide", "self harm", "self-harm", "want to die", "end it all",
-    "hurt myself", "hurting myself", "cut myself", "better off dead", "don't want to live", "dont want to live", "no reason to live",
-    "overdose", "hurt my baby", "harm my baby", "hurt the baby", "kms",
-    // Spanish
-    "suicid", "matarme", "quitarme la vida", "me quiero morir", "quiero morirme", "quiero morir",
-    "hacerme daño", "lastimarme", "autolesi", "acabar con todo", "no quiero vivir"
-)
-fun circlePostNeedsFlag(text: String): Boolean {
-    val lower = text.lowercase()
-    return CIRCLE_FLAG_KEYWORDS.any { lower.contains(it) }
-}
+ *  are worse than a moderator seeing one extra post. Uses the app's one shared
+ *  crisis list ([CrisisWords]), the same as the AI chat and the journal, for
+ *  Cycle Circle posts and Testimony Wall posts and comments alike. */
+fun circlePostNeedsFlag(text: String): Boolean = CrisisWords.matches(text)
+
+/**
+ * A community post or comment with crisis words, held on the phone while the private crisis card shows. The card comes
+ * first for everyone, free or paid, before any plan check; [publish] runs only if the person then chooses to share it
+ * (and that path still needs a plan, like any post).
+ */
+class CommunityCrisisHold(internal val publish: () -> Unit)
 
 // ── Testimony & Prayer Wall (public feed — Instagram-style cards) ────────────
 // Text + reactions only, deliberately no photo/video upload: that would need
@@ -608,7 +606,9 @@ data class TestimonyCommentDoc(
     val authorName: String = "",
     val anonymous: Boolean = false,
     val text: String = "",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    /** Crisis words (see CrisisWords): never hidden, but listed in the admin moderation queue. */
+    val flagged: Boolean = false
 ) {
     fun displayName(): String = if (anonymous) "Anonymous" else authorName.ifBlank { "A believer" }
 }

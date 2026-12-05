@@ -1715,7 +1715,9 @@ service cloud.firestore {
       match /comments/{commentId} {
         allow read: if isSignedIn();
         allow create: if isSignedIn() && hasAnyPlan()
-          && request.resource.data.keys().hasOnly(['authorKey', 'authorName', 'anonymous', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['authorKey', 'authorName', 'anonymous', 'text', 'createdAt', 'flagged'])
+          // flagged: crisis words (the app's shared list); it only lists the comment in the admin moderation queue.
+          && request.resource.data.get('flagged', false) is bool
           && wallKeyOk(request.resource.data.authorKey)
           && getAfter(/databases/$(database)/documents/commentOwners/$(commentId)).data.uid == request.auth.uid
           && getAfter(/databases/$(database)/documents/commentOwners/$(commentId)).data.postId == postId

@@ -129,6 +129,47 @@ fun weeklyActiveMinutes(records: List<WalkRecord>, today: String, tz: TimeZone =
     return records.filter { val d = recordDate(it, tz); d in monday..today }.sumOf { it.activeMinutes }
 }
 
+// ── The rest of the US activity guidelines (ODPHP, 2nd ed.): workouts count toward the 150 minutes, and muscle
+// strengthening on 2 or more days a week. ─────────────────────────────────────────────────────────────────────
+const val WEEKLY_STRENGTH_TARGET_DAYS = 2
+
+/** Monday of [today]'s week through [today]. */
+fun weekDatesSoFar(today: String): Set<String> {
+    val monday = weekStartDate(today)
+    return (0..6).map { shiftDate(monday, it) }.filter { it <= today }.toSet()
+}
+
+/**
+ * Guided workout minutes on [dates] that count toward the weekly active minutes: cardio, HIIT and strength sessions.
+ * Walk sessions are left out because their minutes already come from the recorded walk (no double counting).
+ */
+fun workoutActiveMinutes(coachLog: List<CoachSession>, dates: Set<String>): Int =
+    coachLog.filter { it.date in dates && it.kind in WORKOUT_ACTIVE_KINDS && routineById(it.routineId)?.externalRoute == null }
+        .sumOf { it.minutes }
+
+private val WORKOUT_ACTIVE_KINDS = setOf(MoveKind.CARDIO, MoveKind.HIIT, MoveKind.STRENGTH)
+
+/** Days in [dates] with muscle-strengthening work: a strength session, a program workout, a logged lift or a Form Coach set. */
+fun strengthDays(coachLog: List<CoachSession>, programDates: Set<String>, liftDates: Collection<String>, formCoachDates: Collection<String>, dates: Set<String>): Int =
+    (coachLog.filter { it.kind == MoveKind.STRENGTH }.map { it.date } + programDates + liftDates + formCoachDates)
+        .filter { it in dates }.toSet().size
+
+/** This week's active minutes (Monday on): recorded walks plus guided workouts. */
+fun AppState.weekActiveMinutesAll(today: String = todayString()): Int =
+    weeklyActiveMinutes(walkRecords, today) + workoutActiveMinutes(coachLog, weekDatesSoFar(today))
+
+private fun formCoachDates(sets: List<FormCoachSet>): List<String> {
+    val f = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    return sets.map { f.format(Date(it.loggedMs)) }
+}
+
+/** Strength days on [dates] from everything the app logs. */
+fun AppState.strengthDaysOn(dates: Set<String>): Int =
+    strengthDays(coachLog, programDates, BodyBasics.lifts.value.map { it.date }, formCoachDates(formCoachLog), dates)
+
+/** This week's strength days (Monday on). */
+fun AppState.weekStrengthDays(today: String = todayString()): Int = strengthDaysOn(weekDatesSoFar(today))
+
 data class WalkRecords(val longestKm: WalkRecord?, val fastest: WalkRecord?, val mostSteps: WalkRecord?)
 
 /** Personal bests among walks of at least ten minutes (a 2-minute dash isn't a pace record). */

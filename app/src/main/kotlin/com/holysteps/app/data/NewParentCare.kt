@@ -34,6 +34,25 @@ object NewParentCare {
         "reason" to "My reasons to keep going",
     )
 
+    // The safety plan is for everyone (it opens from the AI chat, the journal, check-ins and community posts). Only
+    // people in the new-parent season see the baby and midwife wording. Same keys, so a saved plan stays put.
+    const val SAFETY_WARNING_GENERAL = "If you might act on thoughts of suicide or of hurting yourself, call your local emergency number now, or reach out to a crisis line where you live."
+    const val SAFETY_WARNING_NEW_PARENT = "If you might act on thoughts of suicide or of hurting yourself or your baby, call your local emergency number now, or reach out to a crisis line where you live."
+
+    /** The plan's sections; [newParent] uses the new-parent wording (midwife). */
+    fun safetySections(newParent: Boolean): List<Pair<String, String>> =
+        if (newParent) SAFETY_SECTIONS
+        else SAFETY_SECTIONS.map { (k, t) -> k to if (k == "pros") "My doctor, therapist or counselor" else t }
+
+    fun safetyWarning(newParent: Boolean): String = if (newParent) SAFETY_WARNING_NEW_PARENT else SAFETY_WARNING_GENERAL
+
+    /**
+     * In the new-parent season: just had a baby (Cycle goal), has done a mom/dad/supporter check-in, or has logged a
+     * new-parent daily mood. Pregnant-only and everyone else get the general plan.
+     */
+    fun safetyPlanIsForNewParent(cycleGoal: CycleGoal, hasPostpartumChecks: Boolean, hasNewParentMoods: Boolean): Boolean =
+        cycleGoal == CycleGoal.POSTPARTUM || hasPostpartumChecks || hasNewParentMoods
+
     private const val PREFS = "new_parent_care"
     private val _moods = MutableStateFlow<Map<String, Int>>(emptyMap())
     val moods: StateFlow<Map<String, Int>> = _moods.asStateFlow()

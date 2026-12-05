@@ -25,9 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.speech.tts.TextToSpeech
 import com.holysteps.app.ui.theme.*
-import java.util.Locale
 
 // ── Data ─────────────────────────────────────────────────────────────────────
 
@@ -133,42 +131,36 @@ fun MensMindScreen(onBack: () -> Unit) {
     var selectedCategory by remember { mutableStateOf("All") }
     var activeTalk by remember { mutableStateOf<MindTalk?>(null) }
     val context = LocalContext.current
-    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var playingId by remember { mutableStateOf("") }
 
+    // Grace reads these talks (her recordings of the Mind library, through the Sanctuary player); the phone's own
+    // text-to-speech is never used.
     DisposableEffect(Unit) {
-        val t = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale.US
-                tts?.setSpeechRate(0.9f)
-            }
-        }
-        tts = t
         onDispose {
-            t.stop()
-            t.shutdown()
+            if (playingId.isNotEmpty()) com.holysteps.app.audio.SanctuaryEngine.stop()
             isPlaying = false
             playingId = ""
         }
     }
 
     fun stopPlaying() {
-        tts?.stop()
+        if (playingId.isNotEmpty()) com.holysteps.app.audio.SanctuaryEngine.stop()
         isPlaying = false
         playingId = ""
     }
 
     fun playTalk(talk: MindTalk) {
-        tts?.stop()
-        if (playingId == talk.id && isPlaying) {
-            isPlaying = false
-            playingId = ""
-            return
-        }
+        val sameTalk = playingId == talk.id && isPlaying
+        if (playingId.isNotEmpty()) com.holysteps.app.audio.SanctuaryEngine.stop()
+        isPlaying = false
+        playingId = ""
+        if (sameTalk) return
+        // Grace's recording of this talk (Mind library pack "j_<id>"). A talk she hasn't recorded doesn't pretend to play.
+        val journey = com.holysteps.app.data.MindLibrary.byId(talk.id)?.journey ?: return
+        com.holysteps.app.audio.SanctuaryEngine.play(context, journey, "af_heart", journey.soundscape, 0.08f, 0)
         isPlaying = true
         playingId = talk.id
-        // The phone's own voice is never used; these talks are read by Grace in the Mind hub.
     }
 
     val filtered = if (selectedCategory == "All") MEN_MIND_TALKS

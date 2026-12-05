@@ -114,6 +114,16 @@ object MenCareRules {
         return if (yrs == 0) null else doneEpoch + yrs * 365L
     }
 
+    /** Earliest date a "Done" can be back-dated to (the picker's first year). */
+    const val EARLIEST_DONE_YEARS = 30
+
+    /**
+     * The day a check counts as done: the date the person picked, never in the future and never earlier than
+     * [EARLIEST_DONE_YEARS] ago. A colonoscopy done 6 years ago is then due in 4 years, not 10.
+     */
+    fun doneDay(picked: Long?, today: Long): Long =
+        (picked ?: today).coerceIn(today - EARLIEST_DONE_YEARS * 366L, today)
+
     fun status(next: Long?, today: Long): Status = when {
         next == null -> Status.OK
         next <= today -> Status.DUE
@@ -169,8 +179,24 @@ object MenCare {
     fun setColonEvery(ctx: Context, years: Int) { prefs(ctx).edit().putInt("colon_every", years.coerceIn(1, 10)).apply(); bump() }
 
     fun done(ctx: Context, id: String) = prefs(ctx).getLong("done_$id", 0L)
-    fun markDone(ctx: Context, id: String, epoch: Long = today()) { prefs(ctx).edit().putLong("done_$id", epoch).apply(); bump() }
-    fun clearDone(ctx: Context, id: String) { prefs(ctx).edit().remove("done_$id").apply(); bump() }
+    /** Saves the day it was done (past days only; see [MenCareRules.doneDay]) and keeps the earlier date for [undoDone]. */
+    fun markDone(ctx: Context, id: String, epoch: Long = today()) {
+        val p = prefs(ctx)
+        p.edit().putLong("prev_$id", p.getLong("done_$id", 0L))
+            .putLong("done_$id", MenCareRules.doneDay(epoch, today())).apply()
+        bump()
+    }
+    fun clearDone(ctx: Context, id: String) { prefs(ctx).edit().remove("done_$id").remove("prev_$id").apply(); bump() }
+    /** Undo the last "Done": back to the date logged before it (or not logged at all). */
+    fun undoDone(ctx: Context, id: String) {
+        val p = prefs(ctx)
+        if (!p.contains("prev_$id")) { clearDone(ctx, id); return }
+        val prev = p.getLong("prev_$id", 0L)
+        val e = p.edit().remove("prev_$id")
+        if (prev > 0L) e.putLong("done_$id", prev) else e.remove("done_$id")
+        e.apply()
+        bump()
+    }
 
     /** Monthly self-checks: done this calendar month? */
     fun selfCheckThisMonth(ctx: Context, id: String): Boolean {
@@ -203,6 +229,14 @@ object MenCare {
     fun legacyMoodHistory(ctx: Context): List<Pair<Long, Int>> = history(ctx, "phq")
     fun saveMood(ctx: Context, score: Int, fullPhq9: Boolean = true) {
         val key = if (fullPhq9) "phq9" else "phq2"
+        val list = (history(ctx, key) + (today() to score)).takeLast(52)
+        prefs(ctx).edit().putString(key, LocalCrypto.sealString(list.joinToString(";") { "${it.first}:${it.second}" })).apply(); bump()
+    }
+
+    /** GAD-7 (0-21) and AUDIT-C (0-12) totals, each in its own history like the PHQ-9 ([GAD7.HISTORY_KEY], [AuditC.HISTORY_KEY]). */
+    fun scaleHistory(ctx: Context, key: String): List<Pair<Long, Int>> = history(ctx, key)
+    fun saveScale(ctx: Context, key: String, score: Int) {
+        require(key == GAD7.HISTORY_KEY || key == AuditC.HISTORY_KEY)
         val list = (history(ctx, key) + (today() to score)).takeLast(52)
         prefs(ctx).edit().putString(key, LocalCrypto.sealString(list.joinToString(";") { "${it.first}:${it.second}" })).apply(); bump()
     }

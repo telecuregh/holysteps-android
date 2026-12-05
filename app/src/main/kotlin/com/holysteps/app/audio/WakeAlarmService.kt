@@ -15,8 +15,6 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.datastore.preferences.core.Preferences
@@ -40,19 +38,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Locale
-import kotlin.coroutines.resume
 
 /** What the alarm screen shows while the alarm is going. */
 data class WakeRinging(val style: WakeStyle, val lines: List<String>, val speaking: Int, val ringing: Boolean, val snoozeMinutes: Int, val faith: Boolean)
 
 /**
  * The wake-up alarm player. Runs as a foreground service so it keeps going with the screen off and locked:
- * a soft tone, then the narrator (the person's chosen Kokoro voice, from the offline "wake" pack, or the
- * phone's voice), then the alarm tone rising until they snooze or get up. Plays on the alarm stream, so
+ * a soft tone, then the narrator (the person's chosen Kokoro voice, from the offline "wake" pack; the phone's
+ * own text-to-speech is never used), then the alarm tone rising until they snooze or get up. Plays on the alarm stream, so
  * it is heard with media volume down and through Do Not Disturb's "alarms" setting. Stops itself after
  * ten minutes either way.
  */
@@ -90,7 +85,6 @@ class WakeAlarmService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var job: Job? = null
     private var tone: MediaPlayer? = null
-    private var tts: TextToSpeech? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var focus: AudioFocusRequest? = null
     private var foreground = false
@@ -189,48 +183,14 @@ class WakeAlarmService : Service() {
     private suspend fun speakAll(lines: List<String>, pack: VoicePacks.Pack?, voice: String) {
         lines.forEachIndexed { i, line ->
             _ringing.value = _ringing.value?.copy(speaking = i, ringing = false)
-            val played = pack != null && VoicePacks.play(pack, line, 1f, AudioAttributes.USAGE_ALARM)
+            // In Spanish her Spanish recording of the line first, then the English one (as every other Grace player does).
+            val played = pack != null && ((com.holysteps.app.i18n.I18n.spanish && VoicePacks.play(pack, com.holysteps.app.i18n.tr(line), 1f, AudioAttributes.USAGE_ALARM)) ||
+                VoicePacks.play(pack, line, 1f, AudioAttributes.USAGE_ALARM))
             // Only Grace's recording is ever spoken; with none, the alarm tone carries on alone.
             if (!played) delay(2500)
             delay(650)
         }
         _ringing.value = _ringing.value?.copy(speaking = -1)
-    }
-
-    private suspend fun speakWithPhone(text: String, voice: String) {
-        val engine = tts ?: initTts() ?: run { delay(2500); return }
-        voice.removePrefix(VoicePacks.DEVICE_VOICE).removePrefix(":").takeIf { it.isNotBlank() }?.let { wanted ->
-            runCatching { engine.voices?.firstOrNull { it.name == wanted }?.let { engine.voice = it } }
-        }
-        withTimeoutOrNull(30_000) {
-            suspendCancellableCoroutine<Unit> { cont ->
-                val id = "wake_${System.nanoTime()}"
-                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { if (utteranceId == id && cont.isActive) cont.resume(Unit) }
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) { if (utteranceId == id && cont.isActive) cont.resume(Unit) }
-                })
-                cont.invokeOnCancellation { runCatching { engine.stop() } }
-                if (cont.isActive) cont.resume(Unit)   // the phone's own voice is never used
-            }
-        }
-    }
-
-    private suspend fun initTts(): TextToSpeech? = withTimeoutOrNull(5_000) {
-        suspendCancellableCoroutine<TextToSpeech?> { cont ->
-            var engine: TextToSpeech? = null
-            engine = TextToSpeech(applicationContext) { status ->
-                val e = engine
-                if (status == TextToSpeech.SUCCESS && e != null) {
-                    e.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                    runCatching { e.language = com.holysteps.app.i18n.I18n.speechLocale() }
-                    e.setSpeechRate(0.92f)
-                    tts = e
-                    if (cont.isActive) cont.resume(e)
-                } else if (cont.isActive) cont.resume(null)
-            }
-        }
     }
 
     /** Plays the alarm tone for [seconds], fading from [startVolume] to [endVolume] over [rampSeconds]. */
@@ -298,7 +258,6 @@ class WakeAlarmService : Service() {
         job?.cancel()
         scope.cancel()
         runCatching { tone?.stop() }; runCatching { tone?.release() }; tone = null
-        runCatching { tts?.stop() }; runCatching { tts?.shutdown() }; tts = null
         focus?.let { f -> runCatching { getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(f) } }
         runCatching { wakeLock?.release() }
         _ringing.value = null

@@ -53,7 +53,13 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
     val calendar = Calendar.getInstance()
     val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
     // Today's mode comes from his own sleep, heart and steps (MensReadiness), never from the weekday.
-    val readiness = remember(state.stepHistory, state.checkIns) { MensReadiness.today(state.stepHistory, state.checkIns, todayString()) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val lifts by com.holysteps.app.data.BodyBasics.lifts.collectAsState()
+    val habits by com.holysteps.app.data.BodyBasics.habits.collectAsState()
+    // The same engine and inputs as the Insights "Readiness today" card, so the two always agree.
+    val readiness = remember(state.stepHistory, state.checkIns, state.sleepQualityToday, state.coachLog, state.programDates, state.health, lifts, habits) {
+        MensReadiness.today(state, ctx)
+    }
     val phase = readiness.phase
     val phaseColor = Color(android.graphics.Color.parseColor(phase.colorHex))
     val modeStep = when (phase) { MensPhase.PEAK -> 4; MensPhase.BUILD -> 3; MensPhase.REST -> 2; MensPhase.RESET -> 1 }

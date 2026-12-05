@@ -90,7 +90,7 @@ object FeatureSearch {
         Item("Checkups & self-checks", "Screenings, vaccines and monthly self-checks for your age", "women_care", "🩺", keywords = "checkup screening vaccine mammogram pap cervical breast bone skin blood pressure doctor", female = true),
         Item("Men's wellness", "Daily energy mode and focus", "mens_health", "💪", keywords = "men", female = false),
         Item("Checkups & self-checks", "Screenings, vaccines and monthly self-checks for your age", "men_care", "🩺", keywords = "checkup screening vaccine prostate psa colon testicular skin blood pressure doctor", female = false),
-        Item("Mood check-in", "A private check-in, with crisis help one tap away", "men_mood", "🧠", keywords = "mood depression stress anger crisis mental health", female = false),
+        Item("Mood check-in", "A private check-in, with crisis help one tap away", "men_mood", "🧠", keywords = "mood depression stress anger crisis mental health anxiety worry alcohol drinking gad-7 audit-c", female = false),
         Item("Support her cycle", "Your partner's cycle phase and how to help, from her shared code", "her_cycle", "💞", keywords = "wife period phase cycle husband support", female = false),
         Item("New parents", "Postpartum check-in, tips and help", "new_parents", "💛", keywords = "baby postpartum depression mom dad pregnancy"),
         Item("Baby tracker", "Feeds, sleep, diapers, growth and milestones", "baby", "🍼", keywords = "baby infant newborn feed feeding breastfeed breastfeeding nursing bottle formula pump pumping sleep nap diaper nappy growth weight percentile milestone white noise"),

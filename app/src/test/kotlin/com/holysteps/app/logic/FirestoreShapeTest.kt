@@ -22,7 +22,7 @@ class FirestoreShapeTest {
     @Test fun habitCheer() = assertEquals(setOf("fromUid", "fromName", "toUid", "emoji", "date", "createdAt"), fields(HabitCheerDoc()))
     @Test fun testimony() = assertEquals(setOf("authorKey", "authorName", "anonymous", "type", "text", "createdAt", "prayingCount", "commentCount",
         "lastCommentId", "reportCount", "flagged", "answered", "answeredNote"), fields(TestimonyPostDoc()))
-    @Test fun testimonyComment() = assertEquals(setOf("authorKey", "authorName", "anonymous", "text", "createdAt"), fields(TestimonyCommentDoc()))
+    @Test fun testimonyComment() = assertEquals(setOf("authorKey", "authorName", "anonymous", "text", "createdAt", "flagged"), fields(TestimonyCommentDoc()))
     // Read shape: named posts have authorUid/authorName, anonymous ones only pseudonym. Writes use explicit maps
     // (FirebaseRepository.createPost / createAnonymousPost) with exactly the keys firestore.rules allows.
     @Test fun cyclePost() = assertEquals(setOf("authorUid", "authorName", "pseudonym", "text", "createdAt", "flagged", "hidden"), fields(CycleCirclePostDoc()))

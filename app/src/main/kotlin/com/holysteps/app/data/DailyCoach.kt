@@ -464,10 +464,13 @@ fun GuidedRoutine.forMode(faith: Boolean): GuidedRoutine {
  * and outside; the ones made for the chosen place come first. Period-cramp relief is only offered to women who still
  * have a cycle.
  */
-fun libraryRoutines(venue: Venue?, gender: UserGender, lifeStage: LifeStage, faith: Boolean = true): List<GuidedRoutine> {
-    val showCramp = gender == UserGender.FEMALE && lifeStage != LifeStage.POSTMENOPAUSE
+fun libraryRoutines(venue: Venue?, gender: UserGender, lifeStage: LifeStage, faith: Boolean = true, pregnancyWeek: Int? = null): List<GuidedRoutine> {
+    val showCramp = gender == UserGender.FEMALE && lifeStage != LifeStage.POSTMENOPAUSE && pregnancyWeek == null
     return ROUTINES.map { it.forMode(faith) }
         .filter { showCramp || it.id != "cramp_relief" }
+        // In pregnancy: no jumping, sprints or fall-risk sessions, and after week 13 nothing with long stretches on the back (ACOG).
+        .filter { pregnancyWeek == null || pregnancySafe(it, pregnancyWeek) }
+        .map { if (pregnancyWeek != null && it.steps.isNotEmpty()) it.copy(caution = PREGNANCY_STOP_SIGNS) else it }
         .filter { r ->
             when (venue) {
                 null -> true
@@ -670,7 +673,9 @@ data class CoachInput(
     /** In the months after a birth: gentle recovery, no cycle phase. */
     val postpartum: Boolean = false,
     /** How the person rated last night on the Adaptive Coach screen ("poor", "okay", "great"), when today's check-in has no sleep answer. */
-    val sleepRated: String = ""
+    val sleepRated: String = "",
+    /** Age from the optional birth year (null when not given): 65+ gets no jumping and balance work 3 days a week. */
+    val age: Int? = null
 )
 
 data class DailyCoachPlan(
@@ -717,23 +722,29 @@ internal fun baseZone(input: CoachInput): Pair<EnergyZone, String> {
     if (input.postpartum) {
         return EnergyZone.RECOVER to "🍼 After birth: rest when the baby rests, short easy walks, and pelvic-floor breathing. Wait for your doctor's okay (often around six weeks) before harder exercise."
     }
+    // ACOG (Committee Opinion 804): about 150 minutes a week of moderate activity unless her doctor says otherwise.
+    // A steady (talk-while-you-move) day by default; how she feels can make it gentler, never all-out (see buildDailyCoachPlan).
     input.pregnancyWeek?.let { w ->
-        return EnergyZone.LOW to "🤰 Week $w of pregnancy: regular moderate movement like walking, swimming and prenatal strength, as your doctor or midwife advises."
+        return EnergyZone.STEADY to "🤰 Week $w of pregnancy: aim for about 150 minutes a week of moderate movement, like brisk walking, unless your doctor or midwife advises otherwise. You should still be able to talk while you move."
     }
+    // The cycle explains the day but never sets it harder: studies find at most a small, inconsistent difference in
+    // performance across the cycle (McNulty 2020; Colenso-Semple 2023). As in Programs.tuneFor: steady by default,
+    // lighter on period days and just before one, and her check-in and symptoms decide from there.
     val phase = input.cyclePhase
         ?: return EnergyZone.STEADY to "🌸 Log your last period and this plan syncs to your cycle. Until then, a steady day."
     val daysLeft = input.cycleLength - input.cycleDay + 1
+    val feelsGood = (input.checkIn?.energy ?: 0) >= 4
+    fun lighter(text: String) = (if (feelsGood) EnergyZone.STEADY else EnergyZone.LOW) to text
     return when (phase) {
         CyclePhase.MENSTRUAL ->
-            if (input.cycleDay <= 2) EnergyZone.RECOVER to "🌹 Period day ${input.cycleDay}: hormones are at their lowest. Gentle movement and heat can ease cramps."
-            else EnergyZone.LOW to "🌹 Period day ${input.cycleDay}: energy is usually still building back — keep it gentle."
+            lighter("🌹 Period day ${input.cycleDay}: go by how you feel today. Gentle movement and heat can ease cramps.")
         CyclePhase.FOLLICULAR ->
-            EnergyZone.HIGH to "🌱 Follicular phase (day ${input.cycleDay}): rising estrogen, and many women feel more energetic."
+            EnergyZone.STEADY to "🌱 Follicular phase (day ${input.cycleDay}): some women feel more energetic now and others notice no change. Go by how you feel."
         CyclePhase.OVULATION ->
-            EnergyZone.HIGH to "✨ Around ovulation (day ${input.cycleDay}): some women feel more energetic now and others notice no change. Go by how you feel."
+            EnergyZone.STEADY to "✨ Around ovulation (day ${input.cycleDay}): some women feel more energetic now and others notice no change. Go by how you feel."
         CyclePhase.LUTEAL ->
-            if (daysLeft <= 0) EnergyZone.LOW to "🌙 Your period is due: energy often dips around now, so gentler training usually feels better."
-            else if (daysLeft <= 5) EnergyZone.LOW to "🌙 Late luteal ($daysLeft day${if (daysLeft == 1) "" else "s"} before your period): energy often dips — gentler training usually feels better."
+            if (daysLeft <= 0) lighter("🌙 Your period is due: energy often dips around now, so gentler training usually feels better.")
+            else if (daysLeft <= 5) lighter("🌙 Late luteal ($daysLeft day${if (daysLeft == 1) "" else "s"} before your period): energy often dips — gentler training usually feels better.")
             else EnergyZone.STEADY to "🌙 Luteal phase (day ${input.cycleDay}): progesterone is up, and many find steady, moderate effort feels best."
     }
 }
@@ -803,8 +814,71 @@ internal fun adjustedZone(base: EnergyZone, input: CoachInput): Pair<EnergyZone,
 
 private fun isPostMeno(input: CoachInput) = input.gender == UserGender.FEMALE && input.lifeStage == LifeStage.POSTMENOPAUSE
 
-/** Routine candidates for a zone, in preference order for this person. */
+// ── Safety by age and pregnancy ────────────────────────────────────────────────
+// CDC / US guidelines and WHO 2020: adults 65+ should do balance training plus strength (multicomponent activity) on
+// 3 or more days a week, and falls are the biggest risk, so the plan skips jumping and running sprints at 65+ and
+// leads with low-impact sessions from 50. ACOG (Committee Opinion 804, reaffirmed): moderate activity in pregnancy,
+// no contact or fall-risk activity, and no long stretches lying flat on the back after the first trimester.
+
+internal fun isOlderAdult(input: CoachInput) = (input.age ?: 0) >= 65
+internal fun isMidlifeAdult(input: CoachInput) = (input.age ?: 0) in 50..64
+
+/** Jumping, running intervals and hill or stair sprints: left out of the plan at 65+, in pregnancy, and by default from 50. */
+internal val HIGH_IMPACT_ROUTINES = setOf("hiit_power", "tempo_intervals", "hill_stair_intervals")
+
+/** The week after which long stretches lying flat on the back are left out (end of the first trimester). */
+const val PREGNANCY_SUPINE_AFTER_WEEK = 13
+private const val SUPINE_LIMIT_SECONDS = 60
+private val SUPINE_MOVES = setOf("Glute bridges", "Dead bug", "Bridge with march", "Modified hundred", "Single-leg stretch")
+
+/** Seconds of [r] spent lying flat on the back. */
+internal fun supineSeconds(r: GuidedRoutine): Int = r.steps.filter { s ->
+    !s.isRest && (s.name.substringBefore(" · round") in SUPINE_MOVES || s.cue.contains("on your back", ignoreCase = true) || s.cue.startsWith("Lie still"))
+}.sumOf { it.seconds }
+
+/** Safe for week [week] of pregnancy: no high-impact or fall-risk session, and after week 13 no more than a minute on the back. */
+internal fun pregnancySafe(r: GuidedRoutine, week: Int): Boolean =
+    r.id !in HIGH_IMPACT_ROUTINES && r.id != "park_bench_circuit" &&
+        (week <= PREGNANCY_SUPINE_AFTER_WEEK || supineSeconds(r) <= SUPINE_LIMIT_SECONDS)
+
+/** At 65+: three balance days a week (Mon/Wed/Fri; Tue/Wed/Sat after menopause so the two strength days stay), never on the Sabbath. */
+internal fun isBalanceDay(input: CoachInput): Boolean = isOlderAdult(input) && !input.sabbath && input.pregnancyWeek == null &&
+    input.dayOfWeek in (if (isPostMeno(input)) setOf(Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.SATURDAY)
+        else setOf(Calendar.MONDAY, Calendar.WEDNESDAY, Calendar.FRIDAY))
+
+/** ACOG's signs to stop exercising and call the doctor or midwife. */
+const val PREGNANCY_STOP_SIGNS =
+    "Pregnant? Stop and call your doctor or midwife if you have vaginal bleeding, fluid leaking, regular painful contractions, dizziness or feeling faint, shortness of breath before you start, chest pain, a headache, muscle weakness that affects your balance, or calf pain or swelling. After week 13, do floor moves on your side or on hands and knees instead of flat on your back."
+
+/** Routine candidates for a zone, in preference order for this person, with the age and pregnancy limits applied. */
 internal fun routineCandidates(zone: EnergyZone, input: CoachInput): List<GuidedRoutine> {
+    fun ids(vararg id: String) = id.mapNotNull { routineById(it) }
+    input.pregnancyWeek?.let { w ->
+        val list = when (zone) {
+            EnergyZone.HIGH -> ids("gentle_intervals", "strength_builder")
+            EnergyZone.STEADY -> ids("gentle_intervals", "brisk_prayer_walk", "steady_strength", "strength_builder", "heart_walk")
+            EnergyZone.LOW -> ids("treadmill_walk", "easy_walk", "mobility_reset", "restorative_stretch", "gentle_yoga")
+            EnergyZone.RECOVER -> ids("restorative_stretch", "easy_walk", "gentle_yoga")
+        }
+        return list.filter { pregnancySafe(it, w) && zone in it.zones }
+    }
+    val base = ageFreeCandidates(zone, input)
+    if (!isOlderAdult(input) && !isMidlifeAdult(input)) return base
+    val older = isOlderAdult(input)
+    // After menopause the Vitality week already plans strength and balance: keep its focus, adding balance only on balance days.
+    val extra = if (isPostMeno(input)) (if (isBalanceDay(input)) ids("balance_drills") else emptyList()) else when (zone) {
+        EnergyZone.HIGH -> ids("strength_builder", "gentle_intervals", "bone_strength")
+        EnergyZone.STEADY -> if (older) ids("bone_strength", "balance_drills", "heart_walk") else ids("bone_strength")
+        EnergyZone.LOW -> ids("balance_drills")
+        EnergyZone.RECOVER -> emptyList()
+    }
+    val list = (base + extra).distinctBy { it.id }.filter { it.id !in HIGH_IMPACT_ROUTINES && zone in it.zones }
+    val balance = list.firstOrNull { it.id == "balance_drills" }
+    return if (isBalanceDay(input) && balance != null) listOf(balance) + (list - balance) else list
+}
+
+/** The candidates before any age or pregnancy limit. */
+private fun ageFreeCandidates(zone: EnergyZone, input: CoachInput): List<GuidedRoutine> {
     fun ids(vararg id: String) = id.mapNotNull { routineById(it) }
     if (isPostMeno(input)) {
         val focus = vitalityFocusFor(input.dayOfWeek)
@@ -897,15 +971,30 @@ fun buildDailyCoachPlan(input: CoachInput): DailyCoachPlan {
     val (base, rhythmReason) = baseZone(input)
     val (adjusted, adjustReasons0) = adjustedZone(base, input)
     // The Sabbath: rest is the plan. Streaks and the step goal rest too (see DayPlan).
-    val zone = if (input.sabbath) EnergyZone.minOf(adjusted, EnergyZone.LOW) else adjusted
-    val adjustReasons = if (input.sabbath) adjustReasons0 + (if (input.faith) "🕊️ Your Sabbath: your streaks and step goal rest today. Walk only if it refreshes you."
-        else "🌿 Your rest day: your streaks and step goal rest today. Move only if it refreshes you.") else adjustReasons0
+    val restDay = if (input.sabbath) EnergyZone.minOf(adjusted, EnergyZone.LOW) else adjusted
+    // Pregnancy: moderate is the goal (ACOG), so an energetic day stays steady. At 65+, a balance day is a steady one.
+    val pregnant = input.pregnancyWeek != null
+    val zone = if ((pregnant || isBalanceDay(input)) && restDay == EnergyZone.HIGH) EnergyZone.STEADY else restDay
+    val adjustReasons = buildList {
+        addAll(adjustReasons0)
+        if (input.sabbath) add(if (input.faith) "🕊️ Your Sabbath: your streaks and step goal rest today. Walk only if it refreshes you."
+            else "🌿 Your rest day: your streaks and step goal rest today. Move only if it refreshes you.")
+        if (pregnant && restDay == EnergyZone.HIGH) add("Lots of energy today: keep it moderate, at a pace where you can still talk.")
+        if (isOlderAdult(input)) add(if (isBalanceDay(input) && zone in setOf(EnergyZone.STEADY, EnergyZone.LOW)) "🦩 Balance day: at 65 and over, balance and strength work 3 days a week helps prevent falls."
+            else "At 65 and over, your plan leaves out jumping and sprints and adds balance work 3 days a week.")
+        else if (isMidlifeAdult(input)) add("Over 50, low-impact options come first. Joint-friendly strength keeps muscle and bone strong.")
+    }
 
-    val routine = pickRoutine(routineCandidates(zone, input), input)
+    val candidates = routineCandidates(zone, input)
+    // A balance day at 65+ always gets the balance session (it leads the list).
+    val routine = if (isBalanceDay(input) && candidates.firstOrNull()?.id == "balance_drills") candidates.first() else pickRoutine(candidates, input)
     val gentlerZone = zone.down()
     val strongerZone = zone.up()
     val gentler = if (gentlerZone != zone) routineCandidates(gentlerZone, input).firstOrNull { it.id != routine.id } else null
-    val stronger = if (strongerZone != zone) routineCandidates(strongerZone, input).firstOrNull { it.id != routine.id } else null
+    // No harder option in pregnancy: moderate effort is the goal.
+    val stronger = if (strongerZone != zone && !pregnant) routineCandidates(strongerZone, input).firstOrNull { it.id != routine.id } else null
+    // In pregnancy every session carries ACOG's signs to stop.
+    fun GuidedRoutine.safe() = if (pregnant) copy(caution = PREGNANCY_STOP_SIGNS) else this
 
     val pool = if (input.sabbath) devotionalPoolFor(EnergyZone.RECOVER) else devotionalPoolFor(zone) + if (isPostMeno(input)) wisdomAsFocus() else emptyList()
     val devotional = if (input.faith) dailyPick(pool, input.daySeed) else reflectionFor(zone, input.daySeed).asFocus()
@@ -928,9 +1017,9 @@ fun buildDailyCoachPlan(input: CoachInput): DailyCoachPlan {
             }
         },
         reasons = reasons,
-        routine = routine.forMode(input.faith),
-        gentler = gentler?.forMode(input.faith),
-        stronger = stronger?.forMode(input.faith),
+        routine = routine.forMode(input.faith).safe(),
+        gentler = gentler?.forMode(input.faith)?.safe(),
+        stronger = stronger?.forMode(input.faith)?.safe(),
         devotional = devotional,
         journeyId = pickJourney(zone, input),
         nourish = nourishFor(input, zone),
@@ -954,7 +1043,8 @@ fun coachInputFrom(state: AppState, now: Calendar = Calendar.getInstance()): Coa
         lifeStage = state.user.lifeStage,
         cyclePhase = if (state.hasCycleData() && !state.user.cycleGoal.pausesPredictions) state.cyclePhase else null,
         postpartum = state.user.gender == UserGender.FEMALE && state.user.cycleGoal == CycleGoal.POSTPARTUM,
-        pregnancyWeek = if (state.user.cycleGoal == CycleGoal.PREGNANT) CycleSigns.weekFromDue(state.pregnancyDue, todayString()) ?: 1 else null,
+        pregnancyWeek = state.pregnancyWeekOrNull(),
+        age = state.age(),
         cycleDay = state.currentCycleDay,
         cycleLength = state.user.cycleLength,
         mensPhase = state.mensPhase,
@@ -975,5 +1065,9 @@ fun coachInputFrom(state: AppState, now: Calendar = Calendar.getInstance()): Coa
         coughsUsual = com.holysteps.app.audio.SleepSoundStore.nights.value?.dropLast(1)?.filter { it.countedCoughs }?.takeLast(14)?.takeIf { it.size >= 3 }?.map { it.coughs }?.sorted()?.let { it[it.size / 2] }
     )
 }
+
+/** Week of pregnancy when she's in pregnancy mode, else null. */
+fun AppState.pregnancyWeekOrNull(): Int? =
+    if (user.cycleGoal == CycleGoal.PREGNANT) CycleSigns.weekFromDue(pregnancyDue, todayString()) ?: 1 else null
 
 private fun ymdOf(ms: Long): String = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(ms))

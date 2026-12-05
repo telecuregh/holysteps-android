@@ -25,7 +25,9 @@ class HealthFixesTest {
         assertEquals(MensPhase.PEAK, MensReadiness.read(MensReadiness.Input(sleepMin = 480, rhr = 55, rhrBaseline = 58)).phase)
         assertEquals(MensPhase.REST, MensReadiness.read(MensReadiness.Input(sleepMin = 320)).phase)
         assertEquals(MensPhase.RESET, MensReadiness.read(MensReadiness.Input(sleepMin = 320, rhr = 66, rhrBaseline = 58)).phase)
-        assertEquals(MensPhase.REST, MensReadiness.read(MensReadiness.Input(stepsYesterday = 18000, stepsAvg7 = 8000)).phase)
+        // One engine (Readiness): a big day on its own is a steady day; with a short night it's a rest day.
+        assertEquals(MensPhase.BUILD, MensReadiness.read(MensReadiness.Input(stepsYesterday = 18000, stepsAvg7 = 8000)).phase)
+        assertEquals(MensPhase.RESET, MensReadiness.read(MensReadiness.Input(stepsYesterday = 18000, stepsAvg7 = 8000, sleepMin = 320)).phase)
         assertEquals(MensPhase.RESET, MensReadiness.read(MensReadiness.Input(hrv = 30, hrvBaseline = 50, sleepRated = "poor")).phase)
         val none = MensReadiness.read(MensReadiness.Input())
         assertEquals(MensPhase.BUILD, none.phase)
@@ -85,5 +87,25 @@ class HealthFixesTest {
         val med = HealthHelper.Medicine("m1", "Metformin", listOf(8 * 60, 20 * 60))
         val taken = (0 until 10).map { HealthHelper.Taken("m1", SeasonDates.plusDays("2026-11-26", it), 8 * 60) }
         assertTrue(DoctorSummary.adherenceText(med, taken, "2026-11-06", "2026-12-05").startsWith("10 of 20 scheduled doses marked taken (50%)"))
+    }
+
+    /** The Men "Today" ring and the Insights readiness card are one engine: same inputs, same answer. */
+    @Test fun oneReadinessEngineForTheRingAndTheCard() {
+        val inputs = listOf(
+            com.holysteps.app.data.Readiness.Input(480, null, 55, 58, 3000, 8000, false, 0, 0, 4),
+            com.holysteps.app.data.Readiness.Input(300, null, 66, 58, null, 8000, false, 0, 3, 2),
+            com.holysteps.app.data.Readiness.Input(null, "poor", null, null, null, 8000, false, 0, 0, null),
+            com.holysteps.app.data.Readiness.Input(420, null, null, null, 9000, 8000, false, 0, 0, 3, hrv = 30, hrvBaseline = 50),
+        )
+        inputs.forEach { i ->
+            val card = com.holysteps.app.data.Readiness.score(i)!!
+            val ring = MensReadiness.read(i)
+            assertEquals(card.label, ring.phase, com.holysteps.app.data.Readiness.phaseFor(card))
+            assertEquals(card.reasons, ring.reasons)
+        }
+        // Drinks and the phone's own sleep estimate count in both.
+        val drank = com.holysteps.app.data.Readiness.score(com.holysteps.app.data.Readiness.Input(480, null, null, null, null, 8000, false, 0, 3, null, sleepEstimated = true))!!
+        assertTrue(drank.reasons.any { "3 drinks" in it })
+        assertTrue(drank.reasons.any { "estimated" in it })
     }
 }

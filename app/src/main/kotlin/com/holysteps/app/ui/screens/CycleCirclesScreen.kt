@@ -35,8 +35,9 @@ import java.util.Locale
  * the moderator or the post's own author can hide or delete it.
  */
 @Composable
-fun CycleCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) {
+fun CycleCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit, onNavigate: (String) -> Unit = {}) {
     val circles by viewModel.cycleCircles.collectAsState()
+    val crisisHold by viewModel.communityCrisis.collectAsState()
     var showCreate by remember { mutableStateOf(false) }
     var showJoin by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
@@ -244,6 +245,14 @@ fun CycleCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
             }
         )
     }
+    // Crisis words in a post: the private crisis card first, before anything is posted or any plan check.
+    if (crisisHold != null) {
+        com.holysteps.app.ui.components.CommunityCrisisDialog(
+            onShare = { viewModel.publishAfterCrisisCard() },
+            onSafetyPlan = { viewModel.dismissCommunityCrisis(); onNavigate(com.holysteps.app.data.CrisisWords.SAFETY_PLAN_ROUTE) },
+            onDismiss = { viewModel.dismissCommunityCrisis() }
+        )
+    }
     if (confirmLeave) AlertDialog(
         onDismissRequest = { confirmLeave = false },
         title = { Text("Leave this circle?") },
@@ -296,7 +305,8 @@ private fun CirclePostRow(
         }
         if (post.flagged) {
             Spacer(Modifier.height(6.dp))
-            Text("⚠️ Flagged for moderator review", color = Warning, fontSize = 11.sp)
+            // Only the moderator sees the label, so the person who wrote it isn't shamed for asking for help.
+            if (canModerate) Text("⚠️ Flagged for moderator review", color = Warning, fontSize = 11.sp)
             // Readers and the writer see help right away; a small circle's moderator may not be online.
             Text("If you or someone here is thinking about suicide or self-harm, call your local emergency number now, or reach out to a crisis line where you live.",
                 color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))

@@ -11494,3 +11494,13 @@ Without this, Android can deliver a reminder up to an hour late.
 Or all four as Complete for {0} a year, {1} less than these {2} on their own.
 Or all four as Complete for {0} a year, the same as these {1} on their own.
 Or all four as Complete for {0} a year, just {1} more than these {2}.
+If you might act on these thoughts, call your local emergency number now.
+Reach someone you trust and tell them how you're feeling. Ask them to stay with you.
+📞 Call your local emergency number
+Open my safety plan
+Find a helpline near you
+Opens an international directory of free, confidential crisis lines where you live.
+Nothing has been posted yet. Your words stay on this phone unless you choose to share them.
+Share it with the community
+If you might act on thoughts of suicide or of hurting yourself, call your local emergency number now, or reach out to a crisis line where you live.
+My doctor, therapist or counselor

@@ -544,8 +544,10 @@ object HealthToday {
 
     fun tracksCycle(s: AppState) = s.user.gender == UserGender.FEMALE && s.user.lifeStage == LifeStage.CYCLING && s.periodStarts.isNotEmpty()
 
-    fun tune(p: Program, s: AppState): Pair<Programs.Tune, String?> =
-        Programs.tuneFor(p.kind, tracksCycle(s), s.cyclePhase, CareSignals.isPremenstrual(s.currentCycleDay, s.user.cycleLength), easy(s) != null)
+    /** Today's tune for [day] of [p]: the cycle and how the last days went, then the age and pregnancy limits. */
+    fun tune(p: Program, s: AppState, day: Int = 1): Pair<Programs.Tune, String?> = Programs.safeTune(
+        Programs.tuneFor(p.kind, tracksCycle(s), s.cyclePhase, CareSignals.isPremenstrual(s.currentCycleDay, s.user.cycleLength), easy(s) != null),
+        p, day, s.age(), s.pregnancyWeekOrNull())
 
     fun mood(s: AppState, today: String = todayString()): HealthHelper.MoodLevel =
         if (!HealthHelper.settings.value.moodWatch) HealthHelper.MoodLevel.NONE else HealthHelper.moodLevel(s.checkIns, today)

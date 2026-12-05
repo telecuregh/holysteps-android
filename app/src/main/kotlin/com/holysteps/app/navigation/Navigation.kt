@@ -445,8 +445,8 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 } }
                 composable("sermon_notes") { SkyGlass { com.holysteps.app.ui.screens.SermonNotesScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("morning_light") { SkyGlass { com.holysteps.app.ui.screens.MorningLightScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
-                composable("food_water") { SkyGlass { com.holysteps.app.ui.screens.FoodWaterScreen(onBack = { navController.popBackStack() }) } }
-                composable("habits") { SkyGlass { com.holysteps.app.ui.screens.HabitsScreen(onBack = { navController.popBackStack() }) } }
+                composable("food_water") { SkyGlass { com.holysteps.app.ui.screens.FoodWaterScreen(onBack = { navController.popBackStack() }, gender = state.user.gender, pregnant = state.user.cycleGoal == com.holysteps.app.data.CycleGoal.PREGNANT) } }
+                composable("habits") { SkyGlass { com.holysteps.app.ui.screens.HabitsScreen(onBack = { navController.popBackStack() }, gender = state.user.gender, pregnant = state.user.cycleGoal == com.holysteps.app.data.CycleGoal.PREGNANT) } }
                 composable("strength_log") { SkyGlass { com.holysteps.app.ui.screens.StrengthLogScreen(onBack = { navController.popBackStack() }) } }
                 composable("her_cycle") { SkyGlass { com.holysteps.app.ui.screens.SupportHerCycleScreen(state, onBack = { navController.popBackStack() }) } }
                 composable("men_care") { SkyGlass { com.holysteps.app.ui.screens.MenCareScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
@@ -455,7 +455,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable("preg_tools") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.PregnancyToolsScreen(onBack = { navController.popBackStack() }) } } }
                 composable("symptom_severity") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.SeverityScreen(periodStarts = state.periodStarts + state.user.lastPeriodStart, onBack = { navController.popBackStack() }) } } }
                 composable("cycle_log") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.CycleLogScreen(onBack = { navController.popBackStack() }) } } }
-                composable("men_mood") { SkyGlass { com.holysteps.app.ui.screens.MenMoodScreen(faith = state.user.contentMode.isFaith, onBack = { navController.popBackStack() }) } }
+                composable("men_mood") { SkyGlass { com.holysteps.app.ui.screens.MenMoodScreen(faith = state.user.contentMode.isFaith, onBack = { navController.popBackStack() }, gender = state.user.gender, pregnant = state.user.cycleGoal == com.holysteps.app.data.CycleGoal.PREGNANT, age = state.user.birthYear.takeIf { it > 1900 }?.let { java.time.LocalDate.now().year - it }) } }
                 composable("blood_pressure") { SkyGlass { com.holysteps.app.ui.screens.BloodPressureScreen(state, onBack = { navController.popBackStack() }, onNavigate = { navController.navigate(it) }) } }
                 composable("numbers") { SkyGlass { com.holysteps.app.ui.screens.NumbersScreen(state, onBack = { navController.popBackStack() }) } }
                 composable("mind_tracks") { SkyGlass { com.holysteps.app.ui.screens.MindTracksScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
@@ -464,7 +464,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable("np_nights") { SkyGlass { com.holysteps.app.ui.screens.NightShiftScreen(onBack = { navController.popBackStack() }) } }
                 composable("np_sessions") { SkyGlass { com.holysteps.app.ui.screens.NpSessionsScreen(onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("np_session/{id}") { entry -> SkyGlass { com.holysteps.app.ui.screens.NpSessionScreen(entry.arguments?.getString("id").orEmpty(), onBack = { navController.popBackStack() }) } }
-                composable("np_safety") { SkyGlass { com.holysteps.app.ui.screens.SafetyPlanScreen(onBack = { navController.popBackStack() }) } }
+                composable("np_safety") { SkyGlass { com.holysteps.app.ui.screens.SafetyPlanScreen(onBack = { navController.popBackStack() }, cycleGoal = state.user.cycleGoal, hasPostpartumChecks = state.postpartumChecks.isNotEmpty()) } }
                 composable("about_you") { SkyGlass { com.holysteps.app.ui.screens.AboutYouScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("fasting") { SkyGlass { com.holysteps.app.ui.screens.FastingScreen(vm, state, onBack = { navController.popBackStack() }) } }
                 // The iPhone's Breath prayer and Spatial Sanctuary (Faith → Mind → Calm).
@@ -505,8 +505,8 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable(Screen.Duels.route)          { SkyGlass { DuelsScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }, onNavigate = go) } }
                 composable(Screen.FamilyRelay.route)    { SkyGlass { FamilyRelayScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) } }
                 composable(Screen.PartnerCoaching.route) { SkyGlass { PartnerCoachingScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) } }
-                composable(Screen.CycleCircles.route)   { SkyGlass { CycleCirclesScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) } }
-                composable(Screen.TestimonyWall.route)  { SkyGlass { TestimonyWallScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) } }
+                composable(Screen.CycleCircles.route)   { SkyGlass { CycleCirclesScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }, onNavigate = { navController.navigate(it) }) } }
+                composable(Screen.TestimonyWall.route)  { SkyGlass { TestimonyWallScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }, onNavigate = { navController.navigate(it) }) } }
                 composable(Screen.Coach.route) { SkyGlass {
                     CoachScreen(
                         state = state, onBack = { navController.popBackStack() }, onNavigate = go, onCheckIn = { vm.openCheckIn() },
