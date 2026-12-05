@@ -142,6 +142,7 @@ private fun shareYear(ctx: Context, s: YearStats, faith: Boolean, distance: Stri
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_TEXT, com.holysteps.app.i18n.tr(if (faith) "My year with God on HolySteps." else "My year on HolySteps.") + " " + com.holysteps.app.data.AppLinks.shareUrl("year"))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share my year").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

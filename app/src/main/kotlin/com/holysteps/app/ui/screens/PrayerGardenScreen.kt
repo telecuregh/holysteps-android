@@ -271,6 +271,7 @@ private fun shareTestimony(ctx: Context, p: PrayerRequest) {
         append("God answered my prayer: ").append(p.text)
         if (p.testimony.isNotBlank()) append("\n\n").append(p.testimony)
         append("\n\nPrayed for on ${p.daysPrayed} ${if (p.daysPrayed == 1) "day" else "days"}. — from my prayer garden on HolySteps")
+        append("\n").append(com.holysteps.app.data.AppLinks.shareUrl("testimony"))
     }
     runCatching {
         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share testimony")

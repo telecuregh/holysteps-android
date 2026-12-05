@@ -744,7 +744,7 @@ private fun ReadyStep(
     val daysToNext = if (cycleDay > 0) cycleLen - cycleDay + 1 else 0
 
     StepScaffold(
-        if (name.isBlank()) "Your plan is ready ✨" else "$name, your plan\nis ready ✨",
+        if (name.isBlank()) "Your plan is ready" else "$name, your plan\nis ready",
         "Here's how HolySteps will walk with you every day.",
         if (faith) "Start My Journey 🙏" else "Start My Journey 🌿", onButton = onFinish
     ) {
@@ -779,6 +779,8 @@ private fun ReadyStep(
         PlanRow("🧭", "Daily coach", if (faith) "A workout, a word and a moment of calm — tuned to how you feel each day" else "A workout, a reflection and a moment of calm — tuned to how you feel each day")
         Spacer(Modifier.height(10.dp))
         PlansForYouCard(UserProfile(gender = gender, goals = goals, stepGoal = stepGoal, contentMode = contentMode, lifeStage = lifeStage))
+        Spacer(Modifier.height(10.dp))
+        HeardFromPicker()
         Spacer(Modifier.height(10.dp))
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
@@ -953,5 +955,35 @@ internal fun completeVsApart(completeUsd: Double, apartUsd: Double, count: Int):
         apartUsd - completeUsd > 0.004 -> "Or all four as Complete for $c a year, $diff less than these $count on their own."
         completeUsd - apartUsd <= 0.004 -> "Or all four as Complete for $c a year, the same as these $count on their own."
         else -> "Or all four as Complete for $c a year, just $diff more than these $count."
+    }
+}
+
+/** Optional: "How did you hear about HolySteps?" One tap saves it (sent with the install attribution); skipping is fine. */
+@Composable
+private fun HeardFromPicker() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth()) {
+        Text("How did you hear about HolySteps? (optional)", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        com.holysteps.app.data.InstallAttribution.HEARD_FROM.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (label, key) ->
+                    val on = picked == key
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (on) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
+                            .border(1.dp, if (on) accentFill(PurplePrimary) else NeutralOverlay(0.12f), RoundedCornerShape(12.dp))
+                            .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                picked = key
+                                com.holysteps.app.data.InstallAttribution.setHeardFrom(ctx, key)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text(label, color = if (on) onAccent(PurplePrimary) else TextPrimary, fontSize = 13.sp, textAlign = TextAlign.Center) }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
     }
 }

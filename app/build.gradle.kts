@@ -189,6 +189,9 @@ dependencies {
     implementation("com.google.android.play:integrity:1.4.0")
     // Play's own in-app update screens, used by the Google Play build only (PlayUpdates.kt).
     implementation("com.google.android.play:app-update-ktx:2.1.0")
+    // In-app review card after a good moment (ReviewPrompt), and the Play Install Referrer for attribution.
+    implementation("com.google.android.play:review:2.0.2")
+    implementation("com.android.installreferrer:installreferrer:2.2")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("com.android.billingclient:billing-ktx:8.3.0")

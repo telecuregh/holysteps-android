@@ -537,7 +537,7 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
                         t("Activity: ${c.habit.ifBlank { "the circle's habit" }}") + "\n" +
                         (if (c.days > 0) t("Every day for ${c.days} days.") + "\n" else "") +
                         t("Open HolySteps → Habit Circles → Join with code: ${c.inviteCode}") + "\n" +
-                        t("Get the app:") + " " + com.holysteps.app.data.AppLinks.STORE_URL
+                        t("Get the app:") + " " + com.holysteps.app.data.AppLinks.shareUrl("circle")
                     com.holysteps.app.ui.components.InviteShare.send(context, "Invite to your circle", text, c.inviteCode)
                 },
                 shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary))

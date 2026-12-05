@@ -263,7 +263,7 @@ fun BibleReaderScreen(viewModel: AppViewModel, state: AppState, startBook: Strin
                     VerseAction("↗ Share text") {
                         runCatching {
                             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, com.holysteps.app.i18n.tr("\"${verses[sel - 1]}\" — $ref ($tid)") + "\n\n" + com.holysteps.app.i18n.tr("Shared from HolySteps. Get the app:") + " " + com.holysteps.app.data.AppLinks.STORE_URL), com.holysteps.app.i18n.tr("Share verse")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                .putExtra(Intent.EXTRA_TEXT, com.holysteps.app.i18n.tr("\"${verses[sel - 1]}\" — $ref ($tid)") + "\n\n" + com.holysteps.app.i18n.tr("Shared from HolySteps. Get the app:") + " " + com.holysteps.app.data.AppLinks.shareUrl("verse")), com.holysteps.app.i18n.tr("Share verse")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
                     }
                 }

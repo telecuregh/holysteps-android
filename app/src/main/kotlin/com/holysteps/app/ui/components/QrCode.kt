@@ -284,7 +284,7 @@ fun ScanQrButton(onCode: (String) -> Unit, label: String = "Scan QR code instead
 fun inviteShareText(code: String, kind: String? = null): String =
     com.holysteps.app.i18n.tr("Join me on HolySteps! Tap to join:") + "\n" + com.holysteps.app.data.InviteLinks.url(code, kind) +
         "\n\n" + com.holysteps.app.i18n.tr("Or open HolySteps, go to Profile, then Scan or enter an invite, and type this code:") + " " + code +
-        "\n\n" + com.holysteps.app.i18n.tr("Don't have HolySteps yet? Get it here:") + " " + com.holysteps.app.data.AppLinks.STORE_URL
+        "\n\n" + com.holysteps.app.i18n.tr("Don't have HolySteps yet? Get it here:") + " " + com.holysteps.app.data.AppLinks.shareUrl("invite")
 
 /**
  * Every invite goes out the same way: a picture of the QR code with the code under it, and a message holding the
@@ -294,7 +294,7 @@ fun inviteShareText(code: String, kind: String? = null): String =
 object InviteShare {
     fun text(message: String, code: String, kind: String? = null): String {
         val link = com.holysteps.app.data.InviteLinks.url(code, kind)
-        val store = com.holysteps.app.data.AppLinks.STORE_URL
+        val store = com.holysteps.app.data.AppLinks.shareUrl("invite_" + (kind ?: "code"))
         return buildString {
             append(message.trim())
             if (!message.contains(link)) append("\n\n").append(com.holysteps.app.i18n.tr("Tap to join:")).append(" ").append(link)

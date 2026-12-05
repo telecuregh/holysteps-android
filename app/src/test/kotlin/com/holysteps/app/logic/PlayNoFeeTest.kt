@@ -4,10 +4,13 @@ import com.holysteps.app.data.WebPayments
 import org.junit.Assert.*
 import org.junit.Test
 
-/** The Google Play build sells nothing through Google and links to no checkout, so Google takes no fee. */
+/**
+ * The Google Play build links out to the website checkout only through Play's US external content links program
+ * (Play's notice first, fee reported with the token). Outside the US it sells nothing (PurchaseRegion).
+ */
 class PlayNoFeeTest {
-    @Test fun playBuildOpensNoCheckout() {
-        assertFalse("Linking out from the Play build means Google's fee; enroll in its program before turning this on", WebPayments.PLAY_LINK_OUT)
+    @Test fun playBuildLinksOutThroughPlaysProgram() {
+        assertTrue("US Play checkout goes through PlayLinkOut", WebPayments.PLAY_LINK_OUT)
     }
 
     @Test fun playBuildSaysWhereToBuyAndHowToRedeem() {

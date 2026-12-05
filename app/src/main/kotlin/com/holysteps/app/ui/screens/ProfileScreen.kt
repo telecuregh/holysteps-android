@@ -1322,7 +1322,7 @@ private fun PlanEndItems(state: AppState, running: Set<com.holysteps.app.data.Pl
             onClick = {
                 if (sp.placesLeft > 0) context.startActivity(android.content.Intent.createChooser(
                     android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,
-                        com.holysteps.app.i18n.tr("Here's our HolySteps ${sp.name} plan code: ${sp.code}\nOpen HolySteps, go to Profile → Redeem a code, and enter it.\nGet the app: ${com.holysteps.app.data.AppLinks.STORE_URL}")),
+                        com.holysteps.app.i18n.tr("Here's our HolySteps ${sp.name} plan code: ${sp.code}\nOpen HolySteps, go to Profile → Redeem a code, and enter it.\nGet the app: ${com.holysteps.app.data.AppLinks.shareUrl("plan_code")}")),
                     null)) else onRenew()
             }
         )

@@ -4033,28 +4033,24 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         _state.update { it.copy(webCheckoutBusy = true, webCheckoutMessage = null) }
         viewModelScope.launch {
             val faith = _state.value.user.contentMode.isFaith
-            // Google Play build: no checkout opens from it, so Google takes nothing. Its "Finish on our website" sheet
-            // emails the checkout link instead (or gives a one-time code), and the plan still switches on here by itself.
-            if (WebPayments.playNamesSiteOnly) {
-                _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = null, webCheckoutCode = null, playCheckout = PlayCheckout(item.id, gift)) }
-                return@launch
-            }
-            // Only when PLAY_LINK_OUT is on: where Play's link-out program allows it (the US), through Play's own notice.
+            // Google Play build. US: Play's external content links program shows Play's notice, then the website
+            // checkout opens inside the app in a Custom Tab (PlayLinkOut). If Play hasn't opened the program to this
+            // user, a US buyer gets the "Finish on our website" email sheet instead. Outside the US nothing is sold
+            // (Play requires Play Billing there): see PurchaseRegion.
             if (WebPayments.viaPlay) {
-                if (com.holysteps.app.billing.PlayLinkOut.available != true) {
-                    _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = "Plans aren't available in this app in your country. If you have a license key, redeem it under Profile → Redeem a code.") }
+                val sheet = { _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = null, webCheckoutCode = null, playCheckout = PlayCheckout(item.id, gift)) } }
+                if (WebPayments.PLAY_LINK_OUT && com.holysteps.app.billing.PlayLinkOut.available == true) {
+                    val token = com.holysteps.app.billing.PlayLinkOut.token()
+                    val r = try { WebCheckout.start(item.id, faith, gift, token) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+                    val url = when (r) { is WebCheckout.Result.Linked -> r.url; is WebCheckout.Result.Unlinked -> r.url; else -> null }
+                    if (r is WebCheckout.Result.Refused) { _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = r.message) }; return@launch }
+                    val ok = url != null && com.holysteps.app.billing.PlayLinkOut.launch(url)
+                    if (!ok) { sheet(); return@launch }
+                    _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = if (gift) "Your gift code will come by email after you pay." else null) }
                     return@launch
                 }
-                val token = com.holysteps.app.billing.PlayLinkOut.token()
-                val r = try { WebCheckout.start(item.id, faith, gift, token) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-                val url = when (r) { is WebCheckout.Result.Linked -> r.url; is WebCheckout.Result.Unlinked -> r.url; else -> null }
-                val ok = url != null && com.holysteps.app.billing.PlayLinkOut.launch(url)
-                _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = when {
-                    r is WebCheckout.Result.Refused -> r.message
-                    !ok -> "Couldn't open the checkout. Try again in a moment."
-                    gift -> "Your gift code will come by email after you pay."
-                    else -> null
-                }) }
+                if (com.holysteps.app.billing.PurchaseRegion.inUs) { sheet(); return@launch }
+                _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = "Plans aren't available in your country yet. Everything free in HolySteps stays open, and a license key someone gave you can still be redeemed.") }
                 return@launch
             }
             val result = try { WebCheckout.start(item.id, faith, gift) }

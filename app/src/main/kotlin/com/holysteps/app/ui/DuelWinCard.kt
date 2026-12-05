@@ -242,7 +242,7 @@ object DuelWinCard {
         val tr = { t: String -> com.holysteps.app.i18n.tr(t) }
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
         val line = tr(if (d.tied) "We tied a Scripture Duel" else "I won a Scripture Duel") + (if (d.tied) " 🤝 " else " 🏆 ") +
-            tr("Think you know the Bible better?") + " " + tr("Challenge me on HolySteps") + ": " + com.holysteps.app.data.AppLinks.STORE_URL
+            tr("Think you know the Bible better?") + " " + tr("Challenge me on HolySteps") + ": " + com.holysteps.app.data.AppLinks.shareUrl("duel")
         val send = Intent(Intent.ACTION_SEND).setType("image/png")
             .putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_TEXT, line)

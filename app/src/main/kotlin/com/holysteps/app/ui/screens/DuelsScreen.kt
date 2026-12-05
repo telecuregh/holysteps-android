@@ -219,7 +219,8 @@ private fun DuelSearchingBody(mode: DuelMode, isOffline: Boolean, notice: String
             Button(
                 onClick = {
                     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(android.content.Intent.EXTRA_TEXT, com.holysteps.app.i18n.tr("Duel me on Bible verses in HolySteps! Open the Faith tab, tap Scripture Duels, then Find a Duel at the same time as me."))
+                        .putExtra(android.content.Intent.EXTRA_TEXT, com.holysteps.app.i18n.tr("Duel me on Bible verses in HolySteps! Open the Faith tab, tap Scripture Duels, then Find a Duel at the same time as me.") +
+                            "\n\n" + com.holysteps.app.i18n.tr("Get the app:") + " " + com.holysteps.app.data.AppLinks.shareUrl("duel_invite"))
                     runCatching { ctx.startActivity(android.content.Intent.createChooser(send, com.holysteps.app.i18n.tr("Invite a friend to duel"))) }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFBBF24)),

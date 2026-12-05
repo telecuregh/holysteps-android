@@ -298,7 +298,7 @@ fun PrayerTopicScreen(viewModel: AppViewModel, state: AppState, topicId: String,
                     android.widget.Toast.makeText(ctx, com.holysteps.app.i18n.tr("Prayer copied"), android.widget.Toast.LENGTH_SHORT).show()
                 }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)) { Text("📋 Copy prayer", color = TextPrimary) }
                 OutlinedButton(onClick = {
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, prayer + "\n\n" + com.holysteps.app.i18n.tr("Shared from HolySteps. Get the app:") + " " + com.holysteps.app.data.AppLinks.STORE_URL)
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, prayer + "\n\n" + com.holysteps.app.i18n.tr("Shared from HolySteps. Get the app:") + " " + com.holysteps.app.data.AppLinks.shareUrl("prayer"))
                     runCatching { ctx.startActivity(android.content.Intent.createChooser(send, com.holysteps.app.i18n.tr("Share prayer"))) }
                 }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)) { Text("↗ Share prayer", color = TextPrimary) }
             }
