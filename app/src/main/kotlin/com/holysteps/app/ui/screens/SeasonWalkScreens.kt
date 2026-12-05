@@ -37,7 +37,23 @@ private val Night = Color(0xFF1E1B4B)
 /** The text and link people share to invite someone onto the walk. */
 internal fun seasonInviteText(walk: SeasonWalk): String =
     "I'm walking to ${walk.destination} this ${walk.season} with HolySteps: ${walk.dayCount} days from ${SeasonDates.longDay(walk.start)}, " +
-        "a verse and a prayer each day, and every step counts. It's free. Walk with me: https://holysteps.org/#${walk.siteAnchor}"
+        "a verse and a prayer each day, and every step counts. " +
+        (if (walk.freeDays > 0) "The first ${walk.freeDays} days are free. " else "It's free. ") +
+        "Walk with me: ${seasonLink(walk)}"
+
+/** Lent's walk links to the app's download page, tagged so the website can count Lent invites; the others to the season's section. */
+internal fun seasonLink(walk: SeasonWalk): String =
+    if (walk.season == "Lent") "https://holysteps.org/get?utm_source=app&utm_medium=share&utm_campaign=season&utm_content=lent"
+    else "https://holysteps.org/#${walk.siteAnchor}"
+
+/** The day's progress to share during a season walk: which day, how far along the road, and the link. */
+internal fun seasonProgressText(walk: SeasonWalk, day: Int, km: String): String =
+    "Day $day of ${walk.dayCount} on the ${walk.title} this ${walk.season}: $km walked and prayed so far with HolySteps. Walk with me: ${seasonLink(walk)}"
+
+internal fun shareSeasonProgress(ctx: android.content.Context, walk: SeasonWalk, day: Int, km: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, seasonProgressText(walk, day, km))
+    try { ctx.startActivity(Intent.createChooser(send, com.holysteps.app.i18n.tr("Share your progress")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+}
 
 internal fun shareSeasonWalk(ctx: android.content.Context, walk: SeasonWalk) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.holysteps.app.i18n.tr(seasonInviteText(walk)))
@@ -49,7 +65,7 @@ internal fun shareSeasonWalk(ctx: android.content.Context, walk: SeasonWalk) {
 fun SeasonHomeCard(state: AppState, onOpen: (String) -> Unit, todayOverride: String? = null) {
     if (!state.user.contentMode.isFaith) return
     val today = todayOverride ?: remember(state.todaySteps / 500, state.planClock) { todayString() }
-    val walk = SeasonWalks.current(today) ?: return
+    val walk = SeasonWalks.current(today, state.user.faithTradition == FaithTradition.ORTHODOX) ?: return
     val p = SeasonWalks.progress(walk, state.stepHistory, state.todaySteps, today)
     val unit = state.user.distanceUnit
     val ctx = LocalContext.current
@@ -81,7 +97,8 @@ fun SeasonHomeCard(state: AppState, onOpen: (String) -> Unit, todayOverride: Str
         if (!p.started) {
             Text(
                 "${walk.pitch}: ${walk.dayCount} days, a verse and a prayer each day, " +
-                    "about ${unit.compactText(walk.dailyKm)} a day. Free for everyone. Invite someone to walk with you.",
+                    "about ${unit.compactText(walk.dailyKm)} a day. " +
+                    (if (walk.freeDays > 0) "The first ${walk.freeDays} days are free, and every step counts. " else "Free for everyone. ") + "Invite someone to walk with you.",
                 color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp
             )
             Spacer(Modifier.height(10.dp))
@@ -193,6 +210,13 @@ fun SeasonWalkScreen(viewModel: AppViewModel, state: AppState, walkId: String, o
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick = { shareSeasonWalk(ctx, walk) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Text("Invite someone to walk with you", color = Gold, fontWeight = FontWeight.SemiBold)
+                }
+                if (p.started && !p.ended) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { shareSeasonProgress(ctx, walk, p.dayNumber, unit.compactText(p.km.coerceAtMost(walk.routeKm))) },
+                        shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text("Share today's progress", color = Gold, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }

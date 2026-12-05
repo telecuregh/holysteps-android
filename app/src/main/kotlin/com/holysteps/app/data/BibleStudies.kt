@@ -4,16 +4,16 @@ import android.content.Context
 import org.json.JSONObject
 
 /**
- * Bible studies read by Grace (Church of Christ teaching): 60 short studies, each a few KJV passages read word for word,
+ * Bible studies read by Grace: 60 short studies, each a few KJV passages read word for word,
  * a question after each, takeaways and a prayer. The words live in assets/bible_studies.json (the same file the iPhone
- * bundles); each study plays in the Sanctuary player from Grace's pack "j_<id>". Baptism and The Plan of Salvation are
- * free for everyone; the rest come with the Faith plan.
+ * bundles); each study plays in the Sanctuary player from Grace's pack "j_<id>". No denomination label is shown. The two
+ * free studies are general ones every Christian tradition shares (Who Is Jesus? and Prayer); the rest come with the Faith plan.
  */
 object BibleStudies {
     data class Study(val journey: SanctuaryJourney, val group: String, val minutes: Int)
 
-    const val SERIES = "Bible studies (Church of Christ teaching)"
-    val FREE = setOf("study_baptism", "study_plan_of_salvation")
+    const val SERIES = "Bible studies"
+    val FREE = setOf("study_who_is_jesus", "study_prayer")
     val GROUPS = listOf("Knowing God", "Salvation and new life", "Growing as a believer", "Heart and character",
         "Hard seasons", "Relationships", "Life and purpose", "The church and the future", "Great Bible people")
 

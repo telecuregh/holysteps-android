@@ -485,7 +485,7 @@ object HomeRanking {
                 DeclarationPlanner.dueOnHome(ctx, uses, faith, state.user.canUse(Feature.SANCTUARY_FULL)) != null) add(Card.SESSION)
             if (!ctx.getSharedPreferences("first_week", android.content.Context.MODE_PRIVATE).getBoolean("closed", false) &&
                 FirstWeek.dayOf(state.user.trialUsedAt, PlanClock.now()) != 0) add(Card.FIRST_WEEK)
-            if (faith && SeasonWalks.current(todayString()) != null) add(Card.SEASON)
+            if (faith && SeasonWalks.current(todayString(), state.user.faithTradition == FaithTradition.ORTHODOX) != null) add(Card.SEASON)
             add(Card.RIGHT_NOW)
             add(Card.FOR_YOU)
         }

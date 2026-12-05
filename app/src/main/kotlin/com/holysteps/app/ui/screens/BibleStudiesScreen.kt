@@ -41,7 +41,7 @@ fun BibleStudiesScreen(state: AppState, onBack: () -> Unit, onNavigate: (String)
                 Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
                 Spacer(Modifier.height(8.dp))
                 Text("📖 Bible studies", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Light)
-                Text("${all.size} studies, read by Grace. King James Version, Church of Christ teaching. A question after each passage, then takeaways and a prayer.",
+                Text("${all.size} studies, read by Grace. King James Version. A question after each passage, then takeaways and a prayer.",
                     color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }

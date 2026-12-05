@@ -78,12 +78,13 @@ data class SeasonProgress(
 }
 
 object SeasonWalks {
-    val ADVENT_2026 = SeasonWalk(
-        id = "advent_2026",
+    /** Advent's Walk to Bethlehem for [year]: the first Sunday of Advent to Christmas Eve (22 to 28 days). */
+    fun advent(year: Int): SeasonWalk = SeasonWalk(
+        id = "advent_$year",
         title = "Walk to Bethlehem",
         emoji = "⭐",
         season = "Advent",
-        start = "2026-11-29",
+        start = Liturgical.adventSunday(year),
         routeKm = 145.0,
         stops = listOf(
             SeasonStop(0.0, "Nazareth"),
@@ -94,7 +95,7 @@ object SeasonWalks {
             SeasonStop(136.0, "Jerusalem"),
             SeasonStop(145.0, "Bethlehem")
         ),
-        days = ADVENT_DAYS,
+        days = adventDays(SeasonDates.daysBetween(Liturgical.adventSunday(year), "$year-12-24") + 1),
         destination = "Bethlehem",
         fromTo = "From Nazareth to Bethlehem",
         pitch = "Walk the road Mary and Joseph took, from Nazareth to Bethlehem",
@@ -103,13 +104,17 @@ object SeasonWalks {
         siteAnchor = "advent"
     )
 
-    /** Ash Wednesday to Holy Saturday 2027: Jesus' last journey, from Galilee to Jerusalem (Luke 9:51). */
-    val LENT_2027 = SeasonWalk(
-        id = "lent_2027",
+    /**
+     * Lent's Walk to Jerusalem for the Lent before Easter of [year]: Ash Wednesday to Holy Saturday (46 days), Jesus' last
+     * journey from Galilee to Jerusalem (Luke 9:51). With [orthodox], it follows the Julian Pascha and starts on Clean
+     * Monday (48 days), with two extra days first and no ashes.
+     */
+    fun lent(year: Int, orthodox: Boolean = false): SeasonWalk = SeasonWalk(
+        id = if (orthodox) "lent_orthodox_$year" else "lent_$year",
         title = "Walk to Jerusalem",
         emoji = "✝️",
         season = "Lent",
-        start = "2027-02-10",
+        start = Liturgical.lentStart(year, orthodox),
         routeKm = 190.0,
         stops = listOf(
             SeasonStop(0.0, "Capernaum"),
@@ -120,23 +125,25 @@ object SeasonWalks {
             SeasonStop(182.0, "Bethany"),
             SeasonStop(190.0, "Jerusalem")
         ),
-        days = LENT_DAYS,
+        days = if (orthodox) ORTHODOX_LENT_DAYS else LENT_DAYS,
         afterDays = 0,                     // Easter's Road to Emmaus starts the next morning
         destination = "Jerusalem",
         fromTo = "From Capernaum to Jerusalem",
         pitch = "Walk with Jesus on His last journey, from Galilee to Jerusalem",
         arriveBy = "Holy Saturday",
         celebrate = "He is risen tomorrow!",
-        siteAnchor = "seasons"
+        siteAnchor = "seasons",
+        // A Lent prayer challenge: the first week's readings are free, the rest come with the Faith plan. Steps stay free.
+        freeDays = 7
     )
 
-    /** Easter week 2027: the road to Emmaus and back the same night (Luke 24:13-35), about 11 km each way. */
-    val EASTER_2027 = SeasonWalk(
-        id = "easter_2027",
+    /** Easter week of [year]: the road to Emmaus and back the same night (Luke 24:13-35), about 11 km each way. */
+    fun easter(year: Int, orthodox: Boolean = false): SeasonWalk = SeasonWalk(
+        id = if (orthodox) "easter_orthodox_$year" else "easter_$year",
         title = "Road to Emmaus",
         emoji = "🌅",
         season = "Easter",
-        start = "2027-03-28",
+        start = if (orthodox) Liturgical.orthodoxEaster(year) else Liturgical.westernEaster(year),
         routeKm = 22.0,
         stops = listOf(
             SeasonStop(0.0, "Jerusalem"),
@@ -155,13 +162,13 @@ object SeasonWalks {
         siteAnchor = "seasons"
     )
 
-    /** January 1 to 21, 2027: "21 Days of Prayer and Movement", from the wilderness to the Promised Land. */
-    val NEW_YEAR_2027 = SeasonWalk(
-        id = "newyear_2027",
+    /** January 1 to 21 of [year]: "21 Days of Prayer and Movement", from the wilderness to the Promised Land. */
+    fun newYear(year: Int): SeasonWalk = SeasonWalk(
+        id = "newyear_$year",
         title = "21 Days of Prayer and Movement",
         emoji = "🌅",
         season = "New Year",
-        start = "2027-01-01",
+        start = "$year-01-01",
         routeKm = 150.0,
         stops = listOf(
             SeasonStop(0.0, "Kadesh-barnea"),
@@ -182,13 +189,13 @@ object SeasonWalks {
         freeDays = 7
     )
 
-    /** January 25 to 31, 2027: a week of stopping to breathe and pray, with a Calm check before and after. */
-    val STRESS_WEEK_2027 = SeasonWalk(
-        id = "stress_week_2027",
+    /** January 25 to 31 of [year]: a week of stopping to breathe and pray, with a Calm check before and after. */
+    fun stressWeek(year: Int): SeasonWalk = SeasonWalk(
+        id = "stress_week_$year",
         title = "Stress to Peace Week",
         emoji = "🕊️",
         season = "Peace",
-        start = "2027-01-25",
+        start = "$year-01-25",
         routeKm = 21.0,
         stops = listOf(
             SeasonStop(0.0, "the storm"),
@@ -208,9 +215,32 @@ object SeasonWalks {
         freeDays = 3
     )
 
+    val ADVENT_2026 = advent(2026)
+    val NEW_YEAR_2027 = newYear(2027)
+    val STRESS_WEEK_2027 = stressWeek(2027)
+    val LENT_2027 = lent(2027)
+    val EASTER_2027 = easter(2027)
+
+    /** The first season the app shipped with (kept for its tests); every later year is worked out by [around]. */
     val ALL: List<SeasonWalk> = listOf(ADVENT_2026, NEW_YEAR_2027, STRESS_WEEK_2027, LENT_2027, EASTER_2027)
 
-    fun byId(id: String?): SeasonWalk? = ALL.firstOrNull { it.id == id }
+    /** Every season walk of the year before, of and after [today], in the Western or the Orthodox reckoning of Easter. */
+    fun around(today: String, orthodox: Boolean = false): List<SeasonWalk> {
+        val y = today.take(4).toIntOrNull() ?: return ALL
+        return (y - 1..y + 1).flatMap { listOf(newYear(it), stressWeek(it), lent(it, orthodox), easter(it, orthodox), advent(it)) }
+    }
+
+    private val ID = Regex("""^(advent|newyear|stress_week|lent|lent_orthodox|easter|easter_orthodox)_(\d{4})$""")
+
+    fun byId(id: String?): SeasonWalk? {
+        val m = ID.matchEntire(id ?: return null) ?: return null
+        val y = m.groupValues[2].toInt().takeIf { it in 2000..2099 } ?: return null
+        return when (m.groupValues[1]) {
+            "advent" -> advent(y); "newyear" -> newYear(y); "stress_week" -> stressWeek(y)
+            "lent" -> lent(y); "lent_orthodox" -> lent(y, true)
+            "easter" -> easter(y); else -> easter(y, true)
+        }
+    }
 
     /** The keepsake behind each calendar door. The last door of every season has its own. */
     private val DOOR_GIFTS = listOf("⭐", "🕯️", "🕊️", "🐑", "🌿", "🔔", "🎁", "👑", "🫒", "🌟", "🪔", "📜", "🌾", "🐫", "🎶", "💛", "🌙", "🍞", "🪵", "🎄", "✨", "🙏", "🌸", "🏔️", "💧")
@@ -221,8 +251,8 @@ object SeasonWalks {
     }
 
     /** The season walk to show around [today] (yyyy-MM-dd), if any: one under way first, then the next one coming, then the last one ended. */
-    fun current(today: String): SeasonWalk? {
-        val shown = ALL.filter { it.visible(today) }
+    fun current(today: String, orthodox: Boolean = false): SeasonWalk? {
+        val shown = around(today, orthodox).filter { it.visible(today) }
         return shown.firstOrNull { it.dayNumber(today) in 1..it.dayCount }
             ?: shown.filter { it.dayNumber(today) < 1 }.maxByOrNull { it.dayNumber(today) }
             ?: shown.maxByOrNull { it.dayNumber(today).let { n -> -n } }
@@ -249,6 +279,50 @@ object SeasonWalks {
 
     /** "1,234 steps", roughly, for a distance at the usual stride. */
     fun stepsFor(km: Double, strideKm: Double = STEP_LENGTH_KM): Int = (km / strideKm).toInt()
+}
+
+/**
+ * Church-year dates worked out for any year (1900 to 2099), so the season walks run every year: Western Easter by the
+ * Gregorian computus (the anonymous "Meeus/Jones/Butcher" algorithm), Orthodox Pascha by the Julian computus moved to
+ * the Gregorian calendar (+13 days in 1900-2099), and Ash Wednesday, Clean Monday, Pentecost and Advent from them.
+ */
+object Liturgical {
+    fun westernEaster(year: Int): String {
+        val a = year % 19; val b = year / 100; val c = year % 100
+        val d = b / 4; val e = b % 4; val f = (b + 8) / 25; val g = (b - f + 1) / 3
+        val h = (19 * a + b - d - g + 15) % 30
+        val i = c / 4; val k = c % 4
+        val l = (32 + 2 * e + 2 * i - h - k) % 7
+        val m = (a + 11 * h + 22 * l) / 451
+        val month = (h + l - 7 * m + 114) / 31
+        val day = (h + l - 7 * m + 114) % 31 + 1
+        return String.format(java.util.Locale.US, "%04d-%02d-%02d", year, month, day)
+    }
+
+    fun orthodoxEaster(year: Int): String {
+        val a = year % 4; val b = year % 7; val c = year % 19
+        val d = (19 * c + 15) % 30
+        val e = (2 * a + 4 * b - d + 34) % 7
+        val month = (d + e + 114) / 31
+        val day = (d + e + 114) % 31 + 1
+        val julian = String.format(java.util.Locale.US, "%04d-%02d-%02d", year, month, day)
+        return SeasonDates.plusDays(julian, 13)
+    }
+
+    fun easter(year: Int, orthodox: Boolean = false): String = if (orthodox) orthodoxEaster(year) else westernEaster(year)
+
+    /** Ash Wednesday (46 days before Easter), or Clean Monday (48 days before Pascha) for [orthodox]. */
+    fun lentStart(year: Int, orthodox: Boolean = false): String = SeasonDates.plusDays(easter(year, orthodox), if (orthodox) -48 else -46)
+
+    fun pentecost(year: Int, orthodox: Boolean = false): String = SeasonDates.plusDays(easter(year, orthodox), 49)
+
+    /** The first Sunday of Advent: four Sundays before Christmas (November 27 to December 3). */
+    fun adventSunday(year: Int): String {
+        val christmasEve = "$year-12-24"
+        // 1970-01-01 was a Thursday: (epochDay + 4) mod 7 is 0 on a Sunday.
+        val back = Math.floorMod(SeasonDates.epochDay(christmasEve) + 4, 7L).toInt()
+        return SeasonDates.plusDays(christmasEve, -back - 21)
+    }
 }
 
 /** yyyy-MM-dd date arithmetic without java.time (minSdk 24): days since 1970-01-01 in the proleptic Gregorian calendar. */
@@ -299,6 +373,29 @@ object SeasonDates {
         return "${MONTHS[p[1].toInt() - 1].take(3)} ${p[2].toInt()}"
     }
 }
+
+/**
+ * Advent's days for a season of [count] days (22 to 28): the three full weeks, then as much of the fourth week as the
+ * calendar leaves, always ending with Christmas Eve.
+ */
+internal fun adventDays(count: Int): List<SeasonDay> {
+    val week4 = ADVENT_EXTRA + ADVENT_DAYS.drop(21)
+    return ADVENT_DAYS.take(21) + week4.takeLast((count - 21).coerceIn(1, week4.size))
+}
+
+/** Two more days for the longest Advents (27 or 28 days), read before the rest of the fourth week. */
+private val ADVENT_EXTRA = listOf(
+    SeasonDay("The Dayspring", "Luke 1:78-79",
+        "Through the tender mercy of our God; whereby the dayspring from on high hath visited us, To give light to them that sit in darkness and in the shadow of death, to guide our feet into the way of peace.",
+        "Zacharias sang this when his son John was born: morning was coming from on high. A dayspring is the first light of dawn. God's mercy doesn't wait for you to find the road; it comes to guide your feet onto it.",
+        "Lord, shine Your morning light on the dark places in me, and guide my feet into the way of peace. Amen.",
+        "Walk toward the light today, wherever it comes from, and pray for someone sitting in darkness."),
+    SeasonDay("Arise, Shine", "Isaiah 60:1",
+        "Arise, shine; for thy light is come, and the glory of the Lord is risen upon thee.",
+        "Before Christmas comes, God tells His people to get up. The light isn't something you make; it has come, and it rises on you. Your part is to rise and let it be seen.",
+        "Jesus, Light of the world, let Your light rise on me today and shine through me to others. Amen.",
+        "Stand a little taller as you walk today. Smile at the people you pass."),
+)
 
 /** Advent 2026: Sunday, November 29 to Christmas Eve. Key verses are from the King James Version (public domain). */
 private val ADVENT_DAYS = listOf(

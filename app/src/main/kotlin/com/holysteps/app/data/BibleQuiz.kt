@@ -167,7 +167,7 @@ object BibleQuiz {
         // ── The letters and the whole Bible ──
         q("What is the first book of the Bible?", "Genesis", "Exodus", "Matthew", "Psalms", "Genesis"),
         q("What is the last book of the Bible?", "Revelation", "Jude", "Malachi", "Acts", "Revelation"),
-        q("How many books are in the Protestant Bible?", "66", "39", "73", "27", "The whole Bible"),
+        q("How many books are in the King James Bible as printed today?", "66", "39", "73", "27", "The whole Bible"),
         q("How many books are in the New Testament?", "27", "39", "66", "12", "The New Testament"),
         q("Which chapter is known as the love chapter?", "1 Corinthians 13", "Romans 8", "John 15", "Psalm 91", "1 Corinthians 13"),
         q("Which of these is part of the fruit of the Spirit?", "Love, joy, peace", "Wealth, power, fame", "Gold, silver, bronze", "Strength, speed, skill", "Galatians 5:22–23"),

@@ -35,10 +35,10 @@ object Bible {
     val KNOWN = listOf(
         Translation("KJV", "King James Version"), Translation("ASV", "American Standard Version"),
         Translation("BBE", "Bible in Basic English"), Translation("YLT", "Young's Literal Translation"),
-        Translation("DRC", "Douay-Rheims (Catholic)", catholic = true), Translation("WBT", "Webster's Bible"),
+        Translation("DRC", "Douay-Rheims (73 books)", catholic = true), Translation("WBT", "Webster's Bible"),
         Translation("RVES", "Reina-Valera 1909", lang = "es", language = "Español"),
         Translation("JNDFR", "Bible J.N. Darby (1885)", lang = "fr", language = "Français"),
-        Translation("CRAMP", "Bible Crampon 1923 (Catholique)", lang = "fr", language = "Français", catholic = true),
+        Translation("CRAMP", "Bible Crampon 1923 (73 livres)", lang = "fr", language = "Français", catholic = true),
         Translation("BLIVRE", "Bíblia Livre", lang = "pt", language = "Português", attribution = "Bíblia Livre, CC BY 3.0 (bibliaportugues.com)"),
         Translation("ELBDE", "Elberfelder Bibel 1905", lang = "de", language = "Deutsch"),
         Translation("LUTDE", "Luther-Bibel 1545 (heutige Schreibung)", lang = "de", language = "Deutsch"),
@@ -279,7 +279,7 @@ object Bible {
             val a = o.getJSONArray("translations")
             (0 until a.length()).map { a.getJSONObject(it) }.map { t ->
                 val known = KNOWN.firstOrNull { it.id == t.getString("id") }
-                Translation(t.getString("id"), t.getString("name"), t.getString("file"), t.optLong("bytes"), t.optString("sha256"),
+                Translation(t.getString("id"), known?.name ?: t.getString("name"), t.getString("file"), t.optLong("bytes"), t.optString("sha256"),
                     t.optString("lang", known?.lang ?: "en").ifBlank { "en" }, t.optString("language", known?.language ?: "English").ifBlank { "English" },
                     t.optString("attribution", known?.attribution ?: ""), known?.catholic ?: t.optBoolean("catholic"))
             }.filter { Regex("""[a-z]{2,8}\.[0-9a-f]{12}\.json\.gz""").matches(it.file) }
@@ -288,7 +288,7 @@ object Bible {
         ?: runCatching {
             File(dir(ctx), "index.json").readLines().filter { it.isNotBlank() }.map { l -> l.split("\t").let {
                 val known = KNOWN.firstOrNull { k -> k.id == it[0] }
-                Translation(it[0], it[1], it[2], 0, it[3], it.getOrNull(4) ?: known?.lang ?: "en", it.getOrNull(5) ?: known?.language ?: "English",
+                Translation(it[0], known?.name ?: it[1], it[2], 0, it[3], it.getOrNull(4) ?: known?.lang ?: "en", it.getOrNull(5) ?: known?.language ?: "English",
                     it.getOrNull(6) ?: known?.attribution ?: "", it.getOrNull(7)?.let { c -> c == "1" } ?: known?.catholic ?: false)
             } }
         }.getOrNull() ?: KNOWN

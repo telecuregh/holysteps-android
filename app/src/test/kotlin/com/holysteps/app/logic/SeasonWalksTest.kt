@@ -143,4 +143,49 @@ class SeasonWalksTest {
             assertEquals(w.days.size, w.days.map { it.title }.toSet().size)
         }
     }
+
+    @Test fun easterIsWorkedOutForEveryYear() {
+        val western = mapOf(2026 to "2026-04-05", 2027 to "2027-03-28", 2028 to "2028-04-16", 2029 to "2029-04-01", 2030 to "2030-04-21", 2035 to "2035-03-25", 2038 to "2038-04-25")
+        western.forEach { (y, d) -> assertEquals(d, com.holysteps.app.data.Liturgical.westernEaster(y)) }
+        val orthodox = mapOf(2026 to "2026-04-12", 2027 to "2027-05-02", 2028 to "2028-04-16", 2029 to "2029-04-08", 2030 to "2030-04-28")
+        orthodox.forEach { (y, d) -> assertEquals(d, com.holysteps.app.data.Liturgical.orthodoxEaster(y)) }
+        assertEquals("2027-02-10", com.holysteps.app.data.Liturgical.lentStart(2027))
+        assertEquals("2028-03-01", com.holysteps.app.data.Liturgical.lentStart(2028))
+        assertEquals("2027-03-15", com.holysteps.app.data.Liturgical.lentStart(2027, orthodox = true))
+        assertEquals("2027-05-16", com.holysteps.app.data.Liturgical.pentecost(2027))
+        assertEquals("2026-11-29", com.holysteps.app.data.Liturgical.adventSunday(2026))
+        assertEquals("2027-11-28", com.holysteps.app.data.Liturgical.adventSunday(2027))
+        assertEquals("2028-12-03", com.holysteps.app.data.Liturgical.adventSunday(2028))
+        assertEquals("2033-11-27", com.holysteps.app.data.Liturgical.adventSunday(2033))
+    }
+
+    @Test fun seasonsRunPastEaster2027() {
+        for (y in 2027..2040) {
+            val a = SeasonWalks.advent(y)
+            assertEquals("$y-12-24", a.end)
+            assertEquals("Born This Day", a.days.last().title)
+            val l = SeasonWalks.lent(y)
+            assertEquals(46, l.dayCount)
+            assertEquals(SeasonDates.plusDays(com.holysteps.app.data.Liturgical.westernEaster(y), -1), l.end)
+            assertEquals("Palm Sunday", l.days[39].title)
+            val o = SeasonWalks.lent(y, orthodox = true)
+            assertEquals(SeasonDates.plusDays(com.holysteps.app.data.Liturgical.orthodoxEaster(y), -1), o.end)
+            assertEquals("Palm Sunday", o.days[41].title)
+            assertEquals(SeasonDates.plusDays(o.end, 1), SeasonWalks.easter(y, orthodox = true).start)
+            for (w in listOf(a, l, o, SeasonWalks.easter(y), SeasonWalks.newYear(y), SeasonWalks.stressWeek(y)))
+                assertEquals(w, SeasonWalks.byId(w.id))
+        }
+        assertEquals("lent_2028", SeasonWalks.current("2028-03-10")?.id)
+        assertEquals("advent_2027", SeasonWalks.current("2027-12-05")?.id)
+        assertEquals("lent_orthodox_2027", SeasonWalks.current("2027-03-20", orthodox = true)?.id)
+        assertEquals(SeasonWalks.ADVENT_2026.days.size, 26)
+    }
+
+    @Test fun threeHundredSixtyFiveDifferentVerses() {
+        val v = com.holysteps.app.data.DAILY_VERSES
+        assertEquals(365, v.size)
+        assertEquals(365, v.map { it.reference }.toSet().size)
+        assertEquals(365, v.map { it.text }.toSet().size)
+        assertTrue(v.all { it.text.isNotBlank() && Regex("""^[1-3]? ?[A-Za-z ]+ \d+:\d+$""").matches(it.reference) })
+    }
 }

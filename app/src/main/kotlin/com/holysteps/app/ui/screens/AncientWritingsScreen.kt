@@ -77,7 +77,7 @@ fun AncientWritingsScreen(onBack: () -> Unit) {
                     }
                 }
                 item {
-                    Text("1 Enoch: R.H. Charles, 1913. Apocrypha: King James Version (1769 text). Both public domain.",
+                    Text("1 Enoch: R.H. Charles, 1913. Deuterocanonical books: King James Version (1769 text, where they are called the Apocrypha). Both public domain.",
                         color = TextSubtle, fontSize = 11.sp, modifier = Modifier.padding(20.dp))
                 }
             }

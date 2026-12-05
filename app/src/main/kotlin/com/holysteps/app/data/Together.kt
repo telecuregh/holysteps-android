@@ -257,7 +257,7 @@ object ChurchStats {
 
     /** Challenge names to start from; the leader can type their own. */
     fun titleIdeas(faith: Boolean): List<String> = if (faith) listOf(
-        "Walk to Jerusalem together", "Steps of faith this season", "Walk and pray for our city", "Advent walk to Bethlehem", "Forty days, walking together"
+        "Walk to Jerusalem together", "40 days of Lent, walking together", "Steps of faith this season", "Walk and pray for our city", "Advent walk to Bethlehem", "Forty days, walking together"
     ) else listOf("Walk the coast together", "Our group step challenge", "A month of moving together")
 }
 

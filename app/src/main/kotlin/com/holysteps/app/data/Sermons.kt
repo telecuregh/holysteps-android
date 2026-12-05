@@ -1430,7 +1430,7 @@ So what does that look like? It might be praying with your kids before school, e
 
 There's a woman named Susanna Wesley who lived in England in the seventeen hundreds. She had nineteen children, though sadly many of them didn't survive infancy. Her life was incredibly hard. Her husband was often away, money was tight, and their house even burned down once. And she found a way to spend one hour each week alone with each of her children, talking with them about their lives and their faith. And she was known for taking a little time each day to pray, sometimes by pulling her apron up over her head, so the kids knew mom was praying and to leave her alone for a minute.
 
-Two of her sons, John and Charles Wesley, grew up to have a huge impact on the world. John started the Methodist movement, and Charles wrote thousands of hymns. And they both said their mother's faith was a big part of what shaped them.
+Two of her sons, John and Charles Wesley, grew up to have a huge impact on the world. John preached across England for more than fifty years, and Charles wrote thousands of hymns. And they both said their mother's faith was a big part of what shaped them.
 
 Now, I'm not saying you need to pull your apron over your head. But I love that picture. A tired, busy mom who found little ways to meet with God in the middle of chaos, and found time for each of her kids. That's what faithful parenting looks like.
 
@@ -2271,7 +2271,7 @@ So what does that look like?
 
 It looks like generosity. Not just giving leftovers, but giving first, giving joyfully, giving sacrificially. Second Corinthians nine says, God loves a cheerful giver.
 
-There's a man named John Wesley, the founder of the Methodist movement, who lived in the seventeen hundreds. He had a famous principle about money. Earn all you can, save all you can, give all you can. And he lived it. As his income grew from his books and preaching, he kept his own living expenses about the same, and gave the rest away. It's been said that in some years he gave away the vast majority of his income. He said that if he died with more than a small amount of money in his possession, people could call him a robber.
+There's a man named John Wesley, a preacher who lived in the seventeen hundreds. He had a famous principle about money. Earn all you can, save all you can, give all you can. And he lived it. As his income grew from his books and preaching, he kept his own living expenses about the same, and gave the rest away. It's been said that in some years he gave away the vast majority of his income. He said that if he died with more than a small amount of money in his possession, people could call him a robber.
 
 Now, I'm not saying everyone has to live exactly like that. But I love the idea of capping your lifestyle, and letting your generosity grow as your income grows.
 

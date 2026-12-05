@@ -21,7 +21,7 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.GZIPInputStream
 
-/** The 66 books in Protestant canon order, by the English names every Bible file in the app uses as keys. */
+/** The 66 books in the usual canon order, by the English names every Bible file in the app uses as keys. */
 val CANON_BOOKS: List<String> = listOf(
     "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth", "1 Samuel", "2 Samuel",
     "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra", "Nehemiah", "Esther", "Job", "Psalms", "Proverbs",

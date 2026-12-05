@@ -275,3 +275,27 @@ internal val EASTER_DAYS = listOf(
         "Lord, give me courage to tell someone what You've done. You are risen indeed! Amen.",
         "Tell one person this week why Easter matters to you.")
 )
+
+/**
+ * Lent for those who keep Easter by the Julian date: it starts on Clean Monday, two days before the Western count would,
+ * so two days come first, and the day about ashes is replaced. Sundays and Holy Week fall on the same days as above.
+ */
+internal val ORTHODOX_LENT_DAYS: List<SeasonDay> = listOf(
+    SeasonDay("A Clean Heart", "Psalm 51:10",
+        "Create in me a clean heart, O God; and renew a right spirit within me.",
+        "Lent begins on Clean Monday, the day after a Sunday of forgiveness. It starts with asking God for a clean heart and making peace with the people around you.",
+        "God, create a clean heart in me. Help me forgive as I have been forgiven. Amen.",
+        "As you walk today, think of one person to forgive, and pray for them by name."),
+    SeasonDay("White as Snow", "Isaiah 1:18",
+        "Come now, and let us reason together, saith the Lord: though your sins be as scarlet, they shall be as white as snow; though they be red like crimson, they shall be as wool.",
+        "God doesn't start the fast with a list of your failures. He starts with an invitation: come now. Whatever is stained, He can make clean.",
+        "Lord, I come to You as I am. Wash me and make me new. Amen.",
+        "Look for something white on your walk today, and thank God for His mercy."),
+) + LENT_DAYS.mapIndexed { i, d ->
+    if (i == 1) SeasonDay("A Broken and Contrite Heart", "Psalm 51:17",
+        "The sacrifices of God are a broken spirit: a broken and a contrite heart, O God, thou wilt not despise.",
+        "The fast isn't about what you give up as much as the heart you bring. God never turns away an honest, humble heart.",
+        "Father, here is my heart, humble and honest. Thank You for never turning me away. Amen.",
+        "Walk slowly for a few minutes and tell God honestly how you are.")
+    else d
+}
