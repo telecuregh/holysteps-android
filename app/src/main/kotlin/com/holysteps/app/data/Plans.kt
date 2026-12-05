@@ -80,7 +80,9 @@ enum class PlanTier(
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // The four plans (1.4.3 on). Faith, Fitness, Cycle and Wellness are each sold on their own on the website; Complete is
-// all four, Family is Complete for 6 people, and Church & groups is Complete for 25 or 100. Each plan keeps its own end
+// all four, Family is Complete for 6 people, and Church & groups is Complete for 10 or more ($7.48 a person a month,
+// billed yearly). Outside the US the Google Play build sells the four plans and Complete through Play Billing
+// (billing/PlayPlans.kt), at the same US prices; Play converts them to local currency. Each plan keeps its own end
 // date on the account (faithEndsAt, fitnessEndsAt, cycleEndsAt, wellnessEndsAt), and the app reads them alongside the
 // older tiers above: a feature opens for its plan, or for the older tier that included it, so nobody who bought a tier
 // loses anything. Must match planAccess.ts / storeCore.ts in HolySteps-admin and the plan rules in firestore.rules.
@@ -118,19 +120,19 @@ enum class Plan(
             "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Heart insights from your ring or watch"),
         listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans, with month and year statistics",
             "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Heart insights from your ring or watch"),
-        7.99, 59.99),
+        8.99, 59.99),
     CYCLE("cycle", "Cycle", "Cycle", "🌸", "For women — know your body and your season", "For women — know your body and your season",
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
-        6.99, 29.99),
+        10.99, 44.99),
     WELLNESS("wellness", "Wellness", "Wellness", "💚", "Strength and health for every stage", "Strength and health for every stage",
         listOf("Your whole men's health plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
             "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", BABY_LINE, BODY_LINE),
         listOf("Your whole men's health plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
             "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", BABY_LINE, BODY_LINE),
-        6.99, 49.99);
+        10.99, 49.99);
 
     fun nameFor(faith: Boolean): String = if (faith) displayName else calmName
     fun taglineFor(faith: Boolean): String = if (faith) tagline else calmTagline

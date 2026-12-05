@@ -29,6 +29,9 @@ object PlayLinkOut {
 
     fun attach(a: Activity) { activity = WeakReference(a) }
 
+    /** The activity on screen (attached by MainActivity in the Play build), for Play Billing's purchase sheet too. */
+    fun currentActivity(): Activity? = activity?.get()?.takeIf { !it.isFinishing }
+
     fun init(ctx: Context) {
         if (client != null) return
         val c = BillingClient.newBuilder(ctx.applicationContext)

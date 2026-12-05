@@ -762,6 +762,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             refreshStorePrices()
         }
 
+        // A grayed-out paid tile or row was tapped somewhere (PlansSheet): open the plans for that feature.
+        viewModelScope.launch { PlansSheet.requests.collect { showPaywall(it) } }
+
         // Reflect what Google Play actually says the user owns — purchases, cancellations,
         // restores, and shield consumption all flow through here, never a local fake-unlock.
         viewModelScope.launch {
@@ -825,6 +828,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     BillingManager.PurchaseEvent.Lapsed -> revokeLapsedSubscription()
+                    is BillingManager.PurchaseEvent.PlayPlansOwned -> onPlayPlansOwned(event.purchases, event.fresh)
                     BillingManager.PurchaseEvent.NoActiveEntitlement -> {
                         _state.update {
                             it.copy(
@@ -4050,6 +4054,27 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
     /** True when Play offers a free trial on this plan and period to this account. */
     fun hasFreeTrial(tier: PlanTier, period: BillingPeriod): Boolean = billingManager.hasFreeTrial(tier, period)
 
+    /** Google Play build outside the US: what Play charges for [item] in the buyer's currency, or null until Play answers. */
+    fun playPlanPrice(item: WebStore.Item): String? = billingManager.formattedPlanPrice(item)
+
+    /**
+     * Play Billing plans this Play account owns ([fresh]: just bought). The server checks each with Google and runs its
+     * plans on the account; the account doc then switches them on here by itself (see the users/{uid} observer).
+     */
+    private fun onPlayPlansOwned(purchases: List<Pair<String, String>>, fresh: Boolean) {
+        if (fresh) _state.update { it.copy(billingRestoring = false, showPaywall = false, billingMessage = "Thank you! Your plan is switching on…") }
+        viewModelScope.launch {
+            val answer = Entitlements.verifyPlayPlans(purchases)
+            if (!fresh) return@launch
+            val msg = when (answer.result) {
+                Entitlements.Result.Premium -> "You're all set. Your plan is on."
+                Entitlements.Result.NotPremium -> answer.message ?: "Google Play couldn't confirm that purchase."
+                Entitlements.Result.Unavailable -> "Your purchase went through. Your plan switches on as soon as we can reach Google Play."
+            }
+            _state.update { it.copy(billingMessage = msg) }
+        }
+    }
+
     // ── Buying on the website (the website build: no Google Play) ────────────
 
     /** Opens the website checkout for [tier]/[period], tied to this account so the plan switches on here by itself. */
@@ -4061,8 +4086,8 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
             val faith = _state.value.user.contentMode.isFaith
             // Google Play build. US: Play's external content links program shows Play's notice, then the website
             // checkout opens inside the app in a Custom Tab (PlayLinkOut). If Play hasn't opened the program to this
-            // user, a US buyer gets the "Finish on our website" email sheet instead. Outside the US nothing is sold
-            // (Play requires Play Billing there): see PurchaseRegion.
+            // user, a US buyer gets the "Finish on our website" email sheet instead. Outside the US, Google Play
+            // Billing (Play requires it there): see PurchaseRegion and PlayPlans.
             if (WebPayments.viaPlay) {
                 val sheet = { _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = null, webCheckoutCode = null, playCheckout = PlayCheckout(item.id, gift)) } }
                 if (WebPayments.PLAY_LINK_OUT && com.holysteps.app.billing.PlayLinkOut.available == true) {
@@ -4076,7 +4101,19 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                     return@launch
                 }
                 if (com.holysteps.app.billing.PurchaseRegion.inUs) { sheet(); return@launch }
-                _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = "Plans aren't available in your country yet. Everything free in HolySteps stays open, and a license key someone gave you can still be redeemed.") }
+                // Outside the US: Google Play Billing (PlayPlans), in the buyer's own currency.
+                val activity = com.holysteps.app.billing.PlayLinkOut.currentActivity()
+                val uid = _state.value.firebaseUid
+                _state.update {
+                    it.copy(webCheckoutBusy = false, webCheckoutMessage = when {
+                        gift || !com.holysteps.app.billing.PlayPlans.sells(item) -> "In Google Play you can choose one of the four plans or Complete, monthly or yearly."
+                        activity == null || uid.isBlank() -> "Couldn't open Google Play. Try again in a moment."
+                        else -> null
+                    })
+                }
+                if (!gift && com.holysteps.app.billing.PlayPlans.sells(item) && activity != null && uid.isNotBlank()) {
+                    billingManager.launchPlanPurchase(activity, item, com.holysteps.app.billing.PlayPlans.obfuscatedAccountId(uid))
+                }
                 return@launch
             }
             val result = try { WebCheckout.start(item.id, faith, gift) }

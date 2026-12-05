@@ -90,7 +90,7 @@ object VerseImage {
 
         val margin = w * 0.11f
         val boxW = (w - 2 * margin).toInt()
-        val footer = h * 0.16f
+        val footer = h * 0.18f   // room for the credit, the wordmark and the short link
         val boxH = h - footer - margin * 1.4f
         val quote = "“${card.text.trim()}”"
         val serif = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
@@ -122,6 +122,11 @@ object VerseImage {
             color = 0xE6FFFFFF.toInt(); textSize = 32f; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); letterSpacing = 0.12f
         }
         val markText = "HOLYSTEPS"
+        // The short link under the wordmark, so anyone who sees the picture can get the app (holysteps.org/get).
+        val link = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCCFFFFFF.toInt(); textSize = 24f; typeface = Typeface.SANS_SERIF }
+        val linkText = ShareStamp.shortLink()
+        c.drawText(linkText, (w - link.measureText(linkText)) / 2f, fy, link)
+        fy -= 40f
         c.drawText(markText, (w - mark.measureText(markText)) / 2f, fy, mark)
         if (card.attribution.isNotBlank()) {
             val credit = staticLayout(card.attribution, small, boxW, 1.1f, Layout.Alignment.ALIGN_CENTER)

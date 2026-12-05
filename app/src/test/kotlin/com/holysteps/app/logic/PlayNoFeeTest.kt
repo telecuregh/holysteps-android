@@ -6,7 +6,7 @@ import org.junit.Test
 
 /**
  * The Google Play build links out to the website checkout only through Play's US external content links program
- * (Play's notice first, fee reported with the token). Outside the US it sells nothing (PurchaseRegion).
+ * (Play's notice first, fee reported with the token). Outside the US it sells through Google Play Billing (PlayPlans).
  */
 class PlayNoFeeTest {
     @Test fun playBuildLinksOutThroughPlaysProgram() {

@@ -18,8 +18,8 @@ import com.holysteps.app.ui.premium.Text
 import com.holysteps.app.ui.theme.*
 
 /**
- * "Your first week": today's one step during the 7-day free week, with a row of seven dots. Shown only while the
- * free week runs and until the person closes it. Closing it is remembered on the phone only.
+ * "Your first week": today's one step during a new account's first 7 days, with a row of seven dots. Shown only during
+ * those days and until the person closes it. It never mentions a trial or a free week. Closing it is remembered on the phone only.
  */
 @Composable
 internal fun FirstWeekCard(state: AppState, wellnessRoute: String, onNavigate: (String) -> Unit) {
@@ -67,11 +67,7 @@ internal fun FirstWeekCard(state: AppState, wellnessRoute: String, onNavigate: (
                 )
             }
         }
-        if (day == FirstWeek.DAYS) {
-            Text(
-                "Your free week ends soon. The free plan keeps your Bible reading and listening; paid plans add the rest. Plans are on holysteps.org.",
-                color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp)
-            )
-        }
+        // No closing line on the last day: the first week is never announced or counted down (owner rule). The day-6
+        // "Your week" card (WeekRecapCard) is the one place that points to the plans.
     }
 }

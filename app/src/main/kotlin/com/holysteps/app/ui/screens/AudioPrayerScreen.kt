@@ -408,7 +408,7 @@ private fun MomentChip(label: String, emoji: String, selected: Boolean, color: C
 @Composable
 private fun JourneyTile(j: SanctuaryJourney, state: AppState, style: FigureStyle, modifier: Modifier, onClick: () -> Unit) {
     val locked = j.premium && !state.user.canUse(Feature.SANCTUARY_FULL)
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(BgSurface).then(if (locked) Modifier.lockedLook() else Modifier.clickable { onClick() })) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(BgSurface).then(if (locked) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.SANCTUARY) else Modifier.clickable { onClick() })) {
         Box(Modifier.fillMaxWidth().height(120.dp)) {
             SceneArt(j.scene, Modifier.fillMaxSize(), animate = false, people = journeyPeople(j), style = style, peopleAt = 0.7f)
             Row(Modifier.padding(8.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
@@ -430,7 +430,7 @@ private fun JourneyRow(j: SanctuaryJourney, state: AppState, style: FigureStyle,
     val done = j.id in state.audioSessionCompleted
     Row(
         Modifier.padding(horizontal = 20.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(BgSurface).border(1.dp, NeutralOverlay(0.06f), RoundedCornerShape(14.dp)).then(if (locked) Modifier.lockedLook() else Modifier.clickable { onClick() }),
+            .background(BgSurface).border(1.dp, NeutralOverlay(0.06f), RoundedCornerShape(14.dp)).then(if (locked) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.SANCTUARY) else Modifier.clickable { onClick() }),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(width = 84.dp, height = 72.dp)) {
@@ -830,7 +830,7 @@ private fun SoundSettingsSheet(actions: SanctuaryActions, state: AppState, journ
                         Modifier.clip(RoundedCornerShape(20.dp))
                             .background(if (sel) accentFill(PurplePrimary) else NeutralOverlay(0.05f))
                             .border(1.dp, if (sel) PurpleLight else NeutralOverlay(0.1f), RoundedCornerShape(20.dp))
-                            .then(if (locked) Modifier.lockedLook() else Modifier.clickable {
+                            .then(if (locked) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.SANCTUARY) else Modifier.clickable {
                                 actions.setSoundscape(if (sc == journey.soundscape) "" else sc.name)
                                 if (playback.active) SanctuaryEngine.setSoundscape(sc)
                             }).padding(horizontal = 12.dp, vertical = 7.dp)

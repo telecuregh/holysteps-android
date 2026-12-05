@@ -426,6 +426,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             val listenPlans by ListenPlanner.plans.collectAsState()
             val declarationPlans by DeclarationPlanner.plans.collectAsState()
             val cards = remember(homeUses, listenPlans, declarationPlans, state.user, state.journalEntries.size) { HomeRanking.pick(homeCtx, state, homeUses) }
+            if (HomeRanking.Card.WEEK_RECAP in cards) WeekRecapCard(state, homeUses, onSeePlans = { viewModel.showPaywall() })
             if (HomeRanking.Card.FIRST_WEEK in cards) FirstWeekCard(state, wellnessRoute, onNavigate)
             val homeHour = forcedHour?.toInt() ?: java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(clock), java.time.ZoneId.systemDefault()).hour
             val stepsSection: @Composable () -> Unit = {

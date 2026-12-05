@@ -814,7 +814,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             Spacer(Modifier.height(14.dp))
             ToolSection("Support", listOf(
                 *(if (showPartner) arrayOf(ToolItem(Icons.Default.Favorite, Color(0xFFF472B6), "Partner Coaching", "Daily tips for your partner, no raw data",
-                    null, locked = if (state.user.canUse(Feature.PARTNER_COACHING)) null else Feature.PARTNER_COACHING.lockLabel()) { onNavigate("partner_coaching") }) else emptyArray()),
+                    null, locked = if (state.user.canUse(Feature.PARTNER_COACHING)) null else Feature.PARTNER_COACHING.lockLabel(), lockedFor = Feature.PARTNER_COACHING) { onNavigate("partner_coaching") }) else emptyArray()),
                 *(if (showCircles) arrayOf(ToolItem(Icons.Default.Groups, PinkCycle, "Cycle Circles", "A small, moderated support group") { onNavigate("cycle_circles") }) else emptyArray()),
                 ToolItem(Icons.Default.SelfImprovement, Color(0xFFA78BFA), "Mind tracks", "Carrying everything, comparison, becoming a mom, saying no") { onNavigate("mind_tracks") }
             ))

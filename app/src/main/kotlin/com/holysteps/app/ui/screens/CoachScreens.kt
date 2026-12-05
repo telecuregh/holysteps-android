@@ -785,7 +785,16 @@ private fun RoutineDone(routine: GuidedRoutine, style: FigureStyle, faith: Boole
             color = TextSecondary, fontSize = 14.sp, textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 32.dp)
         )
-        Spacer(Modifier.height(20.dp))
+        // Share the finished workout as a picture with the short link.
+        com.holysteps.app.ui.ShareMomentButton(share = {
+            com.holysteps.app.ui.MomentShare(
+                kind = "workout", emoji = "💪", kicker = "Workout done",
+                headline = routine.title, detail = "${routine.minutes} min",
+                line = if (faith) "“Whatever you do, work heartily, as for the Lord.” — Colossians 3:23" else "Every session counts.",
+                message = "I just finished ${routine.title} (${routine.minutes} min) on HolySteps."
+            )
+        }, label = "Share my workout")
+        Spacer(Modifier.height(12.dp))
         if (gratitude != null) {
             Box(
                 Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))

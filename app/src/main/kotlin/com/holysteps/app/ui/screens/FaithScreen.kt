@@ -326,7 +326,7 @@ fun FaithScreen(
                 ToolItem(Icons.Default.VolunteerActivism, HarmonyRingFaith, "Pray about…", "Sickness, a job, grief: words and verses to pray, for you or someone", "New") { onNavigate("pray_about") },
                 ToolItem(Icons.Default.Checklist, HarmonyPeachItalic, "Prayer List", "${state.prayerRequests.size - answered} praying · $answered answered") { onNavigate("prayer_list") },
                 ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, "Prayer Walk", "Pray as you walk · ${state.prayerWalksCompleted} done", "+40 pts") { onNavigate("prayer_walk") },
-                ToolItem(Icons.Default.Map, HarmonyRingFaith, "Prayer Walk Map", "A prayer for each place you pass", null, locked = if (canMap) null else Feature.PRAYER_WALK_MAP.lockLabel()) {
+                ToolItem(Icons.Default.Map, HarmonyRingFaith, "Prayer Walk Map", "A prayer for each place you pass", null, locked = if (canMap) null else Feature.PRAYER_WALK_MAP.lockLabel(), lockedFor = Feature.PRAYER_WALK_MAP) {
                     onNavigate("walk_live?venue=outdoor&prayer=1")
                 },
             ), visible = 8)
@@ -344,7 +344,7 @@ fun FaithScreen(
                 ToolItem(Icons.Default.MenuBook, HarmonyPeachItalic, "Read the Bible", "37 translations in 30 languages · works offline", "New") { onNavigate("bible") },
                 ToolItem(Icons.Default.MenuBook, HarmonyRingFaith, "Devotional Plans",
                     if (state.activeDevotionalPlanId != null) if (state.devotionalReadToday) "Day ${(state.devotionalDay - 1).coerceAtLeast(1)} · done today" else "Day ${state.devotionalDay} · continue" else "21 and 30-day plans",
-                    if (state.devotionalReadToday) "✓" else null, locked = if (state.activeDevotionalPlanId == null && !state.user.canUse(Feature.DEVOTIONAL_PLANS)) Feature.DEVOTIONAL_PLANS.lockLabel() else null, onClick = onNavigateToDevotional),
+                    if (state.devotionalReadToday) "✓" else null, locked = if (state.activeDevotionalPlanId == null && !state.user.canUse(Feature.DEVOTIONAL_PLANS)) Feature.DEVOTIONAL_PLANS.lockLabel() else null, lockedFor = Feature.DEVOTIONAL_PLANS, onClick = onNavigateToDevotional),
                 ToolItem(Icons.Default.MenuBook, HarmonyRingBody, "Walk through the Bible", bibleWalkSubtitle(viewModel.bibleWalkProgress(state), state.user.distanceUnit), "Free") { onNavigate("bible_walk") },
                 ToolItem(Icons.Default.Psychology, HarmonyPeachItalic, "Verse Memory", "${state.memorizedVerses.size} of ${MEMORY_VERSES.size} mastered", "+30 pts") { onNavigate("verses") },
                 // Same list as the iPhone's Bible section.
@@ -415,7 +415,7 @@ fun FaithScreen(
             ToolSection("Family and friends", listOf(
                 ToolItem(Icons.Default.Groups, HarmonyRingMind, "Read together", "A Bible plan with friends: see who has read today", "Free") { onNavigate("reading_together") },
                 ToolItem(Icons.Default.LocalFireDepartment, HarmonyRingCycle, "Family Faith Relay", "Pass the baton daily",
-                    null, locked = if (!state.user.canUse(Feature.FAMILY_RELAY)) Feature.FAMILY_RELAY.lockLabel() else null) { onNavigate("family_relay") },
+                    null, locked = if (!state.user.canUse(Feature.FAMILY_RELAY)) Feature.FAMILY_RELAY.lockLabel() else null, lockedFor = Feature.FAMILY_RELAY) { onNavigate("family_relay") },
                 ToolItem(Icons.Default.Groups, HarmonyRingBody, "Kids Profiles", "A safe space for each child", "New") { onNavigate("kids") }
             ))
         }
@@ -828,8 +828,19 @@ private fun WeeklySermonCard(onNavigate: (String) -> Unit, paid: Boolean, more: 
             else (if (isDay) "A new sermon every $dayName" else "A new sermon every $dayName · next in $next ${if (next == 1) "day" else "days"}"),
             color = TextSubtle, fontSize = 12.sp
         )
-        TextButton(onClick = { picking = !picking }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
-            Text(if (picking) "Done" else "Change sermon day", color = GoldText, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { picking = !picking }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                Text(if (picking) "Done" else "Change sermon day", color = GoldText, fontSize = 13.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            // Share this week's sermon (it's free for everyone) as a picture with the short link.
+            com.holysteps.app.ui.ShareMomentButton(share = {
+                com.holysteps.app.ui.MomentShare(
+                    kind = "sermon", emoji = "📖", kicker = "This week's sermon",
+                    headline = sermon.title, detail = sermon.subtitle, line = "Free to listen on HolySteps",
+                    message = "This week's sermon on HolySteps: ${sermon.title}. It's free to listen."
+                )
+            }, label = "Share")
         }
         if (picking) {
             Text("Which day do you want your sermon?", color = TextMuted, fontSize = 13.sp)

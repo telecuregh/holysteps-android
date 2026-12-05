@@ -6,7 +6,7 @@ import java.util.Locale
  * The HolySteps web store, as plain data and plain rules (unit-tested in WebStoreTest).
  *
  * The four plans (Faith, Fitness, Cycle, Wellness), Complete (all four), Family (Complete for 6) and Church & groups
- * (Complete for 25 or 100) are sold on holysteps.org as subscriptions that renew until cancelled (a gift
+ * (Complete for 10 to 100 people and more, $7.48 a person a month billed yearly; set up by support, not self-serve) are sold on holysteps.org as subscriptions that renew until cancelled (a gift
  * is one payment for a set number of days). Each paid period is a license for its days: each plan has its own end date
  * on the account, and new time (a renewal, or buying a plan that is still running) is added to its end. HolySteps-admin applies website purchases with the same rule
  * (storeCore.planEndsAfterLicense), and firestore.rules checks it for codes redeemed here (isValidPlanRedemptionTerms),
@@ -183,23 +183,30 @@ object WebStore {
     /** Husband and wife: one code for two people. Faith for both, Cycle for her, Wellness (men's health) for him. */
     private val BASE_COUPLE = Item("couple_yearly", "Couple", setOf(Plan.FAITH, Plan.CYCLE, Plan.WELLNESS), 2, Term.YEAR, 149.99)
     private val BASE_FAMILY = Item("family_yearly", "Family", Plan.ALL, 6, Term.YEAR, 179.99)
-    // Church, a year: 10 people $300.60, 15 $400.40, 25 $500.00, 80 $700.80, 100 $1,000.00; more than 100, $10.00 a
-    // person (see [churchYearCents]). The server's storeCore.ts is the source of truth; these are the display/fallback
-    // values and must match it.
+    // Church, a year, at $7.48 a person a month billed yearly ($89.76 a person a year) at every size: 10 people $897.60,
+    // 15 $1,346.40, 25 $2,244.00, 80 $7,180.80, 100 $8,976.00; more than 100, $89.76 a person (see [churchYearCents]).
+    // The server's storeCore.ts is the source of truth; these are the display/fallback values and must match it.
     private val BASE_CHURCH: List<Item> = listOf(
-        Item("church10_yearly", "Church · 10 people", Plan.ALL, 10, Term.YEAR, 300.60),
-        Item("church15_yearly", "Church · 15 people", Plan.ALL, 15, Term.YEAR, 400.40),
-        Item("church25_yearly", "Church · 25 people", Plan.ALL, 25, Term.YEAR, 500.00),
-        Item("church80_yearly", "Church · 80 people", Plan.ALL, 80, Term.YEAR, 700.80),
-        Item("church100_yearly", "Church · 100 people", Plan.ALL, 100, Term.YEAR, 1000.00)
+        Item("church10_yearly", "Church · 10 people", Plan.ALL, 10, Term.YEAR, 897.60),
+        Item("church15_yearly", "Church · 15 people", Plan.ALL, 15, Term.YEAR, 1346.40),
+        Item("church25_yearly", "Church · 25 people", Plan.ALL, 25, Term.YEAR, 2244.00),
+        Item("church80_yearly", "Church · 80 people", Plan.ALL, 80, Term.YEAR, 7180.80),
+        Item("church100_yearly", "Church · 100 people", Plan.ALL, 100, Term.YEAR, 8976.00)
     )
 
-    /** What a church plan costs a year above 100 people, a person, in cents. */
-    const val CHURCH_SEAT_CENTS_OVER_100 = 1000L
+    /** A church seat, a month, in cents: $7.48, billed yearly. Must match CHURCH_SEAT_MONTH_CENTS in storeCore.ts. */
+    const val CHURCH_SEAT_MONTH_CENTS = 748L
+
+    /** What a church plan costs a year above 100 people, a person, in cents ($89.76). Must match CHURCH_EXTRA_SEAT_CENTS. */
+    const val CHURCH_SEAT_CENTS_OVER_100 = CHURCH_SEAT_MONTH_CENTS * 12
+
+    /** "$7.48 a person a month, billed yearly ($89.76 a person a year)": the church price everywhere it's written. */
+    val CHURCH_PRICE_LINE: String get() = sentencePrice(CHURCH_SEAT_MONTH_CENTS / 100.0) + " a person a month, billed yearly (" +
+        sentencePrice(CHURCH_SEAT_CENTS_OVER_100 / 100.0) + " a person a year)"
 
     /**
      * A church plan for [seats] people, a year, in cents: the price of that size above; between two of those sizes, the
-     * price on the straight line between them; more than 100 people, $10.00 a person ($1,000.00 at 100, so it
+     * price on the straight line between them; more than 100 people, $89.76 a person ($8,976.00 at 100, so it
      * carries straight on); under 10 people, the 10-person price. Must match churchYearCents in storeCore.ts.
      */
     fun churchYearCents(seats: Int): Long {
@@ -226,9 +233,12 @@ object WebStore {
     /** Every id the website sells now (an older id from a link goes to its nearest one on the server). */
     val ALL_ITEMS: List<Item> get() = Plan.entries.flatMap { listOf(planItem(it, Term.MONTH), planItem(it, Term.YEAR)) } + COMPLETE + COUPLE + FAMILY + CHURCH
 
-    /** What three single-purpose apps cost in a year (typical published US yearly prices: a prayer app, a period
-     *  tracker and a fitness tracker), next to Complete. The website names them; the app keeps it general. */
-    val SEPARATE_APPS: List<Pair<String, Double>> = listOf("A prayer app" to 69.99, "A period tracker" to 39.99, "A fitness app" to 79.99)
+    /** What four single-purpose apps cost in a year, next to Complete: the main rivals' published US yearly prices as of
+     *  Dec 5, 2026 (Hallow $69.99, Flo $59.99, Strava $79.99, Calm $69.99). The website names them; the app keeps it
+     *  general. Must match the table on holysteps.html. */
+    const val SEPARATE_APPS_AS_OF = "December 2026"
+    val SEPARATE_APPS: List<Pair<String, Double>> = listOf("A prayer app" to 69.99, "A period tracker" to 59.99,
+        "A fitness app" to 79.99, "A calm and sleep app" to 69.99)
     val SEPARATE_APPS_TOTAL: Double get() = SEPARATE_APPS.sumOf { it.second }
 
     /** The plans a license gives: its own list, or for a license from before the four plans, what its tier covered
