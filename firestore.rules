@@ -969,7 +969,7 @@ service cloud.firestore {
       }
       function ownsAnonPost(postId) {
         let o = /databases/$(database)/documents/cycleCircles/$(circleId)/postOwners/$(postId);
-        return exists(o) && get(o).data.uid == request.auth.uid;
+        return !('authorUid' in resource.data) && exists(o) && get(o).data.uid == request.auth.uid;
       }
       match /posts/{postId} {
         allow read: if isSignedIn()
@@ -1004,7 +1004,10 @@ service cloud.firestore {
         allow create: if isSignedIn()
           && request.resource.data.keys().hasOnly(['uid'])
           && request.resource.data.uid == request.auth.uid
-          && request.auth.uid in circleDoc().memberUids;
+          && request.auth.uid in circleDoc().memberUids
+          // Only for a post created in this same batch, and only an anonymous one: nobody can claim an existing post.
+          && !exists(/databases/$(database)/documents/cycleCircles/$(circleId)/posts/$(postId))
+          && getAfter(/databases/$(database)/documents/cycleCircles/$(circleId)/posts/$(postId)).data.keys().hasOnly(['pseudonym', 'text', 'createdAt', 'flagged', 'hidden']);
         allow read, delete: if isSignedIn() && resource.data.uid == request.auth.uid;
         allow update: if false;
       }
