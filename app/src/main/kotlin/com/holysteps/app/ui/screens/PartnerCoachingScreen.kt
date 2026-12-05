@@ -238,7 +238,7 @@ private fun PartnerBody(coaching: PartnerCoachingUiState) {
                             Spacer(Modifier.height(10.dp))
                             val lines = listOfNotNull(
                                 tip.daysToPeriod.takeIf { it >= 0 }?.let { if (it == 0) "🌹 Her period is due about today" else "🌹 Period in about $it day${if (it == 1) "" else "s"}" },
-                                tip.fertileLevel.takeIf { it.isNotBlank() }?.let { "🌿 Fertility today: ${it.lowercase().replaceFirstChar { c -> c.uppercase() }}" },
+                                tip.fertileLevel.takeIf { it.isNotBlank() && it != "LOW" }?.let { "🌿 Fertility today: ${it.lowercase().replaceFirstChar { c -> c.uppercase() }}" },
                                 tip.pregnancyWeek.takeIf { it > 0 }?.let { "🤰 Week $it of pregnancy: baby is about the size of ${com.holysteps.app.data.CycleSigns.week(it).size}" }
                             )
                             lines.forEach { Text(it, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 1.dp)) }

@@ -18,9 +18,9 @@ class CycleForecastTest {
     @Test fun calendarOnlyMatchesTheClassicMath() {
         val f = CycleForecast.forecast("2026-11-01", 28, 5, "2026-11-10", listOf("2026-11-01"), emptySet(), noSigns)!!.prediction
         assertEquals("2026-11-29", f.nextPeriodDate)
-        assertEquals("2026-11-14", f.ovulationDate)            // cycle day 14 of 28
-        assertEquals("2026-11-09", f.fertileWindowStart)       // 5 days before
-        assertEquals("2026-11-15", f.fertileWindowEnd)         // and the day after
+        assertEquals("2026-11-15", f.ovulationDate)            // cycle day 15 of 28: 13 days before the next period
+        assertEquals("2026-11-10", f.fertileWindowStart)       // 5 days before
+        assertEquals("2026-11-16", f.fertileWindowEnd)         // and the day after
         assertEquals(CycleSigns.Source.CALENDAR, f.source)
         assertEquals(19, f.daysUntilNextPeriod)
         assertEquals(0, f.daysLate)
@@ -36,13 +36,13 @@ class CycleForecastTest {
     }
 
     @Test fun positiveTestMovesOvulationAndThePeriodOnEveryCard() {
-        // A late surge: positive test on cycle day 19, so ovulation is day 20 and the period comes 15 days later.
+        // A late surge: positive test on cycle day 19, so ovulation is day 20 and the period comes 14 days later.
         val f = CycleForecast.forecast("2026-11-01", 28, 5, "2026-11-30", listOf("2026-11-01"), setOf("2026-11-19"), noSigns)!!
         val p = f.prediction
         assertEquals("2026-11-20", p.ovulationDate)
         assertEquals("2026-11-15", p.fertileWindowStart)
         assertEquals("2026-11-21", p.fertileWindowEnd)
-        assertEquals("2026-12-05", p.nextPeriodDate)
+        assertEquals("2026-12-04", p.nextPeriodDate)
         assertEquals(0, p.daysLate)                        // not "late": she ovulated late
         assertTrue(p.ovulationConfirmed)
         assertEquals(PredictionRange.Confidence.HIGH, f.range!!.confidence)
@@ -53,7 +53,7 @@ class CycleForecastTest {
     @Test fun mucusMovesOvulationButNotThePeriod() {
         val signs = listOf(12, 13).associate { n -> d("2026-11-01", n).let { it to CycleSigns.Day(it, mucus = CycleSigns.Mucus.EGG_WHITE) } }
         val p = CycleForecast.forecast("2026-11-01", 28, 5, "2026-11-10", listOf("2026-11-01"), emptySet(), signs)!!.prediction
-        assertEquals("2026-11-14", p.ovulationDate)
+        assertEquals("2026-11-14", p.ovulationDate)            // her mucus peak, not the calendar's day 15
         assertEquals(CycleSigns.Source.MUCUS, p.source)
         assertFalse(p.ovulationConfirmed)
         assertEquals("2026-11-29", p.nextPeriodDate)
@@ -65,7 +65,7 @@ class CycleForecastTest {
         val p = CycleForecast.forecast("2026-11-01", 28, 5, "2026-11-22", listOf("2026-11-01"), emptySet(), signs)!!.prediction
         assertEquals(CycleSigns.Source.BBT, p.source)
         assertEquals("2026-11-16", p.ovulationDate)       // the day before the first high reading (Nov 17)
-        assertEquals("2026-12-01", p.nextPeriodDate)      // 14-day luteal phase, then day 1
+        assertEquals("2026-11-30", p.nextPeriodDate)      // 13-day luteal phase, then day 1
     }
 
     @Test fun ringSkinTemperatureConfirmsWhenNoWakingTemperature() {
@@ -87,10 +87,10 @@ class CycleForecastTest {
         val p = CycleForecast.forecast("2026-09-26", 28, 5, "2026-09-30", starts, lh, noSigns)!!.prediction
         assertEquals("2026-10-11", p.ovulationDate)
         assertEquals(12, p.lutealDays)
-        // Nothing confirmed: 14. A long luteal phase is kept to 16; an impossible one (a logging slip) is ignored.
-        assertEquals(14, CycleForecast.lutealLength(starts, emptySet(), noSigns))
+        // Nothing confirmed: 13 (Bull 2019; Apple). A long luteal phase is kept to 16; an impossible one (a logging slip) is ignored.
+        assertEquals(13, CycleForecast.lutealLength(starts, emptySet(), noSigns))
         assertEquals(16, CycleForecast.lutealLength(listOf("2026-08-01", "2026-09-01"), setOf("2026-08-12"), noSigns))
-        assertEquals(14, CycleForecast.lutealLength(listOf("2026-08-01", "2026-09-01"), setOf("2026-08-06"), noSigns))
+        assertEquals(13, CycleForecast.lutealLength(listOf("2026-08-01", "2026-09-01"), setOf("2026-08-06"), noSigns))
     }
 
     @Test fun rangeDropsOutliersAndConfidenceFollowsWidth() {

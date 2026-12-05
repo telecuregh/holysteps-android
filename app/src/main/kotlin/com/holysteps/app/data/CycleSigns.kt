@@ -124,9 +124,38 @@ object CycleSigns {
 
     // ── Is this normal? ─────────────────────────────────────────────────────
 
-    /** Period start dates, kept so the app can show cycle lengths over time (most recent last). */
+    /** Period start dates, kept so the app can show cycle lengths over time (most recent last). Cycles of 15–90 days,
+     *  for the length to predict with; [allCycleLengths] keeps the long ones for confidence, "is this normal?" and the
+     *  doctor summary. */
     fun cycleLengths(starts: List<String>): List<Int> =
         starts.sorted().zipWithNext { a, b -> SeasonDates.daysBetween(a, b) }.filter { it in 15..90 }
+
+    /** A cycle longer than this is worth a doctor's visit at any age (ACOG CO 651; 2023 International PCOS Guideline). */
+    const val LONG_CYCLE_DAYS = 90
+
+    /**
+     * Every cycle length, long ones included (gaps under 15 days are the same period logged twice). Long cycles are part
+     * of her real pattern (PCOS, breastfeeding, the menopause transition, stress), so they are never thrown away here.
+     */
+    fun allCycleLengths(starts: List<String>): List<Int> =
+        starts.filter { it.length == 10 }.distinct().sorted().zipWithNext { a, b -> runCatching { SeasonDates.daysBetween(a, b) }.getOrDefault(0) }.filter { it >= 15 }
+
+    /** How many of her logged cycles were longer than [LONG_CYCLE_DAYS]. */
+    fun longCycleCount(starts: List<String>): Int = allCycleLengths(starts).count { it > LONG_CYCLE_DAYS }
+
+    /** Her age this year from the birth year she gave (0 = not given), or null. */
+    fun ageFrom(birthYear: Int, today: String): Int? {
+        val y = today.take(4).toIntOrNull() ?: return null
+        return (y - birthYear).takeIf { birthYear in 1900..y && it in 8..120 }
+    }
+
+    /** Typical cycle lengths: 21–45 days for teens in the years after the first period (ACOG CO 651), else 21–35. */
+    fun typicalCycleRange(age: Int?): IntRange = if (age != null && age < 18) 21..45 else 21..35
+
+    /** Shown wherever a cycle over 90 days appears. Gentle, and never a diagnosis. */
+    const val LONG_CYCLE_NOTE =
+        "A cycle longer than 90 days is worth talking to a doctor about, even if your cycles are often irregular. " +
+            "Long gaps can come from many things, such as PCOS, thyroid changes, stress, weight changes or breastfeeding, and a doctor can help find out why."
 
     /**
      * Bleeding logged this soon after a period started is that period's day 2, 3 and so on, never a new period (as Flo,
@@ -186,15 +215,27 @@ object CycleSigns {
     data class Normal(val label: String, val value: String, val typical: String, val ok: Boolean, val note: String)
 
     /**
-     * The person's numbers beside the ranges doctors use for adults (ACOG and NICHD): cycles of 21–35 days (24–38 by
-     * the newer definition), periods of 2–7 days, and cycle lengths that vary by up to 7–9 days.
+     * The person's numbers beside the ranges doctors use (ACOG and NICHD): cycles of 21–35 days for adults (24–38 by the
+     * newer definition) and 21–45 days for teens ([age] under 18, ACOG CO 651), periods of 2–7 days, and cycle lengths
+     * that vary by up to 7–9 days. Every logged cycle counts, long ones included: a 120-day gap is never left out to make
+     * the average look typical, and any cycle over 90 days gets its own line.
      */
-    fun normals(starts: List<String>, periodLength: Int, cycleLength: Int): List<Normal> {
-        val lens = cycleLengths(starts)
+    fun normals(starts: List<String>, periodLength: Int, cycleLength: Int, age: Int? = null): List<Normal> {
+        val lens = allCycleLengths(starts)
         val out = ArrayList<Normal>()
+        val range = typicalCycleRange(age)
+        val rangeText = "${range.first}–${range.last} days"
+        val teen = range.last == 45
         val avg = if (lens.isNotEmpty()) lens.average().roundToInt() else cycleLength
-        out += Normal("Cycle length", "$avg days" + if (lens.isNotEmpty()) " (from ${lens.size} cycles)" else "", "21–35 days",
-            avg in 21..35, if (avg in 21..35) "Right in the typical range." else "Outside the usual 21–35 days. Worth mentioning to a doctor, especially if it's new.")
+        out += Normal("Cycle length", "$avg days" + if (lens.isNotEmpty()) " (from ${lens.size} cycles)" else "", rangeText,
+            avg in range, when {
+                avg in range && teen -> "Typical for your age. Cycles often take a few years after the first period to settle."
+                avg in range -> "Right in the typical range."
+                teen -> "Outside the usual 21–45 days for teens. Worth mentioning to a doctor."
+                else -> "Outside the usual 21–35 days. Worth mentioning to a doctor, especially if it's new."
+            })
+        val longest = lens.maxOrNull() ?: 0
+        if (longest > LONG_CYCLE_DAYS) out += Normal("Longest cycle", "$longest days", "Under 90 days", false, LONG_CYCLE_NOTE)
         out += Normal("Period length", "$periodLength days", "2–7 days", periodLength in 2..7,
             if (periodLength in 2..7) "Typical." else "Periods longer than 7 days are worth checking with a doctor.")
         if (lens.size >= 3) {

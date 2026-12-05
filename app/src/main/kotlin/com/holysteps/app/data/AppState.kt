@@ -367,19 +367,13 @@ enum class CyclePhase(val label: String, val emoji: String, val colorHex: String
 }
 
 /**
- * Phase for a given cycle day. Ovulation is anchored ~14 days before the next
- * period (the luteal phase is the most stable part of the cycle), so it shifts
- * correctly for short and long cycles instead of always landing mid-cycle.
+ * Phase for a given cycle day (see CycleModel.phase). Pass [ovDay], the cycle day of ovulation from the forecast, and
+ * her learned [luteal] length whenever they're known; without them ovulation is placed her usual luteal length (13 days
+ * by default) before the next period, never a fixed day 14.
  */
-fun cyclePhaseFor(day: Int, periodLen: Int, cycleLen: Int): CyclePhase {
-    val ovDay = (cycleLen - 14).coerceAtLeast(periodLen + 2)
-    return when {
-        day <= periodLen  -> CyclePhase.MENSTRUAL
-        day < ovDay - 1   -> CyclePhase.FOLLICULAR
-        day <= ovDay + 1  -> CyclePhase.OVULATION
-        else              -> CyclePhase.LUTEAL
-    }
-}
+fun cyclePhaseFor(day: Int, periodLen: Int, cycleLen: Int, ovDay: Int? = null, luteal: Int = CycleForecast.DEFAULT_LUTEAL,
+                  hormonal: Boolean = false): CyclePhase =
+    CycleModel.phase(day, periodLen, cycleLen, ovDay, luteal, hormonal)
 
 // ── Onboarding answers ────────────────────────────────────────────────────────
 enum class FaithStage(val label: String, val emoji: String, val description: String) {
@@ -619,6 +613,8 @@ data class AppState(
     val cycleLongGap: Boolean = false,
     /** She paused period predictions. */
     val predictionsPaused: Boolean = false,
+    /** Her birth control (BirthControl.method): a hormonal method hides ovulation and fertility (see CycleModel). */
+    val birthControl: BcMethod = BcMethod.NONE,
     /** Steps of each walk added by hand today that can still be taken back (newest last). */
     val manualWalksToday: List<Int> = emptyList(),
     /** Pacing mode (see Pacing): adaptive step goal from pain and fatigue, rest days keep the streak. */

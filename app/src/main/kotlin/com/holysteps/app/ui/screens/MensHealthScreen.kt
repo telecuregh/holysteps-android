@@ -293,7 +293,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
             Spacer(Modifier.height(14.dp))
             // Men's Mental Health and the mood check live in their own tab, so they aren't listed here twice.
             ToolSection("Mind and family", listOf(
-                ToolItem(Icons.Default.Favorite, Color(0xFFF472B6), "Support her cycle", "Your partner's phase and how to love her well this week") { onNavigate("her_cycle") },
+                ToolItem(Icons.Default.Favorite, Color(0xFFF472B6), "Support your partner's cycle", "Your partner's phase and how to love her well this week") { onNavigate("her_cycle") },
                 ToolItem(Icons.Default.Psychology, Color(0xFFA78BFA), "Mind tracks", "Work pressure, anger, becoming a dad, purpose") { onNavigate("mind_tracks") },
                 ToolItem(Icons.Default.Insights, Color(0xFF38BDF8), "About you", "What all of it says about you") { onNavigate("about_you") },
             ))

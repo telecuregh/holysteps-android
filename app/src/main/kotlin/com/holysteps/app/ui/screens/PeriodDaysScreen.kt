@@ -322,7 +322,7 @@ private fun DayCell(
     label: String, onTap: () -> Unit, onHold: () -> Unit,
 ) {
     val fill = when (flow) {
-        PeriodDays.HEAVY -> PeriodRose
+        PeriodDays.HEAVY, PeriodDays.VERY_HEAVY -> PeriodRose
         PeriodDays.MEDIUM -> PeriodRose.copy(alpha = 0.8f)
         PeriodDays.LIGHT -> PeriodRose.copy(alpha = 0.5f)
         else -> if (legacy) PeriodRose.copy(alpha = 0.22f) else Color.Transparent
@@ -331,7 +331,7 @@ private fun DayCell(
     val dashed = predicted && flow == null && !legacy
     val numberColor = when {
         future -> TextSubtle.copy(alpha = 0.45f)
-        flow == PeriodDays.HEAVY || flow == PeriodDays.MEDIUM -> Color.White
+        flow == PeriodDays.VERY_HEAVY || flow == PeriodDays.HEAVY || flow == PeriodDays.MEDIUM -> Color.White
         else -> TextPrimary
     }
     val desc = buildString {

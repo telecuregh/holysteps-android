@@ -73,10 +73,12 @@ object DoctorSummary {
         // Cycle
         if (HealthToday.tracksCycle(s)) {
             val starts = s.periodStarts.sorted()
-            val gaps = starts.zipWithNext { a, b -> runCatching { LocalDate.parse(b).toEpochDay() - LocalDate.parse(a).toEpochDay() }.getOrNull() }.filterNotNull().filter { it in 15..60 }
+            // Every cycle, long ones included: leaving out a 120-day gap would show her doctor a falsely normal average (PCOS).
+            val gaps = CycleSigns.allCycleLengths(starts)
             val lines = mutableListOf<String>()
             starts.filter(inRange).takeIf { it.isNotEmpty() }?.let { lines += "Periods started: ${it.joinToString(", ") { d -> shortDate(d) }}" }
             if (gaps.isNotEmpty()) lines += "Cycle length: average ${gaps.sum() / gaps.size} days, shortest ${gaps.min()}, longest ${gaps.max()} (last ${gaps.size} cycles)"
+            gaps.count { it > CycleSigns.LONG_CYCLE_DAYS }.takeIf { it > 0 }?.let { lines += "Cycles longer than 90 days: $it" }
             // What was logged day by day, so a doctor sees patterns and not only dates.
             val syms = s.symptomHistory.filter { inRange(it.date) }
             if (syms.isNotEmpty()) {
@@ -95,13 +97,15 @@ object DoctorSummary {
             if (lines.isNotEmpty()) out += "Cycle" to lines
             // "Is this normal?": her numbers beside the adult ranges, so the visit can start from the question she has.
             if (starts.size >= 2) {
-                val cmp = CycleSigns.normals(starts, s.user.periodLength, s.user.cycleLength).map { n ->
+                val age = CycleSigns.ageFrom(s.user.birthYear, today)
+                val cmp = CycleSigns.normals(starts, s.user.periodLength, s.user.cycleLength, age).map { n ->
                     "${n.label}: ${n.value} (typical ${n.typical})" + if (n.ok) "" else " — outside the typical range"
                 }.toMutableList()
                 val longGap = PeriStage.gaps(starts.filter(inRange)).maxOrNull() ?: 0
                 if (longGap >= 60) cmp += "Longest gap between periods in this time: $longGap days"
                 if (s.isPerimenopause()) cmp += "Pattern against the menopause-transition criteria (STRAW+10): ${PeriStage.read(starts, today).title.lowercase()}"
-                cmp += "Typical ranges are for adults (ACOG, NIH). This compares logged dates only and is not a diagnosis."
+                cmp += if (age != null && age < 18) "Typical ranges are for teens (ACOG). This compares logged dates only and is not a diagnosis."
+                    else "Typical ranges are for adults (ACOG, NIH). This compares logged dates only and is not a diagnosis."
                 out += "Compared with typical ranges" to cmp
             }
         }

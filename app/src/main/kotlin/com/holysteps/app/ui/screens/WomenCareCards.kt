@@ -124,7 +124,7 @@ fun PeriodProductsCard(periodDay: Int, flowToday: String) {
                     ". It's common and treatable — call your doctor. Dizzy, faint, short of breath, or chest pain? Get emergency care now.",
                 accentColor = Color(0xFFF43F5E)
             )
-        } else if (flowToday == "Heavy") {
+        } else if (flowToday == "Heavy" || flowToday == "Very heavy") {
             Spacer(Modifier.height(8.dp))
             InsightBubble(text = "Heavy today. If you soak a pad or tampon every hour for several hours, or bleed over 7 days, tell your doctor.", accentColor = Color(0xFFF43F5E))
         }
@@ -173,7 +173,7 @@ fun BirthControlCard() {
             Spacer(Modifier.height(8.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 BcMethod.values().forEach { b -> Pill(if (b == BcMethod.NONE) "None" else b.label, m == b) {
-                    BirthControl.set(ctx, m = b, start = if (start <= 0L && b != BcMethod.NONE) todayE else null, years = if (b == BcMethod.IMPLANT) 5 else if (b == BcMethod.IUD) 8 else null)
+                    BirthControl.set(ctx, m = b, start = if (start <= 0L && b != BcMethod.NONE) todayE else null, years = when (b) { BcMethod.IMPLANT -> 5; BcMethod.IUD -> 8; BcMethod.COPPER_IUD -> 10; else -> null })
                 } }
             }
             if (m != BcMethod.NONE) {
@@ -188,7 +188,7 @@ fun BirthControlCard() {
                     Pill("−1 day", false) { BirthControl.set(ctx, start = (if (start > 0) start else todayE) - 1) }
                     Pill("+1 day", false) { BirthControl.set(ctx, start = minOf(todayE, (if (start > 0) start else todayE) + 1)) }
                 }
-                if (m == BcMethod.SHOT || m == BcMethod.IUD || m == BcMethod.IMPLANT) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (m == BcMethod.SHOT || m.isIud || m == BcMethod.IMPLANT) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Pill("−1 month", false) { BirthControl.set(ctx, start = (if (start > 0) start else todayE) - 30) }
                     if (m != BcMethod.SHOT) Pill("−1 year", false) { BirthControl.set(ctx, start = (if (start > 0) start else todayE) - 365) }
                 }
@@ -199,13 +199,13 @@ fun BirthControlCard() {
                         listOf(21, 24, 28).forEach { d -> Pill("$d", BirthControl.activeDays(ctx) == d) { BirthControl.set(ctx, activeDays = d) } }
                     }
                 }
-                if (m == BcMethod.IUD || m == BcMethod.IMPLANT) {
+                if (m.isIud || m == BcMethod.IMPLANT) {
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Lasts", color = TextMuted, fontSize = 11.sp)
-                        (if (m == BcMethod.IMPLANT) listOf(3, 5) else listOf(3, 5, 8, 10)).forEach { y -> Pill("$y yr", BirthControl.years(ctx) == y) { BirthControl.set(ctx, years = y) } }
+                        (when (m) { BcMethod.IMPLANT -> listOf(3, 5); BcMethod.COPPER_IUD -> listOf(10, 12); else -> listOf(3, 5, 8) }).forEach { y -> Pill("$y yr", BirthControl.years(ctx) == y) { BirthControl.set(ctx, years = y) } }
                     }
-                    Text(if (m == BcMethod.IUD) "Check your card: Skyla 3, Kyleena 5, Mirena & Liletta 8, Paragard (copper) 10." else "Nexplanon is FDA-approved for 5 years (since Jan 2026). Older cards may say 3.", color = TextMuted, fontSize = 11.sp)
+                    Text(if (m == BcMethod.IUD) "Check your card: Skyla 3, Kyleena 5, Mirena & Liletta 8." else if (m == BcMethod.COPPER_IUD) "Paragard is FDA-approved for 10 years. Some clinicians keep it in for 12; check your card." else "Nexplanon is FDA-approved for 5 years (since Jan 2026). Older cards may say 3.", color = TextMuted, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -370,10 +370,13 @@ fun RecoveryRestoreDialog(onDismiss: () -> Unit, initialEmail: String? = null, o
     var info by remember { mutableStateOf("") }
     var cooldown by remember { mutableStateOf(0) }
     LaunchedEffect(cooldown) { if (cooldown > 0) { delay(1000); cooldown -= 1 } }
+    // A restore by email that's waiting out the server's 24-hour safety delay (Recovery.ReleaseWait).
+    var waitUntil by remember { mutableStateOf(if (initialEmail.isNullOrBlank()) 0L else Recovery.pendingRelease(context, initialEmail)) }
 
     fun request(again: Boolean) {
         if (busy) return
         Recovery.emailProblem(email)?.let { error = it; return }
+        Recovery.pendingRelease(context, email).takeIf { it > System.currentTimeMillis() }?.let { waitUntil = it; return }
         busy = true; error = ""; info = ""
         scope.launch {
             Recovery.requestCode(email).fold(
@@ -383,14 +386,29 @@ fun RecoveryRestoreDialog(onDismiss: () -> Unit, initialEmail: String? = null, o
         }
     }
 
-    // Opened with the email already known: the code goes out straight away.
-    LaunchedEffect(Unit) { if (!initialEmail.isNullOrBlank() && !sent) request(again = false) }
+    // Opened with the email already known: the code goes out straight away (unless a restore is still waiting).
+    LaunchedEffect(Unit) { if (!initialEmail.isNullOrBlank() && !sent && waitUntil <= System.currentTimeMillis()) request(again = false) }
 
     Dialog(onDismissRequest = { if (!busy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.padding(20.dp).widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(20.dp)) {
             Text("Get your recovery code by email", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Spacer(Modifier.height(10.dp))
-            if (!sent) {
+            if (waitUntil > 0L) {
+                Text(Recovery.RELEASE_WAIT_NOTE, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                val whenText = remember(waitUntil) {
+                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(waitUntil))
+                }
+                Text("You can finish after:", color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                Text(whenText, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CarePill("Close", RGreen, Modifier.weight(1f)) { if (!busy) onDismiss() }
+                    CarePill(if (busy) "Sending…" else "Check again", RGreen, Modifier.weight(1f), filled = !busy) {
+                        if (System.currentTimeMillis() < waitUntil) info = "Not yet. Come back after the time above, then check again."
+                        else { waitUntil = 0L; request(again = false) }
+                    }
+                }
+            } else if (!sent) {
                 Text("Enter your recovery email. We'll send a 6-digit code.", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(10.dp))
                 RecoveryEmailField(email, { email = it; error = "" }, null, showNote = false)
@@ -413,7 +431,10 @@ fun RecoveryRestoreDialog(onDismiss: () -> Unit, initialEmail: String? = null, o
                         if (code.length != 6) { error = "Enter the 6-digit code from the email."; return@CarePill }
                         busy = true; error = ""; info = ""
                         scope.launch {
-                            Recovery.redeem(context, email, code).fold({ onRecovered(it) }, { error = it.message ?: "That email and code don't match." })
+                            Recovery.redeem(context, email, code).fold({ onRecovered(it) }, {
+                                if (it is Recovery.ReleaseWait) { waitUntil = it.releaseAt; code = "" }
+                                else error = it.message ?: "That email and code don't match."
+                            })
                             busy = false
                         }
                     }

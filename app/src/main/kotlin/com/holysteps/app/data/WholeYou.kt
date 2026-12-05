@@ -158,7 +158,12 @@ object WholeYou {
                 val start = starts.lastOrNull { !it.isAfter(x) } ?: return@run null
                 val day = (x.toEpochDay() - start.toEpochDay()).toInt() + 1
                 if (day > s.user.cycleLength + 10) null
-                else cyclePhaseFor(day, s.user.periodLength, s.user.cycleLength) to CareSignals.isPremenstrual(day, s.user.cycleLength)
+                else {
+                    // The current cycle uses the forecast's ovulation; earlier ones her learned luteal length (CycleModel).
+                    val ov = if (start.toString() == s.user.lastPeriodStart) s.cyclePrediction?.let { CycleModel.ovulationDay(s.user.lastPeriodStart, it.ovulationDate) } else null
+                    cyclePhaseFor(day, s.user.periodLength, s.user.cycleLength, ov, s.cyclePrediction?.lutealDays ?: CycleForecast.DEFAULT_LUTEAL,
+                        CycleModel.hormonal(s.birthControl)) to CareSignals.isPremenstrual(day, s.user.cycleLength)
+                }
             }
             Row(
                 date = d,

@@ -276,7 +276,14 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                         Spacer(Modifier.height(10.dp))
                         val peri = state.isPerimenopause()
                         // Perimenopause: cycles shift, so the screen leads with the life stage, not a confident phase.
-                        Text(if (peri) "🌗 Perimenopause" else "${state.cyclePhase.emoji} ${state.cyclePhase.label} phase",
+                        // On a hormonal method there's no ovulation, so no follicular/ovulation/luteal phase is named (CycleModel).
+                        val onHormones = CycleModel.hormonal(state.birthControl)
+                        Text(when {
+                                peri -> "🌗 Perimenopause"
+                                onHormones && state.cyclePhase == CyclePhase.MENSTRUAL -> "🌹 Bleeding days"
+                                onHormones -> "💊 On birth control"
+                                else -> "${state.cyclePhase.emoji} ${state.cyclePhase.label} phase"
+                            },
                             color = HarmonyAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         if (peri) Text("Day ${state.currentCycleDay} since your last period · cycles can shift now, so dates are a rough guide",
                             color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
@@ -293,7 +300,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                                 when {
                                     // An irregular cycle's due date is a rough guess, so it isn't called "late" (Clue lets
                                     // people with irregular cycles hide predictions for the same reason).
-                                    pred.daysLate > 0 && state.user.cycleRegularity == CycleRegularity.IRREGULAR ->
+                                    pred.daysLate > 0 && CycleModel.irregular(state.user.cycleRegularity, state.user.cycleConditions) ->
                                         "Day ${state.currentCycleDay} since your last period. Log it when it starts"
                                     pred.daysLate == 1 -> "Period is 1 day late. Log it when it starts"
                                     pred.daysLate > 1 -> "Period is ${pred.daysLate} days late. Log it when it starts" +
@@ -348,6 +355,8 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                     } else {
                         Text("It's been a while", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text("It's been a while. Log your last period, or pause predictions.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
+                        // Over 90 days since the last period: a gentle nudge to a doctor (ACOG), never an alarm.
+                        if (state.currentCycleDay > CycleSigns.LONG_CYCLE_DAYS) Text(CycleSigns.LONG_CYCLE_NOTE, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp))
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { premarkToday = false; showEditor = true }, shape = RoundedCornerShape(12.dp),
@@ -404,22 +413,24 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                         dismissButton = { TextButton(onClick = { flowAsk = null; viewModel.logFlow(f) }) { Text("No, day ${fold.gap + 1} of that one", color = TextMuted) } }
                     )
                 }
-                val flows = listOf("Spotting", "Light", "Medium", "Heavy")
+                // None, Spotting, Light, Medium, Heavy, Very heavy (PeriodDays.SLIDER_LABELS). "None" takes today's mark off.
+                val flows = PeriodDays.SLIDER_LABELS
+                val maxIdx = flows.size - 1
                 val flowIdx = flows.indexOf(state.periodFlowToday)
-                var slide by remember(state.periodFlowToday) { mutableStateOf(if (flowIdx < 0) 1f else flowIdx.toFloat()) }
+                var slide by remember(state.periodFlowToday) { mutableStateOf(if (flowIdx < 0) 2f else flowIdx.toFloat()) }
                 val ctxFlow = androidx.compose.ui.platform.LocalContext.current
                 PeriodCare.version.collectAsState().value
                 val counts = PeriodCare.todayChanges(ctxFlow).groupingBy { it.product }.eachCount()
                 GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Row {
-                            val drops = slide.toInt().coerceIn(0, 3)
+                            val drops = (slide.toInt() - 1).coerceIn(0, 4)
                             if (drops == 0) Icon(Icons.Filled.WaterDrop, null, tint = Color(0xFFF43F5E).copy(alpha = 0.4f), modifier = Modifier.size(12.dp))
                             else repeat(drops) { Icon(Icons.Filled.WaterDrop, null, tint = Color(0xFFF43F5E), modifier = Modifier.size(18.dp)) }
                         }
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(if (flowIdx < 0) "Slide to log your flow" else flows[slide.toInt().coerceIn(0, 3)],
+                            Text(if (flowIdx < 0) "Slide to log your flow" else flows[slide.toInt().coerceIn(0, maxIdx)],
                                 color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Text("Day ${state.currentCycleDay} of about ${state.user.periodLength}", color = TextMuted, fontSize = 11.sp)
                         }
@@ -428,7 +439,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                         value = slide,
                         onValueChange = { slide = it },
                         onValueChangeFinished = {
-                            val f = flows[slide.toInt().coerceIn(0, 3)]
+                            val f = flows[slide.toInt().coerceIn(0, maxIdx)]
                             // Real flow today, a few days after a period started and with a gap before it: ask first.
                             val today = todayString()
                             val fold = if (PeriodDays.isBleeding(PeriodDays.fromLabel(f))) PeriodDays.foldsInto(state.periodDays, state.legacyPeriodStarts,
@@ -436,11 +447,19 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                                     state.user.periodLength, today).keys, today) else null
                             if (fold != null) flowAsk = f to fold else viewModel.logFlow(f)
                         },
-                        valueRange = 0f..3f, steps = 2,
+                        valueRange = 0f..maxIdx.toFloat(), steps = maxIdx - 1,
                         colors = SliderDefaults.colors(thumbColor = HarmonyGoldEdge, activeTrackColor = Color(0xFFF43F5E), inactiveTrackColor = HarmonyGoldEdge.copy(alpha = 0.22f))
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        flows.forEach { Text(it, color = TextMuted, fontSize = 11.sp) }
+                        flows.forEach { Text(it, color = TextMuted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
+                    }
+                    // Today's flow can always be taken back: Undo for 10 seconds after a change (the same Undo as the calendar).
+                    val flowUndoUntil by viewModel.periodUndoUntil.collectAsState()
+                    var flowNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+                    LaunchedEffect(flowUndoUntil) { while (System.currentTimeMillis() < flowUndoUntil) { kotlinx.coroutines.delay(500); flowNow = System.currentTimeMillis() }; flowNow = System.currentTimeMillis() }
+                    if (flowNow < flowUndoUntil) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Flow saved", color = TextMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { viewModel.undoPeriodSave() }) { Text("Undo", color = HarmonyAccent, fontWeight = FontWeight.Bold) }
                     }
                     if (counts.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
@@ -457,7 +476,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 PeriodProductsCard(periodDay = state.currentCycleDay, flowToday = state.periodFlowToday)
             }
             // ── Birth control ───────────────────────────────────────────────────
-            if (!state.user.cycleGoal.pausesPredictions) BirthControlCard()
+            if (!state.user.cycleGoal.pausesPredictions) { BirthControlCard(); BirthControlCycleNote(state.birthControl) }
             // ── Symptoms ────────────────────────────────────────────────────────
             SectionHeader("How do you feel today?")
             Text(
@@ -569,7 +588,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             // ── Cycle-synced plan ───────────────────────────────────────────────
             val plan = phasePlan(state.cyclePhase)
             var planTab by remember { mutableStateOf(0) }
-            SectionHeader("Your ${state.cyclePhase.label} plan")
+            SectionHeader(if (CycleModel.hormonal(state.birthControl) && state.cyclePhase != CyclePhase.MENSTRUAL) "Your plan for today" else "Your ${state.cyclePhase.label} plan")
             GlassCard(
                 modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().animateContentSize(),
                 glow = HarmonyRingCycle
@@ -665,13 +684,16 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             if (hasData && pred != null && !state.user.cycleGoal.pausesPredictions) {
                 SectionHeader("Predictions")
                 val ttc = state.user.cycleGoal == CycleGoal.CONCEIVE
+                // A hormonal method: no ovulation date or fertile window, and a kind word on why (CycleModel).
+                val showOv = CycleModel.showsOvulation(state.birthControl)
                 Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PredCard("🌹", "Next period", prettyDate(pred.nextPeriodDate), Color(0xFFF43F5E), Modifier.weight(1f))
-                    PredCard("☀️", "Ovulation", prettyDate(pred.ovulationDate), Color(0xFFF59E0B), Modifier.weight(1f))
+                    PredCard("🌹", CycleModel.bleedLabel(state.birthControl), prettyDate(pred.nextPeriodDate), Color(0xFFF43F5E), Modifier.weight(1f))
+                    if (showOv) PredCard("☀️", "Ovulation", prettyDate(pred.ovulationDate), Color(0xFFF59E0B), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
                 PredictionRangeCard(state, pred.nextPeriodDate)
-                GlassCard(
+                BirthControlCycleNote(state.birthControl)
+                if (showOv) GlassCard(
                     modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
                     glow = if (ttc) HarmonyRingBody else HarmonyRingCycle
                 ) {
@@ -698,8 +720,10 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             }
 
             if (hasData && pred != null && pred.ovulationDate.length == 10) {
-                FertilityCard(state, pred.ovulationDate, onToggleLh = { viewModel.toggleLhPositive() })
-                Spacer(Modifier.height(12.dp))
+                if (CycleModel.showsOvulation(state.birthControl)) {
+                    FertilityCard(state, pred.ovulationDate, onToggleLh = { viewModel.toggleLhPositive() })
+                    Spacer(Modifier.height(12.dp))
+                }
                 SignsCard(state, onLog = { viewModel.logCycleSign(it) })
                 Spacer(Modifier.height(12.dp))
                 NormalCard(state)
@@ -841,7 +865,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 accentColor = phaseColor
             )
             Spacer(Modifier.height(16.dp))
-            if (!state.user.cycleGoal.pausesPredictions) ShareWithHusbandCard(state)
+            if (!state.user.cycleGoal.pausesPredictions) SharePartnerCycleCard(state)
             if (lossSince.isEmpty()) {
                 PregnancyLossEntry(onStart = { date ->
                     PregnancyLoss.start(lossCtx, date)
@@ -870,8 +894,11 @@ private fun CyclePrivacyCard(viewModel: AppViewModel, state: AppState, onNavigat
     GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
         Text("🔒 Where your cycle data lives", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Spacer(Modifier.height(8.dp))
-        PrivacyLine("📱", "On this phone only", "Your period dates, flow, symptoms, signs, headaches and pregnancy details are kept on this phone. HolySteps doesn't upload them, and Android's backups and phone transfers leave them out.")
-        PrivacyLine("🤝", "Shared only if you choose", "Partner Coaching sends your partner a daily tip and your phase name. With predictions turned on, it also sends days until your period, your fertile level or your pregnancy week. It never sends your dates or which symptoms you logged. Cycle Circle posts are seen by your circle.")
+        // Says exactly what the backup does with cycle records right now (Backup.cyclePrivacyLine, Backup.snapshot).
+        val backupOn = Backup.status.collectAsState().value.on
+        val (whereTitle, whereBody) = remember(backupOn) { Backup.cyclePrivacyLine(Backup.cloudOn(context), Recovery.escrowOn(context)) }
+        PrivacyLine("📱", whereTitle, whereBody)
+        PrivacyLine("🤝", "Shared only if you choose", "Partner Coaching sends your partner a daily tip and your phase name. With predictions turned on, it also sends days until your period, your pregnancy week, or, only while you're trying to conceive, your fertile days. It never sends your dates or which symptoms you logged. Cycle Circle posts are seen by your circle.")
         PrivacyLine("💬", "Smart features", if (state.aiFeaturesOn) "Smart features are on, so the daily reflection, coach note and chats get your phase and cycle day (like\u201cLuteal phase, day 22\u201d), never your dates or symptoms. Turn smart features off in Profile to stop it." else "Smart features are off, so nothing about your cycle is sent to the service.")
         Spacer(Modifier.height(8.dp))
         var lockOn by remember { mutableStateOf(CycleLock.enabled(context)) }
@@ -962,13 +989,18 @@ private fun PredCard(emoji: String, label: String, value: String, color: Color, 
 @Composable
 private fun CycleStrip(state: AppState) {
     val len = state.user.cycleLength
+    // The same ovulation as the forecast and the phase badge (CycleModel), not a fixed day 14.
+    val pred = state.cyclePrediction
+    val ovDay = pred?.let { CycleModel.ovulationDay(state.user.lastPeriodStart, it.ovulationDate) }
+    val luteal = pred?.lutealDays ?: CycleForecast.DEFAULT_LUTEAL
+    val onHormones = CycleModel.hormonal(state.birthControl)
     Row(
         modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Bottom
     ) {
         for (day in 1..len) {
-            val phase = cyclePhaseFor(day, state.user.periodLength, len)
+            val phase = cyclePhaseFor(day, state.user.periodLength, len, ovDay, luteal, onHormones)
             val pColor = Color(android.graphics.Color.parseColor(phase.colorHex))
             val isToday = day == state.currentCycleDay
             Box(
@@ -983,7 +1015,7 @@ private fun CycleStrip(state: AppState) {
     }
     Spacer(Modifier.height(8.dp))
     Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        CyclePhase.values().forEach { p ->
+        (if (onHormones) listOf(CyclePhase.MENSTRUAL) else CyclePhase.values().toList()).forEach { p ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(p.colorHex))))
                 Spacer(Modifier.width(4.dp))
@@ -1069,11 +1101,26 @@ private fun symptomRelief(symptom: String): String? = when {
 }
 
 
+/** What her birth control means for the Cycle tab, kindly and in plain words (CycleModel.methodNote); nothing without a method. */
+@Composable
+internal fun BirthControlCycleNote(m: BcMethod) {
+    val note = CycleModel.methodNote(m) ?: return
+    GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
+        Text("💊 Your cycle and your birth control", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Text(note, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
+        CycleModel.methodCheck(m)?.let { Text(it, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp)) }
+    }
+    Spacer(Modifier.height(10.dp))
+}
+
 /** Fertility day by day around ovulation, with the ovulation-test log; for trying to conceive, the best days to try. */
 @Composable
 private fun FertilityCard(state: AppState, predictedOvulation: String, onToggleLh: () -> Unit) {
     val today = todayString()
     val ttc = state.user.cycleGoal == CycleGoal.CONCEIVE
+    // Chances of pregnancy only while trying to conceive with no method: for anyone else a "lower chance" day reads as
+    // a safe day, which no calendar can promise (see CycleModel).
+    val chances = CycleModel.showsFertilityChances(state.user.cycleGoal, state.birthControl)
     // The same estimate as the Predictions card (CycleForecast): one ovulation date on the whole tab.
     val source = state.cyclePrediction?.source ?: CycleSigns.Source.CALENDAR
     val ov = predictedOvulation
@@ -1085,19 +1132,24 @@ private fun FertilityCard(state: AppState, predictedOvulation: String, onToggleL
         modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
         glow = HarmonyRingBody
     ) {
-        Text(if (ttc) "👶 Best days to try" else "🌿 Fertility today", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(if (ttc) "👶 Best days to try" else "🌿 Fertility signs", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         if (!ttc) {
             // No "avoiding pregnancy" mode: HolySteps can't tell anyone which days are safe (an FDA-regulated contraceptive claim).
             Text(Fertility.AVOIDING_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
         }
         Spacer(Modifier.height(4.dp))
+        if (chances) {
         Text(
             if (now.chance > 0) "Today: ${now.level.label.lowercase()} fertility (about ${(now.chance * 100).toInt()}% chance of pregnancy from sex today, in studies of couples trying)."
-            else "Today: lower chance of pregnancy, but not zero.",
+            else "Today is outside your most fertile days. Pregnancy is still possible, because ovulation can move.",
             color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp
         )
+        } else {
+            Text("Estimated fertile window: ${prettyDate(days.first().date)} – ${prettyDate(days.last().date)}. Dates alone can't tell you that any day is safe.",
+                color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+        }
         Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (chances) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             days.forEach { d ->
                 val c = when (d.level) { Fertility.Level.PEAK -> green; Fertility.Level.HIGH -> green.copy(alpha = 0.7f); Fertility.Level.MEDIUM -> green.copy(alpha = 0.4f); else -> NeutralOverlay(0.08f) }
                 Column(
@@ -1351,8 +1403,9 @@ private fun PeriodHistoryCard(state: AppState, onRemove: (String) -> Unit, onEdi
 /** "Is this normal?": her numbers beside the ranges doctors use. */
 @Composable
 private fun NormalCard(state: AppState) {
-    val rows = remember(state.periodStarts, state.user.periodLength, state.user.cycleLength) {
-        CycleSigns.normals(state.periodStarts, state.user.periodLength, state.user.cycleLength)
+    val age = CycleSigns.ageFrom(state.user.birthYear, todayString())
+    val rows = remember(state.periodStarts, state.user.periodLength, state.user.cycleLength, age) {
+        CycleSigns.normals(state.periodStarts, state.user.periodLength, state.user.cycleLength, age)
     }
     GlassCard(
         modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
@@ -1369,7 +1422,8 @@ private fun NormalCard(state: AppState) {
                 }
             }
         }
-        Text("Ranges for adults from ACOG and the NIH. Log each period start for a better picture. Not a diagnosis.", color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
+        Text(if (age != null && age < 18) "Ranges for teens from ACOG. Log each period start for a better picture. Not a diagnosis."
+            else "Ranges for adults from ACOG and the NIH. Log each period start for a better picture. Not a diagnosis.", color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
