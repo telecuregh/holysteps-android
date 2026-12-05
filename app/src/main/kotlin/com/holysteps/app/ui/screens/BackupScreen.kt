@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-private val Green = Color(0xFF10B981)
+private val Green = Color(0xFFE2BE76)   // one accent: gold (was green)
 private val Red = Color(0xFFEF4444)
 
 /** Backup & restore: an encrypted backup only the person's recovery code can open, and restoring it on a new phone. */

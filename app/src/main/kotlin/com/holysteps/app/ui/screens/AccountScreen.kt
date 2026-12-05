@@ -56,7 +56,7 @@ import java.util.Date
  * Your HolySteps account: a username and password that bring everything back on a new phone, while HolySteps
  * still can't read any of it (see [AccountRules]). The app works fully without one, and offline with one.
  */
-private val Green = androidx.compose.ui.graphics.Color(0xFF10B981)
+private val Green = androidx.compose.ui.graphics.Color(0xFFE2BE76)   // one accent: gold (was green)
 private val Red = androidx.compose.ui.graphics.Color(0xFFEF4444)
 private val Gold = androidx.compose.ui.graphics.Color(0xFFFBBF24)
 private const val AGREE_TEXT = "I understand that if I lose my password, my recovery code and access to my recovery email, nobody can bring my data back, not even HolySteps."

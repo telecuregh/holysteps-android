@@ -34,7 +34,7 @@ import com.holysteps.app.ui.theme.*
 // Men's and Women's Mental Health hubs (matches the iOS MensMindView / WomenMindView): everyday sessions and talks
 // with no faith content, and Bible stories (Faith mode only), all read by Grace in the Sanctuary player.
 
-private val MindFreeGreen = Color(0xFF10B981)
+private val MindFreeGreen = Color(0xFFE2BE76)   // one accent: gold (was green)
 private fun hubTint(hub: String) = if (hub == "men") Color(0xFF8B5CF6) else Color(0xFFF472B6)
 private fun hubFeature(hub: String) = if (hub == "men") Feature.MENS_MIND_AUDIO else Feature.WOMEN_MIND_AUDIO
 private fun hubReason(hub: String) = if (hub == "men") PaywallReason.MENS_MIND_AUDIO else PaywallReason.WOMEN_MIND_AUDIO

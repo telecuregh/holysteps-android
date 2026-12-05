@@ -28,7 +28,7 @@ import com.holysteps.app.ui.theme.*
 
 private val LinkTone = Color(0xFF60A5FA)
 private val LinkRed = Color(0xFFEF4444)
-private val LinkGreen = Color(0xFF10B981)
+private val LinkGreen = Color(0xFFE2BE76)   // one accent: gold (was green)
 
 /**
  * Profile → "Link a computer": scan the QR code HolySteps shows in a browser on the person's computer, confirm, and

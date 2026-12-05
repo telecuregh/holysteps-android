@@ -46,7 +46,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val CalmTeal = Color(0xFF2DD4BF)
+private val CalmTeal = Color(0xFFE2BE76)   // one accent: gold (was teal)
 private val CalmDeep = Color(0xFF0B2A2E)
 
 private sealed class CalmPhase {

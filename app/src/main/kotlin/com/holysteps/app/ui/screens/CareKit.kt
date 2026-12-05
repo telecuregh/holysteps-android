@@ -33,6 +33,18 @@ import com.holysteps.app.ui.theme.*
 
 // Small shared pieces for the Body & energy and Baby tracker screens.
 
+/**
+ * One accent: every care screen's tone is gold, except red, which stays for danger and errors (and so keeps its
+ * meaning). Deep gold on the light page.
+ */
+@Composable
+internal fun careTone(c: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(android.graphics.Color.argb((c.alpha * 255).toInt(), (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()), hsv)
+    val danger = (hsv[0] < 12f || hsv[0] > 352f) && hsv[1] > 0.45f
+    return if (danger) c else if (IsLightTheme) Color(0xFF8A6A2E) else HarmonyGoldButton
+}
+
 @Composable
 internal fun CareHeader(kicker: String, title: String, tone: Color, onBack: () -> Unit) {
     Row(
@@ -41,7 +53,16 @@ internal fun CareHeader(kicker: String, title: String, tone: Color, onBack: () -
     ) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = com.holysteps.app.i18n.tr("Back"), tint = TextMuted) }
         Column {
-            Text(kicker, color = tone, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            // A leading emoji in the kicker shows as a line icon in the screen's tone.
+            val first = kicker.substringBefore(' ')
+            val icon = if (' ' in kicker && first.none { it.isLetterOrDigit() }) com.holysteps.app.ui.components.LineIcons.forEmoji(first) else null
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    Icon(icon, contentDescription = null, tint = careTone(tone), modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(if (icon != null) kicker.substringAfter(' ') else kicker, color = careTone(tone), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
             Text(title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
         }
     }
@@ -51,7 +72,7 @@ internal fun CareHeader(kicker: String, title: String, tone: Color, onBack: () -
 internal fun CareCard(modifier: Modifier = Modifier, tint: Color? = null, side: Dp = 20.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier.padding(horizontal = side).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(tint?.copy(alpha = 0.10f) ?: BgSurface).padding(14.dp),
+            .background(tint?.let { careTone(it).copy(alpha = 0.10f) } ?: BgSurface).padding(14.dp),
         content = content
     )
 }
@@ -65,7 +86,7 @@ internal fun CareTitle(text: String) {
 internal fun CareBullets(items: List<String>, mark: String, tone: Color) {
     items.forEach {
         Row(Modifier.padding(vertical = 4.dp)) {
-            Text(mark, color = tone, fontSize = 13.sp, modifier = Modifier.width(22.dp))
+            Text(mark, color = careTone(tone), fontSize = 13.sp, modifier = Modifier.width(22.dp))
             Text(it, color = TextPrimary, fontSize = 13.sp, lineHeight = 19.sp)
         }
     }
@@ -85,8 +106,8 @@ internal fun CareScale(label: String, value: Int, words: List<String>, tone: Col
                 val on = n == value
                 Box(
                     Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (on) tone.copy(alpha = 0.28f) else NeutralOverlay(0.06f))
-                        .border(1.dp, if (on) tone else Color.Transparent, RoundedCornerShape(10.dp))
+                        .background(if (on) careTone(tone).copy(alpha = 0.28f) else NeutralOverlay(0.06f))
+                        .border(1.dp, if (on) careTone(tone) else Color.Transparent, RoundedCornerShape(10.dp))
                         .selectable(selected = on, role = Role.RadioButton) { onPick(if (on) 0 else n) }
                         .semantics { contentDescription = com.holysteps.app.i18n.tr("$label: ${words[n - 1]}") },
                     contentAlignment = Alignment.Center
@@ -104,8 +125,8 @@ internal fun CareChips(options: List<Pair<String, String>>, selected: Set<String
             val on = id in selected
             Box(
                 Modifier.clip(RoundedCornerShape(20.dp))
-                    .background(if (on) tone.copy(alpha = 0.22f) else NeutralOverlay(0.05f))
-                    .border(1.dp, if (on) tone else NeutralOverlay(0.1f), RoundedCornerShape(20.dp))
+                    .background(if (on) careTone(tone).copy(alpha = 0.22f) else NeutralOverlay(0.05f))
+                    .border(1.dp, if (on) careTone(tone) else NeutralOverlay(0.1f), RoundedCornerShape(20.dp))
                     .toggleable(value = on, role = Role.Checkbox) { onToggle(id) }
                     .padding(horizontal = 12.dp, vertical = 7.dp)
             ) { Text(label, color = if (on) TextPrimary else TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
@@ -115,11 +136,13 @@ internal fun CareChips(options: List<Pair<String, String>>, selected: Set<String
 
 @Composable
 internal fun CarePill(label: String, tone: Color, modifier: Modifier = Modifier, filled: Boolean = false, onClick: () -> Unit) {
+    val t = careTone(tone)
+    val gold = t != tone || t == HarmonyGoldButton
     Box(
-        modifier.clip(RoundedCornerShape(12.dp)).background(if (filled) tone else tone.copy(alpha = 0.16f))
+        modifier.then(if (filled && gold) Modifier.satinGold(RoundedCornerShape(12.dp)) else Modifier.clip(RoundedCornerShape(12.dp)).background(if (filled) t else t.copy(alpha = 0.16f)))
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
-    ) { Text(label, color = if (filled) Color.White else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+    ) { Text(label, color = if (filled && gold) HarmonyOnGold else if (filled) Color.White else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
 }
 
 /** A verse and a prayer in Faith mode, a reflection in Wellness mode. */

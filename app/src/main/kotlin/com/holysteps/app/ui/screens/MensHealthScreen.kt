@@ -285,7 +285,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
             ToolSection("Track your body", listOf(
                 ToolItem(Icons.Default.Restaurant, GreenPrimary, "Food & water", "Water, protein and real food, in a few taps") { onNavigate("food_water") },
                 ToolItem(Icons.Default.FitnessCenter, Color(0xFFF59E0B), "Strength log", "Sets, reps, weight and your bests") { onNavigate("strength_log") },
-                ToolItem(Icons.Default.VerifiedUser, Color(0xFF34D399), "Checkups & self-checks", "What's due for your age, vaccines, warning signs") { onNavigate("men_care") },
+                ToolItem(Icons.Default.VerifiedUser, HarmonyRingBody, "Checkups & self-checks", "What's due for your age, vaccines, warning signs") { onNavigate("men_care") },
                 ToolItem(Icons.Default.Favorite, HarmonyRingCycle, "Blood pressure", "Log, trends, reminders and warning signs") { onNavigate("blood_pressure") },
                 ToolItem(Icons.Default.MonitorHeart, PinkCycle, "Know your numbers", "Blood pressure, cholesterol, weight and check-ups") { onNavigate("numbers") },
                 ToolItem(Icons.Default.Checklist, PurplePrimary, "Habits", "Drinks, caffeine, screens and smoking") { onNavigate("habits") },

@@ -28,7 +28,7 @@ import com.holysteps.app.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val RGreen = Color(0xFF10B981)
+private val RGreen = Color(0xFFE2BE76)   // one accent: gold (was green)
 private val RRed = Color(0xFFEF4444)
 private val RGold = Color(0xFFFBBF24)
 private const val RESEND_SECONDS = 30

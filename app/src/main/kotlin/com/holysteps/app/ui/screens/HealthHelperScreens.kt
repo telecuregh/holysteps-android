@@ -27,7 +27,7 @@ import com.holysteps.app.ui.components.GlassCard
 import com.holysteps.app.ui.theme.*
 
 private val HhNight = Color(0xFF0F3D3E)
-private val HhTeal = Color(0xFF2DD4BF)
+private val HhTeal = Color(0xFFE2BE76)   // one accent: gold (was teal)
 private val HhAmber = Color(0x33F59E0B)
 
 /** One line on Home: the most useful thing the health helper has today. Tapping opens the helper. */

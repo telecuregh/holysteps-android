@@ -27,7 +27,7 @@ import com.holysteps.app.ui.components.SectionHeader
 import com.holysteps.app.ui.theme.*
 import kotlin.math.roundToInt
 
-private val Teal = Color(0xFF14B8A6)
+private val Teal = Color(0xFFE2BE76)   // one accent: gold (was teal)
 private val Flare = Color(0xFFEF4444)
 
 /**

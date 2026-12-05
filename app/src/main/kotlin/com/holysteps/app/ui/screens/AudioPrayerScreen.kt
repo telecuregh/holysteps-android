@@ -691,7 +691,7 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
                     if (calm != null && waiting) {
                         Button(
                             onClick = { calm(CalmReading.TAG_AFTER, journey.id) }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2DD4BF), contentColor = Color(0xFF042F2E))
+                            colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
                         ) { Text("💓 See how calm you are now", fontWeight = FontWeight.Bold) }
                         Spacer(Modifier.height(10.dp))
                     }

@@ -147,7 +147,7 @@ fun PostpartumScreen(
                 ToolSection("Get support", listOf(
                     ToolItem(Icons.Default.Groups, Rose, "Help list", "Say yes to people who offered: ready-made asks") { onNavigate("np_helpers") },
                     ToolItem(Icons.Default.Bedtime, Color(0xFF818CF8), "Night shifts", "Split the night so you both sleep") { onNavigate("np_nights") },
-                    ToolItem(Icons.Default.SelfImprovement, Color(0xFF2DD4BF), "Five minutes for you", "One-handed sessions, even mid-feed") { onNavigate("np_sessions") },
+                    ToolItem(Icons.Default.SelfImprovement, HarmonyRingMind, "Five minutes for you", "One-handed sessions, even mid-feed") { onNavigate("np_sessions") },
                     ToolItem(Icons.Default.HealthAndSafety, Crisis, "Safety plan", "Ready for the hardest moments") { onNavigate("np_safety") },
                     ToolItem(Icons.Default.Forum, Color(0xFFF59E0B), "New parent circle", "A private group with parents you know") { onNavigate("cycle_circles") },
                     ToolItem(Icons.Default.ChildCare, Color(0xFF38BDF8), "Baby log", "Feeds, sleep and diapers") { onOpenBaby() },
