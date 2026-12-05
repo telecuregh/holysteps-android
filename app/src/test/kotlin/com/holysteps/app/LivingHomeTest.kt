@@ -58,7 +58,11 @@ class LivingHomeTest {
         assertEquals("Start with a short prayer.", LivingHome.heroLine(t(hour = 8)))
         assertEquals("Start with a morning intention.", LivingHome.heroLine(t(hour = 8, faith = false)))
         assertEquals("2 of 4 done · 4,120 steps so far", LivingHome.heroLine(t().copy(doneCount = 2, stepsToday = 4120)))
-        assertEquals("0 of 4 done today", LivingHome.heroLine(t(hour = 14)))
+        // Nothing done yet: a welcoming next step, never "0 of 4".
+        assertEquals("Begin today with one short prayer.", LivingHome.heroLine(t(hour = 14)))
+        assertEquals("Begin today with one small step.", LivingHome.heroLine(t(hour = 14, faith = false)))
+        assertEquals("3,200 steps so far today", LivingHome.heroLine(t(hour = 14).copy(stepsToday = 3200)))
+        assertEquals("1 of 4 done today", LivingHome.heroLine(t(hour = 14).copy(doneCount = 1)))
     }
 
     @Test fun everyHeroLineFitsOneLineAndNonFaithHasNoFaithWords() {

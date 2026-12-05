@@ -152,9 +152,11 @@ object LivingHome {
         return null
     }
 
-    /** Rule 5: where today stands. */
+    /** Rule 5: where today stands. Nothing done yet is never shown as a zero: it is a welcoming next step. */
     internal fun progressLine(t: Today): String = when {
         t.doneCount == 0 && t.hour < 12 -> if (t.faith) "Start with a short prayer." else "Start with a morning intention."
+        t.doneCount == 0 && t.stepsToday > 0 -> "${"%,d".format(Locale.US, t.stepsToday)} steps so far today"
+        t.doneCount == 0 -> if (t.faith) "Begin today with one short prayer." else "Begin today with one small step."
         t.stepsToday > 0 -> "${t.doneCount} of 4 done · ${"%,d".format(Locale.US, t.stepsToday)} steps so far"
         else -> "${t.doneCount} of 4 done today"
     }

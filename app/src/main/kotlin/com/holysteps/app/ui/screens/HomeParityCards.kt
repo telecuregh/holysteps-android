@@ -9,13 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.Air
-import androidx.compose.material.icons.outlined.Eco
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.HeartBroken
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -65,12 +59,14 @@ fun HomeHarmonyRings(state: AppState, isMale: Boolean, onNavigate: (String) -> U
             Text("TODAY'S HARMONY", color = HarmonyPeachItalic, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                HomeRing("Steps", "%,d".format(state.todaySteps), Color(0xFF56B892), state.todaySteps.toFloat() / goal) { onNavigate("walk") }
-                HomeRing("Prayer", "$prayers/4", Color(0xFF9D7FEA), prayers / 4f) { onNavigate("faith") }
+                // One accent: every ring is gold. A ring with nothing yet shows what to do, never a zero.
+                val faithMode = state.user.contentMode.isFaith
+                HomeRing("Steps", if (state.todaySteps > 0) "%,d".format(state.todaySteps) else "Walk", GoldPrimary, state.todaySteps.toFloat() / goal) { onNavigate("walk") }
+                HomeRing(if (faithMode) "Prayer" else "Practice", if (prayers > 0) "$prayers/4" else if (faithMode) "Pray" else "Begin", GoldPrimary, prayers / 4f) { onNavigate("faith") }
                 when {
-                    hasCycle -> HomeRing(state.cyclePhase.label, "Day ${state.currentCycleDay}", Color(0xFFE57A9E),
+                    hasCycle -> HomeRing(state.cyclePhase.label, "Day ${state.currentCycleDay}", HarmonyRingCycle,
                         state.currentCycleDay.toFloat() / state.user.cycleLength.coerceAtLeast(1)) { onNavigate("cycle") }
-                    sleepMin != null -> HomeRing("Sleep", "${sleepMin / 60}h ${"%02d".format(sleepMin % 60)}m", Color(0xFF64A5E8), sleepMin / 480f) { onNavigate("sleep") }
+                    sleepMin != null -> HomeRing("Sleep", "${sleepMin / 60}h ${"%02d".format(sleepMin % 60)}m", GoldPrimary, sleepMin / 480f) { onNavigate("sleep") }
                 }
             }
         }
@@ -91,25 +87,25 @@ private fun HomeRing(label: String, value: String, color: Color, progress: Float
 fun HomeTiles(isMale: Boolean, onNavigate: (String) -> Unit) {
     Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HomeTile("🙏", "Faith", "Pray, read and listen", Color(0xFFC77D92), Modifier.weight(1f)) { onNavigate("faith") }
-            HomeTile("👣", "Fitness", "Steps and walks", Color(0xFF56B892), Modifier.weight(1f)) { onNavigate("walk") }
+            HomeTile(Icons.Outlined.VolunteerActivism, "Faith", "Pray, read and listen", Modifier.weight(1f)) { onNavigate("faith") }
+            HomeTile(Icons.Outlined.DirectionsWalk, "Fitness", "Steps and walks", Modifier.weight(1f)) { onNavigate("walk") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (isMale) HomeTile("💪", "Men's health", "Strength and energy", Color(0xFF8B5CF6), Modifier.weight(1f)) { onNavigate("mens_health") }
-            else HomeTile("🌸", "Cycle", "Your rhythm, day by day", Color(0xFFE57A9E), Modifier.weight(1f)) { onNavigate("cycle") }
-            HomeTile("🌙", "Sleep", "Stories and night prayers", Color(0xFF64A5E8), Modifier.weight(1f)) { onNavigate("sleep") }
+            if (isMale) HomeTile(Icons.Outlined.FitnessCenter, "Men's health", "Strength and energy", Modifier.weight(1f)) { onNavigate("mens_health") }
+            else HomeTile(Icons.Outlined.LocalFlorist, "Cycle", "Your rhythm, day by day", Modifier.weight(1f)) { onNavigate("cycle") }
+            HomeTile(Icons.Outlined.Bedtime, "Sleep", "Stories and night prayers", Modifier.weight(1f)) { onNavigate("sleep") }
         }
     }
 }
 
 @Composable
-private fun HomeTile(emoji: String, title: String, sub: String, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun HomeTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(tint.copy(alpha = 0.14f))
-            .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+        modifier.clip(RoundedCornerShape(18.dp)).background(BgSurface)
+            .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
             .clickable(role = Role.Button, onClick = onClick).padding(14.dp)
     ) {
-        Text(emoji, fontSize = 24.sp)
+        Icon(icon, contentDescription = null, tint = GoldText, modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(8.dp))
         Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text(sub, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
@@ -134,7 +130,7 @@ fun HomeQuickAccess(state: AppState, faith: Boolean, onNavigate: (String) -> Uni
 fun HomeWeekStrip(faith: Boolean, onNavigate: (String) -> Unit, summary: String? = null) {
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().clickable(role = Role.Button) { onNavigate("weekly_report") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("📅", fontSize = 22.sp)
+            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = GoldText, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("This week", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
@@ -344,14 +340,18 @@ internal fun rememberOpenDays(): Map<String, Set<String>> {
 }
 
 /** Each feeling's line icon and its own color (a little deeper on the light page). */
-private fun feelingLook(label: String, light: Boolean): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (label) {
-    "Anxious" -> Icons.Outlined.FavoriteBorder to (if (light) Color(0xFF5675B7) else Color(0xFF6E96EB))
-    "Overwhelmed" -> Icons.Outlined.Air to (if (light) Color(0xFF43949C) else Color(0xFF56BEC8))
-    "Need strength" -> Icons.Outlined.Shield to (if (light) Color(0xFFB39151) else Color(0xFFE6BA68))
-    "Hurting in a relationship" -> Icons.Outlined.HeartBroken to (if (light) Color(0xFFB05E75) else Color(0xFFE27896))
-    "Just worked out" -> Icons.Outlined.FitnessCenter to (if (light) Color(0xFF46A47D) else Color(0xFF5AD2A0))
-    "Period days" -> Icons.Outlined.WaterDrop to (if (light) Color(0xFFA45E85) else Color(0xFFD278AA))
-    else -> Icons.Outlined.Eco to (if (light) Color(0xFF6D945E) else Color(0xFF8CBE78))
+private fun feelingLook(label: String, light: Boolean): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> {
+    // One accent: gold line icons; rose only for period days, where the color carries meaning.
+    val gold = if (light) Color(0xFF8A6A2E) else Color(0xFFE2BE76)
+    return when (label) {
+        "Anxious" -> Icons.Outlined.FavoriteBorder to gold
+        "Overwhelmed" -> Icons.Outlined.Air to gold
+        "Need strength" -> Icons.Outlined.Shield to gold
+        "Hurting in a relationship" -> Icons.Outlined.HeartBroken to gold
+        "Just worked out" -> Icons.Outlined.FitnessCenter to gold
+        "Period days" -> Icons.Outlined.WaterDrop to (if (light) Color(0xFFA45E85) else Color(0xFFE57A9E))
+        else -> Icons.Outlined.Eco to gold
+    }
 }
 
 /**
@@ -380,7 +380,7 @@ fun RhythmSessionCard(state: AppState, onNavigate: (String) -> Unit) {
     val (j, emoji, label) = due
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clickable { onNavigate("sanctuary/${j.id}") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(emoji, fontSize = 24.sp)
+            com.holysteps.app.ui.components.EmojiLineIcon(emoji, tint = GoldText, size = 24.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(com.holysteps.app.i18n.tr(label), color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -429,7 +429,7 @@ fun SermonReflectionCard(state: AppState, onSaveJournal: (String) -> Unit, onNav
     if (!remember(uses) { SermonReflection.shouldInvite(context, uses, sermon.id) }) return
     val (n, _) = remember(uses) { SermonReflection.listens(uses, sermon.id) }
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth(), warm = true) {
-        Text("✍️ Let it sink in", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text("Let it sink in", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Text(sermon.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Text(if (n >= 2) "You've listened $n times this week. Three short questions help it stay with you." else "You keep coming back to this one. Three short questions help it stay with you.",
             color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))

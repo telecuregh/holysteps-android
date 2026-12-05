@@ -100,10 +100,12 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 if (ready == com.holysteps.app.health.Readiness.STEADY) "Steady" else "Easy",
                 if (ready == com.holysteps.app.health.Readiness.STEADY) "like your usual" else "go gently tomorrow", null, "health_connect"))
             if (sleepMin != null) add(NightStat("Sleep", "${sleepMin / 60}h ${sleepMin % 60}m", "last night", (sleepMin / 480f).coerceIn(0f, 1f), "sleep"))
-            add(NightStat("Activity", "%,d".format(state.todaySteps), "of %,d steps".format(stepGoalNow),
+            // No zeros at night either: a gentle next step stands in for an empty count.
+            if (state.todaySteps > 0) add(NightStat("Activity", "%,d".format(state.todaySteps), "of %,d steps".format(stepGoalNow),
                 (state.todaySteps.toFloat() / stepGoalNow.coerceAtLeast(1)).coerceIn(0f, 1f), "walk"))
-            if (faith) add(NightStat("Faith", "${state.prayerStreakDays} ${if (state.prayerStreakDays == 1) "day" else "days"}", if (state.prayerDone.any { it }) "prayed today" else "not yet today",
-                state.prayerDone.count { it } / 4f, "faith"))
+            else add(NightStat("Activity", "Rest", "a fresh walk tomorrow", null, "walk"))
+            if (faith) add(if (state.prayerStreakDays > 0) NightStat("Faith", "${state.prayerStreakDays} ${if (state.prayerStreakDays == 1) "day" else "days"}", if (state.prayerDone.any { it }) "prayed today" else "not yet today",
+                state.prayerDone.count { it } / 4f, "faith") else NightStat("Faith", "Tonight", "a short night prayer", null, "faith"))
             else add(NightStat("Mind", if (state.prayerDone.any { it }) "Done" else "Not yet", "today's practice", state.prayerDone.count { it } / 4f, "faith"))
             when {
                 isMale -> add(NightStat("Men", phaseLabel, if (state.checkInDoneToday) "checked in today" else "check in tomorrow", null, wellnessRoute))
@@ -206,11 +208,12 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         val checkInWaiting = !(state.todayCheckIn != null ||
             (if (isMale) state.checkInDoneToday else (state.symptomsToday.isNotEmpty() || state.journaledToday)))
         val waiting = buildList {
-            if (!state.prayerDone.any { it }) add(Triple(if (faith) "🙏 Pray" else "🌅 Practice", if (faith) "Start with a short prayer" else "Start with a morning intention", "faith"))
-            if (faith && !state.devotionalReadToday) add(Triple("📖 Devotional", "Day ${state.devotionalDay} of your plan", "devotional"))
-            if (!faith && !state.journaledToday) add(Triple("📓 Journal", "A minute with today's prompt", "journal"))
-            if (stepTarget > 0 && state.todaySteps < stepTarget) add(Triple("👣 Walk", "%,d of %,d steps".format(state.todaySteps, stepTarget), "walk"))
-            if (checkInWaiting) add(Triple("⚡ Check in", "10 seconds: mood, energy, peace", "checkin"))
+            if (!state.prayerDone.any { it }) add(Triple(if (faith) "Pray" else "Practice", if (faith) "Start with a short prayer" else "Start with a morning intention", "faith"))
+            if (faith && !state.devotionalReadToday) add(Triple("Devotional", "Day ${state.devotionalDay} of your plan", "devotional"))
+            if (!faith && !state.journaledToday) add(Triple("Journal", "A minute with today's prompt", "journal"))
+            if (stepTarget > 0 && state.todaySteps < stepTarget) add(Triple("Walk",
+                if (state.todaySteps > 0) "%,d of %,d steps".format(state.todaySteps, stepTarget) else "Your first walk starts here", "walk"))
+            if (checkInWaiting) add(Triple("Check in", "10 seconds: mood, energy, peace", "checkin"))
         }
         if (showWaiting) AlertDialog(
             onDismissRequest = { showWaiting = false },
@@ -225,6 +228,8 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                                 .clickable { showWaiting = false; onNavigate(route) }.padding(vertical = 10.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            com.holysteps.app.ui.components.EmojiLineIcon("", route = route, tint = GoldText, size = 20.dp)
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Text(sub, color = TextMuted, fontSize = 12.sp)
@@ -325,15 +330,10 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                     val themes = listOf(ThemeMode.DARK, ThemeMode.SEA, ThemeMode.CANVAS_DARK, ThemeMode.CANVAS_LIGHT)
                     val nextTheme = themes[(themes.indexOf(state.themeMode) + 1) % themes.size]
                     val nextThemeIcon = when (nextTheme) {
-                        ThemeMode.DARK -> "🌙"
-                        ThemeMode.LIGHT -> "☀️"
-                        ThemeMode.GOLD -> "✨"
-                        ThemeMode.NAVY -> "💎"
-                        ThemeMode.BRONZE -> "🤎"
-                        ThemeMode.PEARL -> "🤍"
-                        ThemeMode.SEA -> "🌊"
-                        ThemeMode.CANVAS_DARK -> "🖤"
-                        ThemeMode.CANVAS_LIGHT -> "🤍"
+                        ThemeMode.DARK, ThemeMode.NAVY, ThemeMode.BRONZE, ThemeMode.GOLD -> Icons.Outlined.DarkMode
+                        ThemeMode.LIGHT, ThemeMode.PEARL, ThemeMode.CANVAS_LIGHT -> Icons.Outlined.LightMode
+                        ThemeMode.SEA -> Icons.Outlined.Water
+                        ThemeMode.CANVAS_DARK -> Icons.Outlined.Contrast
                     }
                     Box(
                         modifier = Modifier
@@ -344,7 +344,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                             .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Switch theme") }
                             .clickable { viewModel.setThemeMode(nextTheme) },
                         contentAlignment = Alignment.Center
-                    ) { Text(nextThemeIcon, fontSize = 16.sp) }
+                    ) { Icon(nextThemeIcon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp)) }
 
                     // The bell: what's still waiting today (gold dot while anything is), each a tap away.
                     Box(
@@ -445,18 +445,29 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
+                            // Nothing done yet reads as a welcome, never as "0 of 4".
                             Text(
-                                if (state.perfectDayToday) "Perfect Day complete!" else "$doneCount of 4 complete",
+                                when {
+                                    state.perfectDayToday -> "Perfect Day complete!"
+                                    doneCount == 0 -> if (faith) "Begin today with one short prayer" else "Begin today with one small step"
+                                    else -> "$doneCount of 4 complete"
+                                },
                                 color = if (state.perfectDayToday) GoldText else TextPrimary,
                                 fontWeight = FontWeight.SemiBold, fontSize = 15.sp
                             )
                             Text(
-                                if (state.perfectDayToday) "${state.perfectDaysTotal} perfect days so far"
-                                else "Finish all 4 for a Perfect Day · +50 pts",
+                                when {
+                                    state.perfectDayToday -> if (state.perfectDaysTotal > 1) "${state.perfectDaysTotal} perfect days so far" else "Your first Perfect Day"
+                                    doneCount == 0 -> "Four small steps make a Perfect Day"
+                                    else -> "Finish all 4 for a Perfect Day"
+                                },
                                 color = TextMuted, fontSize = 12.sp
                             )
                         }
-                        StatRing(progress = doneCount / 4f, size = 48.dp, color = GoldPrimary, value = "$doneCount/4", label = "", strokeWidth = 6f)
+                        if (doneCount > 0) StatRing(progress = doneCount / 4f, size = 48.dp, color = GoldPrimary, value = "$doneCount/4", label = "", strokeWidth = 6f)
+                        else Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, HarmonyGoldEdge.copy(alpha = 0.45f), CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.WbTwilight, contentDescription = null, tint = GoldText, modifier = Modifier.size(22.dp))
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                     planItems.forEach { item ->
@@ -483,22 +494,16 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                                                 .background(if (lightPage) Color(0xFFEAE0CF) else Color(0xFF26304A))
                                                 .border(1.dp, if (lightPage) Color(0xFFD2C3A8) else Color(0xFF3A4766), CircleShape)
                                             else -> Modifier
-                                                .background(if (item.done) accentFill(GreenPrimary) else NeutralOverlay(0.06f))
-                                                .border(1.dp, if (item.done) HarmonyRingBody else NeutralOverlay(0.15f), CircleShape)
+                                                .background(if (item.done) HarmonyGoldButton else NeutralOverlay(0.06f))
+                                                .border(1.dp, if (item.done) HarmonyGoldEdge else NeutralOverlay(0.15f), CircleShape)
                                         }
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    if (item.done) "✓" else item.emoji,
-                                    color = when {
-                                        richLook && item.done -> if (lightPage) Color.White else Color(0xFF08251A)
-                                        item.done -> HarmonyOnGold
-                                        richLook && lightPage -> Color(0xFF7F5C2B)
-                                        else -> Color.White
-                                    },
-                                    fontSize = if (item.done) 13.sp else 12.sp, fontWeight = FontWeight.Bold
-                                )
+                                // A line icon for the step (gold), and a check once it's done.
+                                if (item.done) Icon(Icons.Default.Check, contentDescription = null, tint = HarmonyOnGold, modifier = Modifier.size(15.dp))
+                                else com.holysteps.app.ui.components.EmojiLineIcon(item.emoji, route = item.route,
+                                    tint = if (lightPage) Color(0xFF7F5C2B) else HarmonyPeachItalic, size = 15.dp)
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
@@ -613,6 +618,8 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
 
 
         // The iPhone Home ends here: the week and the help footer. Everything else lives in its own tab.
+            // What this person's own days show (only with enough data; worked out on this phone).
+            HomeInsights(state, onNavigate)
             Spacer(Modifier.height(14.dp))
             HomeWeekStrip(faith, onNavigate, summary = LivingHome.weekLine(faith, state.activeDays, stepsWithToday, today))
             Spacer(Modifier.height(12.dp))
@@ -751,7 +758,7 @@ private fun RoutineCard(onNavigate: (String) -> Unit) {
                 Modifier.fillMaxWidth().clickable { onNavigate(p.route) }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(p.emoji, color = TextSecondary, fontSize = 16.sp)
+                com.holysteps.app.ui.components.EmojiLineIcon(p.emoji, tint = GoldText, size = 18.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -858,7 +865,7 @@ private fun NightHome(name: String, now: Long, stats: List<NightStat>, shortNigh
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("🎧", color = HarmonyOnGold, fontSize = 18.sp)
+                Icon(Icons.Outlined.Headphones, contentDescription = null, tint = HarmonyOnGold, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Continue ${r.title}", color = HarmonyOnGold, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
@@ -878,7 +885,7 @@ private fun NightHome(name: String, now: Long, stats: List<NightStat>, shortNigh
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(p.emoji, color = if (first) HarmonyOnGold else TextSecondary, fontSize = 18.sp)
+                com.holysteps.app.ui.components.EmojiLineIcon(p.emoji, tint = if (first) HarmonyOnGold else GoldText, size = 20.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.title, color = if (first) HarmonyOnGold else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -941,7 +948,7 @@ private fun MorningStretchCard(onNavigate: (String) -> Unit) {
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("🌅", color = HarmonyOnGold, fontSize = 18.sp)
+        Icon(Icons.Outlined.WbTwilight, contentDescription = null, tint = HarmonyOnGold, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text("Wake-up stretch", color = HarmonyOnGold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -1010,7 +1017,7 @@ private fun CareCards(state: AppState, onNavigate: (String) -> Unit) {
             prePicks.forEach { p ->
                 Row(Modifier.fillMaxWidth().clickable { onNavigate(p.route) }.padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(p.emoji, color = TextSecondary, fontSize = 16.sp)
+                    com.holysteps.app.ui.components.EmojiLineIcon(p.emoji, tint = GoldText, size = 18.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(p.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
