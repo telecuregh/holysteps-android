@@ -45,7 +45,7 @@ internal fun WalkTile(label: String, value: String, unit: String = "", modifier:
     ) {
         Text(value, color = TextPrimary, fontSize = if (big) 26.sp else 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         if (unit.isNotBlank()) Text(unit, color = TextMuted, fontSize = 11.sp, maxLines = 1)
-        Text(label, color = TextSubtle, fontSize = 10.sp, maxLines = 1)
+        Text(label, color = TextSubtle, fontSize = 11.sp, maxLines = 1)
     }
 }
 
@@ -242,7 +242,7 @@ private fun SetupView(
                     Text(p.emoji, fontSize = 22.sp)
                     Text(p.title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2)
                     Text(if (p.isFree) "Open-ended" else "${p.minutes} min", color = TextMuted, fontSize = 11.sp)
-                    if (p.plus && !canPlus) Text("🔒 ${Feature.WALK_PLUS.planLabel(state.user.contentMode.isFaith)} plan", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    if (p.plus && !canPlus) Text("🔒 ${Feature.WALK_PLUS.planLabel(state.user.contentMode.isFaith)} plan", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -262,7 +262,7 @@ private fun SetupView(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(9.dp).clip(CircleShape).background((PhaseColors[k] ?: Color.Gray).copy(alpha = 0.7f)))
                         Spacer(Modifier.width(4.dp))
-                        Text(k.label, color = TextMuted, fontSize = 10.sp)
+                        Text(k.label, color = TextMuted, fontSize = 11.sp)
                     }
                 }
             }

@@ -36,7 +36,7 @@ fun DetailScreen(
     Column(Modifier.fillMaxSize().background(BgDark).imePadding().verticalScroll(rememberScrollState()).padding(bottom = 60.dp)) {
         Column(Modifier.fillMaxWidth().padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             Text("← Back", color = TextMuted, fontSize = 13.sp,
-                modifier = Modifier.clickable(onClickLabel = "Go back", onClick = onBack).padding(vertical = 6.dp))
+                modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
             Spacer(Modifier.height(6.dp))
             Text(label, color = accent.readable(), fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text(title, color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })

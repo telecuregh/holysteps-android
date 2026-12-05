@@ -152,7 +152,7 @@ object VerseImage {
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
         val send = Intent(Intent.ACTION_SEND).setType("image/png")
             .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_TEXT, com.holysteps.app.i18n.tr(if (card.translation.isBlank()) card.reference else "${card.reference} (${card.translation})") + "\n\n" + com.holysteps.app.i18n.tr("Shared from HolySteps. Get the app:") + " " + com.holysteps.app.data.AppLinks.STORE_URL)
+            .putExtra(Intent.EXTRA_TEXT, com.holysteps.app.i18n.tr(if (card.translation.isBlank()) card.reference else "${card.reference} (${card.translation})") + "\n\n" + com.holysteps.app.i18n.tr("Shared from HolySteps. Get the app:") + " " + com.holysteps.app.data.AppLinks.shareUrl("verse_image"))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(send, com.holysteps.app.i18n.tr("Share verse")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess
@@ -222,7 +222,7 @@ fun VerseImageDialog(card: VerseCard, onDismiss: () -> Unit) {
                         Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
                             .semantics { selected = on }.clickable(role = Role.RadioButton) { format = f }
                             .padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Text(f.label, color = if (on) Color.White else TextPrimary, fontSize = 12.sp)
+                            Text(f.label, color = if (on) onAccent(PurplePrimary) else TextPrimary, fontSize = 12.sp)
                         }
                     }
                 }

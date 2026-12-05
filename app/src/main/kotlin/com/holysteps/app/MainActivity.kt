@@ -66,6 +66,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         com.holysteps.app.data.PlanOverridesLoader.init(this)   // the admin console: Free or paid
         com.holysteps.app.data.PlayUpdates.attach(this)   // Google Play build: offers and installs new versions
         runCatching { com.holysteps.app.audio.SleepSoundStore.load(this) }   // last night's sleep sounds, for today's plan
+        com.holysteps.app.data.InstallAttribution.start(this)   // Play install referrer + "how did you hear", once per account
+        com.holysteps.app.billing.PurchaseRegion.init(this)   // where the Play build may sell plans (US only)
         if (com.holysteps.app.data.WebPayments.viaPlay && com.holysteps.app.data.WebPayments.PLAY_LINK_OUT) { com.holysteps.app.billing.PlayLinkOut.attach(this); com.holysteps.app.billing.PlayLinkOut.init(this) }
 
         sensorManager = getSystemService(SENSOR_SERVICE) as? SensorManager
@@ -107,6 +109,14 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = lightBars
                     isAppearanceLightNavigationBars = lightBars
+                }
+            }
+            // Play in-app review: after a 7-day walk or prayer streak, at most once every 90 days (ReviewPrompt).
+            val goodMoment = state.user.walkStreak >= com.holysteps.app.data.ReviewPrompt.STREAK_DAYS || state.user.prayerStreak >= com.holysteps.app.data.ReviewPrompt.STREAK_DAYS
+            androidx.compose.runtime.LaunchedEffect(goodMoment) {
+                if (goodMoment) {
+                    kotlinx.coroutines.delay(4_000)
+                    com.holysteps.app.data.ReviewPrompt.maybeAsk(this@MainActivity, vm.state.value.user.walkStreak, vm.state.value.user.prayerStreak)
                 }
             }
             HolyStepsTheme(themeMode = state.themeMode) {

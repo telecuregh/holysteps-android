@@ -184,7 +184,7 @@ fun FamilyRelayScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Un
                         Text("•", color = TextSubtle, fontSize = 12.sp)
                         Spacer(Modifier.width(8.dp))
                         Text("${log.displayName} passed it on", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text(time, color = TextSubtle, fontSize = 10.sp)
+                        Text(time, color = TextSubtle, fontSize = 11.sp)
                     }
                 }
                 if (doc.createdBy != state.firebaseUid && state.firebaseUid.isNotBlank()) item(key = "leave") {
@@ -238,7 +238,7 @@ private fun RelayLockedBody(onUnlock: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = accentFill(GoldPrimary)),
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().height(50.dp)
-        ) { Text("Get the Faith plan", color = Color.White, fontWeight = FontWeight.Bold) }
+        ) { Text("Get the Faith plan", color = onAccent(GoldPrimary), fontWeight = FontWeight.Bold) }
     }
 }
 

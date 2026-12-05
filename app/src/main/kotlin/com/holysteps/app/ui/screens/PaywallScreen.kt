@@ -39,59 +39,8 @@ import com.holysteps.app.ui.components.GlassCard
 import com.holysteps.app.ui.components.HarmonyItalicAccent
 import com.holysteps.app.ui.theme.*
 
-/** Words under the title for each thing that can open the paywall. */
-internal fun paywallMessage(reason: PaywallReason, faith: Boolean = true): String = when {
-    !faith && reason == PaywallReason.AI_CHAT_LIMIT -> "You've used your free questions.\nUnlimited coaching starts with Plus."
-    !faith && (reason == PaywallReason.PREMIUM_AUDIO || reason == PaywallReason.SANCTUARY) -> "Unlock all calm sessions:\nevery session and soundscape."
-    !faith && reason == PaywallReason.PREMIUM_JOURNEY -> "This walking journey is part of a plan.\nWalk through more of the world."
-    !faith && reason == PaywallReason.CREATE_GROUP -> "Groups, circles and posting on the wall\ncome with any plan."
-    !faith && reason == PaywallReason.CHURCH -> "Your community comes with Complete,\nor a seat on its own plan."
-    !faith && reason == PaywallReason.JOURNAL_LIMIT -> "Your older entries are safe.\nAny plan opens your whole journal."
-    !faith && reason == PaywallReason.PREMIUM_DEVOTIONAL -> "This plan needs a plan.\nPick the one that fits you."
-    !faith && reason == PaywallReason.PREMIUM_VERSES -> "More of this is waiting in a plan.\nPick the one that fits you."
-    !faith && reason == PaywallReason.FAMILY_RELAY -> "Family features come with the Family plan."
-    !faith && reason == PaywallReason.LIVE_ROOMS -> "Hosting live rooms and group walks\ncomes with Plus and up. Joining is free."
-    !faith && reason == PaywallReason.PRAYER_WALK_MAP -> "The Kindness walk map comes with any plan:\na kind wish for each place you pass."
-    !faith && reason == PaywallReason.BIBLE_AUDIO -> "Listening to every chapter read aloud\ncomes with a plan."
-    !faith && (reason == PaywallReason.HYMNS || reason == PaywallReason.BIBLE_NOTES) -> "This comes with a plan.\nPick the one that fits you."
-    else -> paywallMessageFaith(reason)
-}
-
-private fun paywallMessageFaith(reason: PaywallReason): String = when (reason) {
-    PaywallReason.AI_CHAT_LIMIT      -> "You've used your free questions.\nUnlimited faith guidance starts with Plus."
-    PaywallReason.PREMIUM_DEVOTIONAL -> "This devotional plan needs a plan.\nPick the one that fits you."
-    PaywallReason.PREMIUM_AUDIO,
-    PaywallReason.SANCTUARY          -> "Unlock the full Sanctuary:\nevery journey and soundscape."
-    PaywallReason.PREMIUM_JOURNEY    -> "This Bible journey is part of a plan.\nWalk through more of Scripture."
-    PaywallReason.PREMIUM_VERSES     -> "More Scripture memory verses\nare waiting in a plan."
-    PaywallReason.JOURNAL_LIMIT      -> "Your older entries are safe.\nAny plan opens your whole journal."
-    PaywallReason.CYCLE_EXPORT,
-    PaywallReason.CYCLE_INSIGHTS     -> "See every cycle phase insight\nwith the Wellness plan."
-    PaywallReason.TRENDS             -> "See your full Life and Health Trends:\n90-day charts and every insight."
-    PaywallReason.HABIT_CIRCLES      -> "Custom habit circles are part of\nthe Family plan."
-    PaywallReason.HABIT_CIRCLE_LIMIT -> "Lead more habit circles\nwith everyone you love."
-    PaywallReason.ADAPTIVE_COACH     -> "Deep personalization comes with Fit:\nyour stressors, sleep and journal tone."
-    PaywallReason.CAMERA_FORM_COACH  -> "The Camera Form Coach comes with Fit."
-    PaywallReason.WALK_PLUS          -> "Guided walk plans, month and year statistics\nand every insight come with Fit."
-    PaywallReason.WALK_AI_CHECK      -> "A written check on every walk\ncomes with the Maximum plan."
-    PaywallReason.REAL_STAKES_CHALLENGE -> "Commitment challenges come with the Family plan."
-    PaywallReason.FAMILY_RELAY       -> "Family Faith Relay comes with the Family plan."
-    PaywallReason.PARTNER_COACHING   -> "Partner coaching comes with the Family plan."
-    PaywallReason.LIVE_ROOMS         -> "Hosting live rooms and prayer walks\ncomes with Plus and up. Joining is free."
-    PaywallReason.WEARABLE_INSIGHTS  -> "Sleep and heart insights from your ring or watch\ncome with any plan. Steps stay free."
-    PaywallReason.MENS_HEALTH        -> "The men's health plan comes with any plan."
-    PaywallReason.MENS_MIND_AUDIO    -> "The full Men's Mental Health audio library\ncomes with a plan. Two of each stay free."
-    PaywallReason.WOMEN_MIND_AUDIO   -> "The full Women's Mental Health audio library\ncomes with a plan. Two of each stay free."
-    PaywallReason.PRAYER_WALK_MAP    -> "The Prayer walk map comes with any plan:\na short prayer for each place you pass."
-    PaywallReason.BIBLE_AUDIO        -> "Listen to the whole Bible, any chapter,\nwith the Faith plan."
-    PaywallReason.BABY_TRACKER       -> "The baby tracker comes with any plan:\nfeeds, sleep, diapers, growth and milestones."
-    PaywallReason.BODY_ENERGY        -> "The body & energy log comes with any plan:\nyour energy, pain and rest days."
-    PaywallReason.HYMNS              -> "Every hymn and worship song\ncomes with any plan."
-    PaywallReason.BIBLE_NOTES        -> "Verse images come with the Faith plan.\nReading, highlights and notes stay free."
-    PaywallReason.CREATE_GROUP       -> "Groups, circles and posting on the prayer wall\ncome with any plan."
-    PaywallReason.CHURCH             -> "Your church comes with Complete,\nor a seat on your church's own plan."
-    PaywallReason.GENERIC            -> "Seven plans, so you only pay for\nwhat you use. Each one includes the plans below it."
-}
+/** Words under the title for each thing that can open the paywall: the same current plan names as the plans sheet. */
+internal fun paywallMessage(reason: PaywallReason, faith: Boolean = true): String = webPaywallMessage(reason, faith)
 
 @Composable
 fun PaywallScreen(
@@ -148,8 +97,6 @@ fun PaywallScreen(
             }
 
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("✨", fontSize = 36.sp)
-                Spacer(Modifier.height(6.dp))
                 Text("Choose your plan", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Light)
                 HarmonyItalicAccent(
                     text = "grow at your own pace",
@@ -190,7 +137,6 @@ fun PaywallScreen(
 
             val ownedSelected = owns(selected)
             run {
-            val trial = !ownedSelected && viewModel.hasFreeTrial(selected, period)
             Button(
                 onClick = {
                     context.findActivity()?.let { viewModel.purchaseSubscription(it, selected, period) }
@@ -204,7 +150,6 @@ fun PaywallScreen(
                 Text(
                     text = when {
                         ownedSelected -> "Included in your plan"
-                        trial -> "Start free trial · ${selected.nameFor(appState.user.contentMode.isFaith)}"
                         else -> "Continue with ${selected.nameFor(appState.user.contentMode.isFaith)} · ${viewModel.priceFor(selected, period)}${if (period == BillingPeriod.MONTHLY) "/mo" else "/yr"}"
                     },
                     fontSize = 16.sp, fontWeight = FontWeight.Bold, color = HarmonyOnGold
@@ -241,8 +186,8 @@ fun PaywallScreen(
                     "Plans are billed by card on holysteps.org (secure checkout by Stripe) and renew automatically until you cancel. Cancel anytime at holysteps.org/manage — your plan stays active to the end of the period you've paid for. "
                 else
                     "Prices come from Google Play and renew until cancelled. You can change plan or cancel any time in Google Play. ") +
-                    "Free forever: Freedom support, steps, the guided coach${if (appState.user.contentMode.isFaith) ", hymns and worship songs" else ""}.",
-                color = Color(0xFF6B7280), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp,
+                    "Free forever: Freedom support, steps, the guided coach${if (appState.user.contentMode.isFaith) ", the whole Bible to read and listen to, and the weekly sermon" else ""}.",
+                color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 17.sp,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
             )
         }
@@ -266,7 +211,7 @@ private fun PeriodToggle(period: BillingPeriod, onChange: (BillingPeriod) -> Uni
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    if (p == BillingPeriod.YEARLY) "Yearly · about 2 months free" else "Monthly",
+                    if (p == BillingPeriod.YEARLY) "Yearly" else "Monthly",
                     color = if (on) HarmonyOnGold else TextMuted, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
                 )
             }
@@ -324,7 +269,7 @@ private fun TierCard(tier: PlanTier, period: BillingPeriod, price: String, selec
 private fun PlanBadge(text: String, bg: Color, fg: Color) {
     Spacer(Modifier.width(8.dp))
     Box(Modifier.clip(RoundedCornerShape(6.dp)).background(bg).padding(horizontal = 6.dp, vertical = 2.dp)) {
-        Text(text, color = fg, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 

@@ -102,7 +102,7 @@ fun HealthHelperScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
         Box(Modifier.fillMaxWidth().background(headerBrush(Brush.verticalGradient(listOf(HhNight, BgDark))))
             .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 8.dp)) {
             Column {
-                Text("‹ Back", color = HhTeal, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+                Text("‹ Back", color = HhTeal, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                 Spacer(Modifier.height(6.dp))
                 Text("🩺 Health helper", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Learned from your own days, kept on this phone. It never diagnoses anything: for anything that worries you, see your doctor.",

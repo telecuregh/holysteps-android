@@ -22,7 +22,7 @@ object ShareQuote {
     fun body(quote: String, reference: String = ""): String = buildString {
         append("“").append(quote.trim().trim('"', '“', '”')).append("”")
         if (reference.isNotBlank()) append("\n— ").append(reference.trim())
-        append("\n\nShared from HolySteps. Get the app: ").append(com.holysteps.app.data.AppLinks.STORE_URL)
+        append("\n\nShared from HolySteps. Get the app: ").append(com.holysteps.app.data.AppLinks.shareUrl("quote"))
     }
 
     fun send(ctx: Context, quote: String, reference: String = "") {

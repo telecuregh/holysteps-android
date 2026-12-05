@@ -190,7 +190,7 @@ fun CycleCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
                     Text("💭", fontSize = 16.sp)
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("TODAY'S PROMPT", color = PinkCycle.readable(), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("TODAY'S PROMPT", color = PinkCycle.readable(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text(prompt, color = TextPrimary, fontSize = 12.sp, lineHeight = 16.sp)
                     }
                 }
@@ -221,7 +221,7 @@ fun CycleCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
                     Text("➤", color = PinkCycle.readable(), fontSize = 20.sp)
                 }
             }
-            Text(CIRCLE_RULES, color = TextSubtle, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(horizontal = 20.dp))
+            Text(CIRCLE_RULES, color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(horizontal = 20.dp))
             }
         }
     }
@@ -284,7 +284,7 @@ private fun CirclePostRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(post.authorName.ifBlank { "Member" }, color = PinkCycle.readable(), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Text(time, color = TextSubtle, fontSize = 10.sp)
+            Text(time, color = TextSubtle, fontSize = 11.sp)
         }
         Spacer(Modifier.height(4.dp))
         if (hiddenNotice) {
@@ -294,7 +294,7 @@ private fun CirclePostRow(
         }
         if (post.flagged) {
             Spacer(Modifier.height(6.dp))
-            Text("⚠️ Flagged for moderator review", color = Warning, fontSize = 10.sp)
+            Text("⚠️ Flagged for moderator review", color = Warning, fontSize = 11.sp)
             // Readers and the writer see help right away; a small circle's moderator may not be online.
             Text("If you or someone here is thinking about suicide or self-harm, call your local emergency number now, or reach out to a crisis line where you live.",
                 color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))

@@ -38,7 +38,7 @@ fun BibleStudiesScreen(state: AppState, onBack: () -> Unit, onNavigate: (String)
     LazyColumn(Modifier.fillMaxSize().background(BgDark), contentPadding = PaddingValues(bottom = 80.dp)) {
         item {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 8.dp)) {
-                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                 Spacer(Modifier.height(8.dp))
                 Text("📖 Bible studies", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Light)
                 Text("${all.size} studies, read by Grace. King James Version. A question after each passage, then takeaways and a prayer.",

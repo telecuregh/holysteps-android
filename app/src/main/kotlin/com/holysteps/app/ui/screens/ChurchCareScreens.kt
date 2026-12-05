@@ -139,9 +139,9 @@ fun SermonWeekSection(viewModel: AppViewModel, ch: ChurchUiState, me: String, le
                 (0 until SundayToWeek.DAYS).forEach { d ->
                     val pct = (totals[d] * 100 / n).coerceIn(0, 100)
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$pct%", color = TextMuted, fontSize = 10.sp)
+                        Text("$pct%", color = TextMuted, fontSize = 11.sp)
                         Box(Modifier.fillMaxWidth().height((4 + pct * 32 / 100).dp).clip(RoundedCornerShape(4.dp)).background(ChurchTint.copy(alpha = 0.75f)))
-                        Text(SundayToWeek.dayName(d).take(3), color = TextSubtle, fontSize = 10.sp)
+                        Text(SundayToWeek.dayName(d).take(3), color = TextSubtle, fontSize = 11.sp)
                     }
                 }
             }

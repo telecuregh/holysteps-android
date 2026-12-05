@@ -47,7 +47,7 @@ fun BloodPressureScreen(state: AppState, onBack: () -> Unit, onNavigate: (String
 
     Column(Modifier.fillMaxSize().background(BgDark)) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 48.dp)) {
-            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
             Spacer(Modifier.height(8.dp))
             Text("❤️ Blood pressure", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Light)
             Text("Measured at home, kept on this phone.", color = TextMuted, fontSize = 13.sp)

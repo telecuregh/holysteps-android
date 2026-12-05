@@ -264,9 +264,8 @@ fun LiveRoomsCard(group: LiveGroup, state: AppState, onOpenRoom: () -> Unit, onU
 
 @Composable
 private fun LiveDot(size: Int = 10) {
-    val t = rememberInfiniteTransition(label = "live")
-    val a by t.animateFloat(0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "liveAlpha")
-    Box(Modifier.size(size.dp).alpha(a).clip(CircleShape).background(LiveRed).semantics { contentDescription = com.holysteps.app.i18n.tr("Live") })
+    // A steady red dot (no blinking: owner rule and WCAG 2.2.2); the LIVE label sits beside it.
+    Box(Modifier.size(size.dp).clip(CircleShape).background(LiveRed).semantics { contentDescription = com.holysteps.app.i18n.tr("Live") })
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -860,8 +859,8 @@ private fun PersonTile(p: LivePerson, big: Boolean, reactions: List<LiveRoomMana
         }
         Spacer(Modifier.height(4.dp))
         Text(if (p.isMe) "${p.name} (you)" else p.name, color = TextPrimary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        if (p.role == LiveRole.HOST || p.role == LiveRole.COHOST) Text(p.role.label, color = PurpleLight, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-        p.steps?.let { Text("%,d steps".format(Locale.US, it), color = GreenText, fontSize = 10.sp) }
+        if (p.role == LiveRole.HOST || p.role == LiveRole.COHOST) Text(p.role.label, color = PurpleLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        p.steps?.let { Text("%,d steps".format(Locale.US, it), color = GreenText, fontSize = 11.sp) }
     }
 }
 

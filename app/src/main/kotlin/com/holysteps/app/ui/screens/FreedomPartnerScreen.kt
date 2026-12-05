@@ -367,7 +367,7 @@ private fun PartnerHome(fs: FreedomState, link: PartnerLink, onBack: () -> Unit)
                                     Text(if (mine) "You" else theirName, color = if (mine) PurpleText else TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     Text("  ·  ${agoLabel(m.createdAt, now)}", color = TextMuted, fontSize = 11.sp)
                                 }
-                                if (m.kindType != PartnerKind.ENCOURAGE) Text(m.kindType.label.uppercase(), color = HelpCoral, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                if (m.kindType != PartnerKind.ENCOURAGE) Text(m.kindType.label.uppercase(), color = HelpCoral, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                 Text(m.text, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
                             }
                         }

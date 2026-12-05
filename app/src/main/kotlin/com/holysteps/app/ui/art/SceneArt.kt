@@ -144,15 +144,8 @@ fun SceneArt(
     val clouds = remember(seed) { seededPoints(seed + 11, 5) }
     val drops = remember(seed) { seededPoints(seed + 23, 90) }
 
-    val t: Float = if (animate) {
-        val transition = rememberInfiniteTransition(label = "scene")
-        val v by transition.animateFloat(
-            initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(36_000, easing = LinearEasing), RepeatMode.Restart),
-            label = "sceneTime"
-        )
-        v
-    } else 0.18f
+    // Scenes are still pictures: no looping drift (owner rule: no looping animations).
+    val t: Float = 0.18f
 
     Canvas(modifier) {
         drawSky(palette)

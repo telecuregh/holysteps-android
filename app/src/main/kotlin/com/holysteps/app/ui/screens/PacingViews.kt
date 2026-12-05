@@ -104,7 +104,7 @@ fun PacingCard(state: AppState, onLog: (pain: Int, fatigue: Int) -> Unit, onRest
         Text("This morning", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         RatingRow("Pain", todayDay?.pain ?: 0) { onLog(it, todayDay?.fatigue?.takeIf { f -> f > 0 } ?: 1) }
         RatingRow("Fatigue", todayDay?.fatigue ?: 0) { onLog(todayDay?.pain?.takeIf { p -> p > 0 } ?: 1, it) }
-        Text("1 = none · 5 = severe. A 5 makes today a rest day.", color = TextMuted, fontSize = 10.sp)
+        Text("1 = none · 5 = severe. A 5 makes today a rest day.", color = TextMuted, fontSize = 11.sp)
 
         Spacer(Modifier.height(10.dp))
         val restSet = todayDay?.rest == true
@@ -124,7 +124,7 @@ fun PacingCard(state: AppState, onLog: (pain: Int, fatigue: Int) -> Unit, onRest
         }
         Spacer(Modifier.height(8.dp))
         Text("Stop before you feel tired, not after. If you have ME/CFS, avoid graded exercise unless your doctor supervises it.",
-            color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+            color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
     }
 }
 

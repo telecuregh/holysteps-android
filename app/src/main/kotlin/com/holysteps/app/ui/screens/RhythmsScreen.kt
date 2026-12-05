@@ -101,7 +101,7 @@ fun RhythmsScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> U
     var confirmErase by remember { mutableStateOf(false) }
     var testTaps by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().background(BgDark)) {
-        CareHeader("✨ YOUR RHYTHMS", "What HolySteps has learned", Rhythm, onBack)
+        CareHeader("YOUR RHYTHMS", "What HolySteps has learned", Rhythm, onBack)
         if (a == null) return@Column
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 40.dp)) {
             CareCard(tint = Rhythm, modifier = Modifier.clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { testTaps++ }) {
@@ -272,7 +272,7 @@ fun HomeForYou(state: AppState, onNavigate: (String) -> Unit, onCheckIn: () -> U
             .border(1.dp, Rhythm.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
         when {
             finding != null -> Column(card.clickable { onNavigate("about_you") }.padding(14.dp)) {
-                Text("WHAT YOUR DAYS SHOW · ${finding.confidence.label.uppercase()}", color = PurpleText, fontSize = 10.sp,
+                Text("WHAT YOUR DAYS SHOW · ${finding.confidence.label.uppercase()}", color = PurpleText, fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                 Text("${finding.emoji} ${finding.title}", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 4.dp))
@@ -284,7 +284,7 @@ fun HomeForYou(state: AppState, onNavigate: (String) -> Unit, onCheckIn: () -> U
                 Text("Learned on this phone only · see everything ›", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
             }
             offer == null && a.now.isEmpty() -> Column(card.padding(14.dp)) {
-                Text("✨ Getting to know you", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Getting to know you", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(if (a.daysLearned <= 1) "Use HolySteps as you normally do and check in once a day. In about a week, what helps you, your routines and your best times show up right here."
                      else "Day ${a.daysLearned} of learning. Keep checking in: the more days it sees, the more it can tell you about what helps you.",
                     color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
@@ -341,7 +341,7 @@ fun HomeShortcuts(state: AppState, onNavigate: (String) -> Unit) {
                     Box(Modifier.size(40.dp).then(if (rich) Modifier.richCircle(light) else Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.08f))),
                         contentAlignment = Alignment.Center) { Text(l.emoji, fontSize = 18.sp) }
                     Spacer(Modifier.height(4.dp))
-                    Text(com.holysteps.app.i18n.tr(l.title), color = TextSecondary, fontSize = 10.sp,
+                    Text(com.holysteps.app.i18n.tr(l.title), color = TextSecondary, fontSize = 11.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
             }

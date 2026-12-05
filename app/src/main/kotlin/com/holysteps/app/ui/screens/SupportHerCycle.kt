@@ -161,7 +161,7 @@ fun SupportHerCycleScreen(state: AppState, onBack: () -> Unit) {
                     color = TextSecondary, fontSize = 12.sp)
                 if (s.fertile && (phase == CyclePhase.OVULATION || day in (s.cycleLen - 19)..(s.cycleLen - 12)))
                     Text("✨ Likely fertile window", color = Color(0xFFF59E0B), fontSize = 12.sp)
-                Text("These are predictions from her last period — every cycle varies.", color = TextMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                Text("These are predictions from her last period — every cycle varies.", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
             }
             Spacer(Modifier.height(10.dp))
             SectionHeader("How to love her this week")

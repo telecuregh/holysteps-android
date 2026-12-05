@@ -106,7 +106,6 @@ enum class Plan(
     FAITH("faith", "Faith", "Calm", "🕊️", "Pray, rest and grow in the Word", "Rest, calm and sleep",
         listOf("Prayer walk map: a short prayer for each place you pass", "Bible sleep stories, night prayers and kids' bedtime stories",
             "The full Audio Sanctuary: every prayer journey and soundscape",
-            "A new recorded sermon every week, through all 66 books of the Bible, and sermons for what you're facing",
             "Every devotional plan, with each day's full reflection and challenge", "Verse images to share",
             "Every Bible journey for your walks", "Every Scripture memory verse",
             "Every hymn and worship song, and all your own music", "Family Faith Relay"),
@@ -116,11 +115,9 @@ enum class Plan(
         6.99, 49.99),
     FITNESS("fitness", "Fitness", "Fitness", "👣", "Move with purpose", "Move with purpose",
         listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans, with month and year statistics",
-            "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Sleep and heart insights from your ring or watch",
-            "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", "A safety circle of up to 10 people"),
+            "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Heart insights from your ring or watch"),
         listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans, with month and year statistics",
-            "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Sleep and heart insights from your ring or watch",
-            "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", "A safety circle of up to 10 people"),
+            "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Heart insights from your ring or watch"),
         7.99, 59.99),
     CYCLE("cycle", "Cycle", "Cycle", "🌸", "For women — know your body and your season", "For women — know your body and your season",
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
@@ -128,7 +125,7 @@ enum class Plan(
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
         6.99, 29.99),
-    WELLNESS("wellness", "Wellness", "Wellness", "💚", "For men — strength and health for every stage", "For men — strength and health for every stage",
+    WELLNESS("wellness", "Wellness", "Wellness", "💚", "Strength and health for every stage", "Strength and health for every stage",
         listOf("Your whole men's health plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
             "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", BABY_LINE, BODY_LINE),
         listOf("Your whole men's health plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
@@ -334,10 +331,9 @@ fun effectiveRank(isPremium: Boolean, tier: PlanTier?): Int =
 /** No plan counts on a changed copy of the app, or while the phone is overdue to check in with the server (see PlanClock). */
 private val plansClosed: Boolean get() = AppIntegrity.tampered || PlanClock.locked
 
-/** A plan's name as this person sees it: "Calm" for Faith in Wellness mode, and the women's plan reads "For women"
- *  once periods have changed or stopped (it is the same plan; "Cycle" would read wrong). */
+/** A plan's name as this person sees it: "Calm" for Faith in Wellness mode; every other plan keeps its own name. */
 fun UserProfile.nameOf(p: Plan): String =
-    if (p == Plan.CYCLE && lifeStage != LifeStage.CYCLING) "For women" else p.nameFor(contentMode.isFaith)
+    p.nameFor(contentMode.isFaith)
 
 fun UserProfile.planRank(): Int = if (plansClosed) 0 else effectiveRank(isPremium, subscriptionTier)
 
@@ -367,6 +363,8 @@ object PlanOverrides {
 
 fun UserProfile.canUse(feature: Feature, now: Long = PlanClock.now()): Boolean =
     feature.name in PlanOverrides.free ||
+        // Bible listening is free for everyone, always (owner rule): an admin "paid" override can't lock it.
+        feature == Feature.BIBLE_AUDIO ||
         (feature in FREE_LIKE_BIBLE_APPS && feature.name !in PlanOverrides.paid) || hasPaid(feature, now)
 
 /** The plan check alone, ignoring what's free: for things that used to ride along with a now-free feature. */

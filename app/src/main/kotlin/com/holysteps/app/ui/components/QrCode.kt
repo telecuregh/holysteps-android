@@ -96,7 +96,7 @@ fun InviteCodeRow(code: String, modifier: Modifier = Modifier, label: String = "
         if (showQr) {
             Dialog(onDismissRequest = { showQr = false }) {
                 Column(
-                    Modifier.clip(RoundedCornerShape(16.dp)).background(BgSurface).padding(24.dp),
+                    Modifier.clip(RoundedCornerShape(16.dp)).background(SolidSurface.copy(alpha = 1f)).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("Scan to join", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -257,7 +257,7 @@ fun ShowQrButton(code: String, label: String = "Show QR", kind: String? = null) 
     var showQr by remember { mutableStateOf(false) }
     TextButton(onClick = { showQr = true }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("▦ $label", color = PurpleText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
     if (showQr) Dialog(onDismissRequest = { showQr = false }) {
-        Column(Modifier.clip(RoundedCornerShape(16.dp)).background(BgSurface).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.clip(RoundedCornerShape(16.dp)).background(SolidSurface.copy(alpha = 1f)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Scan to join", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("Any phone camera works: it opens HolySteps, or shows how to get it.", color = TextMuted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(16.dp))
@@ -284,7 +284,7 @@ fun ScanQrButton(onCode: (String) -> Unit, label: String = "Scan QR code instead
 fun inviteShareText(code: String, kind: String? = null): String =
     com.holysteps.app.i18n.tr("Join me on HolySteps! Tap to join:") + "\n" + com.holysteps.app.data.InviteLinks.url(code, kind) +
         "\n\n" + com.holysteps.app.i18n.tr("Or open HolySteps, go to Profile, then Scan or enter an invite, and type this code:") + " " + code +
-        "\n\n" + com.holysteps.app.i18n.tr("Don't have HolySteps yet? Get it here:") + " " + com.holysteps.app.data.AppLinks.STORE_URL
+        "\n\n" + com.holysteps.app.i18n.tr("Don't have HolySteps yet? Get it here:") + " " + com.holysteps.app.data.AppLinks.shareUrl("invite")
 
 /**
  * Every invite goes out the same way: a picture of the QR code with the code under it, and a message holding the
@@ -294,7 +294,7 @@ fun inviteShareText(code: String, kind: String? = null): String =
 object InviteShare {
     fun text(message: String, code: String, kind: String? = null): String {
         val link = com.holysteps.app.data.InviteLinks.url(code, kind)
-        val store = com.holysteps.app.data.AppLinks.STORE_URL
+        val store = com.holysteps.app.data.AppLinks.shareUrl("invite_" + (kind ?: "code"))
         return buildString {
             append(message.trim())
             if (!message.contains(link)) append("\n\n").append(com.holysteps.app.i18n.tr("Tap to join:")).append(" ").append(link)

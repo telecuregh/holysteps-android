@@ -121,7 +121,7 @@ fun MenstrualMigraineCard(
         }
         Spacer(Modifier.height(8.dp))
         Text("Uses the medical definition: a headache from 2 days before to 3 days after your period starts, in at least 2 of 3 cycles. Log your period starts so this stays accurate. See a doctor for a sudden severe headache, or one with weakness, confusion or trouble speaking (call your local emergency number).",
-            color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+            color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp)
     }
 }
 

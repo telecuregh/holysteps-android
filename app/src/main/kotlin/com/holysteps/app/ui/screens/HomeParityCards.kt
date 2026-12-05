@@ -185,7 +185,7 @@ fun HomeWeekChart(state: AppState, faith: Boolean, onOpen: () -> Unit, modifier:
                             .background(if (i == 6) gold else bar)
                     )
                     Spacer(Modifier.height(3.dp))
-                    Text(letters[i], color = if (i == 6) gold else label, fontSize = 9.sp,
+                    Text(letters[i], color = if (i == 6) gold else label, fontSize = 11.sp,
                         fontWeight = if (i == 6) FontWeight.Bold else FontWeight.Normal)
                 }
             }

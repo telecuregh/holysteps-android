@@ -63,7 +63,7 @@ private fun PrayHeader(label: String, title: String, sub: String, onBack: () -> 
         Modifier.fillMaxWidth()
             .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)
     ) {
-        Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 4.dp))
+        Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
         Spacer(Modifier.height(10.dp))
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
@@ -298,7 +298,7 @@ fun PrayerTopicScreen(viewModel: AppViewModel, state: AppState, topicId: String,
                     android.widget.Toast.makeText(ctx, com.holysteps.app.i18n.tr("Prayer copied"), android.widget.Toast.LENGTH_SHORT).show()
                 }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)) { Text("📋 Copy prayer", color = TextPrimary) }
                 OutlinedButton(onClick = {
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, prayer + "\n\n" + com.holysteps.app.i18n.tr("Shared from HolySteps. Get the app:") + " " + com.holysteps.app.data.AppLinks.STORE_URL)
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, prayer + "\n\n" + com.holysteps.app.i18n.tr("Shared from HolySteps. Get the app:") + " " + com.holysteps.app.data.AppLinks.shareUrl("prayer"))
                     runCatching { ctx.startActivity(android.content.Intent.createChooser(send, com.holysteps.app.i18n.tr("Share prayer"))) }
                 }, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)) { Text("↗ Share prayer", color = TextPrimary) }
             }

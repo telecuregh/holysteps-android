@@ -48,7 +48,7 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
             Modifier.fillMaxWidth()
                 .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)
         ) {
-            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
             Spacer(Modifier.height(10.dp))
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -217,7 +217,7 @@ internal fun freeFeatures(faith: Boolean): List<Pair<String, String>> = buildLis
     add("🛡️" to "A safety circle with SOS")
     add("🕊️" to "Freedom support")
     add("💪" to "Comeback streaks: win back a long streak you lost")
-    add("✨" to "3 ${if (faith) "Faith Chat" else "Coach chat"} questions to start, and more for reward points")
+    add("💬" to "3 ${if (faith) "Faith Chat" else "Coach chat"} questions to start, and more for reward points")
 }
 
 @Composable
@@ -255,7 +255,7 @@ private fun PlanCard(
                     Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     if (running) {
                         Spacer(Modifier.width(8.dp))
-                        Text("YOURS", color = HarmonyRingBody, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        Text("YOURS", color = HarmonyRingBody, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     }
                 }
                 Text(subtitle, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)

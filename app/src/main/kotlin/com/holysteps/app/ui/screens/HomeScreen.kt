@@ -916,7 +916,7 @@ private fun NightStatCard(s: NightStat, onClick: () -> Unit) {
     ) {
         Text(s.label, color = TextMuted, fontSize = 11.sp, maxLines = 1)
         Text(s.value, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Light, maxLines = 1)
-        Text(s.sub, color = TextSubtle, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(s.sub, color = TextSubtle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(6.dp))
         Box(Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(if (s.progress != null) NeutralOverlay(0.10f) else Color.Transparent)) {
             if (s.progress != null) Box(Modifier.fillMaxWidth(s.progress.coerceIn(0f, 1f)).fillMaxHeight().background(HarmonyPeachItalic))
@@ -1125,7 +1125,7 @@ private fun NightTogetherPanel(stats: List<NightStat>, onNavigate: (String) -> U
             main.forEach { s ->
                 Column(Modifier.weight(1f).clickable { onNavigate(s.route) }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(s.value, color = TextPrimary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(s.label, color = TextMuted, fontSize = 10.sp, maxLines = 1)
+                    Text(s.label, color = TextMuted, fontSize = 11.sp, maxLines = 1)
                 }
             }
         }

@@ -42,7 +42,7 @@ fun TrueStoriesScreen(paid: Boolean, onNavigate: (String) -> Unit, onBack: () ->
     LazyColumn(Modifier.fillMaxSize().background(BgDark), contentPadding = PaddingValues(bottom = 100.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 8.dp)) {
-                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                 Spacer(Modifier.height(10.dp))
                 GlassCard(modifier = Modifier.fillMaxWidth(), glow = HarmonyGoldButton, warm = true) {
                     Text("TRUE STORIES", color = HarmonyAccent, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.4.sp)

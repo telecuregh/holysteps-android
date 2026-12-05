@@ -64,7 +64,7 @@ fun EmergencyCard() {
         Text("Blood pressure above 180 and/or 120 with chest pain, shortness of breath, back pain, numbness, weakness, vision change or trouble speaking. No symptoms? Recheck in 5 minutes and call your doctor.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(8.dp))
         Chip("📞 Call emergency services", false) { com.holysteps.app.data.CrisisLine.openDialer(ctx) }
-        Text("Source: American Heart Association", color = TextMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+        Text("Source: American Heart Association", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
     }
     Spacer(Modifier.height(10.dp))
 }
@@ -129,16 +129,16 @@ fun MenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> U
                                 Chip("Done", false) { MenCare.markDone(ctx, r.id) }
                             }
                             Text(r.what, color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
-                            r.note?.let { Text(it, color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp) }
+                            r.note?.let { Text(it, color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp) }
                             if (r.id == "colon") Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 MenCareRules.COLON_TESTS.forEach { (label, yrs) -> Chip(label, p.colonEvery == yrs) { MenCare.setColonEvery(ctx, yrs) } }
                             }
-                            Text(r.source, color = TextMuted, fontSize = 9.sp, modifier = Modifier.padding(top = 2.dp))
+                            Text(r.source, color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
                         }
                         Spacer(Modifier.height(8.dp))
                     }
             }
-            Text("Rules as of ${MenCareRules.VERSION}. National guidance is being updated — your doctor has the latest.", color = TextMuted, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 20.dp))
+            Text("Rules as of ${MenCareRules.VERSION}. National guidance is being updated — your doctor has the latest.", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp))
             Spacer(Modifier.height(10.dp))
         }
 
@@ -263,7 +263,7 @@ fun MenMoodScreen(faith: Boolean, onBack: () -> Unit) {
                         s >= 5 -> "Some mild symptoms. Sleep, movement, sunlight and time with people help. If it lasts or grows, talk to your doctor."
                         else -> "Few symptoms right now. Keep doing what's working."
                     }, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
-                    Text("This is a screening, not a diagnosis (PHQ-9).", color = TextMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text("This is a screening, not a diagnosis (PHQ-9).", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -332,16 +332,16 @@ fun WomenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () ->
                                 Chip("Done", false) { MenCare.markDone(ctx, r.id) }
                             }
                             Text(r.what, color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
-                            r.note?.let { Text(it, color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp) }
+                            r.note?.let { Text(it, color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp) }
                             if (r.id == "colon") Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 MenCareRules.COLON_TESTS.forEach { (label, yrs) -> Chip(label, p.colonEvery == yrs) { MenCare.setColonEvery(ctx, yrs) } }
                             }
-                            Text(r.source, color = TextMuted, fontSize = 9.sp, modifier = Modifier.padding(top = 2.dp))
+                            Text(r.source, color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
                         }
                         Spacer(Modifier.height(8.dp))
                     }
             }
-            Text("Rules as of ${MenCareRules.VERSION}. National guidance is being updated — your doctor has the latest.", color = TextMuted, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 20.dp))
+            Text("Rules as of ${MenCareRules.VERSION}. National guidance is being updated — your doctor has the latest.", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp))
             Spacer(Modifier.height(10.dp))
         }
 

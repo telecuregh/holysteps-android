@@ -115,7 +115,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(emoji, fontSize = 18.sp)
-                                Text(label, color = if (sel) TextPrimary else TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                                Text(label, color = if (sel) TextPrimary else TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }

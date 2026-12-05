@@ -862,7 +862,7 @@ private fun SoundSettingsSheet(actions: SanctuaryActions, state: AppState, journ
                     Box(
                         Modifier.clip(RoundedCornerShape(12.dp)).background(if (sel) accentFill(PurplePrimary) else NeutralOverlay(0.05f))
                             .clickable { actions.setAfterglow(m) }.padding(horizontal = 12.dp, vertical = 7.dp)
-                    ) { Text(label, color = if (sel) Color.White else TextPrimary, fontSize = 12.sp) }
+                    ) { Text(label, color = if (sel) onAccent(PurplePrimary) else TextPrimary, fontSize = 12.sp) }
                 }
             }
             if (playback.active) Text("Applies from your next session.", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))

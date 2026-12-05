@@ -16,12 +16,13 @@ object WebPayments {
     val viaPlay: Boolean get() = STORE == "play"
 
     /**
-     * Off: the Play build never opens the website's checkout. A tap-through from a Play app counts only under Google's
-     * external content links program, and Google charges a fee on every sale made within 24 hours of one (10% of the
-     * first $1M a year, then 20%). Instead the Play build names the website in plain words, which US rules let any app
-     * do, and people redeem the license key from their email. Turning this on means enrolling in that program first.
+     * On: the US Play build sells through Google Play's external content links program (US only, since Oct 29, 2025):
+     * Play shows its notice, then the website checkout opens in a Custom Tab inside the app. Google charges its
+     * program fee on those sales (reported with the external transaction token). The owner must enroll the app in
+     * the program in Play Console; until Play reports it available, US buyers get the email-link sheet instead, and
+     * outside the US the Play build sells nothing (PurchaseRegion).
      */
-    const val PLAY_LINK_OUT = false
+    const val PLAY_LINK_OUT = true
 
     /** The Play build only tells people where plans are sold; it opens no checkout. */
     val playNamesSiteOnly: Boolean get() = viaPlay && !PLAY_LINK_OUT

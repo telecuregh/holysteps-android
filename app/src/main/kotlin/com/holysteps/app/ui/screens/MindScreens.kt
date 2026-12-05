@@ -96,7 +96,7 @@ fun MindHubTab(viewModel: AppViewModel, state: AppState, hub: String, onNavigate
 fun MindHubScreen(viewModel: AppViewModel, state: AppState, hub: String, onNavigate: (String) -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
         Column(Modifier.padding(top = 48.dp, start = 20.dp, end = 20.dp)) {
-            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
             Spacer(Modifier.height(8.dp))
         }
         MindHubHeader(hub, big = true)
@@ -216,7 +216,7 @@ fun MindTalksScreen(viewModel: AppViewModel, state: AppState, hub: String, onNav
     LazyColumn(Modifier.fillMaxSize().background(BgDark), contentPadding = PaddingValues(bottom = 100.dp)) {
         item {
             Column(Modifier.padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 10.dp)) {
-                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                 Spacer(Modifier.height(8.dp))
                 Text("Mental health talks", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.semantics { heading() })
@@ -338,7 +338,7 @@ fun BibleHardDaysScreen(viewModel: AppViewModel, state: AppState, onNavigate: (S
     var topic by rememberSaveable(hub) { mutableStateOf("All") }
     Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
         Column(Modifier.padding(top = 48.dp, start = 20.dp, end = 20.dp)) {
-            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
             Spacer(Modifier.height(8.dp))
             Text("📖 Bible stories for hard days", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(4.dp))

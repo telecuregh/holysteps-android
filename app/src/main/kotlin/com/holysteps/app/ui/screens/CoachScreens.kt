@@ -331,7 +331,7 @@ fun CoachScreen(
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(label, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                        Text("${r.title} · ${r.minutes}m", color = TextMuted, fontSize = 10.sp, maxLines = 1)
+                                        Text("${r.title} · ${r.minutes}m", color = TextMuted, fontSize = 11.sp, maxLines = 1)
                                     }
                                 }
                             }

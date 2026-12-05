@@ -119,7 +119,7 @@ private fun StreakRow(s: FriendStreakInfo, faith: Boolean, onShare: () -> Unit, 
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${s.streak}", color = if (s.streak > 0) Flame else TextMuted, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                Text(if (s.streak == 1) "day" else "days", color = TextMuted, fontSize = 9.sp)
+                Text(if (s.streak == 1) "day" else "days", color = TextMuted, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.width(12.dp))

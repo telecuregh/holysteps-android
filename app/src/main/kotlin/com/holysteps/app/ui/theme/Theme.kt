@@ -224,7 +224,18 @@ fun Deep(argb: Long): Color = Color(argb).adaptDeep()
 @Composable
 fun NeutralOverlay(alpha: Float): Color = LocalHolyStepsColors.current.overlay(alpha)
 
-private fun colorScheme(p: HolyStepsColors) = if (p.isLight) {
+/** Every Material container (AlertDialog, DropdownMenu, DatePicker, bottom sheet) paints this
+ *  opaque color, so no popup ever shows the screen behind it. */
+private fun ColorScheme.solidContainers(solid: Color): ColorScheme = solid.copy(alpha = 1f).let { c ->
+    copy(
+        surfaceContainerLowest = c, surfaceContainerLow = c, surfaceContainer = c,
+        surfaceContainerHigh = c, surfaceContainerHighest = c,
+    )
+}
+
+private fun colorScheme(p: HolyStepsColors) = colorSchemeBase(p).solidContainers(if (p.isLight) Color(0xFFFBF7F0) else p.bgSurface)
+
+private fun colorSchemeBase(p: HolyStepsColors) = if (p.isLight) {
     lightColorScheme(
         // Deep polished gold (white text on it reads at 5:1).
         primary = Color(0xFF7F5C2B),
@@ -369,7 +380,9 @@ private fun harmonyPalette(base: HolyStepsColors): HolyStepsColors = if (base.is
     overlayTint = RichOverlayDark,
 ).let { if (SeaActive.value) it.copy(textPrimary = Color(0xFFF3EDE4), textSecondary = Color(0xFFE2DACE), textMuted = Color(0xFFD2C9BC), textSubtle = Color(0xFFB4BAC0), overlayTint = Color.Unspecified) else it }
 
-private fun glassScheme(cs: ColorScheme, base: HolyStepsColors): ColorScheme = if (base.isLight) cs else cs.copy(
+private fun glassScheme(cs: ColorScheme, base: HolyStepsColors, solid: Color): ColorScheme = glassSchemeBase(cs, base).solidContainers(solid)
+
+private fun glassSchemeBase(cs: ColorScheme, base: HolyStepsColors): ColorScheme = if (base.isLight) cs else cs.copy(
     primary = HarmonyGoldButton,
     onPrimary = HarmonyOnGold,
     secondary = HarmonyPeachItalic,
@@ -381,19 +394,18 @@ private fun glassScheme(cs: ColorScheme, base: HolyStepsColors): ColorScheme = i
 fun PremiumGlass(content: @Composable () -> Unit) {
     if (com.holysteps.app.ui.premium.LocalPremium.current) { content(); return }
     val base = LocalHolyStepsColors.current
+    val solid = when {
+        base.isLight -> Color(0xFFFBF7F0)
+        LocalCanvasTheme.current -> Color(0xFF131B2B)
+        LocalSeaTheme.current -> Color(0xFF1A242E)
+        else -> Color(0xFF161D2E)
+    }
     CompositionLocalProvider(
         LocalHolyStepsColors provides harmonyPalette(base),
-        LocalSolidSurface provides (
-            when {
-                base.isLight -> Color(0xFFFBF7F0)
-                LocalCanvasTheme.current -> Color(0xFF131B2B)
-                LocalSeaTheme.current -> Color(0xFF1A242E)
-                else -> Color(0xFF161D2E)
-            }
-        ),
+        LocalSolidSurface provides solid,
         com.holysteps.app.ui.premium.LocalPremium provides true,
     ) {
-        MaterialTheme(colorScheme = glassScheme(MaterialTheme.colorScheme, base), content = content)
+        MaterialTheme(colorScheme = glassScheme(MaterialTheme.colorScheme, base, solid), content = content)
     }
 }
 
@@ -411,6 +423,7 @@ fun SkyGlass(content: @Composable () -> Unit) {
     val harmony = LocalHarmonyTheme.current && !base.isLight
     val harmonyLook = LocalHarmonyTheme.current
     val glass = harmonyPalette(base).let { if (pearl) it.copy(bgSurface = Color(0xC2FFFFFF), bgCard = Color(0xC2FFFFFF)) else it }
+    val skySolid = if (base.isLight) Color(0xFFFBF7F0) else if (sea) Color(0xFF1A242E) else Color(0xFF161D2E)
 
     val forced = LocalSkyHour.current
     var hour by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(forced ?: nowHour()) }
@@ -496,10 +509,10 @@ fun SkyGlass(content: @Composable () -> Unit) {
     ) {
         CompositionLocalProvider(
             LocalHolyStepsColors provides glass,
-            LocalSolidSurface provides (if (base.isLight) Color(0xFFFBF7F0) else if (sea) Color(0xFF1A242E) else Color(0xFF161D2E)),
+            LocalSolidSurface provides skySolid,
             com.holysteps.app.ui.premium.LocalPremium provides true,
         ) {
-            androidx.compose.material3.MaterialTheme(colorScheme = glassScheme(androidx.compose.material3.MaterialTheme.colorScheme, base).let {
+            androidx.compose.material3.MaterialTheme(colorScheme = glassScheme(androidx.compose.material3.MaterialTheme.colorScheme, base, skySolid).let {
                 if (pearl) it.copy(outline = Color(0xFF7D7466), surfaceContainerHighest = Color(0xFFD9D2C4)) else it
             }) {
                 val inset = LocalBarInset.current
@@ -559,6 +572,18 @@ val PremiumPill = Color(0x38E8CC93)
 fun accentFill(c: Color): Color = if (PremiumDark) HarmonyGoldButton else c
 
 val PremiumText: Color @Composable get() = if (PremiumDark) HarmonyOnGold else Color.Unspecified
+
+/** Label color for a button filled with accentFill(c): dark ink on gold (8.9:1), otherwise whichever of
+ *  white or dark ink reads better on the fill. Never white on gold. */
+@Composable
+fun onAccent(c: Color): Color {
+    val fill = accentFill(c)
+    if (PremiumDark) return HarmonyOnGold
+    val l = fill.luminance()
+    val white = 1.05f / (l + 0.05f)
+    val dark = (l + 0.05f) / (HarmonyOnGold.luminance() + 0.05f)
+    return if (white >= dark) Color.White else HarmonyOnGold
+}
 
 @Composable
 fun accentTrack(c: Color): Color = if (PremiumDark) HarmonyGoldButton else c

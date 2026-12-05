@@ -47,7 +47,7 @@ fun BibleQuizScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
     val streak = BibleQuiz.streak(state.quizLog.keys, today)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 120.dp)) {
-        Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+        Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
         Spacer(Modifier.height(10.dp))
         Text("Daily Bible quiz", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
         Text("Three questions, about 30 seconds. Everyone gets the same three today.", color = TextMuted, fontSize = 13.sp)

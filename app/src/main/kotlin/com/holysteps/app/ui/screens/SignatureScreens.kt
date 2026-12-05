@@ -104,7 +104,7 @@ fun JourneysScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
                             Modifier.size(26.dp).clip(CircleShape)
                                 .background(if (reached) accentFill(GreenPrimary) else NeutralOverlay(0.06f)),
                             contentAlignment = Alignment.Center
-                        ) { Text(if (reached) "✓" else "🔒", fontSize = 11.sp, color = Color.White) }
+                        ) { Text(if (reached) "✓" else "🔒", fontSize = 11.sp, color = if (reached) onAccent(GreenPrimary) else TextMuted) }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Row {
@@ -523,7 +523,7 @@ fun PrayerListScreen(viewModel: AppViewModel, state: AppState) {
             onClick = { showAdd = true },
             containerColor = accentFill(PurplePrimary),
             modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp)
-        ) { Text("＋", color = Color.White, fontSize = 26.sp) }
+        ) { Text("＋", color = onAccent(PurplePrimary), fontSize = 26.sp) }
     }
 }
 
@@ -534,7 +534,7 @@ private fun MiniCounter(value: String, label: String, color: Color, modifier: Mo
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(value, color = color.readable(), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = TextMuted, fontSize = 10.sp)
+        Text(label, color = TextMuted, fontSize = 11.sp)
     }
 }
 

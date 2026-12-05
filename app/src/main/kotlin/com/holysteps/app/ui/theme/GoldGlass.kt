@@ -209,7 +209,7 @@ fun GoldGlass(content: @Composable () -> Unit) {
             com.holysteps.app.ui.premium.LocalPremium provides true,
             LocalGoldGlass provides true,
         ) {
-            MaterialTheme(colorScheme = goldScheme(MaterialTheme.colorScheme)) {
+            MaterialTheme(colorScheme = goldScheme(MaterialTheme.colorScheme).let { (if (navy) Color(0xFF14161C) else Color(0xFF1C1812)).let { c -> it.copy(surfaceContainerLowest = c, surfaceContainerLow = c, surfaceContainer = c, surfaceContainerHigh = c, surfaceContainerHighest = c) } }) {
                 val inset = LocalBarInset.current
                 Box(Modifier.fillMaxSize().padding(bottom = inset)) {
                     CompositionLocalProvider(LocalBarInset provides 0.dp) { content() }

@@ -283,7 +283,7 @@ fun FaithScreen(
                                 Text(if (filled) "🔥" else "○", fontSize = 14.sp, color = if (filled) GoldText else TextMuted)
                             }
                             Spacer(Modifier.height(4.dp))
-                            Text(if (ago == 0) "Today" else dayLabel.format(cal.time), color = TextMuted, fontSize = 10.sp)
+                            Text(if (ago == 0) "Today" else dayLabel.format(cal.time), color = TextMuted, fontSize = 11.sp)
                         }
                     }
                 }
@@ -649,7 +649,7 @@ internal fun FeatureNavCard(
                 .border(1.dp, if (harmony) HarmonyGoldEdge.copy(alpha = 0.30f) else badgeColor.copy(alpha = 0.4f), CircleShape)
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
-            Text(badge, color = if (harmony) HarmonyPeachItalic else badgeColor.readable(), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(badge, color = if (harmony) HarmonyPeachItalic else badgeColor.readable(), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -669,7 +669,7 @@ internal fun StreakBadge(emoji: String, label: String, count: Int, color: Color)
     ) {
         Text(emoji, fontSize = 18.sp)
         Text("$count", color = if (harmony) HarmonyPeachItalic else color.readable(), fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        Text(label, color = TextMuted, fontSize = 10.sp)
+        Text(label, color = TextMuted, fontSize = 11.sp)
     }
 }
 
@@ -736,7 +736,7 @@ internal fun FastingCard(viewModel: AppViewModel, state: AppState) {
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(label, color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                            Text("fast", color = TextMuted, fontSize = 10.sp)
+                            Text("fast", color = TextMuted, fontSize = 11.sp)
                         }
                     }
                 }
@@ -747,7 +747,7 @@ internal fun FastingCard(viewModel: AppViewModel, state: AppState) {
             }
             Spacer(Modifier.height(6.dp))
             Text("Skip fasting if you are pregnant, nursing, diabetic, or have a history of disordered eating — talk to your doctor first.",
-                color = TextSubtle, fontSize = 10.sp, lineHeight = 14.sp)
+                color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatRing(progress = (elapsedH / goal).toFloat(), size = 76.dp, color = HarmonyPeachItalic,
@@ -927,7 +927,7 @@ private fun FaithYourTools(state: AppState, onNavigate: (String) -> Unit) {
                         Text(l.emoji, fontSize = 18.sp)
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(com.holysteps.app.i18n.tr(l.title), color = TextSecondary, fontSize = 10.sp, maxLines = 1)
+                    Text(com.holysteps.app.i18n.tr(l.title), color = TextSecondary, fontSize = 11.sp, maxLines = 1)
                 }
             }
             repeat(5 - learned.size) { Spacer(Modifier.weight(1f)) }

@@ -51,7 +51,7 @@ fun YearReviewScreen(state: AppState, onBack: () -> Unit) {
             Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Plum, Color.Transparent)))
                 .padding(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 16.dp)
         ) {
-            Text("← Back", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+            Text("← Back", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
             Spacer(Modifier.height(18.dp))
             Text(if (faith) "Your Year with God" else "Your Year in HolySteps", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text("$year", color = GoldText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -142,6 +142,7 @@ private fun shareYear(ctx: Context, s: YearStats, faith: Boolean, distance: Stri
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_TEXT, com.holysteps.app.i18n.tr(if (faith) "My year with God on HolySteps." else "My year on HolySteps.") + " " + com.holysteps.app.data.AppLinks.shareUrl("year"))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share my year").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

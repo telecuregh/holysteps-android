@@ -79,7 +79,7 @@ fun DailyMoodCard(role: Postpartum.Role, onFullCheck: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(listOf("", "😞", "🙁", "😐", "🙂", "😊")[v], fontSize = 22.sp)
-                    Text(NewParentCare.MOOD_WORDS[v], color = TextSecondary, fontSize = 10.sp, textAlign = TextAlign.Center, lineHeight = 12.sp)
+                    Text(NewParentCare.MOOD_WORDS[v], color = TextSecondary, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 12.sp)
                 }
             }
         }
@@ -309,7 +309,7 @@ fun NpSessionScreen(id: String, onBack: () -> Unit) {
             .padding(horizontal = 28.dp).navigationBarsPadding()
     ) {
         Spacer(Modifier.height(52.dp))
-        Text("← Back", color = TextMuted, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onBack).padding(vertical = 8.dp))
+        Text("← Back", color = TextMuted, fontSize = 14.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
         Text(s.title, color = NpRose.readable(), fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
         Text(s.steps[step], color = TextPrimary, fontSize = 26.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium)

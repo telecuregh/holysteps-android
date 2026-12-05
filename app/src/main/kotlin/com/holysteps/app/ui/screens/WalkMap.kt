@@ -629,7 +629,7 @@ fun WalkMap(
                     .padding(horizontal = 8.dp, vertical = 5.dp))
         }
         Text(
-            MapTiles.ATTRIBUTION, color = ink.softText, fontSize = 9.sp,
+            MapTiles.ATTRIBUTION, color = ink.softText, fontSize = 11.sp,
             modifier = Modifier.align(Alignment.BottomEnd).background(ink.soft).padding(horizontal = 4.dp, vertical = 1.dp)
         )
         if (stalled && anyMissing && route.isNotEmpty()) {
@@ -664,7 +664,7 @@ fun BandLegend(modifier: Modifier = Modifier) {
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(9.dp).clip(CircleShape).background(paceColor(b.ordinal)))
                 androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp))
-                Text(b.label, color = com.holysteps.app.ui.theme.TextMuted, fontSize = 10.sp)
+                Text(b.label, color = com.holysteps.app.ui.theme.TextMuted, fontSize = 11.sp)
             }
         }
     }

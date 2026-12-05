@@ -138,7 +138,7 @@ fun HabitCirclesContent(state: AppState, ui: HabitCircleUiState, actions: HabitA
                     Box(
                         Modifier.clip(RoundedCornerShape(20.dp)).background(if (sel) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
                             .clickable { actions.select(id) }.padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) { Text("${c.emoji} ${c.name}", color = if (sel) Color.White else TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                    ) { Text("${c.emoji} ${c.name}", color = if (sel) onAccent(PurplePrimary) else TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                 }
                 Box(
                     Modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, PurpleLight, RoundedCornerShape(20.dp))
@@ -284,7 +284,7 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
                         }
                         Text(
                             if (m == uid) "You" else (member?.displayName ?: "…").substringBefore(' ').take(8),
-                            color = if (did) TextPrimary else TextMuted, fontSize = 10.sp, maxLines = 1
+                            color = if (did) TextPrimary else TextMuted, fontSize = 11.sp, maxLines = 1
                         )
                     }
                 }
@@ -296,7 +296,7 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
                     if (myCheckin?.verified == true) {
                         Spacer(Modifier.width(8.dp))
                         Box(Modifier.clip(RoundedCornerShape(8.dp)).background(GreenPrimary.copy(alpha = 0.2f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                            Text("✓ verified", color = GreenText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("✓ verified", color = GreenText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -393,12 +393,12 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
                             )
                             .then(if (d == today) Modifier.border(1.5.dp, PurplePrimary, RoundedCornerShape(5.dp)) else Modifier),
                         contentAlignment = Alignment.Center
-                    ) { if (!beforeStart && n > 0) Text("$n", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
-                    Text(d.takeLast(2).trimStart('0'), color = TextMuted, fontSize = 8.sp)
+                    ) { if (!beforeStart && n > 0) Text("$n", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    Text(d.takeLast(2).trimStart('0'), color = TextMuted, fontSize = 11.sp)
                 }
             }
         }
-        Text("Green = enough of you showed up ($need+). Gold = some did.", color = TextMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+        Text("Green = enough of you showed up ($need+). Gold = some did.", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
 
         // Members
         Spacer(Modifier.height(16.dp))
@@ -537,12 +537,12 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
                         t("Activity: ${c.habit.ifBlank { "the circle's habit" }}") + "\n" +
                         (if (c.days > 0) t("Every day for ${c.days} days.") + "\n" else "") +
                         t("Open HolySteps → Habit Circles → Join with code: ${c.inviteCode}") + "\n" +
-                        t("Get the app:") + " " + com.holysteps.app.data.AppLinks.STORE_URL
+                        t("Get the app:") + " " + com.holysteps.app.data.AppLinks.shareUrl("circle")
                     com.holysteps.app.ui.components.InviteShare.send(context, "Invite to your circle", text, c.inviteCode)
                 },
                 shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary))
             ) {
-                Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp), tint = if (PremiumDark) Color.White else LocalContentColor.current)
+                Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp), tint = onAccent(PurplePrimary))
                 Spacer(Modifier.width(6.dp))
                 Text("Share invite", fontWeight = FontWeight.Bold, color = PremiumText)
             }
@@ -626,7 +626,7 @@ private fun CreateCircleSheet(actions: HabitActions, state: AppState, busy: Bool
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
                             Text(tpl.title + if (locked) "  " + Feature.HABIT_TEMPLATES.lockLabel() else "", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             Text(tpl.blurb, color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2)
-                            if (tpl.proof != HabitProof.MANUAL) Text("✓ Verified in-app", color = GreenText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            if (tpl.proof != HabitProof.MANUAL) Text("✓ Verified in-app", color = GreenText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -660,7 +660,7 @@ private fun CreateCircleSheet(actions: HabitActions, state: AppState, busy: Bool
                         Box(
                             Modifier.clip(RoundedCornerShape(12.dp)).background(if (sel) accentFill(PurplePrimary) else NeutralOverlay(0.05f))
                                 .clickable { days = d }.padding(horizontal = 12.dp, vertical = 7.dp)
-                        ) { Text(if (d == 0) "Ongoing" else "$d days", color = if (sel) Color.White else TextPrimary, fontSize = 12.sp) }
+                        ) { Text(if (d == 0) "Ongoing" else "$d days", color = if (sel) onAccent(PurplePrimary) else TextPrimary, fontSize = 12.sp) }
                     }
                 }
                 Spacer(Modifier.height(18.dp))

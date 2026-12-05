@@ -33,7 +33,7 @@ fun PlanLockScreen(emoji: String, title: String, planLine: String, points: List<
         Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState())
             .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 40.dp)
     ) {
-        Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp))
+        Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
         Spacer(Modifier.height(16.dp))
         GlassCard(
             modifier = Modifier.fillMaxWidth(),

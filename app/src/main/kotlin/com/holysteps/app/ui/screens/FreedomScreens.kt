@@ -835,7 +835,7 @@ private fun InsightCard(i: LifeInsight) {
     ) {
         Box(Modifier.width(5.dp).fillMaxHeight().background(i.tone.accent()))
         Column(Modifier.padding(16.dp)) {
-            Text(i.tone.label().uppercase(), color = i.tone.accent(), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(i.tone.label().uppercase(), color = i.tone.accent(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Spacer(Modifier.height(4.dp))
             Text(i.title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
@@ -851,12 +851,12 @@ private fun RiskMapCard(map: RiskMap) {
         val labels = listOf("Morning", "Afternoon", "Evening", "Night")
         Row(Modifier.fillMaxWidth()) {
             Spacer(Modifier.width(34.dp))
-            labels.forEach { Text(it, color = TextMuted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
+            labels.forEach { Text(it, color = TextMuted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
         }
         val letters = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
         map.cells.forEachIndexed { day, row ->
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(letters[day], color = TextMuted, fontSize = 10.sp, modifier = Modifier.width(34.dp))
+                Text(letters[day], color = TextMuted, fontSize = 11.sp, modifier = Modifier.width(34.dp))
                 row.forEachIndexed { w, n ->
                     val a = if (n == 0 || map.peak == 0) 0.05f else 0.2f + 0.7f * (n.toFloat() / map.peak)
                     Box(
@@ -882,7 +882,7 @@ private fun WeeksCard(weeks: List<WeekBucket>) {
         Row(Modifier.fillMaxWidth().height(86.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
             weeks.forEach { w ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                    if (w.hard > 0) Text("${w.hard}", color = TextMuted, fontSize = 10.sp)
+                    if (w.hard > 0) Text("${w.hard}", color = TextMuted, fontSize = 11.sp)
                     val h = (60f * w.hard / peak).dp
                     Column(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(4.dp))) {
                         if (w.slips > 0) Box(Modifier.fillMaxWidth().weight(w.slips.toFloat()).background(SlipAmber))
@@ -966,7 +966,7 @@ private fun WeekStrip(fs: FreedomState, struggleId: String) {
                         .border(1.dp, if (back == 0) PurpleLight else Color.Transparent, CircleShape)
                 )
                 Spacer(Modifier.height(3.dp))
-                Text(letters[c.get(Calendar.DAY_OF_WEEK) - 1], color = TextMuted, fontSize = 10.sp)
+                Text(letters[c.get(Calendar.DAY_OF_WEEK) - 1], color = TextMuted, fontSize = 11.sp)
             }
         }
     }

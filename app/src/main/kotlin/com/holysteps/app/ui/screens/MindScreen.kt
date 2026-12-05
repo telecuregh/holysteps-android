@@ -262,7 +262,7 @@ private fun HourglassWeek(state: AppState) {
             }
             Text(
                 if (state.prayerStreakDays > 1) "${state.prayerStreakDays}-day streak · turns over Sunday" else "Each day you show up falls to the bottom",
-                color = TextSubtle, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp)
+                color = TextSubtle, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp)
             )
         }
     }
