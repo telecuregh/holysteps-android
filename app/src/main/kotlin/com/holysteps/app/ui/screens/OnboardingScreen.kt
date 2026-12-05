@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.holysteps.app.data.*
 import com.holysteps.app.ui.components.GlassCard
-import com.holysteps.app.ui.components.HarmonyItalicAccent
+import com.holysteps.app.ui.components.HarmonyMark
 import com.holysteps.app.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -391,11 +391,7 @@ private fun WelcomeStep(faith: Boolean, onNext: () -> Unit) {
             com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.welcome_path, height = 190.dp, rounded = true)
             Spacer(Modifier.height(14.dp))
             Text("HolySteps", color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.Light)
-            HarmonyItalicAccent(
-                text = "working together as one",
-                fontSize = 21,
-                textAlign = TextAlign.Center
-            )
+            HarmonyMark(Modifier.padding(top = 6.dp))
             Spacer(Modifier.height(8.dp))
             Text(
                 if (faith) "Walk in faith, track your wellness,\ngrow in God every day."

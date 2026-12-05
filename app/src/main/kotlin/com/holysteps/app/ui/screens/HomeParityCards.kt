@@ -159,42 +159,6 @@ fun HomeHelpFooter(onNavigate: (String) -> Unit) {
     }
 }
 
-/** Only on the sideloaded (direct APK) build: the Play Store version is a fresh install signed with a different key,
- *  so it can't upgrade in place — the old app is removed and on-device data goes with it. This nudges the user to back
- *  up or sign in first, so they can restore on the Play version. Dismissible, and never shown on the Play build. */
-@Composable
-fun SwitchToPlayCard(onNavigate: (String) -> Unit) {
-    if (BuildConfig.STORE == "play") return
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("hs_home", Context.MODE_PRIVATE) }
-    var dismissed by remember { mutableStateOf(prefs.getBoolean("switchPlayNotice", false)) }
-    if (dismissed) return
-    GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(4.dp)) {
-            Text("Moving to the Play Store?", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "The Play Store version installs fresh, so this copy is removed first and anything only on this phone goes with it. Back up or sign in now, then restore on the Play version and nothing is lost.",
-                color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Back up or sign in →", color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable(role = Role.Button) { onNavigate("backup") }.padding(vertical = 4.dp)
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "Dismiss", color = TextMuted, fontSize = 13.sp,
-                    modifier = Modifier.clickable(role = Role.Button) {
-                        prefs.edit().putBoolean("switchPlayNotice", true).apply(); dismissed = true
-                    }.padding(vertical = 4.dp)
-                )
-            }
-        }
-    }
-}
-
 /**
  * "How are you feeling?" on Home: one tap names a feeling and the right session starts, picked by ListenPlanner
  * (never one heard lately, free ones for accounts without a plan). Hidden once today's check-in is in and the

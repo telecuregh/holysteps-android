@@ -46,7 +46,7 @@ import com.holysteps.app.data.ConnectivityObserver
 import com.holysteps.app.data.Recovery
 import com.holysteps.app.data.Vault
 import com.holysteps.app.ui.components.GlassCard
-import com.holysteps.app.ui.components.HarmonyItalicAccent
+import com.holysteps.app.ui.components.HarmonyMark
 import com.holysteps.app.ui.theme.*
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -722,11 +722,7 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
                         modifier = Modifier.size(176.dp)
                     )
                     Text("HolySteps", color = WInk, fontSize = 32.sp, fontWeight = FontWeight.Light, letterSpacing = 0.5.sp)
-                    HarmonyItalicAccent(
-                        text = "working together as one",
-                        fontSize = 20,
-                        textAlign = TextAlign.Center
-                    )
+                    HarmonyMark(Modifier.padding(top = 6.dp), color = WChampagne)
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(26.dp).height(1.dp).background(WChampagne.copy(alpha = 0.6f)))

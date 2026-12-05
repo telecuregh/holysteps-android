@@ -339,6 +339,51 @@ fun HarmonyItalicAccent(
     )
 }
 
+/**
+ * The HolySteps mark where "working together as one" used to be written: three linked rings (faith, body and the
+ * day's rhythm, held together) between two fine lines that fade out. Drawn, not an image, so it is sharp at any size;
+ * still, with no animation.
+ */
+@Composable
+fun HarmonyMark(modifier: Modifier = Modifier, color: Color? = null, width: Dp = 210.dp) {
+    val ink = color ?: if (IsLightTheme) Color(0xFF8A6A2E) else Color(0xFFE8C77A)
+    androidx.compose.foundation.Canvas(modifier.width(width).height(26.dp)) {
+        val cy = size.height / 2f
+        val cx = size.width / 2f
+        val r = 7.dp.toPx()
+        val d = r * 1.22f                       // ring spacing: each ring passes through its neighbour
+        val stroke = 1.4.dp.toPx()
+        val gap = 7.dp.toPx()
+        val leftEnd = cx - d - r - gap
+        val rightStart = cx + d + r + gap
+        // Fine lines fading out toward the edges.
+        drawLine(
+            brush = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, ink.copy(alpha = 0.85f)), startX = 0f, endX = leftEnd),
+            start = androidx.compose.ui.geometry.Offset(0f, cy), end = androidx.compose.ui.geometry.Offset(leftEnd, cy), strokeWidth = stroke * 0.8f
+        )
+        drawLine(
+            brush = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(ink.copy(alpha = 0.85f), Color.Transparent), startX = rightStart, endX = size.width),
+            start = androidx.compose.ui.geometry.Offset(rightStart, cy), end = androidx.compose.ui.geometry.Offset(size.width, cy), strokeWidth = stroke * 0.8f
+        )
+        // A small diamond where each line meets the rings.
+        val dm = 2.2.dp.toPx()
+        for (x in listOf(leftEnd, rightStart)) {
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(x, cy - dm); lineTo(x + dm, cy); lineTo(x, cy + dm); lineTo(x - dm, cy); close()
+            }
+            drawPath(path, ink)
+        }
+        // The three linked rings; the middle one a touch stronger.
+        for ((i, x) in listOf(cx - d, cx, cx + d).withIndex()) {
+            drawCircle(
+                color = if (i == 1) ink else ink.copy(alpha = 0.8f),
+                radius = r, center = androidx.compose.ui.geometry.Offset(x, cy),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (i == 1) stroke * 1.15f else stroke)
+            )
+        }
+    }
+}
+
 @Composable
 fun GradientBox(
     colors: List<Color>,

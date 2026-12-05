@@ -237,7 +237,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             confirmButton = { TextButton(onClick = { showWaiting = false }) { Text("Close", color = PurpleText) } },
             dismissButton = { TextButton(onClick = { showWaiting = false; onNavigate("profile") }) { Text("Reminder times", color = TextMuted) } }
         )
-        // ── Hero: photo, halo, logo, search, and the "working together as one" line ──
+        // ── Hero: photo, halo, logo, search, and the HolySteps mark (three linked rings) ──
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -398,11 +398,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                     overflow = TextOverflow.Ellipsis,
                     lineHeight = 24.sp
                 )
-                HarmonyItalicAccent(
-                    text = "working together as one",
-                    fontSize = 23,
-                    textAlign = TextAlign.Center
-                )
+                HarmonyMark(Modifier.padding(top = 6.dp))
             }
         }
 
@@ -411,7 +407,6 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         // ── Home, the same as the iPhone (HomeView.swift): only what this person does. Right now, what they usually do
         //    about now, today's four steps, their own shortcuts and today's verse. Everything else lives on the tabs. ──
         UpdateBanner(onOpen = { onNavigate("app_update") }, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
-        SwitchToPlayCard(onNavigate)
             if (AppIntegrity.tampered) {
                 Text(AppIntegrity.MESSAGE, color = Color(0xFFFCA5A5), fontSize = 13.sp, lineHeight = 18.sp,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -422,24 +417,15 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         val restingHr = state.health?.restingHr
         val journey = journeyById(state.activeJourneyId)
         Spacer(Modifier.height(8.dp))
+            // Most important first: a new person's first week, today's four steps, the one thing for right now, how
+            // they feel, today's verse; then suggestions, progress and their shortcuts (same order on the iPhone).
             // At most three smart cards, the most useful first (HomeRanking); the feelings question always shows.
             val homeCtx = androidx.compose.ui.platform.LocalContext.current
             val homeUses by Habits.uses.collectAsState()
             val listenPlans by ListenPlanner.plans.collectAsState()
             val declarationPlans by DeclarationPlanner.plans.collectAsState()
             val cards = remember(homeUses, listenPlans, declarationPlans, state.user, state.journalEntries.size) { HomeRanking.pick(homeCtx, state, homeUses) }
-            if (HomeRanking.Card.REFLECTION in cards) SermonReflectionCard(state, onSaveJournal = { viewModel.saveJournalEntry(it) }, onNavigate = onNavigate)
-            if (HomeRanking.Card.SESSION in cards) RhythmSessionCard(state, onNavigate)
-            FeelingCard(state, onNavigate)
             if (HomeRanking.Card.FIRST_WEEK in cards) FirstWeekCard(state, wellnessRoute, onNavigate)
-            if (HomeRanking.Card.SEASON in cards) SeasonHomeCard(state = state, onOpen = onNavigate)
-            if (HomeRanking.Card.RIGHT_NOW in cards) RightNowCard(state, onNavigate)
-            // What HolySteps has learned about this person: their usual things for now, and what their days show.
-            if (HomeRanking.Card.FOR_YOU in cards) HomeForYou(state, onNavigate, onCheckIn = { viewModel.openCheckIn() }, modifier = Modifier.padding(vertical = 6.dp))
-            Spacer(Modifier.height(12.dp))
-            HomeHarmonyRings(state, isMale, onNavigate)
-            if (state.user.contentMode.isFaith && SeasonWalks.current(todayString()) != null) Spacer(Modifier.height(16.dp))
-            Spacer(Modifier.height(12.dp))
             val todayWhy = todayPlan.reasons.drop(1).firstOrNull { !it.startsWith("Check in") } ?: todayPlan.reasons.firstOrNull().orEmpty()
             val shortNight = (state.wearForInsights()?.sleep?.minutes ?: Int.MAX_VALUE) < 6 * 60
             val tonight = if (todayPlan.zone == EnergyZone.LOW || todayPlan.zone == EnergyZone.RECOVER || shortNight || sabbath)
@@ -519,12 +505,10 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                     }
                 }
             }
-
-            Spacer(Modifier.height(16.dp))
-            // The six things this person uses most, learned on this phone (their onboarding picks until then).
-            HomeShortcuts(state, onNavigate)
-            Spacer(Modifier.height(16.dp))
-
+            Spacer(Modifier.height(12.dp))
+            if (HomeRanking.Card.RIGHT_NOW in cards) RightNowCard(state, onNavigate)
+            FeelingCard(state, onNavigate)
+            Spacer(Modifier.height(12.dp))
             // What today needs (a heavy start, a tired day, a hard body day, period days, the Sabbath, a win), chosen
             // once a day and kept all day; null is the normal rotation, shown without a reason line.
             val (verseNeed, chosenVerse) = remember(today) {
@@ -580,7 +564,19 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                     }
                 }
             }
-
+            Spacer(Modifier.height(16.dp))
+            if (HomeRanking.Card.REFLECTION in cards) SermonReflectionCard(state, onSaveJournal = { viewModel.saveJournalEntry(it) }, onNavigate = onNavigate)
+            if (HomeRanking.Card.SESSION in cards) RhythmSessionCard(state, onNavigate)
+            if (HomeRanking.Card.SEASON in cards) SeasonHomeCard(state = state, onOpen = onNavigate)
+            // What HolySteps has learned about this person: their usual things for now, and what their days show.
+            if (HomeRanking.Card.FOR_YOU in cards) HomeForYou(state, onNavigate, onCheckIn = { viewModel.openCheckIn() }, modifier = Modifier.padding(vertical = 6.dp))
+            Spacer(Modifier.height(12.dp))
+            HomeHarmonyRings(state, isMale, onNavigate)
+            if (state.user.contentMode.isFaith && SeasonWalks.current(todayString()) != null) Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
+            // The six things this person uses most, learned on this phone (their onboarding picks until then).
+            HomeShortcuts(state, onNavigate)
             Spacer(Modifier.height(16.dp))
 
         // The iPhone Home ends here: the week and the help footer. Everything else lives in its own tab.
