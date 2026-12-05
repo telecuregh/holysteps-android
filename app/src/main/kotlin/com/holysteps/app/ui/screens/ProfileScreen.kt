@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.holysteps.app.data.trialOffered
 import com.holysteps.app.data.AccountDeletion
 import com.holysteps.app.data.holyDataStore
 import kotlinx.coroutines.flow.map
@@ -537,7 +538,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                             Text("Choose a plan", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text(
                                 if (com.holysteps.app.data.WebPayments.ENABLED) {
-                                    if (state.user.trialUsedAt == 0L) "Try everything free for 7 days, then plans from $10 a month"
+                                    if (state.trialOffered()) "Try everything free for 7 days, then plans from $10 a month"
                                     else "Plans from $10 a month, or all four in Complete"
                                 } else "7 plans from ${PlanTier.BASIC.priceText(BillingPeriod.MONTHLY)} a month · pick what you use",
                                 color = TextMuted, fontSize = 12.sp

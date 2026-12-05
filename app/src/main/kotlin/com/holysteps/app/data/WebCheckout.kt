@@ -136,8 +136,14 @@ object WebCheckout {
         data class Failed(val message: String) : TrialResult()
     }
 
-    /** Whether the free week could start now (POST /holysteps/api/trial/status): null = yes (or couldn't tell), else why not. */
-    suspend fun trialBlockedReason(deviceHash: String): String? = withContext(Dispatchers.IO) {
+    sealed interface TrialStatus {
+        data object Available : TrialStatus
+        data class Blocked(val reason: String) : TrialStatus
+    }
+
+    /** Whether the free week can start for this account on this phone (POST /holysteps/api/trial/status; nothing is
+     *  started). Null when there's no answer (offline, server busy): the app then offers nothing and asks again later. */
+    suspend fun trialStatus(deviceHash: String): TrialStatus? = withContext(Dispatchers.IO) {
         val user = FirebaseAuth.getInstance().currentUser ?: return@withContext null
         val token = try { user.getIdToken(false).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             ?: return@withContext null
@@ -145,7 +151,9 @@ object WebCheckout {
             catch (e: CancellationException) { throw e } catch (_: Exception) { return@withContext null }
         if (code !in 200..299) return@withContext null
         val j = try { JSONObject(text) } catch (_: Exception) { return@withContext null }
-        if (j.optBoolean("available", true)) null else j.optString("error").ifBlank { "Your free week isn't available." }
+        if (!j.has("available")) return@withContext null
+        if (j.optBoolean("available")) TrialStatus.Available
+        else TrialStatus.Blocked(j.optString("error").ifBlank { "Your free week isn't available." })
     }
 
     /** Starts the free week of Complete on this account (POST /holysteps/api/trial/start). The plans arrive on the

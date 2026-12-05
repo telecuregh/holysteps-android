@@ -713,11 +713,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
 
-        // Plans are measured against a clock that only moves forward (see PlanClock), a phone that held tracker
-        // records before they were part of a plan keeps them, and a new person's free week starts by itself.
+        // Plans are measured against a clock that only moves forward (see PlanClock), and a phone that held tracker
+        // records before they were part of a plan keeps them. The free week never starts by itself: a reinstall used to
+        // spend a phone's one free week before the person had chosen it. Ask the server whether it can still start.
         viewModelScope.launch { runPlanClock() }
         viewModelScope.launch { loadLegacyTrackers() }
-        viewModelScope.launch { autoStartTrial() }
+        viewModelScope.launch { checkTrialWhenReady() }
         // Prices and discounts are set in the admin console: show the last ones fetched at once, then fetch again.
         viewModelScope.launch {
             val kept = dataStore.data.first()[PrefKeys.STORE_PRICES_JSON]
@@ -3771,9 +3772,10 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                     android.widget.Toast.makeText(getApplication(), com.holysteps.app.i18n.tr("Your free week of everything is on until ${longDate(r.endsAt)}. 🎉"), android.widget.Toast.LENGTH_LONG).show()
                 }
                 is WebCheckout.TrialResult.Refused -> {
-                    // The server said no for good (the week was used, on this account or this phone): don't ask by itself again.
-                    if (auto) dataStore.edit { p -> p[PrefKeys.TRIAL_AUTO_DONE] = true }
-                    _state.update { it.copy(trialBusy = false, trialMessage = null, trialBlocked = r.message) }
+                    // The server said no for good (the week was used, on this account or this phone): the offer goes away.
+                    _state.update { it.copy(trialBusy = false, trialMessage = r.message, trialBlocked = r.message, trialChecked = true) }
+                    // The offer goes away with this answer, so say it where it will be seen.
+                    android.widget.Toast.makeText(getApplication(), com.holysteps.app.i18n.tr(r.message), android.widget.Toast.LENGTH_LONG).show()
                 }
                 is WebCheckout.TrialResult.Failed -> _state.update { it.copy(trialBusy = false, trialMessage = if (auto) null else r.message) }
             }
@@ -3791,10 +3793,14 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         val androidId = try {
             android.provider.Settings.Secure.getString(getApplication<android.app.Application>().contentResolver, android.provider.Settings.Secure.ANDROID_ID)
         } catch (_: Exception) { null }
-        if (androidId.isNullOrBlank()) { _state.update { it.copy(trialBlocked = "The free week isn't available on this phone.") }; return }
+        if (androidId.isNullOrBlank()) { _state.update { it.copy(trialBlocked = "The free week isn't available on this phone.", trialChecked = true) }; return }
         viewModelScope.launch {
-            val why = runCatching { WebCheckout.trialBlockedReason(WebStore.trialDeviceHash(androidId)) }.getOrNull()
-            _state.update { it.copy(trialBlocked = why) }
+            // No answer (offline, server busy): leave it unchecked, so no offer shows that might not work; asked again later.
+            when (val r = runCatching { WebCheckout.trialStatus(WebStore.trialDeviceHash(androidId)) }.getOrNull()) {
+                is WebCheckout.TrialStatus.Available -> _state.update { it.copy(trialBlocked = null, trialChecked = true) }
+                is WebCheckout.TrialStatus.Blocked -> _state.update { it.copy(trialBlocked = r.reason, trialChecked = true) }
+                else -> {}
+            }
         }
     }
 
@@ -3812,13 +3818,12 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                 val now = System.currentTimeMillis()
                 val p = dataStore.data.first()
                 val shown = (p[PrefKeys.MOMENT_SHOWN] ?: "").split(',').filter { it.isNotBlank() }.toSet()
-                // A new person's free week starts by itself (autoStartTrial): nobody is asked to choose it. Until it has
-                // started, or the server has said this account or phone already had one, no card is shown at all.
-                if (s.user.trialUsedAt == 0L && !s.user.hasAnyPlan(now) && !s.user.isPremium && p[PrefKeys.TRIAL_AUTO_DONE] != true) return@withLock
+                // Until the server has said whether the free week can start here, no card is shown (it might offer it).
+                if (s.user.trialUsedAt == 0L && !s.user.hasAnyPlan(now) && !s.user.isPremium && !s.trialChecked) return@withLock
                 val m = UpgradeMoments.pick(UpgradeMoments.Inputs(
                     faith = s.user.contentMode.isFaith, name = s.user.name, goals = s.user.goals,
                     hasPlan = s.user.hasAnyPlan(now) || s.user.isPremium,
-                    trialOpen = false,
+                    trialOpen = s.trialOffered(now),
                     walkStreak = s.walkStreakDays, prayerStreak = s.prayerStreakDays, devotionalDay = s.devotionalDay,
                     pending = p[PrefKeys.MOMENT_PENDING] ?: "", shown = shown,
                     lastShownAt = p[PrefKeys.MOMENT_LAST_AT] ?: 0L, now = now,
@@ -3847,7 +3852,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
     /** The card's main button: the free week when it is open, otherwise the plans. */
     fun acceptMoment() {
         val m = _state.value.momentOffer ?: return
-        if (m.offerTrial && _state.value.user.trialUsedAt == 0L && _state.value.trialBlocked == null) startTrial()
+        if (m.offerTrial && _state.value.trialOffered()) startTrial()
         else { _state.update { it.copy(momentOffer = null) }; showPaywall(PaywallReason.GENERIC) }
     }
 
@@ -4063,17 +4068,17 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         _legacyTrackers.value = had
     }
 
-    /** A new person's free week of everything starts by itself, once setup is done and the account has arrived. */
-    private suspend fun autoStartTrial() {
-        _state.first { it.loaded && it.hasCompletedOnboarding && it.firebaseUid.isNotBlank() && !it.isOffline }
-        // Wait for the account, so a week already used (on this account, or on this phone before a reinstall) is known first.
-        var waited = 0
-        while (!userDocSeen && waited < 60) { delay(500L); waited++ }
-        if (!userDocSeen) return
-        val u = _state.value.user
-        if (u.trialUsedAt != 0L || u.isPremium || u.planEnds.active(PlanClock.now()).isNotEmpty()) return
-        if (dataStore.data.first()[PrefKeys.TRIAL_AUTO_DONE] == true) return
-        startTrial(auto = true)
+    /** Once setup is done and the account has arrived: can the free week still start here? (Offers wait for this.)
+     *  Asked again whenever the account changes (signing in to another account). */
+    private suspend fun checkTrialWhenReady() {
+        _state.map { it.firebaseUid }.distinctUntilChanged().collectLatest { uid ->
+            _state.update { it.copy(trialChecked = false, trialBlocked = null) }
+            if (uid.isBlank()) return@collectLatest
+            _state.first { it.loaded && it.hasCompletedOnboarding && !it.isOffline }
+            var waited = 0
+            while (!userDocSeen && waited < 60) { delay(500L); waited++ }
+            refreshTrialStatus()
+        }
     }
 
     // ── Bringing data in from another app (see DataImport and BringDataScreen) ──────────

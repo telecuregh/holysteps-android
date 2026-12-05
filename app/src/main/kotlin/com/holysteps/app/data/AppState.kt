@@ -627,8 +627,11 @@ data class AppState(
     val planClock: Long = 0L,
     val trialBusy: Boolean = false,
     val trialMessage: String? = null,
-    /** Why the free week can't start on this phone/account (from the server), or null when it can. Grays the button out. */
+    /** Why the free week can't start on this phone/account (from the server), or null when it can. */
     val trialBlocked: String? = null,
+    /** The server has answered whether the free week can start for this account on this phone ([trialBlocked] says why
+     *  not). Until it has, no free-week offer shows. */
+    val trialChecked: Boolean = false,
     /** An upgrade card waiting to show (a streak, a promotion, setup just finished), or null. */
     val momentOffer: UpgradeMoment? = null,
     val webCheckoutBusy: Boolean = false,
@@ -1571,3 +1574,11 @@ data class SharedPlanInfo(val label: String, val code: String, val seats: Int, v
     /** "Couple plan", "Family plan", "Church · 25 people". */
     val title: String get() = if ('·' in name) name else "$name plan"
 }
+
+/**
+ * Whether to offer the free week at all: never used on this account, no plan running, and the server has said this
+ * account on this phone can still start it (once per account and once per phone). Someone who already had it, or whose
+ * phone already had it, sees no free-week offer anywhere: just the plans.
+ */
+fun AppState.trialOffered(now: Long = System.currentTimeMillis()): Boolean =
+    user.trialUsedAt == 0L && !user.hasAnyPlan(now) && !user.isPremium && trialChecked && trialBlocked == null

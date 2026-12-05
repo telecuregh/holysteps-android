@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.holysteps.app.data.trialOffered
 import com.holysteps.app.data.AppState
 import com.holysteps.app.data.AppViewModel
 import com.holysteps.app.data.COMPLETE_EXTRAS
@@ -115,7 +116,8 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
     var gift by remember { mutableStateOf(false) }
     var showRedeem by remember { mutableStateOf(false) }
     if (showRedeem) RedeemCodeDialog(viewModel, appState, onDismiss = { showRedeem = false })
-    val trialOpen = user.trialUsedAt == 0L && !user.hasAnyPlan(now)
+    // Only where it can really start: never used here, on this account or this phone (the server has said so).
+    val trialOpen = appState.trialOffered(now)
 
     fun buy(item: WebStore.Item) = viewModel.buyOnWebsite(item, gift)
 

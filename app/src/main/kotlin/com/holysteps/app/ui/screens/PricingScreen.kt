@@ -41,7 +41,9 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
     val running = user.runningPlans(now)
     var showRedeem by remember { mutableStateOf(false) }
     if (showRedeem) RedeemCodeDialog(viewModel, state, onDismiss = { showRedeem = false })
-    val trialOpen = user.trialUsedAt == 0L && !user.hasAnyPlan(now)
+    // Only where it can really start: never used here, on this account or this phone (the server has said so).
+    val trialOpen = state.trialOffered(now)
+    LaunchedEffect(Unit) { viewModel.refreshTrialStatus() }
     val onSite = !(WebPayments.viaPlay && WebPayments.PLAY_LINK_OUT && PlayLinkOut.available != true)
 
     Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()).padding(bottom = 60.dp)) {
