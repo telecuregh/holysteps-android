@@ -16,6 +16,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +74,7 @@ fun JourneysScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
         item {
             Box(
                 Modifier.fillMaxWidth()
-                    .background(headerBrush(Brush.verticalGradient(listOf(Deep(0xFF064E3B), BgDark))))
+                    .background(headerBrush(Brush.verticalGradient(listOf(Deep(0xFF3A2C12), BgDark))))
                     .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 20.dp)
             ) {
                 Column {
@@ -217,18 +224,25 @@ fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Uni
     val stepsThisWalk = if (started) (state.todaySteps - stepsBase).coerceAtLeast(0) else 0
     val minutes = seconds / 60
 
+    // The page itself (deep navy, or the ivory page in Light): no colored gradient, gold is the one accent.
     Column(
         Modifier.fillMaxSize()
-            .background(headerBrush(Brush.verticalGradient(listOf(Deep(0xFF1E1048), Deep(0xFF052E16), BgDark))))
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(56.dp))
-        Text(if (mindful) "🧘 Mindful Walk" else if (prayerMode) "🚶 Prayer Walk" else "🏃 Walk", color = GreenText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (mindful) Icons.Outlined.SelfImprovement else if (prayerMode) Icons.Outlined.DirectionsWalk else Icons.Outlined.DirectionsRun,
+                contentDescription = null, tint = GoldText, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(if (mindful) "Mindful Walk" else if (prayerMode) "Prayer Walk" else "Walk", color = GoldText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
         Spacer(Modifier.height(24.dp))
 
         if (finished) {
-            Text(if (mindful) "🌿" else "🙌", fontSize = 64.sp)
+            Box(Modifier.size(84.dp).clip(CircleShape).border(1.5.dp, HarmonyGoldEdge.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.TaskAlt, contentDescription = null, tint = GoldText, modifier = Modifier.size(44.dp))
+            }
             Spacer(Modifier.height(12.dp))
             Text("Walk complete", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
@@ -241,7 +255,7 @@ fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Uni
                 if (prayerMode) {
                     Text("\"The prayer of a righteous person is powerful and effective.\"",
                         color = TextPrimary, fontSize = 15.sp, lineHeight = 22.sp)
-                    Text("— James 5:16", color = PurpleText, fontSize = 12.sp)
+                    Text("— James 5:16", color = GoldText, fontSize = 12.sp)
                 } else if (mindful) {
                     Text("Nice work. A mindful walk eases stress and clears your head as well as moving your body.", color = TextPrimary, fontSize = 15.sp, lineHeight = 22.sp)
                 } else {
@@ -254,7 +268,7 @@ fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Uni
                 modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp).height(54.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = accentFill(GreenPrimary))
-            ) { Text("Done", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = PremiumText) }
+            ) { Text("Done", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = onAccent(GreenPrimary)) }
             return@Column
         }
 
@@ -262,7 +276,7 @@ fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Uni
         Text("%02d:%02d".format(minutes, seconds % 60), color = TextPrimary, fontSize = 64.sp, fontWeight = FontWeight.ExtraBold)
         Text(
             if (state.stepsFromSensor) "%,d steps this walk".format(stepsThisWalk) else "≈ %,d steps".format(minutes * 100),
-            color = GreenText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
+            color = GoldText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold
         )
         Spacer(Modifier.height(32.dp))
 
@@ -292,7 +306,7 @@ fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Uni
         if (started) {
             OutlinedButton(onClick = { promptIndex = (promptIndex + 1) % prompts.size },
                 modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth().defaultMinSize(minHeight = 52.dp)) {
-                Text(if (mindful) "Next focus →" else if (prayerMode) "Next prayer focus →" else "Next tip →", color = PurpleText, fontSize = 16.sp)
+                Text(if (mindful) "Next focus →" else if (prayerMode) "Next prayer focus →" else "Next tip →", color = GoldText, fontSize = 16.sp)
             }
         }
 
@@ -343,18 +357,27 @@ fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Uni
                         running = true
                     }
                 },
-                modifier = Modifier.weight(1f).height(54.dp),
+                modifier = Modifier.weight(1f).height(54.dp)
+                    .then(if (running) Modifier else Modifier.satinGold(RoundedCornerShape(14.dp))),
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = if (running) NeutralOverlay(0.3f) else GreenPrimary)
-            ) { Text(if (!started) "▶ Start" else if (running) "⏸ Pause" else "▶ Resume", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+                // Start and Resume are satin gold (the one accent); Pause is a quiet navy button.
+                colors = ButtonDefaults.buttonColors(containerColor = if (running) NeutralOverlay(0.3f) else Color.Transparent,
+                    contentColor = if (running) TextPrimary else HarmonyOnGold)
+            ) {
+                Icon(if (running) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (!started) "Start" else if (running) "Pause" else "Resume", fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                    color = if (running) TextPrimary else HarmonyOnGold)
+            }
             if (started) {
                 Button(
                     onClick = finishWalk,
                     enabled = seconds >= 60,
                     modifier = Modifier.weight(1f).height(54.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary))
-                ) { Text(if (seconds >= 60) "Finish" else "Walk 1 min+", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PremiumText) }
+                    colors = ButtonDefaults.buttonColors(containerColor = BgSurface, contentColor = TextPrimary),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, HarmonyGoldEdge.copy(alpha = 0.45f))
+                ) { Text(if (seconds >= 60) "Finish" else "Walk 1 min+", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TextPrimary) }
             }
         }
     }
@@ -399,7 +422,7 @@ fun PrayerListScreen(viewModel: AppViewModel, state: AppState) {
             item {
                 Box(
                     Modifier.fillMaxWidth()
-                        .background(headerBrush(Brush.verticalGradient(listOf(Deep(0xFF2D1B69), BgDark))))
+                        .background(headerBrush(Brush.verticalGradient(listOf(Deep(0xFF1C2540), BgDark))))
                         .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 20.dp)
                 ) {
                     Column {
