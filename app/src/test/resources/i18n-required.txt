@@ -11616,3 +11616,93 @@ Fertility signs, your period history, what's normal, and cycle facts
 Mental health
 Sessions, talks and Bible stories for what you're carrying
 Recent logs
+{0} steps so far today
+Begin today with one short prayer.
+Begin today with one small step.
+Begin today with one short prayer
+Begin today with one small step
+Four small steps make a Perfect Day
+Finish all 4 for a Perfect Day
+Your first Perfect Day
+Your first walk starts here
+a fresh walk tomorrow
+a short night prayer
+Let it sink in
+Start a streak today
+Ready
+for your first steps
+Distance, time and calories show up as you move.
+YOUR LAST 7 DAYS
+YOUR CYCLE
+LAST NIGHT
+WHAT YOUR DAYS SHOW
+steps a day on average
+From your own days, worked out on this phone.
+Goal {0}
+Steps for the last 7 days. Best day {0}.
+Sleep for the last 7 nights. Last night {0}.
+Cycle day {0} of {1}
+You reached your goal on {0} of the last 7 days.
+You reached your goal on {0} of the last 7 days. One more is a good next step.
+You're close to your goal most days. A short walk after a meal can close the gap.
+Short walks add up. Ten minutes after a meal is an easy place to start.
+Day {0}, period days. Many people like gentler movement and a little more rest now.
+Day {0}, follicular phase. Energy often rises in the days after a period.
+Day {0}, around ovulation. Many people feel their most energetic now.
+Day {0}, luteal phase. Steady, gentle routines often feel best before a period.
+Day {0}, luteal phase. Steady, gentle routines often feel best before a period. Be kind to yourself.
+Last night: {0}, about your usual.
+Last night: {0}, {1} min less than your usual {2}.
+Last night: {0}, {1} min more than your usual {2}.
+You walk about {0} more steps on days you pray (last {1} days).
+You walk about {0} more steps on days you do your practice (last {1} days).
+Your mood averages {0} on days you reach your step goal, {1} on other days (last {2} days).
+You sleep about {0} min longer after days you reach your step goal (last {1} days).
+Pregnancy
+Pregnancy tools
+Perimenopause
+Bleeding days
+On birth control
+{0} phase
+Move
+Nourish
+{0} logged for today · saved to your history
+Plan complete
+On target: {0}
+In a vehicle: on hold
+{0} more insight{1} with {2}
+Recorded automatically
+Done for today
+Amen, I prayed
+See the Faith plan
+Amen — received today
+Perfect! Well done.
+{0} days in a row
+3 questions · 30 seconds
+Save Entry
+Complete Day {0}
+Saved: {0}
+See how prayer days compare with the Faith plan
+Hide one verse in your heart this week
+Write your first entry today
+{0} entry
+{0} entries
+day of prayer
+Bible day
+Bible days
+Read today
+Your week starts with one quiet minute
+Unsettled
+At peace
+Full of joy
+SLEEP
+Sounds to fall asleep to
+Unlock what helps you
+BODY & ENERGY
+BACKUP
+TEMPERATURE
+ACCOUNT
+BABY
+LINK
+{0} of 4 done today
+{0} of 4 done · {1} steps so far
