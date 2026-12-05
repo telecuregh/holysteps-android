@@ -993,6 +993,11 @@ class FirebaseRepository {
         return true
     }
 
+    /** Deletes one's own check-in for [date] (a check-in made by mistake); the rules let only its owner delete it. */
+    suspend fun deleteHabitCheckIn(circleId: String, date: String, uid: String) {
+        db.collection("habitCircles").document(circleId).collection("checkins").document("${date}_$uid").delete().await()
+    }
+
     suspend fun sendHabitCheer(circleId: String, cheer: HabitCheerDoc) {
         // One cheer per sender → recipient per day (document id), so it can't be spammed.
         db.collection("habitCircles").document(circleId).collection("cheers")

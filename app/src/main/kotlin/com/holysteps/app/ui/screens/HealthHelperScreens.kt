@@ -209,8 +209,10 @@ fun HealthHelperScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
                         Text(m.name, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                         Text(m.times.joinToString(" · ") { HealthHelper.timeText(it) }, color = TextMuted, fontSize = 12.sp)
                     }
-                    if (count >= m.times.size) Text("✓ Taken", color = GreenText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    else OutlinedButton(onClick = { HealthHelper.markTaken(ctx, m.id) }) { Text("Taken") }
+                    // A dose marked by mistake (here or from the reminder) can be taken back, one at a time.
+                    if (count > 0) TextButton(onClick = { HealthHelper.undoTaken(ctx, m.id, today) }) { Text("Undo", color = TextMuted, fontSize = 12.sp) }
+                    if (count >= m.times.size) Text(if (m.times.size > 1) "✓ Taken $count/${m.times.size}" else "✓ Taken", color = GreenText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    else OutlinedButton(onClick = { HealthHelper.markTaken(ctx, m.id) }) { Text(if (count > 0) "Taken $count/${m.times.size}" else "Taken") }
                 }
                 m.times.forEach { t ->
                     HealthHelper.learnedTime(m, t, taken, today)?.let { learned ->

@@ -59,7 +59,8 @@ class HabitActions(
     val openDailyCheckIn: () -> Unit = {},
     val showPaywall: () -> Unit = {},
     val showLivePaywall: () -> Unit = {},
-    val removeMember: (String, String) -> Unit = { _, _ -> }
+    val removeMember: (String, String) -> Unit = { _, _ -> },
+    val undoCheckIn: (String) -> Unit = {}
 )
 
 @Composable
@@ -79,7 +80,8 @@ fun HabitCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
             openDailyCheckIn = { viewModel.openCheckIn() },
             showPaywall = { viewModel.showPaywall(PaywallReason.HABIT_CIRCLES) },
             showLivePaywall = { viewModel.showPaywall(PaywallReason.LIVE_ROOMS) },
-            removeMember = { id, member -> viewModel.removeGroupMember("habitCircle", id, member) }
+            removeMember = { id, member -> viewModel.removeGroupMember("habitCircle", id, member) },
+            undoCheckIn = { viewModel.undoHabitCheckIn(it) }
         )
     }
     HabitCirclesContent(state, ui, actions, onBack, onNavigate)
@@ -297,6 +299,9 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
                             Text("✓ verified", color = GreenText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
+                    Spacer(Modifier.weight(1f))
+                    // Checked in by mistake: removes today's check-in from the circle.
+                    TextButton(onClick = { actions.undoCheckIn(circleId) }) { Text("Undo", color = TextMuted, fontSize = 12.sp) }
                 }
                 proofMet == true || proof == HabitProof.MANUAL -> Button(
                     onClick = { actions.checkIn(circleId) }, modifier = Modifier.fillMaxWidth().height(50.dp),

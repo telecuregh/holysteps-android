@@ -184,6 +184,11 @@ fun PrayerGardenScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
                         GardenButton("Share testimony", primary = true, modifier = Modifier.weight(1f)) { shareTestimony(ctx, p) }
                     }
                 }
+                // Tapped by mistake: today's prayer, or "answered", can be taken back.
+                if (!p.answered && p.lastPrayedDay == today) Text("Undo today's prayer", color = TextMuted, fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable { viewModel.undoPrayForRequest(p.id); note = null }.padding(6.dp))
+                if (p.answered) Text(if (faith) "Not answered yet? Undo" else "Not yet? Undo", color = TextMuted, fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable { viewModel.unmarkPrayerAnswered(p.id); note = null }.padding(6.dp))
             }
         }
 

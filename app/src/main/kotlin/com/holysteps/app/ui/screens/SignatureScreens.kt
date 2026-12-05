@@ -489,8 +489,14 @@ fun PrayerListScreen(viewModel: AppViewModel, state: AppState) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SmallAction(if (faith) "🙏 I prayed" else "💪 I worked on it", PurplePrimary, Modifier.weight(1f)) { viewModel.prayForRequest(req.id) }
                             SmallAction(if (faith) "🙌 Answered" else "🏆 Achieved", GoldPrimary, Modifier.weight(1f)) { answeringId = req.id }
+                            // Marked answered by mistake: back to the open list.
+                            SmallAction("Undo", NeutralOverlay(0.3f)) { viewModel.unmarkPrayerAnswered(req.id) }
                             SmallAction("✕", NeutralOverlay(0.3f)) { viewModel.deletePrayerRequest(req.id) }
                         }
+                        // A tap made today by mistake can be taken back.
+                        if (req.timesPrayed > 0 && req.lastPrayedDay == com.holysteps.app.data.todayString())
+                            Text("Undo last tap", color = TextMuted, fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).clickable { viewModel.undoPrayForRequest(req.id) }.padding(6.dp))
                     } else {
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

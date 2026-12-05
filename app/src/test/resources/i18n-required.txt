@@ -11438,3 +11438,31 @@ Save your changes?
 Your changes to your period days aren't saved yet.
 Saved. You're on day {0} of your cycle
 Saved
+− Movement
+✓ Taken {0}/{1}
+Taken {0}/{1}
+Remove this reading
+Remove this set
+Undo last tap
+Undo today's prayer
+Not answered yet? Undo
+Not yet? Undo
+Undo, don't log this urge
+Recent urges
+{0} · reached out
+{0} · rode it out
+Undo, I didn't slip
+Walk added by hand: {0} steps
+Last set: {0} · {1} reps
+Couldn't undo the check-in. Check your connection and try again.
+Did you talk this week?
+This marks the week as done for both of you, and it can't be undone.
+Yes, we talked
+Did you reach out to {0}?
+They'll leave this list for the other leaders too, and it can't be undone.
+Yes, I did
+Pass the baton?
+It goes to the next person in the family right away, and it can't be taken back.
+Pass it on
+🙏 Prayed · tap to undo
+✓ This month · Undo

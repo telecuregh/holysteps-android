@@ -244,13 +244,13 @@ fun SeasonWalkScreen(viewModel: AppViewModel, state: AppState, walkId: String, o
                     Text("👣 On your walk", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(d.walk, color = TextMuted, fontSize = 14.sp, lineHeight = 21.sp)
                     Spacer(Modifier.height(14.dp))
+                    // Tapped by mistake: a prayed day can be taken back.
                     Button(
-                        onClick = { viewModel.completeSeasonDay(walk.id, shown) },
-                        enabled = !read,
+                        onClick = { if (read) viewModel.uncompleteSeasonDay(walk.id, shown) else viewModel.completeSeasonDay(walk.id, shown) },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
-                    ) { Text(if (read) "🙏 Prayed" else "I prayed this", color = HarmonyOnGold, fontWeight = FontWeight.Bold) }
+                    ) { Text(if (read) "🙏 Prayed · tap to undo" else "I prayed this", color = HarmonyOnGold, fontWeight = FontWeight.Bold) }
                     if (shown == p.dayNumber && !read) {
                         Text("Counts as today's prayer for your streak.", color = TextSubtle, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
                     }

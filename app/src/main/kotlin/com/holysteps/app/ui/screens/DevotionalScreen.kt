@@ -504,6 +504,10 @@ fun DevotionalScreen(viewModel: AppViewModel, state: AppState) {
                             Spacer(Modifier.width(8.dp))
                             Text("Day $currentDay done · the next one opens tomorrow", color = GreenPrimary.readable(), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
+                        // Completed by mistake: the day and its points come back off.
+                        TextButton(onClick = { viewModel.undoDevotionalDay() }, modifier = Modifier.align(Alignment.BottomEnd).padding(top = 52.dp)) {
+                            Text("Undo", color = TextMuted, fontSize = 12.sp)
+                        }
                     } else {
                         Button(
                             onClick = { viewModel.completeDevotionalDay() },

@@ -213,6 +213,21 @@ fun FreedomState.withCheckIn(c: FreedomCheckIn): FreedomState =
 
 fun FreedomState.withUrge(u: UrgeLog): FreedomState = copy(urges = (urges + u).sortedBy { it.atMs }.takeLast(MAX_URGES))
 
+/** Removes one logged urge (saved by mistake). */
+fun FreedomState.withoutUrge(atMs: Long, struggleId: String): FreedomState =
+    copy(urges = urges.filterNot { it.atMs == atMs && it.struggleId == struggleId })
+
+/**
+ * Takes back a slip's "Start again" right after it: the struggle as it was [before] (its run and clean days), that
+ * day's check-in as it was (or none), and the slip's urge entry logged at [atMs].
+ */
+fun FreedomState.undoSlip(before: FreedomState, struggleId: String, date: String, atMs: Long): FreedomState {
+    val old = before.struggles.firstOrNull { it.id == struggleId } ?: return this
+    val oldCheck = before.checkInFor(struggleId, date)
+    val s = withStruggle(old).withoutUrge(atMs, struggleId)
+    return s.copy(checkIns = (s.checkIns.filterNot { it.struggleId == struggleId && it.date == date } + listOfNotNull(oldCheck)).sortedBy { it.date })
+}
+
 fun FreedomState.withStruggle(s: FreedomStruggle): FreedomState =
     copy(struggles = struggles.map { if (it.id == s.id) s else it })
 

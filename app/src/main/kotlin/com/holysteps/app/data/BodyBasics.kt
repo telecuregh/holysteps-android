@@ -157,6 +157,10 @@ object BodyBasics {
     fun markTrackDay(ctx: Context, trackId: String, day: Int) {
         _tracks.value = _tracks.value + (trackId to ((_tracks.value[trackId] ?: emptySet()) + day)); save(ctx)
     }
+    /** Un-marks a track day marked done by mistake. */
+    fun unmarkTrackDay(ctx: Context, trackId: String, day: Int) {
+        _tracks.value = _tracks.value + (trackId to ((_tracks.value[trackId] ?: emptySet()) - day)); save(ctx)
+    }
 
     private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 }

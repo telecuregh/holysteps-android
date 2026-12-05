@@ -51,6 +51,15 @@ internal fun parseAwardCounts(raw: String, today: String): Map<String, Int> {
  * Takes one of today's [perDay] awards under [key]. Returns the new stored string, or null when today's limit is
  * already used up (the action still works; it just stops paying points).
  */
+/** Gives back one of today's awards under [key] (a tap taken back); null when none was used today. */
+internal fun returnDailyAward(raw: String, today: String, key: String): String? {
+    val counts = parseAwardCounts(raw, today).toMutableMap()
+    val used = counts[key] ?: 0
+    if (used <= 0) return null
+    if (used == 1) counts.remove(key) else counts[key] = used - 1
+    return today + "|" + counts.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
+}
+
 internal fun takeDailyAward(raw: String, today: String, key: String, perDay: Int): String? {
     val counts = parseAwardCounts(raw, today).toMutableMap()
     val used = counts[key] ?: 0

@@ -509,7 +509,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable(Screen.Coach.route) { SkyGlass {
                     CoachScreen(
                         state = state, onBack = { navController.popBackStack() }, onNavigate = go, onCheckIn = { vm.openCheckIn() },
-                        onAmen = { vm.markCoachWordRead() }, onRefreshNote = { vm.refreshAdaptiveCoachNote() }, viewModel = vm
+                        onAmen = { vm.markCoachWordRead() }, onUndoAmen = { vm.unmarkCoachWordRead() }, onRefreshNote = { vm.refreshAdaptiveCoachNote() }, viewModel = vm
                     )
                 } }
                 composable(Screen.CoachRoutine.route) { entry -> SkyGlass {

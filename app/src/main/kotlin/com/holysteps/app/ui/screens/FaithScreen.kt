@@ -178,7 +178,7 @@ fun FaithScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .clickable(onClickLabel = if (done) "Prayed" else "Mark as prayed") { viewModel.completePrayerItem(i) }
+                                    .clickable(onClickLabel = if (done) "Undo" else "Mark as prayed") { viewModel.completePrayerItem(i) }
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -230,7 +230,7 @@ fun FaithScreen(
                             .clip(CircleShape)
                             .background(if (bibleRead) HarmonyGoldButton else BgSurface)
                             .border(1.dp, if (bibleRead) Color.Transparent else HarmonyGoldEdge.copy(alpha = 0.35f), CircleShape)
-                            .clickable { viewModel.completeBibleReading() },
+                            .clickable(onClickLabel = if (bibleRead) "Undo" else "Mark read") { viewModel.toggleBibleReading() },
                         contentAlignment = Alignment.Center
                     ) {
                         if (bibleRead) {
@@ -454,8 +454,14 @@ internal fun TraditionPracticeCard(state: AppState) {
                         Text("Repetitions today", color = TextMuted, fontSize = 11.sp)
                         Text("$taps", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
                     }
-                    Button(onClick = { taps++ }, colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary))) {
-                        Text("Pray it again", fontSize = 13.sp, color = PremiumText)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // A tap too many comes off (never below 0).
+                        OutlinedButton(onClick = { if (taps > 0) taps-- }, enabled = taps > 0, modifier = Modifier.padding(end = 8.dp)) {
+                            Text("−", fontSize = 16.sp, color = TextPrimary)
+                        }
+                        Button(onClick = { taps++ }, colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary))) {
+                            Text("Pray it again", fontSize = 13.sp, color = PremiumText)
+                        }
                     }
                 }
                 Spacer(Modifier.height(10.dp))

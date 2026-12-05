@@ -99,6 +99,13 @@ object CareSignals {
         prefs()?.edit()?.putString("parent_dismissed", d)?.apply()
     }
 
+    /** Forgets the answer for a walk (an answer tapped by mistake), so the question shows again. */
+    fun clearPrayerWalk(walkId: String) {
+        val m = _prayerWalks.value - walkId
+        _prayerWalks.value = m
+        prefs()?.edit()?.putString("prayer_walks", m.entries.joinToString(";") { "${it.key}=${if (it.value) 1 else 0}" })?.apply()
+    }
+
     fun answerPrayerWalk(walkId: String, yes: Boolean) {
         val m = (_prayerWalks.value + (walkId to yes)).entries.toList().takeLast(200).associate { it.key to it.value }
         _prayerWalks.value = m

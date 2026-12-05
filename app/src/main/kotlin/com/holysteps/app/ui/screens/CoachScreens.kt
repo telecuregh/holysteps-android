@@ -196,6 +196,7 @@ fun CoachScreen(
     onNavigate: (String) -> Unit,
     onCheckIn: () -> Unit,
     onAmen: () -> Unit,
+    onUndoAmen: () -> Unit = {},
     onRefreshNote: () -> Unit,
     viewModel: AppViewModel? = null
 ) {
@@ -361,7 +362,10 @@ fun CoachScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 if (state.coachWordDoneToday) {
-                    Text(if (faith) "✅ Amen — received today" else "✅ Done for today", color = GreenText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (faith) "✅ Amen — received today" else "✅ Done for today", color = GreenText, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onUndoAmen) { Text("Undo", color = TextMuted, fontSize = 12.sp) }
+                    }
                 } else {
                     OutlinedButton(onClick = onAmen, shape = RoundedCornerShape(12.dp)) {
                         Text(if (faith) "Amen · +5 pts" else "Done · +5 pts", color = TextPrimary, fontWeight = FontWeight.SemiBold)

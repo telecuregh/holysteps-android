@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -93,7 +94,10 @@ fun MorningLightScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
             }
             Spacer(Modifier.height(12.dp))
             when {
-                done -> Text("✓ Morning light done today" + (if (streak > 1) " · $streak mornings in a row" else ""), color = Sun, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                done -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("✓ Morning light done today" + (if (streak > 1) " · $streak mornings in a row" else ""), color = Sun, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text("Undo", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { viewModel.unnoteMorningLight() }.padding(10.dp))
+                }
                 timerLeft > 0 -> {
                     Text("Stay out: ${timerLeft / 60}:${"%02d".format(Locale.US, timerLeft % 60)}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text("Walking counts too. Stop anytime", color = TextMuted, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { timerLeft = -1 }.padding(vertical = 4.dp))

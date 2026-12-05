@@ -544,6 +544,22 @@ internal fun FreedomHome(state: AppState, fs: FreedomState, onAwardPoints: (Int)
                     Text("Plan something else for those moments.", color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
+            // ── Recent urges: one logged by mistake can be removed ──
+            val recentUrges = fs.urges.filter { it.struggleId == active.id && it.outcome != UrgeOutcome.SLIPPED }.takeLast(5).reversed()
+            if (recentUrges.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                FCard {
+                    CardTitle("Recent urges")
+                    val fmt = remember { java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US) }
+                    recentUrges.forEach { u ->
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(fmt.format(java.util.Date(u.atMs)) + if (u.outcome == UrgeOutcome.REACHED_OUT) " · reached out" else " · rode it out",
+                                color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { FreedomStore.update { it.withoutUrge(u.atMs, u.struggleId) } }) { Text("Remove", color = TextMuted, fontSize = 12.sp) }
+                        }
+                    }
+                }
+            }
 
             // ── Life insights ──
             val signals = remember(state.checkIns, state.stepHistory) { lifeSignalsFrom(state) }
@@ -1306,6 +1322,8 @@ fun FreedomUrgeScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () 
     val isThis = playback.journeyId == journey.id && (playback.active || playback.finished)
     var phase by rememberSaveable { mutableStateOf(startPhase) }
     var reachedOut by rememberSaveable { mutableStateOf(false) }
+    // The urge note just saved (time, struggle), so a mistaken Save can be taken back from the next step.
+    var savedUrge by remember { mutableStateOf<Pair<Long, String>?>(null) }
     val narrator = state.narratorVoice()
     LaunchedEffect(narrator) { VoicePacks.ensure(context, narrator, "freedom") }
     LaunchedEffect(isThis, playback.finished) {
@@ -1504,10 +1522,12 @@ fun FreedomUrgeScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () 
                     Button(
                         onClick = {
                             active?.let { a ->
+                                val at = System.currentTimeMillis()
                                 FreedomStore.update {
-                                    it.withUrge(UrgeLog(System.currentTimeMillis(), a.id, intensity, triggers,
+                                    it.withUrge(UrgeLog(at, a.id, intensity, triggers,
                                         if (reachedOut) UrgeOutcome.REACHED_OUT else UrgeOutcome.RODE_IT_OUT))
                                 }
+                                savedUrge = at to a.id
                             }
                             phase = UrgePhase.DONE
                         },
@@ -1540,6 +1560,12 @@ fun FreedomUrgeScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () 
                         onClick = onBack, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(27.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1F1147))
                     ) { Text("Done", fontWeight = FontWeight.Bold) }
+                    // Saved by mistake: the note comes off the log.
+                    savedUrge?.let { (at, id) ->
+                        TextButton(onClick = { FreedomStore.update { it.withoutUrge(at, id) }; savedUrge = null; onBack() }) {
+                            Text("Undo, don't log this urge", color = Color.White.copy(alpha = 0.8f))
+                        }
+                    }
                 }
             }
         }
@@ -1562,13 +1588,15 @@ private fun GlassButton(label: String, modifier: Modifier, onClick: () -> Unit) 
 @Composable
 fun FreedomSlipScreen(viewModel: AppViewModel, onBack: () -> Unit, onOpenMusic: (() -> Unit)? = null) {
     FreedomGate(onBack = onBack) { fs ->
-        FreedomSlipContent(fs, onAwardPoints = { viewModel.awardPoints(it) }, onBack = onBack, onOpenMusic = onOpenMusic)
+        FreedomSlipContent(fs, onAwardPoints = { viewModel.awardPoints(it) }, onBack = onBack, onOpenMusic = onOpenMusic,
+            onTakeBackPoints = { viewModel.takeBackPoints(it) })
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FreedomSlipContent(fs: FreedomState, onAwardPoints: (Int) -> Unit, onBack: () -> Unit, startDone: Boolean = false, onOpenMusic: (() -> Unit)? = null) {
+internal fun FreedomSlipContent(fs: FreedomState, onAwardPoints: (Int) -> Unit, onBack: () -> Unit, startDone: Boolean = false, onOpenMusic: (() -> Unit)? = null,
+                                onTakeBackPoints: (Int) -> Unit = {}) {
     run {
         val active = fs.active
         if (active == null) {
@@ -1581,6 +1609,8 @@ internal fun FreedomSlipContent(fs: FreedomState, onAwardPoints: (Int) -> Unit, 
         var triggers by remember { mutableStateOf(setOf<UrgeTrigger>()) }
         var change by rememberSaveable { mutableStateOf("") }
         var done by rememberSaveable { mutableStateOf(startDone) }
+        // What "Start again" changed, so it can be taken back right after: (state before, struggle, date, time, points).
+        var slipUndo by remember { mutableStateOf<SlipUndo?>(null) }
 
         Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState())) {
             FreedomTopBar("", onBack)
@@ -1631,6 +1661,7 @@ internal fun FreedomSlipContent(fs: FreedomState, onAwardPoints: (Int) -> Unit, 
                         onClick = {
                             val now = System.currentTimeMillis()
                             val today = todayString()
+                            val before = FreedomStore.state.value
                             val first = FreedomStore.updateReturning { s ->
                                 val st = s.struggles.firstOrNull { it.id == active.id } ?: return@updateReturning s to false
                                 s.withStruggle(st.slipped(now).copy(focusTip = change.ifBlank { st.focusTip }))
@@ -1639,6 +1670,7 @@ internal fun FreedomSlipContent(fs: FreedomState, onAwardPoints: (Int) -> Unit, 
                                     (s.checkInFor(st.id, today) == null)
                             } == true
                             if (first) onAwardPoints(FREEDOM_CHECKIN_POINTS)
+                            slipUndo = SlipUndo(before, active.id, today, now, if (first) FREEDOM_CHECKIN_POINTS else 0)
                             done = true
                         },
                         modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(27.dp),
@@ -1649,6 +1681,14 @@ internal fun FreedomSlipContent(fs: FreedomState, onAwardPoints: (Int) -> Unit, 
                     val current = fs.active ?: active
                     Spacer(Modifier.height(12.dp))
                     Text("Back on your feet.", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    // Tapped by mistake: puts the counter, the day's check-in and the log back as they were.
+                    slipUndo?.let { u ->
+                        TextButton(onClick = {
+                            FreedomStore.update { it.undoSlip(u.before, u.struggleId, u.date, u.atMs) }
+                            onTakeBackPoints(u.points)
+                            slipUndo = null; done = false
+                        }, contentPadding = PaddingValues(0.dp)) { Text("Undo, I didn't slip", color = PurpleText, fontSize = 13.sp) }
+                    }
                     Spacer(Modifier.height(10.dp))
                     Text(
                         "Your counter starts again, but you're not starting over. Every clean day still counts.",
@@ -2071,3 +2111,6 @@ fun FreedomPlanScreen(viewModel: AppViewModel, onBack: () -> Unit) {
         }
     }
 }
+
+/** What a slip's "Start again" changed, kept on screen so it can be taken back right after. */
+private data class SlipUndo(val before: FreedomState, val struggleId: String, val date: String, val atMs: Long, val points: Int)

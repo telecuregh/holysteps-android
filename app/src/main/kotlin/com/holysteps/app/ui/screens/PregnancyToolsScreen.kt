@@ -32,7 +32,10 @@ object PregTools {
 
     /** Kick sessions: "date,minutes" for the time it took to reach 10 movements. */
     fun kicks(ctx: Context): List<Pair<String, Int>> = (com.holysteps.app.data.LocalCrypto.openString(p(ctx).getString("kicks", "")) ?: "").split(";").mapNotNull { e -> e.split(",").takeIf { it.size == 2 }?.let { it[1].toIntOrNull()?.let { m -> it[0] to m } } }
-    fun addKick(ctx: Context, minutes: Int) = p(ctx).edit().putString("kicks", com.holysteps.app.data.LocalCrypto.sealString((kicks(ctx) + (LocalDate.now().toString() to minutes)).takeLast(30).joinToString(";") { "${it.first},${it.second}" })).apply()
+    fun addKick(ctx: Context, minutes: Int) = saveKicks(ctx, kicks(ctx) + (LocalDate.now().toString() to minutes))
+    /** Removes a saved session logged by mistake ([i] counts from the oldest). */
+    fun removeKick(ctx: Context, i: Int) = saveKicks(ctx, kicks(ctx).toMutableList().also { if (i in it.indices) it.removeAt(i) })
+    private fun saveKicks(ctx: Context, l: List<Pair<String, Int>>) = p(ctx).edit().putString("kicks", com.holysteps.app.data.LocalCrypto.sealString(l.takeLast(30).joinToString(";") { "${it.first},${it.second}" })).apply()
 
     /** Appointments: "date|note". */
     fun appts(ctx: Context): List<Pair<String, String>> = (com.holysteps.app.data.LocalCrypto.openString(p(ctx).getString("appts", "")) ?: "").split("\n").mapNotNull { e -> e.split("|", limit = 2).takeIf { it.size == 2 && it[0].length == 10 }?.let { it[0] to it[1] } }.sortedBy { it.first }
@@ -125,12 +128,19 @@ fun PregnancyToolsScreen(onBack: () -> Unit) {
                         if (kicks >= 10) { PregTools.addKick(ctx, ((System.currentTimeMillis() - kickStart) / 60_000L).toInt().coerceAtLeast(1)); PregTools.endSession(ctx); kickStart = 0L; tick++ }
                         else PregTools.saveSession(ctx, kickStart, kicks)
                     }
+                    // A tap by mistake comes off the count (never below 0).
+                    PtBtn("− Movement") { if (kicks > 0) { kicks--; PregTools.saveSession(ctx, kickStart, kicks) } }
                     PtBtn("Cancel") { PregTools.endSession(ctx); kickStart = 0L }
                 }
                 if (now - kickStart > 2 * 3_600_000L) Text("Fewer than 10 movements in 2 hours. Call your provider or labor and delivery now. Don't wait.", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
             }
             val ks = remember(tick) { PregTools.kicks(ctx) }
-            ks.takeLast(5).reversed().forEach { (d, m) -> Text("$d · 10 movements in $m min", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp)) }
+            ks.withIndex().toList().takeLast(5).reversed().forEach { (i, k) ->
+                Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${k.first} · 10 movements in ${k.second} min", color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text("Remove", color = HarmonyGoldEdge, fontSize = 11.sp, modifier = Modifier.clickable { PregTools.removeKick(ctx, i); tick++ }.padding(6.dp))
+                }
+            }
             if (ks.size >= 3) { val avg = ks.dropLast(1).takeLast(7).map { it.second }.average(); if (ks.last().second > avg * 2 && ks.last().second > 30) Text("That was slower than your usual. If baby's movement seems less than normal, call your provider. Don't wait until the next day.", color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
             Text("What matters most is a change from your baby's usual pattern. Weaker, slower or fewer movements than normal, or none you can feel, are a reason to call your provider or go in now, whatever the count says. Kick counting helps you notice; it can't promise that everything is fine.", color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
         }
@@ -155,9 +165,13 @@ fun PregnancyToolsScreen(onBack: () -> Unit) {
             } else {
                 Text("Lasting ${mmss(now - cStart)}", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
-                PtBtn("Contraction ended", Modifier.fillMaxWidth()) {
-                    contractions += cStart to System.currentTimeMillis(); cStart = 0L
-                    PregTools.setContractionStart(ctx, 0L); PregTools.saveContractions(ctx, contractions.toList())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PtBtn("Contraction ended", Modifier.weight(1f)) {
+                        contractions += cStart to System.currentTimeMillis(); cStart = 0L
+                        PregTools.setContractionStart(ctx, 0L); PregTools.saveContractions(ctx, contractions.toList())
+                    }
+                    // Started by mistake: nothing is saved.
+                    PtBtn("Cancel") { cStart = 0L; PregTools.setContractionStart(ctx, 0L) }
                 }
             }
             contractions.takeLast(6).reversed().let { last ->
@@ -174,7 +188,10 @@ fun PregnancyToolsScreen(onBack: () -> Unit) {
                 Text(if (firstNow) "Your contractions have been about 5 minutes apart and about a minute long for an hour (the 5-1-1 pattern). Call your provider or head to the hospital now."
                     else "Your contractions have been regular, about 7 minutes apart or closer, for an hour. After a previous birth labor can move fast: call your provider or head to the hospital now.", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp)
             }
-            if (contractions.isNotEmpty()) Text("Clear", color = HarmonyGoldEdge, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp).clickable { contractions.clear(); PregTools.saveContractions(ctx, emptyList()) })
+            if (contractions.isNotEmpty()) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Text("Undo last", color = HarmonyGoldEdge, fontSize = 11.sp, modifier = Modifier.clickable { contractions.removeAt(contractions.lastIndex); PregTools.saveContractions(ctx, contractions.toList()) })
+                Text("Clear", color = HarmonyGoldEdge, fontSize = 11.sp, modifier = Modifier.clickable { contractions.clear(); PregTools.saveContractions(ctx, emptyList()) })
+            }
             Text("Call right away, whatever the timer says, if your water breaks, you have bleeding, the baby moves less, you have constant severe pain, or you are before 37 weeks and having regular contractions. If you've given birth before, live far from the hospital, or had a C-section, your provider may want you in sooner. Follow their numbers. In an emergency, call your local emergency number.",
                 color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
         }

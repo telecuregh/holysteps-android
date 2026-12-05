@@ -69,6 +69,8 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
     var confirmDelete by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { com.holysteps.app.data.CareSignals.init(ctx) }
     val prayerAnswers by com.holysteps.app.data.CareSignals.prayerWalks.collectAsState()
+    // The prayer "Yes, I prayed" ticked on this screen (-1: none), so a mistaken Yes can be taken back.
+    var walkPrayer by remember(id) { mutableIntStateOf(-1) }
 
     Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(44.dp))
@@ -88,6 +90,11 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
             Chip(if (record.venue == WalkVenue.OUTDOOR) "🌳 Outdoor" else "🏠 Indoor", GreenPrimary)
             if (record.auto) Chip("📱 Recorded automatically", Color(0xFF38BDF8))
             if (prayerAnswers[record.id] == true) Chip("🙏 Prayer walk", GoldPrimary)
+            if (record.id in prayerAnswers && record.auto) Text("Undo", color = TextMuted, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                if (walkPrayer >= 0) viewModel.unmarkPrayerItem(walkPrayer)
+                walkPrayer = -1
+                com.holysteps.app.data.CareSignals.clearPrayerWalk(record.id)
+            }.padding(6.dp))
         }
         Spacer(Modifier.height(12.dp))
         // Recorded by itself: was it a prayer walk? Yes counts as today's prayer (and keeps the streak).
@@ -102,8 +109,9 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
                         modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(TextPrimary.copy(alpha = 0.92f)).clickable {
                             com.holysteps.app.data.CareSignals.answerPrayerWalk(record.id, true)
                             val next = state.prayerDone.indexOfFirst { !it }
-                            if (next >= 0 && com.holysteps.app.data.todayString() == java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(record.startMs)))
-                                viewModel.completePrayerItem(next)
+                            if (next >= 0 && com.holysteps.app.data.todayString() == java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(record.startMs))) {
+                                viewModel.markPrayerItem(next); walkPrayer = next
+                            }
                         }.padding(horizontal = 14.dp, vertical = 8.dp))
                     Text("Not this time", color = TextPrimary, fontSize = 13.sp,
                         modifier = Modifier.clip(RoundedCornerShape(18.dp)).border(1.dp, NeutralOverlay(0.2f), RoundedCornerShape(18.dp))

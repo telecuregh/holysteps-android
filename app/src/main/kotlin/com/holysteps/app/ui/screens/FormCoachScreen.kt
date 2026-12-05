@@ -42,6 +42,7 @@ import com.holysteps.app.data.Feature
 import com.holysteps.app.data.canUse
 import com.holysteps.app.data.AppViewModel
 import com.holysteps.app.data.FormExercise
+import com.holysteps.app.data.FormCoachSet
 import com.holysteps.app.data.PaywallReason
 import com.holysteps.app.data.TrainingCues
 import com.holysteps.app.ui.components.GlassCard
@@ -77,6 +78,10 @@ fun FormCoachScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
             FormCoachExercisePicker(
                 totalSets = state.formCoachSets,
                 totalReps = state.formCoachReps,
+                lastSet = state.formCoachLog.lastOrNull()?.takeIf {
+                    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(it.loggedMs)) == com.holysteps.app.data.todayString()
+                },
+                onUndoLast = { viewModel.undoLastFormCoachSet() },
                 onBack = onBack,
                 onPick = { selectedExercise = it }
             )
@@ -141,6 +146,8 @@ private fun FormCoachLockedView(onBack: () -> Unit, onUnlock: () -> Unit) {
 private fun FormCoachExercisePicker(
     totalSets: Int,
     totalReps: Int,
+    lastSet: FormCoachSet?,
+    onUndoLast: () -> Unit,
     onBack: () -> Unit,
     onPick: (FormExercise) -> Unit
 ) {
@@ -162,6 +169,14 @@ private fun FormCoachExercisePicker(
                     )
                     if (totalSets > 0) {
                         Text("$totalSets ${if (totalSets == 1) "set" else "sets"} · $totalReps ${if (totalReps == 1) "rep" else "reps"} all-time", color = TextMuted, fontSize = 12.sp)
+                    }
+                    // A set ended by mistake today can be taken back.
+                    lastSet?.let { l ->
+                        val label = FormExercise.entries.firstOrNull { it.name == l.exercise }?.label ?: l.exercise
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Last set: $label · ${l.reps} reps", color = TextMuted, fontSize = 12.sp)
+                            TextButton(onClick = onUndoLast) { Text("Undo", color = HarmonyAccent, fontSize = 12.sp) }
+                        }
                     }
                 }
             }

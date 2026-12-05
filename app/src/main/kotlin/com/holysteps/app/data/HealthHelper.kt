@@ -308,6 +308,20 @@ object HealthHelper {
         prefs(ctx).edit().putString("taken", LocalCrypto.sealString(serializeTaken(_taken.value))).apply()
     }
 
+    /** Takes back the last dose of [medId] marked taken on [date] (in the app or from the reminder's Taken button). */
+    fun undoTaken(ctx: Context, medId: String, date: String = LocalDateTime.now().toLocalDate().toString()) {
+        val next = withoutLastTaken(_taken.value, medId, date)
+        if (next.size == _taken.value.size) return
+        _taken.value = next
+        prefs(ctx).edit().putString("taken", LocalCrypto.sealString(serializeTaken(_taken.value))).apply()
+    }
+
+    /** [list] without the latest dose of [medId] on [date] (by time of day, then the order it was logged). */
+    fun withoutLastTaken(list: List<Taken>, medId: String, date: String): List<Taken> {
+        val i = list.indices.filter { list[it].medId == medId && list[it].date == date }.maxWithOrNull(compareBy({ list[it].minute }, { it })) ?: return list
+        return list.filterIndexed { j, _ -> j != i }
+    }
+
     /** How many times this medicine was marked taken today. */
     fun takenToday(medId: String, today: String) = _taken.value.count { it.medId == medId && it.date == today }
 

@@ -118,7 +118,7 @@ fun MindScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clickable(onClickLabel = if (isDone) "Done" else "Mark as done") { viewModel.completePrayerItem(i) }
+                                .clickable(onClickLabel = if (isDone) "Undo" else "Mark as done") { viewModel.completePrayerItem(i) }
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

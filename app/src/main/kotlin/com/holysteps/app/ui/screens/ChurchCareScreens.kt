@@ -222,7 +222,15 @@ fun ChurchCareSection(viewModel: AppViewModel, state: AppState, ch: ChurchUiStat
             Text(if (talked) "You've talked this week. Thank you." else "Give them a call or a visit this week, even ten minutes.",
                 color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(8.dp))
-            if (!talked) CareButton("We talked this week", Modifier.fillMaxWidth()) { viewModel.markBuddyTalked(pid) }
+            // Saved on the church's server and can't be taken back, so it asks first.
+            var confirmTalk by remember { mutableStateOf(false) }
+            if (!talked) CareButton("We talked this week", Modifier.fillMaxWidth()) { confirmTalk = true }
+            if (confirmTalk) AlertDialog(
+                onDismissRequest = { confirmTalk = false },
+                title = { Text("Did you talk this week?") },
+                text = { Text("This marks the week as done for both of you, and it can't be undone.") },
+                confirmButton = { TextButton(onClick = { confirmTalk = false; viewModel.markBuddyTalked(pid) }) { Text("Yes, we talked") } },
+                dismissButton = { TextButton(onClick = { confirmTalk = false }) { Text("Cancel") } })
             Text("${CareBuddies.weeksTalked(b)} of ${CareBuddies.WEEKS} weeks so far", color = TextSubtle, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
@@ -266,7 +274,14 @@ fun ChurchCareSection(viewModel: AppViewModel, state: AppState, ch: ChurchUiStat
                     Text(care.name.ifBlank { "Member" }, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text("Quiet for ${ChurchQuiet.daysQuiet(care, today)} days", color = TextMuted, fontSize = 12.sp)
                 }
-                CareButton("I reached out", filled = false) { viewModel.markCareChecked(uid) }
+                var confirmReach by remember { mutableStateOf(false) }
+                CareButton("I reached out", filled = false) { confirmReach = true }
+                if (confirmReach) AlertDialog(
+                    onDismissRequest = { confirmReach = false },
+                    title = { Text("Did you reach out to ${care.name.ifBlank { "them" }}?") },
+                    text = { Text("They'll leave this list for the other leaders too, and it can't be undone.") },
+                    confirmButton = { TextButton(onClick = { confirmReach = false; viewModel.markCareChecked(uid) }) { Text("Yes, I did") } },
+                    dismissButton = { TextButton(onClick = { confirmReach = false }) { Text("Cancel") } })
             }
         }
 

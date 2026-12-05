@@ -141,6 +141,15 @@ object PrefKeys {
     /** Every day she bled, with its flow ("yyyy-MM-dd:medium|…", see PeriodDays). PERIOD_STARTS and LAST_PERIOD are
      *  worked out from these (plus starts logged before days were kept) and written beside them for every older reader. */
     val PERIOD_DAYS          = stringPreferencesKey("period_days")
+    /** What today's prayer-tile marks changed, so un-marking one takes back exactly that (see PrayerUndo). */
+    val PRAYER_UNDO          = stringPreferencesKey("prayer_undo")
+    /** "date|the last-read date before it", so today's Bible reading marked by mistake can be taken back. */
+    val BIBLE_UNDO           = stringPreferencesKey("bible_undo")
+    /** Today's taps that can be taken back (UndoStack lines): prayer-request "I prayed" and manual walks. */
+    val PRAYER_TAP_UNDO      = stringPreferencesKey("prayer_tap_undo")
+    val MANUAL_WALK_UNDO     = stringPreferencesKey("manual_walk_undo")
+    /** A season-walk day prayed today and the prayer streak as it was before it moved ("date;key;streak;last;comeback;shields;active;bonus"). */
+    val SEASON_UNDO          = stringPreferencesKey("season_undo")
     val PACING_MODE          = booleanPreferencesKey("pacing_mode")
     val PACING_DAYS          = stringPreferencesKey("pacing_days")
     val BODY_CONDITIONS      = stringPreferencesKey("body_conditions")
@@ -340,6 +349,22 @@ private fun MutablePreferences.award(pts: Int) {
     val lifetimeBase = this[PrefKeys.LIFETIME_POINTS] ?: (this[PrefKeys.REWARD_POINTS] ?: 0)
     this[PrefKeys.REWARD_POINTS]   = (this[PrefKeys.REWARD_POINTS] ?: 0) + pts
     this[PrefKeys.LIFETIME_POINTS] = lifetimeBase + pts
+}
+
+/** Takes back points given for a tap undone (never below zero). */
+private fun MutablePreferences.unaward(pts: Int) {
+    if (pts <= 0) return
+    val lifetimeBase = this[PrefKeys.LIFETIME_POINTS] ?: (this[PrefKeys.REWARD_POINTS] ?: 0)
+    this[PrefKeys.REWARD_POINTS]   = ((this[PrefKeys.REWARD_POINTS] ?: 0) - pts).coerceAtLeast(0)
+    this[PrefKeys.LIFETIME_POINTS] = (lifetimeBase - pts).coerceAtLeast(0)
+}
+
+/** Undoes one [awardCapped] under [key] made today: gives the day's slot back and takes its [pts]. Returns the points taken. */
+private fun MutablePreferences.unawardCapped(key: String, pts: Int): Int {
+    val next = returnDailyAward(this[PrefKeys.DAILY_AWARD_COUNTS] ?: "", todayString(), key) ?: return 0
+    this[PrefKeys.DAILY_AWARD_COUNTS] = next
+    unaward(pts)
+    return pts
 }
 
 /** Takes one of today's [perDay] awards under [key]; false when today's limit is already used up. */
@@ -1257,6 +1282,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         cycleSigns = CycleSigns.parse(prefs[PrefKeys.CYCLE_SIGNS]),
                         periodStarts = CycleSigns.mergeStarts((prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|")),
                         periodDays = periodDays,
+                        manualWalksToday = UndoStack.entries(prefs[PrefKeys.MANUAL_WALK_UNDO], today).mapNotNull { ManualWalkUndo.parse(it)?.steps },
                         legacyPeriodStarts = PeriodDays.legacyStarts(
                             (prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|") + listOfNotNull(prefs[PrefKeys.LAST_PERIOD]), periodDays),
                         pacingMode = prefs[PrefKeys.PACING_MODE] ?: false,
@@ -1682,7 +1708,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prayerNames = listOf("Morning prayer", "Gratitude", "Intercession", "Evening prayer")
     private val isFaith: Boolean get() = _state.value.user.contentMode.isFaith
 
+    /**
+     * Marks prayer [index] done for today, or, when it already is, un-marks it (as iOS toggles them): its date, points and
+     * the all-four bonus come back off, and once no prayer of today is left the streak goes back to what it was.
+     */
     fun completePrayerItem(index: Int) {
+        if (_state.value.prayerDone.getOrElse(index) { false }) unmarkPrayerItem(index) else markPrayerItem(index)
+    }
+
+    /** Marks prayer [index] done for today (never un-marks: for "I prayed" buttons that tick the next prayer). */
+    fun markPrayerItem(index: Int) {
         viewModelScope.launch {
             val today = todayString()
             var streakEvent: RewardEvent? = null
@@ -1698,10 +1733,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if ((prefs[key] ?: "") == today) return@editAndCelebrate 0
                 prefs[key] = today
                 var pts = 10
+                var undo = PrayerUndo.today(prefs[PrefKeys.PRAYER_UNDO], today)
 
                 // Any prayer counts toward the daily prayer streak
+                val before = PrayerUndo.Record(today, bumped = true, prevStreak = prefs[PrefKeys.PRAYER_STREAK] ?: 0,
+                    prevLast = prefs[PrefKeys.LAST_PRAYER_DATE] ?: "", prevComeback = prefs[comebackKey(PrefKeys.PRAYER_STREAK)] ?: "",
+                    prevShields = prefs[PrefKeys.STREAK_SHIELDS] ?: 0,
+                    hadActiveDay = today in (prefs[PrefKeys.ACTIVE_DAYS] ?: "").split("|"))
                 val bump = prefs.bumpStreak(PrefKeys.PRAYER_STREAK, PrefKeys.LAST_PRAYER_DATE, today)
                 if (bump.changed) {
+                    undo = before.copy(itemPts = undo.itemPts, allFourPts = undo.allFourPts, order = undo.order, streakPts = bump.milestoneBonus ?: 0)
                     val days = (prefs[PrefKeys.ACTIVE_DAYS] ?: "").split("|").filter { it.isNotBlank() }
                     prefs[PrefKeys.ACTIVE_DAYS] = (days + today).distinct().takeLast(400).joinToString("|")
                     val bonus = bump.milestoneBonus
@@ -1718,19 +1759,73 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val allFour = listOf(PrefKeys.PRAYER_0_DATE, PrefKeys.PRAYER_1_DATE, PrefKeys.PRAYER_2_DATE, PrefKeys.PRAYER_3_DATE)
                     .all { (prefs[it] ?: "") == today }
                 if (allFour) pts += 20
+                prefs[PrefKeys.PRAYER_UNDO] = PrayerUndo.serialize(PrayerUndo.marked(undo, index, 10, if (allFour) 20 else 0))
                 prefs.award(pts)
                 pts
             }
             streakEvent?.let { celebrate(it) }
         }
     }
-    fun incrementPrayerStreak() = completePrayerItem(0)
 
-    /** "Amen, I prayed" in Pray about…: counts as today's next prayer, so it keeps the prayer streak like any other. */
-    fun prayedFromGuide() {
+    private val prayerKeys = listOf(PrefKeys.PRAYER_0_DATE, PrefKeys.PRAYER_1_DATE, PrefKeys.PRAYER_2_DATE, PrefKeys.PRAYER_3_DATE)
+
+    /** Takes back prayer [index] marked today (see [completePrayerItem] and PrayerUndo). */
+    fun unmarkPrayerItem(index: Int) = viewModelScope.launch {
+        val today = todayString()
+        val key = prayerKeys.getOrNull(index) ?: return@launch
+        dataStore.edit { prefs ->
+            if ((prefs[key] ?: "") != today) return@edit
+            prefs.remove(key)
+            val stillDone = prayerKeys.count { (prefs[it] ?: "") == today }
+            // A season-walk day prayed today also holds today's streak, so it stays.
+            val read = (prefs[PrefKeys.SEASON_READ] ?: "").split("|").toSet()
+            val seasonToday = SeasonWalks.ALL.any { w -> runCatching { "${w.id}:${w.dayNumber(today)}" in read }.getOrDefault(false) }
+            val u = PrayerUndo.unmark(PrayerUndo.today(prefs[PrefKeys.PRAYER_UNDO], today), index, stillDone, seasonToday)
+            val r = PrayerUndo.today(prefs[PrefKeys.PRAYER_UNDO], today)
+            if (u.restoreStreak) {
+                prefs[PrefKeys.PRAYER_STREAK] = r.prevStreak
+                if (r.prevLast.isBlank()) prefs.remove(PrefKeys.LAST_PRAYER_DATE) else prefs[PrefKeys.LAST_PRAYER_DATE] = r.prevLast
+                if (r.prevComeback.isBlank()) prefs.remove(comebackKey(PrefKeys.PRAYER_STREAK)) else prefs[comebackKey(PrefKeys.PRAYER_STREAK)] = r.prevComeback
+                prefs[PrefKeys.STREAK_SHIELDS] = r.prevShields
+                if (!r.hadActiveDay) prefs[PrefKeys.ACTIVE_DAYS] = (prefs[PrefKeys.ACTIVE_DAYS] ?: "").split("|").filter { it.isNotBlank() && it != today }.joinToString("|")
+            }
+            prefs[PrefKeys.PRAYER_UNDO] = PrayerUndo.serialize(u.record)
+            prefs.unaward(u.points)
+        }
+    }
+
+    /** Un-marks the prayer marked most recently today ("Undo" beside "I prayed" buttons). */
+    fun undoLastPrayer() {
+        viewModelScope.launch {
+            val prefs = dataStore.data.first()
+            val rec = PrayerUndo.today(prefs[PrefKeys.PRAYER_UNDO], todayString())
+            val last = rec.order.lastOrNull() ?: _state.value.prayerDone.indexOfLast { it }.takeIf { it >= 0 } ?: return@launch
+            unmarkPrayerItem(last)
+        }
+    }
+    fun incrementPrayerStreak() = markPrayerItem(0)
+
+    /** Marks today's next prayer that isn't done yet; returns its index, or -1 when all four are done. */
+    fun markNextPrayer(): Int {
         val next = _state.value.prayerDone.indexOfFirst { !it }
-        if (next >= 0) completePrayerItem(next)
-        else viewModelScope.launch { editAndCelebrate("Amen", "🙏") { prefs -> prefs.awardCapped("pray_about", 3, 5) } }
+        if (next >= 0) markPrayerItem(next)
+        return next
+    }
+
+    /**
+     * "Amen, I prayed" in Pray about…: counts as today's next prayer, so it keeps the prayer streak like any other.
+     * Returns the prayer it marked (-1: all four were done, so it paid the small "pray about" points instead), for [undoPrayedFromGuide].
+     */
+    fun prayedFromGuide(): Int {
+        val next = markNextPrayer()
+        if (next < 0) viewModelScope.launch { editAndCelebrate("Amen", "🙏") { prefs -> prefs.awardCapped("pray_about", 3, 5) } }
+        return next
+    }
+
+    /** Takes back an "Amen, I prayed" tapped by mistake: the prayer it marked, or its "pray about" points. */
+    fun undoPrayedFromGuide(marked: Int) {
+        if (marked >= 0) unmarkPrayerItem(marked)
+        else viewModelScope.launch { dataStore.edit { it.unawardCapped("pray_about", 5) } }
     }
 
     // ── Bible ─────────────────────────────────────────────────────────────────
@@ -1739,6 +1834,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val today = todayString()
             editAndCelebrate("Bible reading done", "📖") { prefs ->
                 if ((prefs[PrefKeys.LAST_BIBLE_DATE] ?: "") == today) return@editAndCelebrate 0
+                prefs[PrefKeys.BIBLE_UNDO] = today + "|" + (prefs[PrefKeys.LAST_BIBLE_DATE] ?: "")
                 prefs[PrefKeys.LAST_BIBLE_DATE] = today
                 prefs[PrefKeys.BIBLE_DAY]       = (prefs[PrefKeys.BIBLE_DAY] ?: 1) + 1
                 prefs.award(15)
@@ -1747,6 +1843,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun advanceBibleDay() = completeBibleReading()
+
+    /** The plan card's check: marks today's reading, or takes back one marked today (day, date and its 15 points). */
+    fun toggleBibleReading() {
+        if (!_state.value.bibleReadToday) { completeBibleReading(); return }
+        viewModelScope.launch {
+            val today = todayString()
+            dataStore.edit { prefs ->
+                val undo = prefs[PrefKeys.BIBLE_UNDO] ?: ""
+                if ((prefs[PrefKeys.LAST_BIBLE_DATE] ?: "") != today || undo.substringBefore('|') != today) return@edit
+                val prev = undo.substringAfter('|', "")
+                if (prev.isBlank()) prefs.remove(PrefKeys.LAST_BIBLE_DATE) else prefs[PrefKeys.LAST_BIBLE_DATE] = prev
+                prefs[PrefKeys.BIBLE_DAY] = ((prefs[PrefKeys.BIBLE_DAY] ?: 1) - 1).coerceAtLeast(1)
+                prefs.remove(PrefKeys.BIBLE_UNDO)
+                prefs.unaward(15)
+            }
+        }
+    }
 
     /**
      * A chapter read or heard to its end in the Bible. It counts as today's Bible reading, and as the next
@@ -1970,7 +2083,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * [typedIn]: nothing measured these steps, so they count in your own day but not in groups. [wearable]: a ring or
      * watch counted this many today (see [addPastSteps]).
      */
-    private suspend fun addTodaySteps(typedIn: Boolean = false, wearable: Long? = null, deltaFor: (existing: Int) -> Int) {
+    private suspend fun addTodaySteps(typedIn: Boolean = false, wearable: Long? = null, recordUndo: Boolean = false, deltaFor: (existing: Int) -> Int) {
         val today = todayString()
         val stateGoal = _state.value.user.stepGoal
         val dayTarget = try { _state.value.todayStepTarget(today) } catch (_: Exception) { 0 }
@@ -1981,6 +2094,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             vouchedByWearable(prefs, today, existing, wearable)
             val steps = withinDay(existing, deltaFor(existing))
             if (steps <= 0) return@editAndCelebrate 0
+            // For a walk added by hand: what it changes, so it can be taken back (undoManualWalk).
+            val before = if (recordUndo) ManualWalkUndo(steps, 0, prevStreak = prefs[PrefKeys.WALK_STREAK] ?: 0,
+                prevGoalDate = prefs[PrefKeys.LAST_WALK_GOAL_DATE] ?: "", prevComeback = prefs[comebackKey(PrefKeys.WALK_STREAK)] ?: "",
+                prevShields = prefs[PrefKeys.STREAK_SHIELDS] ?: 0) else null
+            val journeysBefore = (prefs[PrefKeys.COMPLETED_JOURNEYS] ?: "").split("|").toSet()
             if (typedIn || (wearable != null && anotherAccountsDay(prefs, today))) holdBack(prefs, today, steps)
             val newTotal = existing + steps
             prefs[PrefKeys.TODAY_STEPS]    = newTotal
@@ -2001,11 +2119,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val goal = if (dayTarget > 0 && stateGoal == fullGoal) minOf(dayTarget, fullGoal) else fullGoal
             // A pacing rest day has no goal to chase: walking extra then is exactly what pacing tries to prevent.
             val pacingRest = today in prefs.pacingRestDays()
-            if (!pacingRest && newTotal >= goal && (prefs[PrefKeys.LAST_WALK_GOAL_DATE] ?: "") != today) {
+            val reached = !pacingRest && newTotal >= goal && (prefs[PrefKeys.LAST_WALK_GOAL_DATE] ?: "") != today
+            val pts = if (reached) {
                 val (goalPts, goalEvent) = prefs.awardWalkGoal(today)
                 if (goalEvent != null) streakEvent = goalEvent
                 goalPts + journeyPts
             } else journeyPts
+            if (before != null) {
+                val finished = (prefs[PrefKeys.COMPLETED_JOURNEYS] ?: "").split("|").firstOrNull { it.isNotBlank() && it !in journeysBefore } ?: ""
+                prefs[PrefKeys.MANUAL_WALK_UNDO] = UndoStack.push(prefs[PrefKeys.MANUAL_WALK_UNDO], today,
+                    before.copy(points = pts, reachedGoal = reached, finishedJourney = finished).serialize())
+            }
+            pts
         }
         streakEvent?.let { celebrate(it) }
     }
@@ -2205,6 +2330,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val first = (prefs[PrefKeys.COACH_WORD_DATE] ?: "") != today
                 prefs[PrefKeys.COACH_WORD_DATE] = today
                 if (first) { prefs.award(5); 5 } else 0
+            }
+        }
+    }
+
+    /** Takes back today's "Amen" on the coach word (tapped by mistake), with its 5 points. */
+    fun unmarkCoachWordRead() {
+        val today = todayString()
+        viewModelScope.launch {
+            dataStore.edit { prefs ->
+                if ((prefs[PrefKeys.COACH_WORD_DATE] ?: "") != today) return@edit
+                prefs.remove(PrefKeys.COACH_WORD_DATE)
+                prefs.unaward(5)
             }
         }
     }
@@ -2552,7 +2689,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun logManualWalk(minutes: Int) {
         if (minutes <= 0) return
-        viewModelScope.launch { addTodaySteps(typedIn = true) { minutes.coerceAtMost(120) * 100 } }
+        viewModelScope.launch { addTodaySteps(typedIn = true, recordUndo = true) { minutes.coerceAtMost(120) * 100 } }
+    }
+
+    /**
+     * Takes back the last walk added by hand today: its steps (from the day, the total, the history and the steps held
+     * out of groups), its points, and the goal, streak and journey it reached, as they were before it.
+     */
+    fun undoManualWalk() = viewModelScope.launch {
+        val today = todayString()
+        dataStore.edit { prefs ->
+            val (rest, entry) = UndoStack.pop(prefs[PrefKeys.MANUAL_WALK_UNDO], today)
+            val u = ManualWalkUndo.parse(entry) ?: return@edit
+            prefs[PrefKeys.MANUAL_WALK_UNDO] = rest
+            if ((prefs[PrefKeys.LAST_STEP_DATE] ?: "") == today) {
+                val left = ((prefs[PrefKeys.TODAY_STEPS] ?: 0) - u.steps).coerceAtLeast(0)
+                prefs[PrefKeys.TODAY_STEPS] = left
+                prefs[PrefKeys.STEP_HISTORY] = serializeStepHistory(parseStepHistory(prefs[PrefKeys.STEP_HISTORY] ?: "") + (today to left))
+            }
+            prefs[PrefKeys.TOTAL_STEPS] = ((prefs[PrefKeys.TOTAL_STEPS] ?: 0L) - u.steps).coerceAtLeast(0L)
+            val uncounted = parseStepHistory(prefs[PrefKeys.UNCOUNTED_STEPS] ?: "")
+            uncounted[today]?.let { held ->
+                prefs[PrefKeys.UNCOUNTED_STEPS] = serializeStepHistory(uncounted + (today to (held - u.steps).coerceAtLeast(0)))
+            }
+            if (u.reachedGoal) {
+                prefs[PrefKeys.WALK_STREAK] = u.prevStreak
+                if (u.prevGoalDate.isBlank()) prefs.remove(PrefKeys.LAST_WALK_GOAL_DATE) else prefs[PrefKeys.LAST_WALK_GOAL_DATE] = u.prevGoalDate
+                if (u.prevComeback.isBlank()) prefs.remove(comebackKey(PrefKeys.WALK_STREAK)) else prefs[comebackKey(PrefKeys.WALK_STREAK)] = u.prevComeback
+                prefs[PrefKeys.STREAK_SHIELDS] = u.prevShields
+            }
+            if (u.finishedJourney.isNotBlank()) prefs[PrefKeys.COMPLETED_JOURNEYS] =
+                (prefs[PrefKeys.COMPLETED_JOURNEYS] ?: "").split("|").filter { it.isNotBlank() && it != u.finishedJourney }.joinToString("|")
+            prefs.unaward(u.points)
+        }
     }
 
     // ── Prayer list ───────────────────────────────────────────────────────────
@@ -2575,19 +2744,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun prayForRequest(id: String) {
         viewModelScope.launch {
             dataStore.edit { prefs ->
+                val today = todayString()
                 val list = parsePrayerRequests(prefs[prefs.requestsKey()] ?: "[]")
+                val req = list.firstOrNull { it.id == id } ?: return@edit
+                val newDay = req.lastPrayedDay != today
                 prefs[prefs.requestsKey()] = serializePrayerRequests(
                     list.map {
                         if (it.id != id) it
-                        else {
-                            val today = todayString()
-                            val newDay = it.lastPrayedDay != today
-                            it.copy(timesPrayed = it.timesPrayed + 1,
+                        else it.copy(timesPrayed = it.timesPrayed + 1,
                                 daysPrayed = if (newDay) it.daysPrayed + 1 else it.daysPrayed,
                                 lastPrayedDay = today)
-                        }
                     })
-                prefs.awardCapped("prayer_tap", 5, 2)
+                val pts = prefs.awardCapped("prayer_tap", 5, 2)
+                // Kept for today so a mistaken tap can be taken back exactly (see undoPrayForRequest).
+                prefs[PrefKeys.PRAYER_TAP_UNDO] = UndoStack.push(prefs[PrefKeys.PRAYER_TAP_UNDO], today,
+                    listOf(id, if (newDay) "1" else "0", req.lastPrayedDay, pts.toString()).joinToString(","))
+            }
+        }
+    }
+
+    /** Takes back the last "I prayed" on a request: its count, the day it added and its points. */
+    fun undoPrayForRequest(id: String) {
+        viewModelScope.launch {
+            dataStore.edit { prefs ->
+                val today = todayString()
+                val list = parsePrayerRequests(prefs[prefs.requestsKey()] ?: "[]")
+                val req = list.firstOrNull { it.id == id } ?: return@edit
+                val (rest, entry) = UndoStack.pop(prefs[PrefKeys.PRAYER_TAP_UNDO], today) { it.substringBefore(',') == id }
+                val f = entry?.split(",")
+                // Without a record (tapped before this update) a tap made today still comes off; its day goes too.
+                val newDay = f?.getOrNull(1)?.let { it == "1" } ?: (req.lastPrayedDay == today)
+                val prevDay = f?.getOrNull(2) ?: ""
+                if (entry == null && req.lastPrayedDay != today) return@edit
+                prefs[PrefKeys.PRAYER_TAP_UNDO] = rest
+                prefs[prefs.requestsKey()] = serializePrayerRequests(list.map {
+                    if (it.id != id) it
+                    else it.copy(timesPrayed = (it.timesPrayed - 1).coerceAtLeast(0),
+                        daysPrayed = if (newDay) (it.daysPrayed - 1).coerceAtLeast(0) else it.daysPrayed,
+                        lastPrayedDay = if (newDay) prevDay else it.lastPrayedDay)
+                })
+                val pts = f?.getOrNull(3)?.toIntOrNull() ?: 2
+                if (pts > 0) prefs.unawardCapped("prayer_tap", pts)
             }
         }
     }
@@ -2609,6 +2806,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     })
                 prefs.award(25)
                 25
+            }
+        }
+    }
+
+    /** Takes back "Answered" tapped by mistake: the request is open again and its 25 points come off. */
+    fun unmarkPrayerAnswered(id: String) {
+        viewModelScope.launch {
+            dataStore.edit { prefs ->
+                val list = parsePrayerRequests(prefs[prefs.requestsKey()] ?: "[]")
+                if (list.none { it.id == id && it.answered }) return@edit
+                prefs[prefs.requestsKey()] = serializePrayerRequests(list.map { if (it.id == id) it.copy(answeredMs = 0L, testimony = "") else it })
+                prefs.unaward(25)
             }
         }
     }
@@ -2672,6 +2881,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** Takes back the last Form Coach set (ended by mistake), if it was today: its reps, count and points. */
+    fun undoLastFormCoachSet() = viewModelScope.launch {
+        dataStore.edit { prefs ->
+            val log = parseFormCoachLog(prefs[PrefKeys.FORM_COACH_LOG] ?: "[]")
+            val last = log.lastOrNull() ?: return@edit
+            if (dayOf(last.loggedMs) != todayString()) return@edit
+            prefs[PrefKeys.FORM_COACH_LOG] = serializeFormCoachLog(log.dropLast(1))
+            prefs[PrefKeys.FORM_COACH_SETS] = ((prefs[PrefKeys.FORM_COACH_SETS] ?: 0) - 1).coerceAtLeast(0)
+            prefs[PrefKeys.FORM_COACH_REPS] = ((prefs[PrefKeys.FORM_COACH_REPS] ?: 0) - last.reps).coerceAtLeast(0)
+            prefs.unaward((last.reps + last.goodFormReps).coerceAtMost(40))
+        }
+    }
+
+    private fun dayOf(ms: Long): String = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(ms))
 
     private fun serializeFormCoachLog(list: List<FormCoachSet>): String {
         val arr = JSONArray()
@@ -2943,6 +3167,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Takes back today's devotional day (completed by mistake): the plan goes back a day and its 20 points come off. */
+    fun undoDevotionalDay() {
+        viewModelScope.launch {
+            val today = todayString()
+            dataStore.edit { prefs ->
+                if ((prefs[PrefKeys.DEVOTIONAL_DATE] ?: "") != today) return@edit
+                prefs.remove(PrefKeys.DEVOTIONAL_DATE)
+                prefs[PrefKeys.DEVOTIONAL_DAY] = ((prefs[PrefKeys.DEVOTIONAL_DAY] ?: 1) - 1).coerceAtLeast(1)
+                prefs.unaward(20)
+            }
+        }
+    }
+
     // ── Sleep ────────────────────────────────────────────────────────────────
 
     fun setSleepTimerMinutes(minutes: Int) = viewModelScope.launch {
@@ -2982,6 +3219,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         dataStore.edit { p ->
             val days = (p[PrefKeys.MORNING_LIGHT_DAYS] ?: "").split("|").filter { it.isNotBlank() }.toMutableSet()
             if (days.add(today)) p[PrefKeys.MORNING_LIGHT_DAYS] = days.sorted().takeLast(120).joinToString("|")
+        }
+    }
+
+    /** Takes back today's morning light (marked by mistake). */
+    fun unnoteMorningLight() = viewModelScope.launch {
+        val today = todayString()
+        dataStore.edit { p ->
+            val days = (p[PrefKeys.MORNING_LIGHT_DAYS] ?: "").split("|").filter { it.isNotBlank() && it != today }
+            p[PrefKeys.MORNING_LIGHT_DAYS] = days.joinToString("|")
         }
     }
 
@@ -3234,7 +3480,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 prefs[PrefKeys.SEASON_READ] = read.sorted().takeLast(400).joinToString("|")
                 var pts = 15
                 if (day == walk.dayNumber(today)) {
+                    val snapshot = listOf(today, key, (prefs[PrefKeys.PRAYER_STREAK] ?: 0).toString(), prefs[PrefKeys.LAST_PRAYER_DATE] ?: "",
+                        prefs[comebackKey(PrefKeys.PRAYER_STREAK)] ?: "", (prefs[PrefKeys.STREAK_SHIELDS] ?: 0).toString(),
+                        if (today in (prefs[PrefKeys.ACTIVE_DAYS] ?: "").split("|")) "1" else "0")
                     val bump = prefs.bumpStreak(PrefKeys.PRAYER_STREAK, PrefKeys.LAST_PRAYER_DATE, today)
+                    // So "Undo" can put the streak back exactly (see uncompleteSeasonDay).
+                    if (bump.changed) prefs[PrefKeys.SEASON_UNDO] = snapshot.joinToString(";")
                     if (bump.changed) {
                         val days = (prefs[PrefKeys.ACTIVE_DAYS] ?: "").split("|").filter { it.isNotBlank() }
                         prefs[PrefKeys.ACTIVE_DAYS] = (days + today).distinct().takeLast(400).joinToString("|")
@@ -3251,6 +3502,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 pts
             }
             streakEvent?.let { celebrate(it) }
+        }
+    }
+
+    /**
+     * Takes back "I prayed this" on a season-walk day: the day, its 15 points (and the all-days bonus it completed), and,
+     * when it was today's only prayer and moved the streak, the streak as it was.
+     */
+    fun uncompleteSeasonDay(walkId: String, day: Int) {
+        val walk = SeasonWalks.byId(walkId) ?: return
+        val key = "$walkId:$day"
+        viewModelScope.launch {
+            val today = todayString()
+            dataStore.edit { prefs ->
+                val read = (prefs[PrefKeys.SEASON_READ] ?: "").split("|").filter { it.isNotBlank() }.toMutableSet()
+                val wasAll = (1..walk.dayCount).all { "$walkId:$it" in read }
+                if (!read.remove(key)) return@edit
+                prefs[PrefKeys.SEASON_READ] = read.sorted().joinToString("|")
+                prefs.unaward(15 + if (wasAll) 100 else 0)
+                val f = (prefs[PrefKeys.SEASON_UNDO] ?: "").split(";")
+                val tileToday = prayerKeys.any { (prefs[it] ?: "") == today }
+                if (f.size == 7 && f[0] == today && f[1] == key && !tileToday) {
+                    prefs[PrefKeys.PRAYER_STREAK] = f[2].toIntOrNull() ?: 0
+                    if (f[3].isBlank()) prefs.remove(PrefKeys.LAST_PRAYER_DATE) else prefs[PrefKeys.LAST_PRAYER_DATE] = f[3]
+                    if (f[4].isBlank()) prefs.remove(comebackKey(PrefKeys.PRAYER_STREAK)) else prefs[comebackKey(PrefKeys.PRAYER_STREAK)] = f[4]
+                    prefs[PrefKeys.STREAK_SHIELDS] = f[5].toIntOrNull() ?: 0
+                    if (f[6] != "1") prefs[PrefKeys.ACTIVE_DAYS] = (prefs[PrefKeys.ACTIVE_DAYS] ?: "").split("|").filter { it.isNotBlank() && it != today }.joinToString("|")
+                    prefs.remove(PrefKeys.SEASON_UNDO)
+                }
+            }
         }
     }
 
@@ -3573,6 +3853,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { dataStore.edit { prefs -> prefs.award(pts) } }
     }
 
+    /** Takes back points given for something undone right after (never below zero). */
+    fun takeBackPoints(pts: Int) {
+        if (pts <= 0) return
+        viewModelScope.launch { dataStore.edit { prefs -> prefs.unaward(pts) } }
+    }
+
     fun completeAudioSession(sessionId: String) {
         // Freedom's urge sessions are private: never logged with the Sanctuary history.
         if (isFreedomJourney(sessionId)) return
@@ -3599,8 +3885,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             // A finished prayer session is a prayer: it ticks today's next one, so the prayer log fills itself.
             if (firstToday && _state.value.user.contentMode.isFaith) {
-                val next = _state.value.prayerDone.indexOfFirst { !it }
-                if (next >= 0) completePrayerItem(next)
+                markNextPrayer()
             }
         }
     }
@@ -6314,11 +6599,36 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     }
 
     /** Points for the day's first circle check-in only — joining more circles can't farm points. */
-    private suspend fun awardHabitCheckIn(title: String, emoji: String) {
+    /** The circle whose check-in paid today's habit points ("date|circleId"), so undoing that one takes them back. */
+    private var habitPointsFrom = ""
+
+    private suspend fun awardHabitCheckIn(title: String, emoji: String, circleId: String = "") {
         val today = todayString()
         editAndCelebrate(title, emoji) { prefs ->
             if ((prefs[PrefKeys.HABIT_POINTS_DATE] ?: "") == today) 0
-            else { prefs[PrefKeys.HABIT_POINTS_DATE] = today; prefs.award(10); 10 }
+            else { prefs[PrefKeys.HABIT_POINTS_DATE] = today; prefs.award(10); habitPointsFrom = "$today|$circleId"; 10 }
+        }
+    }
+
+    /**
+     * Takes back today's check-in in a circle (made by mistake): the check-in document is deleted on the server (the
+     * rules let its owner delete it, the same document the check-in created) and its points come off. It is not made
+     * again automatically today.
+     */
+    fun undoHabitCheckIn(circleId: String) {
+        val uid = _state.value.firebaseUid.ifBlank { return }
+        val today = todayString()
+        viewModelScope.launch {
+            try {
+                repo.deleteHabitCheckIn(circleId, today, uid)
+                habitAutoChecked += "$today|$circleId"
+                if (habitPointsFrom == "$today|$circleId") {
+                    habitPointsFrom = ""
+                    dataStore.edit { prefs -> if ((prefs[PrefKeys.HABIT_POINTS_DATE] ?: "") == today) { prefs.remove(PrefKeys.HABIT_POINTS_DATE); prefs.unaward(10) } }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+                habitMessage("Couldn't undo the check-in. Check your connection and try again.")
+            }
         }
     }
 
@@ -6338,7 +6648,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                     HabitCheckinDoc(uid = uid, name = habitDisplayName(), date = today, verified = met == true, note = note.trim().take(140), createdAt = System.currentTimeMillis())
                 )
                 habitAutoChecked += "$today|$circleId"
-                if (created) awardHabitCheckIn("Checked in · ${circle.name}", circle.emoji.ifBlank { "✅" })
+                if (created) awardHabitCheckIn("Checked in · ${circle.name}", circle.emoji.ifBlank { "✅" }, circleId)
             } catch (_: Exception) {
                 habitMessage("Couldn't check in — you're offline. It'll work once you reconnect.")
             }
@@ -6359,7 +6669,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                     val created = repo.habitCheckIn(
                         id, HabitCheckinDoc(uid = uid, name = habitDisplayName(), date = today, verified = true, createdAt = System.currentTimeMillis())
                     )
-                    if (created) awardHabitCheckIn("Auto check-in ✓ ${c.name}", c.emoji.ifBlank { "✅" })
+                    if (created) awardHabitCheckIn("Auto check-in ✓ ${c.name}", c.emoji.ifBlank { "✅" }, id)
                 } catch (_: Exception) {
                     habitAutoChecked -= key // retry on the next change
                 }

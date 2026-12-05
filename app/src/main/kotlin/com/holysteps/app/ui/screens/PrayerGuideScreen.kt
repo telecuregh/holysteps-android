@@ -151,6 +151,7 @@ fun PrayerTopicScreen(viewModel: AppViewModel, state: AppState, topicId: String,
     var forSomeone by rememberSaveable(topicId) { mutableStateOf(false) }
     var name by rememberSaveable(topicId) { mutableStateOf("") }
     var prayed by rememberSaveable(topicId) { mutableStateOf(false) }
+    var guideMarked by rememberSaveable(topicId) { mutableIntStateOf(-1) }
     var added by rememberSaveable(topicId) { mutableStateOf(false) }
     val who = PrayerGuide.cleanName(name).takeIf { forSomeone && it.isNotEmpty() }
     val prayer = topic.prayer(who)
@@ -310,7 +311,7 @@ fun PrayerTopicScreen(viewModel: AppViewModel, state: AppState, topicId: String,
                 onClick = {
                     stopReading()
                     prayed = true
-                    viewModel.prayedFromGuide()
+                    guideMarked = viewModel.prayedFromGuide()
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
                 shape = RoundedCornerShape(16.dp),
@@ -318,7 +319,11 @@ fun PrayerTopicScreen(viewModel: AppViewModel, state: AppState, topicId: String,
             ) { Text("🙏 Amen, I prayed", color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
         } else {
             GlassCard(Modifier.padding(horizontal = 20.dp)) {
-                Text("Amen.", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Amen.", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    // Tapped by mistake: takes back the prayer it marked.
+                    TextButton(onClick = { viewModel.undoPrayedFromGuide(guideMarked); prayed = false }) { Text("Undo", color = TextMuted, fontSize = 13.sp) }
+                }
                 Text(if (who != null) "Keep praying for $who. You can come back to this anytime." else "You can come back to this anytime.",
                     color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(10.dp))

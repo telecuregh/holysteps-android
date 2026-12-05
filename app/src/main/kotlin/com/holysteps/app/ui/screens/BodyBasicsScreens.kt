@@ -15,6 +15,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.holysteps.app.i18n.tr
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -339,6 +342,10 @@ fun StrengthLogScreen(onBack: () -> Unit) {
                     Text("Set ${i + 1}", color = TextMuted, fontSize = 13.sp, modifier = Modifier.width(48.dp))
                     NumField("Reps", reps, { v -> sets = sets.toMutableList().also { it[i] = v to lb } }, Modifier.weight(1f), decimal = false)
                     NumField("lb (0 = body)", lb, { v -> sets = sets.toMutableList().also { it[i] = reps to v } }, Modifier.weight(1f))
+                    // A set added by mistake comes off (the form always keeps one).
+                    if (sets.size > 1) Text("✕", color = TextMuted, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                        .semantics { contentDescription = tr("Remove this set") }
+                        .clickable(role = Role.Button) { sets = sets.filterIndexed { j, _ -> j != i } }.padding(8.dp))
                 }
             }
             Text("+ Add a set", color = PurpleText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
@@ -431,6 +438,10 @@ fun NumbersScreen(state: AppState, onBack: () -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(k.label, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Text("$shown ${k.unit}", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            // Removes this reading (logged by mistake); the one before it shows again.
+                            Text("✕", color = TextMuted, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(8.dp))
+                                .semantics { contentDescription = tr("Remove this reading") }
+                                .clickable(role = Role.Button) { BodyBasics.removeReading(ctx, r) }.padding(8.dp))
                         }
                         verdict?.let { Text(it.words, color = bandColor(it.band).readable(), fontSize = 13.sp, lineHeight = 18.sp) }
                         if (prev != null && k != NumberKind.BP) {
@@ -515,7 +526,7 @@ fun MindTrackScreen(id: String, state: AppState, onNavigate: (String) -> Unit, o
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Chip("Open journal", false, modifier = Modifier.weight(1f)) { onNavigate("journal") }
-                            Chip(if (isDone) "Done ✓" else "Mark done", isDone, modifier = Modifier.weight(1f)) { if (!isDone) { BodyBasics.markTrackDay(ctx, t.id, day); if (day < 7) open = day + 1 } }
+                            Chip(if (isDone) "Done ✓" else "Mark done", isDone, modifier = Modifier.weight(1f)) { if (!isDone) { BodyBasics.markTrackDay(ctx, t.id, day); if (day < 7) open = day + 1 } else BodyBasics.unmarkTrackDay(ctx, t.id, day) }
                         }
                     }
                 }

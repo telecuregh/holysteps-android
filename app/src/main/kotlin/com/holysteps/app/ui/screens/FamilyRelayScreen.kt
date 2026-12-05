@@ -140,8 +140,15 @@ fun FamilyRelayScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Un
                                         modifier = Modifier.padding(vertical = 3.dp))
                                 }
                                 Spacer(Modifier.height(12.dp))
+                                var confirmPass by remember { mutableStateOf(false) }
+                                if (confirmPass) AlertDialog(
+                                    onDismissRequest = { confirmPass = false },
+                                    title = { Text("Pass the baton?") },
+                                    text = { Text("It goes to the next person in the family right away, and it can't be taken back.") },
+                                    confirmButton = { TextButton(onClick = { confirmPass = false; viewModel.passBaton() }) { Text("Pass it on") } },
+                                    dismissButton = { TextButton(onClick = { confirmPass = false }) { Text("Cancel") } })
                                 Button(
-                                    onClick = { viewModel.passBaton() },
+                                    onClick = { confirmPass = true },
                                     colors = ButtonDefaults.buttonColors(containerColor = if (ready) Color(0xFFFB923C) else Color(0xFF2D2140)),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.fillMaxWidth().height(48.dp)

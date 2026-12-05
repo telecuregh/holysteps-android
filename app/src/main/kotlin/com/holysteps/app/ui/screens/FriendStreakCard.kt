@@ -225,10 +225,14 @@ fun TodayStepCard(viewModel: AppViewModel, state: AppState, onPray: () -> Unit, 
             Spacer(Modifier.height(12.dp))
             StreakButton(if (faith) "Pray now" else "Start now", primary = true, modifier = Modifier.fillMaxWidth(), onClick = onPray)
             Text(if (faith) "I already prayed today" else "I already did it today", color = HarmonyPeachItalic, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.fillMaxWidth().clickable { viewModel.completePrayerItem(state.prayerDone.indexOf(false).coerceAtLeast(0)) }.padding(vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().clickable { viewModel.markNextPrayer() }.padding(vertical = 12.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         } else {
-            Text("Done for today 🙌", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Done for today 🙌", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                // Tapped by mistake: takes back the prayer marked last (and the streak, when it was today's only one).
+                Text("Undo", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable { viewModel.undoLastPrayer() }.padding(8.dp))
+            }
             Spacer(Modifier.height(4.dp))
             Text(if (streak == 1) "1 day in a row" else "$streak days in a row", color = TextMuted, fontSize = 13.sp)
             if (streak in STREAK_SHARE_DAYS) {

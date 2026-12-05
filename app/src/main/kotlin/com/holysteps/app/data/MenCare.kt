@@ -164,7 +164,15 @@ object MenCare {
         val a = LocalDate.ofEpochDay(d); val n = LocalDate.now()
         return a.year == n.year && a.month == n.month
     }
-    fun markSelfCheck(ctx: Context, id: String) { prefs(ctx).edit().putLong("self_$id", today()).apply(); bump() }
+    fun markSelfCheck(ctx: Context, id: String) {
+        val p = prefs(ctx)
+        p.edit().putLong("selfprev_$id", p.getLong("self_$id", 0L)).putLong("self_$id", today()).apply(); bump()
+    }
+    /** Takes back this month's self-check (marked by mistake): the date before it comes back. */
+    fun undoSelfCheck(ctx: Context, id: String) {
+        val p = prefs(ctx)
+        p.edit().putLong("self_$id", p.getLong("selfprev_$id", 0L)).remove("selfprev_$id").apply(); bump()
+    }
 
     fun moodHistory(ctx: Context): List<Pair<Long, Int>> = (LocalCrypto.openString(prefs(ctx).getString("phq", "")) ?: "").split(";").mapNotNull {
         val f = it.split(":"); if (f.size == 2) (f[0].toLongOrNull() ?: return@mapNotNull null) to (f[1].toIntOrNull() ?: return@mapNotNull null) else null

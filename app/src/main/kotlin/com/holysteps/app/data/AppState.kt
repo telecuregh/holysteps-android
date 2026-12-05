@@ -573,6 +573,8 @@ data class AppState(
      *  those are shown as start + her period length until she edits one. */
     val periodDays: Map<String, String> = emptyMap(),
     val legacyPeriodStarts: List<String> = emptyList(),
+    /** Steps of each walk added by hand today that can still be taken back (newest last). */
+    val manualWalksToday: List<Int> = emptyList(),
     /** Pacing mode (see Pacing): adaptive step goal from pain and fatigue, rest days keep the streak. */
     val pacingMode: Boolean = false,
     val pacingDays: List<Pacing.Day> = emptyList(),

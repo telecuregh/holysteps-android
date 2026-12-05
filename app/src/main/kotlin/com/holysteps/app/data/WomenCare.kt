@@ -122,9 +122,20 @@ object PeriodCare {
         NotificationManagerCompat.from(ctx).cancel(notifId(p))
         bump()
     }
+    /**
+     * Takes back the last change logged. The change reminder for that product follows what's left: it is set again from
+     * the change before (if that one isn't long overdue), or cancelled when there is none.
+     */
     fun undoLast(ctx: Context) {
-        val list = changes(ctx).sortedBy { it.ms }.dropLast(1)
-        prefs(ctx).edit().putString("log", LocalCrypto.sealString(list.joinToString(";") { "${it.product},${it.ms},${it.fill}" })).apply(); bump()
+        val sorted = changes(ctx).sortedBy { it.ms }
+        val removed = sorted.lastOrNull() ?: return
+        val list = sorted.dropLast(1)
+        prefs(ctx).edit().putString("log", LocalCrypto.sealString(list.joinToString(";") { "${it.product},${it.ms},${it.fill}" })).apply()
+        val p = removed.product
+        cancel(ctx, p)
+        val prev = list.filter { it.product == p }.maxByOrNull { it.ms }
+        if (prev != null && remindersOn(ctx) && p in products(ctx)) schedule(ctx, p, prev.ms)
+        bump()
     }
 
     /** Today-only yes/no signs: clots, doubling up, a night change. */

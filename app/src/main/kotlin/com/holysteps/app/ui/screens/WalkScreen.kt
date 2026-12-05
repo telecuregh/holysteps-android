@@ -273,6 +273,15 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                 // Same list, in the same order, as the iPhone's Train section.
                 ToolItem(Icons.Default.MusicNote, HarmonyPeachItalic, "Walking music", "Gospel songs to walk with") { onNavigate("music") }
             ))
+            // A walk added by hand by mistake (or twice) can be taken back today.
+            state.manualWalksToday.lastOrNull()?.let { steps ->
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface).padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Walk added by hand: %,d steps".format(steps), color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { viewModel.undoManualWalk() }) { Text("Undo", color = GoldText, fontWeight = FontWeight.SemiBold) }
+                }
+            }
             if (!state.pacingMode) {
                 Spacer(Modifier.height(12.dp))
                 PacingInviteCard(onTurnOn = { viewModel.setPacingMode(true) })

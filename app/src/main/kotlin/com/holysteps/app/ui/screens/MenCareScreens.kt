@@ -148,7 +148,8 @@ fun MenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> U
             GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(title, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (ok) Text("✓ This month", color = GreenText, fontSize = 11.sp) else Chip("Done", false) { MenCare.markSelfCheck(ctx, id) }
+                    if (ok) Text("✓ This month · Undo", color = GreenText, fontSize = 11.sp, modifier = Modifier.clickable { MenCare.undoSelfCheck(ctx, id) }.padding(4.dp))
+                    else Chip("Done", false) { MenCare.markSelfCheck(ctx, id) }
                 }
                 Text(how, color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
             }
@@ -346,7 +347,8 @@ fun WomenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () ->
             GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(title, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (ok) Text("✓ This month", color = GreenText, fontSize = 11.sp) else Chip("Done", false) { MenCare.markSelfCheck(ctx, id) }
+                    if (ok) Text("✓ This month · Undo", color = GreenText, fontSize = 11.sp, modifier = Modifier.clickable { MenCare.undoSelfCheck(ctx, id) }.padding(4.dp))
+                    else Chip("Done", false) { MenCare.markSelfCheck(ctx, id) }
                 }
                 Text(how, color = TextSecondary, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
             }
