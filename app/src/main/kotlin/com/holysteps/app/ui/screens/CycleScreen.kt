@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.PregnantWoman
 import androidx.compose.material3.*
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.*
@@ -261,7 +262,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                             value = "${daysIn / 7}w ${daysIn % 7}d", label = "of 40 weeks", strokeWidth = 14f
                         )
                         Spacer(Modifier.height(10.dp))
-                        Text("🤰 Pregnancy", color = HarmonyAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Pregnancy", color = HarmonyAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(if (daysLeft >= 0) "Due ${prettyDate(state.pregnancyDue)} · $daysLeft days to go" else "Due ${prettyDate(state.pregnancyDue)} · ${-daysLeft} days past",
                             color = TextSecondary, fontSize = 14.sp)
                     } else {
@@ -280,10 +281,10 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                         // On a hormonal method there's no ovulation, so no follicular/ovulation/luteal phase is named (CycleModel).
                         val onHormones = CycleModel.hormonal(state.birthControl)
                         Text(when {
-                                peri -> "🌗 Perimenopause"
-                                onHormones && state.cyclePhase == CyclePhase.MENSTRUAL -> "🌹 Bleeding days"
-                                onHormones -> "💊 On birth control"
-                                else -> "${state.cyclePhase.emoji} ${state.cyclePhase.label} phase"
+                                peri -> "Perimenopause"
+                                onHormones && state.cyclePhase == CyclePhase.MENSTRUAL -> "Bleeding days"
+                                onHormones -> "On birth control"
+                                else -> "${state.cyclePhase.label} phase"
                             },
                             color = HarmonyAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         if (peri) Text("Day ${state.currentCycleDay} since your last period · cycles can shift now, so dates are a rough guide",
@@ -384,7 +385,11 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 PregnancyCard(state, onSetDue = { viewModel.setPregnancyDue(it) })
                 Spacer(Modifier.height(8.dp))
                 GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clickable { onNavigate("preg_tools") }) {
-                    Text("🤰 Pregnancy tools", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.PregnantWoman, contentDescription = null, tint = GoldText, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Pregnancy tools", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
                     Text("Kick counter, contraction timer and your appointments", color = TextMuted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(12.dp))
@@ -475,8 +480,8 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             SectionHeader("How do you feel today?")
             Text(
                 if (selected.isEmpty()) "Tap everything that applies — first log of the day earns +5 pts"
-                else "✓ ${selected.size} logged for today · saved to your history",
-                color = if (selected.isEmpty()) TextMuted else GreenText, fontSize = 12.sp,
+                else "${selected.size} logged for today · saved to your history",
+                color = if (selected.isEmpty()) TextMuted else GoldText, fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 20.dp)
             )
             Spacer(Modifier.height(8.dp))
@@ -609,7 +614,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 Text(plan.whyFeel, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("🏃 Move", "🥗 Nourish", "🧠 Mind").forEachIndexed { i, label ->
+                    listOf("Move", "Nourish", "Mind").forEachIndexed { i, label ->
                         Box(
                             Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                                 .background(if (planTab == i) HarmonyGoldButton.copy(alpha = 0.25f) else NeutralOverlay(0.04f))
@@ -700,8 +705,8 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 // A hormonal method: no ovulation date or fertile window, and a kind word on why (CycleModel).
                 val showOv = CycleModel.showsOvulation(state.birthControl)
                 Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PredCard("🌹", CycleModel.bleedLabel(state.birthControl), prettyDate(pred.nextPeriodDate), Color(0xFFF43F5E), Modifier.weight(1f))
-                    if (showOv) PredCard("☀️", "Ovulation", prettyDate(pred.ovulationDate), Color(0xFFF59E0B), Modifier.weight(1f))
+                    PredCard("🌹", CycleModel.bleedLabel(state.birthControl), prettyDate(pred.nextPeriodDate), PinkCycle, Modifier.weight(1f))
+                    if (showOv) PredCard("☀️", "Ovulation", prettyDate(pred.ovulationDate), HarmonyGoldButton, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
                 PredictionRangeCard(state, pred.nextPeriodDate)
@@ -997,7 +1002,7 @@ private fun CyclePrivacyCard(viewModel: AppViewModel, state: AppState, onNavigat
 @Composable
 private fun PrivacyLine(emoji: String, title: String, body: String) {
     Row(Modifier.padding(vertical = 5.dp)) {
-        Text(emoji, fontSize = 16.sp)
+        com.holysteps.app.ui.components.EmojiLineIcon(emoji, tint = GoldText, size = 18.dp)
         Spacer(Modifier.width(10.dp))
         Column {
             Text(title, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -1008,8 +1013,8 @@ private fun PrivacyLine(emoji: String, title: String, body: String) {
 
 @Composable
 private fun PredCard(emoji: String, label: String, value: String, color: Color, modifier: Modifier = Modifier) {
-    GlassCard(modifier = modifier, glow = color) {
-        Text(emoji, fontSize = 20.sp)
+    GlassCard(modifier = modifier) {
+        com.holysteps.app.ui.components.EmojiLineIcon(emoji, tint = color.readable(), size = 20.dp)
         Spacer(Modifier.height(4.dp))
         Text(label, color = TextMuted, fontSize = 11.sp)
         Text(value, color = color.readable(), fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -1296,7 +1301,7 @@ private fun PregnancyCard(state: AppState, onSetDue: (String) -> Unit) {
         glow = HarmonyRingCycle
     ) {
         if (week == null) {
-            Text("🤰 Pregnancy", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("Pregnancy", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("Set your due date to see your week-by-week guide.", color = TextSecondary, fontSize = 13.sp)
         } else {
             val w = CycleSigns.week(week)
@@ -1304,7 +1309,7 @@ private fun PregnancyCard(state: AppState, onSetDue: (String) -> Unit) {
             // Gestational age the way doctors say it: completed weeks and days (the due date is 40 weeks, 0 days).
             val daysIn = (280 - daysLeft).coerceAtLeast(0)
             val wk = daysIn / 7; val dy = daysIn % 7
-            Text("🤰 " + when {
+            Text(when {
                     wk == 0 -> "$dy days"
                     dy == 0 -> "$wk weeks"
                     else -> "$wk weeks, $dy days"
