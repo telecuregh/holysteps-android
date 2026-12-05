@@ -82,6 +82,7 @@ fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) 
                     color = if (state.user.canUse(Feature.AI_UNLIMITED)) GreenPrimary else TextMuted,
                     fontSize = 12.sp
                 )
+                com.holysteps.app.ui.components.AiNotAPersonLabel(Modifier.padding(top = 4.dp, bottom = 2.dp))
                 Text(
                     "Answers are generated and can be wrong. " + (if (faith) "Weigh them against Scripture and wise people you trust." else "Check anything important with someone qualified."),
                     color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp
@@ -133,7 +134,10 @@ fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) 
             ) {
                 itemsIndexed(state.chatHistory, key = { _, m -> m.id }) { i, msg ->
                     Column {
-                        ChatBubble(msg = msg, onNavigate = onNavigate)
+                        // Crisis words: the local crisis card (no AI), shown before any reply.
+                        if (msg.id.startsWith(com.holysteps.app.data.CrisisWords.CHAT_NOTE_ID_PREFIX))
+                            com.holysteps.app.ui.components.CrisisCard(onSafetyPlan = { onNavigate(com.holysteps.app.data.CrisisWords.SAFETY_PLAN_ROUTE) })
+                        else ChatBubble(msg = msg, onNavigate = onNavigate)
                         // Anything the AI wrote can be reported right here (Google Play's AI-generated content policy).
                         if (msg.role != "user" && !msg.id.startsWith(LOCAL_NOTE_PREFIX) && msg.content.isNotBlank()) {
                             val question = state.chatHistory.subList(0, i).lastOrNull { it.role == "user" }?.content.orEmpty()

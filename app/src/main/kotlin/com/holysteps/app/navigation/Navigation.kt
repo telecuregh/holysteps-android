@@ -133,9 +133,8 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         return
     }
 
-    // Everyone gives an email for recovery, with or without an account: people who continued without one (right after
-    // the welcome screen) and people already using HolySteps who never added one see this once, full screen, and
-    // can't skip it. Only verifying the email may wait. Sign-up keeps its email itself, so it doesn't show then.
+    // A one-time, skippable "Back up your data" step: encrypted backup with the recovery code kept on the phone and in
+    // Block Store by default. A recovery email (and server escrow of the code) is optional.
     var needsEmail by remember { mutableStateOf(com.holysteps.app.data.Recovery.needsEmailStep(gateContext)) }
     if (needsEmail) {
         LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("onboarding") }
@@ -349,7 +348,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable(Screen.Devotional.route)  { SkyGlass { DevotionalScreen(viewModel = vm, state = state) } }
                 composable(Screen.Audio.route)       { SkyGlass { AudioPrayerScreen(viewModel = vm, state = state, onOpenMusic = if (state.user.contentMode.isFaith) ({ go(Screen.Music.route) }) else null,
                     onCalmCheck = { tag, id -> navController.navigate("calm_check?tag=$tag&session=$id") }) } }
-                composable(Screen.Journal.route)     { SkyGlass { JournalScreen(viewModel = vm, state = state) } }
+                composable(Screen.Journal.route)     { SkyGlass { JournalScreen(viewModel = vm, state = state, onNavigate = go) } }
                 composable(Screen.Rewards.route)     { SkyGlass { RewardsScreen(viewModel = vm, state = state) } }
                 composable(Screen.Profile.route)     { SkyGlass { ProfileScreen(viewModel = vm, state = state, onNavigate = go) } }
                 composable(Screen.HowItWorks.route)  { SkyGlass { HowItWorksScreen(onBack = { navController.popBackStack() }) } }
@@ -492,7 +491,9 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable("health_helper") { SkyGlass { com.holysteps.app.ui.screens.HealthHelperScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("programs") { SkyGlass { com.holysteps.app.ui.screens.ProgramsScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("program/{id}") { entry -> SkyGlass {
-                    com.holysteps.app.ui.screens.ProgramScreen(vm, state, entry.arguments?.getString("id") ?: "", onNavigate = go, onBack = { navController.popBackStack() })
+                    com.holysteps.app.ui.screens.ReadinessGate(onBack = { navController.popBackStack() }) {
+                        com.holysteps.app.ui.screens.ProgramScreen(vm, state, entry.arguments?.getString("id") ?: "", onNavigate = go, onBack = { navController.popBackStack() })
+                    }
                 } }
                 composable("season/{id}") { entry -> SkyGlass {
                     com.holysteps.app.ui.screens.SeasonWalkScreen(vm, state, entry.arguments?.getString("id") ?: "", onBack = { navController.popBackStack() })
@@ -513,12 +514,14 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                     )
                 } }
                 composable(Screen.CoachRoutine.route) { entry -> SkyGlass {
-                    RoutinePlayerScreen(
-                        state = state, routineId = entry.arguments?.getString("id").orEmpty(),
-                        onComplete = { vm.completeCoachRoutine(it) },
-                        onExit = { navController.popBackStack() },
-                        onNavigate = { r -> navController.popBackStack(); go(r) }
-                    )
+                    com.holysteps.app.ui.screens.ReadinessGate(onBack = { navController.popBackStack() }) {
+                        RoutinePlayerScreen(
+                            state = state, routineId = entry.arguments?.getString("id").orEmpty(),
+                            onComplete = { vm.completeCoachRoutine(it) },
+                            onExit = { navController.popBackStack() },
+                            onNavigate = { r -> navController.popBackStack(); go(r) }
+                        )
+                    }
                 } }
                 composable(Screen.Trends.route) { SkyGlass {
                     TrendsScreen(state = state, onBack = { navController.popBackStack() }, onCheckIn = { vm.openCheckIn() },

@@ -123,6 +123,8 @@ object Backup {
         prefs(ctx).edit().putString(K_CODE, wrapped).putBoolean(K_CLOUD, true).remove(K_ERROR).remove(K_HASH).apply()
         schedule(ctx)
         if (old != null && old != code) runCatching { Recovery.rotate(ctx, old, code) }
+        // The default safe place for the code: Block Store on the phone (moves to a new Android phone), not our server.
+        runCatching { BlockStoreBackup.save(ctx, Vault.normalizeRecoveryCode(code) ?: code) }
         backUpNow(ctx)
     }
 
@@ -165,6 +167,7 @@ object Backup {
             Recovery.forget(ctx, code)
         }
         prefs(ctx).edit().remove(K_CODE).remove(K_CLOUD).remove(K_LAST).remove(K_ERROR).apply()
+        BlockStoreBackup.delete(ctx)
         runCatching { WorkManager.getInstance(ctx).cancelUniqueWork(WORK) }
         refresh(ctx)
         Result.success(Unit)
@@ -382,6 +385,7 @@ object Backup {
             val old = recoveryCode(app)
             if (old != null && old != code) Recovery.rotate(app, old, code)
             Vault.wrap(code)?.let { prefs(app).edit().putString(K_CODE, it).putBoolean(K_CLOUD, true).putLong(K_LAST, snapshot.optLong("createdAt")).remove(K_ERROR).apply() }
+            runCatching { BlockStoreBackup.save(app, code) }
             schedule(app)
         }
         refresh(app)

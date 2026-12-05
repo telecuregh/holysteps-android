@@ -130,6 +130,14 @@ fun PostpartumScreen(
                     DailyMoodCard(role, onFullCheck = { checking = true })
                     Spacer(Modifier.height(12.dp))
                     CheckCard(state, role, justSaved, onStart = { checking = true }, onDelete = { confirmDelete = true })
+                    // PHQ-9 item 9 above "Not at all": the crisis card, whatever the total.
+                    val lastCheck = justSaved?.takeIf { it.role == role } ?: state.postpartumChecks.lastOrNull { it.role == role }
+                    if (lastCheck?.selfHarm == true) {
+                        Spacer(Modifier.height(10.dp))
+                        com.holysteps.app.ui.components.CrisisCard(Modifier.padding(horizontal = 20.dp), onSafetyPlan = { onNavigate(CrisisWords.SAFETY_PLAN_ROUTE) })
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    EpdsCard(onNavigate)
                     Spacer(Modifier.height(16.dp))
                 }
                 CheckupCard(state, role)

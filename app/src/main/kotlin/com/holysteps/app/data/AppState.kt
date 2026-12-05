@@ -714,6 +714,8 @@ data class AppState(
     val sanctuaryVoice: String = "",            // TextToSpeech voice name ("" = best available)
     /** "Use AI features" (Profile). Off: no chat, no AI-written notes, nothing sent to the AI service. */
     val aiFeaturesOn: Boolean = true,
+    /** "Use my health info in coaching": a separate consent, off by default. Off: no cycle, mood, journal, prayer or ring data in AI prompts. */
+    val aiHealthContext: Boolean = false,
     /** People whose posts this person hid (uid → name), on this phone only. */
     val hiddenPeople: Map<String, String> = emptyMap(),
     val sanctuarySoundscape: String = "",       // Soundscape.name ("" = the journey's default)

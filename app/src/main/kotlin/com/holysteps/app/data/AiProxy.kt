@@ -26,11 +26,16 @@ object AiProxy {
     private fun serverError(text: String): String = try { JSONObject(text).optString("error").trim() } catch (_: Exception) { "" }
 
     /** Returns the reply, or null when the server can't help right now (not set up, busy, offline) so the caller can fall back. */
-    suspend fun chat(system: String, history: List<ChatMessage>): String? {
+    /**
+     * [healthContext]: health details the person chose to share ("Use my health info in coaching"). They go only in
+     * their own field with healthConsent: true; the server adds them to the prompt only then, and drops them otherwise.
+     */
+    suspend fun chat(system: String, history: List<ChatMessage>, healthContext: String? = null): String? {
         val msgs = history.takeLast(10).filter { it.content.isNotBlank() }
         if (msgs.isEmpty()) return null
         val body = JSONObject().apply {
             put("system", (system.take(8000 - 300) + com.holysteps.app.i18n.I18n.aiInstruction()))
+            if (!healthContext.isNullOrBlank()) { put("healthContext", healthContext.take(1500)); put("healthConsent", true) }
             put("messages", JSONArray().also { arr ->
                 msgs.forEach { arr.put(JSONObject().put("role", if (it.role == "assistant") "assistant" else "user").put("content", it.content.take(6000))) }
             })

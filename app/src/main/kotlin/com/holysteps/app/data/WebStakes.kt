@@ -18,9 +18,23 @@ object WebStakes {
     val AMOUNTS_CENTS = listOf(500L, 1000L, 2500L, 5000L, 10000L)
     const val MIN_DAYS = 3
 
-    const val TERMS = "Your card is saved by Stripe and not charged now. Meet your challenge and nothing is ever charged. " +
-        "Miss it and your stake is charged once. If the app doesn't report a result, the challenge counts as missed 7 days after it ends. " +
+    const val TERMS = "For adults 18 and older. Your card is saved by Stripe and not charged now. Meet your challenge and nothing is ever charged. " +
+        "Miss it and your stake is charged once and given to the charity or church you pick, not kept by HolySteps. " +
+        "If no result reaches us, we ask you first; you're never charged without a result. " +
         "You can call it off free within 24 hours. Money challenges work only in the official HolySteps app on your own phone."
+
+    /** Where a missed stake goes ("forfeitTo" on /start). */
+    enum class ForfeitTo(val api: String, val label: String) { CHARITY("charity", "A charity"), CHURCH("church", "My church") }
+
+    const val MIN_AGE = 18
+    /** Pure: whether a self-attested birth year is 18 or older this year (the server checks it again). */
+    fun adult(birthYear: Int, thisYear: Int = java.time.LocalDate.now().year): Boolean =
+        birthYear in 1900..thisYear && thisYear - birthYear >= MIN_AGE
+
+    private fun prefs(ctx: android.content.Context) = ctx.applicationContext.getSharedPreferences("stakes", android.content.Context.MODE_PRIVATE)
+    /** The birth year given before the first stake (0 = not asked yet). */
+    fun ageYear(ctx: android.content.Context): Int = prefs(ctx).getInt("age_year", 0)
+    fun setAgeYear(ctx: android.content.Context, year: Int) { prefs(ctx).edit().putInt("age_year", year).apply() }
 
     data class Stake(val id: String, val status: String, val url: String = "")
     sealed class Out { data class Ok(val stake: Stake) : Out(); data class Err(val message: String) : Out() }
@@ -52,8 +66,10 @@ object WebStakes {
         Out.Err("Sign in again and try once more.")
     }
 
-    suspend fun start(challengeId: String, amountCents: Long, days: Int, title: String) =
-        call("POST", "$BASE/start", JSONObject().put("challengeId", challengeId).put("amountCents", amountCents).put("days", days).put("title", title.take(80)))
+    /** [stakeAgeYear]: self-attested birth year, sent as "birthYear" (server enforces 18+). [forfeitTo]: "charity" or "church". */
+    suspend fun start(challengeId: String, amountCents: Long, days: Int, title: String, stakeAgeYear: Int, forfeitTo: ForfeitTo) =
+        call("POST", "$BASE/start", JSONObject().put("challengeId", challengeId).put("amountCents", amountCents).put("days", days).put("title", title.take(80))
+            .put("birthYear", stakeAgeYear).put("forfeitTo", forfeitTo.api))
 
     suspend fun status(id: String) = call("GET", "$BASE/${android.net.Uri.encode(id)}", null)
     /** A "met" result has to carry [sig]: StepTrust's signature over [resultPayload], which only the real app on a
@@ -64,7 +80,7 @@ object WebStakes {
     fun resultPayload(id: String, met: Boolean) = "stake:$id:$met"
     suspend fun cancel(id: String) = call("POST", "$BASE/${android.net.Uri.encode(id)}/cancel", JSONObject())
 
-    fun settled(status: String) = status in setOf("KEPT", "CHARGED", "CANCELLED", "CHARGE_FAILED")
+    fun settled(status: String) = status in setOf("KEPT", "CHARGED", "CANCELLED", "CHARGE_FAILED", "LAPSED")
 
     fun label(status: String, cents: Long): String {
         val amt = "$" + (cents / 100)
@@ -72,7 +88,10 @@ object WebStakes {
             "PENDING_CARD" -> "💳 Finish saving your card to put $amt on it"
             "ACTIVE" -> "💵 $amt on the line (card saved, not charged)"
             "KEPT" -> "✅ You kept your $amt. Nothing was charged."
-            "CHARGED" -> "💸 $amt was charged for the missed challenge"
+            "CHARGED" -> "💸 $amt was charged for the missed challenge and given to your pick"
+            "ASK_USER" -> "❓ Did you meet it? Open this screen on the phone you used so it can send your result. Nothing is charged without one."
+            "LAPSED" -> "No result came in, so nothing was charged."
+            "CHARGE_PENDING" -> "⏳ Missed: $amt is being reviewed before it's charged"
             "CHARGE_FAILED" -> "⚠️ The $amt charge didn't go through"
             "CANCELLED" -> "Called off. Nothing was charged."
             else -> ""

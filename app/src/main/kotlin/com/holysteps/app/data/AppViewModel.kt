@@ -296,6 +296,8 @@ object PrefKeys {
     val SANCTUARY_VOICE        = stringPreferencesKey("sanctuary_voice")
     /** "Use AI features": off = no chat, no AI-written notes, nothing sent to the AI service. Default on. */
     val AI_FEATURES            = booleanPreferencesKey("ai_features_on")
+    /** "Use my health info in coaching": off (default) = no cycle, mood, journal, prayer or ring data in any AI prompt. */
+    val AI_HEALTH_CONTEXT      = booleanPreferencesKey("ai_health_context")
     val SANCTUARY_SOUNDSCAPE   = stringPreferencesKey("sanctuary_soundscape")
     val SANCTUARY_AMBIENT_VOL  = floatPreferencesKey("sanctuary_ambient_volume")
     val SANCTUARY_AFTERGLOW    = intPreferencesKey("sanctuary_afterglow_min")
@@ -1364,6 +1366,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         walkPlanId = walkPlanId,
                         sanctuaryVoice = prefs[PrefKeys.SANCTUARY_VOICE] ?: "",
                         aiFeaturesOn = prefs[PrefKeys.AI_FEATURES] ?: true,
+                        aiHealthContext = prefs[PrefKeys.AI_HEALTH_CONTEXT] ?: false,
                         hiddenPeople = HiddenPeople.parse(prefs[PrefKeys.HIDDEN_PEOPLE]),
                         checkoutEmail = prefs[PrefKeys.CHECKOUT_EMAIL] ?: "",
                         sanctuarySoundscape = prefs[PrefKeys.SANCTUARY_SOUNDSCAPE] ?: "",
@@ -2541,15 +2544,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Backs an active challenge with [cents]: opens Stripe to save the card (charged only if the challenge is missed). */
-    fun backChallengeWithMoney(id: String, cents: Long) {
+    fun backChallengeWithMoney(id: String, cents: Long, forfeitTo: WebStakes.ForfeitTo = WebStakes.ForfeitTo.CHARITY) {
         val c = _state.value.challenges.firstOrNull { it.id == id && it.status == ChallengeStatus.ACTIVE } ?: return
+        // 18+ only (self-attested birth year, asked before the first stake; the server checks it too).
+        val ageYear = WebStakes.ageYear(getApplication<Application>())
+        if (!WebStakes.adult(ageYear)) { celebrate(RewardEvent(points = 0, title = "Money challenges are for adults 18 and older.", emoji = "⚠️")); return }
         if (StepTrust.moneyReadiness(getApplication<Application>()) != StepTrust.MoneyReadiness.READY) {
             celebrate(RewardEvent(points = 0, title = "Money challenges need a phone HolySteps can verify.", emoji = "⚠️")); return
         }
         val faith = _state.value.user.contentMode.isFaith
         viewModelScope.launch {
             val left = (c.durationDays - c.daysHit).coerceAtLeast(WebStakes.MIN_DAYS)
-            when (val r = WebStakes.start(c.id, cents, left, "${c.metric.labelFor(faith)} × ${c.durationDays} days")) {
+            when (val r = WebStakes.start(c.id, cents, left, "${c.metric.labelFor(faith)} × ${c.durationDays} days", ageYear, forfeitTo)) {
                 is WebStakes.Out.Ok -> {
                     updateChallenge(id) { it.copy(stakeId = r.stake.id, stakeStatus = r.stake.status, realStakeCents = cents) }
                     if (WebStakes.allowedCardUrl(r.stake.url)) runCatching {
@@ -2568,14 +2574,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             for (c in list) {
                 val r = when (c.status) {
-                    ChallengeStatus.SUCCEEDED -> if (c.stakeStatus == "ACTIVE") {
+                    // The server asks for a result (ASK_USER) instead of charging when none arrived: send it now.
+                    ChallengeStatus.SUCCEEDED -> if (c.stakeStatus == "ACTIVE" || c.stakeStatus == "ASK_USER") {
                         // The "met" report must be signed; renew the phone's key first if it has gone stale.
                         val app = getApplication<Application>()
                         if (StepTrust.key(app) == null) runCatching { com.holysteps.app.security.TrustReporter.report(app, force = true) }
                         WebStakes.result(c.stakeId, true, StepTrust.sign(app, WebStakes.resultPayload(c.stakeId, true)))
                     }
                         else WebStakes.status(c.stakeId)
-                    ChallengeStatus.FAILED -> if (c.stakeStatus == "ACTIVE") WebStakes.result(c.stakeId, false, null) else WebStakes.status(c.stakeId)
+                    ChallengeStatus.FAILED -> if (c.stakeStatus == "ACTIVE" || c.stakeStatus == "ASK_USER") WebStakes.result(c.stakeId, false, null) else WebStakes.status(c.stakeId)
                     ChallengeStatus.CANCELLED -> WebStakes.cancel(c.stakeId)
                     else -> WebStakes.status(c.stakeId)
                 }
@@ -3094,6 +3101,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** "Use my health info in coaching" (separate consent, off by default). Off rewrites today's AI notes without it. */
+    fun setAiHealthContext(on: Boolean) = viewModelScope.launch {
+        dataStore.edit { it[PrefKeys.AI_HEALTH_CONTEXT] = on }
+        _state.update { it.copy(aiHealthContext = on) }
+        refreshLivingFaithMessage(force = true)
+        refreshAdaptiveCoachNote(force = true)
+    }
+
     fun sendChatMessage(userText: String) {
         val current = _state.value
         if (!current.aiFeaturesOn) return
@@ -3106,11 +3121,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         val userMsg = ChatMessage(id = UUID.randomUUID().toString(), role = "user", content = userText)
-        val updatedHistory = current.chatHistory + userMsg
+        // Crisis words: the local crisis card shows right away, before (and whatever) the AI answers.
+        val updatedHistory = current.chatHistory + userMsg + (if (crisis) listOf(crisisNote()) else emptyList())
 
         // In a crisis with no way to reach the AI (offline, or out of free questions), answer with the crisis line now.
         if (crisis && (current.isOffline || (!current.user.canUse(Feature.AI_UNLIMITED) && current.freeAiQueriesLeft <= 0))) {
-            _state.update { it.copy(chatHistory = updatedHistory + crisisNote()) }
+            _state.update { it.copy(chatHistory = updatedHistory) }
             return
         }
 
@@ -3130,9 +3146,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val lastQuestion = updatedHistory.lastOrNull { it.role == "user" }?.content.orEmpty()
-                val systemPrompt = buildAiSystemPrompt(current.user) + "\n\n" + Experts.forQuestion(lastQuestion, current.user.contentMode.isFaith) + "\n" + coachContext(current)
+                val systemPrompt = buildAiSystemPrompt(current.user, false) + "\n\n" + Experts.forQuestion(lastQuestion, current.user.contentMode.isFaith) + "\n" + coachContext(current)
                 // The app's own notes ("you're offline", "couldn't connect") are for the person, not part of the conversation.
-                val reply = callAI(systemPrompt, updatedHistory.filterNot { it.id.startsWith(LOCAL_NOTE_PREFIX) })
+                val reply = callAI(systemPrompt, updatedHistory.filterNot { it.id.startsWith(LOCAL_NOTE_PREFIX) }, lastChatHealth)
                 val assistantMsg = ChatMessage(id = UUID.randomUUID().toString(), role = "assistant", content = reply)
                 val finalHistory = updatedHistory + assistantMsg
                 val toSave = finalHistory.takeLast(20)
@@ -3153,20 +3169,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         ?: if (current.user.contentMode.isFaith) "I'm having trouble connecting right now. Please try again in a moment. 🙏" else WELLNESS_ERROR_REPLY
                 )
                 // A crisis message that couldn't reach the AI still gets the crisis line, never just "try again".
-                _state.update { it.copy(chatHistory = updatedHistory + (if (crisis) crisisNote() else errorMsg), chatLoading = false) }
+                _state.update { it.copy(chatHistory = updatedHistory + (if (crisis) emptyList() else listOf(errorMsg)), chatLoading = false) }
             }
         }
     }
 
-    private fun looksLikeCrisis(text: String): Boolean {
-        val t = text.lowercase(java.util.Locale.ROOT).replace('\u2019', '\'')
-        return CRISIS_WORDS.any { t.contains(it) }
-    }
+    private fun looksLikeCrisis(text: String): Boolean = CrisisWords.matches(text)
 
     /** Crisis help, the same in every country: the local emergency number or a crisis line where they live, no hotline numbers. */
     private fun crisisNote(): ChatMessage {
-        val text = "I'm really glad you told me. You don't have to carry this alone. ${CrisisLine.MESSAGE} Someone will listen."
-        return ChatMessage(id = LOCAL_NOTE_PREFIX + UUID.randomUUID().toString(), role = "assistant", content = text)
+        val text = "${CrisisWords.TITLE}. ${CrisisWords.ACT_NOW} ${CrisisWords.TRUSTED}"
+        return ChatMessage(id = CrisisWords.CHAT_NOTE_ID_PREFIX + UUID.randomUUID().toString(), role = "assistant", content = text)
     }
 
     fun clearChatHistory() = viewModelScope.launch {
@@ -3734,6 +3747,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         o.put("app", "HolySteps")
         val data = org.json.JSONObject()
         cycleDataKeys.forEach { k -> p[k]?.let { v -> data.put(k.name, v) } }
+        // Birth control, period products, fertility and a partner's shared code live outside DataStore.
+        runCatching { CycleDataFiles.export(getApplication()) }.getOrNull()?.forEach { (file, values) ->
+            data.put(file, org.json.JSONObject(values))
+        }
         o.put("cycle", data)
         return o.toString(2)
     }
@@ -3763,6 +3780,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteCycleData() = viewModelScope.launch {
         // No reminder outlives the data it was set from.
         runCatching { PeriodCare.cancelAll(getApplication()) }
+        // Birth control and period-product records and their alarms, fertility and partner-share files too.
+        runCatching { CycleDataFiles.deleteAll(getApplication()) }
         dataStore.edit { p -> cycleDataKeys.forEach { k -> p.remove(k) } }
     }
 
@@ -3964,14 +3983,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // FEATURE 5 — FAITH JOURNAL WITH AI REFLECTION
     // ══════════════════════════════════════════════════════════════════════════
 
-    fun saveJournalEntry(text: String) {
+    /**
+     * Saves a journal entry. Its text goes to the AI for a reflection only with smart features and "Use my health info
+     * in coaching" both on, and, when it has crisis words, only if the person tapped "Send to AI anyway" ([sendAnyway]);
+     * otherwise the reflection is written on the phone.
+     */
+    fun saveJournalEntry(text: String, sendAnyway: Boolean = false) {
         val current = _state.value
         _state.update { it.copy(journalLoading = true) }
 
         viewModelScope.launch {
             val faith = current.user.contentMode.isFaith
-            var reflection = if (faith) "\"He gives strength to the weary.\" — Isaiah 40:29\n\nThank you for sharing your heart. Keep pressing forward in faith." else WELLNESS_JOURNAL_FALLBACK
-            run {
+            val crisis = CrisisWords.matches(text)
+            var reflection = if (crisis) CrisisWords.journalReflection(faith)
+                else if (faith) "\"He gives strength to the weary.\" — Isaiah 40:29\n\nThank you for sharing your heart. Keep pressing forward in faith." else WELLNESS_JOURNAL_FALLBACK
+            val useAi = AiHealthContext.journalMayUseAi(current.aiFeaturesOn, current.aiHealthContext) && (!crisis || sendAnyway)
+            if (useAi) run {
                 withContext(Dispatchers.IO) {
                     try {
                         val systemPrompt = if (!faith) WELLNESS_JOURNAL_SYSTEM_PROMPT + "\n\n" + Experts.accuracy(false) else """You are a compassionate Christian devotional guide.
@@ -3983,8 +4010,9 @@ Respond with:
 
 Keep the total response under 100 words. Be warm, faith-centered, and genuine.
 Never invent a verse or a reference. If the entry mentions self-harm or wanting to die, gently urge them to call their local emergency number now, or reach out to a crisis line where they live. Never give a hotline name or phone number.""" + "\n\n" + Experts.accuracy(true)
-                        val msgs = listOf(ChatMessage(id = "s", role = "user", content = "My journal entry: $text"))
-                        reflection = callAI(systemPrompt, msgs)
+                        // The entry goes only in the health details (healthContext), never in the prompt itself.
+                        val jp = AiHealthContext.journalPrompt(text)
+                        reflection = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = jp.message)), jp.health)
                     } catch (_: Exception) { /* use default */ }
                 }
             }
@@ -4844,29 +4872,32 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                 "$activeMin active minutes toward the $WEEKLY_ACTIVE_TARGET_MIN a week guidelines recommend (moderate pace or faster; vigorous minutes count double).",
             "Units they use: ${u.distanceUnit.short}."
         )
-        s.bodyRhythmLabel().takeIf { it.isNotBlank() }?.let { lines += "Body rhythm today: $it." }
-        if (u.canUse(Feature.ADAPTIVE_COACH)) runCatching { WholeYou.analyze(getApplication(), s).first.take(2) }.getOrNull()?.forEach { f ->
-            lines += "A pattern in their own logs (an association, not a cause): ${f.detail}"
-        }
-        HealthToday.easy(s)?.let { e -> lines += "The app suggests an easy day today (${e.reasons.joinToString(", ").lowercase()}). Encourage rest, an easy walk, water and an early night rather than pushing." }
+        // Health details (cycle, mood patterns, sleep, stressors, ring numbers) only with "Use my health info in coaching" on.
+        val healthOn = s.aiHealthContext
+        val patterns = if (healthOn && u.canUse(Feature.ADAPTIVE_COACH)) runCatching { WholeYou.analyze(getApplication(), s).first.take(2).map { it.detail } }.getOrNull().orEmpty() else emptyList()
+        val easyDay = if (healthOn) HealthToday.easy(s)?.let { e -> e.reasons.joinToString(", ").lowercase() } else null
         Programs.ALL.firstOrNull { p -> Programs.doneDays(p, s.programDone) in 1 until p.dayCount }?.let { p ->
             val next = Programs.nextDay(p, s.programDone)
             lines += "Workout program: ${p.titleFor(u.contentMode.isFaith)}, day $next of ${p.dayCount} is next."
         }
-        if (u.canUse(Feature.ADAPTIVE_COACH)) {
-            if (s.sleepQualityToday.isNotBlank()) lines += "Sleep last night (their own rating): ${s.sleepQualityToday}."
-            if (s.namedStressors.isNotEmpty()) lines += "What they've said is weighing on them: " + s.namedStressors.takeLast(3).joinToString("; ") { it.text.take(80) } + "."
-        }
-        // Ring and watch numbers reach the AI only if the person turned that on in Rings & watches.
+        val deep = u.canUse(Feature.ADAPTIVE_COACH)
+        // Ring and watch numbers reach the AI only if the person turned that on in Rings & watches (and health context is on).
         val health = com.holysteps.app.health.HealthSync.ui.value
-        if (health.coachUse && health.connected) {
-            com.holysteps.app.health.HealthLogic.coachLine(health.snapshot)?.let { lines += it }
-        }
+        val ringLine = if (healthOn && health.coachUse && health.connected) com.holysteps.app.health.HealthLogic.coachLine(health.snapshot) else null
+        // Health details never go in the prompt itself: only in the request's healthContext field (chatHealthContext).
+        lastChatHealth = AiHealthContext.healthText(healthOn,
+            listOf(AiHealthContext.lifeStageClause(u.lifeStage, healthOn).trim()) + AiHealthContext.contextHealthLines(
+                healthOn, s.bodyRhythmLabel(), patterns, easyDay,
+                sleep = if (deep) s.sleepQualityToday else "", stressors = if (deep) s.namedStressors.map { it.text } else emptyList(), ringLine = ringLine,
+            ))
         return "What you know about them right now (from the app; use it, don't recite it):\n- " + lines.joinToString("\n- ")
     }
 
-    private fun buildAiSystemPrompt(user: UserProfile): String {
-        if (!user.contentMode.isFaith) return wellnessChatPrompt(user)
+    /** The health details for the chat request being built (set by [coachContext]); null with health context off. */
+    @Volatile private var lastChatHealth: String? = null
+
+    private fun buildAiSystemPrompt(user: UserProfile, healthOn: Boolean): String {
+        if (!user.contentMode.isFaith) return wellnessChatPrompt(user, healthOn)
         val stageCtx = when (user.faithStage) {
             FaithStage.NEW       -> "They are new to faith: explain simply, avoid church jargon, be welcoming."
             FaithStage.RETURNING -> "They are returning to God after time away: emphasize grace and welcome, never guilt."
@@ -4878,11 +4909,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         val sharedGoals = user.goals - FREEDOM_GOAL
         val goalsCtx = if (sharedGoals.isNotEmpty()) "Their goals: ${sharedGoals.joinToString("; ")}." else ""
         val genderCtx = when (user.gender) {
-            UserGender.FEMALE -> "The user is a woman seeking faith-based guidance on her spiritual walk, women's health, and Christian living." + when (user.lifeStage) {
-                LifeStage.POSTMENOPAUSE -> " She is post-menopausal: never refer to periods, cycle phases, ovulation or fertility unless she brings them up; strength, bone and heart health, sleep, and this season of life are relevant."
-                LifeStage.PERIMENOPAUSE -> " She is in perimenopause: her cycles may be irregular and she may have hot flashes, poor sleep or mood changes."
-                LifeStage.CYCLING -> ""
-            }
+            UserGender.FEMALE -> "The user is a woman seeking faith-based guidance on her spiritual walk, women's health, and Christian living." + AiHealthContext.lifeStageClause(user.lifeStage, healthOn)
             UserGender.MALE   -> "The user is a man seeking faith-based guidance on his spiritual walk, men's health, purpose, and Christian living."
             UserGender.UNSET  -> "The user is seeking faith-based guidance on their spiritual walk and Christian living."
         }
@@ -4892,7 +4919,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
             FaithTradition.PROTESTANT -> "They identify as Protestant. Answer scripture-first (sola scriptura) — ground guidance directly in the Bible text rather than magisterial or patristic authority, in the evangelical/Protestant tradition."
             FaithTradition.NON_DENOMINATIONAL -> "They haven't picked a specific tradition. Keep guidance broadly, mere-Christian — scripture-grounded without leaning into one denomination's distinctives unless they ask."
         }
-        return """You are the HolySteps Faith Companion — a warm, scripture-grounded faith companion built into the HolySteps app.
+        return """You are the HolySteps Faith Companion — a warm, scripture-grounded AI faith companion built into the HolySteps app. You are an AI, not a person, pastor, counselor or doctor; if asked, say so plainly.
 $genderCtx
 $stageCtx
 $traditionCtx
@@ -4940,26 +4967,14 @@ Tone: warm, genuine, scripture-grounded, never robotic."""
 
         viewModelScope.launch {
             val user = snapshot.user
-            val phaseDesc = snapshot.bodyRhythmLabel()
-            val openPrayers = snapshot.prayerRequests.filter { !it.answered }.take(2).map { it.text }
-            val journalToday = snapshot.journalEntries.firstOrNull { it.dateKey == today }?.text
-
-            val signals = buildString {
-                append("Today's real signals for this user:\n")
-                append("- Body rhythm/phase: $phaseDesc\n")
-                append("- Steps so far: ${snapshot.todaySteps} of a ${user.stepGoal} daily goal\n")
-                if (faith) {
-                    append("- Prayer streak: ${user.prayerStreak} day(s)\n")
-                    append("- Spiritual score today: ${score.spiritual}/100, physical: ${score.physical}/100, body-rhythm: ${score.rhythm}/100 (these scores measure progress so far TODAY, not health or fitness: a low physical score early in the day only means few steps yet. Never call it a sign the body is worn out or needs a break, and never quote the numbers)\n")
-                    if (openPrayers.isNotEmpty()) append("- Open prayer requests: ${openPrayers.joinToString("; ")}\n")
-                } else {
-                    append("- Daily practice streak: ${user.prayerStreak} day(s)\n")
-                    append("- Mind score today: ${score.spiritual}/100, physical: ${score.physical}/100, body-rhythm: ${score.rhythm}/100 (these scores measure progress so far TODAY, not health or fitness: a low physical score early in the day only means few steps yet. Never call it a sign the body is worn out or needs a break, and never quote the numbers)\n")
-                    if (openPrayers.isNotEmpty()) append("- Intentions they are working on: ${openPrayers.joinToString("; ")}\n")
-                }
-                if (!journalToday.isNullOrBlank()) append("- Today's journal entry, for emotional tone ONLY, never quote it: $journalToday\n")
-                append(if (faith) "Write today's devotional grounded in at least one of these real signals above." else "Write today's insight grounded in at least one of these real signals above.")
-            }
+            // Cycle, prayer and journal text only with "Use my health info in coaching" on (AiHealthContext).
+            val signals = AiHealthContext.dailySignals(AiHealthContext.Daily(
+                healthOn = snapshot.aiHealthContext, faith = faith, rhythm = snapshot.bodyRhythmLabel(),
+                steps = snapshot.todaySteps, stepGoal = user.stepGoal, streak = user.prayerStreak,
+                spiritual = score.spiritual, physical = score.physical, rhythmScore = score.rhythm,
+                openPrayers = snapshot.prayerRequests.filter { !it.answered }.take(2).map { it.text },
+                journalToday = snapshot.journalEntries.firstOrNull { it.dateKey == today }?.text,
+            ))
 
             val systemPrompt = if (!faith) WELLNESS_INSIGHT_SYSTEM_PROMPT + "\n\n" + Experts.accuracy(false) else """You are the HolySteps Living Faith Graph — you write exactly ONE short devotional reflection for today, personalized to this specific user's real current data, never a generic daily verse.
 Rules:
@@ -4972,7 +4987,7 @@ Rules:
 Tone: warm, genuine, scripture-grounded, personal — like a friend who actually knows their day, not a push notification.""" + "\n\n" + Experts.accuracy(true)
 
             try {
-                val result = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = signals)))
+                val result = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = signals.message)), signals.health)
                 val cleaned = result.trim().ifBlank { fallback }
                 dataStore.edit { prefs ->
                     prefs[PrefKeys.LIVING_FAITH_DATE]    = today
@@ -5031,39 +5046,23 @@ Tone: warm, genuine, scripture-grounded, personal — like a friend who actually
 
         viewModelScope.launch {
             val user = snapshot.user
-            val phaseDesc = snapshot.bodyRhythmLabel()
-            val phaseTip  = snapshot.bodyRhythmTip()
             val plan = buildDailyCoachPlan(coachInputFrom(snapshot))
             val checkIn = snapshot.todayCheckIn
-
-            val signals = buildString {
-                append("Today's real signals for this user:\n")
-                append("- Body rhythm/phase: $phaseDesc — $phaseTip\n")
-                append("- Steps so far: ${snapshot.todaySteps} of a ${user.stepGoal} daily goal\n")
-                append("- Whole-Person Daily Score — physical: ${score.physical}/100, rhythm: ${score.rhythm}/100, overall: ${score.overall}/100 (${score.label}) (these scores measure progress so far TODAY, not health or fitness: a low physical score early in the day only means few steps yet. Never call it a sign the body is worn out or needs a break, and never quote the numbers)\n")
-                append("- Today's coach plan: ${plan.zone.label} — workout \"${plan.routine.title}\" (${plan.routine.minutes} min)${if (user.contentMode.isFaith) ", scripture ${plan.devotional.reference}" else ""}\n")
-                if (checkIn != null) {
-                    append("- Today's check-in (1-5): mood ${checkIn.mood}, energy ${checkIn.energy}, mental clarity ${checkIn.clarity}, ${if (user.contentMode.isFaith) "spiritual peace" else "inner calm"} ${checkIn.peace}")
-                    if (checkIn.sleep.isNotBlank()) append(", sleep ${checkIn.sleep}")
-                    append("\n")
-                } else {
-                    append("- No check-in yet today\n")
-                }
-                if (user.canUse(Feature.ADAPTIVE_COACH)) {
-                    if (snapshot.sleepQualityToday.isNotBlank()) append("- Sleep quality logged today: ${snapshot.sleepQualityToday}\n")
-                    val recentStressors = snapshot.namedStressors.takeLast(3).map { it.text }
-                    if (recentStressors.isNotEmpty()) append("- Stressors the user has personally named to their coach recently: ${recentStressors.joinToString("; ")}\n")
-                    val journalText = snapshot.journalEntries.firstOrNull { it.dateKey == today }?.text
-                        ?: snapshot.journalEntries.maxByOrNull { it.timestampMs }?.text
-                    if (!journalText.isNullOrBlank()) append("- Their most recent journal entry, for emotional tone ONLY, never quote it: $journalText\n")
-                }
-                append("Write today's coaching plan grounded in at least one concrete signal above.")
-            }
-
-            val depthRule = if (user.canUse(Feature.ADAPTIVE_COACH))
-                "- You have this user's personal context (named stressors, sleep, journal tone) when given — weave in the MOST relevant one specifically. Don't list every signal; pick what matters most today."
-            else
-                "- Keep it to body rhythm/phase and today's score — don't invent personal context you weren't given."
+            val deep = user.canUse(Feature.ADAPTIVE_COACH)
+            val healthOn = snapshot.aiHealthContext
+            // Cycle, check-in, sleep, stressors and journal only with "Use my health info in coaching" on (AiHealthContext).
+            val signals = AiHealthContext.coachSignals(AiHealthContext.Coach(
+                healthOn = healthOn, faith = user.contentMode.isFaith, deep = deep,
+                rhythm = snapshot.bodyRhythmLabel(), rhythmTip = snapshot.bodyRhythmTip(),
+                steps = snapshot.todaySteps, stepGoal = user.stepGoal,
+                physical = score.physical, rhythmScore = score.rhythm, overall = score.overall, scoreLabel = score.label,
+                planLine = "${plan.zone.label} — workout \"${plan.routine.title}\" (${plan.routine.minutes} min)${if (user.contentMode.isFaith) ", scripture ${plan.devotional.reference}" else ""}",
+                checkIn = checkIn?.let { c -> "mood ${c.mood}, energy ${c.energy}, mental clarity ${c.clarity}, ${if (user.contentMode.isFaith) "spiritual peace" else "inner calm"} ${c.peace}" + (if (c.sleep.isNotBlank()) ", sleep ${c.sleep}" else "") },
+                sleep = snapshot.sleepQualityToday,
+                stressors = snapshot.namedStressors.takeLast(3).map { it.text },
+                journal = snapshot.journalEntries.firstOrNull { it.dateKey == today }?.text ?: snapshot.journalEntries.maxByOrNull { it.timestampMs }?.text,
+            ))
+            val depthRule = AiHealthContext.coachDepthRule(healthOn, deep)
 
             val systemPrompt = """You are the HolySteps Adaptive Coach — a performance coach who writes exactly ONE short, specific plan for today, never a generic script.
 Rules:
@@ -5077,7 +5076,7 @@ $depthRule
 Tone: direct, warm, competent — like a real coach who actually looked at your data, not a push notification.""" + "\n\n" + Experts.accuracy(user.contentMode.isFaith)
 
             try {
-                val result = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = signals)))
+                val result = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = signals.message)), signals.health)
                 val cleaned = result.trim().ifBlank { fallback }
                 dataStore.edit { prefs ->
                     prefs[PrefKeys.COACH_NOTE_DATE]    = today
@@ -5109,15 +5108,17 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
      * A provider/model is skipped on HTTP 429 (rate limit), 503 (overload), or 5xx errors.
      * Throws only when every provider and model has been exhausted.
      */
-    private suspend fun callAI(fullPrompt: String, history: List<ChatMessage>): String =
+    /** [health]: health details for the request's separate healthContext field; sent only with health context on. */
+    private suspend fun callAI(fullPrompt: String, history: List<ChatMessage>, health: String? = null): String =
         withContext(Dispatchers.IO) {
+            val healthCtx = health?.takeIf { _state.value.aiHealthContext && it.isNotBlank() }
             // The server takes at most 8,000 characters of instructions; the end (context lines) is what gets trimmed.
             val systemPrompt = if (fullPrompt.length > 7900) fullPrompt.take(7900) else fullPrompt
             // The person turned AI off (Profile): nothing leaves the phone, whoever asks.
             if (!_state.value.aiFeaturesOn) throw Exception("AI features are turned off in Profile.")
             // 1) HolySteps' own server: the AI keys live there, not in the app.
             val proxyFailure: Exception? = try {
-                AiProxy.chat(systemPrompt, history)?.let { return@withContext it }
+                AiProxy.chat(systemPrompt, history, healthCtx)?.let { return@withContext it }
                 null
             } catch (e: AiProxy.Unavailable) { e }
 
@@ -6361,7 +6362,9 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         if (trimmed.isBlank()) return
         viewModelScope.launch {
             try {
-                repo.createPost(
+                // Anonymous: a per-circle pseudonym, never the account id (ownership goes in postOwners).
+                if (anonymous) repo.createAnonymousPost(circleId, uid, circlePseudonym(circleId), trimmed, System.currentTimeMillis(), circlePostNeedsFlag(trimmed))
+                else repo.createPost(
                     circleId,
                     CycleCirclePostDoc(authorUid = uid, authorName = display, text = trimmed, createdAt = System.currentTimeMillis(), flagged = circlePostNeedsFlag(trimmed))
                 )
@@ -6381,7 +6384,22 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
 
     fun deleteCirclePost(postId: String) {
         val circleId = _cycleCircles.value.selectedCircleId.ifBlank { return }
-        viewModelScope.launch { try { repo.deletePost(circleId, postId) } catch (_: Exception) {} }
+        val anonymousMine = _cycleCircles.value.posts.firstOrNull { it.first == postId }?.second?.pseudonym?.let { it.isNotBlank() && it == circlePseudonym(circleId) } == true
+        viewModelScope.launch {
+            try { repo.deletePost(circleId, postId); if (anonymousMine) repo.deletePostOwner(circleId, postId) } catch (_: Exception) {}
+        }
+    }
+
+    /** This person's random pseudonym in [circleId] (made once, kept on this phone). */
+    fun circlePseudonym(circleId: String): String {
+        val uid = _state.value.firebaseUid
+        val p = getApplication<Application>().getSharedPreferences("circle_pseudonyms", android.content.Context.MODE_PRIVATE)
+        val key = "$uid:$circleId"
+        p.getString(key, null)?.let { return it }
+        val bytes = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+        val id = bytes.joinToString("") { "%02x".format(it) }
+        p.edit().putString(key, id).apply()
+        return id
     }
 
     // ── Habit Circles ─────────────────────────────────────────────────────────
@@ -7642,13 +7660,3 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     }
 }
 
-/** Words that mean someone may be thinking about suicide or self-harm (English and Spanish), matched in lowercase. */
-private val CRISIS_WORDS = listOf(
-    "kill myself", "killing myself", "suicide", "suicidal", "self harm", "self-harm", "hurt myself", "hurting myself",
-    "cut myself", "cutting myself", "want to die", "wanna die", "wish i was dead", "wish i were dead", "end it all",
-    "end my life", "ending my life", "take my life", "taking my life", "don't want to live", "dont want to live",
-    "do not want to live", "don't want to be alive", "dont want to be alive", "no reason to live", "better off dead",
-    "better off without me", "overdose", "suicid",
-    "matarme", "quitarme la vida", "me quiero morir", "quiero morirme", "quiero morir", "hacerme daño", "lastimarme",
-    "autolesi", "acabar con todo", "no quiero vivir",
-)

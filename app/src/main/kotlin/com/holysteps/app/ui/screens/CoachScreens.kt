@@ -289,10 +289,10 @@ fun CoachScreen(
                     Text(routine.summary, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
                     Spacer(Modifier.height(4.dp))
                     Text("Equipment: ${routine.equipment}", color = TextMuted, fontSize = 11.sp)
-                    if (routine.caution.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text("⚠️ ${routine.caution}", color = Warning, fontSize = 11.sp, lineHeight = 15.sp)
-                    }
+                    // Every routine carries a caution: its own, then the general one.
+                    Spacer(Modifier.height(6.dp))
+                    Text("⚠️ " + listOf(routine.caution, com.holysteps.app.data.WorkoutReadiness.GENERAL_CAUTION).filter { it.isNotBlank() }.joinToString(" "),
+                        color = Warning, fontSize = 11.sp, lineHeight = 15.sp)
                     if (routine.steps.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         val moves = routine.steps.filter { !it.isRest }.map { it.name }.distinct()

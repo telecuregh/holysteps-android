@@ -141,8 +141,13 @@ object DoctorSummary {
             m.label,
             BirthControl.start(ctx).takeIf { it > 0 }?.let { "Started/placed: ${LocalDate.ofEpochDay(it)}" },
             if (m.isPill) BirthControl.hoursLate(ctx).takeIf { it > 0 }?.let { "Current pill is about ${it.toInt()} hours late" } else null)
+        // Each scale on its own line, so a PHQ-2 score is never read as a PHQ-9 score.
         val mood = MenCare.moodHistory(ctx).takeLast(6)
-        if (mood.isNotEmpty()) out += "Mood check-ins (PHQ)" to mood.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: score $sc" }
+        if (mood.isNotEmpty()) out += "Depression check-ins (PHQ-9, 0-27)" to mood.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 27" }
+        val quick = MenCare.phq2History(ctx).takeLast(6)
+        if (quick.isNotEmpty()) out += "Quick mood check-ins (PHQ-2, 0-6)" to quick.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 6" }
+        val older = MenCare.legacyMoodHistory(ctx).takeLast(6)
+        if (older.isNotEmpty()) out += "Earlier mood check-ins (PHQ-2 or PHQ-9, not labeled)" to older.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: score $sc" }
         val done = MenCareRules.ALL.mapNotNull { r -> MenCare.done(ctx, r.id).takeIf { it > 0 }?.let { "${r.title}: ${LocalDate.ofEpochDay(it)}" } }
         if (done.isNotEmpty()) out += "Checkups and vaccines logged" to done
         out

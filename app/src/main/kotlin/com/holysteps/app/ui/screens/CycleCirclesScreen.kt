@@ -158,12 +158,14 @@ fun CycleCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
                         Text("No posts yet — be the first to share something.", color = TextSubtle, fontSize = 12.sp, modifier = Modifier.padding(vertical = 24.dp), textAlign = TextAlign.Center)
                     }
                 }
-                items(circles.posts.filter { (_, p) -> p.authorUid == myUid || p.authorUid !in state.hiddenPeople }, key = { it.first }) { (postId, post) ->
+                val myPseudonym = viewModel.circlePseudonym(circles.selectedCircleId)
+                items(circles.posts.filter { (_, p) -> p.authorUid == myUid || p.authorUid.isBlank() || p.authorUid !in state.hiddenPeople }, key = { it.first }) { (postId, post) ->
+                    val mine = post.authorUid == myUid || (post.pseudonym.isNotBlank() && post.pseudonym == myPseudonym)
                     if (!post.hidden) {
                         CirclePostRow(
-                            post = post,
-                            canModerate = isModerator || post.authorUid == myUid,
-                            onReport = if (post.authorUid != myUid) ({ reporting = postId to post }) else null,
+                            post = if (post.pseudonym.isNotBlank() && post.authorName.isBlank()) post.copy(authorName = "A member") else post,
+                            canModerate = isModerator || mine,
+                            onReport = if (!mine) ({ reporting = postId to post }) else null,
                             onHide = { viewModel.moderateCirclePost(postId, hide = true) },
                             onDelete = { viewModel.deleteCirclePost(postId) }
                         )
@@ -232,7 +234,7 @@ fun CycleCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
         com.holysteps.app.ui.components.ReportDialog(
             title = "Report this post",
             note = "It goes to the HolySteps team and the circle's moderator can remove it. $who isn't told who reported it.",
-            hideName = if (post.authorName == "A member") null else who,
+            hideName = if (post.authorName == "A member" || post.authorUid.isBlank()) null else who,
             onDismiss = { reporting = null },
             onSend = { reason, details, hide, done ->
                 viewModel.fileReport(com.holysteps.app.data.ReportKind.CIRCLE_POST, reason, "cycleCircles/$circleId/posts/$postId", post.authorUid, post.text, details) { problem ->

@@ -750,6 +750,8 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Spacer(Modifier.height(10.dp))
         AiFeaturesSwitch(on = state.aiFeaturesOn, faith = state.user.contentMode.isFaith, onChange = { viewModel.setAiFeatures(it) })
         Spacer(Modifier.height(10.dp))
+        com.holysteps.app.ui.components.AiHealthContextSwitch(on = state.aiHealthContext, aiOn = state.aiFeaturesOn, onChange = { viewModel.setAiHealthContext(it) })
+        Spacer(Modifier.height(10.dp))
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val bibleNow = com.holysteps.app.data.Bible.KNOWN.firstOrNull { it.id == state.bibleTranslationId() }
             SettingsItem("📖", "Bible language", bibleNow?.let { "${it.language} · ${it.id}" } ?: "English", Color(0xFF0EA5E9),

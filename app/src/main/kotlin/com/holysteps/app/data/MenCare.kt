@@ -174,12 +174,23 @@ object MenCare {
         p.edit().putLong("self_$id", p.getLong("selfprev_$id", 0L)).remove("selfprev_$id").apply(); bump()
     }
 
-    fun moodHistory(ctx: Context): List<Pair<Long, Int>> = (LocalCrypto.openString(prefs(ctx).getString("phq", "")) ?: "").split(";").mapNotNull {
+    /**
+     * Each scale keeps its own history, so a PHQ-2 score (0-6) is never read as a PHQ-9 score (0-27): "phq9" and "phq2".
+     * "phq" is the older mixed history (before they were split), kept and shown only as "earlier check-ins".
+     */
+    private fun history(ctx: Context, key: String): List<Pair<Long, Int>> = (LocalCrypto.openString(prefs(ctx).getString(key, "")) ?: "").split(";").mapNotNull {
         val f = it.split(":"); if (f.size == 2) (f[0].toLongOrNull() ?: return@mapNotNull null) to (f[1].toIntOrNull() ?: return@mapNotNull null) else null
     }
-    fun saveMood(ctx: Context, score: Int) {
-        val list = (moodHistory(ctx) + (today() to score)).takeLast(52)
-        prefs(ctx).edit().putString("phq", LocalCrypto.sealString(list.joinToString(";") { "${it.first}:${it.second}" })).apply(); bump()
+    /** PHQ-9 totals (0-27). */
+    fun moodHistory(ctx: Context): List<Pair<Long, Int>> = history(ctx, "phq9")
+    /** PHQ-2 totals (0-6), from check-ins that stopped after the first two questions. */
+    fun phq2History(ctx: Context): List<Pair<Long, Int>> = history(ctx, "phq2")
+    /** Check-ins saved before the scales were split (PHQ-2 and PHQ-9 mixed together). */
+    fun legacyMoodHistory(ctx: Context): List<Pair<Long, Int>> = history(ctx, "phq")
+    fun saveMood(ctx: Context, score: Int, fullPhq9: Boolean = true) {
+        val key = if (fullPhq9) "phq9" else "phq2"
+        val list = (history(ctx, key) + (today() to score)).takeLast(52)
+        prefs(ctx).edit().putString(key, LocalCrypto.sealString(list.joinToString(";") { "${it.first}:${it.second}" })).apply(); bump()
     }
 
     /** Off until she or he sets up the care screen (a profile there), unless turned on or off by hand. */

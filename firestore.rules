@@ -112,7 +112,7 @@ service cloud.firestore {
       let cap = t.get('cap', open);
       let signed = current && t.get('key', '') is string && t.get('key', '').size() >= 32
         && request.resource.data.get('sig', '') == hashing.sha256(t.get('key', '') + ':' + payload).toHexString().lower();
-      return t.get('blocked', false) == true ? 0 : ((signed || cap < open) ? cap : open);
+      return t.get('blocked', false) == true ? 0 : ((signed || cap < open || (current && t.get('platform', '') == 'ios')) ? cap : open);
     }
 
     function isDay(ymd) {
@@ -961,26 +961,52 @@ service cloud.firestore {
       );
       allow delete: if false;
 
+      // Named posts carry authorUid and authorName. Anonymous posts carry only a per-circle random pseudonym (never the
+      // account id); who wrote one is in postOwners/{postId}, written in the same batch, readable only by that person
+      // (and the server, for abuse reports).
+      function circleDoc() {
+        return get(/databases/$(database)/documents/cycleCircles/$(circleId)).data;
+      }
+      function ownsAnonPost(postId) {
+        let o = /databases/$(database)/documents/cycleCircles/$(circleId)/postOwners/$(postId);
+        return exists(o) && get(o).data.uid == request.auth.uid;
+      }
       match /posts/{postId} {
         allow read: if isSignedIn()
-          && request.auth.uid in get(/databases/$(database)/documents/cycleCircles/$(circleId)).data.memberUids;
+          && request.auth.uid in circleDoc().memberUids;
         allow create: if isSignedIn() && hasAnyPlan()
-          && request.auth.uid in get(/databases/$(database)/documents/cycleCircles/$(circleId)).data.memberUids
-          && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'text', 'createdAt', 'flagged', 'hidden'])
-          && request.resource.data.authorUid == request.auth.uid
-          && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 100
+          && request.auth.uid in circleDoc().memberUids
           && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 600
           && request.resource.data.createdAt is number
           && request.resource.data.flagged is bool
           && request.resource.data.hidden == false
-          && notBanned();
+          && notBanned()
+          && (
+            (request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'text', 'createdAt', 'flagged', 'hidden'])
+              && request.resource.data.authorUid == request.auth.uid
+              && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 100)
+            || (request.resource.data.keys().hasOnly(['pseudonym', 'text', 'createdAt', 'flagged', 'hidden'])
+              && request.resource.data.pseudonym is string && request.resource.data.pseudonym.matches('^[A-Za-z0-9_-]{8,64}$')
+              && getAfter(/databases/$(database)/documents/cycleCircles/$(circleId)/postOwners/$(postId)).data.uid == request.auth.uid)
+          );
         allow update: if isSignedIn()
-          && (request.auth.uid == resource.data.authorUid
-              || request.auth.uid == get(/databases/$(database)/documents/cycleCircles/$(circleId)).data.moderatorUid)
+          && (request.auth.uid == resource.data.get('authorUid', '')
+              || ownsAnonPost(postId)
+              || request.auth.uid == circleDoc().moderatorUid)
           && onlyChanged(['flagged', 'hidden']);
         allow delete: if isSignedIn()
-          && (request.auth.uid == resource.data.authorUid
-              || request.auth.uid == get(/databases/$(database)/documents/cycleCircles/$(circleId)).data.moderatorUid);
+          && (request.auth.uid == resource.data.get('authorUid', '')
+              || ownsAnonPost(postId)
+              || request.auth.uid == circleDoc().moderatorUid);
+      }
+
+      match /postOwners/{postId} {
+        allow create: if isSignedIn()
+          && request.resource.data.keys().hasOnly(['uid'])
+          && request.resource.data.uid == request.auth.uid
+          && request.auth.uid in circleDoc().memberUids;
+        allow read, delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+        allow update: if false;
       }
 
       match /liveRooms/{roomId} {

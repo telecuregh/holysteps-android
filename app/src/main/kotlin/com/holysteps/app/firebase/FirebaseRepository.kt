@@ -787,6 +787,25 @@ class FirebaseRepository {
         db.collection("cycleCircles").document(circleId).collection("posts").document().set(post).await()
     }
 
+    /**
+     * An anonymous post: the post holds only {pseudonym, text, createdAt, flagged, hidden} (no account id, no name), and
+     * who wrote it goes in cycleCircles/{c}/postOwners/{postId} = {uid}, written in the same batch, which only that
+     * person (and the server, for abuse reports) can read.
+     */
+    suspend fun createAnonymousPost(circleId: String, uid: String, pseudonym: String, text: String, createdAt: Long, flagged: Boolean) {
+        val circle = db.collection("cycleCircles").document(circleId)
+        val post = circle.collection("posts").document()
+        db.batch()
+            .set(post, mapOf("pseudonym" to pseudonym, "text" to text, "createdAt" to createdAt, "flagged" to flagged, "hidden" to false))
+            .set(circle.collection("postOwners").document(post.id), mapOf("uid" to uid))
+            .commit().await()
+    }
+
+    /** Removes the owner record of an anonymous post after the post itself is deleted (best effort). */
+    suspend fun deletePostOwner(circleId: String, postId: String) {
+        runCatching { db.collection("cycleCircles").document(circleId).collection("postOwners").document(postId).delete().await() }
+    }
+
     suspend fun moderatePost(circleId: String, postId: String, flagged: Boolean, hidden: Boolean) {
         db.collection("cycleCircles").document(circleId).collection("posts").document(postId)
             .update(mapOf("flagged" to flagged, "hidden" to hidden)).await()
