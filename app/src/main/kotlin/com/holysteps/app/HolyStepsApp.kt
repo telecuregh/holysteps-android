@@ -2,6 +2,7 @@ package com.holysteps.app
 
 import android.app.Application
 import android.content.Context
+import kotlinx.coroutines.launch
 import com.holysteps.app.data.AppUpdater
 import com.holysteps.app.data.FreedomStore
 import com.holysteps.app.data.PartnerSync
@@ -16,6 +17,16 @@ class HolyStepsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Started for the wake-up alarm before the phone was first unlocked after a restart: the app's own storage
+        // can't be opened yet, so nothing else starts until it is unlocked.
+        if (!com.holysteps.app.data.DirectBoot.unlocked(this)) {
+            com.holysteps.app.data.DirectBoot.whenUnlocked(this) { startApp() }
+            return
+        }
+        startApp()
+    }
+
+    private fun startApp() {
         com.holysteps.app.i18n.I18n.init(this)
         com.holysteps.app.data.FeatureUse.init(this)   // what gets used and what breaks (only while the console allows it)
         com.holysteps.app.data.AppTelemetry.init(this) // this install's hello and screen timeline (see the Privacy Policy)
@@ -36,25 +47,25 @@ class HolyStepsApp : Application() {
         com.holysteps.app.data.NightSession.init(this)
         com.holysteps.app.data.PhoneSleep.init(this)
         com.holysteps.app.data.DayNudges.init(this)
-        com.holysteps.app.data.DayNudges.schedule(this)
         com.holysteps.app.data.VerseReview.init(this)
         com.holysteps.app.data.CareSignals.init(this)
         com.holysteps.app.data.SundayReflection.init(this)
-        com.holysteps.app.data.SundayReflection.schedule(this)
         com.holysteps.app.data.ListenPlanner.init(this)
-        com.holysteps.app.data.ListenPlanner.scheduleAll(this)
         com.holysteps.app.data.DeclarationPlanner.init(this)
-        com.holysteps.app.data.DeclarationPlanner.scheduleAll(this)
         com.holysteps.app.data.HealthHelper.init(this)
         com.holysteps.app.data.BodyBasics.init(this)
         com.holysteps.app.data.BloodPressure.init(this)
         com.holysteps.app.data.BibleStudies.init(this)
-        com.holysteps.app.data.BloodPressure.schedule(this)
         com.holysteps.app.data.NewParentCare.init(this)
-        com.holysteps.app.data.HealthHelper.schedule(this)
         com.holysteps.app.data.MorningStretch.createChannel(this)
         com.holysteps.app.data.ScriptureWidget.init(this)
+        com.holysteps.app.data.ReminderChannels.createAll(this)
         AppUpdater.init(this)
         AppUpdater.checkIfDue()
+        // Every reminder is armed again at each start: a force-stop, deep sleep or a revoked exact-alarm permission
+        // clears alarms without telling the app. Arming an alarm that is already set only replaces it.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { com.holysteps.app.data.ReminderRearm.all(this@HolyStepsApp) }
+        }
     }
 }

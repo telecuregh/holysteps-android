@@ -11483,3 +11483,20 @@ Turn predictions back on
 It's been a while
 It's been a while. Log your last period, or pause predictions.
 Pause predictions
+Your plan ends in 3 days
+Your plan has ended
+8 hours, the FDA maximum: change it now
+Leaving a tampon in longer raises the risk of toxic shock syndrome.
+It's been about {0} hours. Never leave one in longer than 8 hours (FDA). Sleeping more than 8 hours? A pad, cup or period underwear is safer overnight.
+Care reminders
+Pill, product-change and health check-in reminders, and cycle updates
+Self-care reminders
+Water, moving and wind-down reminders you turned on
+Dose reminders
+Your daily dose reminder
+Rhythm reminders
+A nudge before something you usually do
+Your evening check-in reminder
+Notifications are off for HolySteps
+Your reminders can't show until they're on.
+Without this, Android can deliver a reminder up to an hour late.

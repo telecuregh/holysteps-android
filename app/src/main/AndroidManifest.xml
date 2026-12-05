@@ -238,8 +238,11 @@
         <!-- Daily reminder alarms (Doze-safe) and their re-arming after reboot, app update, clock/time-zone change. -->
         <receiver
             android:name=".data.ReminderReceiver"
+            android:directBootAware="true"
             android:exported="false">
             <intent-filter>
+                <!-- Before the phone is unlocked after a restart: only the wake-up alarm is armed (from device storage). -->
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
@@ -266,6 +269,7 @@
         <!-- Wake-up alarm: the alarm itself, the player (narrator, then the tone) and the lock-screen alarm screen. -->
         <receiver
             android:name=".data.WakeAlarmReceiver"
+            android:directBootAware="true"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
@@ -273,10 +277,12 @@
         </receiver>
         <service
             android:name=".audio.WakeAlarmService"
+            android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <activity
             android:name=".ui.WakeAlarmActivity"
+            android:directBootAware="true"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"

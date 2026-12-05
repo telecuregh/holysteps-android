@@ -54,18 +54,21 @@ internal object DailyAlarm {
     const val ACTION_DOSE = "com.holysteps.app.alarm.DOSE"
     /** The reminder's "Taken" button (not an alarm). */
     const val ACTION_DOSE_TAKEN = "com.holysteps.app.alarm.DOSE_TAKEN"
+    /** Period due/late and the migraine heads-up, on their own daily alarm (they used to ride on the verse reminder). */
+    const val ACTION_CYCLE_NOTICE = "com.holysteps.app.alarm.CYCLE_NOTICE"
 
     private fun pending(ctx: Context, action: String): PendingIntent =
         PendingIntent.getBroadcast(
-            ctx, when (action) { ACTION_FAITH -> 3001; ACTION_DOSE -> 3003; else -> 3002 },
+            ctx, when (action) { ACTION_FAITH -> ReminderIds.REQ_FAITH; ACTION_DOSE -> ReminderIds.REQ_DOSE
+                ACTION_CYCLE_NOTICE -> ReminderIds.REQ_CYCLE_NOTICE; else -> ReminderIds.REQ_FREEDOM },
             Intent(ctx, ReminderReceiver::class.java).setAction(action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+    /** Exact when allowed, else within 10 minutes (an inexact alarm can come an hour late, too late for a dose). */
     fun schedule(ctx: Context, action: String, hour: Int, minute: Int) {
-        val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val at = nextTriggerMillis(System.currentTimeMillis(), hour, minute)
-        runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(ctx, action)) }
+        WomenAlarms.set(ctx, at, pending(ctx, action))
     }
 
     fun cancel(ctx: Context, action: String) {
@@ -184,7 +187,8 @@ internal suspend fun postFaithReminder(ctx: Context): ReminderTime {
  */
 internal suspend fun postPeriodNotice(ctx: Context) {
     val prefs = ctx.holyDataStore.data.first()
-    if (savedReminderTime(ctx) == ReminderTime.OFF) return
+    // No dates are guessed while predictions are paused or the cycle goal pauses them.
+    if (prefs[PrefKeys.PREDICTIONS_PAUSED] == true || PregnancyLoss.pausing) return
     if (prefs[PrefKeys.USER_GENDER] != "FEMALE") return
     if ((prefs[PrefKeys.LIFE_STAGE] ?: LifeStage.CYCLING.name) != LifeStage.CYCLING.name) return
     if (prefs[PrefKeys.CYCLE_REGULARITY] == CycleRegularity.IRREGULAR.name) return
@@ -205,18 +209,18 @@ internal suspend fun postPeriodNotice(ctx: Context) {
     val canPost = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     if (!canPost) return
-    ReminderScheduler.ensureChannel(ctx, prefs.contentMode().isFaith)
+    ReminderChannels.createAll(ctx)
     val launch = (ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
         ?: Intent().setClassName(ctx, "com.holysteps.app.MainActivity")).apply { putExtra("open_route", "cycle") }
     val pi = PendingIntent.getActivity(
         ctx, 3, launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
-    val hidden = NotificationCompat.Builder(ctx, ReminderScheduler.CHANNEL_ID)
+    val hidden = NotificationCompat.Builder(ctx, ReminderChannels.CYCLE_CARE)
         .setSmallIcon(com.holysteps.app.R.drawable.ic_notification)
         .setContentTitle(com.holysteps.app.i18n.tr("HolySteps reminder"))
         .build()
-    val n = NotificationCompat.Builder(ctx, ReminderScheduler.CHANNEL_ID)
+    val n = NotificationCompat.Builder(ctx, ReminderChannels.CYCLE_CARE)
         .setSmallIcon(com.holysteps.app.R.drawable.ic_notification)
         .setContentTitle(com.holysteps.app.i18n.tr(title))
         .setContentText(com.holysteps.app.i18n.tr(body))
@@ -238,7 +242,6 @@ internal suspend fun postPeriodNotice(ctx: Context) {
  */
 internal suspend fun postMigraineHeadsUp(ctx: Context) {
     val prefs = ctx.holyDataStore.data.first()
-    if (savedReminderTime(ctx) == ReminderTime.OFF) return
     val today = todayString()
     val starts = (prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|").filter { it.length == 10 }.sorted()
     val cycleLength = prefs[PrefKeys.CYCLE_LENGTH] ?: 28
@@ -251,14 +254,14 @@ internal suspend fun postMigraineHeadsUp(ctx: Context) {
     val canPost = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     if (!canPost) return
-    ReminderScheduler.ensureChannel(ctx, prefs.contentMode().isFaith)
+    ReminderChannels.createAll(ctx)
     val launch = (ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
         ?: Intent().setClassName(ctx, "com.holysteps.app.MainActivity")).apply { putExtra("open_route", "cycle") }
     val pi = PendingIntent.getActivity(
         ctx, 2, launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
-    val n = NotificationCompat.Builder(ctx, ReminderScheduler.CHANNEL_ID)
+    val n = NotificationCompat.Builder(ctx, ReminderChannels.CYCLE_CARE)
         .setSmallIcon(com.holysteps.app.R.drawable.ic_notification)
         .setContentTitle(com.holysteps.app.i18n.tr("Migraine heads-up 🧠"))
         .setContentText(com.holysteps.app.i18n.tr(body))
@@ -277,11 +280,27 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
         val app = context.applicationContext
+        // Before the first unlock after a restart only the wake-up alarm can be armed (BOOT_COMPLETED does the rest).
+        if (!DirectBoot.unlocked(app)) {
+            if (action == "android.intent.action.LOCKED_BOOT_COMPLETED") DirectBoot.wakeSettings(app)?.let { WakeAlarm.schedule(app, it) }
+            return
+        }
+        if (action == "android.intent.action.LOCKED_BOOT_COMPLETED") return
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
                 when (action) {
-                    DailyAlarm.ACTION_FAITH -> { postFaithReminder(app); postMigraineHeadsUp(app); postPeriodNotice(app); ReminderScheduler.schedule(app, savedReminderTime(app)) }
+                    // Tomorrow's is armed first, so a failure while posting never costs the next one.
+                    DailyAlarm.ACTION_FAITH -> {
+                        ReminderScheduler.schedule(app, savedReminderTime(app))
+                        try { postFaithReminder(app) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+                    }
+                    DailyAlarm.ACTION_CYCLE_NOTICE -> {
+                        CycleNotice.schedule(app)
+                        try { postMigraineHeadsUp(app) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+                        try { postPeriodNotice(app) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+                    }
+                    JobAlarm.ACTION -> JobAlarm.run(app, intent.getStringExtra("job") ?: "", intent)
                     DailyAlarm.ACTION_FREEDOM -> runFreedomCheckInReminder(app)
                     DailyAlarm.ACTION_DOSE -> BodyDose.fire(app)
                     DailyAlarm.ACTION_DOSE_TAKEN -> BodyDose.taken(app)
@@ -295,6 +314,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     Rhythms.ACTION_FIRE -> Rhythms.fire(app, intent.getStringExtra("id") ?: "")
                     PeriodCare.ACTION -> PeriodCare.fire(app, intent.getStringExtra("p") ?: "")
                     PeriodCare.ACTION_DONE -> PeriodCare.done(app, intent.getStringExtra("p") ?: "")
+                    PeriodCare.ACTION_MAX -> PeriodCare.fireMax(app, intent.getStringExtra("p") ?: "")
                     BirthControl.ACTION -> BirthControl.fire(app, follow = false)
                     BirthControl.ACTION_FOLLOW -> BirthControl.fire(app, follow = true)
                     BirthControl.ACTION_TAKEN -> BirthControl.markTaken(app)
@@ -302,33 +322,51 @@ class ReminderReceiver : BroadcastReceiver() {
                     MenCare.ACTION -> MenCare.fire(app)
                     Rhythms.ACTION_STOP -> { val id = intent.getStringExtra("id") ?: ""; Rhythms.stopReminder(app, id)
                         androidx.core.app.NotificationManagerCompat.from(app).cancel(2200 + Math.floorMod(id.hashCode(), 90)) }
-                    else -> {   // boot, app update, clock change, time-zone change
-                        // Each on its own: right after a restart one store can briefly fail to open (the Keystore is
-                        // still starting), and that must never cost the medicine reminders or the wake-up alarm.
-                        suspend fun step(work: suspend () -> Unit) { try { work() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } }
-                        step { WakeAlarm.rearm(app) }
-                        step { MedAlarm.rearm(app) }
-                        step { BodyDose.rearm(app) }
-                        step { SelfCareReminders.rearm(app) }
-                        step { Rhythms.rearm(app) }
-                        step { PeriodCare.rearm(app) }
-                        step { BirthControl.rearm(app) }
-                        step { MenCare.rearm(app) }
-                        step { ReminderScheduler.schedule(app, savedReminderTime(app)) }
-                        step { rearmFreedomReminder(app) }
-                        step { HealthHelper.schedule(app) }
-                        step { BabyFeedReminder.reschedule(app, BabyStore.current(app)) }
-                        step { FastAlarm.rearm(app) }
-                        step { SermonWeek.schedule(app) }
-                        step { ScriptureWidget.rearm(app) }
-                        step { com.holysteps.app.blocker.SiteBlocker.onBoot(app) }
-                    }
+                    else -> ReminderRearm.all(app)   // boot, app update, clock or time-zone change, exact-alarm permission
+
                 }
             } catch (_: Exception) {
             } finally {
                 pending.finish()
             }
         }
+    }
+}
+
+/**
+ * Arms every reminder again from what's saved. Run after anything that can clear or shift alarms: a reboot, an app
+ * update, a clock or time-zone change, the exact-alarm permission changing, a force-stop or deep sleep (so also at
+ * every app start), and a restore.
+ */
+object ReminderRearm {
+    suspend fun all(app: Context) {
+        // Each on its own: right after a restart one store can briefly fail to open (the Keystore is still starting),
+        // and that must never cost the medicine reminders or the wake-up alarm.
+        suspend fun step(work: suspend () -> Unit) { try { work() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { } }
+        step { WakeAlarm.rearm(app) }
+        step { MedAlarm.rearm(app) }
+        step { BodyDose.rearm(app) }
+        step { SelfCareReminders.rearm(app) }
+        step { Rhythms.rearm(app) }
+        step { PeriodCare.rearm(app) }
+        step { BirthControl.rearm(app) }
+        step { MenCare.rearm(app) }
+        step { ReminderScheduler.schedule(app, savedReminderTime(app)) }
+        step { CycleNotice.schedule(app) }
+        step { rearmFreedomReminder(app) }
+        step { HealthHelper.init(app); HealthHelper.schedule(app) }
+        step { BabyFeedReminder.reschedule(app, BabyStore.current(app)) }
+        step { FastAlarm.rearm(app) }
+        step { SermonWeek.schedule(app) }
+        step { ScriptureWidget.rearm(app) }
+        step { DayNudges.init(app); DayNudges.schedule(app) }
+        step { SundayReflection.init(app); SundayReflection.schedule(app) }
+        step { ListenPlanner.init(app); ListenPlanner.scheduleAll(app) }
+        step { DeclarationPlanner.init(app); DeclarationPlanner.scheduleAll(app) }
+        step { BloodPressure.init(app); BloodPressure.schedule(app) }
+        step { Habits.init(app); Habits.scheduleNudge(force = true) }
+        step { PlanReminder.rearm(app) }
+        step { com.holysteps.app.blocker.SiteBlocker.onBoot(app) }
     }
 }
 
@@ -366,7 +404,7 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
  * lock screen): it only says it's time for the daily dose, with a "Taken" button that logs it.
  */
 internal object BodyDose {
-    private const val NOTIFICATION_ID = 1013
+    private const val NOTIFICATION_ID = ReminderIds.BODY_DOSE
 
     /** Records today's dose as taken or not in the Body & energy log, keeping the rest of the day's entry. */
     fun mark(p: androidx.datastore.preferences.core.MutablePreferences, date: String, taken: Boolean) {
@@ -386,14 +424,14 @@ internal object BodyDose {
         if (t == null) DailyAlarm.cancel(ctx, DailyAlarm.ACTION_DOSE) else DailyAlarm.schedule(ctx, DailyAlarm.ACTION_DOSE, t.first, t.second)
     }
 
-    /** Posts the reminder unless today's dose is already logged, then arms tomorrow's. */
+    /** Arms tomorrow's first, then posts the reminder unless today's dose is already logged. */
     suspend fun fire(ctx: Context) {
         val t = time(ctx) ?: return
+        DailyAlarm.schedule(ctx, DailyAlarm.ACTION_DOSE, t.first, t.second)
         val prefs = ctx.holyDataStore.data.first()
         val today = todayString()
         val logged = BodyEnergy.parse(prefs[PrefKeys.BODY_DAYS]).lastOrNull { it.date == today }?.dose == true
-        if (!logged) post(ctx, prefs.contentMode().isFaith)
-        DailyAlarm.schedule(ctx, DailyAlarm.ACTION_DOSE, t.first, t.second)
+        try { if (!logged) post(ctx, prefs.contentMode().isFaith) } catch (_: Exception) { }
     }
 
     suspend fun taken(ctx: Context) {
@@ -404,13 +442,13 @@ internal object BodyDose {
     private fun post(ctx: Context, faith: Boolean) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        ReminderScheduler.ensureChannel(ctx, faith)
+        ReminderChannels.createAll(ctx)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val open = PendingIntent.getActivity(ctx, 1013,
             Intent(ctx, com.holysteps.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra("open_route", "body"), flags)
         val taken = PendingIntent.getBroadcast(ctx, 3004, Intent(ctx, ReminderReceiver::class.java).setAction(DailyAlarm.ACTION_DOSE_TAKEN), flags)
-        val n = NotificationCompat.Builder(ctx, ReminderScheduler.CHANNEL_ID)
+        val n = NotificationCompat.Builder(ctx, ReminderChannels.BODY_DOSE)
             .setSmallIcon(com.holysteps.app.R.drawable.ic_notification)
             .setContentTitle(com.holysteps.app.i18n.tr("Time for your daily dose 💊"))
             .setContentText(com.holysteps.app.i18n.tr("Tap Taken once you've had it."))

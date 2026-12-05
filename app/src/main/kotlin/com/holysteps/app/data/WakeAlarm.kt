@@ -214,6 +214,7 @@ object WakeAlarmStore {
 
     /** Saves and re-arms (or cancels) the alarm. */
     suspend fun save(ctx: Context, s: WakeAlarmSettings) {
+        DirectBoot.mirrorWake(ctx, s)
         ctx.holyDataStore.edit { p ->
             p[ON] = s.enabled
             p[HOUR] = s.hour
@@ -320,6 +321,7 @@ object WakeAlarm {
     suspend fun rearm(ctx: Context) {
         val prefs = ctx.holyDataStore.data.first()
         val s = WakeAlarmStore.from(prefs)
+        DirectBoot.mirrorWake(ctx, s)
         schedule(ctx, s)
         val snoozeAt = prefs[WakeAlarmStore.SNOOZE_UNTIL] ?: 0L
         if (s.enabled && snoozeAt > System.currentTimeMillis()) arm(ctx, snoozeAt, pending(ctx, ACTION_SNOOZE_FIRE, REQ_SNOOZE))
@@ -397,6 +399,14 @@ class WakeAlarmReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
+                // Before the first unlock after a restart: the saved settings can't be read, so the copy in device
+                // storage arms the next one and the system alarm sound rings (the narrator's voice packs are locked too).
+                if (!DirectBoot.unlocked(app)) {
+                    DirectBoot.wakeSettings(app)?.let { WakeAlarm.schedule(app, it) }
+                    if (action == WakeAlarm.ACTION_FIRE || action == WakeAlarm.ACTION_SNOOZE_FIRE)
+                        WakeAlarm.postBackupRing(app, WakeAlarm.greeting(), "Time to get up. Tap to stop the alarm.")
+                    return@launch
+                }
                 val s = WakeAlarmStore.read(app)
                 when (action) {
                     WakeAlarm.ACTION_FIRE, WakeAlarm.ACTION_SNOOZE_FIRE -> {
@@ -404,7 +414,8 @@ class WakeAlarmReceiver : BroadcastReceiver() {
                         else app.holyDataStore.edit { it.remove(WakeAlarmStore.SNOOZE_UNTIL) }
                         if (s.enabled) startRinging(app)
                     }
-                    else -> WakeAlarm.rearm(app) // SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
+                    // Exact alarms just allowed (or taken away): every reminder is armed again, not only this one.
+                    else -> ReminderRearm.all(app) // SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
                 }
             } catch (_: Exception) {
             } finally {

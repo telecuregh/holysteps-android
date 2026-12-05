@@ -165,15 +165,36 @@ object PeriodCare {
         Intent(ctx, ReminderReceiver::class.java).setAction(ACTION).putExtra("p", p),
         PendingIntent.FLAG_IMMUTABLE or if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE)
 
+    /** The FDA's 8-hour tampon limit, as its own alarm when her change reminder is set earlier (it can be missed). */
+    const val ACTION_MAX = "com.holysteps.app.alarm.PERIOD_PRODUCT_MAX"
+    const val FDA_MAX_MIN = 480
+    private fun maxPending(ctx: Context, p: String, create: Boolean = true) = PendingIntent.getBroadcast(ctx, 3160 + PeriodProduct.ALL.indexOf(p).coerceAtLeast(0),
+        Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_MAX).putExtra("p", p),
+        PendingIntent.FLAG_IMMUTABLE or if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE)
+
     private fun cancel(ctx: Context, p: String) {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         pending(ctx, p, false)?.let { runCatching { am.cancel(it) } }
+        maxPending(ctx, p, false)?.let { runCatching { am.cancel(it) } }
     }
 
     private fun schedule(ctx: Context, p: String, fromMs: Long) {
+        val now = System.currentTimeMillis()
+        if (p == PeriodProduct.TAMPON && minutes(ctx, p) < FDA_MAX_MIN && fromMs + FDA_MAX_MIN * 60_000L > now)
+            maxPending(ctx, p)?.let { WomenAlarms.set(ctx, fromMs + FDA_MAX_MIN * 60_000L, it) }
         val at = fromMs + minutes(ctx, p) * 60_000L
-        if (at < System.currentTimeMillis()) return
+        if (at < now) return
         WomenAlarms.set(ctx, at, pending(ctx, p) ?: return)
+    }
+
+    /** Eight hours since the last tampon change and none logged since: the FDA maximum. */
+    fun fireMax(ctx: Context, p: String) {
+        if (p !in products(ctx) || !remindersOn(ctx)) return
+        val last = lastChange(ctx, p) ?: return
+        if (System.currentTimeMillis() < last.ms + FDA_MAX_MIN * 60_000L - 60_000L) return
+        WomenAlarms.notify(ctx, notifId(p), "${PeriodProduct.emoji(p)} ${tr("8 hours, the FDA maximum: change it now")}",
+            tr("Leaving a tampon in longer raises the risk of toxic shock syndrome."), "cycle",
+            WomenAlarms.action(ctx, 3150 + PeriodProduct.ALL.indexOf(p), ACTION_DONE, "p", p, tr(PeriodProduct.verb(p))))
     }
 
     fun rearm(ctx: Context) {
@@ -188,7 +209,9 @@ object PeriodCare {
         if (System.currentTimeMillis() < due - 60_000L) { schedule(ctx, p, last.ms); return }
         val hours = minutes(ctx, p) / 60
         val (title, text) = when (p) {
-            PeriodProduct.TAMPON -> "Time to change your tampon" to "It's been about $hours hours. Never leave one in longer than 8 hours (FDA)."
+            PeriodProduct.TAMPON -> "Time to change your tampon" to ("It's been about $hours hours. Never leave one in longer than 8 hours (FDA)." +
+                // In the evening: the night is often longer than 8 hours.
+                if (java.time.LocalTime.now().hour >= 20) " Sleeping more than 8 hours? A pad, cup or period underwear is safer overnight." else "")
             PeriodProduct.CUP -> "Time to empty your cup" to "It's been about $hours hours. Empty, rinse, and reinsert. No longer than 12 hours."
             PeriodProduct.DISC -> "Time to empty your disc" to "It's been about $hours hours. Empty, rinse, and reinsert. No longer than 12 hours."
             PeriodProduct.PAD -> "Time to change your pad" to "It's been about $hours hours. A fresh one keeps you comfortable."
@@ -328,7 +351,7 @@ object BirthControl {
         val zone = ZoneId.systemDefault()
         var e = taken + 1
         while (e <= todayEpoch()) {
-            val due = LocalDate.ofEpochDay(e).atStartOfDay(zone).plusMinutes(minute(ctx).toLong()).toInstant().toEpochMilli()
+            val due = ReminderClock.at(LocalDate.ofEpochDay(e), minute(ctx), zone).toInstant().toEpochMilli()
             val active = start(ctx) <= 0L || BirthControlLogic.pillActive(m, BirthControlLogic.cycleDay(start(ctx), e), activeDays(ctx))
             if (active) return if (nowMs > due) (nowMs - due) / 3_600_000.0 else 0.0
             e++
@@ -343,9 +366,8 @@ object BirthControl {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         val main = pi(ctx, ACTION, 3170)
         if (method(ctx) == BcMethod.NONE) { runCatching { am.cancel(main); am.cancel(pi(ctx, ACTION_FOLLOW, 3171)) }; return }
-        val zone = ZoneId.systemDefault()
-        var at = LocalDate.now().atStartOfDay(zone).plusMinutes(minute(ctx).toLong()).toInstant().toEpochMilli()
-        if (at <= System.currentTimeMillis() + 30_000L) at += 86_400_000L
+        // The wall time on the right day (adding 24 hours or minutes past midnight is an hour off when the clocks change).
+        val at = ReminderClock.nextDaily(java.time.ZonedDateTime.now(), minute(ctx), java.time.Duration.ofSeconds(30)).toInstant().toEpochMilli()
         WomenAlarms.set(ctx, at, main)
     }
 
@@ -389,16 +411,17 @@ object WomenAlarms {
         return NotificationCompat.Action(0, label, PendingIntent.getBroadcast(ctx, code, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     }
 
-    fun notify(ctx: Context, id: Int, title: String, text: String, route: String, act: NotificationCompat.Action?) {
+    fun notify(ctx: Context, id: Int, title: String, text: String, route: String, act: NotificationCompat.Action?,
+               channel: String = ReminderChannels.CYCLE_CARE) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        ReminderScheduler.ensureChannel(ctx, true)
+        ReminderChannels.createAll(ctx)
         val open = PendingIntent.getActivity(ctx, id, Intent(ctx, com.holysteps.app.MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("open_route", route),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         // On the lock screen only "HolySteps reminder" shows: what someone uses is their business.
-        val public = NotificationCompat.Builder(ctx, ReminderScheduler.CHANNEL_ID)
+        val public = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(com.holysteps.app.R.drawable.ic_notification).setContentTitle(tr("HolySteps reminder")).build()
-        val b = NotificationCompat.Builder(ctx, ReminderScheduler.CHANNEL_ID)
+        val b = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(com.holysteps.app.R.drawable.ic_notification)
             .setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)

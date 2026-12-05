@@ -75,6 +75,7 @@ fun RhythmsNowRow(state: AppState, onNavigate: (String) -> Unit, modifier: Modif
                 }
             }
         }
+        com.holysteps.app.ui.components.ReminderPermissionBanner(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), channelId = com.holysteps.app.data.ReminderChannels.RHYTHMS, needExact = true)
         if (offer != null) {
             val l = Rhythms.label(offer.key)
             if (l != null) Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface)
@@ -295,6 +296,7 @@ fun HomeForYou(state: AppState, onNavigate: (String) -> Unit, onCheckIn: () -> U
             }
             else -> {}
         }
+        com.holysteps.app.ui.components.ReminderPermissionBanner(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), channelId = com.holysteps.app.data.ReminderChannels.RHYTHMS, needExact = true)
         if (offer != null) {
             val l = Rhythms.label(offer.key)
             if (l != null) Column(card.padding(14.dp)) {

@@ -1782,6 +1782,7 @@ fun FreedomSettingsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit, onEr
                 FCard {
                     CardTitle("Evening check-in")
                     Text("A quiet reminder if you haven't checked in. It never says what it's about.", color = TextMuted, fontSize = 12.sp)
+                    if (fs.reminderHour >= 0) { Spacer(Modifier.height(6.dp)); com.holysteps.app.ui.components.ReminderPermissionBanner(Modifier, channelId = com.holysteps.app.data.ReminderChannels.FREEDOM) }
                     Spacer(Modifier.height(8.dp))
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

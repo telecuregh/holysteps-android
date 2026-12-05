@@ -385,8 +385,9 @@ object Backup {
             schedule(app)
         }
         refresh(app)
-        // Reminders, the wake-up alarm and the widget re-arm themselves the way they do after a reboot.
-        runCatching { app.sendBroadcast(Intent(app, ReminderReceiver::class.java).setAction("com.holysteps.app.RESTORED")) }
+        // Reminders, the wake-up alarm and the widget are armed again from what was restored, and finished before this
+        // returns: the app restarts right after, which would cut a broadcast's work short. (The next start arms them again.)
+        runCatching { ReminderRearm.all(app) }
         AppTelemetry.restored(app)   // monitoring: a sign-in by restore (unless an account sign-in just sent one)
         // The plan: on a new phone this is a new identity, so the plan is moved over from the account that saved the
         // backup (PlanClaim). Never fails the restore: a claim that doesn't go through is retried at the next launch.

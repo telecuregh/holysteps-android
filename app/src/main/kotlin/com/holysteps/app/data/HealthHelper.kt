@@ -428,12 +428,8 @@ object HealthHelper {
                 }
             }.getOrNull()?.let { if (it in (20 * 60)..(26 * 60)) it.coerceAtMost(24 * 60 + 15) else null }
             val minute = windDownMinute(watchBed, Habits.firstNightMinute(Habits.uses.value, System.currentTimeMillis()))
-            var at = now.toLocalDate().atStartOfDay().plusMinutes(minute.toLong())
-            if (!at.isAfter(now.plusMinutes(1))) at = at.plusDays(1)
-            wm.enqueueUniqueWork(WORK_WIND, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<HealthHelperWorker>()
-                .setInitialDelay(java.time.Duration.between(now, at).toMillis(), TimeUnit.MILLISECONDS)
-                .setInputData(Data.Builder().putString("kind", "wind").build()).build())
-        } else wm.cancelUniqueWork(WORK_WIND)
+            JobAlarm.set(ctx, WORK_WIND, ReminderClock.nextDailyMs(now, minute, java.time.Duration.ofMinutes(1)))
+        } else JobAlarm.cancel(ctx, WORK_WIND)
     }
 
     internal suspend fun windFire(ctx: Context) {
@@ -486,24 +482,31 @@ internal object MedAlarm {
     const val ACTION_FIRE = "com.holysteps.app.alarm.MED"
     const val ACTION_TAKEN = "com.holysteps.app.alarm.MED_TAKEN"
 
-    private fun code(m: HealthHelper.Medicine, minute: Int) = 40_000 + (m.id.hashCode() and 0x7ff) * 32 + (minute / 45)
+    /** The request code older versions used: two times within about 45 minutes shared one alarm. Only for cancelling those. */
+    private fun oldCode(m: HealthHelper.Medicine, minute: Int) = 40_000 + (m.id.hashCode() and 0x7ff) * 32 + (minute / 45)
 
+    /** Each dose time has its own address (holysteps://med/<id>/<minute>), so no two share an alarm. */
     private fun pending(ctx: Context, m: HealthHelper.Medicine, minute: Int): PendingIntent =
-        PendingIntent.getBroadcast(ctx, code(m, minute),
-            Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_FIRE).putExtra("med", m.id).putExtra("min", minute),
+        PendingIntent.getBroadcast(ctx, 0,
+            Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_FIRE)
+                .setData(android.net.Uri.parse(ReminderIds.alarmUri("med", m.id, minute))).putExtra("med", m.id).putExtra("min", minute),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
+    /** Exact when allowed (else within 10 minutes): a medicine reminder an hour late is no use. */
     fun arm(ctx: Context, m: HealthHelper.Medicine, minute: Int) {
-        val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val at = nextTriggerMillis(System.currentTimeMillis(), minute / 60, minute % 60)
-        runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(ctx, m, minute)) }
+        WomenAlarms.set(ctx, at, pending(ctx, m, minute))
     }
 
     fun armAll(ctx: Context, m: HealthHelper.Medicine) = m.times.forEach { arm(ctx, m, it) }
 
     fun cancelAll(ctx: Context, m: HealthHelper.Medicine) {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        m.times.forEach { runCatching { am.cancel(pending(ctx, m, it)) } }
+        m.times.forEach {
+            runCatching { am.cancel(pending(ctx, m, it)) }
+            PendingIntent.getBroadcast(ctx, oldCode(m, it), Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_FIRE),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)?.let { pi -> runCatching { am.cancel(pi) } }
+        }
     }
 
     fun rearm(ctx: Context) { HealthHelper.init(ctx); HealthHelper.meds.value.forEach { armAll(ctx, it) } }
@@ -511,19 +514,21 @@ internal object MedAlarm {
     fun fire(ctx: Context, medId: String, minute: Int) {
         HealthHelper.init(ctx)
         val m = HealthHelper.meds.value.firstOrNull { it.id == medId } ?: return
+        // The next one is armed first, so a failure while posting never costs it.
         if (minute in m.times) arm(ctx, m, minute) else return
-        val taken = PendingIntent.getBroadcast(ctx, code(m, minute) + 1,
-            Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_TAKEN).putExtra("med", m.id),
+        val taken = PendingIntent.getBroadcast(ctx, 0,
+            Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_TAKEN)
+                .setData(android.net.Uri.parse(ReminderIds.alarmUri("med-taken", m.id))).putExtra("med", m.id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         // The name stays off the lock screen (private visibility) and out of everything else.
-        HealthHelper.post(ctx, 1700 + (m.id.hashCode() and 0xff), "Time for ${m.name} 💊", "Tap Taken once you've had it.", "health_helper",
+        HealthHelper.post(ctx, ReminderIds.medicine(m.id), "Time for ${m.name} 💊", "Tap Taken once you've had it.", "health_helper",
             listOf("Taken" to taken))
     }
 
     fun taken(ctx: Context, medId: String) {
         HealthHelper.init(ctx)
         HealthHelper.markTaken(ctx, medId)
-        NotificationManagerCompat.from(ctx).cancel(1700 + (medId.hashCode() and 0xff))
+        NotificationManagerCompat.from(ctx).cancel(ReminderIds.medicine(medId))
     }
 }
 

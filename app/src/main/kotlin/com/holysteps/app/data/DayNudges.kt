@@ -106,23 +106,19 @@ object DayNudges {
 
     /** Plans today's (or tomorrow's) two nudges at this person's usual times. */
     fun schedule(ctx: Context, now: LocalDateTime = LocalDateTime.now()) {
-        val wm = runCatching { WorkManager.getInstance(ctx) }.getOrNull() ?: return
-        if (!prefs(ctx).getBoolean("enabled", true)) { wm.cancelUniqueWork(WORK_STEPS); wm.cancelUniqueWork(WORK_STREAK); return }
+        if (!prefs(ctx).getBoolean("enabled", true)) { JobAlarm.cancel(ctx, WORK_STEPS); JobAlarm.cancel(ctx, WORK_STREAK); return }
         Habits.init(ctx)
         val uses = Habits.uses.value
         val nowMs = System.currentTimeMillis()
         val walk = Habits.usualDayMinute(uses, "route:walk_session", nowMs)
         val night = Habits.firstNightMinute(uses, nowMs)
-        enqueue(wm, WORK_STEPS, "steps", now, stepsMinute(walk))
-        enqueue(wm, WORK_STREAK, "streak", now, streakMinute(night))
+        enqueue(ctx, WORK_STEPS, "steps", now, stepsMinute(walk))
+        enqueue(ctx, WORK_STREAK, "streak", now, streakMinute(night))
     }
 
-    private fun enqueue(wm: WorkManager, name: String, kind: String, now: LocalDateTime, minute: Int) {
-        var at = now.toLocalDate().atStartOfDay().plusMinutes(minute.toLong())
-        if (!at.isAfter(now.plusMinutes(1))) at = at.plusDays(1)
-        val delay = java.time.Duration.between(now, at).toMillis()
-        wm.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<DayNudgeWorker>()
-            .setInitialDelay(delay, TimeUnit.MILLISECONDS).setInputData(Data.Builder().putString("kind", kind).build()).build())
+    /** Arms the nudge on AlarmManager at [minute] (today if more than a minute ahead, else tomorrow, same wall time). */
+    private fun enqueue(ctx: Context, name: String, kind: String, now: LocalDateTime, minute: Int) {
+        JobAlarm.set(ctx, name, ReminderClock.nextDailyMs(now, minute, java.time.Duration.ofMinutes(1)), mapOf("kind" to kind))
     }
 
     internal suspend fun fire(ctx: Context, kind: String) {
@@ -141,8 +137,16 @@ object DayNudges {
                 post(ctx, ID_STEPS, t, b, "walk_session")
             }
             "streak" -> {
-                if (!streakAtRisk(s, today)) return
-                val (t, b) = streakText(s)
+                // The app hasn't been opened today, so its snapshot is yesterday's: read the streak from what's saved.
+                val now = if (s.day == today) s else {
+                    val p0 = ctx.holyDataStore.data.first()
+                    val last = p0[PrefKeys.LAST_PRAYER_DATE] ?: ""
+                    val alive = last == today || runCatching { java.time.LocalDate.parse(last).plusDays(1).toString() == today }.getOrDefault(false)
+                    s.copy(day = today, streak = if (alive) p0[PrefKeys.PRAYER_STREAK] ?: 0 else 0, prayedToday = last == today,
+                        restDay = DayPlan.isSabbath(today, p0[PrefKeys.SABBATH_DAY] ?: 0), faith = p0.contentMode().isFaith)
+                }
+                if (!streakAtRisk(now, today)) return
+                val (t, b) = streakText(now)
                 post(ctx, ID_STREAK, t, b, "faith")
             }
         }

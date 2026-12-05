@@ -81,6 +81,7 @@ fun BodyEnergyScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
             Spacer(Modifier.height(16.dp))
 
             if (Condition.THYROID in state.bodyConditions) {
+                if (state.bodyDoseTime.isNotBlank()) { com.holysteps.app.ui.components.ReminderPermissionBanner(channelId = com.holysteps.app.data.ReminderChannels.BODY_DOSE, needExact = true); Spacer(Modifier.height(8.dp)) }
                 DoseCard(state, day, onTaken = { viewModel.markBodyDose(it) }, onTime = { viewModel.setBodyDoseTime(it) })
                 Spacer(Modifier.height(16.dp))
             }

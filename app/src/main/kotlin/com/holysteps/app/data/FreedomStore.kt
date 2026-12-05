@@ -263,7 +263,7 @@ object FreedomReminder {
     }
 
     fun post(ctx: Context) {
-        ReminderScheduler.ensureChannel(ctx)
+        ReminderChannels.createAll(ctx)
         val canPost = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (!canPost) return
@@ -272,7 +272,7 @@ object FreedomReminder {
             .putExtra("open_route", "freedom")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pi = PendingIntent.getActivity(ctx, 2002, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(ctx, ReminderScheduler.CHANNEL_ID)
+        val n = NotificationCompat.Builder(ctx, ReminderChannels.FREEDOM)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(com.holysteps.app.i18n.tr("Your evening check-in"))
             .setContentText(com.holysteps.app.i18n.tr("How did today go? It takes ten seconds."))

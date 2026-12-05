@@ -182,7 +182,8 @@ object MenCare {
         prefs(ctx).edit().putString("phq", LocalCrypto.sealString(list.joinToString(";") { "${it.first}:${it.second}" })).apply(); bump()
     }
 
-    fun remindersOn(ctx: Context) = prefs(ctx).getBoolean("remind", true)
+    /** Off until she or he sets up the care screen (a profile there), unless turned on or off by hand. */
+    fun remindersOn(ctx: Context) = prefs(ctx).getBoolean("remind", profile(ctx, 0) != null)
     fun setRemindersOn(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("remind", on).apply(); schedule(ctx); bump() }
 
     private fun pi(ctx: Context) = PendingIntent.getBroadcast(ctx, 3180, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION),
@@ -195,8 +196,8 @@ object MenCare {
         val zone = ZoneId.systemDefault()
         fun firstSat(d: LocalDate): LocalDate { var x = d.withDayOfMonth(1); while (x.dayOfWeek != java.time.DayOfWeek.SATURDAY) x = x.plusDays(1); return x }
         var day = firstSat(LocalDate.now())
-        var at = day.atStartOfDay(zone).plusHours(10).toInstant().toEpochMilli()
-        if (at <= System.currentTimeMillis()) { day = firstSat(LocalDate.now().plusMonths(1)); at = day.atStartOfDay(zone).plusHours(10).toInstant().toEpochMilli() }
+        var at = ReminderClock.at(day, 10 * 60, zone).toInstant().toEpochMilli()
+        if (at <= System.currentTimeMillis()) { day = firstSat(LocalDate.now().plusMonths(1)); at = ReminderClock.at(day, 10 * 60, zone).toInstant().toEpochMilli() }
         runCatching { am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi(ctx)) }
     }
     fun rearm(ctx: Context) = schedule(ctx)

@@ -225,21 +225,16 @@ object ListenPlanner {
     fun scheduleAll(ctx: Context) { if (_plans.value.isEmpty()) init(ctx); Slot.values().forEach { schedule(ctx, it) }; BreathAdvisor.schedule(ctx) }
 
     fun schedule(ctx: Context, slot: Slot, now: LocalDateTime = LocalDateTime.now()) {
-        val wm = runCatching { WorkManager.getInstance(ctx) }.getOrNull() ?: return
         val p = prefs(ctx)
-        if (!p.getBoolean("on_${slot.name}", false)) { wm.cancelUniqueWork(slot.workName); return }
+        if (!p.getBoolean("on_${slot.name}", false)) { JobAlarm.cancel(ctx, slot.workName); return }
         Habits.init(ctx)
         val minute = reminderMinute(slot, p.getInt("min_${slot.name}", slot.defaultMinute), Habits.uses.value)
-        enqueueReminder(wm, slot.workName, minute, "slot", slot.name, now)
+        enqueueReminder(ctx, slot.workName, minute, "slot", slot.name, now)
     }
 
-    /** Runs [ListenReminderWorker] next at [minute] of the day (today if still ahead, else tomorrow), with [key] = [value]. */
-    internal fun enqueueReminder(wm: WorkManager, workName: String, minute: Int, key: String, value: String, now: LocalDateTime) {
-        var at = now.toLocalDate().atStartOfDay().plusMinutes(minute.toLong())
-        if (!at.isAfter(now)) at = at.plusDays(1)
-        wm.enqueueUniqueWork(workName, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<ListenReminderWorker>()
-            .setInputData(workDataOf(key to value))
-            .setInitialDelay(java.time.Duration.between(now, at).toMillis(), TimeUnit.MILLISECONDS).build())
+    /** Arms the reminder [workName] next at [minute] of the day (today if still ahead, else tomorrow), with [key] = [value]. */
+    internal fun enqueueReminder(ctx: Context, workName: String, minute: Int, key: String, value: String, now: LocalDateTime) {
+        JobAlarm.set(ctx, workName, ReminderClock.nextDailyMs(now, minute), mapOf(key to value))
     }
 
     internal fun fire(ctx: Context, slot: Slot) {
@@ -357,9 +352,8 @@ object BreathAdvisor {
     }
 
     fun schedule(ctx: Context, now: LocalDateTime = LocalDateTime.now()) {
-        val wm = runCatching { WorkManager.getInstance(ctx) }.getOrNull() ?: return
         val p = prefs(ctx)
-        if (!p.getBoolean("on", false)) { wm.cancelUniqueWork(WORK); return }
+        if (!p.getBoolean("on", false)) { JobAlarm.cancel(ctx, WORK); return }
         Habits.init(ctx)
         val chosen = p.getInt("min", DEFAULT_BREAK_MIN)
         // Learn from when breathing sessions really start (ids "breath_*" / "wbreath_*"), within 90 minutes of the choice.
@@ -374,11 +368,7 @@ object BreathAdvisor {
         }
         val minute = if (firsts.size < ListenPlanner.LEARN_MIN_DAYS) chosen
             else (firsts.values.sorted()[firsts.size / 2] - 5).coerceIn(chosen - ListenPlanner.DRIFT_MAX_MIN, chosen + ListenPlanner.DRIFT_MAX_MIN)
-        var at = now.toLocalDate().atStartOfDay().plusMinutes(minute.toLong())
-        if (!at.isAfter(now)) at = at.plusDays(1)
-        wm.enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<ListenReminderWorker>()
-            .setInputData(workDataOf("slot" to "BREATH"))
-            .setInitialDelay(java.time.Duration.between(now, at).toMillis(), TimeUnit.MILLISECONDS).build())
+        JobAlarm.set(ctx, WORK, ReminderClock.nextDailyMs(now, minute), mapOf("slot" to "BREATH"))
     }
 
     internal fun fire(ctx: Context) {

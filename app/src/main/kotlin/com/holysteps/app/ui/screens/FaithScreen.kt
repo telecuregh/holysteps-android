@@ -716,6 +716,8 @@ internal fun FastingCard(viewModel: AppViewModel, state: AppState) {
     val elapsedH = if (fasting) ((now - state.fastStartMs) / 3_600_000.0).coerceAtLeast(0.0) else 0.0
     val goal = state.fastGoalHours.coerceAtLeast(1)
 
+    // The "fast complete" alarm needs notifications (and exact alarms to be on time).
+    if (fasting) { com.holysteps.app.ui.components.ReminderPermissionBanner(needExact = true); Spacer(Modifier.height(8.dp)) }
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
         if (!fasting) {
             Text("Fast and pray", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)

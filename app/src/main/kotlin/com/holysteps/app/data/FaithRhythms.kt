@@ -104,7 +104,7 @@ object SundayReflection {
     private const val PREFS = "sunday_reflection"
     private const val WORK = "sunday_reflection"
     private const val CHANNEL_ID = "weekly_reflection"
-    private const val NOTIFY_ID = 1601
+    private const val NOTIFY_ID = ReminderIds.SUNDAY_REFLECTION   // was 1601, the health helper's
 
     private val _enabled = MutableStateFlow(true)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
@@ -133,15 +133,14 @@ object SundayReflection {
     }
 
     fun schedule(ctx: Context, now: LocalDateTime = LocalDateTime.now()) {
-        val wm = runCatching { WorkManager.getInstance(ctx) }.getOrNull() ?: return
-        if (!prefs(ctx).getBoolean("enabled", true)) { wm.cancelUniqueWork(WORK); return }
+        if (!prefs(ctx).getBoolean("enabled", true)) { JobAlarm.cancel(ctx, WORK); return }
         Habits.init(ctx)
         val usual = Habits.usualDayMinute(Habits.uses.value.filter {
             LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it.atMs), java.time.ZoneId.systemDefault()).dayOfWeek == DayOfWeek.SUNDAY
         }, "route:weekly_report", System.currentTimeMillis())
-        val at = nextSunday(now, (usual ?: (18 * 60 + 30)).coerceIn(12 * 60, 20 * 60 + 30))
-        wm.enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<SundayReflectionWorker>()
-            .setInitialDelay(java.time.Duration.between(now, at).toMillis(), TimeUnit.MILLISECONDS).build())
+        val minute = (usual ?: (18 * 60 + 30)).coerceIn(12 * 60, 20 * 60 + 30)
+        val at = ReminderClock.nextWeekly(now.atZone(java.time.ZoneId.systemDefault()), DayOfWeek.SUNDAY, minute)
+        JobAlarm.set(ctx, WORK, at.toInstant().toEpochMilli())
     }
 
     internal fun fire(ctx: Context) {

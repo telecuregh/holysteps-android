@@ -186,6 +186,7 @@ private fun TrendsTab(sittings: List<BloodPressure.Sitting>, week: BloodPressure
 @Composable
 private fun RemindersTab(context: android.content.Context, r: BloodPressure.Reminders, readings: List<BloodPressure.Reading>) {
     fun label(m: Int) = String.format(java.util.Locale.US, "%d:%02d %s", if (m / 60 % 12 == 0) 12 else m / 60 % 12, m % 60, if (m < 720) "AM" else "PM")
+    if (r.on) { com.holysteps.app.ui.components.ReminderPermissionBanner(Modifier, needExact = true); Spacer(Modifier.height(8.dp)) }
     GlassCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

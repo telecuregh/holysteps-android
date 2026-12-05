@@ -269,8 +269,11 @@ class FourPlansTest {
         assertEquals("Calm", Plan.FAITH.nameFor(false))
     }
 
-    @Test fun trialReminderSaysItIsTheFreeWeek() {
-        assertTrue(PlanReminder.text("soon", PlanReminder.TRIAL).first.contains("free week"))
+    @Test fun trialReminderIsPlanNeutral() {
+        // Nothing about a free week shows anywhere (the owner's decision).
+        assertEquals("Your plan ends in 3 days", PlanReminder.text("soon", PlanReminder.TRIAL).first)
+        assertEquals("Your plan has ended", PlanReminder.text("ended", PlanReminder.TRIAL).first)
+        listOf("soon", "ended").forEach { k -> PlanReminder.text(k, PlanReminder.TRIAL).toList().forEach { assertFalse(it.contains("free week")) } }
         assertTrue(PlanReminder.text("ended", "Faith").first.contains("Faith plan"))
     }
 }

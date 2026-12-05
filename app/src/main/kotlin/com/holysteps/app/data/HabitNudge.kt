@@ -34,13 +34,8 @@ object HabitNudge {
     }
 
     fun schedule(ctx: Context, next: Habits.Nudge?, now: Long) {
-        val wm = runCatching { WorkManager.getInstance(ctx) }.getOrNull() ?: return
-        if (next == null) { wm.cancelUniqueWork(WORK); return }
-        val req = OneTimeWorkRequestBuilder<HabitNudgeWorker>()
-            .setInitialDelay((next.atMs - now).coerceAtLeast(0), TimeUnit.MILLISECONDS)
-            .setInputData(Data.Builder().putString("key", next.key).build())
-            .build()
-        wm.enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, req)
+        if (next == null) { JobAlarm.cancel(ctx, WORK); return }
+        JobAlarm.set(ctx, WORK, maxOf(next.atMs, now + 1_000L), mapOf("key" to next.key))
     }
 
     internal fun post(ctx: Context, key: String) {

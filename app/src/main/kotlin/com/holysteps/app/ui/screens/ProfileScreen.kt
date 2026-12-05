@@ -132,12 +132,18 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         )
     }
 
+    val reminderCtx = androidx.compose.ui.platform.LocalContext.current
     if (showReminderDialog) {
         ChoiceDialog(
             title = "Daily reminder",
             options = ReminderTime.values().map { "${it.emoji}  ${it.label}" },
             selected = state.user.reminderTime.ordinal,
-            onPick = { viewModel.updateReminderTime(ReminderTime.values()[it]); showReminderDialog = false },
+            onPick = {
+                val t = ReminderTime.values()[it]
+                viewModel.updateReminderTime(t); showReminderDialog = false
+                // Turning the reminder on with notifications off would be silent: open the setting that fixes it.
+                if (t != ReminderTime.OFF && !com.holysteps.app.ui.components.notificationsAllowed(reminderCtx)) com.holysteps.app.ui.components.openNotificationSettings(reminderCtx)
+            },
             onDismiss = { showReminderDialog = false }
         )
     }

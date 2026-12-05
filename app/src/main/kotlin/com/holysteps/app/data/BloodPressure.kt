@@ -174,15 +174,11 @@ object BloodPressure {
     // ── reminders: morning and evening, skipped when that sitting is already done ──
 
     fun schedule(ctx: Context, now: LocalDateTime = LocalDateTime.now()) {
-        val wm = runCatching { WorkManager.getInstance(ctx) }.getOrNull() ?: return
         val r = _reminders.value
         for ((tag, minute) in listOf("am" to r.morning, "pm" to r.evening)) {
             val name = "bp_$tag"
-            if (!r.on) { wm.cancelUniqueWork(name); continue }
-            var at = now.toLocalDate().atStartOfDay().plusMinutes(minute.toLong())
-            if (!at.isAfter(now)) at = at.plusDays(1)
-            wm.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<BpReminderWorker>()
-                .setInputData(workDataOf("tag" to tag)).setInitialDelay(java.time.Duration.between(now, at).toMillis(), TimeUnit.MILLISECONDS).build())
+            if (!r.on) { JobAlarm.cancel(ctx, name); continue }
+            JobAlarm.set(ctx, name, ReminderClock.nextDailyMs(now, minute), mapOf("tag" to tag))
         }
     }
 

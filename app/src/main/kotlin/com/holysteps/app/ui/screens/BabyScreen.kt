@@ -241,6 +241,7 @@ private fun TodayTab(context: Context, data: BabyData, baby: BabyLog.Baby, imper
             }
         }
         Spacer(Modifier.height(10.dp))
+        if (data.feedReminderMin > 0) { com.holysteps.app.ui.components.ReminderPermissionBanner(Modifier, needExact = true); Spacer(Modifier.height(6.dp)) }
         Text("Remind me about the next feed", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

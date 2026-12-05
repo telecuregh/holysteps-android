@@ -72,13 +72,14 @@ object Habits {
     }
 
     /** Plans the next reminder (or cancels it). Cheap: only touches WorkManager when the plan changes. */
-    fun scheduleNudge(now: Long = System.currentTimeMillis()) {
+    fun scheduleNudge(now: Long = System.currentTimeMillis(), force: Boolean = false) {
         val c = ctx ?: return
         val p = prefs() ?: return
         val next = if (_enabled.value && _nudges.value)
             nextNudge(_uses.value, now, lastNudgeDay = p.getString(K_LAST_NUDGE_DAY, null)) else null
         val plan = next?.let { "${it.key}@${it.atMs}" } ?: ""
-        if (p.getString(K_PLANNED, "") == plan) return
+        // force: re-arm even when the plan is unchanged (after a reboot, force-stop or restore cleared the alarm).
+        if (!force && p.getString(K_PLANNED, "") == plan) return
         p.edit().putString(K_PLANNED, plan).apply()
         HabitNudge.schedule(c, next, now)
     }

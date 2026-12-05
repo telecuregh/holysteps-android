@@ -290,6 +290,7 @@ private fun ListenForYou(actions: SanctuaryActions, state: AppState, moments: Li
     Text("Turn on the ones you want. Your session arrives by itself at that time, and moves toward when you usually listen.",
         color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 20.dp))
     Spacer(Modifier.height(6.dp))
+    if (plans.values.any { it.on }) { com.holysteps.app.ui.components.ReminderPermissionBanner(needExact = true); Spacer(Modifier.height(6.dp)) }
     ListenPlanner.Slot.values().forEach { sl ->
         val plan = plans[sl] ?: ListenPlanner.Plan(false, sl.defaultMinute)
         Row(

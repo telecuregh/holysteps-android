@@ -130,6 +130,7 @@ fun PeriodProductsCard(periodDay: Int, flowToday: String) {
         }
 
         Spacer(Modifier.height(10.dp))
+        if (PeriodCare.remindersOn(ctx) && PeriodCare.products(ctx).isNotEmpty()) { com.holysteps.app.ui.components.ReminderPermissionBanner(Modifier, channelId = com.holysteps.app.data.ReminderChannels.CYCLE_CARE, needExact = true); Spacer(Modifier.height(6.dp)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (PeriodCare.remindersOn(ctx)) "🔔 Change reminders on" else "🔕 Change reminders off", color = TextMuted, fontSize = 11.sp,
                 modifier = Modifier.weight(1f).clickable { PeriodCare.setRemindersOn(ctx, !PeriodCare.remindersOn(ctx)) })

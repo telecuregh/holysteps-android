@@ -422,13 +422,17 @@ object Rhythms {
 
     private fun code(id: String) = 4000 + Math.floorMod(id.hashCode(), 900)
 
-    private fun pending(ctx: Context, id: String, create: Boolean = true): PendingIntent? = PendingIntent.getBroadcast(ctx, code(id),
-        Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_FIRE).putExtra("id", id),
+    // Each reminder has its own address (holysteps://rhythm/<id>): two ids whose hashes met used to share one alarm.
+    private fun pending(ctx: Context, id: String, create: Boolean = true): PendingIntent? = PendingIntent.getBroadcast(ctx, 0,
+        Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_FIRE).setData(android.net.Uri.parse(ReminderIds.alarmUri("rhythm", id))).putExtra("id", id),
         PendingIntent.FLAG_IMMUTABLE or if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE)
 
     private fun cancel(ctx: Context, id: String) {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         pending(ctx, id, create = false)?.let { runCatching { am.cancel(it) } }
+        // An alarm armed by an older version under the old request code.
+        PendingIntent.getBroadcast(ctx, code(id), Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_FIRE).putExtra("id", id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE)?.let { runCatching { am.cancel(it) } }
     }
 
     /** Ten minutes before the usual time, on the next day the routine applies. Inexact, so it costs no battery. */
@@ -436,7 +440,8 @@ object Rhythms {
         val fireMin = (r.minute - 10 + RhythmsLogic.DAY_MIN) % RhythmsLogic.DAY_MIN
         var d = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
         repeat(8) {
-            val at = d.atStartOfDay(zone).plusMinutes(fireMin.toLong()).toInstant().toEpochMilli()
+            // The wall time on that day (not midnight plus minutes, which is an hour off on the days the clocks change).
+            val at = ReminderClock.at(d, fireMin, zone).toInstant().toEpochMilli()
             if (at > nowMs + 60_000L && RhythmsLogic.appliesOn(r.pattern, d)) return at
             d = d.plusDays(1)
         }
@@ -484,15 +489,17 @@ object Rhythms {
 
     private fun notify(ctx: Context, r: Reminder) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        ReminderScheduler.ensureChannel(ctx, true)
+        ReminderChannels.createAll(ctx)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        // (No address on the activity intent: MainActivity reads an address as a website link, not as the route.)
         val open = PendingIntent.getActivity(ctx, code(r.id) + 1000,
             Intent(ctx, com.holysteps.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra("open_route", r.route), flags)
-        val stop = PendingIntent.getBroadcast(ctx, code(r.id) + 2000, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_STOP).putExtra("id", r.id), flags)
+        val stop = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_STOP)
+            .setData(android.net.Uri.parse(ReminderIds.alarmUri("rhythm-stop", r.id))).putExtra("id", r.id), flags)
         val title = "${r.emoji} ${com.holysteps.app.i18n.tr(r.title)}"
         val text = com.holysteps.app.i18n.tr("You usually do this around {0}. A good time for it now?").replace("{0}", RhythmsLogic.clock(r.minute))
-        val b = NotificationCompat.Builder(ctx, ReminderScheduler.CHANNEL_ID)
+        val b = NotificationCompat.Builder(ctx, ReminderChannels.RHYTHMS)
             .setSmallIcon(com.holysteps.app.R.drawable.ic_notification)
             .setContentTitle(title).setContentText(text)
             .setContentIntent(open).setAutoCancel(true)

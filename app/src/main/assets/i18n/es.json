@@ -21823,5 +21823,22 @@
 "Turn predictions back on": "Reanudar las predicciones",
 "It's been a while": "Ha pasado un tiempo",
 "It's been a while. Log your last period, or pause predictions.": "Ha pasado un tiempo. Registra tu último periodo o pon en pausa las predicciones.",
-"Pause predictions": "Pausar las predicciones"
+"Pause predictions": "Pausar las predicciones",
+"Your plan ends in 3 days": "Tu plan termina en 3 días",
+"Your plan has ended": "Tu plan ha terminado",
+"8 hours, the FDA maximum: change it now": "8 horas, el máximo de la FDA: cámbialo ahora",
+"Leaving a tampon in longer raises the risk of toxic shock syndrome.": "Dejar un tampón más tiempo aumenta el riesgo de síndrome de shock tóxico.",
+"It's been about {0} hours. Never leave one in longer than 8 hours (FDA). Sleeping more than 8 hours? A pad, cup or period underwear is safer overnight.": "Han pasado unas {0} horas. Nunca lo dejes más de 8 horas (FDA). ¿Vas a dormir más de 8 horas? Una toalla, una copa o ropa interior menstrual es más segura por la noche.",
+"Care reminders": "Recordatorios de cuidado",
+"Pill, product-change and health check-in reminders, and cycle updates": "Recordatorios de la píldora, del cambio de producto y de chequeos, y novedades del ciclo",
+"Self-care reminders": "Recordatorios de autocuidado",
+"Water, moving and wind-down reminders you turned on": "Recordatorios de agua, movimiento y descanso que activaste",
+"Dose reminders": "Recordatorios de dosis",
+"Your daily dose reminder": "Tu recordatorio diario de dosis",
+"Rhythm reminders": "Recordatorios de tus ritmos",
+"A nudge before something you usually do": "Un aviso antes de algo que sueles hacer",
+"Your evening check-in reminder": "Tu recordatorio del registro de la noche",
+"Notifications are off for HolySteps": "Las notificaciones de HolySteps están desactivadas",
+"Your reminders can't show until they're on.": "Tus recordatorios no pueden mostrarse hasta que las actives.",
+"Without this, Android can deliver a reminder up to an hour late.": "Sin esto, Android puede entregar un recordatorio hasta una hora tarde."
 }

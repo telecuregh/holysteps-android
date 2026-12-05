@@ -154,12 +154,12 @@ object DeclarationPlanner {
     fun scheduleAll(ctx: Context) { if (_plans.value.isEmpty()) init(ctx); Slot.values().forEach { schedule(ctx, it) } }
 
     fun schedule(ctx: Context, slot: Slot, now: LocalDateTime = LocalDateTime.now()) {
-        val wm = runCatching { WorkManager.getInstance(ctx) }.getOrNull() ?: return
+
         val p = prefs(ctx)
-        if (!p.getBoolean("on_${slot.name}", false)) { wm.cancelUniqueWork(slot.workName); return }
+        if (!p.getBoolean("on_${slot.name}", false)) { JobAlarm.cancel(ctx, slot.workName); return }
         Habits.init(ctx)
         val minute = reminderMinute(slot, p.getInt("min_${slot.name}", slot.defaultMinute), Habits.uses.value)
-        ListenPlanner.enqueueReminder(wm, slot.workName, minute, "decl", slot.name, now)
+        ListenPlanner.enqueueReminder(ctx, slot.workName, minute, "decl", slot.name, now)
     }
 
     internal fun fire(ctx: Context, slot: Slot) {

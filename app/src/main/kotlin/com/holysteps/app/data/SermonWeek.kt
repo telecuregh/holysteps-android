@@ -1,5 +1,6 @@
 package com.holysteps.app.data
 
+import kotlinx.coroutines.flow.first
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -104,11 +105,13 @@ object SermonWeek {
         runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pending(app)) }
     }
 
-    fun fire(ctx: Context) {
+    suspend fun fire(ctx: Context) {
         val app = ctx.applicationContext
         val s = load(app)
         schedule(app)                                                     // next week's
         if (!s.remind || !SermonWeekLogic.isSermonDay(todayEpochDay(), s.day)) return
+        // Sermons are Faith content: nothing in Wellness mode.
+        if (!runCatching { app.holyDataStore.data.first().contentMode().isFaith }.getOrDefault(true)) return
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         if (Build.VERSION.SDK_INT >= 26) app.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
             NotificationChannel(CHANNEL, com.holysteps.app.i18n.tr("Weekly sermon"), NotificationManager.IMPORTANCE_DEFAULT)

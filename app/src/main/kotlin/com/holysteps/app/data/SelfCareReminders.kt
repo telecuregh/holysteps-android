@@ -93,9 +93,9 @@ object SelfCareReminders {
         val k = Kind.values().firstOrNull { it.id == id } ?: return
         val s = settings(ctx)[k] ?: return
         if (!s.on) return
-        val faith = ctx.holyDataStore.data.first().contentMode().isFaith
-        post(ctx, k, faith)
+        // The next one is armed first, so a failure while posting never costs it.
         arm(ctx, k, s)
+        try { post(ctx, k, ctx.holyDataStore.data.first().contentMode().isFaith) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
     }
 
     /** "I drank one" on the water reminder: one more glass today, and the notification says so. */
@@ -125,12 +125,12 @@ object SelfCareReminders {
     private fun notify(ctx: Context, k: Kind, title: String, text: String, withAction: Boolean) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        ReminderScheduler.ensureChannel(ctx, true)
+        ReminderChannels.createAll(ctx)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val open = PendingIntent.getActivity(ctx, k.requestCode + 50,
             Intent(ctx, com.holysteps.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putExtra("open_route", if (k == Kind.WATER) "food_water" else "my_reminders"), flags)
-        val b = NotificationCompat.Builder(ctx, ReminderScheduler.CHANNEL_ID)
+        val b = NotificationCompat.Builder(ctx, ReminderChannels.SELF_CARE)
             .setSmallIcon(com.holysteps.app.R.drawable.ic_notification)
             .setContentTitle(com.holysteps.app.i18n.tr(title))
             .setContentText(com.holysteps.app.i18n.tr(text))

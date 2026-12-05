@@ -30,7 +30,7 @@ object PlanReminder {
     private const val PREFS = "plan_reminder"
     private const val WORK_SOON = "plan_end_soon"
     private const val WORK_ENDED = "plan_ended"
-    private const val NOTIFY_ID = 1201
+    private const val NOTIFY_ID = ReminderIds.PLAN_ENDING
 
     fun createChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -45,36 +45,38 @@ object PlanReminder {
     fun sync(ctx: Context, endsAt: Long, planName: String) {
         val app = ctx.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getLong("ends_at", -1L) == endsAt && prefs.getString("plan", null) == planName) return
+        // Unchanged and still armed: nothing to do. (A restored phone has the saved end date but no alarm yet, so it
+        // arms them; that used to return early and leave a restored phone without the reminder.)
+        if (prefs.getLong("ends_at", -1L) == endsAt && prefs.getString("plan", null) == planName &&
+            (endsAt <= System.currentTimeMillis() || JobAlarm.isSet(app, WORK_ENDED))) return
         prefs.edit().putLong("ends_at", endsAt).putString("plan", planName).apply()
-        val wm = runCatching { WorkManager.getInstance(app) }.getOrNull() ?: return
+        arm(app, endsAt)
+    }
+
+    /** Arms both reminders again from the saved end date (after a reboot, restore or force-stop). */
+    fun rearm(ctx: Context) {
+        val app = ctx.applicationContext
+        arm(app, app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("ends_at", 0L))
+    }
+
+    private fun arm(app: Context, endsAt: Long) {
         val now = System.currentTimeMillis()
-        if (endsAt <= now) {
-            wm.cancelUniqueWork(WORK_SOON); wm.cancelUniqueWork(WORK_ENDED)
-            return
-        }
+        if (endsAt <= now) { JobAlarm.cancel(app, WORK_SOON); JobAlarm.cancel(app, WORK_ENDED); return }
         val soonAt = endsAt - 3 * WebStore.DAY_MS
-        if (soonAt > now) enqueue(wm, WORK_SOON, soonAt - now, endsAt, "soon") else wm.cancelUniqueWork(WORK_SOON)
-        enqueue(wm, WORK_ENDED, endsAt - now + 60_000L, endsAt, "ended")
+        val extras = mapOf("ends_at" to endsAt.toString())
+        if (soonAt > now) JobAlarm.set(app, WORK_SOON, soonAt, extras + ("kind" to "soon")) else JobAlarm.cancel(app, WORK_SOON)
+        JobAlarm.set(app, WORK_ENDED, endsAt + 60_000L, extras + ("kind" to "ended"))
     }
 
-    private fun enqueue(wm: WorkManager, name: String, delayMs: Long, endsAt: Long, kind: String) {
-        val req = OneTimeWorkRequestBuilder<PlanReminderWorker>()
-            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-            .setInputData(Data.Builder().putLong("ends_at", endsAt).putString("kind", kind).build())
-            .build()
-        wm.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, req)
-    }
-
-    /** The plan name to pass for the free week, so the reminder can say so. */
-    const val TRIAL = "free week"
+    /** The plan name passed for a trial; the reminder then names no plan (and says nothing about a free week). */
+    const val TRIAL = "trial"
 
     /** What the reminder says. */
     fun text(kind: String, planName: String): Pair<String, String> = when {
         planName == TRIAL && kind == "soon" ->
-            "Your free week ends in 3 days" to "Keep everything you've started: Complete is ${WebStore.complete(WebStore.Term.YEAR).shortText} a year, or pick just the plan you use. Tap to see them."
+            "Your plan ends in 3 days" to "Keep everything you've started: Complete is ${WebStore.complete(WebStore.Term.YEAR).shortText} a year, or pick just the plan you use. Tap to see them."
         planName == TRIAL ->
-            "Your free week has ended" to "You're back on the free app, and everything you saved is still here. Tap to pick a plan whenever you like."
+            "Your plan has ended" to "You're back on the free app, and everything you saved is still here. Tap to pick a plan whenever you like."
         kind == "soon" ->
             "Your $planName plan ends in 3 days" to "Tap to keep it going. Subscribed? Check the card on file at holysteps.org/manage."
         else ->

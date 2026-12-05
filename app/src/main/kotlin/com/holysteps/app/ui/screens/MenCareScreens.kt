@@ -155,6 +155,7 @@ fun MenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> U
             }
             Spacer(Modifier.height(8.dp))
         }
+        if (MenCare.remindersOn(ctx)) com.holysteps.app.ui.components.ReminderPermissionBanner(channelId = com.holysteps.app.data.ReminderChannels.CYCLE_CARE)
         Row(Modifier.padding(horizontal = 20.dp)) {
             Text(if (MenCare.remindersOn(ctx)) "🔔 Monthly check-in reminder on (first Saturday, 10 AM)" else "🔕 Monthly check-in reminder off",
                 color = TextMuted, fontSize = 11.sp, modifier = Modifier.clickable { MenCare.setRemindersOn(ctx, !MenCare.remindersOn(ctx)) })
@@ -354,6 +355,7 @@ fun WomenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () ->
             }
             Spacer(Modifier.height(8.dp))
         }
+        if (MenCare.remindersOn(ctx)) com.holysteps.app.ui.components.ReminderPermissionBanner(channelId = com.holysteps.app.data.ReminderChannels.CYCLE_CARE)
         Row(Modifier.padding(horizontal = 20.dp)) {
             Text(if (MenCare.remindersOn(ctx)) "🔔 Monthly check-in reminder on (first Saturday, 10 AM)" else "🔕 Monthly check-in reminder off",
                 color = TextMuted, fontSize = 11.sp, modifier = Modifier.clickable { MenCare.setRemindersOn(ctx, !MenCare.remindersOn(ctx)) })

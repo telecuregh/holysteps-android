@@ -197,6 +197,8 @@ fun HealthHelperScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
         }
 
         // ── Medicines ──
+        // Medicine reminders that can't show (or come an hour late) are worse than none: say so first.
+        if (meds.isNotEmpty()) com.holysteps.app.ui.components.ReminderPermissionBanner(needExact = true)
         GlassCard(Modifier.padding(horizontal = 20.dp)) {
             Text("💊 Medicine and vitamin reminders", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("Names stay on this phone and off the lock screen. Tap Taken in the reminder, and the helper learns when you really take each one.",

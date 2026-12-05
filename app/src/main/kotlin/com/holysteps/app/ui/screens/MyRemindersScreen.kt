@@ -65,6 +65,7 @@ fun MyRemindersScreen(onBack: () -> Unit, onNavigate: (String) -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text("My reminders", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
         Text("Gentle nudges for the things that matter most. Each one is off until you turn it on.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
+        if (settings.values.any { it.on }) { Spacer(Modifier.height(8.dp)); com.holysteps.app.ui.components.ReminderPermissionBanner(Modifier, channelId = com.holysteps.app.data.ReminderChannels.SELF_CARE) }
         if (blocked) {
             Spacer(Modifier.height(8.dp))
             Text("Notifications are off for HolySteps. Turn them on in your phone's Settings → Apps → HolySteps → Notifications.",

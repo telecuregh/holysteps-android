@@ -31,7 +31,8 @@ object BabyFeedReminder {
         val am = app.getSystemService(AlarmManager::class.java) ?: return
         val baby = d.baby
         val at = baby?.let { BabyLog.nextFeedReminder(d.entries, it.id, d.feedReminderMin, System.currentTimeMillis()) }
-        runCatching { if (at == null) am.cancel(pending(app)) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(app)) }
+        // Exact when allowed, else within 10 minutes (an inexact alarm could be an hour late for a feed).
+        if (at == null) runCatching { am.cancel(pending(app)) } else WomenAlarms.set(app, at, pending(app))
     }
 
     /** The alarm went off: remind, unless a newer feed was logged in the meantime (then just move the reminder). */

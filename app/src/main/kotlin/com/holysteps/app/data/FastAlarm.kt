@@ -44,10 +44,9 @@ object FastAlarm {
     fun schedule(ctx: Context, startMs: Long, goalHours: Int) {
         val app = ctx.applicationContext
         val am = app.getSystemService(AlarmManager::class.java) ?: return
-        runCatching {
-            if (startMs <= 0L) am.cancel(pending(app))
-            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, FastLogic.goalAt(startMs, goalHours), pending(app))
-        }
+        // Exact when allowed, else within 10 minutes.
+        if (startMs <= 0L) runCatching { am.cancel(pending(app)) }
+        else WomenAlarms.set(app, FastLogic.goalAt(startMs, goalHours), pending(app))
     }
 
     /** After a restart or a clock change. */
