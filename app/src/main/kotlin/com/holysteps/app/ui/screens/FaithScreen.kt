@@ -104,29 +104,25 @@ fun FaithScreen(
         }
 
         Spacer(Modifier.height(4.dp))
-        var tab by rememberSaveable { mutableIntStateOf(2) }
-        SubTabs(listOf("Today", "Pray", "Bible", "Listen", "Mind", "Together"), tab, { tab = it })
+        var tab by rememberSaveable { mutableIntStateOf(1) }
+        // Four tabs, each with at most four sections; the rest sits behind "See all" and "More for today".
+        SubTabs(listOf("Today", "Bible", "Pray & Listen", "Together"), tab.coerceIn(0, 3), { tab = it })
         LaunchedEffect(tab) { scrollState.scrollTo(0) }
         Spacer(Modifier.height(16.dp))
 
         val answered = state.prayerRequests.count { it.answered }
         val canMap = state.user.canUse(Feature.PRAYER_WALK_MAP)
-        when (tab) {
+        when (tab.coerceIn(0, 3)) {
         0 -> {
-            // The faith tools this person really uses (3+ days), as small icons; nothing until something is learned.
+            // 1. Today's step. The faith tools this person really uses (3+ days), as small icons; nothing until something is learned.
             FaithYourTools(state, onNavigate)
             TodayStepCard(viewModel, state, onPray = onNavigateToAudio, onShareStreak = { days ->
                 imageCard = com.holysteps.app.ui.VerseCard(
                     if (state.user.contentMode.isFaith) "$days days in a row with God. One holy step at a time." else "$days days in a row. One step at a time.",
                     "HolySteps", "")
             })
-            Spacer(Modifier.height(12.dp))
-            FriendStreakCard(viewModel, state)
-            Spacer(Modifier.height(12.dp))
-            if (state.user.contentMode.isFaith) {
-                BibleQuizCard(state) { onNavigate("bible_quiz") }
-                Spacer(Modifier.height(16.dp))
-            }
+            Spacer(Modifier.height(16.dp))
+            // 2. Today's Scripture
             SectionHeader("Today's Scripture")
             GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
                 Text(
@@ -161,55 +157,13 @@ fun FaithScreen(
                 }
             }
 
+            // 3. This week's sermon
             Spacer(Modifier.height(16.dp))
             WeeklySermonCard(onNavigate, paid = state.user.canUse(com.holysteps.app.data.Feature.SANCTUARY_FULL), more = false)
             Spacer(Modifier.height(16.dp))
 
-            SectionHeader("Prayer Log")
-            val prayers = listOf(
-                "Morning Prayer" to "Start the day with God",
-                "Gratitude" to "Thank God for 3 things",
-                "Intercession" to "Pray for others",
-                "Evening Prayer" to "Close the day with reflection"
-            )
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                prayers.withIndex().chunked(2).forEach { row ->
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { (i, p) ->
-                            val done = prayerDone[i]
-                            GlassCard(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clickable(onClickLabel = if (done) "Undo" else "Mark as prayed") { viewModel.completePrayerItem(i) }
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    HarmonyIconBadge(
-                                        icon = if (done) Icons.Outlined.CheckCircle else Icons.Outlined.VolunteerActivism,
-                                        tint = if (done) HarmonyRingBody else HarmonyRingFaith,
-                                        size = 32.dp
-                                    )
-                                    if (done) {
-                                        Text("Done", color = GreenText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                                Spacer(Modifier.height(10.dp))
-                                Text(p.first, color = if (done) GoldText else TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Spacer(Modifier.height(2.dp))
-                                Text(p.second, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            SectionHeader("Bible Reading Plan")
+            // 4. Your daily rhythm: the year's reading, then the prayer log, streak, friends and quiz behind one entry.
+            SectionHeader("Your daily rhythm")
             // BIBLE_DAY is the next day to read, so once today's is done the card keeps showing today's day.
             val yearPlan = com.holysteps.app.data.ReadingPlans.byId("bible_365")!!
             val shownDay = ((if (bibleRead) state.bibleReadingDay - 1 else state.bibleReadingDay).coerceAtLeast(1) - 1) % yearPlan.days + 1
@@ -253,95 +207,118 @@ fun FaithScreen(
                 Text("$shownDay of 365 days", color = TextMuted, fontSize = 11.sp)
             }
 
-            Spacer(Modifier.height(16.dp))
-
-            SectionHeader("Prayer Streak")
-            GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val dayLabel = java.text.SimpleDateFormat("EEEEE", java.util.Locale.getDefault())
-                    (6 downTo 0).forEach { ago ->
-                        val key = com.holysteps.app.data.daysAgoString(ago)
-                        val filled = key in state.activeDays
-                        val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -ago) }
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (filled) HarmonyGoldButton.copy(alpha = 0.25f) else NeutralOverlay(0.05f))
-                                    .border(
-                                        1.dp,
-                                        if (ago == 0) HarmonyPeachItalic else if (filled) HarmonyGoldEdge.copy(alpha = 0.45f) else NeutralOverlay(0.10f),
-                                        RoundedCornerShape(10.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(if (filled) "🔥" else "○", fontSize = 14.sp, color = if (filled) GoldText else TextMuted)
+            Spacer(Modifier.height(12.dp))
+            var moreToday by rememberSaveable { mutableStateOf(false) }
+            MoreEntry(
+                title = if (moreToday) "Show less" else "More for today",
+                sub = "Prayer log, prayer streak, friends and the Bible quiz",
+                open = moreToday,
+            ) { moreToday = !moreToday }
+            if (moreToday) {
+                Spacer(Modifier.height(12.dp))
+                val prayers = listOf(
+                    "Morning Prayer" to "Start the day with God",
+                    "Gratitude" to "Thank God for 3 things",
+                    "Intercession" to "Pray for others",
+                    "Evening Prayer" to "Close the day with reflection"
+                )
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    prayers.withIndex().chunked(2).forEach { row ->
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { (i, p) ->
+                                val done = prayerDone[i]
+                                GlassCard(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clickable(onClickLabel = if (done) "Undo" else "Mark as prayed") { viewModel.completePrayerItem(i) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        HarmonyIconBadge(
+                                            icon = if (done) Icons.Outlined.CheckCircle else Icons.Outlined.VolunteerActivism,
+                                            tint = if (done) HarmonyRingBody else HarmonyRingFaith,
+                                            size = 32.dp
+                                        )
+                                        if (done) {
+                                            Text("Done", color = GreenText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(p.first, color = if (done) GoldText else TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(p.second, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                                }
                             }
-                            Spacer(Modifier.height(4.dp))
-                            Text(if (ago == 0) "Today" else dayLabel.format(cal.time), color = TextMuted, fontSize = 11.sp)
                         }
                     }
                 }
+
                 Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(NeutralOverlay(0.04f))
-                        .clickable { viewModel.showStreakShieldStore() }
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("🛡️", fontSize = 18.sp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        "${state.streakShieldBalance} Streak Shield${if (state.streakShieldBalance == 1) "" else "s"} · protects your streak if you miss a day",
-                        color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f)
-                    )
-                    Text("Get more", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val dayLabel = java.text.SimpleDateFormat("EEEEE", java.util.Locale.getDefault())
+                        (6 downTo 0).forEach { ago ->
+                            val key = com.holysteps.app.data.daysAgoString(ago)
+                            val filled = key in state.activeDays
+                            val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -ago) }
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (filled) HarmonyGoldButton.copy(alpha = 0.25f) else NeutralOverlay(0.05f))
+                                        .border(
+                                            1.dp,
+                                            if (ago == 0) HarmonyPeachItalic else if (filled) HarmonyGoldEdge.copy(alpha = 0.45f) else NeutralOverlay(0.10f),
+                                            RoundedCornerShape(10.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(if (filled) "🔥" else "○", fontSize = 14.sp, color = if (filled) GoldText else TextMuted)
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(if (ago == 0) "Today" else dayLabel.format(cal.time), color = TextMuted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(NeutralOverlay(0.04f))
+                            .clickable { viewModel.showStreakShieldStore() }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("🛡️", fontSize = 18.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "${state.streakShieldBalance} Streak Shield${if (state.streakShieldBalance == 1) "" else "s"} · protects your streak if you miss a day",
+                            color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f)
+                        )
+                        Text("Get more", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                FriendStreakCard(viewModel, state)
+                if (state.user.contentMode.isFaith) {
+                    Spacer(Modifier.height(12.dp))
+                    BibleQuizCard(state) { onNavigate("bible_quiz") }
                 }
             }
-
-            Spacer(Modifier.height(16.dp))
-            InsightBubble(
-                text = "\"The Lord is near to all who call on him, to all who call on him in truth.\" — Psalm 145:18",
-                accentColor = HarmonyRingFaith
-            )
         }
         1 -> {
-            Spacer(Modifier.height(4.dp))
-            PrayerGardenCard(state) { onNavigate("prayer_garden") }
-            Spacer(Modifier.height(12.dp))
-            // Same as the iPhone's Pray tab: how you feel after you pray, and how prayer days compare.
-            SpiritStressCard(viewModel, state)
-            Spacer(Modifier.height(16.dp))
-            ToolSection("Ways to pray", listOfNotNull(
-                if (state.user.faithTradition != FaithTradition.NON_DENOMINATIONAL)
-                    ToolItem(Icons.Default.Church, HarmonyPeachItalic, "Your practice: ${state.user.faithTradition.label}",
-                        "Today's prayers for the way you pray", state.user.faithTradition.emoji) { onNavigate("tradition_practice") } else null,
-                ToolItem(Icons.Default.VolunteerActivism, HarmonyRingFaith, "Pray about…", "Sickness, a job, grief: words and verses to pray, for you or someone", "New") { onNavigate("pray_about") },
-                ToolItem(Icons.Default.Checklist, HarmonyPeachItalic, "Prayer List", "${state.prayerRequests.size - answered} praying · $answered answered") { onNavigate("prayer_list") },
-                ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, "Prayer Walk", "Pray as you walk · ${state.prayerWalksCompleted} done", "+40 pts") { onNavigate("prayer_walk") },
-                ToolItem(Icons.Default.Map, HarmonyRingFaith, "Prayer Walk Map", "A prayer for each place you pass", null, locked = if (canMap) null else Feature.PRAYER_WALK_MAP.lockLabel(), lockedFor = Feature.PRAYER_WALK_MAP) {
-                    onNavigate("walk_live?venue=outdoor&prayer=1")
-                },
-            ), visible = 8)
-            Spacer(Modifier.height(10.dp))
-            ToolSection("Practices", listOf(
-                ToolItem(Icons.Default.Restaurant, HarmonyRingMind, "Fasting", "Set a fast and pray through it") { onNavigate("fasting") },
-                ToolItem(Icons.Default.Alarm, HarmonyPeachItalic, "Wake-up alarm", "Wake to scripture and prayer") { onNavigate("wake_alarm") },
-            ))
-        }
-        2 -> {
-            FaithWorkspaceShowcase(state, onNavigateToDevotional, onNavigate)
-            Spacer(Modifier.height(18.dp))
-            SectionHeader("More faith tools")
             ToolSection("Read", listOf(
-                ToolItem(Icons.Default.MenuBook, HarmonyPeachItalic, "Read the Bible", "37 translations in 30 languages · works offline", "New") { onNavigate("bible") },
+                ToolItem(Icons.Default.MenuBook, HarmonyPeachItalic, "Read the Bible", "${com.holysteps.app.data.Bible.KNOWN.size} translations in ${com.holysteps.app.data.Bible.languages(com.holysteps.app.data.Bible.KNOWN).size} languages · works offline", null) { onNavigate("bible") },
                 ToolItem(Icons.Default.MenuBook, HarmonyRingFaith, "Devotional Plans",
                     if (state.activeDevotionalPlanId != null) if (state.devotionalReadToday) "Day ${(state.devotionalDay - 1).coerceAtLeast(1)} · done today" else "Day ${state.devotionalDay} · continue" else "21 and 30-day plans",
                     if (state.devotionalReadToday) "✓" else null, locked = if (state.activeDevotionalPlanId == null && !state.user.canUse(Feature.DEVOTIONAL_PLANS)) Feature.DEVOTIONAL_PLANS.lockLabel() else null, lockedFor = Feature.DEVOTIONAL_PLANS, onClick = onNavigateToDevotional),
@@ -349,10 +326,10 @@ fun FaithScreen(
                 ToolItem(Icons.Default.Psychology, HarmonyPeachItalic, "Verse Memory", "${state.memorizedVerses.size} of ${MEMORY_VERSES.size} mastered", "+30 pts") { onNavigate("verses") },
                 // Same list as the iPhone's Bible section.
                 ToolItem(Icons.Default.EditNote, HarmonyRingBody, "Highlights and notes", "Every verse you marked, in one place") { onNavigate("bible_highlights") },
-                ToolItem(Icons.Default.School, HarmonyPeachItalic, "Bible studies", "61 studies read by Grace, with questions and a prayer", "New") { onNavigate("bible_studies") },
+                ToolItem(Icons.Default.School, HarmonyPeachItalic, "Bible studies", "61 studies read by Grace, with questions and a prayer", null) { onNavigate("bible_studies") },
                 ToolItem(Icons.Default.AutoStories, HarmonyPeachItalic, "Bible stories for hard days", "Grace reads Scripture stories about anxiety, grief, burnout and more") { onNavigate("bible_hard_days") },
                 // Kept apart from the 66 books: 1 Enoch and the Apocrypha, each with a note on who reads it as scripture.
-                ToolItem(Icons.Default.AutoStories, HarmonyRingFaith, "Other ancient writings", "1 Enoch and the Deuterocanonical books, kept apart from the Bible", "New") { onNavigate("ancient") },
+                ToolItem(Icons.Default.AutoStories, HarmonyRingFaith, "Other ancient writings", "1 Enoch and the Deuterocanonical books, kept apart from the Bible", null) { onNavigate("ancient") },
             ))
             Spacer(Modifier.height(12.dp))
             ProgramsEntryCard(state, onNavigate)
@@ -366,41 +343,50 @@ fun FaithScreen(
             ))
             Spacer(Modifier.height(16.dp))
         }
-        3 -> {
-            // Listen: every sermon and every audio in one place.
+        2 -> {
+            // Pray, listen and the mind tools in one tab: four sections.
+            Spacer(Modifier.height(4.dp))
+            PrayerGardenCard(state) { onNavigate("prayer_garden") }
+            Spacer(Modifier.height(12.dp))
+            // Same as the iPhone's Pray tab: how you feel after you pray, and how prayer days compare.
+            SpiritStressCard(viewModel, state)
+            Spacer(Modifier.height(16.dp))
+            ToolSection("Ways to pray", listOfNotNull(
+                if (state.user.faithTradition != FaithTradition.NON_DENOMINATIONAL)
+                    ToolItem(Icons.Default.Church, HarmonyPeachItalic, "Your practice: ${state.user.faithTradition.label}",
+                        "Today's prayers for the way you pray", state.user.faithTradition.emoji) { onNavigate("tradition_practice") } else null,
+                ToolItem(Icons.Default.VolunteerActivism, HarmonyRingFaith, "Pray about…", "Sickness, a job, grief: words and verses to pray, for you or someone", null) { onNavigate("pray_about") },
+                ToolItem(Icons.Default.Checklist, HarmonyPeachItalic, "Prayer List", "${state.prayerRequests.size - answered} praying · $answered answered") { onNavigate("prayer_list") },
+                ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, "Prayer Walk", "Pray as you walk · ${state.prayerWalksCompleted} done", "+40 pts") { onNavigate("prayer_walk") },
+                ToolItem(Icons.Default.Map, HarmonyRingFaith, "Prayer Walk Map", "A prayer for each place you pass", null, locked = if (canMap) null else Feature.PRAYER_WALK_MAP.lockLabel(), lockedFor = Feature.PRAYER_WALK_MAP) {
+                    onNavigate("walk_live?venue=outdoor&prayer=1")
+                },
+                ToolItem(Icons.Default.Restaurant, HarmonyRingMind, "Fasting", "Set a fast and pray through it") { onNavigate("fasting") },
+                ToolItem(Icons.Default.Alarm, HarmonyPeachItalic, "Wake-up alarm", "Wake to scripture and prayer") { onNavigate("wake_alarm") },
+            ), visible = 6)
+            Spacer(Modifier.height(10.dp))
             WeeklySermonCard(onNavigate, paid = state.user.canUse(com.holysteps.app.data.Feature.SANCTUARY_FULL), more = true)
             Spacer(Modifier.height(16.dp))
-            ToolSection("Audio", listOf(
+            ToolSection("Listen", listOf(
                 ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Audio Sanctuary", "Guided prayer and soundscapes", "+15 pts", onNavigateToAudio),
                 ToolItem(Icons.Default.Bedtime, HarmonyRingMind, "Bible Sleep Stories", "Stories and night prayers for sleep") { onNavigate("sleep") },
                 ToolItem(Icons.Default.MusicNote, HarmonyPeachItalic, "Hymns", "Classic hymns like Amazing Grace, instrumental") { onNavigate("music_hymns") },
                 ToolItem(Icons.Default.MusicNote, HarmonyPeachItalic, "Gospel songs", "Songs on Bible passages, and your own music") { onNavigate("music") }
             ))
             Spacer(Modifier.height(16.dp))
-        }
-        4 -> {
-            // Mind: the mental health home. Help is always at the top.
+            // The mental health tools. Help is always first in this section.
             CrisisBox()
-            ToolSection("Check in", listOf(
+            ToolSection("Mind and calm", listOf(
                 ToolItem(Icons.Default.Psychology, HarmonyRingMind, "Mood check-in", "A private 1-minute check, kept on this phone") { onNavigate("men_mood") },
-                ToolItem(Icons.Default.Favorite, HarmonyRingCycle, "Calm Check", "See your heart settle as you pray") { onNavigate("calm_check") },
-                ToolItem(Icons.Default.Air, HarmonyRingMind, "Breathing Pace", "Count your breaths, then slow them") { onNavigate("breath_pace") }
-            ))
-            Spacer(Modifier.height(10.dp))
-            ToolSection("Support", listOf(
                 ToolItem(Icons.Default.SelfImprovement, HarmonyPeachItalic, "Mind tracks", "Short daily tracks for what you're carrying") { onNavigate("mind_tracks") },
                 ToolItem(Icons.Default.Shield, HarmonyRingBody, "Freedom", "Private help to break free") { onNavigate("freedom") },
+                ToolItem(Icons.Default.TouchApp, HarmonyRingMind, "Breath prayer", "Your phone breathes with you, eyes closed", null) { onNavigate("breath_prayer") },
+                ToolItem(Icons.Default.Favorite, HarmonyRingCycle, "Calm Check", "See your heart settle as you pray") { onNavigate("calm_check") },
+                ToolItem(Icons.Default.Air, HarmonyRingMind, "Breathing Pace", "Count your breaths, then slow them") { onNavigate("breath_pace") },
                 ToolItem(Icons.Default.AutoStories, HarmonyPeachItalic, "True stories", "Real stories of coming through — and how it worked out") { onNavigate("true_stories") },
-                // Sermons are weekly only (this week's sermon, on the Today and Listen tabs), so no sermon is picked here.
-                // Same list as the iPhone's Mind → Support.
-                ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Anxious moments", "Guided audio to settle your heart", null, onNavigateToAudio)
-            ))
-            Spacer(Modifier.height(10.dp))
-            // Same as the iPhone's Mind → Calm.
-            ToolSection("Calm", listOf(
-                ToolItem(Icons.Default.TouchApp, HarmonyRingMind, "Breath prayer", "Your phone breathes with you, eyes closed", "New") { onNavigate("breath_prayer") },
-                ToolItem(Icons.Default.Headphones, HarmonyRingFaith, "Spatial Sanctuary", "Rain, creek and chapel bell all around you", "New") { onNavigate("spatial_sanctuary") }
-            ))
+                ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Anxious moments", "Guided audio to settle your heart", null, onNavigateToAudio),
+                ToolItem(Icons.Default.Headphones, HarmonyRingFaith, "Spatial Sanctuary", "Rain, creek and chapel bell all around you", null) { onNavigate("spatial_sanctuary") }
+            ), subtitle = "Check in, settle, and find help")
             Spacer(Modifier.height(16.dp))
         }
         else -> {
@@ -416,93 +402,12 @@ fun FaithScreen(
                 ToolItem(Icons.Default.Groups, HarmonyRingMind, "Read together", "A Bible plan with friends: see who has read today", "Free") { onNavigate("reading_together") },
                 ToolItem(Icons.Default.LocalFireDepartment, HarmonyRingCycle, "Family Faith Relay", "Pass the baton daily",
                     null, locked = if (!state.user.canUse(Feature.FAMILY_RELAY)) Feature.FAMILY_RELAY.lockLabel() else null, lockedFor = Feature.FAMILY_RELAY) { onNavigate("family_relay") },
-                ToolItem(Icons.Default.Groups, HarmonyRingBody, "Kids Profiles", "A safe space for each child", "New") { onNavigate("kids") }
+                ToolItem(Icons.Default.Groups, HarmonyRingBody, "Kids Profiles", "A safe space for each child", null) { onNavigate("kids") }
             ))
         }
         }
 
         Spacer(Modifier.height(100.dp))
-    }
-}
-
-@Composable
-private fun FaithWorkspaceShowcase(
-    state: AppState,
-    onDevotional: () -> Unit,
-    onNavigate: (String) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SectionHeader("Curated Devotional")
-        GlassCard(
-            modifier = Modifier.padding(horizontal = 20.dp).clickable(onClick = onDevotional)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(com.holysteps.app.R.drawable.screen_church),
-                    contentDescription = "Church at sunrise",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(112.dp, 86.dp).clip(RoundedCornerShape(15.dp))
-                )
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Quiet Strength in Busy Seasons", color = TextPrimary, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Read by Grace · 6 min", color = TextMuted, fontSize = 12.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Button(
-                        onClick = onDevotional,
-                        colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
-                    ) { Icon(Icons.Default.PlayArrow, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Listen Now") }
-                }
-            }
-        }
-
-        SectionHeader("Advanced Scripture Reader")
-        GlassCard(modifier = Modifier.padding(horizontal = 20.dp).clickable { onNavigate("bible") }) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("John 1 · KJV", color = GoldText, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
-                Text("Ref. John 1:1–14", color = TextMuted, fontSize = 11.sp, modifier = Modifier.background(NeutralOverlay(0.06f), RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 5.dp))
-            }
-            Spacer(Modifier.height(10.dp))
-            Text("In the beginning was the Word, and the Word was with God, and the Word was God. In him was life; and the life was the light of men…", color = TextPrimary, fontSize = 16.sp, lineHeight = 23.sp)
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = { onNavigate("bible") }, label = { Text("Highlight") })
-                AssistChip(onClick = { onNavigate("bible_highlights") }, label = { Text("Cross-references") })
-            }
-        }
-
-        SectionHeader("Digital Prayer Garden")
-        GlassCard(modifier = Modifier.padding(horizontal = 20.dp).clickable { onNavigate("prayer_garden") }) {
-            Box(Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(18.dp))) {
-                Image(
-                    painter = painterResource(com.holysteps.app.R.drawable.screen_faith),
-                    contentDescription = "Prayer garden",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD07150F)))))
-                Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                    Text("VIRTUAL SANCTUARY", color = Color(0xFFE7C987), fontSize = 11.sp, letterSpacing = 1.sp)
-                    Text("${state.prayerRequests.size} prayers planted", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${state.prayerRequests.count { it.answered }} answered · tap to enter", color = Color(0xFFB9DCCB), fontSize = 12.sp)
-                }
-            }
-        }
-
-        GlassCard(modifier = Modifier.padding(horizontal = 20.dp).clickable { onNavigate("bible_studies") }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(46.dp).clip(CircleShape).background(GoldText.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.School, null, tint = GoldText)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("61 Guided Bible Studies", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Sermon on the Mount · continue lesson 3", color = TextMuted, fontSize = 12.sp)
-                }
-                Icon(Icons.Default.ChevronRight, null, tint = GoldText)
-            }
-        }
     }
 }
 

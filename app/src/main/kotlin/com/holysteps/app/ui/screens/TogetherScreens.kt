@@ -1260,7 +1260,7 @@ private fun ChurchPlanSection(viewModel: AppViewModel, state: AppState, ch: Chur
     val plan = ch.plan
     val hasPlan = state.user.hasAnyPlan()
     when {
-        leader && c.planCode.isBlank() -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        leader && !c.hasPlan() -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Text("Give everyone in your church every HolySteps plan for a year. Buy the Church plan on the website, then link its code here, and members switch on their seat with one tap.",
                 color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(10.dp))
@@ -1276,7 +1276,7 @@ private fun ChurchPlanSection(viewModel: AppViewModel, state: AppState, ch: Chur
                 PillButton("See the plan", ChurchTint, Modifier.weight(1f), filled = false) { onNavigate("pricing") }
             }
         }
-        plan == null && c.planCode.isNotBlank() -> Connecting("Loading the church plan…")
+        plan == null && c.hasPlan() -> Connecting("Loading the church plan…")
         plan != null && leader -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Text(plan.label, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(8.dp))
@@ -1330,7 +1330,7 @@ private fun ChurchPlanSection(viewModel: AppViewModel, state: AppState, ch: Chur
             } else Text("Every seat is in use right now. Ask a leader about adding more.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
             state.licenseRedeemMessage?.let { Spacer(Modifier.height(6.dp)); Text(it, color = TextMuted, fontSize = 12.sp) }
         }
-        !leader && c.planCode.isBlank() -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        !leader && !c.hasPlan() -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Text("Want everyone in your church to have every plan? See the Church plan.", color = PurpleText, fontSize = 13.sp, lineHeight = 19.sp,
                 modifier = Modifier.clickable { onNavigate("pricing") })
         }

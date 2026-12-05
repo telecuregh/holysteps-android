@@ -221,16 +221,17 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             if (season == Season.PERIMENOPAUSE) viewModel.setCycleGoal(CycleGoal.SYMPTOMS)
         })
         var tab by rememberSaveable { mutableIntStateOf(0) }
-        SubTabs(listOf("Today", "Plan", "Insights", "Mental Health", "More"), tab, { tab = it }, accent = HarmonyAccent)
+        // Four tabs, each with at most four sections; Mental Health opens from More (its own screen, "mind/women").
+        SubTabs(listOf("Today", "Plan", "Insights", "More"), tab.coerceIn(0, 3), { tab = it }, accent = HarmonyAccent)
         // Back to the top only when the sub-tab really changes: an effect keyed on the tab alone also ran each time the
         // screen came back (after a workout, a walk or any screen opened from here) and threw away where you were.
         var scrolledTab by rememberSaveable { mutableIntStateOf(tab) }
         LaunchedEffect(tab) { if (tab != scrolledTab) { scrolledTab = tab; scrollState.scrollTo(0) } }
         val coachPlan = rememberCoachPlan(state)
-        when (tab) {
+        when (tab.coerceIn(0, 3)) {
         0 -> {
             Spacer(Modifier.height(12.dp))
-            PrivacyPromiseBar(onMore = { tab = 4 })
+            PrivacyPromiseBar(onMore = { tab = 3 })
             Spacer(Modifier.height(10.dp))
             if (lossSince.isNotEmpty()) {
                 PregnancyLossCard(since = lossSince, paused = lossPaused, faith = state.user.contentMode.isFaith,
@@ -369,10 +370,6 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 }
             }
             Spacer(Modifier.height(12.dp))
-            AboutYouCard(state, onNavigate)
-            Spacer(Modifier.height(12.dp))
-            HeadacheEntryCard(state, onNavigate)
-            Spacer(Modifier.height(12.dp))
             if (state.isPerimenopause()) {
                 PeriStageCard(state.periodStarts, onVitality = { viewModel.updateLifeStage(LifeStage.POSTMENOPAUSE) })
                 Spacer(Modifier.height(12.dp))
@@ -383,7 +380,6 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 PostpartumCard(onOpen = { onNavigate(com.holysteps.app.navigation.Screen.NewParents.route) })
                 Spacer(Modifier.height(12.dp))
             }
-            HealthProfileCareCard(state.user.cycleConditions)
             if (state.user.cycleGoal == CycleGoal.PREGNANT) {
                 PregnancyCard(state, onSetDue = { viewModel.setPregnancyDue(it) })
                 Spacer(Modifier.height(8.dp))
@@ -475,8 +471,6 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 Spacer(Modifier.height(10.dp))
                 PeriodProductsCard(periodDay = state.currentCycleDay, flowToday = state.periodFlowToday)
             }
-            // ── Birth control ───────────────────────────────────────────────────
-            if (!state.user.cycleGoal.pausesPredictions) { BirthControlCard(); BirthControlCycleNote(state.birthControl) }
             // ── Symptoms ────────────────────────────────────────────────────────
             SectionHeader("How do you feel today?")
             Text(
@@ -579,6 +573,25 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                         Text(tip, color = TextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
+            }
+
+            // ── The rest of today, behind one entry: about you, headaches, your health profile, birth control ──
+            Spacer(Modifier.height(12.dp))
+            var moreToday by rememberSaveable { mutableStateOf(false) }
+            MoreEntry(
+                title = if (moreToday) "Show less" else "More for today",
+                sub = "About you, headaches, your health profile and birth control",
+                open = moreToday,
+            ) { moreToday = !moreToday }
+            if (moreToday) {
+                Spacer(Modifier.height(12.dp))
+                AboutYouCard(state, onNavigate)
+                Spacer(Modifier.height(12.dp))
+                HeadacheEntryCard(state, onNavigate)
+                Spacer(Modifier.height(12.dp))
+                HealthProfileCareCard(state.user.cycleConditions)
+                // ── Birth control ───────────────────────────────────────────────────
+                if (!state.user.cycleGoal.pausesPredictions) { BirthControlCard(); BirthControlCycleNote(state.birthControl) }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -719,7 +732,14 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 Spacer(Modifier.height(8.dp))
             }
 
-            if (hasData && pred != null && pred.ovulationDate.length == 10) {
+            var moreInsights by rememberSaveable { mutableStateOf(state.user.cycleGoal == CycleGoal.CONCEIVE) }
+            MoreEntry(
+                title = if (moreInsights) "Show less" else "Signs, history and cycle facts",
+                sub = "Fertility signs, your period history, what's normal, and cycle facts",
+                open = moreInsights,
+            ) { moreInsights = !moreInsights }
+            Spacer(Modifier.height(12.dp))
+            if (moreInsights && hasData && pred != null && pred.ovulationDate.length == 10) {
                 if (CycleModel.showsOvulation(state.birthControl)) {
                     FertilityCard(state, pred.ovulationDate, onToggleLh = { viewModel.toggleLhPositive() })
                     Spacer(Modifier.height(12.dp))
@@ -730,8 +750,10 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 PeriodHistoryCard(state, onRemove = { viewModel.removePeriodStart(it) }, onEdit = { premarkToday = false; showEditor = true })
                 Spacer(Modifier.height(12.dp))
             }
-            CycleFactsCard()
-            Spacer(Modifier.height(12.dp))
+            if (moreInsights) {
+                CycleFactsCard()
+                Spacer(Modifier.height(12.dp))
+            }
             // ── Cycle calendar strip ────────────────────────────────────────────
             if (hasData) {
                 SectionHeader("Your cycle map")
@@ -781,8 +803,9 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             }
             // ── Recent history ──────────────────────────────────────────────────
             if (state.symptomHistory.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                SectionHeader("Recent logs")
+                // Part of "Your patterns" (no section of its own).
+                Spacer(Modifier.height(12.dp))
+                Text("Recent logs", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp))
                 Column(Modifier.padding(horizontal = 20.dp)) {
                     state.symptomHistory.sortedByDescending { it.date }.take(7).forEach { log ->
                         Row(
@@ -800,9 +823,6 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 }
             }
             Spacer(Modifier.height(16.dp))
-        }
-        3 -> {
-            MindHubTab(viewModel, state, "women", onNavigate)
         }
         else -> {
             // Progressive disclosure (same rules as iOS): a few tools appear as she uses the app, the rest sit behind
@@ -829,7 +849,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             ))
             Spacer(Modifier.height(14.dp))
             ToolSection("Body and health", listOf(
-                ToolItem(Icons.Default.HealthAndSafety, PinkCycle, "Checkups & self-checks", "Screenings and vaccines for your age", "New") { onNavigate("women_care") },
+                ToolItem(Icons.Default.HealthAndSafety, PinkCycle, "Checkups & self-checks", "Screenings and vaccines for your age", null) { onNavigate("women_care") },
                 ToolItem(Icons.Default.Favorite, HarmonyRingCycle, "Blood pressure", "Log, trends, reminders and warning signs") { onNavigate("blood_pressure") },
                 ToolItem(Icons.Default.MonitorHeart, PinkCycle, "Know your numbers", "Blood pressure, weight and check-ups") { onNavigate("numbers") },
                 ToolItem(Icons.Default.Restaurant, GreenPrimary, "Food & water", "Water, protein and real food") { onNavigate("food_water") },
@@ -837,6 +857,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             ))
             Spacer(Modifier.height(14.dp))
             ToolSection("Support", listOf(
+                ToolItem(Icons.Default.Psychology, Color(0xFFA78BFA), "Mental health", "Sessions, talks and Bible stories for what you're carrying") { onNavigate("mind/women") },
                 *(if (showPartner) arrayOf(ToolItem(Icons.Default.Favorite, Color(0xFFF472B6), "Partner Coaching", "Daily tips for your partner, no raw data",
                     null, locked = if (state.user.canUse(Feature.PARTNER_COACHING)) null else Feature.PARTNER_COACHING.lockLabel(), lockedFor = Feature.PARTNER_COACHING) { onNavigate("partner_coaching") }) else emptyArray()),
                 *(if (showCircles) arrayOf(ToolItem(Icons.Default.Groups, PinkCycle, "Cycle Circles", "A small, moderated support group") { onNavigate("cycle_circles") }) else emptyArray()),
@@ -850,7 +871,15 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             Spacer(Modifier.height(20.dp))
-            // ── New parents: postpartum mood (pregnant women see this card at the top instead) ──
+            // ── New parents, sharing with your husband, pregnancy loss: behind one entry; privacy stays in view ──
+            var moreSupport by rememberSaveable { mutableStateOf(false) }
+            MoreEntry(
+                title = if (moreSupport) "Show less" else "New parents, sharing and loss",
+                sub = "After a birth, sharing with your husband, and support after a pregnancy loss",
+                open = moreSupport,
+            ) { moreSupport = !moreSupport }
+            Spacer(Modifier.height(16.dp))
+            if (moreSupport) {
             if (!state.user.cycleGoal.pausesPredictions) {
                 NewParentsEntryCard(
                     title = "Had a baby this year?",
@@ -872,6 +901,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                     viewModel.endPregnancyAfterLoss()
                 })
                 Spacer(Modifier.height(12.dp))
+            }
             }
             CyclePrivacyCard(viewModel, state, onNavigate)
         }

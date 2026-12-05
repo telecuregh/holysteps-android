@@ -1454,9 +1454,14 @@ class FirebaseRepository {
         db.collection("churches").document(churchId).update("adminUids", adminUids).await()
     }
 
-    /** A leader links (or, with "", unlinks) the church plan's code. */
+    /** A leader links (or, with "", unlinks) the church plan's code. The code goes in private/plan (leaders only,
+     *  firestore.rules); the church doc keeps only planLinked, and loses any older planCode, in the same batch. */
     suspend fun setChurchPlanCode(churchId: String, code: String) {
-        db.collection("churches").document(churchId).update("planCode", code).await()
+        val church = db.collection("churches").document(churchId)
+        db.runBatch { batch ->
+            batch.set(church.collection("private").document("plan"), mapOf("planCode" to code))
+            batch.update(church, mapOf("planLinked" to code.isNotBlank(), "planCode" to FieldValue.delete()))
+        }.await()
     }
 
     /** A leader starts a church challenge, or ends it ([challenge] null). */
@@ -1582,9 +1587,12 @@ class FirebaseRepository {
         }
     } catch (e: Exception) { Log.w(TAG, "isChurchPlanBuyer", e); false }
 
-    /** The church plan code a church's leaders linked ("" when none). Readable once this account is a member. */
+    /** The church plan code a church's leaders linked ("" when none, or when this account can't read it). */
     suspend fun churchPlanCode(churchId: String): String = try {
-        db.collection("churches").document(churchId).get().await().getString("planCode").orEmpty()
+        // Leaders read it from private/plan; an older church still has it on the church doc.
+        val priv = runCatching { db.collection("churches").document(churchId).collection("private").document("plan").get().await() }.getOrNull()
+        if (priv != null && priv.exists()) priv.getString("planCode").orEmpty()
+        else db.collection("churches").document(churchId).get().await().getString("planCode").orEmpty()
     } catch (e: Exception) { Log.w(TAG, "churchPlanCode", e); "" }
 
     suspend fun readLicense(code: String): LicenseDoc? = try {

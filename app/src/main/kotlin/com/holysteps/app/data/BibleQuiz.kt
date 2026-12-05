@@ -147,7 +147,7 @@ object BibleQuiz {
         q("Who was made to carry Jesus' cross?", "Simon of Cyrene", "Simon Peter", "Joseph of Arimathaea", "John", "Luke 23:26"),
         q("What was the place of the crucifixion called?", "Golgotha", "Gethsemane", "Bethel", "Mount Nebo", "Matthew 27:33"),
         q("In whose new tomb was Jesus laid?", "Joseph of Arimathaea's", "Lazarus'", "Peter's", "Pilate's", "Matthew 27:57–60"),
-        q("To whom did the risen Jesus appear first?", "Mary Magdalene", "Peter", "Thomas", "His mother Mary", "Mark 16:9"),
+        q("To whom did the risen Jesus appear first?", "Mary Magdalene", "Peter", "Thomas", "His mother Mary", "John 20:14–16"),
         q("Which disciple would not believe until he saw Jesus' wounds?", "Thomas", "Peter", "Andrew", "Philip", "John 20:24–29"),
         q("How many days did Jesus appear on earth before His ascension?", "40", "3", "7", "50", "Acts 1:3"),
         // ── The early church ──

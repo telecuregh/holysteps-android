@@ -35,15 +35,19 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-private enum class OnboardingStep {
-    MODE, WELCOME, PERSONA, GENDER, NAME, LIFE_STAGE, PERIOD_START, CYCLE_DETAILS, CYCLE_GOAL, FAITH, TRADITION, ACTIVITY, GOALS, REMINDER, READY
-}
+/**
+ * First-run setup, at most four pages (with the consent, welcome/account and backup screens before it, seven at most):
+ * START (Faith or Wellness, what brings you here), YOU (who you are, your name, your season; faith walk and tradition
+ * in Faith mode), CYCLE (women who still have periods: last period, cycle and what matters most) and READY (activity,
+ * goals and reminder, then the plan). The consent screen before setup is unchanged.
+ */
+private enum class OnboardingStep { START, YOU, CYCLE, READY }
 
 private val PINK = Color(0xFFEC4899)
 
 @Composable
 fun OnboardingScreen(viewModel: AppViewModel) {
-    var step by remember { mutableStateOf(OnboardingStep.MODE) }
+    var step by remember { mutableStateOf(OnboardingStep.START) }
     var bringData by remember { mutableStateOf(false) }
     var contentMode by remember { mutableStateOf<ContentMode?>(null) }
     val faith = (contentMode ?: ContentMode.FAITH).isFaith
@@ -71,17 +75,8 @@ fun OnboardingScreen(viewModel: AppViewModel) {
 
     val isFemale = selectedGender == UserGender.FEMALE
     val postMenopause = isFemale && lifeStage == LifeStage.POSTMENOPAUSE
-    val flow = remember(isFemale, postMenopause, faith) {
-        val cycleSteps = setOf(OnboardingStep.PERIOD_START, OnboardingStep.CYCLE_DETAILS, OnboardingStep.CYCLE_GOAL)
-        val faithSteps = setOf(OnboardingStep.FAITH, OnboardingStep.TRADITION)
-        OnboardingStep.values().filter {
-            when {
-                !faith && it in faithSteps -> false   // Wellness: no faith questions at all
-                !isFemale -> it !in cycleSteps && it != OnboardingStep.LIFE_STAGE
-                postMenopause -> it !in cycleSteps   // no cycle to track — Vitality instead
-                else -> true
-            }
-        }
+    val flow = remember(isFemale, postMenopause) {
+        OnboardingStep.values().filter { it != OnboardingStep.CYCLE || (isFemale && !postMenopause) }
     }
     fun next() { val i = flow.indexOf(step); if (i in 0 until flow.size - 1) step = flow[i + 1] }
     // Back on the first step returns to the welcome screen (create an account or sign in) instead of leaving the app.
@@ -99,7 +94,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                 Modifier.fillMaxWidth().padding(top = 44.dp, start = 12.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (step != OnboardingStep.MODE) {
+                if (step != OnboardingStep.START) {
                     TextButton(onClick = { back() }) { Text("←", color = TextMuted, fontSize = 20.sp) }
                     val progress = flow.indexOf(step).toFloat() / (flow.size - 1)
                     Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(NeutralOverlay(0.1f))) {
@@ -124,117 +119,64 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                 modifier = Modifier.weight(1f)
             ) { current ->
                 when (current) {
-                    OnboardingStep.MODE -> ChoiceStep(
-                        title = "How would you like\nHolySteps?",
-                        subtitle = "Both have the same walking, fitness and wellness tools. You can switch any time in Profile.",
-                        options = ContentMode.values().map { Triple(it.emoji, it.label, it.blurb) },
-                        selectedIndex = contentMode?.ordinal ?: -1,
-                        accent = PurplePrimary,
-                        onSelect = { contentMode = ContentMode.values()[it] },
-                        onNext = { next() }
-                    )
-                    OnboardingStep.WELCOME -> WelcomeStep(faith = faith, onNext = { next() })
-                    OnboardingStep.PERSONA -> {
+                    OnboardingStep.START -> WelcomeStep(faith = faith, canContinue = contentMode != null, onNext = { next() }) {
+                        SetupHeading("How would you like HolySteps?", "Both have the same walking, fitness and wellness tools. You can switch any time in Profile.")
+                        ContentMode.values().forEach { m ->
+                            OptionRow(m.emoji, m.label, m.blurb, contentMode == m, PurplePrimary) { contentMode = m }
+                        }
                         // UNSET is "not answered", never a choice (it showed as an empty last card).
                         val opts = Persona.values().filter { it != Persona.UNSET && (it != Persona.FAITH || faith) }
-                        MultiChoiceStep(
-                            title = "What brings you here?",
-                            subtitle = "Choose all that apply. We'll open HolySteps at your first choice; everything else is one tap away.",
-                            options = opts.map { Triple(it.emoji, it.label, it.blurb) },
-                            selected = personas.map { opts.indexOf(it) }.filter { it >= 0 }.toSet(),
-                            accent = PurplePrimary,
-                            onToggle = { i -> val p = opts[i]; personas = if (p in personas) personas - p else personas + p },
-                            onNext = { next() }
-                        )
+                        SetupHeading("What brings you here?", "Choose all that apply. We'll open HolySteps at your first choice; everything else is one tap away.")
+                        opts.forEach { p ->
+                            OptionRow(p.emoji, p.label, p.blurb, p in personas, PurplePrimary) { personas = if (p in personas) personas - p else personas + p }
+                        }
                     }
-                    OnboardingStep.GENDER -> GenderStep(
-                        faith = faith,
-                        selected = selectedGender,
-                        onSelect = { selectedGender = it },
-                        onNext = { next() }
-                    )
-                    OnboardingStep.NAME -> NameStep(
-                        faith = faith,
-                        name = name,
-                        gender = selectedGender ?: UserGender.UNSET,
-                        onNameChange = { name = it },
-                        onNext = { next() }
-                    )
-                    OnboardingStep.LIFE_STAGE -> LifeStageStep(
-                        selected = lifeStage,
-                        onSelect = { lifeStage = it },
-                        onNext = { next() }
-                    )
-                    OnboardingStep.PERIOD_START -> PeriodStartStep(
-                        selected = lastPeriod,
-                        answered = periodAnswered,
-                        onSelect = { lastPeriod = it; periodAnswered = true },
-                        onNext = { next() }
-                    )
-                    OnboardingStep.CYCLE_DETAILS -> CycleDetailsStep(
-                        cycleLen = cycleLen, periodLen = periodLen, regularity = regularity,
-                        onCycleLen = { cycleLen = it }, onPeriodLen = { periodLen = it },
-                        onRegularity = { regularity = it },
-                        onNext = { next() }
-                    )
-                    OnboardingStep.CYCLE_GOAL -> ChoiceStep(
-                        title = "What matters most\nfor your cycle?",
-                        subtitle = "We'll shape your insights and daily tips around this.",
-                        options = CycleGoal.values().map { Triple(it.emoji, it.label, "") },
-                        selectedIndex = cycleGoal?.ordinal ?: -1,
-                        accent = PINK,
-                        onSelect = { cycleGoal = CycleGoal.values()[it] },
-                        onNext = { next() }
-                    )
-                    OnboardingStep.FAITH -> ChoiceStep(
-                        title = "Where are you\nin your faith walk?",
-                        subtitle = "No wrong answers — Faith Chat and devotionals will meet you right here.",
-                        options = FaithStage.values().map { Triple(it.emoji, it.label, it.description) },
-                        selectedIndex = faithStage?.ordinal ?: -1,
-                        accent = PurplePrimary,
-                        onSelect = { faithStage = FaithStage.values()[it] },
-                        onNext = { next() }
-                    )
-                    OnboardingStep.TRADITION -> ChoiceStep(
-                        title = "Which tradition\nfeels like home?",
-                        subtitle = "Your Rosary, Jesus Prayer, or scripture-first content will follow this — change it anytime in Profile.",
-                        options = FaithTradition.values().map { Triple(it.emoji, it.label, it.description) },
-                        selectedIndex = faithTradition?.ordinal ?: -1,
-                        accent = PurplePrimary,
-                        onSelect = { faithTradition = FaithTradition.values()[it] },
-                        onNext = { next() }
-                    )
-                    OnboardingStep.ACTIVITY -> ChoiceStep(
-                        title = "How active are you\nright now?",
-                        subtitle = "This sets your starting step goal. After a week, HolySteps suggests one from your own steps. About 7,000 a day is enough for most of the health benefit.",
-                        options = listOf(
-                            Triple("🪑", "Getting started", "5,000 steps a day"),
-                            Triple("🚶", "Lightly active", "7,000 steps a day"),
-                            Triple("🏃", "Active", "10,000 steps a day"),
-                            Triple("⚡", "Very active", "12,500 steps a day")
-                        ),
-                        selectedIndex = listOf(5000, 7000, 10000, 12500).indexOf(stepGoal),
-                        accent = GreenPrimary,
-                        onSelect = { stepGoal = listOf(5000, 7000, 10000, 12500)[it] },
-                        onNext = { next() }
-                    )
-                    OnboardingStep.GOALS -> GoalsStep(
-                        faith = faith,
-                        gender = selectedGender ?: UserGender.UNSET,
-                        selectedGoals = selectedGoals,
-                        onToggle = { g -> selectedGoals = if (g in selectedGoals) selectedGoals - g else selectedGoals + g },
-                        onNext = { next() }
-                    )
-                    OnboardingStep.REMINDER -> ChoiceStep(
-                        title = if (faith) "When should we\nnudge you to pray?" else "When should we\nremind you to move?",
-                        subtitle = if (faith) "A gentle daily reminder with your verse and streak. People with a reminder are far more likely to build the habit."
-                                   else "A gentle daily reminder with your steps and your reflection. People with a reminder are far more likely to build the habit.",
-                        options = ReminderTime.values().map { Triple(it.emoji, it.label, "") },
-                        selectedIndex = reminder.ordinal,
-                        accent = PurplePrimary,
-                        onSelect = { reminder = ReminderTime.values()[it] },
-                        onNext = { next() }
-                    )
+                    OnboardingStep.YOU -> StepScaffold(
+                        "About you",
+                        if (faith) "We'll personalize your devotionals, wellness tracking and prayer content just for you."
+                        else "We'll personalize your fitness, wellness tracking and coaching just for you.",
+                        "Continue",
+                        buttonEnabled = selectedGender != null && (selectedGender != UserGender.FEMALE || lifeStage != null),
+                        onButton = { next() }
+                    ) {
+                        GenderCards(faith = faith, selected = selectedGender, onSelect = { selectedGender = it })
+                        Spacer(Modifier.height(8.dp))
+                        Text("This can't be changed later, because your plan and content are built around it.",
+                            color = TextSubtle, fontSize = 12.sp, textAlign = TextAlign.Center)
+                        SetupHeading("What's your name?", if (faith) "We'll use it to greet you each day. Optional." else "We'll use it to greet you each day. Optional.")
+                        NameField(name = name, onNameChange = { name = it })
+                        if (isFemale) {
+                            SetupHeading("Which season are you in?", "Your plan changes with it, and you can update it anytime in Profile.")
+                            LifeStageOptions(selected = lifeStage, onSelect = { lifeStage = it })
+                        }
+                        if (faith) {
+                            SetupHeading("Where are you in your faith walk?", "No wrong answers. Faith Chat and devotionals will meet you right here.")
+                            FaithStage.values().forEach { f ->
+                                OptionRow(f.emoji, f.label, f.description, faithStage == f, PurplePrimary) { faithStage = f }
+                            }
+                            SetupHeading("Which tradition feels like home?", "Your Rosary, Jesus Prayer, or scripture-first content will follow this. Change it anytime in Profile.")
+                            FaithTradition.values().forEach { t ->
+                                OptionRow(t.emoji, t.label, t.description, faithTradition == t, PurplePrimary) { faithTradition = t }
+                            }
+                        }
+                    }
+                    OnboardingStep.CYCLE -> StepScaffold(
+                        "Your cycle",
+                        "This powers your phase, predictions and daily tips. Not sure? Keep the defaults: HolySteps learns your real cycle as you log.",
+                        "Continue", buttonEnabled = periodAnswered && cycleGoal != null, onButton = { next() }
+                    ) {
+                        SetupHeading("When did your last period start?", "Pick the first day of your most recent period.")
+                        PeriodStartPicker(selected = lastPeriod, answered = periodAnswered, onSelect = { lastPeriod = it; periodAnswered = true })
+                        SetupHeading("Tell us about your cycle", "")
+                        CycleDetailsFields(
+                            cycleLen = cycleLen, periodLen = periodLen, regularity = regularity,
+                            onCycleLen = { cycleLen = it }, onPeriodLen = { periodLen = it }, onRegularity = { regularity = it }
+                        )
+                        SetupHeading("What matters most for your cycle?", "We'll shape your insights and daily tips around this.")
+                        CycleGoal.values().forEach { g ->
+                            OptionRow(g.emoji, g.label, "", cycleGoal == g, PINK) { cycleGoal = g }
+                        }
+                    }
                     OnboardingStep.READY -> ReadyStep(
                         faith = faith,
                         name = name.trim(),
@@ -251,6 +193,24 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                         contentMode = contentMode ?: ContentMode.FAITH,
                         bringData = bringData,
                         onToggleBringData = { bringData = !bringData },
+                        choices = {
+                            SetupHeading("How active are you right now?", "This sets your starting step goal. After a week, HolySteps suggests one from your own steps. About 7,000 a day is enough for most of the health benefit.")
+                            listOf(
+                                Triple("🪑", "Getting started", 5000), Triple("🚶", "Lightly active", 7000),
+                                Triple("🏃", "Active", 10000), Triple("⚡", "Very active", 12500)
+                            ).forEach { (e, label, goal) ->
+                                OptionRow(e, label, "%,d steps a day".format(goal), stepGoal == goal, GreenPrimary) { stepGoal = goal }
+                            }
+                            SetupHeading("What are your goals?", "Choose all that matter to you.")
+                            GoalsOptions(faith = faith, gender = selectedGender ?: UserGender.UNSET, selectedGoals = selectedGoals,
+                                onToggle = { g -> selectedGoals = if (g in selectedGoals) selectedGoals - g else selectedGoals + g })
+                            SetupHeading(if (faith) "When should we nudge you to pray?" else "When should we remind you to move?",
+                                if (faith) "A gentle daily reminder with your verse and streak." else "A gentle daily reminder with your steps and your reflection.")
+                            ReminderTime.values().forEach { r ->
+                                OptionRow(r.emoji, r.label, "", reminder == r, PurplePrimary) { reminder = r }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        },
                         onFinish = {
                             // Coming from another app: open "Bring your data" as soon as setup is done.
                             val chosen = personas.firstOrNull() ?: Persona.UNSET
@@ -282,6 +242,15 @@ fun OnboardingScreen(viewModel: AppViewModel) {
             }
         }
     }
+}
+
+/** A question inside a setup page (a page holds several of them). */
+@Composable
+private fun SetupHeading(title: String, subtitle: String) {
+    Spacer(Modifier.height(20.dp))
+    Text(title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+    if (subtitle.isNotBlank()) Text(subtitle, color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth())
+    Spacer(Modifier.height(8.dp))
 }
 
 // ─────────────────────────────────────────────
@@ -380,7 +349,7 @@ private fun MultiChoiceStep(
 // ─────────────────────────────────────────────
 
 @Composable
-private fun WelcomeStep(faith: Boolean, onNext: () -> Unit) {
+private fun WelcomeStep(faith: Boolean, canContinue: Boolean, onNext: () -> Unit, extra: @Composable ColumnScope.() -> Unit) {
     var restoring by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
     // The content scrolls and the button stays pinned at the bottom, so it is always on screen, whatever the
@@ -414,7 +383,7 @@ private fun WelcomeStep(faith: Boolean, onNext: () -> Unit) {
                 "🎧  Guided breathing, sleep and focus sessions",
                 "📓  A journal with a fresh prompt each day",
                 "🌸  Cycle-synced fitness & wellness"
-            )).forEach { feature ->
+            )).take(3).forEach { feature ->
                 Row(
                     modifier = Modifier
                         .padding(vertical = 4.dp)
@@ -427,6 +396,7 @@ private fun WelcomeStep(faith: Boolean, onNext: () -> Unit) {
                     Text(feature, color = TextPrimary, fontSize = 14.sp)
                 }
             }
+            extra()
             Spacer(Modifier.height(12.dp))
             // A new phone: bring an encrypted backup back with the recovery code instead of starting over.
             TextButton(onClick = { restoring = true }) { Text("New phone? Restore your backup", color = HarmonyAccent, fontSize = 14.sp) }
@@ -436,11 +406,12 @@ private fun WelcomeStep(faith: Boolean, onNext: () -> Unit) {
         }
         Button(
             onClick = onNext,
+            enabled = canContinue,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(54.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
         ) {
-            Text("Get Started", color = HarmonyOnGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(if (canContinue) "Get Started" else "Choose Faith or Wellness above", color = HarmonyOnGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
         Text("Takes about 1 minute", color = TextSubtle, fontSize = 12.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp))
@@ -461,13 +432,8 @@ private fun WelcomeStep(faith: Boolean, onNext: () -> Unit) {
 // ─────────────────────────────────────────────
 
 @Composable
-private fun GenderStep(faith: Boolean, selected: UserGender?, onSelect: (UserGender) -> Unit, onNext: () -> Unit) {
-    StepScaffold(
-        "Who are you?",
-        if (faith) "We'll personalize your devotionals, wellness tracking, and prayer content just for you."
-        else "We'll personalize your fitness, wellness tracking and coaching just for you.",
-        "Continue", buttonEnabled = selected != null, onButton = onNext
-    ) {
+private fun GenderCards(faith: Boolean, selected: UserGender?, onSelect: (UserGender) -> Unit) {
+    Column {
         GenderCard(
             emoji = "🌸", title = "I'm a Woman",
             description = if (faith) "Women's devotionals, cycle wellness tracking, and faith for every phase of life."
@@ -526,13 +492,8 @@ private fun GenderCard(
 // ─────────────────────────────────────────────
 
 @Composable
-private fun NameStep(faith: Boolean, name: String, gender: UserGender, onNameChange: (String) -> Unit, onNext: () -> Unit) {
-    val salutation = if (gender == UserGender.MALE) "brother" else "sister"
-    StepScaffold(
-        "What's your name?",
-        if (faith) "We'll use it to greet you each day, $salutation." else "We'll use it to greet you each day.",
-        if (name.isBlank()) "Skip" else "Continue", onButton = onNext
-    ) {
+private fun NameField(name: String, onNameChange: (String) -> Unit) {
+    run {
         OutlinedTextField(
             value = name,
             onValueChange = { if (it.length <= 30) onNameChange(it) },
@@ -560,7 +521,7 @@ private fun NameStep(faith: Boolean, name: String, gender: UserGender, onNameCha
 // ─────────────────────────────────────────────
 
 @Composable
-private fun PeriodStartStep(selected: String, answered: Boolean, onSelect: (String) -> Unit, onNext: () -> Unit) {
+private fun PeriodStartPicker(selected: String, answered: Boolean, onSelect: (String) -> Unit) {
     val ymd = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
     val dayFmt = remember { SimpleDateFormat("EEE", Locale.getDefault()) }
     val monFmt = remember { SimpleDateFormat("MMM", Locale.getDefault()) }
@@ -570,11 +531,7 @@ private fun PeriodStartStep(selected: String, answered: Boolean, onSelect: (Stri
             Triple(ymd.format(c.time), c, i)
         }
     }
-    StepScaffold(
-        "When did your last\nperiod start?",
-        "Pick the first day of your most recent period. This powers your phase, predictions, and daily tips.",
-        "Continue", buttonEnabled = answered, onButton = onNext
-    ) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             items(days) { (key, cal, ago) ->
                 val isSel = key == selected
@@ -616,16 +573,11 @@ private fun PeriodStartStep(selected: String, answered: Boolean, onSelect: (Stri
 // ─────────────────────────────────────────────
 
 @Composable
-private fun CycleDetailsStep(
+private fun CycleDetailsFields(
     cycleLen: Int, periodLen: Int, regularity: CycleRegularity,
-    onCycleLen: (Int) -> Unit, onPeriodLen: (Int) -> Unit, onRegularity: (CycleRegularity) -> Unit,
-    onNext: () -> Unit
+    onCycleLen: (Int) -> Unit, onPeriodLen: (Int) -> Unit, onRegularity: (CycleRegularity) -> Unit
 ) {
-    StepScaffold(
-        "Tell us about\nyour cycle",
-        "Not sure? Keep the defaults — HolySteps learns your real cycle length each time you log a period.",
-        "Continue", onButton = onNext
-    ) {
+    Column {
         Stepper("Cycle length", "From the first day of one period to the next", cycleLen, "days", 21..45, onCycleLen)
         Spacer(Modifier.height(14.dp))
         Stepper("Period length", "How many days you usually bleed", periodLen, "days", 2..10, onPeriodLen)
@@ -683,7 +635,7 @@ private fun RoundButton(label: String, enabled: Boolean, onClick: () -> Unit) {
 // ─────────────────────────────────────────────
 
 @Composable
-private fun GoalsStep(faith: Boolean, gender: UserGender, selectedGoals: Set<String>, onToggle: (String) -> Unit, onNext: () -> Unit) {
+private fun GoalsOptions(faith: Boolean, gender: UserGender, selectedGoals: Set<String>, onToggle: (String) -> Unit) {
     val goals = if (!faith) listOf(
         "👣 Walk more every day",
         "💪 Get stronger and fitter",
@@ -709,11 +661,7 @@ private fun GoalsStep(faith: Boolean, gender: UserGender, selectedGoals: Set<Str
         "✨ Walk in my God-given purpose",
         FREEDOM_GOAL
     )
-    StepScaffold(
-        "What are your goals?",
-        "Choose all that matter to you.",
-        "Continue", buttonEnabled = selectedGoals.isNotEmpty(), onButton = onNext
-    ) {
+    Column {
         goals.forEach { goal ->
             val emoji = goal.substringBefore(" ")
             OptionRow(emoji, goal.substringAfter(" "), "", goal in selectedGoals, PurplePrimary) { onToggle(goal) }
@@ -736,6 +684,7 @@ private fun ReadyStep(
     contentMode: ContentMode = ContentMode.FAITH,
     bringData: Boolean = false,
     onToggleBringData: () -> Unit = {},
+    choices: @Composable ColumnScope.() -> Unit = {},
     onFinish: () -> Unit
 ) {
     val isFemale = gender == UserGender.FEMALE
@@ -748,8 +697,9 @@ private fun ReadyStep(
         "Here's how HolySteps will walk with you every day.",
         if (faith) "Start My Journey 🙏" else "Start My Journey 🌿", onButton = onFinish
     ) {
-        com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.welcome_shoes, height = 150.dp, rounded = true)
-        Spacer(Modifier.height(12.dp))
+        // The last choices (activity, goals, reminder) sit at the top of this page, then the plan they make.
+        choices()
+        SetupHeading("Your plan", "")
         val reminderText = if (reminder == ReminderTime.OFF) "off" else reminder.label.substringBefore(" ·").lowercase()
         if (faith) {
             PlanRow("🙏", "Daily prayer", "4 guided moments · reminder $reminderText")
@@ -779,6 +729,15 @@ private fun ReadyStep(
         PlanRow("🧭", "Daily coach", if (faith) "A workout, a word and a moment of calm — tuned to how you feel each day" else "A workout, a reflection and a moment of calm — tuned to how you feel each day")
         Spacer(Modifier.height(10.dp))
         PlansForYouCard(UserProfile(gender = gender, goals = goals, stepGoal = stepGoal, contentMode = contentMode, lifeStage = lifeStage))
+        // Optional extras behind one entry, so the page has one main action: Start.
+        Spacer(Modifier.height(10.dp))
+        var extras by remember { mutableStateOf(false) }
+        com.holysteps.app.ui.components.MoreEntry(
+            title = if (extras) "Show less" else "More options (optional)",
+            sub = "How you heard about us, bringing data from another app, and backup",
+            open = extras, modifier = Modifier.padding(horizontal = 0.dp)
+        ) { extras = !extras }
+        if (extras) {
         Spacer(Modifier.height(10.dp))
         HeardFromPicker()
         Spacer(Modifier.height(10.dp))
@@ -809,6 +768,7 @@ private fun ReadyStep(
         }
         Spacer(Modifier.height(10.dp))
         BackupOptIn()
+        }
     }
 }
 
@@ -848,12 +808,8 @@ private fun BackupOptIn() {
 }
 
 @Composable
-private fun LifeStageStep(selected: LifeStage?, onSelect: (LifeStage) -> Unit, onNext: () -> Unit) {
-    StepScaffold(
-        "Which season\nare you in?",
-        "Your plan changes with it — and you can update it anytime in Profile.",
-        "Continue", buttonEnabled = selected != null, onButton = onNext
-    ) {
+private fun LifeStageOptions(selected: LifeStage?, onSelect: (LifeStage) -> Unit) {
+    Column {
         LifeStage.values().forEach { stage ->
             val sel = stage == selected
             // A real woman in each season, so the choice reads at a glance.

@@ -207,6 +207,61 @@ object WebCheckout {
         ServerRedeem.Failed("Sign in again and try once more.")
     }
 
+    /**
+     * A member switches on their seat of the church's plan (POST /holysteps/api/church/seat). The server reads the
+     * plan's code, which only the church's leaders can see, and checks this account belongs to the church.
+     */
+    suspend fun takeChurchSeat(churchId: String): ServerRedeem = withContext(Dispatchers.IO) {
+        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext ServerRedeem.Failed("Your account is still being set up. Wait a moment and try again.")
+        val body = JSONObject().put("churchId", churchId).toString()
+        for (attempt in 0..1) {
+            val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                ?: return@withContext ServerRedeem.Offline
+            val (status, text) = try { post("${WebStore.SITE}/holysteps/api/church/seat", body, token) } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                return@withContext ServerRedeem.Offline
+            }
+            val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+            when {
+                status in 200..299 && json.optBoolean("applied") -> return@withContext ServerRedeem.Applied(json.optLong("activeUntil"), json.optBoolean("already"))
+                status == 401 && attempt == 0 -> continue
+                status in 400..499 -> return@withContext ServerRedeem.Refused(json.optString("reason", "not_found"))
+                else -> return@withContext ServerRedeem.Failed(json.optString("error", "Couldn't switch it on right now. Try again in a moment."))
+            }
+        }
+        ServerRedeem.Failed("Sign in again and try once more.")
+    }
+
+    /**
+     * The church's plan as this member may see it (POST /holysteps/api/church/plan): seats, whether they hold one, and
+     * the code only for the church's leaders. Success(null): no plan linked. Failure: the server couldn't be reached.
+     */
+    suspend fun churchPlanStatus(churchId: String): kotlin.Result<ChurchPlanInfo?> = withContext(Dispatchers.IO) {
+        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext kotlin.Result.failure(Exception("Not signed in."))
+        val body = JSONObject().put("churchId", churchId).toString()
+        for (attempt in 0..1) {
+            val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                ?: return@withContext kotlin.Result.failure(Exception("offline"))
+            val (status, text) = try { post("${WebStore.SITE}/holysteps/api/church/plan", body, token) } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                return@withContext kotlin.Result.failure(Exception("unreachable"))
+            }
+            if (status == 401 && attempt == 0) continue
+            if (status !in 200..299) return@withContext kotlin.Result.failure(Exception("status $status"))
+            val j = try { JSONObject(text) } catch (_: Exception) { return@withContext kotlin.Result.failure(Exception("bad answer")) }
+            return@withContext kotlin.Result.success(churchPlanFrom(j))
+        }
+        kotlin.Result.failure(Exception("failed"))
+    }
+
+    /** The server's church plan answer as the app shows it; null when no plan is linked. */
+    internal fun churchPlanFrom(j: JSONObject): ChurchPlanInfo? {
+        if (!j.optBoolean("linked")) return null
+        return ChurchPlanInfo(
+            code = j.optString("code", ""), label = j.optString("label").ifBlank { "Church plan" },
+            seats = j.optInt("seats", 1).coerceAtLeast(1), seatsUsed = j.optInt("seatsUsed", 0).coerceAtLeast(0),
+            revoked = j.optBoolean("revoked"), iHaveSeat = j.optBoolean("iHaveSeat"), sponsorName = j.optString("sponsorName", "")
+        )
+    }
+
     /** A church leader puts the church's name on its linked plan ([clear]: takes it off). Returns the name, or the error. */
     suspend fun nameChurchPlan(churchId: String, clear: Boolean): kotlin.Result<String> = withContext(Dispatchers.IO) {
         val user = FirebaseAuth.getInstance().currentUser ?: return@withContext kotlin.Result.failure(Exception("Your account is still being set up."))
