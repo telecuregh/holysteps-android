@@ -881,7 +881,7 @@ object SanctuaryEngine {
     // Narrators (Grace) used to leave 650 ms after every sentence, which sounded halting next to Joel's continuous recordings.
     private const val NARRATOR_GAP_MS = 120L
     // Grace speaks at Joel's brisk, conversational pace instead of a slow meditation pace.
-    private const val NARRATOR_SPEED = 1.15f
+    private const val NARRATOR_SPEED = 1.0f
     // Sermons play a touch faster and with a shorter breath between paragraphs — friend-talking-one-on-one pace.
     private const val SERMON_SPEED = 1.22f
     private const val SERMON_GAP_MS = 650L
