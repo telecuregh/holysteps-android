@@ -21751,5 +21751,12 @@
 "Keep everything you've started: Complete is {0} a year, or pick just the plan you use. Tap to see them.": "Conserva todo lo que empezaste: Complete cuesta {0} al año, o elige solo el plan que usas. Toca para verlos.",
 "Or all four as Complete for {0}/yr, less than these {1} on their own.": "O los cuatro juntos en Complete por {0} al año, menos que estos {1} por separado.",
 "Or all four as Complete for {0}/yr, the same as these {1} on their own.": "O los cuatro juntos en Complete por {0} al año, lo mismo que estos {1} por separado.",
-"Or all four as Complete for {0}/yr, just {1} more than these {2}.": "O los cuatro juntos en Complete por {0} al año, solo {1} más que estos {2}."
+"Or all four as Complete for {0}/yr, just {1} more than these {2}.": "O los cuatro juntos en Complete por {0} al año, solo {1} más que estos {2}.",
+"This email already has a HolySteps backup.": "Este correo ya tiene una copia de seguridad de HolySteps.",
+"Restore it to bring your data back to this phone.": "Restáurala para traer tus datos de vuelta a este teléfono.",
+"Restore my backup": "Restaurar mi copia",
+"Move this email to this phone instead": "Mover este correo a este teléfono",
+"If you move it, the other backup can no longer be recovered with this email.": "Si lo mueves, la otra copia ya no se podrá recuperar con este correo.",
+"Already have a backup? Restore it": "¿Ya tienes una copia? Restáurala",
+"Had a backup before? Restore it": "¿Tenías una copia antes? Restáurala"
 }

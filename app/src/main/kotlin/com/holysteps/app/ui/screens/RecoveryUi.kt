@@ -83,6 +83,11 @@ internal fun RecoveryEmailSteps(
     var autoSent by rememberSaveable { mutableStateOf(false) }
     // The code was right but the email is another account's recovery email: offer to move it here, or use another.
     var inUse by remember { mutableStateOf<Recovery.EmailInUse?>(null) }
+    // "Restore my backup": with the backup's code when the server sent it, otherwise through the recovery email.
+    var restoreFrom by remember { mutableStateOf<Recovery.EmailInUse?>(null) }
+    restoreFrom?.let { taken ->
+        RestoreDialog(onDismiss = { restoreFrom = null }, presetCode = taken.recoveryCode, presetEmail = Recovery.normalizeEmail(email))
+    }
     // Whether an email is already kept on this phone (the required step lets people go on only once it is).
     var emailSaved by remember { mutableStateOf(!requireEmail || Recovery.state(context).email != null) }
     LaunchedEffect(cooldown) { if (cooldown > 0) { delay(1000); cooldown -= 1 } }
@@ -148,11 +153,13 @@ internal fun RecoveryEmailSteps(
                 Spacer(Modifier.height(12.dp))
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(tone.copy(alpha = 0.10f)).padding(12.dp)) {
                     Text(Recovery.EMAIL_IN_USE, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Restore it to bring your data back to this phone.", color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp,
+                        modifier = Modifier.padding(top = 4.dp))
+                    Spacer(Modifier.height(8.dp))
+                    CarePill("Restore my backup", tone, Modifier.fillMaxWidth(), filled = true) { if (!busy) restoreFrom = taken }
                     if (taken.canMove) {
-                        Text("If you move it to this account, the other account can no longer use this email to recover.",
-                            color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
                         Spacer(Modifier.height(8.dp))
-                        CarePill(if (busy) "Moving…" else "Move this email to this account", tone, Modifier.fillMaxWidth(), filled = !busy) {
+                        CarePill(if (busy) "Moving…" else "Move this email to this phone instead", tone, Modifier.fillMaxWidth()) {
                             if (busy) return@CarePill
                             busy = true; error = ""; info = ""
                             scope.launch {
@@ -162,6 +169,8 @@ internal fun RecoveryEmailSteps(
                                 busy = false
                             }
                         }
+                        Text("If you move it, the other backup can no longer be recovered with this email.",
+                            color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                     Spacer(Modifier.height(8.dp))
                     CarePill("Use a different email", tone, Modifier.fillMaxWidth()) {
@@ -200,7 +209,12 @@ fun RecoveryEmailGate(onDone: () -> Unit) {
             color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
         Spacer(Modifier.height(6.dp))
         Text("You can see your recovery code any time in Profile, Backup & restore.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
-        Spacer(Modifier.height(18.dp))
+        // Someone coming back after a reinstall brings their old data back instead of starting a new backup.
+        var restoring by remember { mutableStateOf(false) }
+        if (restoring) RestoreDialog(onDismiss = { restoring = false })
+        Spacer(Modifier.height(10.dp))
+        RLink("Already have a backup? Restore it", RGreen) { restoring = true }
+        Spacer(Modifier.height(12.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(20.dp)) {
             RecoveryEmailSteps(initialEmail = null, autoSend = false, tone = RGreen, laterLabel = "I'll verify later",
                 requireEmail = true, setUpBackup = true) { onDone() }
@@ -316,10 +330,10 @@ fun RecoveryCard(compact: Boolean = false) {
  * signing in needs the code.
  */
 @Composable
-fun RecoveryRestoreDialog(onDismiss: () -> Unit, onRecovered: (String) -> Unit) {
+fun RecoveryRestoreDialog(onDismiss: () -> Unit, initialEmail: String? = null, onRecovered: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var email by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf(initialEmail.orEmpty()) }
     var code by rememberSaveable { mutableStateOf("") }
     var sent by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -339,6 +353,9 @@ fun RecoveryRestoreDialog(onDismiss: () -> Unit, onRecovered: (String) -> Unit) 
             busy = false
         }
     }
+
+    // Opened with the email already known: the code goes out straight away.
+    LaunchedEffect(Unit) { if (!initialEmail.isNullOrBlank() && !sent) request(again = false) }
 
     Dialog(onDismissRequest = { if (!busy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.padding(20.dp).widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(20.dp)) {

@@ -168,10 +168,32 @@ object Recovery {
         return enroll(ctx, email)
     }
 
-    /** The code was right, but the email is already the confirmed recovery email of another HolySteps account. */
-    class EmailInUse(message: String, val canMove: Boolean) : IllegalStateException(message)
+    /**
+     * The code was right, but the email already protects another backup (usually this person's own, from before a
+     * reinstall). [recoveryCode]: that backup's code, sent back by the server to the proven owner so it can be restored
+     * here (normalized; null from an older server).
+     */
+    class EmailInUse(message: String, val canMove: Boolean, val recoveryCode: String? = null) : IllegalStateException(message)
 
-    const val EMAIL_IN_USE = "This email is already the recovery email for another HolySteps account."
+    const val EMAIL_IN_USE = "This email already has a HolySteps backup."
+
+    /** Reads the server's 409 answer to verify: null when it isn't the email-in-use answer. */
+    fun emailInUse(body: String): EmailInUse? {
+        val j = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        if (j.optString("code") != "email_in_use") return null
+        val code = j.optString("recoveryCode").takeIf { it.isNotBlank() }?.let { Vault.normalizeRecoveryCode(it) }
+        return EmailInUse(EMAIL_IN_USE, j.optBoolean("canMove", false), code)
+    }
+
+    /**
+     * After [code] was restored on this phone because [emailInput] proved it owns it: the email counts as set up for
+     * that code here (as after [redeem]), so nothing asks to verify it again.
+     */
+    fun markRecovered(ctx: Context, emailInput: String, code: String) {
+        val c = Vault.normalizeRecoveryCode(code) ?: code
+        prefs(ctx).edit().putString(K_REDEEMED_EMAIL, sealEmail(normalizeEmail(emailInput))).putString(K_REDEEMED_FP, AccountRules.codeFingerprint(c))
+            .putBoolean(K_GIVEN, true).apply()
+    }
 
     /**
      * Confirms the email with the 6-digit code from the email. Fails with [EmailInUse] when the email belongs to another
@@ -186,11 +208,7 @@ object Recovery {
         val body = JSONObject().put("email", email).put("code", code)
         if (move) body.put("move", true)
         val r = call("POST", "/recovery/verify", body)
-        if (r.code == 409) {
-            val j = runCatching { JSONObject(r.text()) }.getOrNull()
-            if (j?.optString("code") == "email_in_use")
-                return Result.failure(EmailInUse(EMAIL_IN_USE, j.optBoolean("canMove", false)))
-        }
+        if (r.code == 409) emailInUse(r.text())?.let { return Result.failure(it) }
         if (!r.ok) return fail(when (r.code) {
             404 -> "That code has expired. Tap Resend to get a new one."
             else -> r.error()

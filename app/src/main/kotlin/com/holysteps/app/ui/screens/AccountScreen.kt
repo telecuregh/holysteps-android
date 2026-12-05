@@ -408,6 +408,13 @@ private fun AdoptStep(code: String, onDone: (() -> Unit)? = null) {
         if (onDone != null && o?.isSuccess != true) {
             TextButton(onClick = onDone, modifier = Modifier.padding(top = 4.dp)) { Text("Continue", color = Green, fontSize = 13.sp) }
         }
+        // No backup under this account's code, but the person may have one under another code (backup turned off and
+        // on again on the old phone): their recovery email or that code brings it back over this phone's data.
+        var restoring by remember { mutableStateOf(false) }
+        if (restoring) RestoreDialog(onDismiss = { restoring = false })
+        TextButton(onClick = { restoring = true }, modifier = Modifier.padding(top = 2.dp)) {
+            Text("Had a backup before? Restore it", color = Green, fontSize = 13.sp)
+        }
     }
 }
 

@@ -11412,3 +11412,10 @@ Keep everything you've started: Complete is {0} a year, or pick just the plan yo
 Or all four as Complete for {0}/yr, less than these {1} on their own.
 Or all four as Complete for {0}/yr, the same as these {1} on their own.
 Or all four as Complete for {0}/yr, just {1} more than these {2}.
+This email already has a HolySteps backup.
+Restore it to bring your data back to this phone.
+Restore my backup
+Move this email to this phone instead
+If you move it, the other backup can no longer be recovered with this email.
+Already have a backup? Restore it
+Had a backup before? Restore it

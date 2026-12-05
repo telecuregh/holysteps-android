@@ -31,6 +31,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.holysteps.app.data.Backup
 import com.holysteps.app.data.PlanClaim
+import com.holysteps.app.data.Recovery
 import com.holysteps.app.data.Vault
 import com.holysteps.app.ui.theme.*
 import kotlinx.coroutines.launch
@@ -257,7 +258,7 @@ private fun copy(context: Context, text: String) {
 
 /** Entering a recovery code, checking the backup, replacing this phone's data and restarting. Used on the backup screen and in onboarding. */
 @Composable
-fun RestoreDialog(onDismiss: () -> Unit) {
+fun RestoreDialog(onDismiss: () -> Unit, presetCode: String? = null, presetEmail: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
@@ -269,10 +270,23 @@ fun RestoreDialog(onDismiss: () -> Unit) {
     var fileUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) { fileUri = uri; error = "" } }
 
-    var emailRecovery by remember { mutableStateOf(false) }
+    // Opened with the code already known (the recovery email proved it owns this backup): look it up straight away.
+    // Opened with only the email: start at "get your recovery code by email", with the code sent to it already.
+    LaunchedEffect(presetCode) {
+        val c = presetCode?.let { Vault.normalizeRecoveryCode(it) } ?: return@LaunchedEffect
+        code = Vault.grouped(c); busy = true; error = ""
+        when (val r = Backup.fetch(c)) {
+            is Backup.Fetched.Ok -> found = r to c
+            is Backup.Fetched.Failed -> error = r.message
+        }
+        busy = false
+    }
+    val emailFirst = presetEmail?.takeIf { presetCode == null && it.isNotBlank() }
+    var emailRecovery by remember { mutableStateOf(emailFirst != null) }
     if (emailRecovery) {
         RecoveryRestoreDialog(
-            onDismiss = { emailRecovery = false },
+            onDismiss = { emailRecovery = false; if (emailFirst != null && found == null) onDismiss() },
+            initialEmail = emailFirst,
             onRecovered = { rec ->
                 emailRecovery = false
                 fileUri = null                       // the code from the recovery email opens the online backup
@@ -318,7 +332,12 @@ fun RestoreDialog(onDismiss: () -> Unit) {
                             busy = true
                             scope.launch {
                                 runCatching { Backup.restore(context, ok.snapshot, normalized, keepBackingUp = fileUri == null) }
-                                    .onSuccess { done = true }
+                                    .onSuccess {
+                                        // The email that proved it owns this backup stays its recovery email here.
+                                        // (A code got through "by email" here is already marked by Recovery.redeem.)
+                                        if (presetCode != null) presetEmail?.let { Recovery.markRecovered(context, it, normalized) }
+                                        done = true
+                                    }
                                     .onFailure { error = "Restoring failed: ${it.message ?: "unknown problem"}."; busy = false }
                             }
                         }
