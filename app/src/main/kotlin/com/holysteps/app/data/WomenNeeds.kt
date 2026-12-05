@@ -64,40 +64,75 @@ object PeriStage {
     )
 }
 
-/** The next period as a window with a plain confidence level, instead of one date that looks more certain than it is. */
+/**
+ * The next period as a window with a plain confidence level, instead of one date that looks more certain than it is.
+ * The confidence follows the window: the narrower it is, the surer the app is ([score]).
+ */
 object PredictionRange {
     enum class Confidence(val label: String) { LOW("Low"), MEDIUM("Medium"), HIGH("High") }
 
-    data class Range(val earliest: String, val latest: String, val confidence: Confidence, val why: String)
+    data class Range(val earliest: String, val latest: String, val confidence: Confidence, val why: String) {
+        /** Days from the earliest to the latest date. */
+        val widthDays: Int get() = runCatching { SeasonDates.daysBetween(earliest, latest) }.getOrDefault(28)
+    }
 
     /**
-     * [next] is the single predicted date. The window is as wide as her last six cycles have varied around their
-     * average (at least a day each side), and wider when there is little history to go on.
+     * The cycle lengths the window is built from: the last six typical ones. A one-off cycle more than 9 days from the
+     * usual (a missed log, a pill-skipped period, a loss) is dropped, the same rule CycleSigns.predictedCycleLength uses,
+     * so one 60-day cycle can't stretch every later window.
      */
-    fun forNext(starts: List<String>, next: String, irregular: Boolean, perimenopause: Boolean): Range? {
+    fun typicalLengths(starts: List<String>): List<Int> {
+        val lens = CycleSigns.cycleLengths(starts).takeLast(12)
+        if (lens.size < 3) return lens
+        val median = lens.sorted()[lens.size / 2]
+        return lens.filter { kotlin.math.abs(it - median) <= 9 }.ifEmpty { lens }.takeLast(6)
+    }
+
+    /**
+     * [next] is the single predicted date. The window is as wide as her typical cycles have varied around their
+     * average (at least a day each side), and wider when there is little history to go on. When ovulation was
+     * confirmed this cycle ([confirmedBy]: a positive ovulation test or a temperature shift), the next period is
+     * counted from it with her own luteal length, which varies far less than whole cycles do, so the window is ±2 days.
+     */
+    fun forNext(starts: List<String>, next: String, irregular: Boolean, perimenopause: Boolean,
+                confirmedBy: CycleSigns.Source? = null, lutealDays: Int = CycleForecast.DEFAULT_LUTEAL): Range? {
         if (next.length != 10) return null
-        val lens = CycleSigns.cycleLengths(starts).takeLast(6)
+        if (confirmedBy != null && confirmedBy.confirms) {
+            val conf = if (perimenopause || irregular) Confidence.MEDIUM else Confidence.HIGH
+            return Range(SeasonDates.plusDays(next, -2), SeasonDates.plusDays(next, 2), conf,
+                "Ovulation was confirmed by ${confirmedBy.label}, so your next period is counted from it ($lutealDays days after ovulation is your usual).")
+        }
+        val lens = typicalLengths(starts)
         if (lens.size < 2) return Range(SeasonDates.plusDays(next, -3), SeasonDates.plusDays(next, 3), Confidence.LOW,
             "Based on the cycle length you entered. Log two or three periods and this tightens up.")
         val avg = lens.average()
         val early = (avg - lens.min()).roundToInt().coerceIn(1, 14)
         val late = (lens.max() - avg).roundToInt().coerceIn(1, 14)
         val spread = lens.max() - lens.min()
+        val width = early + late
         val conf = when {
             perimenopause || irregular -> Confidence.LOW
-            lens.size >= 5 && spread <= 4 -> Confidence.HIGH
-            lens.size >= 3 && spread <= 8 -> Confidence.MEDIUM
+            lens.size >= 5 && width <= 4 -> Confidence.HIGH
+            lens.size >= 3 && width <= 8 -> Confidence.MEDIUM
             else -> Confidence.LOW
         }
         val why = when {
             perimenopause -> "Cycles shift in perimenopause, so this is a rough guide."
             irregular -> "Your cycles vary, so this is a rough guide."
             conf == Confidence.HIGH -> "Your last ${lens.size} cycles were within $spread days of each other."
-            conf == Confidence.MEDIUM -> "Your last ${lens.size} cycles varied by $spread days."
             lens.size < 3 -> "Only ${lens.size} cycles logged so far."
             else -> "Your last ${lens.size} cycles varied by $spread days."
         }
         return Range(SeasonDates.plusDays(next, -early), SeasonDates.plusDays(next, late), conf, why)
+    }
+
+    /**
+     * How sure the prediction is, 0.1–0.95, from the window's width alone: a 2-day window scores 0.95, a 2-week one
+     * about 0.5, a 4-week one 0.1. Saved with the prediction (and exported) in place of a made-up number.
+     */
+    fun score(r: Range?): Float {
+        if (r == null) return 0.1f
+        return (1.0 - (r.widthDays - 2) / 26.0).coerceIn(0.1, 0.95).toFloat()
     }
 }
 

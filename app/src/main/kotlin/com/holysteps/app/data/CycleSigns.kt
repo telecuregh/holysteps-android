@@ -15,14 +15,20 @@ object CycleSigns {
     enum class Mucus(val label: String, val fertile: Int) { DRY("Dry", 0), STICKY("Sticky", 1), CREAMY("Creamy", 2), WATERY("Watery", 3), EGG_WHITE("Egg white (stretchy)", 4) }
     enum class Sex(val label: String) { NONE("None"), PROTECTED("Protected"), UNPROTECTED("Unprotected") }
 
-    data class Day(val date: String, val bbtF: Double? = null, val mucus: Mucus? = null, val sex: Sex? = null)
+    /**
+     * [skinC] is the night's skin temperature change (°C from the wearer's own baseline) that a ring or watch shared
+     * through Health Connect. It only helps confirm ovulation after the fact; it is never a contraceptive signal.
+     */
+    data class Day(val date: String, val bbtF: Double? = null, val mucus: Mucus? = null, val sex: Sex? = null, val skinC: Double? = null) {
+        val isEmpty: Boolean get() = bbtF == null && mucus == null && sex == null && skinC == null
+    }
 
     const val MAX_DAYS = 400
 
     fun serialize(days: Collection<Day>): String = JSONArray().also { a ->
         days.sortedBy { it.date }.takeLast(MAX_DAYS).forEach { d ->
             a.put(JSONObject().put("d", d.date).apply {
-                d.bbtF?.let { put("t", it) }; d.mucus?.let { put("m", it.name) }; d.sex?.let { put("s", it.name) }
+                d.bbtF?.let { put("t", it) }; d.mucus?.let { put("m", it.name) }; d.sex?.let { put("s", it.name) }; d.skinC?.let { put("k", it) }
             })
         }
     }.toString()
@@ -33,7 +39,8 @@ object CycleSigns {
             val o = a.optJSONObject(i) ?: return@mapNotNull null
             val d = o.optString("d"); if (!Regex("""\d{4}-\d{2}-\d{2}""").matches(d)) return@mapNotNull null
             Day(d, o.optDouble("t").takeIf { !it.isNaN() && it in 94.0..101.5 },
-                Mucus.values().firstOrNull { it.name == o.optString("m") }, Sex.values().firstOrNull { it.name == o.optString("s") })
+                Mucus.values().firstOrNull { it.name == o.optString("m") }, Sex.values().firstOrNull { it.name == o.optString("s") },
+                o.optDouble("k").takeIf { !it.isNaN() && it in -3.0..3.0 })
         }.associateBy { it.date }
     } catch (_: Exception) { emptyMap() }
 
@@ -49,6 +56,15 @@ object CycleSigns {
             if ((0..2).all { temps[i + it].bbtF!! > cover } && temps[i + 2].bbtF!! >= cover + 0.36) return temps[i].date to temps[i + 2].date
         }
         return null
+    }
+
+    /**
+     * The same three-over-six rule on a ring's or watch's nightly skin temperature change. The rule only compares
+     * readings with each other, so the change (°C) is put on a °F scale around a usual waking temperature first.
+     */
+    fun skinShift(days: Map<String, Day>, from: String, to: String): Pair<String, String>? {
+        val asF = days.values.filter { it.skinC != null }.associate { it.date to Day(it.date, bbtF = 97.5 + it.skinC!! * 1.8) }
+        return bbtShift(asF, from, to)
     }
 
     /** Ovulation from the temperature shift: the day before the first high reading. */
@@ -89,7 +105,11 @@ object CycleSigns {
         return inWin.filter { it.mucus!!.fertile == best }.maxOf { it.date }
     }
 
-    enum class Source(val label: String) { LH("your ovulation test"), BBT("your temperature shift"), MUCUS("your mucus peak"), CALENDAR("your cycle dates") }
+    enum class Source(val label: String) {
+        LH("your ovulation test"), BBT("your temperature shift"), WEARABLE("your ring or watch temperature"), MUCUS("your mucus peak"), CALENDAR("your cycle dates");
+        /** Signs that show ovulation has happened (or is about to, for a positive test), so the next period can be counted from it. */
+        val confirms: Boolean get() = this == LH || this == BBT || this == WEARABLE
+    }
 
     /** The best ovulation estimate for the cycle around [predicted], and what it's based on. */
     fun ovulation(predicted: String, lhDays: Set<String>, days: Map<String, Day>): Pair<String, Source> {
@@ -97,6 +117,7 @@ object CycleSigns {
         if (lh != predicted) return lh to Source.LH
         val from = SeasonDates.plusDays(predicted, -10); val to = SeasonDates.plusDays(predicted, 8)
         bbtOvulation(days, from, to)?.let { return it to Source.BBT }
+        skinShift(days, from, to)?.let { return SeasonDates.plusDays(it.first, -1) to Source.WEARABLE }
         mucusPeak(days, from, to)?.let { return it to Source.MUCUS }
         return predicted to Source.CALENDAR
     }

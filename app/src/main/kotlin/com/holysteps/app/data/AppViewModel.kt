@@ -1146,7 +1146,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val predictionsPaused = prefs[PrefKeys.PREDICTIONS_PAUSED] == true
                 CyclePause.on = predictionsPaused
                 val longGap = PeriodDays.longGap(lastPeriod, cycleLen, today)
-                val prediction = if (lastPeriod.isNotBlank() && !longGap && !predictionsPaused) computeCyclePrediction(lastPeriod, cycleLen, periodLen)
+                val prediction = if (lastPeriod.isNotBlank() && !longGap && !predictionsPaused) computeCyclePrediction(lastPeriod, cycleLen, periodLen, prefs)
                                  else null
 
                 // Faith chat
@@ -3291,7 +3291,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun logCycleSign(day: CycleSigns.Day) = viewModelScope.launch {
         dataStore.edit { p ->
             val m = CycleSigns.parse(p[PrefKeys.CYCLE_SIGNS]).toMutableMap()
-            if (day.bbtF == null && day.mucus == null && day.sex == null) m.remove(day.date) else m[day.date] = day
+            if (day.isEmpty) m.remove(day.date) else m[day.date] = day
             p[PrefKeys.CYCLE_SIGNS] = CycleSigns.serialize(m.values)
         }
     }
@@ -3623,9 +3623,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val pLen  = if (periodLen > 0) periodLen else s.periodLength
             val lp    = if (lastPeriod.isNotBlank()) lastPeriod else s.lastPeriodStart
             if (lp.isBlank()) return@launch
-            val prediction = computeCyclePrediction(lp, cLen, pLen)
             dataStore.edit { prefs ->
-                prefs[PrefKeys.CYCLE_PREDICTION] = serializePrediction(prediction)
+                prefs[PrefKeys.CYCLE_PREDICTION] = serializePrediction(computeCyclePrediction(lp, cLen, pLen, prefs))
             }
         }
     }
@@ -3900,7 +3899,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         this[PrefKeys.PERIOD_LENGTH] = d.periodLength
         // The prediction is written in the same step, so nothing reads new starts with an old prediction.
         if (d.lastPeriod.isBlank()) remove(PrefKeys.CYCLE_PREDICTION)
-        else this[PrefKeys.CYCLE_PREDICTION] = serializePrediction(computeCyclePrediction(d.lastPeriod, d.cycleLength, d.periodLength))
+        else this[PrefKeys.CYCLE_PREDICTION] = serializePrediction(computeCyclePrediction(d.lastPeriod, d.cycleLength, d.periodLength, this))
         // A new period ends a pause of predictions she asked for.
         if (d.allStarts > oldAll.size) remove(PrefKeys.PREDICTIONS_PAUSED)
         val yesterday = SeasonDates.plusDays(today, -1)
@@ -5236,55 +5235,19 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         PeriodDays.cycleDay(lastPeriodStart, cycleLength, todayString())
 
 
-    private fun computeCyclePrediction(lastPeriod: String, cycleLen: Int, periodLen: Int): CyclePrediction {
-        return try {
-            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-            val logged = sdf.parse(lastPeriod)!!
-            // A period that is due but not logged yet is shown as late (Flo and Clue do the same) rather than
-            // predicted into the next cycle as if it had come; a late period can be the first sign of pregnancy.
-            val late = CycleSigns.daysLate(lastPeriod, cycleLen, todayString())
-            // Roll the cycle start forward only when the person has clearly stopped logging (long past due)
-            val startCal = Calendar.getInstance().also { it.time = logged }
-            val todayCal = Calendar.getInstance()
-            var guard = 0
-            while (late == 0 && guard < 24) {
-                val probe = (startCal.clone() as Calendar).also { it.add(Calendar.DAY_OF_YEAR, cycleLen) }
-                if (probe.after(todayCal)) break
-                startCal.add(Calendar.DAY_OF_YEAR, cycleLen)
-                guard++
-            }
-            val lastDate = startCal.time
-            val nextPeriod = Calendar.getInstance().also {
-                it.time = lastDate
-                it.add(Calendar.DAY_OF_YEAR, cycleLen)
-            }
-            val ovDay = (cycleLen - 14).coerceAtLeast(periodLen + 2) - 1   // 0-based offset
-            // Sperm can live up to 5 days, so the fertile window opens 5 days before ovulation (Clue's window too).
-            val fertStart = Calendar.getInstance().also {
-                it.time = lastDate
-                it.add(Calendar.DAY_OF_YEAR, (ovDay - 5).coerceAtLeast(0))
-            }
-            val fertEnd = Calendar.getInstance().also {
-                it.time = lastDate
-                it.add(Calendar.DAY_OF_YEAR, ovDay + 1)
-            }
-            val ovulation = Calendar.getInstance().also {
-                it.time = lastDate
-                it.add(Calendar.DAY_OF_YEAR, ovDay)
-            }
-            val daysUntil = daysBetween(todayString(), sdf.format(nextPeriod.time))
-            CyclePrediction(
-                nextPeriodDate      = sdf.format(nextPeriod.time),
-                fertileWindowStart  = sdf.format(fertStart.time),
-                fertileWindowEnd    = sdf.format(fertEnd.time),
-                ovulationDate       = sdf.format(ovulation.time),
-                daysUntilNextPeriod = daysUntil.coerceAtLeast(0),
-                confidenceScore     = if (guard == 0) 0.85f else 0.6f,
-                daysLate            = late
-            )
-        } catch (_: Exception) {
-            CyclePrediction("—", "—", "—", "—", 0, 0f)
-        }
+    /**
+     * The cycle prediction (see CycleForecast): one ovulation estimate for every card, re-counted from a confirmed
+     * ovulation with her own luteal length, and a confidence that follows the predicted window.
+     */
+    private fun computeCyclePrediction(lastPeriod: String, cycleLen: Int, periodLen: Int, p: Preferences? = null): CyclePrediction {
+        val prefs = p ?: emptyPreferences()
+        val starts = (prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|").filter { PeriodDays.validDate(it) }
+        val lh = (prefs[PrefKeys.LH_POSITIVE_DAYS] ?: "").split("|").filter { it.isNotBlank() }.toSet()
+        val signs = CycleSigns.parse(prefs[PrefKeys.CYCLE_SIGNS])
+        val irregular = prefs[PrefKeys.CYCLE_REGULARITY] == CycleRegularity.IRREGULAR.name
+        val peri = prefs[PrefKeys.LIFE_STAGE] == LifeStage.PERIMENOPAUSE.name
+        return runCatching { CycleForecast.forecast(lastPeriod, cycleLen, periodLen, todayString(), starts, lh, signs, irregular, peri)?.prediction }.getOrNull()
+            ?: CyclePrediction("—", "—", "—", "—", 0, 0f)
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -5336,13 +5299,15 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         put("npd", p.nextPeriodDate); put("fws", p.fertileWindowStart)
         put("fwe", p.fertileWindowEnd); put("ov", p.ovulationDate)
         put("days", p.daysUntilNextPeriod); put("conf", p.confidenceScore); put("late", p.daysLate)
+        put("src", p.ovulationSource); put("lut", p.lutealDays)
     }.toString()
 
     private fun parsePrediction(json: String): CyclePrediction? = try {
         if (json.isBlank()) null else {
             val o = JSONObject(json)
             CyclePrediction(o.getString("npd"), o.getString("fws"), o.getString("fwe"),
-                o.getString("ov"), o.getInt("days"), o.getDouble("conf").toFloat(), o.optInt("late", 0))
+                o.getString("ov"), o.getInt("days"), o.getDouble("conf").toFloat(), o.optInt("late", 0),
+                o.optString("src", CycleSigns.Source.CALENDAR.name), o.optInt("lut", CycleForecast.DEFAULT_LUTEAL))
         }
     } catch (_: Exception) { null }
 
@@ -6253,7 +6218,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                         sharePredictions = s.partnerSharePredictions,
                         daysToPeriod = if (s.partnerSharePredictions && s.hasCycleData() && !s.user.cycleGoal.pausesPredictions) (s.cyclePrediction?.daysUntilNextPeriod ?: -1) else -1,
                         fertileLevel = if (s.partnerSharePredictions && s.hasCycleData() && !s.user.cycleGoal.pausesPredictions)
-                            s.cyclePrediction?.ovulationDate?.takeIf { it.length == 10 }?.let { Fertility.today(CycleSigns.ovulation(it, s.lhPositiveDays, s.cycleSigns).first, todayString()).level.name } ?: "" else "",
+                            s.cyclePrediction?.ovulationDate?.takeIf { it.length == 10 }?.let { Fertility.today(it, todayString()).level.name } ?: "" else "",
                         pregnancyWeek = if (s.partnerSharePredictions && s.user.cycleGoal == CycleGoal.PREGNANT) (CycleSigns.weekFromDue(s.pregnancyDue, todayString()) ?: 0) else 0
                     ),
                     key

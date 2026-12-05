@@ -1074,8 +1074,9 @@ private fun symptomRelief(symptom: String): String? = when {
 private fun FertilityCard(state: AppState, predictedOvulation: String, onToggleLh: () -> Unit) {
     val today = todayString()
     val ttc = state.user.cycleGoal == CycleGoal.CONCEIVE
-    val est = remember(predictedOvulation, state.lhPositiveDays, state.cycleSigns) { CycleSigns.ovulation(predictedOvulation, state.lhPositiveDays, state.cycleSigns) }
-    val ov = est.first
+    // The same estimate as the Predictions card (CycleForecast): one ovulation date on the whole tab.
+    val source = state.cyclePrediction?.source ?: CycleSigns.Source.CALENDAR
+    val ov = predictedOvulation
     val now = Fertility.today(ov, today)
     val days = remember(ov) { Fertility.window(ov) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -1120,7 +1121,9 @@ private fun FertilityCard(state: AppState, predictedOvulation: String, onToggleL
             color = if (lhToday) green else PurpleText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggleLh).padding(vertical = 4.dp)
         )
-        if (est.second != CycleSigns.Source.CALENDAR) Text("Ovulation estimate: ${prettyDate(ov)}, from ${est.second.label}.", color = TextMuted, fontSize = 11.sp)
+        if (source != CycleSigns.Source.CALENDAR) Text(
+            if (source.confirms) "Ovulation ${prettyDate(ov)}, confirmed by ${source.label}. Your next period is counted from it."
+            else "Ovulation estimate: ${prettyDate(ov)}, from ${source.label}.", color = TextMuted, fontSize = 11.sp)
         Spacer(Modifier.height(8.dp))
         if (ttc) Text(Fertility.BOY_OR_GIRL, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
         Text(Fertility.NOT_CONTRACEPTION, color = TextSubtle, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 4.dp))

@@ -460,9 +460,15 @@ data class CyclePrediction(
     val fertileWindowEnd: String,
     val ovulationDate: String,
     val daysUntilNextPeriod: Int,
-    val confidenceScore: Float,     // 0.0–1.0
-    val daysLate: Int = 0           // days past the expected start with no period logged (0 = not late)
-)
+    val confidenceScore: Float,     // 0.1–0.95, from the width of the predicted window (PredictionRange.score)
+    val daysLate: Int = 0,          // days past the expected start with no period logged (0 = not late)
+    val ovulationSource: String = CycleSigns.Source.CALENDAR.name,   // what placed ovulation (CycleSigns.Source)
+    val lutealDays: Int = CycleForecast.DEFAULT_LUTEAL               // her usual luteal length, learned (10–16)
+) {
+    val source: CycleSigns.Source get() = CycleSigns.Source.values().firstOrNull { it.name == ovulationSource } ?: CycleSigns.Source.CALENDAR
+    /** Ovulation was confirmed this cycle, so the next period is counted from it. */
+    val ovulationConfirmed: Boolean get() = source.confirms
+}
 
 // ── Root app state ────────────────────────────────────────────────────────────
 data class AppState(

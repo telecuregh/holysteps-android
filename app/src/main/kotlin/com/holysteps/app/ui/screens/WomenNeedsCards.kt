@@ -76,8 +76,10 @@ internal fun PeriStageCard(starts: List<String>, onVitality: () -> Unit) {
 /** The next period as a window, with how sure the app is and why. */
 @Composable
 internal fun PredictionRangeCard(state: AppState, next: String) {
-    val r = remember(state.periodStarts, next, state.user.cycleRegularity, state.user.lifeStage) {
-        PredictionRange.forNext(state.periodStarts, next, state.user.cycleRegularity == CycleRegularity.IRREGULAR, state.user.lifeStage == LifeStage.PERIMENOPAUSE)
+    val pred = state.cyclePrediction
+    val r = remember(state.periodStarts, next, state.user.cycleRegularity, state.user.lifeStage, pred?.ovulationSource, pred?.lutealDays) {
+        PredictionRange.forNext(state.periodStarts, next, state.user.cycleRegularity == CycleRegularity.IRREGULAR, state.user.lifeStage == LifeStage.PERIMENOPAUSE,
+            pred?.source?.takeIf { it.confirms }, pred?.lutealDays ?: CycleForecast.DEFAULT_LUTEAL)
     } ?: return
     val dot = when (r.confidence) {
         PredictionRange.Confidence.HIGH -> HarmonyRingBody
