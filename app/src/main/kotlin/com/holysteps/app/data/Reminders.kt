@@ -126,7 +126,7 @@ internal suspend fun postFaithReminder(ctx: Context): ReminderTime {
     val prayedToday = lastPrayer == today
     val faith = prefs.contentMode().isFaith
     val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
-    val verse = DAILY_VERSES[dayOfYear % DAILY_VERSES.size]
+    val verse = DailyVerseText.resolve(ctx, (prefs[PrefKeys.BIBLE_TRANSLATION] ?: "").ifBlank { "KJV" }, DAILY_VERSES[dayOfYear % DAILY_VERSES.size])
     val thought = reflectionOfTheDay(dayOfYear).thought
 
     // A season walk (Advent's Walk to Bethlehem) on one of its days: today's reading is the reminder.

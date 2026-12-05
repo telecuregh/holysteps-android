@@ -14,7 +14,7 @@ import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 
 /**
- * The in-app Bible: public-domain and openly licensed translations in English and 27 other languages, each downloaded
+ * The in-app Bible: public-domain and openly licensed translations in English and 29 other languages, each downloaded
  * once from holysteps.org/bible and then read offline. Every file uses the English book names as its keys
  * (so plans, highlights and links work in any language) and carries each book's name in its own language for display.
  * Highlights and the place you stopped are kept on this phone.

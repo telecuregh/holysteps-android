@@ -4,8 +4,10 @@ import android.content.Context
 import org.json.JSONObject
 
 /**
- * Bible studies read by Grace: 60 short studies, each a few KJV passages read word for word,
- * a question after each, takeaways and a prayer. The words live in assets/bible_studies.json (the same file the iPhone
+ * Bible studies read by Grace: 61 short studies, each a few KJV passages read word for word,
+ * a question after each, takeaways and a prayer. Studies on subjects where Christians differ (baptism, the Lord's Supper,
+ * gifts, church order and so on) come in three parts instead: "What Scripture says", "How Christians understand it"
+ * (each main view stated fairly, no church named) and "Questions for you". The words live in assets/bible_studies.json (the same file the iPhone
  * bundles); each study plays in the Sanctuary player from Grace's pack "j_<id>". No denomination label is shown. The two
  * free studies are general ones every Christian tradition shares (Who Is Jesus? and Prayer); the rest come with the Faith plan.
  */

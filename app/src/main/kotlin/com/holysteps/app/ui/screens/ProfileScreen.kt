@@ -903,7 +903,8 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Spacer(Modifier.height(16.dp))
 
         }
-        if (profileTab == 2) {
+        // Rings and watches sit with "You" (about you, goals): each Profile tab keeps to at most four sections.
+        if (profileTab == 1) {
         SectionHeader("Devices")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsItem("⌚", "Rings & watches", "Oura, Galaxy Watch, Garmin, Pixel Watch, Fitbit and more", PurplePrimary, onClick = { onNavigate("health_connect") })

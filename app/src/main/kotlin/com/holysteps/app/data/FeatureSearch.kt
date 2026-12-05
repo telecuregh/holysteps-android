@@ -39,7 +39,7 @@ object FeatureSearch {
         Item("Leagues", "Weekly step leagues", "leagues", "🏆", keywords = "compete ranking"),
         Item("Faith", "Prayer, Bible and devotions", "faith", "📖", faith = true),
         Item("Mind", "Calm, reflection and practice", "faith", "🧘", faith = false),
-        Item("Read the Bible", "37 translations, works offline", "bible", "📖", keywords = "scripture reader verse chapter", faith = true),
+        Item("Read the Bible", "${Bible.KNOWN.size} translations, works offline", "bible", "📖", keywords = "scripture reader verse chapter", faith = true),
         Item("Bible highlights", "Verses you saved, with your notes", "bible_highlights", "📖", keywords = "saved verses notes note", faith = true),
         Item("Listen to the Bible", "Any chapter read aloud, with a sleep timer", "bible", "🎧", keywords = "audio bible listen read aloud narrator", faith = true),
         Item("Read together", "A Bible reading plan with friends", "reading_together", "📖", keywords = "group friends reading plan share small group", faith = true),

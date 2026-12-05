@@ -588,6 +588,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val dayTick = MutableStateFlow(0)
 
     private val _state = MutableStateFlow(AppState())
+
+    private var dailyVerseJob: Job? = null
+    /** Reads today's verse from the user's downloaded Bible, then shows it (see [DailyVerseText]). */
+    private fun refreshDailyVerse(translationId: String, kjv: DailyVerse) {
+        if (dailyVerseJob?.isActive == true) return
+        dailyVerseJob = viewModelScope.launch {
+            val v = DailyVerseText.resolve(getApplication(), translationId, kjv)
+            if (v != kjv) _state.update { if (it.dailyVerse == kjv && it.bibleTranslationId() == translationId) it.copy(dailyVerse = v) else it }
+        }
+    }
     val state: StateFlow<AppState> = _state.asStateFlow()
 
     private val _tampered = MutableStateFlow(false)
@@ -1027,7 +1037,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val today = todayString()
                 val cal = Calendar.getInstance()
                 val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
-                val verse = DAILY_VERSES[dayOfYear % DAILY_VERSES.size]
+                // Today's verse in the user's Bible translation (worked out once a day off the main thread; KJV until then).
+                val kjvVerse = DAILY_VERSES[dayOfYear % DAILY_VERSES.size]
+                val verseTid = (prefs[PrefKeys.BIBLE_TRANSLATION] ?: "").ifBlank { "KJV" }
+                val verse = DailyVerseText.cached(getApplication(), verseTid, kjvVerse) ?: kjvVerse.also { refreshDailyVerse(verseTid, kjvVerse) }
 
                 val name         = prefs[PrefKeys.USER_NAME] ?: ""
                 val genderStr    = prefs[PrefKeys.USER_GENDER] ?: "UNSET"
@@ -7125,8 +7138,10 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
             else try { repo.joinChurchByCode(uid, display, code) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             if (id != null && !complete) {
                 // Joined on one of the church's seats: switch it on now, so this person has Complete through the church.
-                val planCode = repo.churchPlanCode(id)
-                if (planCode.isNotBlank()) redeemLicenseCode(planCode)
+                // The server reads the plan's code (only leaders can see it) and checks this account is a member.
+                // An older church with the code still on its doc, and an unreachable server: redeem the code directly.
+                val seat = WebCheckout.takeChurchSeat(id)
+                if (seat !is WebCheckout.ServerRedeem.Applied) repo.churchPlanCode(id).takeIf { it.isNotBlank() }?.let { redeemLicenseCode(it) }
                 notice("You're in! Your church's plan is being switched on for you.")
             }
             if (id == null && !complete) showPaywall(PaywallReason.CHURCH)
@@ -7146,7 +7161,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
             var leaderSeen: Boolean? = null
             launch { repo.observeChurch(churchId).catch { }.collect { doc ->
                 _church.update { it.copy(church = doc) }
-                if (doc != null) refreshChurchPlan(doc.planCode)
+                if (doc != null) refreshChurchPlan(churchId, doc)
                 if (doc != null) syncChurchSteps(churchId, doc, force = false)
                 val leader = doc?.isLeader(uid) == true
                 if (doc != null && leader != leaderSeen) {
@@ -7407,22 +7422,35 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     /** A church leader shows the church's name to everyone on its plan (or takes it off with [clear]). */
     fun nameChurchPlan(clear: Boolean = false) {
         val churchId = _church.value.selectedId.ifBlank { return }
-        val code = _church.value.plan?.code ?: return
+        if (_church.value.plan == null) return
         viewModelScope.launch {
             val r = WebCheckout.nameChurchPlan(churchId, clear)
-            r.onSuccess { refreshChurchPlan(code, force = true); refreshPlanSponsor(_state.value.planAccount.redeemedLicenseCode, force = true) }
+            r.onSuccess { refreshChurchPlan(churchId, _church.value.church, force = true); refreshPlanSponsor(_state.value.planAccount.redeemedLicenseCode, force = true) }
             celebrate(RewardEvent(points = 0,
                 title = r.fold({ if (it.isBlank()) "Church name taken off the plan." else "Members now see: a gift from $it" }, { it.message ?: "Couldn't save it." }),
                 emoji = if (r.isSuccess) "⛪" else "⚠️"))
         }
     }
 
-    /** Reads the linked church plan's seats (again when [code] changes, or when [force]). */
-    private suspend fun refreshChurchPlan(code: String, force: Boolean = false) {
-        if (code.isBlank()) { churchPlanCodeLoaded = ""; _church.update { it.copy(plan = null) }; return }
-        if (!force && code == churchPlanCodeLoaded && _church.value.plan != null) return
+    /**
+     * Reads the linked church plan's seats (again when the church changes, or when [force]). The plan's code is only
+     * readable by the church's leaders (churches/{id}/private/plan), so the server answers for everyone, with the code
+     * only for leaders. An older church that still has its code on the church doc is read directly if the server
+     * can't be reached.
+     */
+    private suspend fun refreshChurchPlan(churchId: String, doc: ChurchDoc?, force: Boolean = false) {
+        if (doc == null || !doc.hasPlan()) { churchPlanCodeLoaded = ""; _church.update { it.copy(plan = null) }; return }
+        val key = churchId + "|" + doc.planCode + "|" + doc.planLinked
+        if (!force && key == churchPlanCodeLoaded && _church.value.plan != null) return
+        val fromServer = WebCheckout.churchPlanStatus(churchId)
+        if (fromServer.isSuccess) {
+            churchPlanCodeLoaded = key
+            _church.update { it.copy(plan = fromServer.getOrNull()) }
+            return
+        }
+        val code = doc.planCode.ifBlank { return }
         val lic = repo.readLicense(code) ?: return
-        churchPlanCodeLoaded = code
+        churchPlanCodeLoaded = key
         val me = _state.value.firebaseUid
         _church.update { it.copy(plan = ChurchPlanInfo(
             code = code, label = lic.planLabel.ifBlank { "Church plan" }, seats = lic.maxRedemptions.coerceAtLeast(1),
@@ -7442,7 +7470,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                 lic == null -> { notice("That code wasn't found. Check it against your church plan's email."); false }
                 lic.revoked -> { notice("That code has been switched off. Contact HolySteps support."); false }
                 lic.maxRedemptions < 2 -> { notice("That's a code for one person. Link the code from a Church or Family plan."); false }
-                else -> { repo.setChurchPlanCode(churchId, code); refreshChurchPlan(code, force = true); true }
+                else -> { repo.setChurchPlanCode(churchId, code); refreshChurchPlan(churchId, (_church.value.church ?: ChurchDoc()).copy(planLinked = true), force = true); true }
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
             android.util.Log.w("AppViewModel", "linkChurchPlan", e); notice("Couldn't link it. Check your connection and try again."); false
@@ -7458,16 +7486,48 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     fun unlinkChurchPlan() {
         val churchId = _church.value.selectedId.ifBlank { return }
         viewModelScope.launch {
-            try { repo.setChurchPlanCode(churchId, ""); refreshChurchPlan("") }
+            try { repo.setChurchPlanCode(churchId, ""); refreshChurchPlan(churchId, null) }
             catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { notice("Couldn't change that right now.") }
         }
     }
 
-    /** A member switches on their seat of the church's plan (the same redemption as typing the code by hand). */
+    /**
+     * A member switches on their seat of the church's plan. The server does it (members can't read the plan's code);
+     * an older church whose code is still on the church doc (or known to a leader) falls back to redeeming the code.
+     */
     fun activateChurchSeat() {
-        val code = _church.value.plan?.code ?: return
-        redeemLicenseCode(code)
-        viewModelScope.launch { kotlinx.coroutines.delay(4_000); refreshChurchPlan(code, force = true) }
+        val churchId = _church.value.selectedId.ifBlank { return }
+        val plan = _church.value.plan ?: return
+        if (AppIntegrity.tampered) { _state.update { it.copy(licenseRedeemMessage = AppIntegrity.MESSAGE) }; return }
+        _state.update { it.copy(licenseRedeeming = true, licenseRedeemMessage = null) }
+        viewModelScope.launch {
+            val r = WebCheckout.takeChurchSeat(churchId)
+            val oldCode = plan.code.ifBlank { _church.value.church?.planCode.orEmpty() }
+            if ((r is WebCheckout.ServerRedeem.Offline || r is WebCheckout.ServerRedeem.Failed) && oldCode.isNotBlank()) {
+                _state.update { it.copy(licenseRedeeming = false) }
+                redeemLicenseCode(oldCode)
+            } else {
+                val message = when (r) {
+                    is WebCheckout.ServerRedeem.Applied -> when {
+                        r.already -> "Your seat on the church plan is already on."
+                        r.activeUntil > 0 -> "Your plan is on until ${longDate(r.activeUntil)}. 🎉"
+                        else -> "Full access unlocked! 🎉"
+                    }
+                    is WebCheckout.ServerRedeem.Refused -> when (r.reason) {
+                        "full" -> "Every seat on your church's plan is taken. Ask a leader about more seats."
+                        "revoked" -> "Your church's plan is no longer valid. Ask a leader."
+                        "lifetime" -> "Your account already has full access with no end date, so no seat was used."
+                        "banned" -> "This account can't do that."
+                        else -> "Couldn't switch on your seat. Ask a leader to check the church plan."
+                    }
+                    is WebCheckout.ServerRedeem.Offline -> "You're offline. Connect to the internet and try again."
+                    is WebCheckout.ServerRedeem.Failed -> r.message
+                }
+                _state.update { it.copy(licenseRedeeming = false, licenseRedeemMessage = message, showPaywall = if (r is WebCheckout.ServerRedeem.Applied && !r.already) false else it.showPaywall) }
+            }
+            kotlinx.coroutines.delay(1_500)
+            refreshChurchPlan(churchId, _church.value.church, force = true)
+        }
     }
 
     /** A leader starts a challenge: from today for [weeks] weeks, toward [goalSteps] steps together. */

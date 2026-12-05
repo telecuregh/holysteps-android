@@ -11494,3 +11494,53 @@ Without this, Android can deliver a reminder up to an hour late.
 Or all four as Complete for {0} a year, {1} less than these {2} on their own.
 Or all four as Complete for {0} a year, the same as these {1} on their own.
 Or all four as Complete for {0} a year, just {1} more than these {2}.
+{0} translations in {1} languages · works offline
+{0} translations, works offline
+Your daily rhythm
+More for today
+Show more
+Prayer log, prayer streak, friends and the Bible quiz
+Pray & Listen
+Mind and calm
+Check in, settle, and find help
+About you
+This can't be changed later, because your plan and content are built around it.
+What's your name?
+We'll use it to greet you each day. Optional.
+Which season are you in?
+Your plan changes with it, and you can update it anytime in Profile.
+Where are you in your faith walk?
+No wrong answers. Faith Chat and devotionals will meet you right here.
+Which tradition feels like home?
+Your Rosary, Jesus Prayer, or scripture-first content will follow this. Change it anytime in Profile.
+Your cycle
+This powers your phase, predictions and daily tips. Not sure? Keep the defaults: HolySteps learns your real cycle as you log.
+When did your last period start?
+Pick the first day of your most recent period.
+Tell us about your cycle
+What matters most for your cycle?
+We'll shape your insights and daily tips around this.
+How would you like HolySteps?
+Both have the same walking, fitness and wellness tools. You can switch any time in Profile.
+What brings you here?
+Choose all that apply. We'll open HolySteps at your first choice; everything else is one tap away.
+How active are you right now?
+This sets your starting step goal. After a week, HolySteps suggests one from your own steps. About 7,000 a day is enough for most of the health benefit.
+What are your goals?
+Choose all that matter to you.
+When should we nudge you to pray?
+When should we remind you to move?
+A gentle daily reminder with your verse and streak.
+A gentle daily reminder with your steps and your reflection.
+Your plan
+More options (optional)
+How you heard about us, bringing data from another app, and backup
+Choose Faith or Wellness above
+New parents, sharing and loss
+After a birth, sharing with your husband, and support after a pregnancy loss
+About you, headaches, your health profile and birth control
+Signs, history and cycle facts
+Fertility signs, your period history, what's normal, and cycle facts
+Mental health
+Sessions, talks and Bible stories for what you're carrying
+Recent logs

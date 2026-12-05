@@ -132,14 +132,20 @@ data class ChurchDoc(
     val memberUids: List<String> = emptyList(),
     val inviteCode: String = "",
     val createdAt: Long = 0L,
-    /** The church plan's license code a leader linked, so members can switch on their seat in one tap. "" when none. */
+    /** Older churches only: the plan's code on the church doc itself. It now lives in churches/{id}/private/plan,
+     *  which only leaders can read; members see [planLinked] and switch on their seat through the server. */
     val planCode: String = "",
+    /** A leader linked a church plan (its code is in private/plan). */
+    val planLinked: Boolean = false,
     /** The church-wide step challenge a leader started, or null. */
     val challenge: ChurchChallenge? = null,
     /** The centre of the church's prayer-walk map, set by a leader (null until then). */
     val center: ChurchCenter? = null
 ) {
     fun isLeader(uid: String): Boolean = uid.isNotBlank() && uid in adminUids && uid in memberUids
+    /** A church plan is linked (now, or the older way with the code on the church doc). A function, not a property,
+     *  so it isn't written to Firestore. */
+    fun hasPlan(): Boolean = planLinked || planCode.isNotBlank()
 }
 
 /**
