@@ -100,7 +100,7 @@ fun GlobalNowPlayingBar(onOpen: (String) -> Unit = {}) {
                     Text(
                         text       = "Now playing",
                         color      = TextMuted,
-                        fontSize   = 10.sp,
+                        fontSize   = 11.sp,
                         lineHeight = 13.sp,
                     )
                     Text(

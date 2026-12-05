@@ -294,7 +294,7 @@ private fun FormCoachPermissionNeeded(blocked: Boolean, onRetry: () -> Unit, onE
         )
         Spacer(Modifier.height(20.dp))
         Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary)), shape = RoundedCornerShape(14.dp)) {
-            Text(if (blocked) "Open settings to allow the camera" else "Allow Camera Access", color = Color.White, fontWeight = FontWeight.Bold)
+            Text(if (blocked) "Open settings to allow the camera" else "Allow Camera Access", color = onAccent(PurplePrimary), fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(12.dp))
         TextButton(onClick = onExit) { Text("Not now", color = TextMuted) }

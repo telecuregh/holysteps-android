@@ -502,8 +502,8 @@ fun JourneyTrack(journey: BibleJourney, km: Double) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(journey.stops.first().name, color = TextMuted, fontSize = 10.sp)
-            Text(journey.stops.last().name, color = TextMuted, fontSize = 10.sp)
+            Text(journey.stops.first().name, color = TextMuted, fontSize = 11.sp)
+            Text(journey.stops.last().name, color = TextMuted, fontSize = 11.sp)
         }
     }
 }
@@ -547,7 +547,7 @@ private fun WeeklyBars(week: List<Pair<String, Int>>, goal: Int) {
                 val hitGoal = steps >= goal
                 val h = (steps / maxVal * 80f).coerceIn(4f, 80f)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (hitGoal) Text("✓", color = GreenText, fontSize = 10.sp)
+                    if (hitGoal) Text("✓", color = GreenText, fontSize = 11.sp)
                     Box(
                         modifier = Modifier
                             .width(26.dp)
@@ -562,7 +562,7 @@ private fun WeeklyBars(week: List<Pair<String, Int>>, goal: Int) {
                             )
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(label, color = if (isToday) TextPrimary else TextMuted, fontSize = 10.sp)
+                    Text(label, color = if (isToday) TextPrimary else TextMuted, fontSize = 11.sp)
                 }
             }
         }

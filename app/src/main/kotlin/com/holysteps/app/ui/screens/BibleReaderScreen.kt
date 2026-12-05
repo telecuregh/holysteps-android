@@ -147,7 +147,7 @@ fun BibleReaderScreen(viewModel: AppViewModel, state: AppState, startBook: Strin
 
     Column(Modifier.fillMaxSize().background(pageBg)) {
         Row(Modifier.fillMaxWidth().padding(top = 44.dp, start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("←", color = TextMuted, fontSize = 22.sp, modifier = Modifier.clip(CircleShape).clickable(onClickLabel = "Back", onClick = onBack).padding(8.dp))
+            Text("←", color = TextMuted, fontSize = 22.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
             Text(
                 "${t?.display(book) ?: if (book == "Psalms") "Psalm" else book} $ch ▾", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Choose a book and chapter") { picker = true }.padding(8.dp).semantics { heading() }
@@ -173,7 +173,7 @@ fun BibleReaderScreen(viewModel: AppViewModel, state: AppState, startBook: Strin
             }
         }
         current?.let { c ->
-            Text(c.name + if (c.attribution.isNotBlank()) " · ${c.attribution}" else "", color = TextMuted, fontSize = 10.sp,
+            Text(c.name + if (c.attribution.isNotBlank()) " · ${c.attribution}" else "", color = TextMuted, fontSize = 11.sp,
                 maxLines = 1, modifier = Modifier.padding(horizontal = 20.dp))
         }
         Bible.psalmNote(tid, book)?.let { Text(it, color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
@@ -463,7 +463,7 @@ private fun ReaderSettingsDialog(p: ReaderPrefs, onChange: (ReaderPrefs) -> Unit
                         val on = l == p.lineSpacing
                         Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
                             .semantics { selected = on }.clickable(role = Role.RadioButton) { onChange(p.copy(lineSpacing = l)) }.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                            Text("%.2f".format(Locale.US, l).trimEnd('0').trimEnd('.'), color = if (on) Color.White else TextPrimary, fontSize = 12.sp)
+                            Text("%.2f".format(Locale.US, l).trimEnd('0').trimEnd('.'), color = if (on) onAccent(PurplePrimary) else TextPrimary, fontSize = 12.sp)
                         }
                     }
                 }
@@ -473,7 +473,7 @@ private fun ReaderSettingsDialog(p: ReaderPrefs, onChange: (ReaderPrefs) -> Unit
                         val on = f == p.font
                         Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
                             .semantics { selected = on }.clickable(role = Role.RadioButton) { onChange(p.copy(font = f)) }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Text(f.label, color = if (on) Color.White else TextPrimary, fontSize = 13.sp,
+                            Text(f.label, color = if (on) onAccent(PurplePrimary) else TextPrimary, fontSize = 13.sp,
                                 fontFamily = if (f == ReaderFont.SERIF) FontFamily.Serif else FontFamily.SansSerif)
                         }
                     }
@@ -541,7 +541,7 @@ private fun CrossRefsDialog(t: Bible.Text, book: String, ch: Int, v: Int, onOpen
                             else Text("Not in this translation", color = TextMuted, fontSize = 12.sp)
                         }
                     }
-                    item { Text(CrossRefs.ATTRIBUTION, color = TextMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp)) }
+                    item { Text(CrossRefs.ATTRIBUTION, color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp)) }
                 }
             }
         },
@@ -593,7 +593,7 @@ private fun CommentaryDialog(book: String, bookTitle: String, ch: Int, v: Int, o
                         if (!showAll && forVerse.isNotEmpty() && c.sections.size > forVerse.size) item {
                             TextButton(onClick = { showAll = true }) { Text("Read the whole chapter's commentary") }
                         }
-                        item { Text(Commentary.ATTRIBUTION, color = TextMuted, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp)) }
+                        item { Text(Commentary.ATTRIBUTION, color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp)) }
                     }
                 }
             }
@@ -700,7 +700,7 @@ fun BibleHighlightsScreen(viewModel: AppViewModel, state: AppState, onNavigate: 
     LazyColumn(Modifier.fillMaxSize().background(BgDark), contentPadding = PaddingValues(bottom = 100.dp)) {
         item {
             Column(Modifier.padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 8.dp)) {
-                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                 Spacer(Modifier.height(6.dp))
                 Text("🖍 Highlights and notes", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
                 Text("$highlightCount highlighted · $noteCount with notes", color = TextMuted, fontSize = 13.sp)
@@ -709,11 +709,11 @@ fun BibleHighlightsScreen(viewModel: AppViewModel, state: AppState, onNavigate: 
                     val allOn = filter == null && !notesOnly
                     Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (allOn) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
                         .semantics { selected = allOn }.clickable(role = Role.RadioButton) { filter = null; notesOnly = false }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        Text("All", color = if (allOn) Color.White else TextPrimary, fontSize = 12.sp)
+                        Text("All", color = if (allOn) onAccent(PurplePrimary) else TextPrimary, fontSize = 12.sp)
                     }
                     Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (notesOnly) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
                         .semantics { selected = notesOnly }.clickable(role = Role.RadioButton) { notesOnly = true; filter = null }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        Text("📝 Notes", color = if (notesOnly) Color.White else TextPrimary, fontSize = 12.sp)
+                        Text("📝 Notes", color = if (notesOnly) onAccent(PurplePrimary) else TextPrimary, fontSize = 12.sp)
                     }
                     Bible.Color.values().forEach { c ->
                         val on = filter == c && !notesOnly

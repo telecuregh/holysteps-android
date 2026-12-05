@@ -47,7 +47,7 @@ fun AncientWritingsScreen(onBack: () -> Unit) {
     val book = books?.firstOrNull { it.name == bookName }
     Column(Modifier.fillMaxSize().background(BgDark)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable { if (book != null) bookName = null else onBack() })
+            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier { if (book != null) bookName = null else onBack() })
         }
         when {
             books == null && error != null -> Column(Modifier.padding(20.dp)) {

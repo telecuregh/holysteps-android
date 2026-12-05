@@ -440,7 +440,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                         colors = SliderDefaults.colors(thumbColor = HarmonyGoldEdge, activeTrackColor = Color(0xFFF43F5E), inactiveTrackColor = HarmonyGoldEdge.copy(alpha = 0.22f))
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        flows.forEach { Text(it, color = TextMuted, fontSize = 10.sp) }
+                        flows.forEach { Text(it, color = TextMuted, fontSize = 11.sp) }
                     }
                     if (counts.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
@@ -667,7 +667,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 val ttc = state.user.cycleGoal == CycleGoal.CONCEIVE
                 Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PredCard("🌹", "Next period", prettyDate(pred.nextPeriodDate), Color(0xFFF43F5E), Modifier.weight(1f))
-                    PredCard("✨", "Ovulation", prettyDate(pred.ovulationDate), Color(0xFFF59E0B), Modifier.weight(1f))
+                    PredCard("☀️", "Ovulation", prettyDate(pred.ovulationDate), Color(0xFFF59E0B), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
                 PredictionRangeCard(state, pred.nextPeriodDate)
@@ -692,7 +692,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 Text(
                     (if (state.user.cycleRegularity == CycleRegularity.IRREGULAR) "Your cycle varies, so treat dates as rough estimates. " else "") +
                         "Estimates get better each time you log a period. Not a method of birth control.",
-                    color = TextSubtle, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 24.dp), lineHeight = 14.sp
+                    color = TextSubtle, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 24.dp), lineHeight = 14.sp
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -768,7 +768,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                         ) {
                             Column(Modifier.width(64.dp)) {
                                 Text(prettyDate(log.date), color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Day ${log.cycleDay}", color = TextMuted, fontSize = 10.sp)
+                                Text("Day ${log.cycleDay}", color = TextMuted, fontSize = 11.sp)
                             }
                             Text(log.symptoms.joinToString("  "), color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
                         }
@@ -987,7 +987,7 @@ private fun CycleStrip(state: AppState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(p.colorHex))))
                 Spacer(Modifier.width(4.dp))
-                Text(p.label, color = TextMuted, fontSize = 10.sp)
+                Text(p.label, color = TextMuted, fontSize = 11.sp)
             }
         }
     }
@@ -1106,7 +1106,7 @@ private fun FertilityCard(state: AppState, predictedOvulation: String, onToggleL
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(prettyDate(d.date).substringAfter(" ").ifBlank { d.date.takeLast(2) }, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${(d.chance * 100).toInt()}%", color = Color.White, fontSize = 10.sp)
+                    Text("${(d.chance * 100).toInt()}%", color = Color.White, fontSize = 11.sp)
                 }
             }
         }
@@ -1123,8 +1123,8 @@ private fun FertilityCard(state: AppState, predictedOvulation: String, onToggleL
         if (est.second != CycleSigns.Source.CALENDAR) Text("Ovulation estimate: ${prettyDate(ov)}, from ${est.second.label}.", color = TextMuted, fontSize = 11.sp)
         Spacer(Modifier.height(8.dp))
         if (ttc) Text(Fertility.BOY_OR_GIRL, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
-        Text(Fertility.NOT_CONTRACEPTION, color = TextSubtle, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 4.dp))
-        if (ttc) Text("Trying for 12 months (6 if you're 35 or older) without a pregnancy? It's a good time to see a doctor.", color = TextSubtle, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        Text(Fertility.NOT_CONTRACEPTION, color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 4.dp))
+        if (ttc) Text("Trying for 12 months (6 if you're 35 or older) without a pregnancy? It's a good time to see a doctor.", color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -1295,7 +1295,7 @@ private fun SignsCard(state: AppState, onLog: (CycleSigns.Day) -> Unit) {
                     drawLine(Color(0xFFF472B6), androidx.compose.ui.geometry.Offset((i - 1) * dx, y(temps[i - 1].bbtF!!)), androidx.compose.ui.geometry.Offset(i * dx, y(temps[i].bbtF!!)), strokeWidth = 4f)
                 }
             }
-            Text("Last ${temps.size} temperatures", color = TextSubtle, fontSize = 10.sp)
+            Text("Last ${temps.size} temperatures", color = TextSubtle, fontSize = 11.sp)
         }
     }
 }
@@ -1366,7 +1366,7 @@ private fun NormalCard(state: AppState) {
                 }
             }
         }
-        Text("Ranges for adults from ACOG and the NIH. Log each period start for a better picture. Not a diagnosis.", color = TextSubtle, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
+        Text("Ranges for adults from ACOG and the NIH. Log each period start for a better picture. Not a diagnosis.", color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 

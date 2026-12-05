@@ -260,7 +260,7 @@ private fun PartnerBody(coaching: PartnerCoachingUiState) {
                 Column(Modifier.weight(1f)) {
                     Text(t.tipText, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
                 }
-                Text(time, color = TextSubtle, fontSize = 10.sp)
+                Text(time, color = TextSubtle, fontSize = 11.sp)
             }
         }
     }
@@ -286,6 +286,6 @@ private fun PartnerLockedBody(onUnlock: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = accentFill(GoldPrimary)),
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().height(50.dp)
-        ) { Text("See the plans", color = Color.White, fontWeight = FontWeight.Bold) }
+        ) { Text("See the plans", color = onAccent(GoldPrimary), fontWeight = FontWeight.Bold) }
     }
 }

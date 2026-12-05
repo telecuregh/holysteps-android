@@ -70,7 +70,7 @@ fun WalkDateStrip(state: AppState, onOpenWalk: (String) -> Unit) {
                         .clickable { selected = d }.padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(dayOfWeekName(d).take(3), color = if (sel) GoldText else TextMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text(dayOfWeekName(d).take(3), color = if (sel) GoldText else TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {

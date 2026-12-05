@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import com.holysteps.app.ui.theme.reduceMotion
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -203,14 +204,16 @@ fun HumanFigure(
     phase: Float = 0f,
     showFloor: Boolean = true
 ) {
-    val t: Float = if (animate && motion.a != motion.b) {
-        val transition = rememberInfiniteTransition(label = "figure")
-        val v by transition.animateFloat(
-            0f, 1f,
-            infiniteRepeatable(tween(motion.periodMs, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "pose"
-        )
-        v
+    // The exercise is shown once (start -> end -> start) and then rests; it never loops.
+    // With "Remove animations" on, the figure stays still.
+    val still = reduceMotion()
+    val t: Float = if (animate && !still && motion.a != motion.b) {
+        val anim = androidx.compose.runtime.remember(motion) { androidx.compose.animation.core.Animatable(phase) }
+        androidx.compose.runtime.LaunchedEffect(motion) {
+            anim.animateTo(1f, tween(motion.periodMs, easing = FastOutSlowInEasing))
+            anim.animateTo(0f, tween(motion.periodMs, easing = FastOutSlowInEasing))
+        }
+        anim.value
     } else phase
 
     val geometry = remember(motion) { FigureGeometry.of(motion) }

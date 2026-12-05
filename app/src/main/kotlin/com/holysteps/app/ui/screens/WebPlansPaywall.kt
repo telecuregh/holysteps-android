@@ -75,7 +75,7 @@ internal fun webPaywallMessage(reason: PaywallReason, faith: Boolean, user: User
     PaywallReason.WOMEN_MIND_AUDIO -> "The full Women's Mental Health audio library\nis part of the Cycle plan. Two of each stay free."
     PaywallReason.PRAYER_WALK_MAP -> if (faith) "The Prayer walk map is part of the Faith plan:\na short prayer for each place you pass." else "The Kindness walk map is part of the Calm plan:\na kind wish for each place you pass."
     PaywallReason.LIVE_ROOMS -> "Hosting live rooms and group walks\ncomes with every plan. Joining is free."
-    PaywallReason.BIBLE_AUDIO -> if (faith) "Listening to the Bible, any chapter read aloud,\nis part of the Faith plan." else "Listening to every chapter read aloud\nis part of the Calm plan."
+    PaywallReason.BIBLE_AUDIO -> "Listening to the Bible is free, every chapter.\nPlans add the rest of HolySteps."
     PaywallReason.HABIT_CIRCLES -> "Custom habit circles come with Complete."
     PaywallReason.HABIT_CIRCLE_LIMIT -> "Lead up to 3 habit circles with any plan,\nor 10 with Complete."
     PaywallReason.BABY_TRACKER -> "The baby tracker comes with the Cycle or Wellness plan:\nfeeds, sleep, diapers, growth and milestones."
@@ -131,8 +131,6 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close", tint = TextMuted) }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("✨", fontSize = 36.sp)
-                Spacer(Modifier.height(6.dp))
                 Text("Choose what you need", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
                 HarmonyItalicAccent(
                     text = "designed around your journey",
@@ -145,9 +143,26 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             }
 
 
+            // Google Play build outside the US: Play's rules allow no website checkout there, and this build has no
+            // Play Billing plans yet, so nothing is sold here. Every free feature stays open (see PurchaseRegion).
+            val playClosed = com.holysteps.app.data.WebPayments.viaPlay && !com.holysteps.app.billing.PurchaseRegion.playSalesOpen
+            if (playClosed) {
+                Spacer(Modifier.height(14.dp))
+                GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(), glow = HarmonyGoldButton) {
+                    Text("Plans aren't available in your country yet", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Everything free in HolySteps stays yours: " + (if (faith) "the whole Bible to read and hear, the weekly sermon, the daily devotional, " else "") +
+                        "steps and walks, period tracking and your safety circle. If someone gave you a license key, you can still redeem it below.",
+                        color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+                }
+            }
+
             Spacer(Modifier.height(18.dp))
             TermToggle(term, onChange = { term = it }, modifier = Modifier.padding(horizontal = 20.dp))
             Spacer(Modifier.height(14.dp))
+            // Two plans first: Complete, and the plan for the part of the app this person came from. "See all plans" opens the rest.
+            val primary = suggested ?: user.fittingPlans().firstOrNull() ?: user.plansToOffer().firstOrNull()
+            var showAll by rememberSaveable(reason) { mutableStateOf(false) }
 
             // Complete first: it is the best value for anyone who uses more than one part of the app.
             val complete = remember(term, priceVersion, now) { WebStore.complete(term) }
@@ -155,14 +170,15 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 sale = complete,
                 emoji = "👑", title = "Complete", subtitle = "All four plans, working together",
                 price = complete.priceText + term.per, highlight = suggested == null && !maxed, badge = if (maxed) "YOU HAVE THIS" else "BEST VALUE",
-                lines = Plan.entries.map { "${it.emoji} ${user.nameOf(it)}: ${it.taglineFor(faith).lowercase(Locale.US).let { t -> if (user.nameOf(it) == "For women") t.removePrefix("for women — ") else t }}" } + COMPLETE_EXTRAS,
-                note = if (maxed && !gift) "You're on Complete — it renews until you cancel."
+                yearlySave = if (term == WebStore.Term.YEAR) savePercent(WebStore.complete(WebStore.Term.MONTH), complete) else null,
+                lines = Plan.entries.map { "${it.emoji} ${user.nameOf(it)}: ${it.taglineFor(faith).lowercase(Locale.US)}" } + COMPLETE_EXTRAS,
+                note = if (playClosed) null else if (maxed && !gift) "You're on Complete — it renews until you cancel."
                     else buyLine(acct, user.planEnds, complete, now, running),
-                button = when { gift -> buyLabel(complete, appState, gift); maxed -> null; ownsAny -> upgradeLabel(complete, appState, toComplete = true); else -> buyLabel(complete, appState, gift) }, enabled = canBuy(acct, user.planEnds, complete, now, appState),
+                button = when { playClosed -> null; gift -> buyLabel(complete, appState, gift); maxed -> null; ownsAny -> upgradeLabel(complete, appState, toComplete = true); else -> buyLabel(complete, appState, gift) }, enabled = canBuy(acct, user.planEnds, complete, now, appState),
                 onBuy = { buy(complete) },
                 modifier = Modifier.padding(horizontal = 20.dp)
             ) {
-                if (term == WebStore.Term.YEAR && !(maxed && !gift)) {
+                if (term == WebStore.Term.YEAR && !(maxed && !gift) && !playClosed) {
                     val two = WebStore.complete(WebStore.Term.TWO_YEARS)
                     Text("Or 2 years for ${two.priceText} (about ${money(two.priceUsd / 24)} a month)", color = PurpleText, fontSize = 13.sp,
                         modifier = Modifier.padding(top = 8.dp).clickable(enabled = !appState.webCheckoutBusy) { buy(two) })
@@ -175,14 +191,16 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Only the plans made for this person (no Cycle plan for a man, no men's plan for a woman), best fit
                 // for their setup answers first, and the plan that fits what they tapped above all.
-                val order = user.plansToOffer().sortedBy { if (it == suggested) 0 else 1 }
+                val order = user.plansToOffer().sortedBy { if (it == primary) 0 else if (it == suggested) 1 else 2 }
+                    .let { all -> if (showAll || primary == null) all else all.filter { it == primary } }
                 order.forEach { p ->
                     val item = WebStore.planItem(p, if (term == WebStore.Term.MONTH) WebStore.Term.MONTH else WebStore.Term.YEAR)
-                    var open by remember(reason) { mutableStateOf(p == suggested) }
+                    var open by remember(reason) { mutableStateOf(p == primary) }
                     OfferCard(
                         sale = item,
-                        emoji = p.emoji, title = user.nameOf(p), subtitle = p.taglineFor(faith).let { t -> if (user.nameOf(p) == "For women") t.removePrefix("For women — ").replaceFirstChar { it.uppercase() } else t },
+                        emoji = p.emoji, title = user.nameOf(p), subtitle = p.taglineFor(faith),
                         price = item.priceText + item.term.per, highlight = p == suggested,
+                        yearlySave = if (item.term == WebStore.Term.YEAR) savePercent(WebStore.planItem(p, WebStore.Term.MONTH), item) else null,
                         badge = when {
                             p == suggested -> "FITS WHAT YOU TAPPED"
                             p in running -> "YOU HAVE THIS"
@@ -190,9 +208,9 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                             else -> null
                         },
                         lines = if (open) p.featuresFor(faith) + everyPlanPerks(faith) else emptyList(),
-                        note = if (open) (if (p in running && !gift) "You're on this — it renews until you cancel."
+                        note = if (open && !playClosed) (if (p in running && !gift) "You're on this — it renews until you cancel."
                             else buyLine(acct, user.planEnds, item, now, running)) else null,
-                        button = if (!open) null else when { gift -> buyLabel(item, appState, gift); p in running -> null; ownsAny -> upgradeLabel(item, appState); else -> buyLabel(item, appState, gift) },
+                        button = if (!open || playClosed) null else when { gift -> buyLabel(item, appState, gift); p in running -> null; ownsAny -> upgradeLabel(item, appState); else -> buyLabel(item, appState, gift) },
                         enabled = canBuy(acct, user.planEnds, item, now, appState),
                         onBuy = { buy(item) },
                         onClick = { open = !open }
@@ -200,6 +218,13 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 }
             }
 
+            if (!showAll) {
+                Spacer(Modifier.height(12.dp))
+                TextButton(onClick = { showAll = true }, modifier = Modifier.align(Alignment.CenterHorizontally).defaultMinSize(minHeight = 48.dp)) {
+                    Text("See all plans", color = PurpleText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (showAll) {
             Spacer(Modifier.height(20.dp))
             Text("Together", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
             Spacer(Modifier.height(10.dp))
@@ -217,7 +242,16 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                     lines = listOf("Complete for both of you: all four plans", "Cycle for her and Wellness for him, with partner coaching",
                         "One code: each of you redeems it on your own phone"),
                     note = if (gift) "Sent to you by email as a gift code." else mineNote(fam) ?: "On for you as soon as you pay, with 1 more place to share.",
-                    button = if (mine(fam) && !gift) null else buyLabel(fam, appState, gift), enabled = !appState.webCheckoutBusy, onBuy = { buy(fam) }
+                    button = if (playClosed || (mine(fam) && !gift)) null else buyLabel(fam, appState, gift), enabled = !appState.webCheckoutBusy, onBuy = { buy(fam) }
+                )
+                val family = WebStore.FAMILY   // up to 6 people (yearly only)
+                OfferCard(
+                    sale = family,
+                    emoji = "🏡", title = "Family", subtitle = "Complete for up to ${family.seats} people",
+                    price = family.priceText + "/yr", highlight = mine(family), badge = if (mine(family)) "YOUR PLAN" else null,
+                    lines = listOf("Complete for everyone: all four plans", "One code: each person redeems it on their own phone"),
+                    note = if (gift) "Sent to you by email as a gift code." else mineNote(family) ?: "On for you as soon as you pay, with ${family.seats - 1} more places to share.",
+                    button = if (playClosed || (mine(family) && !gift)) null else buyLabel(family, appState, gift), enabled = !appState.webCheckoutBusy, onBuy = { buy(family) }
                 )
                 // Church & groups aren't sold by self-checkout: a church contacts us and we set the plan up and bill the
                 // church directly. An existing church member still sees their own plan marked here, without a buy button.
@@ -252,7 +286,9 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
 
             Spacer(Modifier.height(20.dp))
             CompareCard(faith, Modifier.padding(horizontal = 20.dp))
+            }
 
+            if (!playClosed) {
             Spacer(Modifier.height(16.dp))
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(16.dp)).background(BgSurface)
@@ -266,6 +302,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 }
                 Switch(checked = gift, onCheckedChange = { gift = it })
             }
+            }
 
             appState.webCheckoutMessage?.let { Notice(it) }
             appState.playCheckout?.let { pc -> WebStore.ALL_ITEMS.firstOrNull { it.id == pc.itemId }?.let { item -> PlayCheckoutDialog(viewModel, appState, item, pc) } }
@@ -276,6 +313,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 modifier = Modifier.align(Alignment.CenterHorizontally).clickable { showRedeem = true }.padding(vertical = 4.dp)
             )
             val payCtx = androidx.compose.ui.platform.LocalContext.current
+            if (!com.holysteps.app.data.WebPayments.viaPlay) {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Paying from Ghana or elsewhere in Africa? You can load a virtual dollar card with Mobile Money (MoMo) and use it here. See other ways to pay →",
@@ -284,14 +322,16 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                     .clickable { payCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://holysteps.org/pay-options"))) }
                     .padding(horizontal = 24.dp, vertical = 4.dp)
             )
+            }
             Spacer(Modifier.height(6.dp))
             Text(
-                (if (com.holysteps.app.data.WebPayments.viaPlay && com.holysteps.app.data.WebPayments.PLAY_LINK_OUT && com.holysteps.app.billing.PlayLinkOut.available != true) "Plans renew until you cancel. "
-                else "Plans are paid by card on holysteps.org (secure checkout by Stripe) and renew until you cancel. ") +
-                    "Cancel anytime at holysteps.org/manage and keep your plan to the end of the time you've paid for. Free forever: steps and walks, " +
-                    (if (faith) "the daily devotional, reading the prayer wall, hymns and worship songs, Scripture duels, " else "") +
+                (if (playClosed) ""
+                else "You're charged when you buy. Plans are paid by card (secure checkout by Stripe) and renew automatically at the same price, every month or year, until you cancel. " +
+                    "Cancel anytime at holysteps.org/manage and keep your plan to the end of the time you've paid for. ") +
+                    "Free forever: steps and walks, " +
+                    (if (faith) "the whole Bible to read and listen to, the weekly sermon, the daily devotional, reading the prayer wall, Scripture duels, " else "") +
                     "Freedom support, period tracking, a safety circle with SOS. Groups and circles come with any plan; your church with Complete.",
-                color = Color(0xFF6B7280), fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 16.sp,
+                color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 17.sp,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
             )
         }
@@ -426,6 +466,8 @@ private fun OfferCard(
     modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
     /** The item this card sells: with a discount running, its usual price and the saving show beside the price. */
     sale: WebStore.Item? = null,
+    /** Yearly cards: how much less than 12 months of the monthly price, from the real prices. */
+    yearlySave: Int? = null,
     extra: @Composable ColumnScope.() -> Unit = {}
 ) {
     GlassCard(
@@ -444,16 +486,17 @@ private fun OfferCard(
                     if (badge != null) {
                         Spacer(Modifier.width(8.dp))
                         Box(Modifier.clip(RoundedCornerShape(6.dp)).background(if (badge == "RUNNING") HarmonyRingBody else HarmonyGoldButton).padding(horizontal = 6.dp, vertical = 2.dp)) {
-                            Text(badge, color = HarmonyOnGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(badge, color = HarmonyOnGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
                 Text(subtitle, color = TextMuted, fontSize = 12.sp)
             }
             Column(horizontalAlignment = Alignment.End) {
-                if (sale != null && sale.onSale) Text("was ${sale.listText}", color = TextMuted, fontSize = 11.sp)
+                if (sale != null && sale.onSale) Text("was ${sale.listText}", color = TextMuted, fontSize = 12.sp)
                 Text(price, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                if (sale != null && sale.onSale) Text("Save ${sale.percentOff}%", color = HarmonyRingBody.readable(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                if (sale != null && sale.onSale) Text("Save ${sale.percentOff}%", color = HarmonyRingBody.readable(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                else if (yearlySave != null && yearlySave > 0) Text("Save $yearlySave%", color = HarmonyRingBody.readable(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         lines.forEach { line ->
@@ -507,7 +550,7 @@ private fun CompareCard(faith: Boolean, modifier: Modifier = Modifier) {
             color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp
         )
         Spacer(Modifier.height(4.dp))
-        Text("Typical published US yearly prices, November 2026.", color = TextSubtle, fontSize = 11.sp)
+        Text("Typical published US yearly prices, November 2026.", color = TextMuted, fontSize = 12.sp)
     }
 }
 
@@ -544,5 +587,13 @@ private fun buyLine(acct: WebStore.Account, ends: com.holysteps.app.data.PlanEnd
         is WebStore.ItemNote.HasLifetime -> "You already have this with no end date."
         is WebStore.ItemNote.RunsUntil ->
             if (n.stacked) "Your current time is kept — this runs until ${longDate(n.end)}."
-            else "Paid on our website and renews every ${if (item.term.days >= 365) "year" else "month"} until you cancel. It switches on here as soon as you pay."
+            else if (item.term == WebStore.Term.TWO_YEARS) "Charged ${item.priceText} today. Renews on ${longDate(n.end)} until you cancel. It switches on here as soon as you pay."
+            else "Charged ${item.priceText} today. Renews on ${longDate(n.end)}, then every ${if (item.term.days >= 365) "year" else "month"} at ${item.priceText}, until you cancel. It switches on here as soon as you pay."
     }
+
+/** "Save NN%": a year at the yearly price against 12 months at the monthly price, both the live prices. */
+internal fun savePercent(monthly: WebStore.Item, yearly: WebStore.Item): Int? {
+    val twelve = monthly.priceUsd * 12
+    if (twelve <= 0.0 || yearly.priceUsd <= 0.0 || yearly.priceUsd >= twelve) return null
+    return Math.floor((1.0 - yearly.priceUsd / twelve) * 100).toInt()
+}

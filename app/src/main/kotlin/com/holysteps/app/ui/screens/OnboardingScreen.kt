@@ -113,10 +113,12 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                 }
             }
 
+            val stillMotion = reduceMotion()
             AnimatedContent(
                 targetState = step,
                 transitionSpec = {
-                    (slideInHorizontally { it / 2 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 2 } + fadeOut())
+                    if (stillMotion) EnterTransition.None togetherWith ExitTransition.None
+                    else (slideInHorizontally { it / 2 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 2 } + fadeOut())
                 },
                 label = "onboarding_step",
                 modifier = Modifier.weight(1f)
@@ -446,7 +448,11 @@ private fun WelcomeStep(faith: Boolean, onNext: () -> Unit) {
     if (restoring) RestoreDialog(onDismiss = { restoring = false })
     if (signingIn) androidx.compose.ui.window.Dialog(onDismissRequest = { signingIn = false },
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        AccountScreen(onBack = { signingIn = false }, startWithSignIn = true)
+        // The dialog is its own window and the glass themes paint BgDark transparent: give it a solid page.
+        val screenBg = (if (BgDark.alpha < 1f) SolidSurface else BgDark).copy(alpha = 1f)
+        Box(Modifier.fillMaxSize().background(screenBg)) {
+            AccountScreen(onBack = { signingIn = false }, startWithSignIn = true)
+        }
     }
 }
 
@@ -654,7 +660,7 @@ private fun Stepper(title: String, desc: String, value: Int, unit: String, range
         RoundButton("−", enabled = value > range.first) { onChange(value - 1) }
         Column(Modifier.width(58.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("$value", color = PINK.readable(), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(unit, color = TextMuted, fontSize = 10.sp)
+            Text(unit, color = TextMuted, fontSize = 11.sp)
         }
         RoundButton("+", enabled = value < range.last) { onChange(value + 1) }
     }

@@ -329,7 +329,7 @@ fun BringDataScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Strin
                 .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 16.dp)
         ) {
             Column {
-                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                 Spacer(Modifier.height(6.dp))
                 Text("📦 BRING YOUR DATA", color = PurpleText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text("Coming from another app?", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,

@@ -265,7 +265,7 @@ private fun BarChart(values: List<Float>, labels: List<String>, goal: Float?, co
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            labels.forEach { Text(it, color = TextSubtle, fontSize = 10.sp) }
+            labels.forEach { Text(it, color = TextSubtle, fontSize = 11.sp) }
         }
     }
 }
@@ -322,7 +322,7 @@ fun WalkStatsScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
                 val months = dates.groupBy { it.substring(0, 7) }.toSortedMap().entries.toList().takeLast(12)
                 BarChart(months.map { (_, ds) -> if (ds.isEmpty()) 0f else ds.sumOf { state.stepHistory[it] ?: 0 }.toFloat() / ds.size },
                     months.map { it.key.substring(5) }.let { l -> if (l.size > 3) listOf(l.first(), l[l.size / 2], l.last()) else l }, state.user.stepGoal.toFloat(), GreenPrimary)
-                Text("Average steps a day, by month", color = TextSubtle, fontSize = 10.sp)
+                Text("Average steps a day, by month", color = TextSubtle, fontSize = 11.sp)
             } else {
                 BarChart(dates.map { (state.stepHistory[it] ?: 0).toFloat() },
                     dates.let { d -> if (d.size <= 7) d.map { dayOfWeekName(it).take(1) } else listOf(d.first().substring(5), d[d.size / 2].substring(5), d.last().substring(5)) },

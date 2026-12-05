@@ -168,7 +168,7 @@ fun VitalityScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(emoji, fontSize = 18.sp)
-                        Text(label, color = if (sel) GoldText else TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                        Text(label, color = if (sel) GoldText else TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }

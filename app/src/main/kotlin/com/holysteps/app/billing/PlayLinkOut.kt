@@ -23,7 +23,8 @@ import kotlin.coroutines.resume
 object PlayLinkOut {
     @Volatile private var client: BillingClient? = null
     /** null = not known yet; true = this account and country may be linked out (US). */
-    @Volatile var available: Boolean? = null; private set
+    @Volatile var available: Boolean? = null
+        private set(v) { field = v; PurchaseRegion.linkOutOpen = v }
     private var activity: WeakReference<Activity>? = null
 
     fun attach(a: Activity) { activity = WeakReference(a) }
@@ -40,6 +41,14 @@ object PlayLinkOut {
             c.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(r: BillingResult) {
                     if (r.responseCode != BillingClient.BillingResponseCode.OK) { available = false; return }
+                    // The Play account's country: what Google's payment rules go by (see PurchaseRegion).
+                    runCatching {
+                        c.getBillingConfigAsync(com.android.billingclient.api.GetBillingConfigParams.newBuilder().build()) { cr, cfg ->
+                            if (cr.responseCode == BillingClient.BillingResponseCode.OK) {
+                                cfg?.countryCode?.trim()?.uppercase(java.util.Locale.US)?.takeIf { it.length == 2 }?.let { PurchaseRegion.playCountry = it }
+                            }
+                        }
+                    }
                     c.isBillingProgramAvailableAsync(BillingClient.BillingProgram.EXTERNAL_CONTENT_LINK) { res, _ ->
                         available = res.responseCode == BillingClient.BillingResponseCode.OK
                     }
@@ -63,7 +72,10 @@ object PlayLinkOut {
         }
     }
 
-    /** Opens [url] through Play (its notice first). Returns false if Play couldn't. */
+    /**
+     * Shows Play's own notice, then opens [url] inside the app in a Custom Tab (the browser's checkout sheet, with
+     * Stripe on holysteps.org), so the buyer comes straight back to HolySteps. Returns false if Play couldn't.
+     */
     suspend fun launch(url: String): Boolean {
         val c = client ?: return false
         val a = activity?.get()?.takeIf { !it.isFinishing } ?: return false
@@ -73,11 +85,23 @@ object PlayLinkOut {
                     c.launchExternalLink(a, LaunchExternalLinkParams.newBuilder()
                         .setBillingProgram(BillingClient.BillingProgram.EXTERNAL_CONTENT_LINK)
                         .setLinkType(LaunchExternalLinkParams.LinkType.LINK_TO_DIGITAL_CONTENT_OFFER)
-                        .setLaunchMode(LaunchExternalLinkParams.LaunchMode.LAUNCH_IN_EXTERNAL_BROWSER_OR_APP)
+                        .setLaunchMode(LaunchExternalLinkParams.LaunchMode.CALLER_WILL_LAUNCH_LINK)
                         .setLinkUri(Uri.parse(url))
-                        .build()) { r -> if (cont.isActive) cont.resume(r.responseCode == BillingClient.BillingResponseCode.OK) }
+                        .build()) { r ->
+                            val ok = r.responseCode == BillingClient.BillingResponseCode.OK && openInApp(a, url)
+                            if (cont.isActive) cont.resume(ok)
+                        }
                 }.onFailure { if (cont.isActive) cont.resume(false) }
             }
         } ?: false
+    }
+
+    /** Custom Tab first (stays in the app); the plain browser if no Custom Tabs browser is installed. */
+    private fun openInApp(a: Activity, url: String): Boolean {
+        val uri = Uri.parse(url)
+        val tab = runCatching {
+            androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(a, uri)
+        }.isSuccess
+        return tab || runCatching { a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }.isSuccess
     }
 }

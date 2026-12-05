@@ -108,7 +108,7 @@ private fun SelectChip(label: String, selected: Boolean, onClick: () -> Unit) {
         Modifier.clip(RoundedCornerShape(10.dp))
             .background(if (selected) accentFill(GreenPrimary) else NeutralOverlay(0.12f))
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp)
-    ) { Text(label, color = if (selected) Color.White else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+    ) { Text(label, color = if (selected) onAccent(GreenPrimary) else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 private fun hoursLabel(h: Int) = if (h == 1) "1 hour" else "$h hours"

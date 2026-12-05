@@ -38,7 +38,7 @@ fun WeeklyReportScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
     Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()).padding(bottom = 60.dp)) {
         Box(Modifier.fillMaxWidth().background(headerBrush(Brush.verticalGradient(listOf(Color(0xFF2A1F05), BgDark)))).padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
             Column {
-                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                 Spacer(Modifier.height(6.dp))
                 Text("📋 YOUR WEEK", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text("The whole you", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })

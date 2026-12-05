@@ -282,7 +282,7 @@ fun DuelShareDialog(share: DuelShare, onDismiss: () -> Unit) {
                         Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
                             .semantics { selected = on }.clickable(role = Role.RadioButton) { format = fmt }
                             .padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Text(fmt.label, color = if (on) Color.White else TextPrimary, fontSize = 12.sp)
+                            Text(fmt.label, color = if (on) onAccent(PurplePrimary) else TextPrimary, fontSize = 12.sp)
                         }
                     }
                 }

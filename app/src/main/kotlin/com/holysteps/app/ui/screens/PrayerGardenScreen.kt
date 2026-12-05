@@ -97,7 +97,7 @@ fun PrayerGardenScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 48.dp)) {
-            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
             Spacer(Modifier.height(10.dp))
             Text("PRAYER GARDEN & WALK", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
             Text("Botanical Sanctuary Garden", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
@@ -243,9 +243,8 @@ fun PrayerGardenScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
 @Composable
 private fun PlantMarker(p: PrayerRequest, selected: Boolean, modifier: Modifier) {
     val st = PrayerGarden.stage(p)
-    val pulse by rememberInfiniteTransition(label = "plant").animateFloat(
-        initialValue = 0.9f, targetValue = 1.1f,
-        animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "pulse")
+    // Blooms sit a little larger instead of pulsing (no looping motion).
+    val pulse = 1.1f
     val c = plantColor(p)
     Box(modifier.scale(if (selected) 1.25f else if (st == Stage.BLOOM) pulse else 1f), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().clip(CircleShape).background(Brush.radialGradient(listOf(c.copy(alpha = 0.55f), Color.Transparent))))

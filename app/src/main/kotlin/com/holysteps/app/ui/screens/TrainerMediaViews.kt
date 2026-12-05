@@ -197,7 +197,7 @@ fun TrainerCard(clip: TrainerClip, modifier: Modifier = Modifier) {
                     if (clip.hasVideo) "Watch $who demonstrate this" else "With $who",
                     color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
                 )
-                if (clip.credit.isNotEmpty()) Text(clip.credit, color = TextMuted, fontSize = 10.sp)
+                if (clip.credit.isNotEmpty()) Text(clip.credit, color = TextMuted, fontSize = 11.sp)
             }
         }
     }

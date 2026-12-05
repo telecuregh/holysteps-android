@@ -192,6 +192,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("com.android.billingclient:billing-ktx:8.3.0")
+    // Custom Tabs: the US Play build opens the website checkout inside the app after Play's link-out notice.
+    implementation("androidx.browser:browser:1.8.0")
 
     // Camera-based form coach — CameraX (preview + frame analysis) + ML Kit Pose
     // Detection (on-device only, no frame or video ever leaves the phone).

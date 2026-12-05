@@ -116,7 +116,7 @@ fun ToolTile(item: ToolItem, modifier: Modifier = Modifier) {
             Spacer(Modifier.weight(1f))
             (item.locked ?: item.badge)?.let {
                 Text(
-                    it, color = if (harmony) HarmonyPeachItalic else item.color.readable(), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    it, color = if (harmony) HarmonyPeachItalic else item.color.readable(), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                     modifier = Modifier.background(if (harmony) NeutralOverlay(0.08f) else item.color.copy(alpha = 0.12f), CircleShape).padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }

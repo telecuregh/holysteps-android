@@ -44,8 +44,6 @@ fun DailySurpriseCard(viewModel: AppViewModel, state: AppState, onNavigate: (Str
     var verseCard by remember { mutableStateOf<com.holysteps.app.ui.VerseCard?>(null) }
     verseCard?.let { c -> com.holysteps.app.ui.VerseImageDialog(c, onDismiss = { verseCard = null }) }
 
-    val wiggle by rememberInfiniteTransition(label = "box").animateFloat(
-        initialValue = -6f, targetValue = 6f, animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "w")
 
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -57,7 +55,8 @@ fun DailySurpriseCard(viewModel: AppViewModel, state: AppState, onNavigate: (Str
             ) {
                 Text(
                     if (opened) giftEmoji(gift) else "🎁", fontSize = 28.sp,
-                    modifier = if (p.ready && !opened) Modifier.rotate(wiggle).scale(1.08f) else Modifier
+                    // Ready: a still, slightly larger gift on the gold tile (no wiggle).
+                    modifier = if (p.ready && !opened) Modifier.scale(1.08f) else Modifier
                 )
             }
             Spacer(Modifier.width(14.dp))

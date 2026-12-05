@@ -69,7 +69,7 @@ fun AppUpdateScreen(onBack: () -> Unit) {
 
                 is UpdateStatus.Available -> UpdateOffer(s.info) {
                     Button(onClick = { AppUpdater.startUpdate() }, colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary)), modifier = Modifier.fillMaxWidth()) {
-                        Text("Update to ${s.info.versionName}", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Update to ${s.info.versionName}", color = onAccent(PurplePrimary), fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -86,27 +86,27 @@ fun AppUpdateScreen(onBack: () -> Unit) {
                 is UpdateStatus.NeedsInstallPermission -> UpdateOffer(s.info) {
                     Text("Android needs your OK first: allow HolySteps to install updates, then come back here and it will continue by itself.", color = TextMuted, fontSize = 13.sp)
                     Button(onClick = { AppUpdater.launchInstall() }, colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary)), modifier = Modifier.fillMaxWidth()) {
-                        Text("Open the Android setting", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Open the Android setting", color = onAccent(PurplePrimary), fontWeight = FontWeight.Bold)
                     }
                 }
 
                 is UpdateStatus.ReadyToInstall -> UpdateOffer(s.info) {
                     Text("Downloaded and verified. Tap Install on the Android screen to finish. HolySteps will restart on the new version.", color = TextMuted, fontSize = 13.sp)
                     Button(onClick = { AppUpdater.launchInstall() }, colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary)), modifier = Modifier.fillMaxWidth()) {
-                        Text("Install now", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Install now", color = onAccent(PurplePrimary), fontWeight = FontWeight.Bold)
                     }
                 }
 
                 is UpdateStatus.ViaPlayStore -> UpdateOffer(s.info) {
                     Text("This copy came from Google Play, so Play delivers the update.", color = TextMuted, fontSize = 13.sp)
                     Button(onClick = { AppUpdater.openPlayStore() }, colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary)), modifier = Modifier.fillMaxWidth()) {
-                        Text("Open Google Play", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Open Google Play", color = onAccent(PurplePrimary), fontWeight = FontWeight.Bold)
                     }
                 }
 
                 is UpdateStatus.Failed -> StatusCard("⚠️", "Update didn't complete", s.message, Warning) {
                     Button(onClick = { if (s.info != null) AppUpdater.startUpdate() else AppUpdater.check() }, colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary))) {
-                        Text("Try again", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Try again", color = onAccent(PurplePrimary), fontWeight = FontWeight.Bold)
                     }
                 }
             }

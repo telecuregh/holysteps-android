@@ -932,7 +932,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         if (profileTab == 0) {
         SectionHeader("Your data")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsItem("✨", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
+            SettingsItem("📈", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
             ActivityShareSwitch()
             SettingsItem(
                 "🗑️", "Delete my account",

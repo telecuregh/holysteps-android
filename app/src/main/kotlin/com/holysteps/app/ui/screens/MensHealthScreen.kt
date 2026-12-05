@@ -113,7 +113,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(emoji, fontSize = 18.sp)
-                                Text(label, color = if (sel) TextPrimary else TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                                Text(label, color = if (sel) TextPrimary else TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -307,7 +307,7 @@ private fun WeekStrip(today: Int) {
             val dayColor = Color(android.graphics.Color.parseColor(MensPhase.fromDay(day).colorHex))
             val isToday = day == today
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(label, color = if (isToday) TextPrimary else TextMuted, fontSize = 10.sp,
+                Text(label, color = if (isToday) TextPrimary else TextMuted, fontSize = 11.sp,
                     fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
                 Spacer(Modifier.height(4.dp))
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))

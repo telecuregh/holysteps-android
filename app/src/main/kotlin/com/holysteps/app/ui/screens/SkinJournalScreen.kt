@@ -129,7 +129,7 @@ fun SkinJournalScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Un
         item {
             Box(Modifier.fillMaxWidth().background(headerBrush(Brush.verticalGradient(listOf(Color(0xFF3B0A2A), BgDark)))).padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
                 Column {
-                    Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+                    Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                     Spacer(Modifier.height(6.dp))
                     Text("🪞 SKIN JOURNAL", color = Rose, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Text("Your skin, over time", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })

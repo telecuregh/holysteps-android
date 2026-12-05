@@ -477,10 +477,10 @@ fun StatRing(
                 Text(value, color = TextPrimary, fontWeight = FontWeight.Light, fontSize = big.coerceAtLeast(14f).sp, maxLines = 1, softWrap = false,
                     lineHeight = (big * 1.15f).coerceAtLeast(16f).sp)
                 Spacer(Modifier.height(2.dp))
-                Text(label, color = TextMuted, fontSize = (size.value * 0.085f).coerceIn(10f, 14f).sp, letterSpacing = 0.4.sp, maxLines = 1)
+                Text(label, color = TextMuted, fontSize = (size.value * 0.085f).coerceIn(11f, 14f).sp, letterSpacing = 0.4.sp, maxLines = 1)
             } else {
                 Text(value, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(label, color = TextMuted, fontSize = 10.sp)
+                Text(label, color = TextMuted, fontSize = 11.sp)
             }
         }
     }

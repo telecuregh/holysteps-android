@@ -840,7 +840,7 @@ internal fun HolyStepsTabBar(
                     Text(
                         label,
                         style = MaterialTheme.typography.labelSmall,
-                        fontSize = if (iconsOnly) 10.sp else MaterialTheme.typography.labelSmall.fontSize,
+                        fontSize = if (iconsOnly) 11.sp else MaterialTheme.typography.labelSmall.fontSize,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         softWrap = false

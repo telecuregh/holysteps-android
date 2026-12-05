@@ -111,8 +111,7 @@ val COUNTRY_GOSPEL: List<WorshipTrack> = listOf(
     WorshipTrack("kings_highway", "Moving On Up the King's Highway", "Walking the road home with God", "Isaiah 35:8", MusicFeel.LIFT, listOf(MusicNeed.HOPE, MusicNeed.MORNING), 132),
     WorshipTrack("kings_highway_2", "Moving On Up the King's Highway (Remix)", "Walking the road home with God", "Isaiah 35:8", MusicFeel.LIFT, listOf(MusicNeed.HOPE, MusicNeed.MORNING), 136),
     WorshipTrack("that_bright_morning", "That Bright Morning", "No more tears on that day", "Revelation 21:4", MusicFeel.STEADY, listOf(MusicNeed.GRIEF, MusicNeed.HOPE), 135),
-    WorshipTrack("that_bright_morning_2", "That Bright Morning (Remix)", "No more tears on that day", "Revelation 21:4", MusicFeel.STEADY, listOf(MusicNeed.GRIEF, MusicNeed.HOPE), 135),
-    WorshipTrack("that_bright_morning_3", "That Bright Morning (Remix 2)", "No more tears on that day", "Revelation 21:4", MusicFeel.STEADY, listOf(MusicNeed.GRIEF, MusicNeed.HOPE), 149),
+    WorshipTrack("that_bright_morning_3", "That Bright Morning (Remix)", "No more tears on that day", "Revelation 21:4", MusicFeel.STEADY, listOf(MusicNeed.GRIEF, MusicNeed.HOPE), 149),
     WorshipTrack("ebenezer_thus_far", "Ebenezer, Thus Far", "Hitherto hath the Lord helped us", "1 Samuel 7:12", MusicFeel.STEADY, listOf(MusicNeed.HOPE, MusicNeed.MONEY_WORK), 168),
     WorshipTrack("ebenezer_thus_far_2", "Ebenezer, Thus Far (Remix)", "Hitherto hath the Lord helped us", "1 Samuel 7:12", MusicFeel.STEADY, listOf(MusicNeed.HOPE, MusicNeed.MONEY_WORK), 176),
 )

@@ -142,7 +142,7 @@ fun PregnancyToolsScreen(onBack: () -> Unit) {
                 }
             }
             if (ks.size >= 3) { val avg = ks.dropLast(1).takeLast(7).map { it.second }.average(); if (ks.last().second > avg * 2 && ks.last().second > 30) Text("That was slower than your usual. If baby's movement seems less than normal, call your provider. Don't wait until the next day.", color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
-            Text("What matters most is a change from your baby's usual pattern. Weaker, slower or fewer movements than normal, or none you can feel, are a reason to call your provider or go in now, whatever the count says. Kick counting helps you notice; it can't promise that everything is fine.", color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
+            Text("What matters most is a change from your baby's usual pattern. Weaker, slower or fewer movements than normal, or none you can feel, are a reason to call your provider or go in now, whatever the count says. Kick counting helps you notice; it can't promise that everything is fine.", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
         }
         Spacer(Modifier.height(12.dp))
         // ── Contraction timer ──
@@ -193,7 +193,7 @@ fun PregnancyToolsScreen(onBack: () -> Unit) {
                 Text("Clear", color = HarmonyGoldEdge, fontSize = 11.sp, modifier = Modifier.clickable { contractions.clear(); PregTools.saveContractions(ctx, emptyList()) })
             }
             Text("Call right away, whatever the timer says, if your water breaks, you have bleeding, the baby moves less, you have constant severe pain, or you are before 37 weeks and having regular contractions. If you've given birth before, live far from the hospital, or had a C-section, your provider may want you in sooner. Follow their numbers. In an emergency, call your local emergency number.",
-                color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
         }
         Spacer(Modifier.height(12.dp))
         // ── Appointments ──
@@ -223,6 +223,6 @@ fun PregnancyToolsScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Text("General information, not a medical device or a diagnosis. Your doctor or midwife's instructions come first. In an emergency, call your local emergency number.",
-            color = TextSubtle, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(horizontal = 20.dp))
+            color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(horizontal = 20.dp))
     }
 }

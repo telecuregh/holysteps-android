@@ -84,7 +84,7 @@ fun AboutYouScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
                 Spacer(Modifier.width(12.dp))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("${score.overall}", color = GoldText, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-                    Text("prayer · steps · check-in", color = TextMuted, fontSize = 10.sp)
+                    Text("prayer · steps · check-in", color = TextMuted, fontSize = 11.sp)
                 }
             }
             Spacer(Modifier.height(14.dp))

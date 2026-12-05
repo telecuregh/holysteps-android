@@ -74,7 +74,7 @@ fun SleepScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -
                 Modifier.fillMaxWidth()
                     .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 8.dp)
             ) {
-                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                 Spacer(Modifier.height(10.dp))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),

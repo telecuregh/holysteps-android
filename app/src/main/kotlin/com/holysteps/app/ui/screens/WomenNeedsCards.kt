@@ -69,7 +69,7 @@ internal fun PeriStageCard(starts: List<String>, onVitality: () -> Unit) {
             Text("Irregular periods are expected now, but these are not part of it:", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
             PeriStage.SEE_A_DOCTOR.forEach { Text("• $it", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 3.dp)) }
         }
-        Text(PeriStage.SOURCE, color = TextSubtle, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
+        Text(PeriStage.SOURCE, color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -162,7 +162,7 @@ internal fun PregnancyLossCard(since: String, paused: Boolean, faith: Boolean, o
                     fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(bottom = 5.dp))
             }
         }
-        Text(PregnancyLoss.SOURCE, color = TextSubtle, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(PregnancyLoss.SOURCE, color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 6.dp))
         Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (paused) TextButton(onClick = onResume) { Text("Start predictions again", color = PurpleText, fontSize = 13.sp) }
             TextButton(onClick = { confirmLeave = true }) { Text("Hide this", color = TextMuted, fontSize = 13.sp) }
@@ -194,9 +194,9 @@ internal fun CycleFactsCard() {
             }
             if (open == i) {
                 Text(f.answer, color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
-                Text("Source: ${f.source}", color = TextSubtle, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+                Text("Source: ${f.source}", color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
             }
         }
-        Text("General information, not medical advice.", color = TextSubtle, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+        Text("General information, not medical advice.", color = TextSubtle, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }

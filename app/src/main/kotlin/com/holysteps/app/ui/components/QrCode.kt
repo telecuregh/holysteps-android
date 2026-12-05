@@ -96,7 +96,7 @@ fun InviteCodeRow(code: String, modifier: Modifier = Modifier, label: String = "
         if (showQr) {
             Dialog(onDismissRequest = { showQr = false }) {
                 Column(
-                    Modifier.clip(RoundedCornerShape(16.dp)).background(BgSurface).padding(24.dp),
+                    Modifier.clip(RoundedCornerShape(16.dp)).background(SolidSurface.copy(alpha = 1f)).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("Scan to join", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -257,7 +257,7 @@ fun ShowQrButton(code: String, label: String = "Show QR", kind: String? = null) 
     var showQr by remember { mutableStateOf(false) }
     TextButton(onClick = { showQr = true }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("▦ $label", color = PurpleText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
     if (showQr) Dialog(onDismissRequest = { showQr = false }) {
-        Column(Modifier.clip(RoundedCornerShape(16.dp)).background(BgSurface).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.clip(RoundedCornerShape(16.dp)).background(SolidSurface.copy(alpha = 1f)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Scan to join", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("Any phone camera works: it opens HolySteps, or shows how to get it.", color = TextMuted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(16.dp))

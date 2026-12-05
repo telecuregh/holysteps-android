@@ -103,7 +103,7 @@ fun BibleMapDialog(book: String, ch: Int, onDismiss: () -> Unit) {
                 // Attribution
                 Text(
                     BiblePlaces.ATTRIBUTION,
-                    color = TextMuted, fontSize = 10.sp,
+                    color = TextMuted, fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                 )
             }

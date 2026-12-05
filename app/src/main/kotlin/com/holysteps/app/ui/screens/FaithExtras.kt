@@ -437,7 +437,7 @@ fun SpiritStressCard(viewModel: AppViewModel, state: AppState) {
                         SpiritLog.log(ctx, m); saved = m; moods = SpiritLog.byDay(ctx)
                     }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(m.face, fontSize = 26.sp)
-                        Text(m.title, color = TextMuted, fontSize = 10.sp, maxLines = 1)
+                        Text(m.title, color = TextMuted, fontSize = 11.sp, maxLines = 1)
                     }
                 }
             }

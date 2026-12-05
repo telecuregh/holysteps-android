@@ -129,7 +129,7 @@ fun SeasonWalkScreen(viewModel: AppViewModel, state: AppState, walkId: String, o
                 Modifier.fillMaxWidth()
                     .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)
             ) {
-                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                 Spacer(Modifier.height(10.dp))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -301,10 +301,8 @@ private fun CalendarDoor(
         targetValue = if (isOpen) 180f else 0f,
         animationSpec = androidx.compose.animation.core.tween(650), label = "door"
     )
-    val glow by androidx.compose.animation.core.rememberInfiniteTransition(label = "glow").animateFloat(
-        initialValue = 0.35f, targetValue = 0.9f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1200),
-            androidx.compose.animation.core.RepeatMode.Reverse), label = "g")
+    // A steady glow (no pulsing).
+    val glow = 0.7f
     val shape = RoundedCornerShape(12.dp)
     var note by remember { mutableStateOf(false) }
     Box(
@@ -329,14 +327,14 @@ private fun CalendarDoor(
             Column(Modifier.graphicsLayer { rotationY = 180f }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(SeasonWalks.doorGift(walk, day), fontSize = 26.sp)
                 Text("$day", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                if (prayed) Text("🙏", fontSize = 10.sp)
+                if (prayed) Text("🙏", fontSize = 11.sp)
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("$day", color = if (isToday) Night else Color(0xFFF4E3C1), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
                     when { isToday -> "Open"; canOpen -> SeasonDates.shortDay(walk.dateOf(day)); note -> SeasonDates.shortDay(walk.dateOf(day)); else -> "🔒" },
-                    color = if (isToday) Night else Color(0xFFF4E3C1).copy(alpha = 0.7f), fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (isToday) Night else Color(0xFFF4E3C1).copy(alpha = 0.7f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center
                 )
             }

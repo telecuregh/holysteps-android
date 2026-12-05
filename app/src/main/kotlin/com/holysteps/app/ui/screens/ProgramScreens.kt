@@ -71,7 +71,7 @@ fun ProgramsScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> 
     LazyColumn(Modifier.fillMaxSize().background(BgDark), contentPadding = PaddingValues(bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 8.dp)) {
-                Text("‹ Back", color = TextMuted, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack))
+                Text("‹ Back", color = TextMuted, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                 Spacer(Modifier.height(10.dp))
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -208,7 +208,7 @@ fun ProgramScreen(viewModel: AppViewModel, state: AppState, programId: String, o
                             Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(RoundedCornerShape(10.dp))) {
                                 RemoteImage(Programs.photo(m, state.user.gender), Modifier.fillMaxSize(), contentDescription = Programs.moveName(m))
                             }
-                            Text(Programs.moveName(m), color = TextMuted, fontSize = 10.sp, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
+                            Text(Programs.moveName(m), color = TextMuted, fontSize = 11.sp, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 12.sp)
                         }
                     }
                 }
@@ -346,7 +346,7 @@ private fun ProgramPlayer(p: Program, day: Int, tune: Programs.Tune, gender: Use
             Text("Day $day done!", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
             Text("Well done. Drink some water and take a breath.", color = TextMuted, fontSize = 14.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.weight(1f))
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary), contentColor = Color.White)) {
+            Button(onClick = onDone, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary), contentColor = onAccent(PurplePrimary))) {
                 Text("Save my day", fontWeight = FontWeight.Bold)
             }
             return@Column

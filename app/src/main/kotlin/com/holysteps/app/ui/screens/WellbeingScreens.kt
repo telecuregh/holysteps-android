@@ -320,7 +320,7 @@ private fun MetricPicker(metric: WellMetric, value: Int, onPick: (Int) -> Unit) 
                     ) { Text(emoji, fontSize = if (sel) 26.sp else 22.sp) }
                 }
                 // Every face says what it means, so the choice is clear before tapping.
-                Text(label, color = if (sel) metric.color.readable() else TextMuted, fontSize = 10.sp,
+                Text(label, color = if (sel) metric.color.readable() else TextMuted, fontSize = 11.sp,
                     fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 3.dp))
             }
@@ -378,7 +378,7 @@ fun CheckInHomeCard(state: AppState, onCheckIn: () -> Unit, onTrends: () -> Unit
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(METRIC_SCALE.getValue(m)[v - 1].first, fontSize = 20.sp)
-                            Text(m.label, color = TextMuted, fontSize = 10.sp)
+                            Text(m.label, color = TextMuted, fontSize = 11.sp)
                         }
                     }
                 }
@@ -436,7 +436,7 @@ fun TrendsScreen(state: AppState, onBack: () -> Unit, onCheckIn: () -> Unit, onP
                         .background(if (sel) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
                         .then(if (locked) Modifier.lockedLook() else Modifier.clickable { range = r })
                         .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) { Text("${r} days${if (locked) " 🔒" else ""}", color = if (sel) Color.White else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text("${r} days${if (locked) " 🔒" else ""}", color = if (sel) onAccent(PurplePrimary) else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
 
@@ -524,9 +524,9 @@ fun TrendsScreen(state: AppState, onBack: () -> Unit, onCheckIn: () -> Unit, onP
             Spacer(Modifier.height(10.dp))
             TrendLineChart(dates, inRange, enabled, Modifier.fillMaxWidth().height(170.dp))
             Row(Modifier.fillMaxWidth()) {
-                Text(shortDate(dates.first()), color = TextMuted, fontSize = 10.sp)
+                Text(shortDate(dates.first()), color = TextMuted, fontSize = 11.sp)
                 Spacer(Modifier.weight(1f))
-                Text(shortDate(dates.last()), color = TextMuted, fontSize = 10.sp)
+                Text(shortDate(dates.last()), color = TextMuted, fontSize = 11.sp)
             }
         }
 
@@ -539,13 +539,13 @@ fun TrendsScreen(state: AppState, onBack: () -> Unit, onCheckIn: () -> Unit, onP
             CalendarHeatmap(state.checkIns, today)
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Lower", color = TextMuted, fontSize = 10.sp)
+                Text("Lower", color = TextMuted, fontSize = 11.sp)
                 Spacer(Modifier.width(6.dp))
                 listOf(1f, 2f, 3f, 4f, 5f).forEach { v ->
                     Box(Modifier.padding(horizontal = 2.dp).size(12.dp).clip(RoundedCornerShape(3.dp)).background(wellbeingColor(v)))
                 }
                 Spacer(Modifier.width(6.dp))
-                Text("Higher", color = TextMuted, fontSize = 10.sp)
+                Text("Higher", color = TextMuted, fontSize = 11.sp)
             }
         }
 
@@ -594,7 +594,7 @@ fun TrendsScreen(state: AppState, onBack: () -> Unit, onCheckIn: () -> Unit, onP
                                     Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(m.color.copy(alpha = 0.15f))) {
                                         Box(Modifier.fillMaxHeight().fillMaxWidth(((v - 1) / 4).toFloat().coerceIn(0.03f, 1f)).clip(RoundedCornerShape(3.dp)).background(m.color))
                                     }
-                                    Text("${m.emoji} ${fmt1(v)}", color = TextMuted, fontSize = 10.sp)
+                                    Text("${m.emoji} ${fmt1(v)}", color = TextMuted, fontSize = 11.sp)
                                 }
                             }
                         }
@@ -623,7 +623,7 @@ fun TrendsScreen(state: AppState, onBack: () -> Unit, onCheckIn: () -> Unit, onP
                         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(PinkCycle.copy(alpha = 0.12f))) {
                             Box(Modifier.fillMaxHeight().fillMaxWidth(n / max).clip(RoundedCornerShape(3.dp)).background(PinkCycle))
                         }
-                        if (commonRhythm != null) Text("Most often: ${rhythmDisplay(commonRhythm).second}", color = TextMuted, fontSize = 10.sp)
+                        if (commonRhythm != null) Text("Most often: ${rhythmDisplay(commonRhythm).second}", color = TextMuted, fontSize = 11.sp)
                     }
                 }
             }
@@ -661,7 +661,7 @@ fun TrendsScreen(state: AppState, onBack: () -> Unit, onCheckIn: () -> Unit, onP
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("Based only on your own logged days. Patterns, not proof — but worth noticing.", color = TextMuted, fontSize = 10.sp)
+                Text("Based only on your own logged days. Patterns, not proof — but worth noticing.", color = TextMuted, fontSize = 11.sp)
             }
         }
 
@@ -692,7 +692,7 @@ fun TrendsScreen(state: AppState, onBack: () -> Unit, onCheckIn: () -> Unit, onP
                         color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("From Health Connect, kept on your phone. Patterns, not medical advice.", color = TextMuted, fontSize = 10.sp)
+                Text("From Health Connect, kept on your phone. Patterns, not medical advice.", color = TextMuted, fontSize = 11.sp)
             }
         }
 
@@ -750,7 +750,7 @@ private fun Kpi(emoji: String, value: String, label: String, modifier: Modifier,
         Text(label, color = TextMuted, fontSize = 11.sp)
         if (delta != null && abs(delta) >= 0.05) {
             Text(if (delta > 0) "▲ ${fmt1(delta)}" else "▼ ${fmt1(-delta)}",
-                color = if (delta > 0) GreenText else Color(0xFFFB7185), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                color = if (delta > 0) GreenText else Color(0xFFFB7185), fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -763,7 +763,7 @@ fun TrendLineChart(dates: List<String>, checkIns: List<DailyCheckIn>, enabled: S
     val label = TextMuted
     Row(modifier) {
         Column(Modifier.fillMaxHeight().width(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            (5 downTo 1).forEach { Text("$it", color = label, fontSize = 9.sp) }
+            (5 downTo 1).forEach { Text("$it", color = label, fontSize = 11.sp) }
         }
         Canvas(Modifier.weight(1f).fillMaxHeight()) {
             val n = dates.size
@@ -801,7 +801,7 @@ fun CalendarHeatmap(checkIns: List<DailyCheckIn>, today: String) {
     val border = NeutralOverlay(0.12f)
     Row(Modifier.fillMaxWidth()) {
         listOf("M", "T", "W", "T", "F", "S", "S").forEach {
-            Text(it, color = TextMuted, fontSize = 10.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            Text(it, color = TextMuted, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
         }
     }
     Spacer(Modifier.height(4.dp))
@@ -817,7 +817,7 @@ fun CalendarHeatmap(checkIns: List<DailyCheckIn>, today: String) {
                         .then(if (date == today) Modifier.border(2.dp, PurplePrimary, RoundedCornerShape(6.dp)) else if (c == null && !future) Modifier.border(1.dp, border, RoundedCornerShape(6.dp)) else Modifier),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (!future) Text(date.takeLast(2).trimStart('0'), color = if (c != null) Color.White else TextMuted, fontSize = 9.sp)
+                    if (!future) Text(date.takeLast(2).trimStart('0'), color = if (c != null) Color.White else TextMuted, fontSize = 11.sp)
                 }
             }
         }

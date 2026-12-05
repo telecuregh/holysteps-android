@@ -222,7 +222,7 @@ fun VerseImageDialog(card: VerseCard, onDismiss: () -> Unit) {
                         Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
                             .semantics { selected = on }.clickable(role = Role.RadioButton) { format = f }
                             .padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Text(f.label, color = if (on) Color.White else TextPrimary, fontSize = 12.sp)
+                            Text(f.label, color = if (on) onAccent(PurplePrimary) else TextPrimary, fontSize = 12.sp)
                         }
                     }
                 }

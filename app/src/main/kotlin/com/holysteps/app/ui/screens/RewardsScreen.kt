@@ -124,7 +124,7 @@ fun RewardsScreen(viewModel: AppViewModel, state: AppState) {
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text("Levels use lifetime points — spending points never lowers your level.", color = TextSubtle, fontSize = 10.sp)
+            Text("Levels use lifetime points — spending points never lowers your level.", color = TextSubtle, fontSize = 11.sp)
         }
 
         Spacer(Modifier.height(16.dp))
@@ -240,7 +240,7 @@ private fun MiniStat(emoji: String, value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(emoji, fontSize = 16.sp)
         Text(value, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        Text(label, color = TextMuted, fontSize = 10.sp)
+        Text(label, color = TextMuted, fontSize = 11.sp)
     }
 }
 
@@ -281,7 +281,7 @@ private fun BadgeCard(emoji: String, title: String, unlocked: Boolean, modifier:
         Text(
             title,
             color = if (unlocked) TextPrimary else TextMuted,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             textAlign = TextAlign.Center,
             lineHeight = 14.sp
         )

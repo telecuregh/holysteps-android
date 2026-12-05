@@ -149,7 +149,7 @@ fun TestimonyWallScreen(viewModel: AppViewModel, state: AppState, onBack: () -> 
                 Text("Be the first to share a testimony or a prayer request.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(20.dp))
                 Button(onClick = { showCompose = true }, colors = ButtonDefaults.buttonColors(containerColor = accentFill(GoldPrimary))) {
-                    Text("Share something", color = if (PremiumDark) Color.White else Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Share something", color = onAccent(GoldPrimary), fontWeight = FontWeight.Bold)
                 }
             }
         } else {
@@ -280,7 +280,7 @@ private fun TestimonyCard(
                 Box(
                     Modifier.clip(RoundedCornerShape(8.dp)).background(GreenPrimary.copy(alpha = 0.2f))
                         .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) { Text("ANSWERED 🙌", color = GreenText, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("ANSWERED 🙌", color = GreenText, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 Spacer(Modifier.width(4.dp))
             }
             Box {
@@ -445,7 +445,7 @@ private fun ComposeTestimonyDialog(onPost: (TestimonyType, String, Boolean) -> U
                     focusedBorderColor = GoldPrimary, unfocusedBorderColor = NeutralOverlay(0.2f)
                 )
             )
-            Text("${text.length}/600", color = TextSubtle, fontSize = 10.sp, modifier = Modifier.align(Alignment.End).padding(top = 2.dp))
+            Text("${text.length}/600", color = TextSubtle, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(top = 2.dp))
 
             Spacer(Modifier.height(6.dp))
             Row(
@@ -468,7 +468,7 @@ private fun ComposeTestimonyDialog(onPost: (TestimonyType, String, Boolean) -> U
                     onClick = { if (text.isNotBlank()) onPost(type, text, anonymous) },
                     colors = ButtonDefaults.buttonColors(containerColor = accentFill(GoldPrimary)),
                     enabled = text.isNotBlank()
-                ) { Text("Share", color = if (PremiumDark) Color.White else Color.Black, fontWeight = FontWeight.Bold) }
+                ) { Text("Share", color = onAccent(GoldPrimary), fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -576,7 +576,7 @@ private fun AnswerQuestionDialog(question: String, onPost: (String, Boolean) -> 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) }
                 Button(onClick = { onPost(text.trim(), anonymous) }, enabled = text.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = accentFill(GoldPrimary))) {
-                    Text("Share", color = if (PremiumDark) Color.White else Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Share", color = onAccent(GoldPrimary), fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -99,8 +99,8 @@ fun PeriodProductsCard(periodDay: Int, flowToday: String) {
                     Pill("${h}h", mins == h * 60) { PeriodCare.setMinutes(ctx, p, h * 60) }
                 }
             }
-            if (p == PeriodProduct.TAMPON) Text("Use the lowest absorbency you need. Never more than 8 hours — toxic shock risk.", color = TextMuted, fontSize = 10.sp)
-            if (PeriodProduct.collects(p)) Text("Empty at least every 12 hours. Wash hands before and after; rinse and reinsert.", color = TextMuted, fontSize = 10.sp)
+            if (p == PeriodProduct.TAMPON) Text("Use the lowest absorbency you need. Never more than 8 hours — toxic shock risk.", color = TextMuted, fontSize = 11.sp)
+            if (PeriodProduct.collects(p)) Text("Empty at least every 12 hours. Wash hands before and after; rinse and reinsert.", color = TextMuted, fontSize = 11.sp)
         }
         if (today.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
@@ -205,7 +205,7 @@ fun BirthControlCard() {
                         Text("Lasts", color = TextMuted, fontSize = 11.sp)
                         (if (m == BcMethod.IMPLANT) listOf(3, 5) else listOf(3, 5, 8, 10)).forEach { y -> Pill("$y yr", BirthControl.years(ctx) == y) { BirthControl.set(ctx, years = y) } }
                     }
-                    Text(if (m == BcMethod.IUD) "Check your card: Skyla 3, Kyleena 5, Mirena & Liletta 8, Paragard (copper) 10." else "Nexplanon is FDA-approved for 5 years (since Jan 2026). Older cards may say 3.", color = TextMuted, fontSize = 10.sp)
+                    Text(if (m == BcMethod.IUD) "Check your card: Skyla 3, Kyleena 5, Mirena & Liletta 8, Paragard (copper) 10." else "Nexplanon is FDA-approved for 5 years (since Jan 2026). Older cards may say 3.", color = TextMuted, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -234,10 +234,10 @@ fun BirthControlCard() {
             } else {
                 task?.let { Text(it, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 BirthControlLogic.nextLine(m, start, todayE, BirthControl.years(ctx))?.let { Text(it, color = TextMuted, fontSize = 11.sp) }
-                BirthControlLogic.lateHelp(m)?.let { Spacer(Modifier.height(4.dp)); Text("If you're late: $it", color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp) }
+                BirthControlLogic.lateHelp(m)?.let { Spacer(Modifier.height(4.dp)); Text("If you're late: $it", color = TextMuted, fontSize = 11.sp, lineHeight = 14.sp) }
             }
             Spacer(Modifier.height(6.dp))
-            Text("Follows CDC guidance. Your clinician's instructions come first.", color = TextMuted, fontSize = 10.sp)
+            Text("Follows CDC guidance. Your clinician's instructions come first.", color = TextMuted, fontSize = 11.sp)
         }
     }
     Spacer(Modifier.height(10.dp))

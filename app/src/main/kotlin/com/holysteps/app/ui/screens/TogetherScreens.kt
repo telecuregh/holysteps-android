@@ -115,7 +115,7 @@ private fun TogetherHeader(label: String, title: String, sub: String, tint: Colo
             .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 4.dp))
+            Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
             Spacer(Modifier.weight(1f))
             action?.invoke()
         }

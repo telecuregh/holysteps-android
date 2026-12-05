@@ -59,11 +59,10 @@ object UpgradeMoments {
         // Right after setup: the plan they just built, with the free week to try all of it.
         if (i.pending == "welcome" && "welcome" !in i.shown) {
             return UpgradeMoment(
-                "welcome", "✨",
+                "welcome", "🕊️",
                 if (first.isNotBlank()) "Your plan is ready, $first" else "Your plan is ready",
-                if (i.trialOpen) "Try every part of HolySteps free for 7 days. No card, and nothing to cancel: it simply ends."
-                else "Here is what a plan adds to the HolySteps you just set up.",
-                unlocks, i.trialOpen
+                "Here is what a plan adds to the HolySteps you just set up.",
+                unlocks, NO_TRIAL_OFFER
             )
         }
         if (i.now - i.lastShownAt < GAP_MS) return null
@@ -74,7 +73,7 @@ object UpgradeMoments {
             if (kind !in i.shown) return UpgradeMoment(
                 kind, "🏆", "Promoted to $tier!",
                 "Your steps carried you up a league this week. Keep climbing with the coaching and plans that got you here.",
-                unlocks, i.trialOpen
+                unlocks, NO_TRIAL_OFFER
             )
         }
 
@@ -89,7 +88,7 @@ object UpgradeMoments {
                     i.faith -> "You've kept your walk going $m days running. Faith and fitness, one step at a time."
                     else -> "You've kept going $m days running. That's how lasting habits are built."
                 },
-                unlocks, i.trialOpen
+                unlocks, NO_TRIAL_OFFER
             )
         }
 
@@ -97,7 +96,7 @@ object UpgradeMoments {
             return UpgradeMoment(
                 "devweek1", "📖", "A full week in the Word",
                 "You've finished your first week of devotionals. There are whole plans waiting for what comes next.",
-                unlocksFor(true, i.goals + "📖 Read the Bible consistently", i.afterMenopause), i.trialOpen
+                unlocksFor(true, i.goals + "📖 Read the Bible consistently", i.afterMenopause), NO_TRIAL_OFFER
             )
         }
         return null
@@ -125,3 +124,6 @@ object UpgradeMoments {
         return out.take(3)
     }
 }
+
+/** Owner rule: no free trial is offered or promised anywhere, so upgrade moments always open the plans. */
+private const val NO_TRIAL_OFFER = false
