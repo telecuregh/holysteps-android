@@ -109,7 +109,7 @@ fun MenstrualMigraineCard(
                 color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
         state.headaches.filter { it.date != today }.sortedByDescending { it.date }.take(4).forEach { h ->
-            val ph = MenstrualMigraine.phaseOf(h.date, state.periodStarts.sorted(), state.user.cycleLength)
+            val ph = MenstrualMigraine.phaseOf(h.date, state.periodStarts.sorted(), state.user.cycleLength, state.cyclePrediction?.lutealDays ?: CycleForecast.DEFAULT_LUTEAL)
             Row(
                 Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).background(NeutralOverlay(0.04f))
                     .clickable { if (onOpen != null) onOpen(h) else { editing = h; open = true } }.padding(horizontal = 10.dp, vertical = 8.dp),

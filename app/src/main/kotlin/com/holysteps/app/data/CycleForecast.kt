@@ -9,8 +9,10 @@ import kotlin.math.roundToInt
  *  - One ovulation estimate everywhere: a positive ovulation (LH) test beats a temperature shift (waking temperature,
  *    then a ring's or watch's skin temperature), which beats the mucus peak, which beats the calendar
  *    ([CycleSigns.ovulation]). The fertile window is the 5 days before it and the day after (Wilcox et al., NEJM 1995).
- *  - The calendar places ovulation her own luteal length before the next period: 14 days until her logs show otherwise
- *    ([lutealLength], learned from past cycles with a confirmed ovulation, kept to 10–16 days).
+ *  - The calendar places ovulation her own luteal length before the next period: 13 days until her logs show otherwise
+ *    ([lutealLength], learned from past cycles with a confirmed ovulation, kept to 10–16 days). 13, not the textbook 14:
+ *    the average luteal phase in 600,000 tracked cycles was 12.4 days (Bull et al., npj Digit Med 2019), and Apple Cycle
+ *    Tracking uses 13.
  *  - Once ovulation is confirmed this cycle (a positive test or a temperature shift), the next period is counted from it
  *    with that luteal length, the way Apple Cycle Tracking and Natural Cycles adjust; a late ovulation then moves the
  *    period instead of calling it "late". Mucus alone moves the ovulation date, not the period.
@@ -20,7 +22,7 @@ import kotlin.math.roundToInt
  * them. Pure Kotlin, unit-tested (CycleForecastTest). An estimate to understand her body, never birth control.
  */
 object CycleForecast {
-    const val DEFAULT_LUTEAL = 14
+    const val DEFAULT_LUTEAL = 13
     const val MIN_LUTEAL = 10
     const val MAX_LUTEAL = 16
     /** Luteal phases outside this many days are taken as a logging slip, not her body, and not learned from. */
@@ -52,7 +54,7 @@ object CycleForecast {
             (SeasonDates.daysBetween(ov, b) - 1).takeIf { it in PLAUSIBLE_LUTEAL }
         }
 
-    /** Her usual luteal length: the average of her last [LEARN_FROM] confirmed cycles, kept to 10–16 days; 14 when none. */
+    /** Her usual luteal length: the average of her last [LEARN_FROM] confirmed cycles, kept to 10–16 days; [DEFAULT_LUTEAL] when none. */
     fun lutealLength(starts: List<String>, lhDays: Set<String>, signs: Map<String, CycleSigns.Day>): Int {
         val l = lutealPhases(starts, lhDays, signs).takeLast(LEARN_FROM)
         if (l.isEmpty()) return DEFAULT_LUTEAL

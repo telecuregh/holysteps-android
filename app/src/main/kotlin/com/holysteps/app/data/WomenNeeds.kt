@@ -77,13 +77,16 @@ object PredictionRange {
     }
 
     /**
-     * The cycle lengths the window is built from: the last six typical ones. A one-off cycle more than 9 days from the
-     * usual (a missed log, a pill-skipped period, a loss) is dropped, the same rule CycleSigns.predictedCycleLength uses,
-     * so one 60-day cycle can't stretch every later window.
+     * The cycle lengths the window is built from: the last six typical ones. For a regular cycle a one-off cycle more
+     * than 9 days from the usual (a missed log, a pill-skipped period, a loss) is dropped, the same rule
+     * CycleSigns.predictedCycleLength uses, so one 60-day cycle can't stretch every later window. Nothing is dropped
+     * when her cycles are [irregular] (she said so, or has PCOS) or when one of them was longer than 90 days: then long
+     * cycles are her real pattern, and the window has to show it honestly (2023 International PCOS Guideline).
      */
-    fun typicalLengths(starts: List<String>): List<Int> {
-        val lens = CycleSigns.cycleLengths(starts).takeLast(12)
+    fun typicalLengths(starts: List<String>, irregular: Boolean = false): List<Int> {
+        val lens = CycleSigns.allCycleLengths(starts).takeLast(12)
         if (lens.size < 3) return lens
+        if (irregular || lens.any { it > CycleSigns.LONG_CYCLE_DAYS }) return lens.takeLast(6)
         val median = lens.sorted()[lens.size / 2]
         return lens.filter { kotlin.math.abs(it - median) <= 9 }.ifEmpty { lens }.takeLast(6)
     }
@@ -102,21 +105,25 @@ object PredictionRange {
             return Range(SeasonDates.plusDays(next, -2), SeasonDates.plusDays(next, 2), conf,
                 "Ovulation was confirmed by ${confirmedBy.label}, so your next period is counted from it ($lutealDays days after ovulation is your usual).")
         }
-        val lens = typicalLengths(starts)
+        val lens = typicalLengths(starts, irregular || perimenopause)
         if (lens.size < 2) return Range(SeasonDates.plusDays(next, -3), SeasonDates.plusDays(next, 3), Confidence.LOW,
             "Based on the cycle length you entered. Log two or three periods and this tightens up.")
+        val long = lens.any { it > CycleSigns.LONG_CYCLE_DAYS }
+        // Long or irregular cycles get the wide window they really have, not one squeezed to two weeks.
+        val cap = when { long -> 60; irregular || perimenopause -> 30; else -> 14 }
         val avg = lens.average()
-        val early = (avg - lens.min()).roundToInt().coerceIn(1, 14)
-        val late = (lens.max() - avg).roundToInt().coerceIn(1, 14)
+        val early = (avg - lens.min()).roundToInt().coerceIn(1, cap)
+        val late = (lens.max() - avg).roundToInt().coerceIn(1, cap)
         val spread = lens.max() - lens.min()
         val width = early + late
         val conf = when {
-            perimenopause || irregular -> Confidence.LOW
+            long || perimenopause || irregular -> Confidence.LOW
             lens.size >= 5 && width <= 4 -> Confidence.HIGH
             lens.size >= 3 && width <= 8 -> Confidence.MEDIUM
             else -> Confidence.LOW
         }
         val why = when {
+            long -> "Some of your cycles were longer than 90 days, so this is a wide, rough guide. If your cycles are often longer than 90 days, talk to a doctor."
             perimenopause -> "Cycles shift in perimenopause, so this is a rough guide."
             irregular -> "Your cycles vary, so this is a rough guide."
             conf == Confidence.HIGH -> "Your last ${lens.size} cycles were within $spread days of each other."

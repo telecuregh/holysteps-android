@@ -26,7 +26,16 @@ object PeriodDays {
     const val LIGHT = "light"
     const val MEDIUM = "medium"
     const val HEAVY = "heavy"
-    val FLOWS = listOf(SPOTTING, LIGHT, MEDIUM, HEAVY)
+    /** Soaking through a pad or tampon in about an hour, or flooding (NICE NG88 counts any bleeding that disrupts life). */
+    const val VERY_HEAVY = "very heavy"
+    val FLOWS = listOf(SPOTTING, LIGHT, MEDIUM, HEAVY, VERY_HEAVY)
+
+    /** "None" on the Flow today slider: no bleeding today. Never stored as a day; it takes today's mark off. */
+    const val NONE_LABEL = "None"
+    fun isNoneLabel(label: String): Boolean = label.trim().equals(NONE_LABEL, ignoreCase = true)
+
+    /** The Flow today slider, lightest to heaviest. */
+    val SLIDER_LABELS = listOf(NONE_LABEL) + FLOWS.map { label(it) }
 
     /** Days kept: about three years of periods with their spotting. Older days fall off first. */
     const val MAX_DAYS = 600
@@ -42,7 +51,7 @@ object PeriodDays {
 
     data class Period(val start: String, val lastDay: String, val lengthDays: Int, val loggedDays: Int)
 
-    fun isBleeding(flow: String?): Boolean = flow == LIGHT || flow == MEDIUM || flow == HEAVY
+    fun isBleeding(flow: String?): Boolean = flow == LIGHT || flow == MEDIUM || flow == HEAVY || flow == VERY_HEAVY
 
     /** "Medium" for "medium": the label the screens show (and translate). */
     fun label(flow: String): String = flow.replaceFirstChar { it.uppercase() }

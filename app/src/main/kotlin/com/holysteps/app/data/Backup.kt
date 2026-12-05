@@ -40,6 +40,13 @@ import java.util.concurrent.TimeUnit
  *
  * Not included: things tied to this phone or this account (step counter baselines, plans and purchases, leagues),
  * skin journal photos and your own music files. Plans come back separately after a restore: see PlanClaim.
+ *
+ * Cycle, pregnancy and pregnancy-loss records ([CYCLE_MAIN_KEYS], [CYCLE_FILES]) go in the main backup only while it
+ * opens with her recovery code alone. Once she lets HolySteps keep a sealed copy of that code (Recovery escrow), our
+ * server could open the main backup, so from then on those records are taken out of it ([cycleLeftOut]) and go in a
+ * separate section ("cycleSealed") locked with a key made on her phone and kept only there and in Google's Block Store
+ * ([CycleBackupKey]), never sent to HolySteps. A restore opens that section when the key is on the phone; otherwise it
+ * keeps the cycle records already on the phone instead of wiping them.
  */
 object Backup {
     const val FORMAT = 1
@@ -69,6 +76,74 @@ object Backup {
         // New-parent mood self-checks: the New parents screen promises they never leave this phone, backups included.
         "postpartum_checks",
     )
+
+    /**
+     * Cycle, pregnancy and loss records in the main settings: period days and starts, flow, symptoms, signs and ovulation
+     * tests, the prediction, headaches tied to the cycle, the due date, her goal (trying to conceive, pregnant) and
+     * conditions. Left out whenever the server could open the backup (see [cycleLeftOut]).
+     */
+    val CYCLE_MAIN_KEYS = setOf(
+        "cycle_length", "period_length", "last_period", "period_starts", "period_days", "period_new_starts", "predictions_paused",
+        "flow_date", "flow_today", "symptoms_today", "symptom_date", "symptom_history", "cycle_prediction_json", "lh_positive_days",
+        "cycle_signs", "headache_log", "mm_headsup_date", "period_notice", "pregnancy_due", "cycle_regularity", "cycle_conditions",
+        "cycle_goal",
+    )
+
+    /** Cycle, pregnancy and loss files: mood and pregnancy tests, pregnancy tools, birth control and period products,
+     *  fertility choices, a pregnancy loss, and a partner's shared cycle code. */
+    val CYCLE_FILES = setOf("cycle_log", "preg_tools", "women_care", "fertility_prefs", "loss_prefs", "her_cycle")
+
+    /**
+     * True when cycle, pregnancy and loss records must stay out of the backup: she let HolySteps keep a sealed copy of her
+     * recovery code (Recovery escrow), so the backup is no longer opened by her alone.
+     */
+    fun cycleLeftOut(ctx: Context): Boolean = runCatching { Recovery.escrowOn(ctx) }.getOrDefault(false)
+
+    /**
+     * The Cycle tab's "where your data lives" line, matching exactly what [snapshot] does: [cloudOn] the HolySteps backup
+     * is running, [escrow] HolySteps keeps a sealed copy of the recovery code. Title to body.
+     */
+    fun cyclePrivacyLine(cloudOn: Boolean, escrow: Boolean): Pair<String, String> {
+        val what = "Your period dates, flow, symptoms, signs, headaches and pregnancy details are kept on this phone."
+        val android = "Android's backups and phone transfers leave them out."
+        return when {
+            escrow && cloudOn -> "On this phone and in a separately locked backup" to "$what Because HolySteps keeps a sealed copy of your recovery code, your backup puts them in a separate part locked with a second key. That key is made on this phone and kept only here and in your Google account's Block Store. HolySteps never gets it, so HolySteps can't open them, even with your recovery code. On a new phone they come back only if that key comes over with your Google account. $android"
+            escrow -> "On this phone only" to "$what HolySteps doesn't upload them. Because HolySteps keeps a sealed copy of your recovery code, a backup file you save puts them in a separate part locked with a second key that stays on this phone and in your Google account's Block Store. HolySteps never gets that key. $android"
+            cloudOn -> "On this phone and in your encrypted backup" to "$what Your HolySteps backup includes them, locked on this phone with your recovery code before it's uploaded, so HolySteps can't read them. $android"
+            else -> "On this phone only" to "$what HolySteps doesn't upload them. A backup file you save yourself includes them, locked with your recovery code. $android"
+        }
+    }
+
+    private const val CYCLE_TAG = "cycleTag"
+
+    /** The cycle records for the separately sealed section: [CYCLE_MAIN_KEYS] from the main settings and [shared] files. */
+    internal fun cycleSection(main: Preferences, shared: JSONObject): JSONObject {
+        val m = JSONObject()
+        for ((k, v) in main.asMap()) if (k.name in CYCLE_MAIN_KEYS) typed(v)?.let { m.put(k.name, it) }
+        return JSONObject().put("main", m).put("shared", shared)
+    }
+
+    /** What leaves the phone: the snapshot without the local-only fingerprint of the cycle section. */
+    internal fun forUpload(snapshot: JSONObject): JSONObject = JSONObject(snapshot.toString()).apply { remove(CYCLE_TAG) }
+
+    /**
+     * [snapshot] with its separately sealed cycle section opened back into "main" and "shared" when [key] opens it, so
+     * restore() treats it like any backup that has the cycle records. Unchanged when there's no section or no key.
+     */
+    internal fun withCycleSection(snapshot: JSONObject, key: ByteArray?): JSONObject {
+        val sealed = snapshot.optString("cycleSealed").takeIf { it.isNotBlank() } ?: return snapshot
+        val section = key?.let { CycleBackupKey.open(it, sealed) } ?: return snapshot
+        val out = JSONObject(snapshot.toString())
+        val main = out.optJSONObject("main") ?: JSONObject().also { out.put("main", it) }
+        section.optJSONObject("main")?.let { m -> for (k in m.keys()) if (k in CYCLE_MAIN_KEYS) main.put(k, m.get(k)) }
+        val shared = out.optJSONObject("shared") ?: JSONObject().also { out.put("shared", it) }
+        section.optJSONObject("shared")?.let { s -> for (k in s.keys()) if (k in CYCLE_FILES) shared.put(k, s.get(k)) }
+        out.remove("cycleSealed"); out.remove("cycleLeftOut")
+        return out
+    }
+
+    /** The main settings not to back up: this phone's own, plus the cycle records when [leaveCycleOut]. */
+    internal fun skipKeys(leaveCycleOut: Boolean): Set<String> = if (leaveCycleOut) DEVICE_KEYS + CYCLE_MAIN_KEYS else DEVICE_KEYS
 
     /** Small settings files that are worth bringing to a new phone. */
     val SHARED_FILES = listOf(
@@ -204,7 +279,7 @@ object Backup {
                     val p0 = prefs(ctx)
                     if (!force && hash == p0.getString(K_HASH, null) && now - p0.getLong(K_LAST, 0L) < 24 * 3_600_000L) return@runCatching hash
                     val k = Vault.backupKeys(code)
-                    val plain = snap.toString().toByteArray(Charsets.UTF_8)
+                    val plain = forUpload(snap).toString().toByteArray(Charsets.UTF_8)
                     val sealed = Vault.seal(k.key, Vault.gzip(plain), "holysteps-backup-v1:${k.lookup}")
                     val upload = work.async { Vault.request("PUT", "/backup/${k.lookup}", mapOf("X-Backup-Auth" to k.secret), sealed) }
                     val r = kotlinx.coroutines.withTimeoutOrNull(UPLOAD_WAIT_MS) { upload.await() }
@@ -237,7 +312,12 @@ object Backup {
         val app = ctx.applicationContext
         val root = JSONObject().put("v", FORMAT).put("createdAt", System.currentTimeMillis()).put("app", com.holysteps.app.BuildConfig.VERSION_NAME)
         val main = app.holyDataStore.data.first()
-        root.put("main", encode(main, DEVICE_KEYS))
+        // Cycle, pregnancy and loss records leave the main backup whenever our server holds a copy of the code that opens
+        // it; they go in a section sealed with a key HolySteps never gets (CycleBackupKey), or nowhere if there's no key.
+        val leaveCycleOut = cycleLeftOut(app)
+        if (leaveCycleOut) root.put("cycleLeftOut", true)
+        root.put("main", encode(main, skipKeys(leaveCycleOut)))
+        val cycleShared = JSONObject()
         // Signed with the account's key when this phone holds one, so the steps count in groups again after a restore
         // (GroupSteps). Without it they come back for the person's own history only.
         StepTrust.sign(app, GroupSteps.backupPayload(main[PrefKeys.STEP_HISTORY] ?: "", main[PrefKeys.UNCOUNTED_STEPS] ?: ""))?.let { root.put("stepsSig", it) }
@@ -247,9 +327,16 @@ object Backup {
             // Values sealed with this phone's Keystore key ("hse1:") can't be opened on another phone, so they go into
             // the backup (itself locked with the recovery code) opened, and are sealed again on their next save.
             val all = app.getSharedPreferences(name, Context.MODE_PRIVATE).all.mapValues { (_, v) -> if (v is String && v.startsWith("hse1:")) LocalCrypto.openString(v) ?: "" else v }
-            if (all.isNotEmpty()) shared.put(name, encodeMap(all))
+            if (all.isNotEmpty()) (if (leaveCycleOut && name in CYCLE_FILES) cycleShared else shared).put(name, encodeMap(all))
         }
         root.put("shared", shared)
+        if (leaveCycleOut) {
+            val section = cycleSection(main, cycleShared)
+            CycleBackupKey.forSealing(app)?.let { key ->
+                root.put("cycleSealed", CycleBackupKey.seal(key, section))
+                root.put(CYCLE_TAG, CycleBackupKey.tag(key, section))   // for "nothing changed" only; never uploaded (forUpload)
+            }
+        }
         if (prefs(ctx).getBoolean(K_FREEDOM, false)) {
             FreedomStore.init(app)
             root.put("freedom", FreedomStore.readNow(app).toJson())
@@ -277,7 +364,7 @@ object Backup {
     suspend fun exportFile(ctx: Context, uri: android.net.Uri, code: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val k = Vault.backupKeys(code)
-            val plain = snapshot(ctx).toString().toByteArray(Charsets.UTF_8)
+            val plain = forUpload(snapshot(ctx)).toString().toByteArray(Charsets.UTF_8)
             val sealed = Vault.seal(k.key, Vault.gzip(plain), "holysteps-backup-file-v1")
             val out = ctx.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't open that file to write.")
             out.use { it.write(FILE_MAGIC); it.write(sealed) }
@@ -336,12 +423,16 @@ object Backup {
      * with the same code, asks Android to re-arm reminders and alarms, and brings the plan over to this phone's account
      * (PlanClaim). The app should restart afterwards.
      */
-    suspend fun restore(ctx: Context, snapshot: JSONObject, code: String, keepBackingUp: Boolean = true) = withContext(Dispatchers.IO) {
+    suspend fun restore(ctx: Context, fetched: JSONObject, code: String, keepBackingUp: Boolean = true) = withContext(Dispatchers.IO) {
         val app = ctx.applicationContext
+        // The separately sealed cycle section opens with the key from this phone or Block Store (CycleBackupKey).
+        val snapshot = if (fetched.has("cycleSealed")) withCycleSection(fetched, CycleBackupKey.find(app)) else fetched
+        // A backup without the cycle records (or whose cycle section can't be opened here) doesn't wipe the ones on this phone.
+        val keepNames = skipKeys(snapshot.optBoolean("cycleLeftOut", false))
         app.holyDataStore.edit { p ->
-            val keep = p.asMap().filterKeys { it.name in DEVICE_KEYS }
+            val keep = p.asMap().filterKeys { it.name in keepNames }
             p.clear()
-            decodeInto(p, snapshot.optJSONObject("main"), DEVICE_KEYS)
+            decodeInto(p, snapshot.optJSONObject("main"), keepNames)
             keep.forEach { (k, v) -> @Suppress("UNCHECKED_CAST") p[k as Preferences.Key<Any>] = v }
             // The steps that came with the backup are held back from groups until its signature has been checked
             // against this account's key (AppViewModel.settleRestoredSteps): a backup put together by hand has none.

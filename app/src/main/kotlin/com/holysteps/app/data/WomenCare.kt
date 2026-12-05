@@ -235,9 +235,12 @@ enum class BcMethod(val label: String, val emoji: String) {
     PATCH("Patch", "🩹"),
     RING("Ring", "⭕"),
     SHOT("Shot (Depo-Provera)", "💉"),
-    IUD("IUD", "📍"),
-    IMPLANT("Implant", "📍");
+    /** Hormonal (levonorgestrel) IUD. Stored as "IUD", the name every earlier version saved. */
+    IUD("Hormonal IUD", "📍"),
+    IMPLANT("Implant", "📍"),
+    COPPER_IUD("Copper IUD", "📍");
     val isPill get() = this == COMBINED || this == MINIPILL || this == DROSP
+    val isIud get() = this == IUD || this == COPPER_IUD
 }
 
 object BirthControlLogic {
@@ -261,7 +264,7 @@ object BirthControlLogic {
             BcMethod.PATCH -> when (d) { 1 -> "Put on a new patch"; 8, 15 -> "Change your patch today"; 22 -> "Take off your patch — patch-free week"; else -> null }
             BcMethod.RING -> when (d) { 1 -> "Insert a new ring"; 22 -> "Remove your ring — ring-free week"; else -> null }
             BcMethod.SHOT -> { val due = startEpoch + 91; when { todayEpoch == due - 7 -> "Your next shot is due in a week — book it"; todayEpoch == due -> "Your shot is due today"; todayEpoch == due + 14 -> "Your shot is 2 weeks late — get it this week"; else -> null } }
-            BcMethod.IUD, BcMethod.IMPLANT -> { val due = startEpoch + years * 365L; if (todayEpoch == due - 30 || todayEpoch == due) "Your ${m.label} is due to be replaced ${if (todayEpoch == due) "today" else "in 30 days"}" else null }
+            BcMethod.IUD, BcMethod.COPPER_IUD, BcMethod.IMPLANT -> { val due = startEpoch + years * 365L; if (todayEpoch == due - 30 || todayEpoch == due) "Your ${m.label} is due to be replaced ${if (todayEpoch == due) "today" else "in 30 days"}" else null }
             BcMethod.NONE -> null
         }
     }
@@ -274,7 +277,7 @@ object BirthControlLogic {
             BcMethod.PATCH -> { val next = listOf(1, 8, 15, 22, 29).first { it > d }; "Next: ${if (next == 22) "patch off" else "new patch"} ${date(todayEpoch + next - d)}" }
             BcMethod.RING -> if (d < 22) "Ring out ${date(todayEpoch + 22 - d)}" else "New ring in ${date(todayEpoch + 29 - d)}"
             BcMethod.SHOT -> "Next shot due ${date(startEpoch + 91)} (on time up to ${date(startEpoch + 105)})"
-            BcMethod.IUD, BcMethod.IMPLANT -> "Replace by ${LocalDate.ofEpochDay(startEpoch + years * 365L).let { "${it.monthValue}/${it.dayOfMonth}/${it.year}" }}"
+            BcMethod.IUD, BcMethod.COPPER_IUD, BcMethod.IMPLANT -> "Replace by ${LocalDate.ofEpochDay(startEpoch + years * 365L).let { "${it.monthValue}/${it.dayOfMonth}/${it.year}" }}"
             else -> null
         }
     }
@@ -322,7 +325,7 @@ object BirthControl {
     fun minute(ctx: Context) = prefs(ctx).getInt("bc_min", 21 * 60)
     fun start(ctx: Context) = prefs(ctx).getLong("bc_start", 0L)
     fun activeDays(ctx: Context) = prefs(ctx).getInt("bc_active", 21)
-    fun years(ctx: Context) = prefs(ctx).getInt("bc_years", if (method(ctx) == BcMethod.IMPLANT) 5 else 8)
+    fun years(ctx: Context) = prefs(ctx).getInt("bc_years", when (method(ctx)) { BcMethod.IMPLANT -> 5; BcMethod.COPPER_IUD -> 10; else -> 8 })
     fun takenEpoch(ctx: Context) = prefs(ctx).getLong("bc_taken", 0L)
     fun takenToday(ctx: Context) = takenEpoch(ctx) == todayEpoch()
 

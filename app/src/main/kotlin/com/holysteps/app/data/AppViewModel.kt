@@ -1023,7 +1023,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // dayTick makes the state rebuild when the calendar day changes (midnight, time zone, clock change)
             // even though no stored value changed, so "today" never goes stale while the app stays open.
-            combine(dataStore.data.catch { emit(emptyPreferences()) }, dayTick) { prefs, _ -> prefs }.collect { prefs ->
+            // BirthControl.version too: choosing a hormonal method changes the phase and what the Cycle tab shows.
+            combine(dataStore.data.catch { emit(emptyPreferences()) }, dayTick, BirthControl.version) { prefs, _, _ -> prefs }.collect { prefs ->
                 val today = todayString()
                 val cal = Calendar.getInstance()
                 val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
@@ -1140,7 +1141,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
                 // Cycle math
                 val cycleDay  = if (lastPeriod.isNotBlank()) computeCycleDay(lastPeriod, cycleLen) else 1
-                val cyclePhase = cyclePhaseFor(cycleDay, periodLen, cycleLen)
+                val birthControl = runCatching { BirthControl.method(getApplication<Application>()) }.getOrDefault(BcMethod.NONE)
 
                 // Cycle prediction — always recomputed so it rolls forward with time
                 // Long past due (she stopped logging, or forgot), or predictions paused: no dates are guessed.
@@ -1149,6 +1150,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val longGap = PeriodDays.longGap(lastPeriod, cycleLen, today)
                 val prediction = if (lastPeriod.isNotBlank() && !longGap && !predictionsPaused) computeCyclePrediction(lastPeriod, cycleLen, periodLen, prefs)
                                  else null
+                // One ovulation answer everywhere: the phase comes from the forecast's ovulation (confirmed, from signs, or
+                // her learned luteal length), not a fixed day 14. On a hormonal method there is no ovulation to anchor it.
+                val cyclePhase = cyclePhaseFor(cycleDay, periodLen, cycleLen,
+                    ovDay = prediction?.let { CycleModel.ovulationDay(lastPeriod, it.ovulationDate) },
+                    luteal = prediction?.lutealDays ?: CycleForecast.DEFAULT_LUTEAL,
+                    hormonal = CycleModel.hormonal(birthControl))
 
                 // Faith chat
                 val freeQueries = prefs[PrefKeys.FREE_AI_QUERIES] ?: 3
@@ -1299,6 +1306,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         confirmedPeriodStarts = PeriodDays.parseStarts(prefs[PrefKeys.PERIOD_NEW_STARTS]),
                         cycleLongGap = longGap,
                         predictionsPaused = predictionsPaused,
+                        birthControl = birthControl,
                         periodDays = periodDays,
                         manualWalksToday = UndoStack.entries(prefs[PrefKeys.MANUAL_WALK_UNDO], today).mapNotNull { ManualWalkUndo.parse(it)?.steps },
                         legacyPeriodStarts = PeriodDays.legacyStarts(
@@ -2181,13 +2189,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Today's flow from the Flow today slider ("Spotting", "Light", "Medium", "Heavy"). Today becomes a period day with
-     *  that flow (spotting is kept but never starts or extends a period), and the cycle is worked out again. */
+    /** Today's flow from the Flow today slider ("None", "Spotting", "Light", "Medium", "Heavy", "Very heavy"). Today becomes
+     *  a period day with that flow (spotting is kept but never starts or extends a period), or with "None" stops being
+     *  one, and the cycle is worked out again. For 10 seconds Undo puts everything back as it was (undoPeriodSave). */
     fun logFlow(flow: String, newPeriod: Boolean = false) {
         viewModelScope.launch {
             val today = todayString()
             var save: PeriodSave? = null
+            var before: Map<Preferences.Key<*>, Any?> = emptyMap()
             dataStore.edit { prefs ->
+                before = periodSaveKeys.associateWith { prefs[it] }
+                if (PeriodDays.isNoneLabel(flow)) {
+                    // No bleeding today: today's mark comes off (a period ends after a day with no flow).
+                    val days = PeriodDays.parse(prefs[PrefKeys.PERIOD_DAYS])
+                    val legacy = prefs.legacyPeriodStarts(days)
+                    save = prefs.writePeriodDays(days - today, legacy, today)
+                    prefs[PrefKeys.FLOW_TODAY] = PeriodDays.NONE_LABEL
+                    prefs[PrefKeys.FLOW_DATE] = today
+                    return@edit
+                }
                 prefs[PrefKeys.FLOW_TODAY] = flow
                 prefs[PrefKeys.FLOW_DATE]  = today
                 val f = PeriodDays.fromLabel(flow) ?: return@edit
@@ -2203,6 +2223,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val draft = PeriodDays.logFlow(PeriodDays.Draft(days), legacy, today, f, prefs[PrefKeys.PERIOD_LENGTH] ?: 5, today)
                 save = prefs.writePeriodDays(draft.days, legacy - draft.converted, today)
             }
+            // Anything that can be set can be taken back: Undo restores today's flow and the period exactly as before.
+            periodUndo = before to 0
+            _periodUndoUntil.value = System.currentTimeMillis() + PERIOD_UNDO_MS
             save?.let { afterPeriodSave(it) }
         }
     }
@@ -5240,7 +5263,8 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         val starts = (prefs[PrefKeys.PERIOD_STARTS] ?: "").split("|").filter { PeriodDays.validDate(it) }
         val lh = (prefs[PrefKeys.LH_POSITIVE_DAYS] ?: "").split("|").filter { it.isNotBlank() }.toSet()
         val signs = CycleSigns.parse(prefs[PrefKeys.CYCLE_SIGNS])
-        val irregular = prefs[PrefKeys.CYCLE_REGULARITY] == CycleRegularity.IRREGULAR.name
+        val conditions = (prefs[PrefKeys.CYCLE_CONDITIONS] ?: "").split("|").mapNotNull { n -> GynCondition.values().firstOrNull { it.name == n } }.toSet()
+        val irregular = CycleModel.irregular(enumOr(prefs[PrefKeys.CYCLE_REGULARITY], CycleRegularity.UNSURE), conditions)
         val peri = prefs[PrefKeys.LIFE_STAGE] == LifeStage.PERIMENOPAUSE.name
         return runCatching { CycleForecast.forecast(lastPeriod, cycleLen, periodLen, todayString(), starts, lh, signs, irregular, peri)?.prediction }.getOrNull()
             ?: CyclePrediction("—", "—", "—", "—", 0, 0f)
@@ -6213,8 +6237,11 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                         // Only when she turns sharing on: coarse numbers, never dates or symptoms.
                         sharePredictions = s.partnerSharePredictions,
                         daysToPeriod = if (s.partnerSharePredictions && s.hasCycleData() && !s.user.cycleGoal.pausesPredictions) (s.cyclePrediction?.daysUntilNextPeriod ?: -1) else -1,
-                        fertileLevel = if (s.partnerSharePredictions && s.hasCycleData() && !s.user.cycleGoal.pausesPredictions)
-                            s.cyclePrediction?.ovulationDate?.takeIf { it.length == 10 }?.let { Fertility.today(it, todayString()).level.name } ?: "" else "",
+                        // Fertility only while she's trying to conceive with no birth control set, and never a "low" day:
+                        // anything else reads as a safe-days signal (see CycleModel).
+                        fertileLevel = if (s.partnerSharePredictions && s.hasCycleData() && CycleModel.showsFertilityChances(s.user.cycleGoal, s.birthControl))
+                            s.cyclePrediction?.ovulationDate?.takeIf { it.length == 10 }?.let { Fertility.today(it, todayString()).level }
+                                ?.takeIf { it != Fertility.Level.LOW }?.name ?: "" else "",
                         pregnancyWeek = if (s.partnerSharePredictions && s.user.cycleGoal == CycleGoal.PREGNANT) (CycleSigns.weekFromDue(s.pregnancyDue, todayString()) ?: 0) else 0
                     ),
                     key

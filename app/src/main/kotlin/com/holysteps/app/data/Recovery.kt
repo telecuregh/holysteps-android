@@ -29,6 +29,8 @@ object Recovery {
     private const val K_OLD = "old_email"           // a previous email to turn off once the new one is verified
     private const val K_REDEEMED_EMAIL = "redeemed_email"
     private const val K_REDEEMED_FP = "redeemed_fp"
+    private const val K_RELEASE_AT = "release_at"       // a restore by email waiting out the server's safety delay
+    private const val K_RELEASE_EMAIL = "release_email"
     private const val K_GIVEN = "email_given"
     private const val K_STEP_SEEN = "step_seen"
     private const val K_ESCROW = "escrow"           // the person opted in to HolySteps keeping a sealed copy of the code     // the optional one-time backup step was shown (and maybe skipped)       // an email was given at least once (the one-time "Add your email" step is done)
@@ -58,7 +60,7 @@ object Recovery {
     const val EMAIL_NOTE = "We'll only use this to help you get back into your account if you lose your phone, password or recovery code. No marketing."
     const val PRIVACY_NOTE = "Optional. A recovery email helps you get back into your account. Your backup still opens only with your recovery code, unless you also choose below to let HolySteps keep a sealed copy of it."
     const val ESCROW_LABEL = "Also let HolySteps keep a sealed copy of my recovery code, so it can send it to this email if I lose it"
-    const val ESCROW_NOTE = "With this on, HolySteps' server holds a sealed copy of your code, so your backup is no longer opened only by you. Off by default."
+    const val ESCROW_NOTE = "With this on, HolySteps' server holds a sealed copy of your code, so your backup is no longer opened only by you. Your cycle, pregnancy and pregnancy-loss records then go in a separate part of your backup, locked with a second key that stays on your phone and in your Google account's Block Store. HolySteps never gets that key. Off by default."
 
     /** Whether this phone opted in to server escrow of the recovery code. */
     fun escrowOn(ctx: Context): Boolean = prefs(ctx).getBoolean(K_ESCROW, false)
@@ -165,7 +167,15 @@ object Recovery {
         val code = Vault.normalizeRecoveryCode(raw) ?: raw
         // Remember the email right away, so "verify later" can pick it up even if the email is slow or the send failed.
         remember(ctx, email, code)
+        val wasEscrow = escrowOn(ctx)
         prefs(ctx).edit().putBoolean(K_ESCROW, escrow).apply()
+        // Escrow just turned on: replace the server's backup with one whose cycle, pregnancy and loss records are sealed
+        // with the separate on-phone key (Backup.cycleLeftOut, CycleBackupKey) before the code that opens the rest is sent.
+        // If that backup can't be made, the code isn't sent: the older backup on the server may still hold those records.
+        if (escrow && !wasEscrow && Backup.cloudOn(ctx) && runCatching { Backup.backUpNow(ctx) }.getOrNull()?.isSuccess != true) {
+            prefs(ctx).edit().putBoolean(K_ESCROW, false).apply()
+            return fail("Couldn't update your backup first, so nothing was sent. Check your connection and try again.")
+        }
         // The recovery code goes to the server only when the person opted in to escrow.
         val r = call("PUT", "/recovery/enroll", JSONObject().put("email", email).apply { if (escrow) put("code", code) })
         if (!r.ok) return fail(when (r.code) {
@@ -290,10 +300,19 @@ object Recovery {
         val code = cleanSixDigit(codeInput)
         if (code.length != 6) return fail("Enter the 6-digit code from the email.")
         val r = call("POST", "/recovery/redeem", JSONObject().put("email", email).put("code", code))
-        if (!r.ok) return fail(when (r.code) {
-            404 -> "That email and code don't match, or the code expired. Check the email address, or send a new code."
-            else -> r.error()
-        })
+        if (!r.ok) {
+            // The server waits (24 hours) before it hands back a recovery code it keeps, and emails a link to stop it.
+            val releaseAt = if (r.code == 409) runCatching { JSONObject(r.text()).takeIf { it.optBoolean("pending") }?.optLong("releaseAt") }.getOrNull() ?: 0L else 0L
+            if (releaseAt > 0L) {
+                prefs(ctx).edit().putLong(K_RELEASE_AT, releaseAt).putString(K_RELEASE_EMAIL, sealEmail(email)).apply()
+                return Result.failure(ReleaseWait(releaseAt))
+            }
+            return fail(when (r.code) {
+                404 -> "That email and code don't match, or the code expired. Check the email address, or send a new code."
+                else -> r.error()
+            })
+        }
+        prefs(ctx).edit().remove(K_RELEASE_AT).remove(K_RELEASE_EMAIL).apply()
         val raw = runCatching { JSONObject(r.text()).getString("recoveryCode") }.getOrNull()
             ?: return fail("Something went wrong. Try again.")
         val recovered = Vault.normalizeRecoveryCode(raw)
@@ -308,4 +327,22 @@ object Recovery {
         prefs(ctx).getString(K_REDEEMED_FP, null) == AccountRules.codeFingerprint(code)
 
     private fun <T> fail(message: String): Result<T> = Result.failure(IllegalStateException(message))
+
+    /** What the app says while a restore by email waits out the server's safety delay. */
+    const val RELEASE_WAIT_NOTE = "For your safety, restoring with your email takes 24 hours. We've emailed you; if this wasn't you, use the link to stop it."
+
+    /** A restore by email is waiting until [releaseAt] (epoch ms); after that a new email code finishes it. */
+    class ReleaseWait(val releaseAt: Long) : IllegalStateException(RELEASE_WAIT_NOTE)
+
+    /**
+     * When a restore by email for [emailInput] that this phone started can finish (epoch ms), or 0 when none is waiting.
+     * Kept for a week after it's due, the time the server keeps it open.
+     */
+    fun pendingRelease(ctx: Context, emailInput: String, now: Long = System.currentTimeMillis()): Long {
+        val p = prefs(ctx)
+        val at = p.getLong(K_RELEASE_AT, 0L)
+        if (at <= 0L || now > at + 7 * 24 * 3_600_000L) return 0L
+        val email = readEmail(p, K_RELEASE_EMAIL) ?: return 0L
+        return if (email == normalizeEmail(emailInput)) at else 0L
+    }
 }

@@ -29,12 +29,14 @@ object MenstrualMigraine {
         return best
     }
 
-    fun phaseOf(date: String, starts: List<String>, cycleLength: Int): Phase {
+    /** [luteal]: her learned luteal length (CyclePrediction.lutealDays), so "around ovulation" matches the Cycle tab. */
+    fun phaseOf(date: String, starts: List<String>, cycleLength: Int, luteal: Int = CycleForecast.DEFAULT_LUTEAL): Phase {
         val o = offset(date, starts, cycleLength) ?: return Phase.OTHER
+        val lut = luteal.coerceIn(CycleForecast.MIN_LUTEAL, CycleForecast.MAX_LUTEAL)
         return when {
             o in -WINDOW_BEFORE..WINDOW_AFTER -> Phase.MENSTRUAL
             o in -7..-3 -> Phase.PREMENSTRUAL
-            kotlin.math.abs(o - (cycleLength - 14)) <= 2 || kotlin.math.abs(o + 14) <= 2 -> Phase.MID
+            kotlin.math.abs(o - (cycleLength - lut)) <= 2 || kotlin.math.abs(o + lut) <= 2 -> Phase.MID
             else -> Phase.OTHER
         }
     }
