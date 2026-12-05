@@ -31,7 +31,9 @@ class CycleSignsTest {
         assertFalse(CycleSigns.normals(listOf("2026-08-01", "2026-09-20"), 9, 28).all { it.ok })
         val due = CycleSigns.dueFromLastPeriod("2026-11-01")
         assertEquals(1, CycleSigns.weekFromDue(due, "2026-11-01"))
-        assertEquals(40, CycleSigns.weekFromDue(due, SeasonDates.plusDays(due, -1)))
+        // Completed weeks, the way doctors count (ACOG): the day before the due date is 39 weeks 6 days.
+        assertEquals(39, CycleSigns.weekFromDue(due, SeasonDates.plusDays(due, -1)))
+        assertEquals(40, CycleSigns.weekFromDue(due, due))
         assertNull(CycleSigns.weekFromDue(due, SeasonDates.plusDays(due, 30)))
     }
 }

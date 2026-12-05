@@ -46,11 +46,14 @@ class PlanMatrixTest {
         Feature.BABY_TRACKER to setOf(C, W),
         Feature.BODY_ENERGY to setOf(C, W),
         Feature.MENS_HEALTH to setOf(W),
+        Feature.MENS_MIND_AUDIO to setOf(W),    // the full Men's Mental Health audio library
+        Feature.WOMEN_MIND_AUDIO to setOf(C),   // the full Women's Mental Health audio library
         Feature.AI_UNLIMITED to ANY,
         Feature.LIVE_ROOMS to ANY,
         Feature.JOURNAL_HISTORY to ANY,
         Feature.CREATE_GROUP to ANY,
         Feature.HABIT_TEMPLATES to emptySet(),
+        Feature.CHURCH to emptySet(),           // a church needs all four plans (Complete, or a Family or Church seat)
     )
 
     @Test fun everyFeatureIsInTheTable() {
@@ -103,9 +106,13 @@ class PlanMatrixTest {
         for (p in listOf(F, C, W)) assertEquals(SAFETY_FREE_CIRCLE_MAX, only(p).safetyCircleLimit(now))
     }
 
-    @Test fun theDevotionalIsFullForEveryone() {
-        assertTrue(free.fullDevotional(40, now))
-        assertTrue(only(FIT).fullDevotional(40, now))
+    @Test fun theDevotionalIsFullForTheFirstFreeDaysThenWithFaith() {
+        // The Faith plan is sold with "each day's full reflection and challenge"; the first few days are free.
+        assertTrue(free.fullDevotional(DEVOTIONAL_FREE_DAYS, now))
+        assertFalse(free.fullDevotional(DEVOTIONAL_FREE_DAYS + 1, now))
+        assertFalse(only(FIT).fullDevotional(40, now))
+        assertTrue(only(F).fullDevotional(40, now))
+        assertTrue(complete.fullDevotional(40, now))
     }
 
     @Test fun everyLockedFeatureNamesAPlanToBuy() {

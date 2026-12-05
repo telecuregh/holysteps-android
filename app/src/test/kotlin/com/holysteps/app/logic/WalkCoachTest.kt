@@ -33,16 +33,19 @@ class WalkCoachTest {
 
     @Test fun speedBands() {
         assertEquals(PaceBand.STROLL, PaceBand.fromKmh(2.0))
-        assertEquals(PaceBand.EASY, PaceBand.fromKmh(4.0))
+        assertEquals(PaceBand.EASY, PaceBand.fromKmh(3.5))
+        assertEquals(PaceBand.MODERATE, PaceBand.fromKmh(4.0))          // about 3 METs on the Compendium
         assertEquals(PaceBand.MODERATE, PaceBand.fromKmh(5.0))
-        assertEquals(PaceBand.BRISK, PaceBand.fromKmh(7.0))
+        assertEquals(PaceBand.BRISK, PaceBand.fromKmh(6.0))
+        assertEquals(PaceBand.POWER, PaceBand.fromKmh(7.0))
         assertEquals(PaceBand.POWER, PaceBand.fromKmh(9.0))
         assertEquals(PaceBand.STROLL, PaceBand.fromKmh(-1.0))
     }
 
     @Test fun cadenceBands() {
         assertEquals(PaceBand.STROLL, PaceBand.fromCadence(60))
-        assertEquals(PaceBand.EASY, PaceBand.fromCadence(85))
+        assertEquals(PaceBand.STROLL, PaceBand.fromCadence(85))
+        assertEquals(PaceBand.EASY, PaceBand.fromCadence(95))
         assertEquals(PaceBand.MODERATE, PaceBand.fromCadence(100))
         assertEquals(PaceBand.BRISK, PaceBand.fromCadence(120))
         assertEquals(PaceBand.POWER, PaceBand.fromCadence(135))
@@ -101,12 +104,12 @@ class WalkCoachTest {
         assertEquals(90, l.activeSec)
         assertEquals(144.0, l.distanceM, 8.0)
         assertEquals(5.76, l.speedKmh!!, 0.4)
-        assertEquals(PaceBand.MODERATE, l.band)
+        assertEquals(PaceBand.BRISK, l.band)                   // brisk starts at 5.6 km/h
         assertEquals(Movement.WALKING, l.movement)
         assertEquals(GpsState.GOOD, l.gps)
         assertTrue(l.steps in 150..170)
         assertTrue(l.route.size > 10)
-        assertTrue(l.bandSec[PaceBand.MODERATE.ordinal] > 60)
+        assertTrue(l.bandSec[PaceBand.BRISK.ordinal] > 60)
     }
 
     @Test fun standingStillWithGpsJitterCoversNoDistance() {
@@ -162,7 +165,7 @@ class WalkCoachTest {
         val l = s.snap()
         // A poor GPS fix is never drawn on the map or measured; until GPS gives a usable fix the walk runs on its steps.
         assertTrue(l.route.isEmpty())
-        assertEquals(l.steps * STEP_LENGTH_KM * 1000.0, l.distanceM, 1.0)
+        assertEquals(l.steps * WalkBody().stepM(105), l.distanceM, 3.0)
         assertEquals(GpsState.WEAK, l.gps)
     }
 
@@ -231,7 +234,8 @@ class WalkCoachTest {
         assertEquals(GpsState.NOT_USED, l.gps)
         assertEquals(PaceBand.BRISK, l.band)                 // 120 steps a minute
         assertEquals(240.0, l.steps.toDouble(), 3.0)           // the first reading only sets the baseline
-        assertEquals(l.steps * 0.7055, l.distanceM, 1.0)       // stride from a 170 cm height
+        // A 170 cm walker's step (41.4% of height), lengthened for 120 steps a minute.
+        assertEquals(l.steps * WalkBody(heightCm = 170).stepM(120), l.distanceM, 3.0)
         assertEquals(Movement.WALKING, l.movement)
         assertTrue(l.route.isEmpty())
     }
@@ -245,7 +249,7 @@ class WalkCoachTest {
         assertEquals(GpsState.NOT_USED, l.gps)
         assertEquals(PaceBand.MODERATE, l.band)
         assertTrue(l.distanceM > 200.0)
-        assertEquals(l.steps * 0.7055, l.distanceM, 1.0)
+        assertEquals(l.steps * WalkBody(heightCm = 170).stepM(108), l.distanceM, 3.0)
         val rec = acc.finish(t, 1_000_000L, "w1")
         assertFalse(rec.hasRoute)
         assertTrue(rec.auto)
@@ -314,9 +318,11 @@ class WalkCoachTest {
     }
 
     @Test fun calories() {
-        assertEquals(266, kcalFor(listOf(0, 0, 3600, 0, 0), 0, 70.0))
-        assertEquals(0, kcalFor(List(5) { 0 }, 0, 70.0))
-        assertTrue(kcalFor(listOf(0, 0, 0, 3600, 0), 0, 70.0) > kcalFor(listOf(0, 3600, 0, 0, 0), 0, 70.0))
+        // Calories come from the Compendium's METs for the speed (WalkEnergy), not from heart-rate zones.
+        assertEquals(266.0, WalkEnergy.kcal(3.8, 70.0, 3600.0), 0.01)
+        assertEquals(0.0, WalkEnergy.kcal(3.8, 70.0, 0.0), 0.0)
+        assertTrue(WalkEnergy.met(6.0, running = false) > WalkEnergy.met(4.0, running = false))
+        assertTrue(WalkEnergy.met(10.0, running = true) > WalkEnergy.met(6.0, running = false))
         assertEquals(70.0, WalkBody().kg, 0.0)
         assertEquals(82.0, WalkBody(weightKg = 82).kg, 0.0)
         assertEquals(70.0, WalkBody(weightKg = 5).kg, 0.0)

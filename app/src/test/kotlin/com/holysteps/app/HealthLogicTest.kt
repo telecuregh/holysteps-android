@@ -32,7 +32,7 @@ class HealthLogicTest {
         assertEquals(0, HealthLogic.stepsToAdd(100, 0))
         assertEquals(0, HealthLogic.stepsToAdd(100, -50))
         assertEquals(0, HealthLogic.stepsToAdd(0, HealthLogic.MAX_DAILY_STEPS + 1))
-        assertEquals(100_000, HealthLogic.stepsToAdd(0, HealthLogic.MAX_DAILY_STEPS))
+        assertEquals(HealthLogic.MAX_DAILY_STEPS.toInt(), HealthLogic.stepsToAdd(0, HealthLogic.MAX_DAILY_STEPS))
     }
 
     @Test fun pastStepsOnlyForEarlierDaysAndOnlyWhenHigher() {
