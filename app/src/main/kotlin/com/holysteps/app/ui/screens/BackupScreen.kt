@@ -74,7 +74,7 @@ fun BackupScreen(onBack: () -> Unit) {
     newCode?.let { code ->
         NewCodeDialog(code, onCancel = { newCode = null }, onSaved = {
             newCode = null
-            scope.launch { message = Backup.turnOn(context, code).fold({ "Backed up. HolySteps will keep your backup up to date every day." }, { it.message ?: "Backup failed." }) }
+            scope.launch { message = Backup.turnOn(context, code).fold({ "Backed up. HolySteps keeps your backup up to date every hour." }, { it.message ?: "Backup failed." }) }
         })
     }
     showCode?.let { code -> CodeDialog(code, onDismiss = { showCode = null }) }
@@ -106,7 +106,7 @@ fun BackupScreen(onBack: () -> Unit) {
                     }
                 } else {
                     CareBullets(listOf(
-                        "Your settings, streaks, journals, prayers, Bible highlights, walks, medicines, health logs (cycle, blood pressure, headaches, temperature), Body & energy and the baby tracker, backed up every day.",
+                        "Your settings, streaks, journals, prayers, Bible highlights, walks, medicines, health logs (cycle, blood pressure, headaches, temperature), Body & energy and the baby tracker, backed up every hour.",
                         "Locked on this phone with a recovery code that only you have. We can't open it unless you add a recovery email, which lets us help you restore.",
                         "On a new phone, enter the code and everything comes back.",
                     ), "✓", Green)

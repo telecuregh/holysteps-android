@@ -20,6 +20,8 @@ class HolyStepsApp : Application() {
         com.holysteps.app.data.FeatureUse.init(this)   // what gets used and what breaks (only while the console allows it)
         com.holysteps.app.data.AppTelemetry.init(this) // this install's hello and screen timeline (see the Privacy Policy)
         com.holysteps.app.data.AppIntegrity.check(this)
+        // Backup runs by itself every hour while it's on (a phone on the old daily schedule moves to hourly here).
+        if (com.holysteps.app.data.Backup.cloudOn(this)) com.holysteps.app.data.Backup.schedule(this)
         FreedomStore.init(this)
         com.holysteps.app.data.PregnancyLoss.init(this)
         PartnerSync.init(this)

@@ -20,6 +20,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +49,11 @@ object Backup {
     private const val K_LAST = "last_at"
     private const val K_ERROR = "last_error"
     private const val K_FREEDOM = "include_freedom"
+    private const val K_HASH = "last_hash"          // what the last successful backup held (no upload when nothing changed)
+    /** How often HolySteps backs up by itself while backup is on. */
+    const val EVERY_MINUTES = 60L
+    private const val LOCK_WAIT_MS = 150_000L     // a second backup waits this long for one already running
+    private const val UPLOAD_WAIT_MS = 120_000L   // never "Backing up…" forever: a stuck upload gives up after this
     private const val WORK = "holysteps_backup"
     private const val MAX_WALK_BYTES = 6 * 1024 * 1024
 
@@ -92,6 +98,8 @@ object Backup {
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
     private val lock = Mutex()
+    /** Backups run here, not in a screen's scope: leaving the screen never stops one halfway. */
+    private val work = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -108,14 +116,26 @@ object Backup {
 
     // ── Turning on and off ──────────────────────────────────────────────────
 
-    /** Saves [code] (encrypted with this phone's Keystore), backs up now, and every day after. */
-    suspend fun turnOn(ctx: Context, code: String): Result<Unit> {
-        val wrapped = Vault.wrap(code) ?: return Result.failure(IllegalStateException("This phone couldn't store the code securely."))
+    /** Saves [code] (encrypted with this phone's Keystore), backs up now, and every hour after. */
+    suspend fun turnOn(ctx: Context, code: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val wrapped = Vault.wrap(code) ?: return@withContext Result.failure(IllegalStateException("This phone couldn't store the code securely."))
         val old = recoveryCode(ctx)
-        prefs(ctx).edit().putString(K_CODE, wrapped).putBoolean(K_CLOUD, true).remove(K_ERROR).apply()
+        prefs(ctx).edit().putString(K_CODE, wrapped).putBoolean(K_CLOUD, true).remove(K_ERROR).remove(K_HASH).apply()
         schedule(ctx)
-        if (old != null && old != code) Recovery.rotate(ctx, old, code)
-        return backUpNow(ctx)
+        if (old != null && old != code) runCatching { Recovery.rotate(ctx, old, code) }
+        backUpNow(ctx)
+    }
+
+    /**
+     * After signing in to an account with no backup yet: this phone's data becomes the account's backup, by itself
+     * (nobody has to tap anything), then every hour. Runs in Backup's own scope, so leaving the screen doesn't stop it,
+     * and the caller gets an answer within a few minutes at most, never an endless "Backing up…".
+     */
+    suspend fun adopt(ctx: Context, code: String): Result<Unit> {
+        val app = ctx.applicationContext
+        val job = work.async { turnOn(app, code) }
+        return kotlinx.coroutines.withTimeoutOrNull(LOCK_WAIT_MS + UPLOAD_WAIT_MS + 30_000L) { job.await() }
+            ?: Result.failure(IllegalStateException("The backup is taking longer than usual. HolySteps keeps trying by itself every hour."))
     }
 
     /** Stores a recovery code on this phone without turning on daily cloud backup. Used when someone saves a one-off
@@ -150,10 +170,11 @@ object Backup {
         Result.success(Unit)
     }
 
+    /** Every hour while backup is on (UPDATE: a phone that had the old daily schedule moves to hourly). */
     fun schedule(ctx: Context) {
         runCatching {
-            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<BackupWorker>(24, TimeUnit.HOURS)
+            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE,
+                PeriodicWorkRequestBuilder<BackupWorker>(EVERY_MINUTES, TimeUnit.MINUTES)
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
                     .build())
         }
@@ -161,24 +182,51 @@ object Backup {
 
     // ── Backing up ──────────────────────────────────────────────────────────
 
-    suspend fun backUpNow(ctx: Context): Result<Unit> = lock.withLock {
-        withContext(Dispatchers.IO) {
-            val code = recoveryCode(ctx) ?: return@withContext Result.failure(IllegalStateException("Backup is off."))
-            _status.value = _status.value.copy(running = true)
-            val result = runCatching {
-                val k = Vault.backupKeys(code)
-                val plain = snapshot(ctx).toString().toByteArray(Charsets.UTF_8)
-                val sealed = Vault.seal(k.key, Vault.gzip(plain), "holysteps-backup-v1:${k.lookup}")
-                val r = Vault.request("PUT", "/backup/${k.lookup}", mapOf("X-Backup-Auth" to k.secret), sealed)
-                if (!r.ok) error(r.error())
+    /**
+     * Backs up now. [force] false (the hourly run): nothing is uploaded when nothing changed since the last backup,
+     * which still counts as backed up. Two backups never run at once: a second one waits for the first (up to
+     * [LOCK_WAIT_MS]); an upload that hangs gives up after [UPLOAD_WAIT_MS], so it always ends with an answer.
+     */
+    suspend fun backUpNow(ctx: Context, force: Boolean = true): Result<Unit> {
+        kotlinx.coroutines.withTimeoutOrNull(LOCK_WAIT_MS) { lock.lock() }
+            ?: return Result.failure(IllegalStateException("A backup is already running. It finishes by itself."))
+        try {
+            return withContext(Dispatchers.IO) {
+                val code = recoveryCode(ctx) ?: return@withContext Result.failure(IllegalStateException("Backup is off."))
+                _status.value = _status.value.copy(running = true)
+                val now = System.currentTimeMillis()
+                val result = runCatching {
+                    val snap = snapshot(ctx)
+                    val hash = contentHash(snap)
+                    val p0 = prefs(ctx)
+                    if (!force && hash == p0.getString(K_HASH, null) && now - p0.getLong(K_LAST, 0L) < 24 * 3_600_000L) return@runCatching hash
+                    val k = Vault.backupKeys(code)
+                    val plain = snap.toString().toByteArray(Charsets.UTF_8)
+                    val sealed = Vault.seal(k.key, Vault.gzip(plain), "holysteps-backup-v1:${k.lookup}")
+                    val upload = work.async { Vault.request("PUT", "/backup/${k.lookup}", mapOf("X-Backup-Auth" to k.secret), sealed) }
+                    val r = kotlinx.coroutines.withTimeoutOrNull(UPLOAD_WAIT_MS) { upload.await() }
+                        ?: run { upload.cancel(); error("Couldn't reach HolySteps. Check your connection and try again.") }
+                    if (!r.ok) error(r.error())
+                    hash
+                }
+                val p = prefs(ctx).edit()
+                if (result.isSuccess) p.putLong(K_LAST, now).putString(K_HASH, result.getOrNull()).remove(K_ERROR)
+                else p.putString(K_ERROR, result.exceptionOrNull()?.message ?: "Backup failed.")
+                p.apply()
+                _status.value = _status.value.copy(running = false)
+                refresh(ctx)
+                result.map { }
             }
-            val p = prefs(ctx).edit()
-            if (result.isSuccess) p.putLong(K_LAST, System.currentTimeMillis()).remove(K_ERROR) else p.putString(K_ERROR, result.exceptionOrNull()?.message ?: "Backup failed.")
-            p.apply()
+        } finally {
             _status.value = _status.value.copy(running = false)
-            refresh(ctx)
-            result
+            lock.unlock()
         }
+    }
+
+    /** What a backup holds, without the moment it was made: equal when nothing changed. */
+    internal fun contentHash(snapshot: JSONObject): String {
+        val copy = JSONObject(snapshot.toString()).apply { remove("createdAt") }
+        return java.security.MessageDigest.getInstance("SHA-256").digest(copy.toString().toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
 
     /** Everything to back up, as JSON. */
@@ -389,10 +437,10 @@ object Backup {
     }
 }
 
-/** The daily backup, while backup is on. */
+/** The hourly backup, while backup is on (nothing is uploaded when nothing changed). */
 class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        if (Backup.recoveryCode(applicationContext) == null) return Result.success()
-        return if (Backup.backUpNow(applicationContext).isSuccess) Result.success() else Result.retry()
+        if (Backup.recoveryCode(applicationContext) == null || !Backup.cloudOn(applicationContext)) return Result.success()
+        return if (Backup.backUpNow(applicationContext, force = false).isSuccess) Result.success() else Result.retry()
     }
 }

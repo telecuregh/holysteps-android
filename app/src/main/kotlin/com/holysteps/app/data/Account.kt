@@ -301,7 +301,7 @@ object Account {
     }
 
     /** Keeps this phone's data and makes it the account's backup (the account had none). */
-    suspend fun adoptThisPhone(ctx: Context, code: String): Result<Unit> = Backup.turnOn(ctx, code).also { refresh(ctx) }
+    suspend fun adoptThisPhone(ctx: Context, code: String): Result<Unit> = Backup.adopt(ctx, code).also { refresh(ctx) }
 
     // ── Forgot password ─────────────────────────────────────────────────────
 

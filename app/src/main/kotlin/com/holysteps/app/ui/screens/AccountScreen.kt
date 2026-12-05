@@ -373,26 +373,41 @@ private fun RestoreStep(r: Account.SignIn.Restore) {
     }
 }
 
+/** Signed in to an account with no backup yet: this phone's data becomes its backup by itself (no button), then every
+ *  hour. It never blocks: the person can go on while it finishes, and a problem shows with "Try again". */
 @Composable
 private fun AdoptStep(code: String, onDone: (() -> Unit)? = null) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
+    var outcome by remember { mutableStateOf<Result<Unit>?>(null) }
+    var attempt by remember { mutableStateOf(0) }
+    LaunchedEffect(code, attempt) {
+        outcome = null
+        val r = Account.adoptThisPhone(context.applicationContext, code)
+        outcome = r
+        if (r.isSuccess) onDone?.invoke()
+    }
     CareCard(tint = Green) {
         CareTitle("Signed in")
-        Text("Your account doesn't have a backup yet, so HolySteps will keep what's on this phone and back it up to your account.",
-            color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
-        Spacer(Modifier.height(12.dp))
-        CarePill(if (busy) "Backing up…" else "Back up this phone", Green, Modifier.fillMaxWidth(), filled = !busy) {
-            if (busy) return@CarePill
-            busy = true; error = ""
-            scope.launch {
-                Account.adoptThisPhone(context, code).fold({ onDone?.invoke() }, { error = it.message ?: "Backup failed. Try again." })
-                busy = false
+        val o = outcome
+        when {
+            o == null -> {
+                Text("Backing up this phone to your account…", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("You can keep using HolySteps: it finishes by itself.", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp,
+                    modifier = Modifier.padding(top = 4.dp))
+            }
+            o.isSuccess -> Text("This phone is backed up to your account. HolySteps backs it up by itself every hour.",
+                color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+            else -> {
+                ErrorText(o.exceptionOrNull()?.message ?: "Backup failed. Try again.")
+                Spacer(Modifier.height(8.dp))
+                CarePill("Try again", Green, Modifier.fillMaxWidth(), filled = true) { attempt++ }
+                Text("HolySteps also tries again by itself every hour.", color = TextMuted, fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 6.dp))
             }
         }
-        ErrorText(error)
+        if (onDone != null && o?.isSuccess != true) {
+            TextButton(onClick = onDone, modifier = Modifier.padding(top = 4.dp)) { Text("Continue", color = Green, fontSize = 13.sp) }
+        }
     }
 }
 
