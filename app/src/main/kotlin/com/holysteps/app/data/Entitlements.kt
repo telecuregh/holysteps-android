@@ -15,6 +15,8 @@ import java.net.URL
  */
 object Entitlements {
     private const val URL_SYNC = "https://holysteps.org/holysteps/api/billing/sync"
+    /** Play Billing plans (the four plans and Complete, outside the US): see playPlans.ts on the server. */
+    private const val URL_PLAY_PLANS = "https://holysteps.org/holysteps/api/billing/play-plans"
     private const val HOST = "holysteps.org"
 
     sealed interface Result {
@@ -44,6 +46,32 @@ object Entitlements {
         return Result.Unavailable
     }
 
+    /** What the server said about Play Billing plans: on ([Result.Premium]), not ([Result.NotPremium], with its reason), or unknown. */
+    data class PlayPlansAnswer(val result: Result, val message: String? = null)
+
+    /**
+     * Sends Play Billing plan purchases ((productId, purchaseToken)) to the server, which checks each with Google and runs
+     * its plans on this account (the account doc then updates by itself). Never empty: nothing is taken away from here.
+     */
+    suspend fun verifyPlayPlans(purchases: List<Pair<String, String>>): PlayPlansAnswer {
+        if (purchases.isEmpty()) return PlayPlansAnswer(Result.Unavailable)
+        val body = JSONObject().put("purchases", JSONArray().also { arr ->
+            purchases.take(5).forEach { (id, tok) -> arr.put(JSONObject().put("productId", id).put("purchaseToken", tok)) }
+        }).toString()
+        for (attempt in 0..1) {
+            val token = try { Firebase.auth.currentUser?.getIdToken(attempt == 1)?.await()?.token } catch (_: Exception) { null }
+                ?: return PlayPlansAnswer(Result.Unavailable)
+            val (code, text) = try { post(body, token, URL_PLAY_PLANS) } catch (_: Exception) { return PlayPlansAnswer(Result.Unavailable) }
+            when (code) {
+                200 -> return PlayPlansAnswer(interpret(text, false))
+                401 -> continue
+                409 -> return PlayPlansAnswer(Result.NotPremium, runCatching { JSONObject(text).optString("error") }.getOrNull()?.takeIf { it.isNotBlank() })
+                else -> return PlayPlansAnswer(Result.Unavailable)
+            }
+        }
+        return PlayPlansAnswer(Result.Unavailable)
+    }
+
     internal fun interpret(json: String, askedForNothing: Boolean): Result = try {
         val j = JSONObject(json)
         when {
@@ -55,8 +83,8 @@ object Entitlements {
         }
     } catch (_: Exception) { Result.Unavailable }
 
-    private fun post(body: String, idToken: String): Pair<Int, String> {
-        val u = URL(URL_SYNC)
+    private fun post(body: String, idToken: String, url: String = URL_SYNC): Pair<Int, String> {
+        val u = URL(url)
         require(u.protocol == "https" && u.host == HOST) { "blocked host" }
         val c = u.openConnection() as HttpURLConnection
         try {

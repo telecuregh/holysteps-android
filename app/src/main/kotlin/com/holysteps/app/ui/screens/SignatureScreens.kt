@@ -142,7 +142,7 @@ fun JourneysScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (isActive) GreenPrimary.copy(alpha = 0.12f) else BgSurface)
                     .border(1.dp, if (isActive) GreenPrimary else NeutralOverlay(0.08f), RoundedCornerShape(14.dp))
-                    .then(if (locked) Modifier.lockedLook() else Modifier.clickable(enabled = !isActive) { viewModel.startJourney(j.id) })
+                    .then(if (locked) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.PREMIUM_JOURNEY) else Modifier.clickable(enabled = !isActive) { viewModel.startJourney(j.id) })
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

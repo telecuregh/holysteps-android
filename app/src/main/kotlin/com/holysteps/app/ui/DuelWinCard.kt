@@ -104,14 +104,20 @@ object DuelWinCard {
         val left = card.left + pad
         val right = card.right - pad
 
-        // Footer: where to get the app, and the wordmark.
+        // Footer: where to get the app (the short link works on iPhone and Android alike: holysteps.org/get sends each
+        // phone to its own store, with the sharer's ref code for the referral), and the wordmark.
         val footerY = card.bottom - (if (tall) 120f else 92f)
         rule(c, left, right, footerY)
         val footSize = if (tall) 27f else 24f
         val base = footerY + (if (tall) 66f else 54f)
-        c.drawText(com.holysteps.app.i18n.tr("Free on Google Play"), left, base, paint(f.semi, footSize, GOLD))
         val mark = paint(f.semi, footSize * 0.9f, alpha(INK, 180), 0.25f)
-        c.drawText("HOLYSTEPS", right - mark.measureText("HOLYSTEPS"), base, mark)
+        val markW = mark.measureText("HOLYSTEPS")
+        val link = paint(f.semi, footSize, GOLD)
+        val linkText = ShareStamp.shortLink()
+        val linkRoom = right - markW - 24f - left
+        if (link.measureText(linkText) > linkRoom) link.textSize *= linkRoom / link.measureText(linkText)
+        c.drawText(linkText, left, base, link)
+        c.drawText("HOLYSTEPS", right - markW, base, mark)
 
         // Everything else fits between the top of the card and the footer, getting a little smaller if a language runs long.
         val top = card.top + (if (tall) 90f else 56f)

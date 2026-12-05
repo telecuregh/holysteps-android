@@ -612,6 +612,9 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsItem("💳", "Plans and pricing", "What's free, what each plan adds, and how paying works", PurplePrimary, onClick = { onNavigate("pricing") })
         }
+        // "Give 30 days, get 30 days": the referral link (server: growth.ts).
+        Spacer(Modifier.height(6.dp))
+        ReferralCard(signedIn = state.firebaseUid.isNotBlank())
 
         Spacer(Modifier.height(16.dp))
 

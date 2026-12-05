@@ -159,7 +159,7 @@ fun MusicScreen(onBack: () -> Unit, full: Boolean, onPaywall: () -> Unit, startT
                     val lockedRow = lockedId(worshipItem(t).id)
                     Column(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(BgSurface)
-                            .then(if (lockedRow) Modifier.lockedLook() else Modifier.clickable { playGated(shown.map { worshipItem(it) }, i, false) }).padding(14.dp)
+                            .then(if (lockedRow) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.HYMNS) else Modifier.clickable { playGated(shown.map { worshipItem(it) }, i, false) }).padding(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(if (lockedRow) Icons.Default.Lock else if (current && player.playing) Icons.Default.GraphicEq else Icons.Default.PlayArrow, if (lockedRow) "Locked" else null, tint = if (lockedRow) TextMuted else PurpleText)
@@ -193,7 +193,7 @@ fun MusicScreen(onBack: () -> Unit, full: Boolean, onPaywall: () -> Unit, startT
                     val lockedRow = lockedId(item.id)
                     Column(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(BgSurface)
-                            .then(if (lockedRow) Modifier.lockedLook() else Modifier.clickable { playGated(allHymns, i, false) }).padding(14.dp)
+                            .then(if (lockedRow) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.HYMNS) else Modifier.clickable { playGated(allHymns, i, false) }).padding(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(if (lockedRow) Icons.Default.Lock else if (current && player.playing) Icons.Default.GraphicEq else Icons.Default.PlayArrow, if (lockedRow) "Locked" else null, tint = if (lockedRow) TextMuted else PurpleText)
@@ -219,7 +219,7 @@ fun MusicScreen(onBack: () -> Unit, full: Boolean, onPaywall: () -> Unit, startT
                     val lockedRow = lockedId(item.id)
                     Column(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(BgSurface)
-                            .then(if (lockedRow) Modifier.lockedLook() else Modifier.clickable { playGated(allHymns, i, false) }).padding(14.dp)
+                            .then(if (lockedRow) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.HYMNS) else Modifier.clickable { playGated(allHymns, i, false) }).padding(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(if (lockedRow) Icons.Default.Lock else if (current && player.playing) Icons.Default.GraphicEq else Icons.Default.PlayArrow, if (lockedRow) "Locked" else null, tint = if (lockedRow) TextMuted else PurpleText)
@@ -244,7 +244,7 @@ fun MusicScreen(onBack: () -> Unit, full: Boolean, onPaywall: () -> Unit, startT
                     val lockedRow = lockedId(hymnItem(h).id)
                     Column(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(BgSurface)
-                            .then(if (lockedRow) Modifier.lockedLook() else Modifier.clickable { playGated(allHymns, i, false) }).padding(14.dp)
+                            .then(if (lockedRow) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.HYMNS) else Modifier.clickable { playGated(allHymns, i, false) }).padding(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(if (lockedRow) Icons.Default.Lock else if (current && player.playing) Icons.Default.GraphicEq else Icons.Default.PlayArrow, if (lockedRow) "Locked" else null, tint = if (lockedRow) TextMuted else PurpleText)
@@ -272,7 +272,7 @@ fun MusicScreen(onBack: () -> Unit, full: Boolean, onPaywall: () -> Unit, startT
                         val current = player.active && player.currentId == "lib:${item.id}"
                         Column(
                             Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(BgSurface)
-                                .then(if (item.premium && !full) Modifier.lockedLook() else Modifier.clickable { MusicPlayer.play(context, libHymns.filter { m -> full || !m.premium }.map { m -> m.toMusicItem(context) }, libHymns.filter { m -> full || !m.premium }.indexOf(item).coerceAtLeast(0), false) }).padding(14.dp)
+                                .then(if (item.premium && !full) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.HYMNS) else Modifier.clickable { MusicPlayer.play(context, libHymns.filter { m -> full || !m.premium }.map { m -> m.toMusicItem(context) }, libHymns.filter { m -> full || !m.premium }.indexOf(item).coerceAtLeast(0), false) }).padding(14.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(if (current && player.playing) Icons.Default.GraphicEq else Icons.Default.PlayArrow, null, tint = PurpleText)
@@ -309,7 +309,7 @@ fun MusicScreen(onBack: () -> Unit, full: Boolean, onPaywall: () -> Unit, startT
                     val current = player.active && player.currentId == "file:${t.uri}"
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(12.dp)).background(BgSurface)
-                            .then(if (lockedId(t.toItem().id)) Modifier.lockedLook() else Modifier.clickable { playGated(tracks.map { it.toItem() }, i, false) }).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                            .then(if (lockedId(t.toItem().id)) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.HYMNS) else Modifier.clickable { playGated(tracks.map { it.toItem() }, i, false) }).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val lockedRow = lockedId(t.toItem().id)
@@ -340,7 +340,7 @@ fun MusicScreen(onBack: () -> Unit, full: Boolean, onPaywall: () -> Unit, startT
                         val current = player.active && player.currentId == "lib:${item.id}"
                         Column(
                             Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(BgSurface)
-                                .then(if (item.premium && !full) Modifier.lockedLook() else Modifier.clickable { MusicPlayer.play(context, libMusic.filter { m -> full || !m.premium }.map { m -> m.toMusicItem(context) }, libMusic.filter { m -> full || !m.premium }.indexOf(item).coerceAtLeast(0), false) }).padding(14.dp)
+                                .then(if (item.premium && !full) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.HYMNS) else Modifier.clickable { MusicPlayer.play(context, libMusic.filter { m -> full || !m.premium }.map { m -> m.toMusicItem(context) }, libMusic.filter { m -> full || !m.premium }.indexOf(item).coerceAtLeast(0), false) }).padding(14.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(if (current && player.playing) Icons.Default.GraphicEq else Icons.Default.PlayArrow, null, tint = PurpleText)

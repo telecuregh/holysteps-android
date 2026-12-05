@@ -151,9 +151,10 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
             PlanCard(
                 emoji = "⛪", title = if (faith) "Church and groups" else "Groups and teams",
                 subtitle = if (faith) "Complete for your whole church" else "Complete for your whole group",
-                price = "Any size — we set it up for you",
+                price = WebStore.CHURCH_PRICE_LINE,
                 lines = listOf("Everyone gets Complete: all four plans",
                     if (faith) "Plus church tools: a sermon-of-the-week journey, care buddies, check-ins and pastor care" else "Plus group tools to care for everyone together",
+                    "10 people or more, any size: we set it up for you",
                     "Email support@holysteps.org and we'll set up your plan and bill the church directly"),
                 running = WebStore.CHURCH.any { it.id == state.sharedPlan?.planId }
             )

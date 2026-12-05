@@ -473,7 +473,8 @@ fun SermonReflectionCard(state: AppState, onSaveJournal: (String) -> Unit, onNav
 object HomeRanking {
     const val MAX = 3
     /** [SESSION] is the listening session due now, or today's declaration when no session is (RhythmSessionCard). */
-    enum class Card { REFLECTION, SESSION, FIRST_WEEK, SEASON, RIGHT_NOW, FOR_YOU }
+    /** [WEEK_RECAP] is the day-6 "Your week" card (WeekRecapOffer): what they used and the plans that keep it. */
+    enum class Card { REFLECTION, SESSION, WEEK_RECAP, FIRST_WEEK, SEASON, RIGHT_NOW, FOR_YOU }
 
     fun pick(ctx: android.content.Context, state: AppState, uses: List<Habits.Use>): Set<Card> {
         val faith = state.user.contentMode.isFaith
@@ -483,6 +484,9 @@ object HomeRanking {
             // The session due now, or else today's declaration (they share the one card).
             if (ListenPlanner.dueOnHome(ctx, uses) != null ||
                 DeclarationPlanner.dueOnHome(ctx, uses, faith, state.user.canUse(Feature.SANCTUARY_FULL)) != null) add(Card.SESSION)
+            if (!ctx.getSharedPreferences("week_recap", android.content.Context.MODE_PRIVATE).getBoolean("closed", false) &&
+                WeekRecapOffer.due(state.user, PlanClock.now(), state.sharedPlan != null) &&
+                WeekRecapOffer.build(state.user, uses, PlanClock.now()) != null) add(Card.WEEK_RECAP)
             if (!ctx.getSharedPreferences("first_week", android.content.Context.MODE_PRIVATE).getBoolean("closed", false) &&
                 FirstWeek.dayOf(state.user.trialUsedAt, PlanClock.now()) != 0) add(Card.FIRST_WEEK)
             if (faith && SeasonWalks.current(todayString(), state.user.faithTradition == FaithTradition.ORTHODOX) != null) add(Card.SEASON)

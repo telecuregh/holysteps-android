@@ -146,6 +146,20 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
                 "Calories are the total for the walk, including what your body burns at rest.",
             color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp
         )
+        // Share the walk as a picture with the short link (only the numbers above: never the map, route or place).
+        val faithMode = state.user.contentMode.isFaith
+        com.holysteps.app.ui.ShareMomentButton(share = {
+            val prayerWalk = prayerAnswers[record.id] == true || prayed.isNotEmpty()
+            val dist = "${unit.valueText(record.distanceKm, 2)} ${unit.short}"
+            com.holysteps.app.ui.MomentShare(
+                kind = "walk", emoji = if (prayerWalk) "🙏" else "👣",
+                kicker = if (prayerWalk) "Prayer walk" else "Walk done",
+                headline = dist,
+                detail = "${(record.activeSec / 60).coerceAtLeast(1)} min · ${"%,d".format(record.steps)} steps",
+                line = if (faithMode) "Walking with God, one step at a time." else "One step at a time.",
+                message = if (prayerWalk) "I just finished a $dist prayer walk on HolySteps." else "I just walked $dist with HolySteps."
+            )
+        }, label = "Share this walk")
 
         if (prayed.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))

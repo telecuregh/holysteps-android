@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.holysteps.app.ui.theme.*
+import com.holysteps.app.data.paywallReason
 
 data class ToolItem(
     val icon: ImageVector,
@@ -38,13 +39,15 @@ data class ToolItem(
     val sub: String,
     val badge: String? = null,
     /** Set to the plan words ("🔒 Faith plan") when this is a paid feature the person can't use yet: the tile shows
-     *  grayed out with that label and can't be tapped. */
+     *  grayed out with that label (kept fully readable), and a tap opens the plans for it instead of [onClick]. */
     val locked: String? = null,
+    /** The paid feature behind [locked], so a tap opens the plans sheet about it (null: the general plans sheet). */
+    val lockedFor: com.holysteps.app.data.Feature? = null,
     val onClick: () -> Unit
 ) {
     /** The older positional form: (icon, color, title, sub, badge, onClick). */
     constructor(icon: ImageVector, color: Color, title: String, sub: String, badge: String?, onClick: () -> Unit, @Suppress("UNUSED_PARAMETER") positional: Unit = Unit)
-        : this(icon, color, title, sub, badge, null, onClick)
+        : this(icon, color, title, sub, badge, null, null, onClick)
 }
 
 @Composable
@@ -100,16 +103,21 @@ fun ToolTile(item: ToolItem, modifier: Modifier = Modifier) {
                 else Modifier
             )
             .border(1.dp, edge, RoundedCornerShape(r))
-            .then(if (item.locked != null) Modifier.lockedLook()
+            // Locked: grayed out (below), and a tap opens the plans for this feature.
+            .then(if (item.locked != null) Modifier.clickable(role = Role.Button, onClickLabel = com.holysteps.app.i18n.tr("See plans")) {
+                    com.holysteps.app.data.PlansSheet.open(item.lockedFor?.paywallReason() ?: com.holysteps.app.data.PaywallReason.GENERIC)
+                  }
                   else Modifier.clickable(role = Role.Button, onClickLabel = "Open ${item.title}", onClick = item.onClick))
             .padding(14.dp)
     ) {
+        // Only the icon and the words are grayed out; the lock label stays at full strength so it can be read.
+        val dim = if (item.locked != null) Modifier.alpha(LOCKED_ALPHA) else Modifier
         Row(verticalAlignment = Alignment.Top) {
             if (harmony) {
-                HarmonyIconBadge(icon = item.icon, tint = item.color, size = 36.dp)
+                Box(dim) { HarmonyIconBadge(icon = item.icon, tint = item.color, size = 36.dp) }
             } else {
                 Box(
-                    Modifier.size(38.dp).background(item.color.copy(alpha = 0.15f), RoundedCornerShape(11.dp)),
+                    dim.size(38.dp).background(item.color.copy(alpha = 0.15f), RoundedCornerShape(11.dp)),
                     contentAlignment = Alignment.Center
                 ) { Icon(item.icon, contentDescription = null, tint = item.color, modifier = Modifier.size(20.dp)) }
             }
@@ -122,19 +130,34 @@ fun ToolTile(item: ToolItem, modifier: Modifier = Modifier) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text(item.title, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
+        Text(item.title, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp, modifier = dim)
         Spacer(Modifier.height(3.dp))
-        Text(item.sub, color = TextMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
+        Text(item.sub, color = TextMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp, modifier = dim)
     }
 }
 
 
-/** A paid feature the person can't use yet: grayed out, not tappable, and read out as unavailable. */
-fun Modifier.lockedLook(): Modifier = this.alpha(0.45f).semantics { disabled() }
+/** How far a paid feature the person can't use yet is grayed out. */
+const val LOCKED_ALPHA = 0.45f
+
+/**
+ * A paid feature the person can't use yet: grayed out, and a tap opens the plans sheet ([reason] names the plan that
+ * opens it; the general sheet when not given). Read out as a button that shows the plans.
+ */
+fun Modifier.lockedLook(
+    reason: com.holysteps.app.data.PaywallReason = com.holysteps.app.data.PaywallReason.GENERIC,
+    /** False: only the tap; the row grays its own parts with [lockedDim] and keeps its lock label at full strength. */
+    dimAll: Boolean = true,
+): Modifier =
+    this.clickable(role = Role.Button, onClickLabel = com.holysteps.app.i18n.tr("See plans")) { com.holysteps.app.data.PlansSheet.open(reason) }
+        .then(if (dimAll) Modifier.alpha(LOCKED_ALPHA) else Modifier)
+
+/** Grays out one part of a locked row (its icon or words), so the lock label next to it can stay fully readable. */
+fun Modifier.lockedDim(): Modifier = this.alpha(LOCKED_ALPHA)
 
 /** A small "🔒 Faith plan" tag for rows and cards whose feature needs a plan. */
 @Composable
 fun LockTag(text: String, modifier: Modifier = Modifier) {
-    Text(text, color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+    Text(text, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
         modifier = modifier.background(NeutralOverlay(0.08f), CircleShape).padding(horizontal = 8.dp, vertical = 3.dp))
 }

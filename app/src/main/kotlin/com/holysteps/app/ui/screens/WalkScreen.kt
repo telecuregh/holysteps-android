@@ -266,11 +266,11 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
             ToolSection("Train", listOf(
                 ToolItem(Icons.Default.Map, HarmonyRingFaith, PrayerWords.featureName(faithMode),
                     if (faithMode) "Pray for each place you pass" else "A kind thought for each place you pass",
-                    null, locked = if (canMap) null else Feature.PRAYER_WALK_MAP.lockLabel(faithMode)) {
+                    null, locked = if (canMap) null else Feature.PRAYER_WALK_MAP.lockLabel(faithMode), lockedFor = Feature.PRAYER_WALK_MAP) {
                     onNavigate("walk_live?venue=outdoor&prayer=1")
                 },
                 ToolItem(Icons.Default.CameraAlt, HarmonyPeachItalic, "Form Coach", "Squats, push-ups, lunges and more, checked on-device",
-                    null, locked = if (state.user.canUse(Feature.FORM_COACH)) null else Feature.FORM_COACH.lockLabel(faithMode)) { onNavigate("form_coach") },
+                    null, locked = if (state.user.canUse(Feature.FORM_COACH)) null else Feature.FORM_COACH.lockLabel(faithMode), lockedFor = Feature.FORM_COACH) { onNavigate("form_coach") },
                 ToolItem(Icons.Default.SportsGymnastics, HarmonyRingBody, "Workouts",
                     "${libraryRoutines(null, state.user.gender, state.user.lifeStage, state.user.contentMode.isFaith, state.pregnancyWeekOrNull()).size} guided sessions with a coach's voice") { onNavigate("coach") },
                 ToolItem(Icons.Default.FitnessCenter, HarmonyRingBody, "Strength log", "Sets, reps, weight and your bests") { onNavigate("strength_log") },
@@ -335,7 +335,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                     if (faithMode) "Move and pray with friends" else "Move and grow with friends") { onNavigate("habit_circles") },
                 ToolItem(Icons.Default.Flag, HarmonyRingCycle, "Commitments",
                     if (activeCount > 0) "$activeCount pledge${if (activeCount == 1) "" else "s"} in progress" else "Pledge an amount, hit your goal",
-                    null, locked = if (state.user.canUse(Feature.REAL_STAKES)) null else Feature.REAL_STAKES.lockLabel(faithMode)) { onNavigate("challenges") }
+                    null, locked = if (state.user.canUse(Feature.REAL_STAKES)) null else Feature.REAL_STAKES.lockLabel(faithMode), lockedFor = Feature.REAL_STAKES) { onNavigate("challenges") }
             ))
         }
         }

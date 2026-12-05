@@ -82,6 +82,12 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         data object NoActiveEntitlement : PurchaseEvent()
         /** The silent startup check proved the account owns nothing: end purchased premium, show no message. */
         data object Lapsed : PurchaseEvent()
+        /**
+         * Play Billing plans (PlayPlans, outside the US): (productId, purchaseToken) for each one Play says this account
+         * owns. [fresh] = just bought now (say so); false = the startup or restore check (verify quietly). The server
+         * checks each with Google and runs its plans on the account.
+         */
+        data class PlayPlansOwned(val purchases: List<Pair<String, String>>, val fresh: Boolean) : PurchaseEvent()
     }
 
     private val appContext = context.applicationContext
@@ -109,6 +115,12 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     // people who already subscribed to them are still recognised on restore.
     private val subscriptionSkus: List<String>
         get() = PlanTier.entries.map { it.skuId } + SubscriptionPlan.entries.map { it.skuId }
+
+    /** The four plans and Complete sold through Play Billing outside the US (PlayPlans). */
+    private val planSkus: List<String> get() = PlayPlans.PRODUCTS.keys.toList()
+
+    /** Play Billing plans this Play account holds now: productId → purchaseToken (from the last check or purchase). */
+    @Volatile private var ownedPlans: Map<String, String> = emptyMap()
 
     private val billingClient: BillingClient = BillingClient.newBuilder(appContext)
         .setListener(this)
@@ -144,7 +156,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     }
 
     private suspend fun refreshProductDetails() {
-        val subsProducts = subscriptionSkus.map {
+        val subsProducts = (subscriptionSkus + planSkus).map {
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId(it)
                 .setProductType(BillingClient.ProductType.SUBS)
@@ -258,6 +270,50 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         billingClient.launchBillingFlow(activity, flowParams)
     }
 
+    private fun planOffer(item: com.holysteps.app.data.WebStore.Item): Pair<ProductDetails, ProductDetails.SubscriptionOfferDetails>? {
+        val (product, base) = PlayPlans.forItem(item) ?: return null
+        val pd = productDetailsCache[product] ?: return null
+        val offers = pd.subscriptionOfferDetails.orEmpty().filter { it.basePlanId == base }
+        // The plain monthly or yearly price: HolySteps runs no Play free-trial or intro offers.
+        val offer = offers.firstOrNull { it.offerId == null } ?: offers.firstOrNull() ?: return null
+        return pd to offer
+    }
+
+    /** What Play charges for [item] in this person's currency ("€9.99"), or null until Play has answered (or if Play doesn't sell it). */
+    fun formattedPlanPrice(item: com.holysteps.app.data.WebStore.Item): String? = planOffer(item)?.let { recurringPrice(it.second) }
+
+    /**
+     * Opens Play's purchase sheet for [item] (Play Billing outside the US). [accountId] is PlayPlans.obfuscatedAccountId
+     * of the signed-in account. Moving from monthly to yearly on the same plan, or from one plan up to Complete, replaces
+     * the old subscription (the unused time is credited), so nobody pays twice.
+     */
+    fun launchPlanPurchase(activity: Activity, item: com.holysteps.app.data.WebStore.Item, accountId: String) {
+        val found = planOffer(item)
+        if (found == null) {
+            emitFailed("That plan isn't available from Google Play yet. Try again in a moment.")
+            refreshCatalogAsync()
+            return
+        }
+        val (pd, offer) = found
+        val owned = ownedPlans
+        val oldToken = owned[pd.productId]
+            ?: if (pd.productId == "plan_complete") owned.entries.firstOrNull { it.key != "plan_complete" }?.value else null
+        val builder = BillingFlowParams.newBuilder()
+            .setProductDetailsParamsList(listOf(
+                BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(pd).setOfferToken(offer.offerToken).build()
+            ))
+        if (accountId.isNotBlank()) builder.setObfuscatedAccountId(accountId)
+        if (oldToken != null) {
+            builder.setSubscriptionUpdateParams(
+                BillingFlowParams.SubscriptionUpdateParams.newBuilder()
+                    .setOldPurchaseToken(oldToken)
+                    .setSubscriptionReplacementMode(BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION)
+                    .build()
+            )
+        }
+        billingClient.launchBillingFlow(activity, builder.build())
+    }
+
     fun launchShieldPurchase(activity: Activity, count: Int) {
         val sku = skuForShieldCount(count)
         val productDetails = productDetailsCache[sku]
@@ -299,7 +355,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         scope.launch { _events.emit(PurchaseEvent.Failed(message)) }
     }
 
-    private fun handlePurchase(purchase: Purchase, announcePremium: Boolean = true) {
+    private fun handlePurchase(purchase: Purchase, announcePremium: Boolean = true, fromRestore: Boolean = false) {
         when (purchase.purchaseState) {
             Purchase.PurchaseState.PENDING -> {
                 scope.launch { _events.emit(PurchaseEvent.Pending) }
@@ -313,6 +369,21 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             val skus = purchase.products
             val subSku = skus.firstOrNull { it in subscriptionSkus }
             val shieldSku = skus.firstOrNull { it in SHIELD_SKUS }
+            val planSku = skus.firstOrNull { it in planSkus }
+
+            if (planSku != null) {
+                // Acknowledged here, and again by the server if this didn't get through (Play refunds a purchase left
+                // unacknowledged for 3 days). The plan itself switches on only when the server has checked it with Google.
+                if (!purchase.isAcknowledged) {
+                    try {
+                        billingClient.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchase.purchaseToken).build())
+                    } catch (e: Exception) {
+                        Log.e(TAG, "acknowledgePurchase (plan) error", e)
+                    }
+                }
+                ownedPlans = ownedPlans + (planSku to purchase.purchaseToken)
+                if (!fromRestore) _events.emit(PurchaseEvent.PlayPlansOwned(listOf(planSku to purchase.purchaseToken), fresh = true))
+            }
 
             if (subSku != null) {
                 if (!purchase.isAcknowledged) {
@@ -385,6 +456,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             val all = subsResult.purchasesList + inAppResult.purchasesList
             val active = all.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
             if (active.isEmpty()) {
+                ownedPlans = emptyMap()
                 _events.emit(if (explicit) PurchaseEvent.NoActiveEntitlement else PurchaseEvent.Lapsed)
                 return
             }
@@ -392,7 +464,11 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             // who holds two subscriptions (or has changed plan) ends up on the better one, not whichever came last.
             val best = active.filter { p -> p.products.any { it in subscriptionSkus } }
                 .maxByOrNull { p -> p.products.maxOf { rankOfProduct(it) } }
-            active.forEach { handlePurchase(it, announcePremium = it === best) }
+            // Play Billing plans: remembered (for switching plans) and sent to the server together, quietly.
+            val plans = active.mapNotNull { p -> p.products.firstOrNull { it in planSkus }?.let { it to p.purchaseToken } }
+            ownedPlans = plans.toMap()
+            active.forEach { handlePurchase(it, announcePremium = it === best, fromRestore = true) }
+            if (plans.isNotEmpty()) _events.emit(PurchaseEvent.PlayPlansOwned(plans, fresh = explicit))
         } catch (e: Exception) {
             Log.e(TAG, "restorePurchases error", e)
             if (explicit) emitFailed("Couldn't check your purchases. Please try again.")

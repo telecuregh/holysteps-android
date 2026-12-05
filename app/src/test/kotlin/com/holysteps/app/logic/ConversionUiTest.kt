@@ -12,8 +12,10 @@ class ConversionUiTest {
 
     @Test fun yearlySavingComesFromRealPrices() {
         assertEquals(44, savePercent(item(WebStore.Term.MONTH, 14.99), item(WebStore.Term.YEAR, 99.99)))   // Complete
-        assertEquals(64, savePercent(item(WebStore.Term.MONTH, 6.99), item(WebStore.Term.YEAR, 29.99)))    // Cycle
-        assertEquals(37, savePercent(item(WebStore.Term.MONTH, 7.99), item(WebStore.Term.YEAR, 59.99)))    // Fitness
+        assertEquals(65, savePercent(item(WebStore.Term.MONTH, 10.99), item(WebStore.Term.YEAR, 44.99)))   // Cycle
+        assertEquals(44, savePercent(item(WebStore.Term.MONTH, 8.99), item(WebStore.Term.YEAR, 59.99)))    // Fitness
+        assertEquals(62, savePercent(item(WebStore.Term.MONTH, 10.99), item(WebStore.Term.YEAR, 49.99)))   // Wellness
+        assertEquals(40, savePercent(item(WebStore.Term.MONTH, 6.99), item(WebStore.Term.YEAR, 49.99)))    // Faith
         assertNull(savePercent(item(WebStore.Term.MONTH, 5.0), item(WebStore.Term.YEAR, 60.0)))
     }
 

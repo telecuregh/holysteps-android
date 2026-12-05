@@ -3,6 +3,7 @@
 package com.holysteps.app.ui.screens
 
 import com.holysteps.app.ui.components.lockedLook
+import com.holysteps.app.ui.components.lockedDim
 import com.holysteps.app.ui.premium.Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -206,11 +207,13 @@ private fun SleepRow(j: SanctuaryJourney, locked: Boolean, played: Boolean, onCl
         Modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(BgSurface)
             .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-            .then(if (locked) Modifier.lockedLook() else Modifier.clickable(onClick = onClick)).padding(12.dp),
+            .then(if (locked) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.SANCTUARY, dimAll = false) else Modifier.clickable(onClick = onClick)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Locked: the picture and words are grayed out; the lock label on the right stays fully readable.
+        val dim = if (locked) Modifier.lockedDim() else Modifier
         Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+            dim.size(44.dp).clip(RoundedCornerShape(12.dp))
                 .background(HarmonyRingMind.copy(alpha = 0.16f))
                 .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.25f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
@@ -218,7 +221,7 @@ private fun SleepRow(j: SanctuaryJourney, locked: Boolean, played: Boolean, onCl
             Text(if (j.moment == SanctuaryMoment.KIDS) "🧸" else j.soundscape.emoji, fontSize = 20.sp)
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).then(dim)) {
             Text(j.title, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(j.subtitle, color = TextMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
         }

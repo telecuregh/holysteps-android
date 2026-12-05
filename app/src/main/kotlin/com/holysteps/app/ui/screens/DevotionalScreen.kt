@@ -581,7 +581,7 @@ private fun PlanSelectorSheet(
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (isSelected) PurplePrimary.copy(alpha = 0.2f) else NeutralOverlay(0.03f))
                         .border(1.dp, if (isSelected) PurplePrimary else NeutralOverlay(0.08f), RoundedCornerShape(12.dp))
-                        .then(if (!canStart && !isSelected) Modifier.lockedLook() else Modifier.clickable { onSelect(plan.id) })
+                        .then(if (!canStart && !isSelected) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.PREMIUM_DEVOTIONAL) else Modifier.clickable { onSelect(plan.id) })
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

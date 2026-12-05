@@ -237,7 +237,7 @@ private fun SetupView(
                     Modifier.width(138.dp).clip(RoundedCornerShape(14.dp))
                         .background(if (sel) pickFill(PurplePrimary) else BgSurface)
                         .border(1.5.dp, if (sel) pickRing(PurplePrimary) else NeutralOverlay(0.1f), RoundedCornerShape(14.dp))
-                        .then(if (p.plus && !canPlus) Modifier.lockedLook() else Modifier.clickable { planId = p.id }).padding(12.dp)
+                        .then(if (p.plus && !canPlus) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.WALK_PLUS) else Modifier.clickable { planId = p.id }).padding(12.dp)
                 ) {
                     Text(p.emoji, fontSize = 22.sp)
                     Text(p.title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 2)

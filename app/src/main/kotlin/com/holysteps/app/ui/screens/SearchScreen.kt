@@ -1,6 +1,8 @@
 package com.holysteps.app.ui.screens
 
 import com.holysteps.app.ui.components.lockedLook
+import com.holysteps.app.ui.components.lockedDim
+import com.holysteps.app.data.paywallReason
 import com.holysteps.app.data.lockLabel
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.foundation.background
@@ -104,12 +106,14 @@ private fun ResultList(items: List<FeatureSearch.Item>, state: AppState, onNavig
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BgSurface)
                     .border(1.dp, NeutralOverlay(0.08f), RoundedCornerShape(16.dp))
-                    .then(if (paid != null) Modifier.lockedLook() else Modifier.clickable { onNavigate(item.route) }).padding(horizontal = 16.dp, vertical = 12.dp),
+                    .then(if (paid != null) Modifier.lockedLook(paid.paywallReason(), dimAll = false) else Modifier.clickable { onNavigate(item.route) }).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(item.emoji, color = TextSecondary, fontSize = 18.sp)
+                // Locked: the emoji and words are grayed out, the lock label stays fully readable, and a tap opens the plans.
+                val dim = if (paid != null) Modifier.lockedDim() else Modifier
+                Text(item.emoji, color = TextSecondary, fontSize = 18.sp, modifier = dim)
                 Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).then(dim)) {
                     Text(item.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(item.subtitle, color = TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

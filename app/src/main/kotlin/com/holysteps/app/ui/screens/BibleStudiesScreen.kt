@@ -75,7 +75,7 @@ fun BibleStudiesScreen(state: AppState, onBack: () -> Unit, onNavigate: (String)
             val locked = s.journey.premium && !full
             val done = s.journey.id in state.audioSessionCompleted
             Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface)
-                .border(1.dp, NeutralOverlay(0.06f), RoundedCornerShape(14.dp)).then(if (locked) Modifier.lockedLook() else Modifier.clickable { open(s.journey) }).padding(14.dp),
+                .border(1.dp, NeutralOverlay(0.06f), RoundedCornerShape(14.dp)).then(if (locked) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.PREMIUM_JOURNEY) else Modifier.clickable { open(s.journey) }).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(s.journey.title, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
