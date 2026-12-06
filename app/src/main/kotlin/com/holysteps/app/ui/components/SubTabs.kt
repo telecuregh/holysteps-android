@@ -38,7 +38,8 @@ fun SubTabs(
         IsLightTheme -> Color(0xFFFBF8F3)
         else -> accent.copy(alpha = 0.22f)
     }
-    // Up to four sections share the row evenly; more than that scroll sideways so no label gets cut off.
+    // Up to four sections share the row, each as wide as its label needs ("Pray & Listen" gets more than "Bible"),
+    // so no label is cut off; more than four scroll sideways.
     val scrolls = tabs.size > 4
     Row(
         modifier
@@ -54,7 +55,7 @@ fun SubTabs(
         tabs.forEachIndexed { i, label ->
             val on = i == selected
             Box(
-                (if (scrolls) Modifier else Modifier.weight(1f))
+                (if (scrolls) Modifier else Modifier.weight((com.holysteps.app.i18n.tr(label).length.coerceAtLeast(6) + 2).toFloat()))
                     .heightIn(min = 40.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (on) selectedFill else Color.Transparent)
@@ -69,7 +70,8 @@ fun SubTabs(
                     color = if (on) (if (harmony) HarmonyPeachItalic else TextPrimary) else TextMuted,
                     fontSize = 13.sp,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
+                    maxLines = 2,   // a very large font size wraps rather than hiding a word
+                    lineHeight = 15.sp,
                     textAlign = TextAlign.Center
                 )
             }
