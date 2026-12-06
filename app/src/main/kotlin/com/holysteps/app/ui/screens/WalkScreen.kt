@@ -547,7 +547,8 @@ private fun StatCard(icon: androidx.compose.ui.graphics.vector.ImageVector, valu
             // One accent: a gold line icon, the number in plain text.
             Icon(icon, contentDescription = null, tint = GoldText, modifier = Modifier.size(18.dp))
             Spacer(Modifier.height(4.dp))
-            Text(value, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(value, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                style = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
             Text(unit, color = TextMuted, fontSize = 11.sp)
         }
     }
@@ -565,36 +566,11 @@ private fun lastSevenDays(state: AppState): List<Pair<String, Int>> {
 
 @Composable
 private fun WeeklyBars(week: List<Pair<String, Int>>, goal: Int) {
-    val maxVal = (week.maxOfOrNull { it.second } ?: 0).coerceAtLeast(goal).toFloat()
+    // The same steps as before, drawn as the insight charts are: rounded bars, today in gold, a dashed goal line.
+    val ymd = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val days = (week.size - 1 downTo 0).map { ago -> ymd.format(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -ago) }.time) }
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(110.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            week.forEachIndexed { i, (label, steps) ->
-                val isToday = i == week.size - 1
-                val hitGoal = steps >= goal
-                val h = (steps / maxVal * 80f).coerceIn(4f, 80f)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (hitGoal) Icon(Icons.Default.Check, contentDescription = null, tint = GoldText, modifier = Modifier.size(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(26.dp)
-                            .height(h.dp)
-                            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                            .background(
-                                when {
-                                    hitGoal || isToday -> com.holysteps.app.ui.components.ChartGold
-                                    else -> com.holysteps.app.ui.components.ChartNavy
-                                }
-                            )
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(label, color = if (isToday) TextPrimary else TextMuted, fontSize = 11.sp)
-                }
-            }
-        }
+        com.holysteps.app.ui.components.StepBarsChart(days, week.map { it.second }, goal, Modifier.fillMaxWidth())
     }
 }
 

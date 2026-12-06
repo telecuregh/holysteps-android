@@ -64,7 +64,7 @@ fun HomeHarmonyRings(state: AppState, isMale: Boolean, onNavigate: (String) -> U
                 HomeRing("Steps", if (state.todaySteps > 0) "%,d".format(state.todaySteps) else "Walk", GoldPrimary, state.todaySteps.toFloat() / goal) { onNavigate("walk") }
                 HomeRing(if (faithMode) "Prayer" else "Practice", if (prayers > 0) "$prayers/4" else if (faithMode) "Pray" else "Begin", GoldPrimary, prayers / 4f) { onNavigate("faith") }
                 when {
-                    hasCycle -> HomeRing(state.cyclePhase.label, "Day ${state.currentCycleDay}", HarmonyRingCycle,
+                    hasCycle -> HomeRing(state.cyclePhase.label, "Day ${state.currentCycleDay}", GoldPrimary,
                         state.currentCycleDay.toFloat() / state.user.cycleLength.coerceAtLeast(1)) { onNavigate("cycle") }
                     sleepMin != null -> HomeRing("Sleep", "${sleepMin / 60}h ${"%02d".format(sleepMin % 60)}m", GoldPrimary, sleepMin / 480f) { onNavigate("sleep") }
                 }
