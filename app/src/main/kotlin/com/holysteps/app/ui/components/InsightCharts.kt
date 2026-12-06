@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -217,19 +218,19 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.cycleArcs(ring: com
  * a dot for today and the day in the middle. Tiny dots name the arcs.
  */
 @Composable
-fun CycleRingChart(ring: com.holysteps.app.data.Insights.CycleRing, modifier: Modifier = Modifier) {
+fun CycleRingChart(ring: com.holysteps.app.data.Insights.CycleRing, modifier: Modifier = Modifier, side: @Composable ColumnScope.() -> Unit = { RingLegend(ring, ringColors()) }) {
     val c = ringColors()
     val description = I18n.tr("Cycle day {0} of {1}").replace("{0}", "${ring.day}").replace("{1}", "${ring.length}")
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = description }, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(112.dp)) { cycleArcs(ring, c, 9.dp.toPx()) }
+        Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(96.dp)) { cycleArcs(ring, c, 9.dp.toPx()) }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Day ${ring.day}", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Light, style = Tabular)
-                Text("of ${ring.length}", color = TextMuted, fontSize = 11.sp, style = Tabular)
+                Text("Day", color = TextMuted, fontSize = 10.sp)
+                Text("${ring.day}", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, style = Tabular)
             }
         }
         Spacer(Modifier.width(16.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { RingLegend(ring, c) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) { side() }
     }
 }
 
@@ -256,26 +257,24 @@ fun CycleTodayRing(ring: com.holysteps.app.data.Insights.CycleRing, sub: String,
         Box(Modifier.size(184.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(184.dp)) { cycleArcs(ring, c, 12.dp.toPx()) }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Day ${ring.day}", color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.Light, style = Tabular)
-                Text(sub, color = TextMuted, fontSize = 12.sp, style = Tabular)
+                Text(I18n.tr("Day {0}").replace("{0}", "${ring.day}"), color = TextPrimary, fontSize = 32.sp, fontWeight = FontWeight.SemiBold,
+                    style = Tabular, maxLines = 1)
+                Spacer(Modifier.height(4.dp))
+                Text(sub, color = TextMuted, fontSize = 12.sp, style = Tabular, maxLines = 1)
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        // One short line, as on iPhone: period, follicular, fertile and luteal (or period and the other days on a hormonal method).
         val items = buildList {
             add(c.rose to "Period")
             if (ring.phases) {
                 add(c.blue to "Follicular")
-                if (ring.fertileFrom != null) add(c.gold to "Fertile window")
+                if (ring.fertileFrom != null) add(c.gold to "Fertile")
                 add(c.luteal to "Luteal")
-            }
-            add(c.dot to "Today")
+            } else add(c.blue to "Other days")
         }
-        // At most three to a line: two short, even lines read calmer than one crowded one.
-        items.chunked(3).forEachIndexed { i, line ->
-            if (i > 0) Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                line.forEach { (col, label) -> LegendDot(col, label) }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            items.forEach { (col, label) -> LegendDot(col, label) }
         }
     }
 }

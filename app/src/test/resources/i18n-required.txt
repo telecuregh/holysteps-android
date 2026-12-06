@@ -11723,3 +11723,15 @@ Your last cycle was {0} days
 Your last period was {0} days
 Cycle lengths, average {0} days
 Period lengths, average {0} days
+Light flow
+Medium flow
+Heavy flow
+Very heavy flow
+Tap each day you bled. Nothing is saved until you tap Save.
+Not marked. Pick a flow to mark it.
+Spotting isn't counted as a period day.
+Lighter days are periods you logged earlier by their first day. Tap one to mark that period day by day.
+Next period in about {0} days
+Day
+Likely {0}
+Fertile {0}

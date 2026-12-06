@@ -66,10 +66,17 @@ fun HomeInsights(state: AppState, onNavigate: (String) -> Unit) {
     Spacer(Modifier.height(4.dp))
     week?.let { StepWeekCard(it) { onNavigate("weekly_report") } }
     ring?.let { r ->
+        // As on iPhone: the ring with the day in it, and beside it the day of the cycle, one line for the phase and,
+        // in the last days before a period, about how many are left.
         InsightCard("YOUR CYCLE", Modifier.clickable(role = Role.Button) { onNavigate("cycle") }) {
-            CycleRingChart(r, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(10.dp))
-            MeaningLine(Insights.cyclePhaseLine(r.phase, r.day, faith))
+            CycleRingChart(r, Modifier.fillMaxWidth()) {
+                Text(com.holysteps.app.i18n.I18n.tr("Day {0} of about {1}").replace("{0}", "${r.day}").replace("{1}", "${r.length}"),
+                    color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                MeaningLine(Insights.cyclePhaseLine(r.phase, r.day, faith))
+                val left = state.user.cycleLength - r.day + 1
+                if (left in 2..10 && r.phase != com.holysteps.app.data.CyclePhase.MENSTRUAL)
+                    Text(com.holysteps.app.i18n.I18n.tr("Next period in about {0} days").replace("{0}", "$left"), color = TextMuted, fontSize = 11.sp)
+            }
         }
     }
     if (patterns.isNotEmpty()) PatternsCard(patterns.take(2))

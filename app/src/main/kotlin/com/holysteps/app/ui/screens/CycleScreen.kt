@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.PregnantWoman
+import androidx.compose.material.icons.outlined.TripOrigin
 import androidx.compose.material3.*
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.*
@@ -737,10 +738,11 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                         PredictionRange.forNext(state.periodStarts, pred.nextPeriodDate, CycleModel.irregular(state.user.cycleRegularity, state.user.cycleConditions),
                             state.user.lifeStage == LifeStage.PERIMENOPAUSE, pred.source.takeIf { it.confirms }, pred.lutealDays)
                     }
-                    PredCard(com.holysteps.app.ui.components.ChartRose, CycleModel.bleedLabel(state.birthControl), prettyDate(pred.nextPeriodDate),
-                        range?.let { "${prettyDate(it.earliest)} – ${prettyDate(it.latest)}" }, Modifier.weight(1f))
-                    if (showOv) PredCard(com.holysteps.app.ui.components.ChartGold, "Ovulation", prettyDate(pred.ovulationDate),
-                        "Estimate", Modifier.weight(1f))
+                    // As on iPhone: a small gold icon and label, the date, and the likely days under it.
+                    PredCard(androidx.compose.material.icons.Icons.Filled.WaterDrop, CycleModel.bleedLabel(state.birthControl), prettyDate(pred.nextPeriodDate),
+                        range?.let { com.holysteps.app.i18n.I18n.tr("Likely {0}").replace("{0}", dayRange(it.earliest, it.latest)) }, Modifier.weight(1f))
+                    if (showOv) PredCard(androidx.compose.material.icons.Icons.Outlined.TripOrigin, "Ovulation", prettyDate(pred.ovulationDate),
+                        com.holysteps.app.i18n.I18n.tr("Fertile {0}").replace("{0}", dayRange(pred.fertileWindowStart, pred.fertileWindowEnd)), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
                 PredictionRangeCard(state, pred.nextPeriodDate)
@@ -1118,21 +1120,26 @@ private fun HistoryCard(label: String, lengths: List<com.holysteps.app.data.Insi
 }
 
 @Composable
-private fun PredCard(dot: Color, label: String, value: String, sub: String?, modifier: Modifier = Modifier) {
-    // One label, one big date, one small range line; the dot is the only color.
+private fun PredCard(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, sub: String?, modifier: Modifier = Modifier) {
+    // One small gold icon and label, one big date, one small line of likely days.
+    val tnum = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
     GlassCard(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
-            Spacer(Modifier.width(8.dp))
-            Text(com.holysteps.app.i18n.I18n.tr(label).uppercase(), color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1)
+            androidx.compose.material3.Icon(icon, contentDescription = null, tint = HarmonyAccent, modifier = Modifier.size(13.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, color = TextMuted, fontSize = 12.sp, maxLines = 1)
         }
         Spacer(Modifier.height(8.dp))
-        Text(value, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Light, maxLines = 1,
-            style = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
-        if (sub != null) Text(sub, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp,
-            style = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+        Text(value, color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = tnum)
+        if (sub != null) Text(sub, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1, style = tnum)
     }
 }
+
+/** "Mar 3–7", or "Mar 30 – Apr 3" across months (and in Spanish, where the day comes first). */
+private fun dayRange(a: String, b: String): String =
+    if (!com.holysteps.app.i18n.I18n.spanish && a.length == 10 && b.length == 10 && a.substring(0, 7) == b.substring(0, 7))
+        prettyDate(a) + "–" + b.substring(8, 10).trimStart('0')
+    else prettyDate(a) + " – " + prettyDate(b)
 
 @Composable
 private fun CycleStrip(state: AppState) {

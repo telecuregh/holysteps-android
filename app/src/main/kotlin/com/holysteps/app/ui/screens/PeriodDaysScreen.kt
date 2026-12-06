@@ -5,15 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,11 +24,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,7 +50,15 @@ import java.util.Locale
 
 private val PeriodRose = Color(0xFFF43F5E)
 private val MONTHS = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
-private val WEEKDAYS = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")   // US: weeks start on Sunday
+/** Sunday first, the way US calendars are laid out; one letter each, in the app's language. */
+private fun weekdayLetters(): List<String> =
+    if (I18n.spanish) listOf("D", "L", "M", "M", "J", "V", "S") else listOf("S", "M", "T", "W", "T", "F", "S")
+
+/** The chooser's words: "Light" or "Heavy" alone mean other things elsewhere in the app's Spanish. */
+private val FLOW_LABELS = mapOf(
+    PeriodDays.SPOTTING to "Spotting", PeriodDays.LIGHT to "Light flow", PeriodDays.MEDIUM to "Medium flow",
+    PeriodDays.HEAVY to "Heavy flow", PeriodDays.VERY_HEAVY to "Very heavy flow",
+)
 
 /** How far back the calendar goes (the cycle history keeps the last 24 periods). */
 private const val MONTHS_BACK = 24
@@ -117,7 +125,6 @@ internal fun PeriodDaysEditor(
     var ask by remember { mutableStateOf(openAsk?.let { today to it }) }
     var removeAsk by remember { mutableStateOf<String?>(null) }
 
-    var monthOffset by rememberSaveable { mutableIntStateOf(0) }    // 0 = this month
     var selected by rememberSaveable { mutableStateOf(if (today in draft.days && today !in saved.days) today else "") }
     var askLeave by remember { mutableStateOf(false) }
     val dirty = draft.days != saved.days || draft.converted.isNotEmpty() || draft.newStarts != saved.newStarts
@@ -140,140 +147,132 @@ internal fun PeriodDaysEditor(
         // A dialog sits in its own window: the glass themes' background is see-through (BgDark is transparent), so
         // the screen gets a solid color of its own and nothing behind it shows through.
         val screenBg = (if (BgDark.alpha < 1f) SolidSurface else BgDark).copy(alpha = 1f)
+        // A tap on a day: marks or unmarks it (asking first when it may be a new period), and selects it for the flow.
+        fun dayTapped(d: String, flow: String = PeriodDays.MEDIUM) {
+            if (d > today) return
+            selected = d
+            val fold = if (d in draft.days || d == lastTap) null
+                else PeriodDays.foldsInto(draft.days, legacy.filter { it !in draft.converted }, draft.newStarts, shownLegacy, d)
+            if (fold != null) ask = d to fold
+            else tapped(d) { PeriodDays.tap(it, legacy.filter { l -> l !in it.converted }, d, flow, periodLength, today) }
+        }
+        val sel = selected.ifBlank { today }
         Column(Modifier.fillMaxSize().background(screenBg)) {
             // ── Title ──
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { leave() }) { Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = TextPrimary) }
                 Text("Period days", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-                Text("Tap the days you had your period, and tap again to unmark one. A new period fills in your usual length; untap any day that's wrong.",
-                    color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
-                Spacer(Modifier.height(14.dp))
+            // ── Header (stays put): what to do, the key, and the weekdays ──
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 6.dp, bottom = 8.dp)) {
+                Text("Tap each day you bled. Nothing is saved until you tap Save.", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+                if (shownLegacy.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Lighter days are periods you logged earlier by their first day. Tap one to mark that period day by day.",
+                        color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                Legend(hasLegacy = shownLegacy.isNotEmpty(), hasPredicted = predicted.isNotEmpty())
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    weekdayLetters().forEach {
+                        Text(it, color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(HarmonyGoldEdge.copy(alpha = 0.2f)))
 
-                // ── Month ──
+            // ── Months: this month at the top, back two years ──
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp)) {
                 val ty = today.substring(0, 4).toInt(); val tm = today.substring(5, 7).toInt()
-                val index = ty * 12 + (tm - 1) - monthOffset
-                val year = index / 12; val month = index % 12 + 1
-                val first = String.format(Locale.US, "%04d-%02d-01", year, month)
-                val nextFirst = String.format(Locale.US, "%04d-%02d-01", (index + 1) / 12, (index + 1) % 12 + 1)
-                val daysInMonth = SeasonDates.daysBetween(first, nextFirst)
-                val lead = Math.floorMod(SeasonDates.epochDay(first) + 4, 7L).toInt()   // 1970-01-01 was a Thursday; Sunday = 0
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { if (monthOffset < MONTHS_BACK) monthOffset++ }, enabled = monthOffset < MONTHS_BACK) {
-                        Icon(Icons.Filled.ChevronLeft, contentDescription = tr("Previous month"),
-                            tint = if (monthOffset < MONTHS_BACK) TextPrimary else TextSubtle.copy(alpha = 0.4f))
-                    }
-                    Text(tr(MONTHS[month - 1]) + " " + year, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { if (monthOffset > 0) monthOffset-- }, enabled = monthOffset > 0) {
-                        Icon(Icons.Filled.ChevronRight, contentDescription = tr("Next month"),
-                            tint = if (monthOffset > 0) TextPrimary else TextSubtle.copy(alpha = 0.4f))
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    WEEKDAYS.forEach { Text(it, color = TextMuted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)) }
-                }
-                // Swipe right for the month before, left for the month after (no slide animation: it simply changes).
-                Column(Modifier.fillMaxWidth().pointerInput(monthOffset) {
-                    var dx = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { dx = 0f },
-                        onDragEnd = {
-                            if (dx > 120f && monthOffset < MONTHS_BACK) monthOffset++
-                            else if (dx < -120f && monthOffset > 0) monthOffset--
-                        },
-                        onHorizontalDrag = { _, amount -> dx += amount }
-                    )
-                }) {
-                    // Always six weeks, so the screen doesn't jump from month to month.
-                    for (week in 0 until 6) {
-                        Row(Modifier.fillMaxWidth()) {
-                            for (col in 0 until 7) {
-                                val n = week * 7 + col - lead + 1
-                                Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
-                                    if (n in 1..daysInMonth) {
-                                        val d = SeasonDates.plusDays(first, n - 1)
-                                        DayCell(
-                                            day = n, flow = draft.days[d], legacy = d in shownLegacy, predicted = d in predicted,
-                                            today = d == today, future = d > today, selected = d == selected,
-                                            label = tr(MONTHS[month - 1]) + " " + n,
-                                            onTap = {
-                                                // A few days after a period with a gap before it: is it a new period?
-                                                val fold = if (d in draft.days || d == lastTap) null
-                                                    else PeriodDays.foldsInto(draft.days, legacy.filter { it !in draft.converted }, draft.newStarts, shownLegacy, d)
-                                                if (fold != null) ask = d to fold
-                                                else {
-                                                    val t = tapped(d) { PeriodDays.tap(it, legacy.filter { l -> l !in it.converted }, d, PeriodDays.MEDIUM, periodLength, today) }
-                                                    selected = if (d in t.days) d else ""
-                                                }
-                                            },
-                                            // Press and hold: a marked day's flow; a lighter day (logged earlier) can be removed.
-                                            onHold = {
-                                                val legacyStart = shownLegacyStarts[d]
-                                                if (legacyStart != null) removeAsk = legacyStart
-                                                else if (d in draft.days) selected = d
-                                            },
-                                        )
+                for (back in 0..MONTHS_BACK) {
+                    val index = ty * 12 + (tm - 1) - back
+                    val year = index / 12; val month = index % 12 + 1
+                    val first = String.format(Locale.US, "%04d-%02d-01", year, month)
+                    val nextFirst = String.format(Locale.US, "%04d-%02d-01", (index + 1) / 12, (index + 1) % 12 + 1)
+                    val daysInMonth = SeasonDates.daysBetween(first, nextFirst)
+                    val lead = Math.floorMod(SeasonDates.epochDay(first) + 4, 7L).toInt()   // 1970-01-01 was a Thursday; Sunday = 0
+                    val weeks = (lead + daysInMonth + 6) / 7
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(tr(MONTHS[month - 1]) + " " + year, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.semantics { heading() })
+                        Spacer(Modifier.height(8.dp))
+                        for (week in 0 until weeks) {
+                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                for (col in 0 until 7) {
+                                    val n = week * 7 + col - lead + 1
+                                    Box(Modifier.weight(1f).height(44.dp), contentAlignment = Alignment.Center) {
+                                        if (n in 1..daysInMonth) {
+                                            val d = SeasonDates.plusDays(first, n - 1)
+                                            DayCell(
+                                                day = n, flow = draft.days[d], legacy = d in shownLegacy, predicted = d in predicted,
+                                                today = d == today, future = d > today, selected = d == sel,
+                                                label = tr(MONTHS[month - 1]) + " " + n,
+                                                onTap = { dayTapped(d) },
+                                                // Press and hold a lighter day (logged earlier) to remove that period.
+                                                onHold = {
+                                                    val legacyStart = shownLegacyStarts[d]
+                                                    if (legacyStart != null) removeAsk = legacyStart else selected = d
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Legend(hasLegacy = shownLegacy.isNotEmpty(), hasPredicted = predicted.isNotEmpty())
-                if (shownLegacy.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("Lighter days are periods you logged before each day was kept. Tap one to edit that period, or press and hold it to remove it.",
-                        color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
-                }
+            }
 
-                // ── Flow for the selected day ──
-                Spacer(Modifier.height(16.dp))
-                val selFlow = draft.days[selected]
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SolidSurface).padding(14.dp)) {
-                    if (selFlow == null) {
-                        Text("Mark a day to set its flow", color = TextMuted, fontSize = 13.sp)
-                        Text("Press and hold a marked day to change its flow.", color = TextSubtle, fontSize = 12.sp)
-                    } else {
-                        Text("Flow on ${dayLabel(selected)}", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PeriodDays.FLOWS.forEach { f ->
-                                val on = f == selFlow
-                                Box(
-                                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                        .background(if (on) PeriodRose.copy(alpha = 0.85f) else NeutralOverlay(0.05f))
-                                        .border(1.dp, if (on) PeriodRose else HarmonyGoldEdge.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                                        .clickable { update(PeriodDays.setFlow(draft, selected, f)) }
-                                        .semantics { role = Role.RadioButton }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) { Text(PeriodDays.label(f), color = if (on) Color.White else TextSecondary, fontSize = 12.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) }
-                            }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Text("Spotting doesn't count as a period.", color = TextSubtle, fontSize = 11.sp)
-                        PeriodDays.periods(draft.days).firstOrNull { selected >= it.start && selected <= it.lastDay }?.let { p ->
-                            Text("This period: ${p.lengthDays} days", color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            // ── Flow for the chosen day, then Cancel / Save (above the phone's own navigation bar) ──
+            val selFlow = draft.days[sel]
+            Box(Modifier.fillMaxWidth().height(1.dp).background(HarmonyGoldEdge.copy(alpha = 0.2f)))
+            Column(Modifier.fillMaxWidth().background(SolidSurface).navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)) {
+                Text("Flow on ${dayLabel(sel)}", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PeriodDays.FLOWS.forEach { f ->
+                        val on = f == selFlow
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 50.dp).clip(RoundedCornerShape(12.dp))
+                                .background(if (on) HarmonyGoldButton.copy(alpha = 0.22f) else NeutralOverlay(0.05f))
+                                .border(1.dp, if (on) HarmonyGoldEdge else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+                                .clickable(enabled = sel <= today) {
+                                    if (sel in draft.days) update(PeriodDays.setFlow(draft, sel, f)) else dayTapped(sel, f)
+                                }
+                                .semantics { role = Role.RadioButton; this.selected = on }
+                                .padding(vertical = 6.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            FlowDrops(f)
+                            Spacer(Modifier.height(3.dp))
+                            Text(FLOW_LABELS[f] ?: PeriodDays.label(f), color = if (on) TextPrimary else TextSecondary, fontSize = 11.sp,
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center,
+                                lineHeight = 13.sp, maxLines = 2)
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-            }
-
-            // ── Cancel / Save ──
-            // Cancel and Save sit above the phone's own navigation bar (a full-screen dialog draws under it), with room to tap.
-            Row(Modifier.fillMaxWidth().background(SolidSurface).navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { leave() }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)) {
-                    Text("Cancel", color = TextPrimary)
+                Spacer(Modifier.height(8.dp))
+                when (selFlow) {
+                    null -> Text("Not marked. Pick a flow to mark it.", color = TextMuted, fontSize = 11.sp)
+                    PeriodDays.SPOTTING -> Text("Spotting isn't counted as a period day.", color = TextMuted, fontSize = 11.sp)
+                    else -> PeriodDays.periods(draft.days).firstOrNull { sel >= it.start && sel <= it.lastDay }?.let { p ->
+                        Text("This period: ${p.lengthDays} days", color = TextMuted, fontSize = 11.sp)
+                    }
                 }
-                Button(
-                    onClick = { save() }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
-                ) { Text("Save", color = HarmonyOnGold, fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = { leave() }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(50),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, HarmonyGoldEdge.copy(alpha = 0.55f))) {
+                        Text("Cancel", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Button(
+                        onClick = { save() }, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
+                    ) { Text("Save", color = HarmonyOnGold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                }
             }
         }
 
@@ -313,55 +312,64 @@ internal fun PeriodDaysEditor(
     }
 }
 
-/** One day: filled rose for a logged day (deeper for heavier flow), a dot for spotting, lighter for a period logged
- *  earlier, a dashed outline for the predicted period, a ring for today. Future days are shown but can't be tapped. */
+/** One day: filled rose for a period day, a small dot under the number for spotting, lighter rose for a period logged
+ *  earlier, a dashed outline for the predicted period, a fine ring for today and a gold ring for the chosen day. Future
+ *  days are shown but can't be tapped. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DayCell(
     day: Int, flow: String?, legacy: Boolean, predicted: Boolean, today: Boolean, future: Boolean, selected: Boolean,
     label: String, onTap: () -> Unit, onHold: () -> Unit,
 ) {
-    val fill = when (flow) {
-        PeriodDays.HEAVY, PeriodDays.VERY_HEAVY -> PeriodRose
-        PeriodDays.MEDIUM -> PeriodRose.copy(alpha = 0.8f)
-        PeriodDays.LIGHT -> PeriodRose.copy(alpha = 0.5f)
-        else -> if (legacy) PeriodRose.copy(alpha = 0.22f) else Color.Transparent
-    }
-    val ring = when { selected -> TextPrimary; today -> HarmonyGoldEdge; else -> Color.Transparent }
-    val dashed = predicted && flow == null && !legacy
-    val numberColor = when {
-        future -> TextSubtle.copy(alpha = 0.45f)
-        flow == PeriodDays.VERY_HEAVY || flow == PeriodDays.HEAVY || flow == PeriodDays.MEDIUM -> Color.White
-        else -> TextPrimary
-    }
+    val bleeding = flow != null && flow != PeriodDays.SPOTTING
+    val spotting = flow == PeriodDays.SPOTTING
+    val earlier = flow == null && legacy
+    val dashed = flow == null && !legacy && predicted
+    val ringColor = when { selected -> HarmonyGoldEdge; today -> TextPrimary.copy(alpha = 0.75f); else -> Color.Transparent }
+    val ringWidth = if (selected) 2.dp else 1.5.dp
     val desc = buildString {
         append(label)
-        if (flow != null) append(", ").append(tr(PeriodDays.label(flow)))
-        else if (legacy) append(", ").append(tr("Logged earlier"))
+        if (bleeding) append(", ").append(tr(FLOW_LABELS[flow] ?: "Period"))
+        else if (spotting) append(", ").append(tr("Spotting"))
+        else if (earlier) append(", ").append(tr("Logged earlier"))
         else if (predicted) append(", ").append(tr("Predicted"))
         if (today) append(", ").append(tr("Today"))
     }
     Box(
         // The whole cell takes the tap (a bigger target than the circle drawn in it).
-        Modifier.fillMaxSize().clip(CircleShape)
+        Modifier.fillMaxSize()
             .then(if (future) Modifier else Modifier.combinedClickable(onClick = onTap, onLongClick = onHold))
-            .semantics { contentDescription = desc; if (!future) role = Role.Checkbox }
-            .padding(2.dp)
-            .border(2.dp, ring, CircleShape)
-            .padding(3.dp)
-            .clip(CircleShape)
-            .background(fill)
+            .semantics { contentDescription = desc; if (!future) role = Role.Button; this.selected = selected }
             .drawBehind {
-                if (dashed) drawCircle(PeriodRose, radius = size.minDimension / 2 - 1.dp.toPx(),
-                    style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
-                if (flow == PeriodDays.SPOTTING) {
-                    drawCircle(PeriodRose, radius = size.minDimension / 2 - 1.dp.toPx(), style = Stroke(width = 1.dp.toPx()))
-                    drawCircle(PeriodRose, radius = 2.5.dp.toPx(), center = Offset(size.width / 2, size.height - 6.dp.toPx()))
+                val c = Offset(size.width / 2f, size.height / 2f)
+                val inner = 17.dp.toPx()
+                when {
+                    bleeding -> drawCircle(PeriodRose, inner, c)
+                    earlier -> drawCircle(PeriodRose.copy(alpha = 0.3f), inner, c)
+                    dashed -> drawCircle(PeriodRose.copy(alpha = 0.85f), inner - 0.75.dp.toPx(), c,
+                        style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
                 }
+                if (ringColor != Color.Transparent) drawCircle(ringColor, 20.5.dp.toPx() - ringWidth.toPx() / 2f, c, style = Stroke(width = ringWidth.toPx()))
             },
         contentAlignment = Alignment.Center
     ) {
-        Text("$day", color = numberColor, fontSize = 14.sp, fontWeight = if (today || flow != null) FontWeight.Bold else FontWeight.Normal)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("$day", fontSize = 14.sp, fontWeight = if (today) FontWeight.Bold else FontWeight.Normal,
+                color = when { bleeding -> Color.White; future -> TextMuted.copy(alpha = 0.45f); else -> TextPrimary })
+            if (spotting) Box(Modifier.padding(top = 1.dp).size(5.dp).clip(CircleShape).background(PeriodRose))
+        }
+    }
+}
+
+/** One outlined drop for spotting, then one, two, three and four drops as the flow gets heavier. */
+@Composable
+private fun FlowDrops(flow: String) {
+    val n = PeriodDays.FLOWS.indexOf(flow).coerceAtLeast(1)
+    Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+        repeat(n) {
+            Icon(if (flow == PeriodDays.SPOTTING) Icons.Outlined.WaterDrop else Icons.Filled.WaterDrop, contentDescription = null,
+                tint = PeriodRose, modifier = Modifier.size(11.dp))
+        }
     }
 }
 
@@ -369,21 +377,26 @@ private fun DayCell(
 private fun Legend(hasLegacy: Boolean, hasPredicted: Boolean) {
     @Composable
     fun Item(text: String, swatch: @Composable () -> Unit) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 14.dp, bottom = 4.dp)) {
-            swatch(); Spacer(Modifier.width(6.dp)); Text(text, color = TextMuted, fontSize = 11.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 14.dp, bottom = 6.dp)) {
+            Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) { swatch() }
+            Spacer(Modifier.width(6.dp)); Text(text, color = TextSecondary, fontSize = 11.sp, maxLines = 1)
         }
     }
     FlowRowCompat {
-        Item("Period") { Box(Modifier.size(12.dp).clip(CircleShape).background(PeriodRose.copy(alpha = 0.8f))) }
-        Item("Spotting") { Box(Modifier.size(12.dp).clip(CircleShape).border(1.dp, PeriodRose, CircleShape)) }
-        if (hasLegacy) Item("Logged earlier") { Box(Modifier.size(12.dp).clip(CircleShape).background(PeriodRose.copy(alpha = 0.22f))) }
+        Item("Period") { Box(Modifier.fillMaxSize().clip(CircleShape).background(PeriodRose)) }
+        Item("Spotting") {
+            Box(Modifier.fillMaxSize().border(1.dp, TextMuted.copy(alpha = 0.4f), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(5.dp).clip(CircleShape).background(PeriodRose))
+            }
+        }
+        if (hasLegacy) Item("Logged earlier") { Box(Modifier.fillMaxSize().clip(CircleShape).background(PeriodRose.copy(alpha = 0.3f))) }
         if (hasPredicted) Item("Predicted") {
-            Box(Modifier.size(12.dp).drawBehind {
-                drawCircle(PeriodRose, radius = size.minDimension / 2 - 0.5.dp.toPx(),
-                    style = Stroke(width = 1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))))
+            Box(Modifier.fillMaxSize().drawBehind {
+                drawCircle(PeriodRose.copy(alpha = 0.85f), radius = size.minDimension / 2 - 0.75.dp.toPx(),
+                    style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))))
             })
         }
-        Item("Today") { Box(Modifier.size(12.dp).border(2.dp, HarmonyGoldEdge, CircleShape)) }
+        Item("Today") { Box(Modifier.fillMaxSize().border(1.5.dp, TextPrimary.copy(alpha = 0.75f), CircleShape)) }
     }
 }
 
