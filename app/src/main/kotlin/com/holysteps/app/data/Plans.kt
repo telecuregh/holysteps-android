@@ -121,7 +121,7 @@ enum class Plan(
         listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans, with month and year statistics",
             "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Heart insights from your ring or watch"),
         7.99, 59.99),
-    CYCLE("cycle", "Cycle", "Cycle", "🌸", "For women — know your body and your season", "For women — know your body and your season",
+    CYCLE("cycle", "Women's Health", "Women's Health", "🌸", "For women — know your body and your season", "For women — know your body and your season",
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
