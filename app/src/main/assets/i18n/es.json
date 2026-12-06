@@ -22789,5 +22789,22 @@
 "BABY": "BEBÉ",
 "LINK": "VINCULAR",
 "{0} of 4 done today": "{0} de 4 hechos hoy",
-"{0} of 4 done · {1} steps so far": "{0} de 4 hechos · {1} pasos hasta ahora"
+"{0} of 4 done · {1} steps so far": "{0} de 4 hechos · {1} pasos hasta ahora",
+"of {0} · menstrual": "de {0} · menstrual",
+"of {0} · follicular": "de {0} · folicular",
+"of {0} · ovulation": "de {0} · ovulación",
+"of {0} · luteal": "de {0} · lútea",
+"of {0} · bleeding days": "de {0} · días de sangrado",
+"avg {0}": "prom. {0}",
+"Steps for the last 7 days. Today {0}.": "Pasos de los últimos 7 días. Hoy {0}.",
+"Estimate": "Estimación",
+"Log period": "Registrar periodo",
+"Your cycle history": "Tu historial del ciclo",
+"Log two periods and your cycle history appears here": "Registra dos periodos y tu historial del ciclo aparecerá aquí",
+"Average cycle": "Ciclo promedio",
+"Average period": "Periodo promedio",
+"Your last cycle was {0} days": "Tu último ciclo duró {0} días",
+"Your last period was {0} days": "Tu último periodo duró {0} días",
+"Cycle lengths, average {0} days": "Duración de los ciclos, promedio de {0} días",
+"Period lengths, average {0} days": "Duración de los periodos, promedio de {0} días"
 }

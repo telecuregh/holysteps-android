@@ -11706,3 +11706,20 @@ BABY
 LINK
 {0} of 4 done today
 {0} of 4 done · {1} steps so far
+of {0} · menstrual
+of {0} · follicular
+of {0} · ovulation
+of {0} · luteal
+of {0} · bleeding days
+avg {0}
+Steps for the last 7 days. Today {0}.
+Estimate
+Log period
+Your cycle history
+Log two periods and your cycle history appears here
+Average cycle
+Average period
+Your last cycle was {0} days
+Your last period was {0} days
+Cycle lengths, average {0} days
+Period lengths, average {0} days
