@@ -1,0 +1,1807 @@
+rules_version = '2';
+
+// HolySteps Firestore security rules.
+//
+// Architecture note: there is no backend server or Cloud Functions layer
+// (Spark/free plan only) — every write below is issued directly by a
+// client. Joining a league/group/duel is implemented client-side with
+// FieldValue.arrayUnion(uid), never a read-then-rewrite of the whole
+// array, so a user can join something they cannot yet read. These rules
+// are written to match that pattern exactly: "only memberUids changed,
+// and every previously-present member is still present" is accepted as
+// a legitimate join, without requiring the joining client to already be
+// a member.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Banned accounts can't post. A person whose profile hasn't been saved yet isn't banned (and can't delete theirs).
+    function notBanned() {
+      let p = /databases/$(database)/documents/users/$(request.auth.uid);
+      return !exists(p) || get(p).data.get('banned', false) != true;
+    }
+
+    // A time stamp (milliseconds) that has to be the server's time, request.time, give or take a phone clock's drift:
+    // at most 5 minutes ahead, and at most a day behind (a post written offline reaches the server later). Nobody can
+    // date a post into the future to keep it pinned at the top of a feed. The apps take this time from the server's
+    // clock (PlanClock on Android).
+    function nearServerTime(v) {
+      return v is number
+        && v <= request.time.toMillis() + 300000
+        && v >= request.time.toMillis() - 86400000;
+    }
+
+    // ---------------- Plans for doing things with others ----------------
+    // Groups and anything done with other people need a plan; a church needs all four (Complete, or a Family or
+    // Church seat). The free week counts (it sets all four end dates). An admin grant and an older full-access code
+    // count as everything.
+    function me() {
+      let p = /databases/$(database)/documents/users/$(request.auth.uid);
+      return !exists(p) ? {} : get(p).data;
+    }
+    function planLive(u, field) {
+      return u.get(field, 0) is number && u.get(field, 0) > request.time.toMillis();
+    }
+    function olderFullAccess(u) {
+      return u.get('adminGrantedPremium', false) == true
+        || (u.get('isPremium', false) == true
+            && !(u.get('subscriptionTier', 0) in [1, 2, 3, 4])
+            && (u.get('premiumExpiresAt', 0) == 0 || u.get('premiumExpiresAt', 0) > request.time.toMillis()));
+    }
+    function hasAnyPlan() {
+      let u = me();
+      // An older plan counts only until its end date (0 = no end); the hourly sweep then clears it on the server too.
+      return olderFullAccess(u)
+        || (u.get('isPremium', false) == true && (u.get('premiumExpiresAt', 0) == 0 || u.get('premiumExpiresAt', 0) > request.time.toMillis()))
+        || planLive(u, 'faithEndsAt') || planLive(u, 'fitnessEndsAt') || planLive(u, 'cycleEndsAt') || planLive(u, 'wellnessEndsAt');
+    }
+    // Family Faith Relay comes with the Faith plan (every older tier included faith).
+    function hasFaithPlan() {
+      let u = me();
+      return olderFullAccess(u)
+        || (u.get('isPremium', false) == true && (u.get('premiumExpiresAt', 0) == 0 || u.get('premiumExpiresAt', 0) > request.time.toMillis()))
+        || planLive(u, 'faithEndsAt');
+    }
+    function hasAllPlans() {
+      let u = me();
+      return olderFullAccess(u)
+        || (planLive(u, 'faithEndsAt') && planLive(u, 'fitnessEndsAt') && planLive(u, 'cycleEndsAt') && planLive(u, 'wellnessEndsAt'));
+    }
+    // The person who bought a Church plan: the first seat switched on from a church code, still running.
+    function churchPlanBuyer() {
+      let code = me().get('planLicenseCode', '');
+      let p = /databases/$(database)/documents/licenses/$(code);
+      return code is string && code != '' && exists(p)
+        && get(p).data.get('planId', '').matches('church.*')
+        && get(p).data.get('revoked', false) != true
+        && get(p).data.get('redeemedByUids', []).size() > 0
+        && get(p).data.redeemedByUids[0] == request.auth.uid
+        && hasAllPlans();
+    }
+
+    // ---------------- Step integrity ----------------
+    // Step totals come from phones, so nothing here can prove a step was walked. What these rules can do is refuse
+    // what no honest phone would send:
+    //
+    //  - A total may only grow as fast as time passes. Steps counted since a start date can be at most the account's
+    //    daily allowance times the days gone by on the SERVER's clock (today counts, plus one day for time zones). A
+    //    week of honest walking with no signal still fits when the phone comes back; a dump of a million steps doesn't.
+    //  - The daily allowance belongs to the account and is set by the HolySteps server in trust/{uid}, which no app can
+    //    read or write (there is no match for it below): 35,000 for the real app on a real phone with nothing odd,
+    //    15,000 when nothing vouches for the phone or something looks off, 0 when cheating is proven. See
+    //    HolySteps-admin: trustCore.ts.
+    //  - The real app, once the server has checked the phone's hardware attestation, holds a key and signs each total
+    //    with it. Only a signed total gets more than the open allowance, so a changed copy of the app signed in to the
+    //    same account can't post as the real one.
+    //
+    // An account the server knows nothing about (an older version of the app, or the server being down) gets the open
+    // allowance: the full 35,000 until 15 December 2026, so phones have time to update, and 15,000 after.
+
+    // Not blocked by the server.
+    function notFlagged() {
+      let t = /databases/$(database)/documents/trust/$(request.auth.uid);
+      return !exists(t) || get(t).data.get('blocked', false) != true;
+    }
+
+    // The most steps a day this write may claim. [payload] is what the app signs: the ids and numbers of this write.
+    function stepAllowance(payload) {
+      let p = /databases/$(database)/documents/trust/$(request.auth.uid);
+      let open = request.time < timestamp.date(2026, 12, 15) ? 35000 : 15000;
+      let t = exists(p) ? get(p).data : {};
+      // The server refreshes the record whenever the app reports (at least twice a day). One it hasn't refreshed for
+      // a week no longer counts for the account: its key signs nothing. A lower allowance in it stays until the server
+      // says otherwise, so keeping the app from reporting doesn't lift a limit.
+      let current = t.get('until', 0) > request.time.toMillis();
+      let cap = t.get('cap', open);
+      let signed = current && t.get('key', '') is string && t.get('key', '').size() >= 32
+        && request.resource.data.get('sig', '') == hashing.sha256(t.get('key', '') + ':' + payload).toHexString().lower();
+      return t.get('blocked', false) == true ? 0 : ((signed || cap < open || (current && t.get('platform', '') == 'ios')) ? cap : open);
+    }
+
+    function isDay(ymd) {
+      return ymd is string && ymd.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // Milliseconds from the UTC midnight that begins [ymd] (yyyy-MM-dd) until now; negative while it lies ahead.
+    function msSince(ymd) {
+      return request.time.toMillis() - timestamp.date(int(ymd[0:4]), int(ymd[5:7]), int(ymd[8:10])).toMillis();
+    }
+
+    // Whole days since [ymd] began in UTC; -1 while it hasn't (east of Greenwich a day starts up to 14 hours early).
+    function daysSince(ymd) {
+      let ms = msSince(ymd);
+      return ms < 0 ? -1 : int(ms / 86400000);
+    }
+
+    // A start date being set now has to be now: today, give or take a day for time zones. Otherwise a start far in
+    // the past would open room for years of steps at once.
+    function startsAboutNow(ymd) {
+      return isDay(ymd) && msSince(ymd) > -54000000 && msSince(ymd) < 172800000;
+    }
+
+    // [steps] counted since [startYmd] fit the time that has passed: at most the daily allowance for every day since
+    // then, today included, plus one day of slack for time zones, and never more than [maxDays] days' worth.
+    function stepsFit(steps, startYmd, maxDays, payload) {
+      let d = daysSince(startYmd) + 2;
+      return isDay(startYmd) && msSince(startYmd) > -54000000
+        && steps <= stepAllowance(payload) * (d > maxDays ? maxDays : d);
+    }
+
+    function onlyChanged(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    function joinedOnly() {
+      // memberUids is the only field that changed, and it's a strict
+      // superset of the previous member list (arrayUnion semantics) —
+      // i.e. nobody was removed, something was only added.
+      return onlyChanged(['memberUids'])
+        && request.resource.data.memberUids.hasAll(resource.data.memberUids);
+    }
+
+    // True if `field` (a list) changed by exactly one element being added,
+    // and that element is the caller's own uid — the only shape a client
+    // doing `FieldValue.arrayUnion(uid)` on its own write can legitimately
+    // produce. Used for toggleable reactions (prayingUids) and for append-
+    // only moderation signals (reportedByUids) on the Testimony Wall.
+    function addedSelfOnly(before, after) {
+      return after.size() == before.size() + 1
+        && after.hasAll(before)
+        && (request.auth.uid in after)
+        && !(request.auth.uid in before);
+    }
+
+    // Symmetric case: exactly one element removed, and it's the caller's
+    // own uid — a client doing `FieldValue.arrayRemove(uid)` on its own
+    // prior reaction. Lets a user un-react without letting anyone touch
+    // another member's entry.
+    // Joining a private group takes its current invite code, written as joinCode, not just the group's id (which ends
+    // up in links, notifications and old phones). The owner can make a new code; after that the old one opens nothing.
+    function hasJoinCode() {
+      return resource.data.get('inviteCode', '') is string && resource.data.get('inviteCode', '').size() >= 4
+        && request.resource.data.get('joinCode', '') == resource.data.get('inviteCode', '');
+    }
+    // Joining by code: add yourself (memberUids, and joinCode alongside) and nothing else.
+    function joinedSelfByCodeAnyPlan(maxMembers) {
+      return onlyChanged(['memberUids', 'joinCode'])
+        && addedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)
+        && request.resource.data.memberUids.size() <= maxMembers
+        && hasJoinCode();
+    }
+    // Joining a group needs a plan. (A church checks its own way: see churches.)
+    function joinedSelfByCode(maxMembers) {
+      return joinedSelfByCodeAnyPlan(maxMembers) && hasAnyPlan();
+    }
+    // The group's owner takes one other member off the list (and, where there's one, one name).
+    function removedOneOther(before, after) {
+      return after.size() == before.size() - 1
+        && before.hasAll(after)
+        && (request.auth.uid in after);
+    }
+    function ownerRemovedOne(owner) {
+      let beforeNames = resource.data.get('memberNames', []);
+      let afterNames = request.resource.data.get('memberNames', []);
+      return request.auth.uid == owner
+        && removedOneOther(resource.data.memberUids, request.resource.data.memberUids)
+        && beforeNames.hasAll(afterNames)
+        && afterNames.size() >= beforeNames.size() - 1;
+    }
+    // The owner makes a new invite code (after removing someone, or if a link went too far).
+    function ownerNewCode(owner) {
+      return request.auth.uid == owner
+        && onlyChanged(['inviteCode'])
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40;
+    }
+
+    // Joining a group someone shared with you: add yourself, and your name to the name list, and change nothing else.
+    // (The app adds the name with arrayUnion, so a name that is already there leaves the list as it was.)
+    function joinedWithName(maxMembers) {
+      let beforeNames = resource.data.get('memberNames', []);
+      let afterNames = request.resource.data.get('memberNames', []);
+      return onlyChanged(['memberUids', 'memberNames', 'joinCode'])
+        && hasJoinCode()
+        && addedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)
+        && request.resource.data.memberUids.size() <= maxMembers
+        && afterNames.hasAll(beforeNames)
+        && afterNames.size() <= beforeNames.size() + 1
+        && (afterNames.size() == beforeNames.size() || afterNames[afterNames.size() - 1].size() <= 100)
+        && hasAnyPlan();
+    }
+
+    // Leaving a group: take yourself (and one name) off the member lists, and change nothing else.
+    function leftWithName() {
+      let beforeNames = resource.data.get('memberNames', []);
+      let afterNames = request.resource.data.get('memberNames', []);
+      return removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)
+        && beforeNames.hasAll(afterNames)
+        && afterNames.size() >= beforeNames.size() - 1;
+    }
+
+    function removedSelfOnly(before, after) {
+      return after.size() == before.size() - 1
+        && before.hasAll(after)
+        && !(request.auth.uid in after)
+        && (request.auth.uid in before);
+    }
+
+    // Joining a group: memberUids is the only change and the one uid added is the caller's own.
+    function joinedSelf() {
+      return onlyChanged(['memberUids'])
+        && addedSelfOnly(resource.data.memberUids, request.resource.data.memberUids);
+    }
+
+    // Joining again with the same code when already a member: arrayUnion leaves the list as it was.
+    function rejoinedNoChange() {
+      return request.auth.uid in resource.data.memberUids
+        && request.resource.data.memberUids == resource.data.memberUids
+        && onlyChanged(['memberUids', 'memberNames', 'joinCode'])
+        && request.resource.data.get('memberNames', []) == resource.data.get('memberNames', [])
+        && (request.resource.data.get('joinCode', '') == resource.data.get('joinCode', '') || hasJoinCode());
+    }
+
+    // True if `lic` (a /licenses/{code} document's data) can still be
+    // redeemed by `uid` right now: not revoked, not expired, under its
+    // redemption cap, and not already redeemed by this same account.
+    // Shared by the /licenses/{code} write rule (checked against its own
+    // `resource.data`) and the /users/{uid} write rule (checked against a
+    // `get()` of the referenced license) — see isValidLicenseRedemption.
+    function licenseIsRedeemable(lic, uid) {
+      return lic.revoked == false
+        && (lic.expiresAt == 0 || lic.expiresAt > request.time.toMillis())
+        && lic.redemptionCount < lic.maxRedemptions
+        && !(uid in lic.redeemedByUids)
+        // A key issued to one specific account (admin console "Access key + QR") works for nobody else.
+        && lic.get('intendedUid', '') in ['', uid];
+    }
+
+    // True if this write to /users/{uid} is exactly "redeem license code X":
+    // only the premium-grant fields change, it claims adminGrantedPremium
+    // (never a plain self-granted isPremium=true with no code — that's still
+    // blocked by the other branch of the update rule below), the named
+    // license genuinely exists and is currently redeemable by this uid, the
+    // plan it switches on is exactly the license's own plan, AND the client's
+    // claimed premiumExpiresAt is exactly what that license entitles.
+    // A term license declares premiumDurationDays. It starts now, except that
+    // the same plan bought again while it is still running adds its days to
+    // the current end date (so buying early never loses time). This re-derives
+    // the end date server-side (with a 5-minute tolerance for clock/request-time
+    // drift) so a patched client can never claim a longer term, permanent
+    // access, or a higher plan than what was actually paid for. The web store
+    // (HolySteps-admin storeCore.planAfterLicense) applies purchases with the
+    // same rule. There is no Cloud Functions backend to run this check
+    // out-of-band, so this rule — re-evaluated by Firestore against the live
+    // committed documents on every attempt, including concurrent ones — *is*
+    // the server-side check.
+    function isValidLicenseRedemption(uid) {
+      let code = request.resource.data.get('redeemedLicenseCode', '');
+      return code is string && code != ''
+        && exists(/databases/$(database)/documents/licenses/$(code))
+        && isValidLicenseRedemptionTerms(get(/databases/$(database)/documents/licenses/$(code)).data, uid);
+    }
+
+    // A plan number as the app reads it: 1-7, and anything else (0 = older codes, comps) is everything (7).
+    function planRank(t) {
+      return (t is number && t >= 1 && t <= 7) ? t : 7;
+    }
+
+    // When the redeemed license's time starts: the current end date if this is the same plan still running on a
+    // license, otherwise now.
+    function licenseStartsAt(lic) {
+      let cur = resource.data;
+      let now = request.time.toMillis();
+      let running = cur.get('isPremium', false) == true
+        && cur.get('redeemedLicenseCode', '') != ''
+        && cur.get('premiumExpiresAt', 0) is number
+        && cur.get('premiumExpiresAt', 0) > now;
+      return (running && planRank(cur.get('subscriptionTier', 0)) == planRank(lic.get('tier', 0)))
+        ? cur.get('premiumExpiresAt', 0)
+        : now;
+    }
+
+    function isValidLicenseRedemptionTerms(lic, uid) {
+      let durationDays = lic.get('premiumDurationDays', 0);
+      let expectedExpiresAt = licenseStartsAt(lic) + durationDays * 86400000;
+      let claimedExpiresAt = request.resource.data.get('premiumExpiresAt', 0);
+      // A license sold with its own list of plans (1.4.3 on) only goes to the plan end dates below. An older app would
+      // read it here as "everything", so this path refuses it.
+      return !('plans' in lic)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['isPremium', 'subscriptionPlan', 'subscriptionTier', 'premiumSince', 'adminGrantedPremium', 'redeemedLicenseCode', 'premiumExpiresAt'])
+        && request.resource.data.isPremium == true
+        && request.resource.data.adminGrantedPremium == true
+        // The plan switched on is the license's own (0 for older codes and comps, which mean everything).
+        && request.resource.data.get('subscriptionTier', 0) == lic.get('tier', 0)
+        && licenseIsRedeemable(lic, uid)
+        // The license must be consumed by this same batch (this uid appended, count bumped), so a code can't be used
+        // to switch premium on without taking a redemption slot.
+        && request.auth.uid in getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.redeemedLicenseCode)).data.redeemedByUids
+        && (durationDays > 0
+              ? (claimedExpiresAt >= expectedExpiresAt - 300000 && claimedExpiresAt <= expectedExpiresAt + 300000)
+              : claimedExpiresAt == 0);
+    }
+
+    // ---------------- The four plans (1.4.3 on) ----------------
+    // Faith, Fitness, Cycle and Wellness each keep their own end date on the account (faithEndsAt, fitnessEndsAt,
+    // cycleEndsAt, wellnessEndsAt). Redeeming a code in the app moves exactly the end dates of the plans the license
+    // gives, each by exactly the license's days, starting from that plan's own end (or the end of an older license that
+    // covers it) when that is later than now. It is the rule the web store applies too (HolySteps-admin
+    // storeCore.planEndsAfterLicense), so a code ends up the same whichever way it reaches the account. Nothing else on
+    // the account changes, and the license must give up a seat in the same batch.
+
+    // What an older tier covers. Basic, Plus and Faith (1-3) were faith features; Fit (4) added fitness; Wellness,
+    // Family and Maximum (5-7) had some of every plan; 0 (older codes and comps) is everything.
+    function tierPlans(t) {
+      return (t == 1 || t == 2 || t == 3) ? ['faith']
+        : (t == 4 ? ['faith', 'fitness'] : ['faith', 'fitness', 'cycle', 'wellness']);
+    }
+
+    // The plans a license gives: its own list, or for a license from before the four plans, what its tier covered.
+    function licensePlans(lic) {
+      return ('plans' in lic) ? lic.plans : tierPlans(lic.get('tier', 0));
+    }
+
+    // When a running older license that covers plan p ends (new time for p starts after it), else 0.
+    function legacyPlanEnd(p) {
+      let cur = resource.data;
+      return (cur.get('isPremium', false) == true
+          && cur.get('redeemedLicenseCode', '') != ''
+          && cur.get('premiumExpiresAt', 0) is number
+          && p in tierPlans(cur.get('subscriptionTier', 0)))
+        ? cur.get('premiumExpiresAt', 0)
+        : 0;
+    }
+
+    // When new time for plan p starts: now, that plan's own end, or an older license's end, whichever is latest.
+    function planStartsAt(p) {
+      let now = request.time.toMillis();
+      let ownRaw = resource.data.get(p + 'EndsAt', 0);
+      let trial = resource.data.get('trialUsedAt', 0);
+      // The free week's days don't carry over: a purchase starts fresh from today.
+      let own = (trial is number && trial > 0 && ownRaw is number && ownRaw <= trial + 604800000 + 300000) ? 0 : ownRaw;
+      let fromOwn = (own is number && own > now) ? own : now;
+      let legacy = legacyPlanEnd(p);
+      return legacy > fromOwn ? legacy : fromOwn;
+    }
+
+    // Plan p's end date after this write: moved by exactly [days] when the license gives p (five minutes either way
+    // for clock drift), untouched when it doesn't.
+    function planEndOk(p, plans, days) {
+      let claimed = request.resource.data.get(p + 'EndsAt', 0);
+      let expected = planStartsAt(p) + days * 86400000;
+      return (p in plans)
+        ? (claimed is number && claimed >= expected - 300000 && claimed <= expected + 300000)
+        : claimed == resource.data.get(p + 'EndsAt', 0);
+    }
+
+    function isValidPlanRedemption(uid) {
+      let code = request.resource.data.get('planLicenseCode', '');
+      return code is string && code != '' && code.size() <= 40
+        && exists(/databases/$(database)/documents/licenses/$(code))
+        && isValidPlanRedemptionTerms(get(/databases/$(database)/documents/licenses/$(code)).data, code, uid);
+    }
+
+    function isValidPlanRedemptionTerms(lic, code, uid) {
+      let days = lic.get('premiumDurationDays', 0);
+      let plans = licensePlans(lic);
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['faithEndsAt', 'fitnessEndsAt', 'cycleEndsAt', 'wellnessEndsAt', 'planLicenseCode'])
+        // Permanent codes (no days) only ever go to the older fields above.
+        && days is number && days > 0 && days <= 3660
+        && plans is list
+        && licenseIsRedeemable(lic, uid)
+        && request.auth.uid in getAfter(/databases/$(database)/documents/licenses/$(code)).data.redeemedByUids
+        && planEndOk('faith', plans, days)
+        && planEndOk('fitness', plans, days)
+        && planEndOk('cycle', plans, days)
+        && planEndOk('wellness', plans, days);
+    }
+
+    // Fields a client may ever write on its own /users doc, with sane types and sizes, so a
+    // modified app cannot stuff arbitrary or oversized data into a document other people can read.
+    // (`banned` and `adminGrantedPremium` are handled separately; the admin console's own fields
+    // are written through the Admin SDK, which bypasses these rules.)
+    function userWriteIsClean() {
+      let d = request.resource.data;
+      return (!('displayName' in d) || (d.displayName is string && d.displayName.size() <= 100))
+        && (!('appVersion' in d) || (d.appVersion is string && d.appVersion.size() <= 32))
+        && (!('subscriptionPlan' in d) || (d.subscriptionPlan is string && d.subscriptionPlan.size() <= 40))
+        && (!('redeemedLicenseCode' in d) || (d.redeemedLicenseCode is string && d.redeemedLicenseCode.size() <= 40))
+        && (!('prayerStreak' in d) || (d.prayerStreak is number && d.prayerStreak >= 0 && d.prayerStreak <= 100000))
+        && (!('weeklySteps' in d) || (d.weeklySteps is number && d.weeklySteps >= 0 && d.weeklySteps <= 1000000000))
+        && (!('duelRating' in d) || (d.duelRating is number && d.duelRating >= 0 && d.duelRating <= 10000));
+    }
+
+    // ---------------- Users ----------------
+    // The owner's own profile. A client may change only its gamification fields; every premium field
+    // (isPremium, subscriptionPlan, subscriptionTier, premiumSince, premiumExpiresAt, adminGrantedPremium, redeemedLicenseCode,
+    // the four plan end dates, planLicenseCode, trialUsedAt) and `banned` are off limits to it. A plan reaches a profile in
+    // exactly two ways: a valid license redemption (the rules above re-check the live license document), or the server
+    // (Admin SDK, bypasses these rules) after a payment, a Google Play purchase, a free week or an admin grant.
+    match /users/{uid} {
+      // Private to its owner. Other people only ever see /publicProfiles (display name + duel rating), and only by uid.
+      allow read: if isSelf(uid);
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['displayName', 'prayerStreak', 'weeklySteps', 'duelRating', 'lastActiveAt', 'appVersion'])
+        && userWriteIsClean();
+      allow update: if isSelf(uid) && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'prayerStreak', 'weeklySteps', 'duelRating',
+               'lastActiveAt', 'appVersion'])
+          && userWriteIsClean())
+        || isValidLicenseRedemption(uid)
+        || isValidPlanRedemption(uid)
+      );
+      allow delete: if false;
+    }
+
+    // ---------------- Public profiles ----------------
+    // The only part of an account other people can read: a display name and a duel rating (used to settle a duel
+    // fairly). Readable one uid at a time, never listed, so the user base can't be enumerated. A rating can move
+    // by at most one duel's worth per write, and stays inside the range the app itself uses.
+    function publicProfileClean(d) {
+      return d.keys().hasOnly(['displayName', 'duelRating'])
+        && d.displayName is string && d.displayName.size() <= 100
+        && d.duelRating is number && d.duelRating >= 100 && d.duelRating <= 3000;
+    }
+    // Proof that this account accepted the Terms and Privacy Policy (the consent screen writes it once per legal version).
+    // Owner-only; there is no delete — the admin console erases it with the rest of the account on a deletion request.
+    match /consents/{uid} {
+      allow read: if isSelf(uid);
+      allow create, update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'version', 'acceptedAt', 'appVersion'])
+        && request.resource.data.uid == uid
+        && request.resource.data.version is string && request.resource.data.version.size() <= 24
+        && request.resource.data.appVersion is string && request.resource.data.appVersion.size() <= 24
+        && request.resource.data.acceptedAt is number;
+      allow delete: if false;
+    }
+
+    match /publicProfiles/{uid} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSelf(uid) && publicProfileClean(request.resource.data);
+      allow update: if isSelf(uid) && publicProfileClean(request.resource.data)
+        && math.abs(request.resource.data.duelRating - resource.data.duelRating) <= 30
+        && (request.resource.data.duelRating == resource.data.duelRating || notFlagged());
+      allow delete: if false;
+    }
+
+    // ---------------- Account deletion requests ----------------
+    // "Delete my account" in the app files one request per account. Only the owner can create or read
+    // theirs; the admin console (Admin SDK) processes and removes it. No updates or client deletes.
+    match /deletionRequests/{uid} {
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'requestedAt', 'appVersion'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.requestedAt is number
+        && request.resource.data.appVersion is string && request.resource.data.appVersion.size() <= 32;
+      allow get: if isSelf(uid);
+      allow list, update, delete: if false;
+    }
+
+    // ---------------- Invite codes ----------------
+    // code -> { type, targetId, createdBy, createdAt }. Lets a client
+    // resolve a shared code to a group id without a Cloud Function.
+    // Single lookup by exact code only. Listing the collection would let anyone enumerate every
+    // code and walk into every private group, so `list` is denied.
+    match /inviteCodes/{code} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['type', 'targetId', 'createdBy', 'createdAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.type in ['faithLeague', 'familyRelay', 'partnerLink', 'cycleCircle', 'habitCircle', 'accountabilityPair', 'readingGroup', 'church']
+        && request.resource.data.targetId is string && request.resource.data.targetId.size() > 0 && request.resource.data.targetId.size() <= 128
+        // A plain document id: both apps put it in a path, so no slashes or dots that could point somewhere else.
+        && request.resource.data.targetId.matches('^[A-Za-z0-9_-]+$')
+        && request.resource.data.createdAt is number
+        && code.size() <= 40 && code.matches('^[A-Za-z0-9-]+$');
+      allow update, delete: if false;
+    }
+
+    // ---------------- Licenses (admin-issued comp/gift access codes) ----------------
+    // Created and revoked only by the admin console (Admin SDK, bypasses
+    // these rules entirely) — never sold or exposed as an in-app purchase,
+    // so this carries no Google Play Billing policy exposure. A signed-in
+    // client may redeem one by incrementing redemptionCount by exactly 1
+    // and appending its own uid to redeemedByUids — nothing else about the
+    // document may change, and licenseIsRedeemable() (re-checked against
+    // the live document on every attempt) blocks a revoked, expired, full,
+    // or already-redeemed-by-this-account code.
+    // Exact-code lookup only (needed to redeem). Listing is denied so nobody can enumerate codes.
+    match /licenses/{code} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create, delete: if false;
+      allow update: if isSignedIn()
+        && licenseIsRedeemable(resource.data, request.auth.uid)
+        && onlyChanged(['redemptionCount', 'redeemedByUids'])
+        && request.resource.data.redemptionCount == resource.data.redemptionCount + 1
+        && request.resource.data.redeemedByUids == resource.data.redeemedByUids.concat([request.auth.uid]);
+    }
+
+    // ---------------- License private records ----------------
+    // The buyer's email for a license, kept off the shared license doc. Server only (Admin SDK).
+    match /licensePrivate/{code} {
+      allow read, write: if false;
+    }
+
+    // ---------------- License redemption log (devices/abuse monitoring) ----------------
+    // Append-only event a client writes on every redeemLicenseCode() attempt —
+    // success or a specific failure reason — purely for the admin console's
+    // Devices/Abuse views (e.g. the same code hitting "full" or
+    // "alreadyRedeemed" repeatedly from different uids is exactly what
+    // sharing a single-device code looks like). Nothing in the app ever
+    // reads this back or lets it influence access, so a client can at worst
+    // spam harmless log entries about itself — never forge another uid's
+    // entry, never edit or delete one once written.
+    match /licenseRedemptionLog/{logId} {
+      allow read: if false; // admin console reads via Admin SDK, which bypasses rules
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.code is string
+        && request.resource.data.outcome in
+             ['success', 'notFound', 'revoked', 'expired', 'full', 'alreadyRedeemed', 'wrongAccount', 'higherPlan', 'lifetime', 'error']
+        && request.resource.data.at is number
+        && request.resource.data.keys().hasOnly(['uid', 'code', 'outcome', 'appVersion', 'at']);
+      allow update, delete: if false;
+    }
+
+    // A weekly league row: this week's steps and active days. The row may only hold what fits the days of the week
+    // gone by (see "Step integrity" above); 'sig' is the real app's signature over the row.
+    function leagueMemberClean(d) {
+      return d.keys().hasOnly(['displayName', 'steps', 'workouts', 'joinedAt', 'sig'])
+        && d.displayName is string && d.displayName.size() <= 100
+        && d.steps is number && d.steps >= 0 && d.steps <= 1050000
+        && d.workouts is number && d.workouts >= 0 && d.workouts <= 7
+        && d.joinedAt is number
+        && d.get('sig', '') is string && d.get('sig', '').size() <= 64;
+    }
+    // A league runs Monday to Sunday of its weekStart; rows can be written until the Tuesday after (late phones, time
+    // zones), and then the week is closed for good.
+    function leagueRowFits(leagueId, d) {
+      let week = get(/databases/$(database)/documents/leagues/$(leagueId)).data.get('weekStart', '');
+      return isDay(week) && daysSince(week) <= 8
+        && stepsFit(d.steps, week, 8, leagueId + ':' + string(d.steps) + ':' + string(d.workouts));
+    }
+    function missionClean(d) {
+      return d.missionName is string && d.missionName.size() <= 60
+        && d.missionWhy is string && d.missionWhy.size() <= 200
+        && d.missionKm is int && d.missionKm >= 0 && d.missionKm <= 100000
+        && d.missionStart is string
+        && (d.missionName == ''
+              ? (d.missionKm == 0 && d.missionWhy == '' && d.missionStart == '')
+              : (d.missionKm >= 1 && d.missionStart.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')));
+    }
+
+    function missionStepClean(d) {
+      return d.keys().hasOnly(['displayName', 'steps', 'start', 'shared', 'sig'])
+        && d.get('shared', false) is bool
+        && d.displayName is string && d.displayName.size() <= 100
+        && d.steps is int && d.steps >= 0 && d.steps <= 100000000
+        && d.start is string && d.start.size() == 10
+        && d.get('sig', '') is string && d.get('sig', '').size() <= 64;
+    }
+
+    // A week of prayer days and acts of service, as the member's own phone counted them. Nobody can check these, so
+    // the ceiling is simply what a very full week could hold.
+    function faithStatClean(d) {
+      return d.keys().hasOnly(['displayName', 'serviceActs', 'prayerCount', 'devotionalCount', 'verseCount', 'shared'])
+        && d.get('shared', false) is bool
+        && d.displayName is string && d.displayName.size() <= 100
+        && d.serviceActs is number && d.serviceActs >= 0 && d.serviceActs <= 300
+        && d.prayerCount is number && d.prayerCount >= 0 && d.prayerCount <= 300
+        && d.devotionalCount is number && d.devotionalCount >= 0 && d.devotionalCount <= 300
+        && d.verseCount is number && d.verseCount >= 0 && d.verseCount <= 300;
+    }
+
+    // ---------------- Leagues (random-cohort step/workout leagues) ----------------
+    match /leagues/{leagueId} {
+      allow read: if isSignedIn();
+      // A league is made for the week that is running now (this Monday, as the maker's own time zone sees it).
+      allow create: if isSignedIn()
+        && request.resource.data.memberUids == [request.auth.uid]
+        && isDay(request.resource.data.weekStart)
+        && msSince(request.resource.data.weekStart) > -54000000 && daysSince(request.resource.data.weekStart) <= 7;
+      // Joining adds only yourself (arrayUnion of your own uid), and a league stays near its size of 20; the small
+      // margin lets two people who saw the last open seat at the same moment both get in.
+      allow update: if isSignedIn()
+        && (joinedSelf() || rejoinedNoChange())
+        && request.resource.data.memberUids.size() <= 25;
+      allow delete: if false;
+
+      // A member writes only their own row, with numbers that fit the days of this week gone by.
+      match /members/{uid} {
+        allow read: if isSignedIn();
+        allow create, update: if isSelf(uid)
+          && request.auth.uid in get(/databases/$(database)/documents/leagues/$(leagueId)).data.memberUids
+          && leagueMemberClean(request.resource.data)
+          && leagueRowFits(leagueId, request.resource.data);
+        allow delete: if isSelf(uid);
+      }
+    }
+
+    // ---------------- Faith Leagues (real small group / family / church) ----------------
+    match /faithLeagues/{groupId} {
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      // Exactly what the apps write when a group is started (Android FaithLeagueDoc, iOS FaithGroups.create): the
+      // mission fields come blank, since a mission is set afterwards by its own rule (which checks its start date).
+      allow create: if isSignedIn() && hasAnyPlan()
+        && request.resource.data.keys().hasOnly(['name', 'type', 'memberUids', 'inviteCode', 'createdBy', 'weekStart',
+             'mvpUid', 'createdAt', 'missionName', 'missionKm', 'missionWhy', 'missionStart'])
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 240
+        && request.resource.data.type in ['FAMILY', 'SMALL_GROUP', 'CHURCH']
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
+        && request.resource.data.weekStart is string && request.resource.data.weekStart.size() <= 10
+        && request.resource.data.get('mvpUid', '') == ''
+        && request.resource.data.createdAt is number
+        && request.resource.data.get('missionName', '') == ''
+        && request.resource.data.get('missionKm', 0) == 0 && request.resource.data.get('missionKm', 0) is int
+        && request.resource.data.get('missionWhy', '') == ''
+        && request.resource.data.get('missionStart', '') == '';
+      allow update: if isSignedIn() && (
+        (request.auth.uid in resource.data.memberUids && onlyChanged(['weekStart', 'mvpUid']))
+        || joinedSelfByCode(100) || rejoinedNoChange()
+        || (onlyChanged(['memberUids']) && ownerRemovedOne(resource.data.createdBy))
+        || ownerNewCode(resource.data.createdBy)
+        // A member (not the one who started it) leaves the group.
+        || (request.auth.uid != resource.data.createdBy && onlyChanged(['memberUids'])
+              && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids))
+        // The group's creator sets or ends its mission step goal. A new mission counts from today; an edit keeps its
+        // start (a start set in the past would let everyone add steps from before the mission existed).
+        || (request.auth.uid == resource.data.createdBy
+              && onlyChanged(['missionName', 'missionKm', 'missionWhy', 'missionStart'])
+              && missionClean(request.resource.data)
+              && (request.resource.data.missionStart == ''
+                    || request.resource.data.missionStart == resource.data.get('missionStart', '')
+                    || startsAboutNow(request.resource.data.missionStart)))
+      );
+      allow delete: if false;
+
+      // Each member's steps toward the current mission: their own document only, for the mission now running.
+      match /missionSteps/{uid} {
+        allow read: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/faithLeagues/$(groupId)).data.memberUids;
+        allow create, update: if isSelf(uid)
+          && request.auth.uid in get(/databases/$(database)/documents/faithLeagues/$(groupId)).data.memberUids
+          && missionStepClean(request.resource.data)
+          && request.resource.data.start != ''
+          && request.resource.data.start == get(/databases/$(database)/documents/faithLeagues/$(groupId)).data.get('missionStart', '')
+          // Steps since the mission began can only be what the days since then allow (see "Step integrity").
+          && stepsFit(request.resource.data.steps, request.resource.data.start, 100000,
+               groupId + ':' + request.resource.data.start + ':' + string(request.resource.data.steps));
+        allow delete: if isSelf(uid);
+      }
+
+      match /weeklyStats/{uid} {
+        allow read: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/faithLeagues/$(groupId)).data.memberUids;
+        allow create, update: if isSelf(uid)
+          && request.auth.uid in get(/databases/$(database)/documents/faithLeagues/$(groupId)).data.memberUids
+          && faithStatClean(request.resource.data) && notFlagged();
+        allow delete: if isSelf(uid);
+      }
+
+      // Live rooms: written only by the HolySteps server; members read them to see what's live or coming up.
+      match /liveRooms/{roomId} {
+        allow read: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/faithLeagues/$(groupId)).data.memberUids;
+        allow write: if false;
+      }
+    }
+
+    // ---------------- Scripture Memory Duels ----------------
+    match /duelQueue/{uid} {
+      allow read: if isSignedIn();
+      // Only the fields of a queue entry (DuelQueueDoc), each small, and a "searching since" no later than now.
+      function duelQueueClean(d) {
+        return d.keys().hasOnly(['uid', 'displayName', 'rating', 'queuedAt', 'duelId', 'matchedUid', 'pairedUid', 'ready', 'mode', 'v'])
+          && d.get('uid', uid) == uid
+          && d.get('displayName', '') is string && d.get('displayName', '').size() <= 100
+          && d.get('rating', 1000) is int && d.get('rating', 1000) >= 0 && d.get('rating', 1000) <= 10000
+          && d.get('queuedAt', 0) is number && d.get('queuedAt', 0) <= request.time.toMillis() + 300000
+          && d.get('duelId', '') is string && d.get('duelId', '').size() <= 64
+          && d.get('matchedUid', '') is string && d.get('matchedUid', '').size() <= 128
+          && d.get('pairedUid', '') is string && d.get('pairedUid', '').size() <= 128
+          && d.get('ready', false) is bool
+          && d.get('mode', '') is string && d.get('mode', '').size() <= 32
+          && d.get('v', 0) is int && d.get('v', 0) >= 0 && d.get('v', 0) <= 1000;
+      }
+      // Duels are free for everyone (Nov 30 2026): anyone signed in may look for one, except a banned account.
+      allow create, update: if isSelf(uid) && notBanned() && duelQueueClean(request.resource.data);
+      allow delete: if isSelf(uid);
+    }
+
+    // A duel is between exactly two people. Either player may advance it, but only along the rules of the game: scores
+    // can only go up by what one round can give, the round counter moves one step at a time, a finished duel is frozen,
+    // and the winner has to be the higher score. Each player writes only their own answer in a round, and only once.
+    function duelPlayer(duelId) {
+      return request.auth.uid in [
+        get(/databases/$(database)/documents/duels/$(duelId)).data.player1Uid,
+        get(/databases/$(database)/documents/duels/$(duelId)).data.player2Uid
+      ];
+    }
+    // Kinds of duel (DuelModes.kt / DuelModes.swift): Fill the Gap ('blanks', the first duel, and every duel from older
+    // apps) has 3 rounds; the multiple-choice kinds have 5 rounds and at most 20 points a round (the last counts double).
+    function duelRounds(d) {
+      return d.get('rounds', 3);
+    }
+    function duelRoundCap(d) {
+      return d.get('mode', 'blanks') == 'blanks' ? 10 : 20;
+    }
+    // Score can only move together with the round it belongs to actually being finished (both players answered, see the
+    // /rounds/{roundId} rules: Correct/AnswerMs are set once each, from -1) and the round advancing by exactly one.
+    // Fill the Gap: the gain must equal that round's correct words + 1 speed point (AppViewModel.maybeAdvanceDuelRound).
+    // Multiple choice: a wrong answer earns nothing; a right one earns at most the round cap. This closes the
+    // self-inflation hole: no points for a round that was never played, or more than the round actually earned.
+    function duelGainOk(d, r, before, after) {
+      let g1 = after.player1Score - before.player1Score;
+      let g2 = after.player2Score - before.player2Score;
+      return d.get('mode', 'blanks') == 'blanks'
+        ? (g1 == r.player1Correct + (r.player1AnswerMs <= r.player2AnswerMs ? 1 : 0)
+           && g2 == r.player2Correct + (r.player2AnswerMs <= r.player1AnswerMs ? 1 : 0))
+        : (g1 >= 0 && g1 <= duelRoundCap(d) && (r.player1Correct > 0 || g1 == 0)
+           && g2 >= 0 && g2 <= duelRoundCap(d) && (r.player2Correct > 0 || g2 == 0));
+    }
+    function duelUpdateOk(duelId, before, after) {
+      let idx = before.currentRound;
+      // The round doc's id is the stringified round index (FirebaseRepository.writeDuelAnswer).
+      let r = get(/databases/$(database)/documents/duels/$(duelId)/rounds/$(string(idx))).data;
+      return before.status == 'ACTIVE'
+        && after.diff(before).affectedKeys().hasOnly(['player1Score', 'player2Score', 'currentRound', 'status', 'winnerUid'])
+        && r.player1Correct is number && r.player1Correct >= 0
+        && r.player2Correct is number && r.player2Correct >= 0
+        && after.player1Score is number && after.player2Score is number
+        && after.currentRound is number && after.currentRound == idx + 1 && after.currentRound <= duelRounds(before)
+        && duelGainOk(before, r, before, after)
+        && after.status in ['ACTIVE', 'COMPLETED']
+        && (after.status == 'ACTIVE'
+              ? after.winnerUid == ''
+              : after.currentRound == duelRounds(before)
+                && after.winnerUid == (after.player1Score > after.player2Score ? after.player1Uid
+                                       : after.player2Score > after.player1Score ? after.player2Uid : ''));
+    }
+
+    match /duels/{duelId} {
+      allow read: if isSignedIn()
+        && request.auth.uid in [resource.data.player1Uid, resource.data.player2Uid];
+      allow create: if isSignedIn() && notBanned()   // free for everyone, like the queue
+        && request.auth.uid in [request.resource.data.player1Uid, request.resource.data.player2Uid]
+        && request.resource.data.player1Uid != request.resource.data.player2Uid
+        && request.resource.data.keys().hasOnly(['player1Uid', 'player1Name', 'player2Uid', 'player2Name', 'status',
+             'currentRound', 'player1Score', 'player2Score', 'winnerUid', 'createdAt', 'endedBy', 'mode', 'rounds'])
+        && request.resource.data.get('endedBy', '') == ''
+        && request.resource.data.get('mode', 'blanks') in ['blanks', 'where', 'finish', 'quiz', 'books', 'mix']
+        && request.resource.data.get('rounds', 3) == (request.resource.data.get('mode', 'blanks') == 'blanks' ? 3 : 5)
+        && request.resource.data.status == 'ACTIVE'
+        && request.resource.data.currentRound == 0
+        && request.resource.data.player1Score == 0 && request.resource.data.player2Score == 0
+        && request.resource.data.winnerUid == ''
+        && request.resource.data.player1Name.size() <= 100 && request.resource.data.player2Name.size() <= 100;
+      allow update: if isSignedIn()
+        && request.auth.uid in [resource.data.player1Uid, resource.data.player2Uid]
+        && (duelUpdateOk(duelId, resource.data, request.resource.data)
+            // Either player may end an active duel early (the other left or never answered). It names who ended it,
+            // touches nothing else, and has no winner, so it can't be used to win or change a rating.
+            || (resource.data.status == 'ACTIVE'
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedBy'])
+                && request.resource.data.status == 'ABANDONED'
+                && request.resource.data.endedBy == request.auth.uid));
+      allow delete: if false;
+
+      match /rounds/{roundId} {
+        allow read: if isSignedIn() && duelPlayer(duelId);
+        allow create: if isSignedIn() && duelPlayer(duelId)
+          && request.resource.data.keys().hasOnly(['verseId', 'blankedWords', 'player1AnswerMs', 'player1Correct', 'player2AnswerMs', 'player2Correct',
+               'kind', 'prompt', 'options'])
+          && request.resource.data.blankedWords.size() <= 30
+          // A multiple-choice round: its kind, a question (quiz, books) and four answers; its answer is blankedWords[0].
+          && request.resource.data.get('kind', '') in ['', 'where', 'finish', 'quiz', 'books']
+          && request.resource.data.get('prompt', '') is string && request.resource.data.get('prompt', '').size() <= 300
+          && request.resource.data.get('options', []) is list && request.resource.data.get('options', []).size() <= 6
+          && request.resource.data.player1Correct == -1 && request.resource.data.player2Correct == -1;
+        allow update: if isSignedIn()
+          && ((request.auth.uid == get(/databases/$(database)/documents/duels/$(duelId)).data.player1Uid
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['player1AnswerMs', 'player1Correct'])
+                && resource.data.player1Correct == -1
+                && request.resource.data.player1Correct >= 0 && request.resource.data.player1Correct <= resource.data.blankedWords.size())
+              || (request.auth.uid == get(/databases/$(database)/documents/duels/$(duelId)).data.player2Uid
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['player2AnswerMs', 'player2Correct'])
+                && resource.data.player2Correct == -1
+                && request.resource.data.player2Correct >= 0 && request.resource.data.player2Correct <= resource.data.blankedWords.size()));
+        allow delete: if false;
+      }
+    }
+
+    // ---------------- Family Faith Relay ----------------
+    match /familyRelays/{familyId} {
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      // Exactly what the apps write when a relay is started (Android FamilyRelayDoc, which also stores its
+      // currentHolderUid getter; iOS FamilyRelay.create): the starter alone, holding the baton, with no streak yet.
+      allow create: if isSignedIn() && hasFaithPlan()
+        && request.resource.data.keys().hasOnly(['name', 'memberUids', 'memberNames', 'inviteCode', 'createdBy',
+             'currentHolderIndex', 'currentHolderUid', 'streakDays', 'lastBatonPassAt', 'lastBatonPassDate', 'createdAt'])
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 240
+        && request.resource.data.memberNames is list && request.resource.data.memberNames.size() == 1
+        && request.resource.data.memberNames[0] is string
+        && request.resource.data.memberNames[0].size() > 0 && request.resource.data.memberNames[0].size() <= 160
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
+        && request.resource.data.get('currentHolderIndex', 0) == 0 && request.resource.data.get('currentHolderIndex', 0) is int
+        && request.resource.data.get('currentHolderUid', request.auth.uid) == request.auth.uid
+        && request.resource.data.get('streakDays', 0) == 0 && request.resource.data.get('streakDays', 0) is int
+        && request.resource.data.get('lastBatonPassAt', 0) is number
+        && request.resource.data.get('lastBatonPassDate', '') is string && request.resource.data.get('lastBatonPassDate', '').size() <= 10
+        && request.resource.data.createdAt is number;
+      // Members pass the baton and keep the streak; they can't change who is in the relay or anything else.
+      allow update: if isSignedIn() && (
+        (request.auth.uid in resource.data.memberUids
+          && onlyChanged(['currentHolderIndex', 'streakDays', 'lastBatonPassAt', 'lastBatonPassDate'])
+          && request.resource.data.get('currentHolderIndex', 0) is int
+          && request.resource.data.get('currentHolderIndex', 0) >= 0 && request.resource.data.get('currentHolderIndex', 0) < 100
+          && request.resource.data.get('streakDays', 0) is int
+          && request.resource.data.get('streakDays', 0) >= 0 && request.resource.data.get('streakDays', 0) <= 100000
+          && request.resource.data.get('lastBatonPassAt', 0) is number
+          && request.resource.data.get('lastBatonPassDate', '') is string && request.resource.data.get('lastBatonPassDate', '').size() <= 10)
+        || joinedWithName(20) || rejoinedNoChange()
+        || ownerNewCode(resource.data.createdBy)
+        // The one who started it takes someone out; the baton stays with a member who is still there.
+        || (onlyChanged(['memberUids', 'memberNames', 'currentHolderIndex']) && ownerRemovedOne(resource.data.createdBy)
+              && request.resource.data.get('currentHolderIndex', 0) is int
+              && request.resource.data.get('currentHolderIndex', 0) >= 0
+              && request.resource.data.get('currentHolderIndex', 0) < request.resource.data.memberUids.size())
+        // A member (not the one who started it) leaves; the baton stays with a member who is still there.
+        || (request.auth.uid != resource.data.createdBy
+              && onlyChanged(['memberUids', 'memberNames', 'currentHolderIndex']) && leftWithName()
+              && request.resource.data.get('currentHolderIndex', 0) is int
+              && request.resource.data.get('currentHolderIndex', 0) >= 0
+              && request.resource.data.get('currentHolderIndex', 0) < request.resource.data.memberUids.size())
+      );
+      allow delete: if false;
+
+      match /batonLog/{logId} {
+        allow read: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/familyRelays/$(familyId)).data.memberUids;
+        allow create: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/familyRelays/$(familyId)).data.memberUids
+          && request.resource.data.uid == request.auth.uid
+          // The fields of one entry (BatonLogEntryDoc), each small; passedAt is the server's time.
+          && request.resource.data.keys().hasOnly(['uid', 'displayName', 'stepsContributed', 'faithComplete', 'passedAt'])
+          && request.resource.data.get('displayName', '') is string && request.resource.data.get('displayName', '').size() <= 100
+          && request.resource.data.get('stepsContributed', 0) is int
+          && request.resource.data.get('stepsContributed', 0) >= 0 && request.resource.data.get('stepsContributed', 0) <= 1000000
+          && request.resource.data.get('faithComplete', false) is bool
+          && nearServerTime(request.resource.data.get('passedAt', 0));
+        allow update, delete: if false;
+      }
+
+      match /liveRooms/{roomId} {
+        allow read: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/familyRelays/$(familyId)).data.memberUids;
+        allow write: if false;
+      }
+    }
+
+    // ---------------- Active Partner Coaching ----------------
+    // Raw cycle/mood/symptom data is never written here — only derived,
+    // coarse daily tip text the owner generates on-device and chooses to
+    // share. She can pause/revoke at any time, which immediately cuts
+    // off his read access to new and existing tips.
+    match /partnerLinks/{linkId} {
+      function link() {
+        return get(/databases/$(database)/documents/partnerLinks/$(linkId)).data;
+      }
+      // The app writes statuses in capitals; lower case is kept for any link made before that.
+      function linkActive() {
+        return link().status in ['ACTIVE', 'active'];
+      }
+      allow read: if isSignedIn()
+        && request.auth.uid in [resource.data.ownerUid, resource.data.partnerUid];
+      allow create: if isSignedIn() && hasAnyPlan()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'partnerUid', 'partnerName', 'status', 'inviteCode', 'createdAt', 'updatedAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.partnerUid == ''
+        && request.resource.data.status in ['PENDING', 'pending']
+        && request.resource.data.get('ownerName', '') is string && request.resource.data.get('ownerName', '').size() <= 100
+        && request.resource.data.get('partnerName', '') == ''
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
+        && request.resource.data.createdAt is number
+        && request.resource.data.updatedAt is number;
+      allow update: if isSignedIn() && (
+        // She pauses, resumes or ends it; it can only be active once someone has accepted.
+        (request.auth.uid == resource.data.ownerUid
+          && onlyChanged(['status', 'updatedAt'])
+          && request.resource.data.status in ['PENDING', 'ACTIVE', 'PAUSED', 'REVOKED']
+          && (request.resource.data.status != 'ACTIVE' || resource.data.partnerUid != ''))
+        // Accepting the invitation: become the partner, once, and nothing else. It waits as ACCEPTED until she
+        // confirms who it is (sets ACTIVE), so a code that reached the wrong person never sees a tip.
+        || (resource.data.partnerUid == ''
+            && resource.data.status in ['PENDING', 'pending']
+            && request.auth.uid != resource.data.ownerUid
+            && request.resource.data.partnerUid == request.auth.uid
+            && request.resource.data.status == 'ACCEPTED'
+            && onlyChanged(['partnerUid', 'partnerName', 'status', 'updatedAt'])
+            && request.resource.data.get('partnerName', '') is string && request.resource.data.get('partnerName', '').size() <= 100)
+      );
+      allow delete: if false;
+
+      match /dailyTips/{tipId} {
+        // Her own tips are always hers to read; the partner sees them only while the link is active.
+        allow read: if isSignedIn()
+          && (request.auth.uid == link().ownerUid || (request.auth.uid == link().partnerUid && linkActive()));
+        allow create, update: if isSignedIn()
+          && request.auth.uid == link().ownerUid
+          && linkActive()
+          // End-to-end encrypted on her phone (PairCrypto): only the sealed box and the time are stored, never the
+          // tip, her cycle phase, days to her period, fertility or pregnancy week in readable form.
+          && request.resource.data.keys().hasOnly(['box', 'generatedAt'])
+          && request.resource.data.box is string && request.resource.data.box.size() > 0 && request.resource.data.box.size() <= 4000
+          && request.resource.data.generatedAt is number;
+        allow delete: if false;
+      }
+    }
+
+    match /cycleCircles/{circleId} {
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && hasAnyPlan()
+        && request.resource.data.keys().hasOnly(['name', 'memberUids', 'memberNames', 'inviteCode', 'moderatorUid', 'createdAt'])
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.moderatorUid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.get('memberNames', []) is list && request.resource.data.get('memberNames', []).size() <= 1
+        && (request.resource.data.get('memberNames', []).size() == 0
+            || (request.resource.data.memberNames[0] is string && request.resource.data.memberNames[0].size() <= 100))
+        && request.resource.data.get('inviteCode', '') is string && request.resource.data.get('inviteCode', '').size() <= 64
+        && request.resource.data.get('createdAt', 0) is number;
+      allow update: if isSignedIn() && (
+        (request.auth.uid in resource.data.memberUids && onlyChanged(['name'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 120)
+        || joinedWithName(12) || rejoinedNoChange()
+        || (onlyChanged(['memberUids', 'memberNames']) && ownerRemovedOne(resource.data.moderatorUid))
+        || ownerNewCode(resource.data.moderatorUid)
+        // A member (not the moderator) leaves the circle.
+        || (request.auth.uid != resource.data.moderatorUid && onlyChanged(['memberUids', 'memberNames']) && leftWithName())
+      );
+      allow delete: if false;
+
+      // Named posts carry authorUid and authorName. Anonymous posts carry only a per-circle random pseudonym (never the
+      // account id); who wrote one is in postOwners/{postId}, written in the same batch, readable only by that person
+      // (and the server, for abuse reports).
+      function circleDoc() {
+        return get(/databases/$(database)/documents/cycleCircles/$(circleId)).data;
+      }
+      function ownsAnonPost(postId) {
+        let o = /databases/$(database)/documents/cycleCircles/$(circleId)/postOwners/$(postId);
+        return !('authorUid' in resource.data) && exists(o) && get(o).data.uid == request.auth.uid;
+      }
+      match /posts/{postId} {
+        allow read: if isSignedIn()
+          && request.auth.uid in circleDoc().memberUids;
+        allow create: if isSignedIn() && hasAnyPlan()
+          && request.auth.uid in circleDoc().memberUids
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 600
+          && request.resource.data.createdAt is number
+          && request.resource.data.flagged is bool
+          && request.resource.data.hidden == false
+          && notBanned()
+          && (
+            (request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'text', 'createdAt', 'flagged', 'hidden'])
+              && request.resource.data.authorUid == request.auth.uid
+              && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 100)
+            || (request.resource.data.keys().hasOnly(['pseudonym', 'text', 'createdAt', 'flagged', 'hidden'])
+              && request.resource.data.pseudonym is string && request.resource.data.pseudonym.matches('^[A-Za-z0-9_-]{8,64}$')
+              && getAfter(/databases/$(database)/documents/cycleCircles/$(circleId)/postOwners/$(postId)).data.uid == request.auth.uid)
+          );
+        // The moderator may hide or show a post and set or clear its flag. Its author may only hide it or flag it, never
+        // show a post again or clear a flag, so a post the moderator hid stays hidden.
+        allow update: if isSignedIn()
+          && onlyChanged(['flagged', 'hidden'])
+          && request.resource.data.flagged is bool && request.resource.data.hidden is bool
+          && (request.auth.uid == circleDoc().moderatorUid
+              || ((request.auth.uid == resource.data.get('authorUid', '') || ownsAnonPost(postId))
+                  && (request.resource.data.hidden == true || request.resource.data.hidden == resource.data.get('hidden', false))
+                  && (request.resource.data.flagged == true || request.resource.data.flagged == resource.data.get('flagged', false))
+                  && !(resource.data.get('hidden', false) == true && request.resource.data.hidden == false)));
+        allow delete: if isSignedIn()
+          && (request.auth.uid == resource.data.get('authorUid', '')
+              || ownsAnonPost(postId)
+              || request.auth.uid == circleDoc().moderatorUid);
+      }
+
+      match /postOwners/{postId} {
+        allow create: if isSignedIn()
+          && request.resource.data.keys().hasOnly(['uid'])
+          && request.resource.data.uid == request.auth.uid
+          && request.auth.uid in circleDoc().memberUids
+          // Only for a post created in this same batch, and only an anonymous one: nobody can claim an existing post.
+          && !exists(/databases/$(database)/documents/cycleCircles/$(circleId)/posts/$(postId))
+          && getAfter(/databases/$(database)/documents/cycleCircles/$(circleId)/posts/$(postId)).data.keys().hasOnly(['pseudonym', 'text', 'createdAt', 'flagged', 'hidden']);
+        allow read, delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+        allow update: if false;
+      }
+
+      match /liveRooms/{roomId} {
+        allow read: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/cycleCircles/$(circleId)).data.memberUids;
+        allow write: if false;
+      }
+    }
+
+    // ---------------- Habit Circles (shared daily habit, group streak, max 20) ----------------
+    // Join = add ONLY yourself (arrayUnion) while there's room; leave = remove only
+    // yourself. Check-ins are one per member per day (document id "{date}_{uid}",
+    // create-only), and a cheer is one per sender → recipient per day. Text limits
+    // are generous upper bounds (the app enforces the real character limits) so
+    // names with accents or emoji are never rejected.
+    match /habitCircles/{circleId} {
+      function habitCircle() {
+        return get(/databases/$(database)/documents/habitCircles/$(circleId)).data;
+      }
+      function isHabitMember() {
+        return isSignedIn() && request.auth.uid in habitCircle().memberUids;
+      }
+      function validHabitText(field, maxLen) {
+        return request.resource.data[field] is string
+          && request.resource.data[field].size() > 0
+          && request.resource.data[field].size() <= maxLen;
+      }
+
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      // A friend streak (two people, pray or read each day) is free like the rest of Bible-app basics; every other
+      // circle needs a plan.
+      function isFriendStreak(data) {
+        return data.templateId == 'friend_streak';
+      }
+      allow create: if isSignedIn()
+        && (hasAnyPlan() || (isFriendStreak(request.resource.data) && request.resource.data.proof == 'PRAY_OR_READ'))
+        && request.resource.data.keys().hasOnly(['name', 'templateId', 'habit', 'emoji', 'proof', 'days',
+             'startDate', 'memberUids', 'inviteCode', 'ownerUid', 'createdAt'])
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.ownerUid == request.auth.uid
+        && validHabitText('name', 240)
+        && validHabitText('habit', 320)
+        && request.resource.data.days is int && request.resource.data.days >= 0 && request.resource.data.days <= 365
+        && request.resource.data.proof in ['MANUAL', 'STEP_GOAL', 'PRAYER', 'WORKOUT', 'SCRIPTURE', 'CHECKIN', 'SANCTUARY', 'PRAY_AND_MOVE', 'PRAY_OR_READ'];
+      allow update: if isSignedIn() && (
+        (request.auth.uid == resource.data.ownerUid && onlyChanged(['name']) && validHabitText('name', 240))
+        || (!isFriendStreak(resource.data) && joinedSelfByCode(20))
+        || (isFriendStreak(resource.data) && joinedSelfByCodeAnyPlan(2))
+        || rejoinedNoChange()
+        || (onlyChanged(['memberUids']) && ownerRemovedOne(resource.data.ownerUid))
+        || ownerNewCode(resource.data.ownerUid)
+        || (onlyChanged(['memberUids'])
+            && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids))
+      );
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow read: if isHabitMember();
+        allow create, update: if isSelf(memberUid) && isHabitMember()
+          && request.resource.data.keys().hasOnly(['displayName', 'joinedAt', 'figure'])
+          && validHabitText('displayName', 160);
+        allow delete: if isSelf(memberUid)
+          || (isSignedIn() && request.auth.uid == get(/databases/$(database)/documents/habitCircles/$(circleId)).data.ownerUid);
+      }
+
+      // Each member's progress today, shared with the circle: a date and a percentage, nothing else. Members read
+      // everyone's; each writes only their own.
+      match /progress/{memberUid} {
+        allow read: if isHabitMember();
+        allow create, update: if isSelf(memberUid) && isHabitMember()
+          && request.resource.data.keys().hasOnly(['date', 'percent', 'updatedAt'])
+          && request.resource.data.date is string && request.resource.data.date.size() == 10
+          && request.resource.data.percent is int && request.resource.data.percent >= 0 && request.resource.data.percent <= 100
+          && request.resource.data.updatedAt is number;
+        allow delete: if isSelf(memberUid);
+      }
+
+      match /checkins/{checkinId} {
+        allow read: if isHabitMember();
+        allow create: if isHabitMember() && (hasAnyPlan() || isFriendStreak(habitCircle()))
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'date', 'verified', 'note', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.date is string && request.resource.data.date.size() == 10
+          && checkinId == request.resource.data.date + '_' + request.auth.uid
+          && request.resource.data.verified is bool
+          && request.resource.data.note is string && request.resource.data.note.size() <= 600
+          && request.resource.data.name is string && request.resource.data.name.size() <= 160;
+        allow update: if false;
+        allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+      }
+
+      match /cheers/{cheerId} {
+        allow read: if isHabitMember();
+        allow create, update: if isHabitMember()
+          && request.resource.data.keys().hasOnly(['fromUid', 'fromName', 'toUid', 'emoji', 'date', 'createdAt'])
+          && request.resource.data.fromUid == request.auth.uid
+          && request.resource.data.toUid != request.auth.uid
+          && request.resource.data.toUid in habitCircle().memberUids
+          && cheerId == request.resource.data.date + '_' + request.auth.uid + '_' + request.resource.data.toUid
+          && request.resource.data.emoji is string && request.resource.data.emoji.size() <= 16
+          && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 160;
+        allow delete: if isSignedIn() && resource.data.fromUid == request.auth.uid;
+      }
+
+      match /liveRooms/{roomId} {
+        allow read: if isHabitMember();
+        allow write: if false;
+      }
+    }
+
+    // ---------------- Reading together (a Bible reading plan shared by friends, max 50) ----------------
+    // Join = add ONLY yourself while there's room; leave = remove only yourself. Each reader writes only their own
+    // members/{uid} document (name and the days they've read). Reflections are create-only, by members, and can be
+    // deleted by the person who wrote them or the group's owner. Text limits are generous upper bounds (the app
+    // enforces the real ones) so names and words with accents or emoji are never rejected.
+    match /readingGroups/{groupId} {
+      function readingGroup() {
+        return get(/databases/$(database)/documents/readingGroups/$(groupId)).data;
+      }
+      function isReader() {
+        return isSignedIn() && request.auth.uid in readingGroup().memberUids;
+      }
+      function readingText(field, maxLen) {
+        return request.resource.data[field] is string
+          && request.resource.data[field].size() > 0
+          && request.resource.data[field].size() <= maxLen;
+      }
+
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && notBanned() && hasAnyPlan()
+        && request.resource.data.keys().hasOnly(['name', 'planId', 'startDate', 'memberUids', 'inviteCode', 'ownerUid', 'createdAt'])
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.ownerUid == request.auth.uid
+        && readingText('name', 240)
+        && readingText('planId', 40)
+        && request.resource.data.startDate is string && request.resource.data.startDate.size() == 10
+        && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
+        && request.resource.data.createdAt is number;
+      allow update: if isSignedIn() && (
+        (request.auth.uid == resource.data.ownerUid && onlyChanged(['name']) && readingText('name', 240))
+        || joinedSelfByCode(50) || rejoinedNoChange()
+        || (onlyChanged(['memberUids']) && ownerRemovedOne(resource.data.ownerUid))
+        || ownerNewCode(resource.data.ownerUid)
+        || (onlyChanged(['memberUids'])
+            && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids))
+      );
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow read: if isReader();
+        allow create, update: if isSelf(memberUid) && isReader()
+          && request.resource.data.keys().hasOnly(['displayName', 'joinedAt', 'done', 'updatedAt'])
+          && readingText('displayName', 160)
+          && request.resource.data.joinedAt is number
+          && request.resource.data.updatedAt is number
+          && request.resource.data.done is list && request.resource.data.done.size() <= 400;
+        allow delete: if isSelf(memberUid)
+          || (isSignedIn() && request.auth.uid == get(/databases/$(database)/documents/readingGroups/$(groupId)).data.ownerUid);
+      }
+
+      match /notes/{noteId} {
+        allow read: if isReader();
+        allow create: if isReader() && notBanned() && hasAnyPlan()
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'day', 'text', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.day is int && request.resource.data.day >= 1 && request.resource.data.day <= 400
+          && readingText('text', 2000)
+          && request.resource.data.name is string && request.resource.data.name.size() <= 160
+          && request.resource.data.createdAt is number;
+        allow update: if false;
+        allow delete: if isSignedIn()
+          && (resource.data.uid == request.auth.uid || request.auth.uid == readingGroup().ownerUid);
+      }
+    }
+
+    // ---------------- Church (leaders post the week's sermon; members follow along) ----------------
+    // Join = add ONLY yourself while there's room; leave = remove only yourself (the person who started it closes
+    // it instead). The owner chooses the leaders, always from the members and always including themselves. Only a
+    // leader who is still a member can post, edit or remove a sermon. Members write nothing others can read except
+    // their own name in members/{uid}.
+    // The Church Cup standings: written only by the server (Admin SDK); any signed-in phone can read them. They hold church
+    // names that the churches' leaders chose to enter, and totals, never a person.
+    match /cupStandings/{id} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /churches/{churchId} {
+      function church() {
+        return get(/databases/$(database)/documents/churches/$(churchId)).data;
+      }
+      function isChurchMember() {
+        return isSignedIn() && request.auth.uid in church().memberUids;
+      }
+      function isChurchLeader() {
+        let c = church();
+        return isSignedIn() && request.auth.uid in c.adminUids && request.auth.uid in c.memberUids;
+      }
+      function churchText(field, maxLen) {
+        return request.resource.data[field] is string
+          && request.resource.data[field].size() > 0
+          && request.resource.data[field].size() <= maxLen;
+      }
+      function sermonClean() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['title', 'speaker', 'date', 'passages', 'outline', 'createdBy', 'createdAt', 'updatedAt'])
+          && churchText('title', 300)
+          && d.speaker is string && d.speaker.size() <= 160
+          && d.date is string && d.date.size() == 10
+          && d.passages is string && d.passages.size() <= 600
+          && d.outline is string && d.outline.size() <= 8000
+          && d.createdBy is string
+          && d.createdAt is number && d.updatedAt is number;
+      }
+
+      // The church plan's license code lives in churches/{id}/private/plan, which only the church's leaders can read,
+      // so an ordinary member can't copy it and hand the seats to strangers. Churches linked before that still carry
+      // it on the church doc until a leader re-links it or the server moves it (sponsor.ts migrateChurchPlanCodes).
+      function churchPlanPath() {
+        return /databases/$(database)/documents/churches/$(churchId)/private/plan;
+      }
+      function churchPlanCodeOf(c) {
+        return exists(churchPlanPath()) ? get(churchPlanPath()).data.get('planCode', '') : c.get('planCode', '');
+      }
+      function churchSeatOpen(c) {
+        let code = churchPlanCodeOf(c);
+        let p = /databases/$(database)/documents/licenses/$(code);
+        return code is string && code != '' && exists(p)
+          && get(p).data.get('revoked', false) != true
+          && get(p).data.get('redemptionCount', 0) < get(p).data.get('maxRedemptions', 0);
+      }
+
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && notBanned() && churchPlanBuyer()
+        && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'adminUids', 'memberUids', 'inviteCode', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.adminUids == [request.auth.uid]
+        && request.resource.data.memberUids == [request.auth.uid]
+        && churchText('name', 240)
+        && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
+        && request.resource.data.createdAt is number;
+      allow update: if isSignedIn() && (
+        (request.auth.uid == resource.data.ownerUid && onlyChanged(['name']) && churchText('name', 240))
+        || (request.auth.uid == resource.data.ownerUid && onlyChanged(['adminUids'])
+            && request.resource.data.adminUids is list
+            && request.resource.data.adminUids.size() <= 20
+            && request.auth.uid in request.resource.data.adminUids
+            && resource.data.memberUids.hasAll(request.resource.data.adminUids))
+        // Joining needs all four plans, or a seat still free on the church's own plan (the app switches it on at once).
+        || (joinedSelfByCodeAnyPlan(1000) && (hasAllPlans() || churchSeatOpen(resource.data))) || rejoinedNoChange()
+        // The owner takes a member out (never a leader: take them off the leaders first).
+        || (onlyChanged(['memberUids']) && ownerRemovedOne(resource.data.ownerUid)
+            && request.resource.data.memberUids.hasAll(resource.data.adminUids))
+        || ownerNewCode(resource.data.ownerUid)
+        || (onlyChanged(['memberUids'])
+            && request.auth.uid != resource.data.ownerUid
+            && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids))
+        // A leader links the church plan's code in private/plan (below) and, in the same batch, sets planLinked here so
+        // members can see that there is a plan without seeing its code. An older church's code on this doc may only be
+        // taken off ("" or deleted), never put back.
+        || (leaderOfThis() && onlyChanged(['planLinked', 'planCode'])
+            && request.resource.data.get('planCode', '') == ''
+            && request.resource.data.get('planLinked', false) is bool
+            && request.resource.data.get('planLinked', false)
+               == (existsAfter(churchPlanPath()) && getAfter(churchPlanPath()).data.get('planCode', '') != ''))
+        // A leader sets the centre of the church's prayer-walk map (rounded by the app to about 100 m).
+        || (leaderOfThis() && onlyChanged(['center'])
+            && request.resource.data.center is map
+            && request.resource.data.center.keys().hasOnly(['lat', 'lon'])
+            && request.resource.data.center.lat is number && request.resource.data.center.lat >= -90 && request.resource.data.center.lat <= 90
+            && request.resource.data.center.lon is number && request.resource.data.center.lon >= -180 && request.resource.data.center.lon <= 180)
+        // A leader starts or ends the church step challenge.
+        || (leaderOfThis() && onlyChanged(['challenge'])
+            && (!('challenge' in request.resource.data) || challengeClean(request.resource.data.challenge)))
+      );
+      allow delete: if isSignedIn() && request.auth.uid == resource.data.ownerUid;
+
+      function leaderOfThis() {
+        return request.auth.uid in resource.data.adminUids && request.auth.uid in resource.data.memberUids;
+      }
+
+      // The church plan's license code: leaders (and the owner) only. Members switch on their seat through the server
+      // (POST /holysteps/api/church/seat), which checks they belong to the church. It must be a real group code (2+ seats).
+      match /private/{docId} {
+        allow read: if docId == 'plan' && (isChurchLeader() || (isSignedIn() && request.auth.uid == church().ownerUid));
+        allow create, update: if docId == 'plan' && isChurchLeader()
+          && request.resource.data.keys().hasOnly(['planCode'])
+          && request.resource.data.planCode is string
+          && (request.resource.data.planCode == ''
+              || (request.resource.data.planCode.size() <= 32
+                  && exists(/databases/$(database)/documents/licenses/$(request.resource.data.planCode))
+                  && get(/databases/$(database)/documents/licenses/$(request.resource.data.planCode)).data.maxRedemptions >= 2));
+        allow delete: if false;
+      }
+      function challengeClean(c) {
+        return c is map
+          && c.keys().hasOnly(['title', 'goalSteps', 'startDate', 'endDate', 'createdBy', 'groups', 'cup'])
+          && c.get('groups', false) is bool
+          && c.get('cup', false) is bool
+          && c.title is string && c.title.size() > 0 && c.title.size() <= 120
+          && c.goalSteps is int && c.goalSteps >= 1 && c.goalSteps <= 1000000000
+          && c.startDate is string && c.startDate.size() == 10
+          && c.endDate is string && c.endDate.size() == 10
+          && c.endDate >= c.startDate
+          && c.createdBy == request.auth.uid
+          // A challenge starts today (an edit keeps its start), and runs at most the 12 weeks the app offers, with room.
+          && (c.startDate == resource.data.get('challenge', {}).get('startDate', '') || startsAboutNow(c.startDate))
+          && isDay(c.startDate) && isDay(c.endDate) && msSince(c.startDate) - msSince(c.endDate) <= 8640000000;
+      }
+
+      // A member's own entry. The step totals are only there while they count their steps for the church; the app
+      // shows them as sums only. The totals follow "Step integrity" above: this week's steps fit the days of the week
+      // gone by, and challenge steps fit the days since the church's own challenge began.
+      match /members/{memberUid} {
+        function memberClean() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['displayName', 'joinedAt', 'shareSteps', 'weekKey', 'weekSteps', 'challengeKey', 'challengeSteps', 'stepsAt', 'sig',
+                                   'sermonId', 'sermonDays', 'path'])
+            // The sermon week a member follows (the days done, Monday to Friday) and a new member's first steps.
+            && d.get('sermonId', '') is string && d.get('sermonId', '').size() <= 40
+            && d.get('sermonDays', 0) is int && d.get('sermonDays', 0) >= 0 && d.get('sermonDays', 0) <= 31
+            && d.get('path', 0) is int && d.get('path', 0) >= 0 && d.get('path', 0) <= 7
+            && churchText('displayName', 160)
+            && d.joinedAt is number
+            && (!('shareSteps' in d) || d.shareSteps is bool)
+            && (!('weekKey' in d) || (d.weekKey is string && d.weekKey.size() <= 10))
+            && (!('weekSteps' in d) || (d.weekSteps is int && d.weekSteps >= 0 && d.weekSteps <= 1000000))
+            && (!('challengeKey' in d) || (d.challengeKey is string && d.challengeKey.size() <= 10))
+            && (!('challengeSteps' in d) || (d.challengeSteps is int && d.challengeSteps >= 0 && d.challengeSteps <= 20000000))
+            && (!('stepsAt' in d) || d.stepsAt is number)
+            && d.get('sig', '') is string && d.get('sig', '').size() <= 64;
+        }
+        function memberStepsFit() {
+          let d = request.resource.data;
+          let week = d.get('weekKey', '');
+          let weekSteps = d.get('weekSteps', 0);
+          let key = d.get('challengeKey', '');
+          let challengeSteps = d.get('challengeSteps', 0);
+          let payload = churchId + ':' + week + ':' + string(weekSteps) + ':' + key + ':' + string(challengeSteps);
+          // Totals that are simply still there (a write that changes something else, such as the name) are let be:
+          // only a total being set or changed has to fit.
+          let before = resource == null ? {} : resource.data;
+          let weekKept = before.get('weekKey', '') == week && before.get('weekSteps', 0) == weekSteps;
+          let challengeKept = before.get('challengeKey', '') == key && before.get('challengeSteps', 0) == challengeSteps;
+          return (weekSteps == 0 || weekKept || (isDay(week) && daysSince(week) <= 8 && stepsFit(weekSteps, week, 8, payload)))
+            && (challengeSteps == 0 || challengeKept
+                  || (key == church().get('challenge', {}).get('startDate', '') && stepsFit(challengeSteps, key, 100000, payload)));
+        }
+        allow read: if isChurchMember();
+        allow create, update: if isSelf(memberUid) && isChurchMember() && memberClean() && memberStepsFit();
+        allow delete: if isSelf(memberUid)
+          || (isSignedIn() && request.auth.uid == get(/databases/$(database)/documents/churches/$(churchId)).data.ownerUid);
+      }
+
+      // "Check on me if I go quiet": a member's own choice. Only they and the church's leaders can read it. The member
+      // writes their choice and the last day they opened the app (nothing about what they did); a leader writes only
+      // that they reached out.
+      match /care/{memberUid} {
+        allow read: if isSelf(memberUid) || isChurchLeader();
+        allow create: if isSelf(memberUid) && isChurchMember()
+          && request.resource.data.keys().hasOnly(['optIn', 'name', 'lastActive'])
+          && request.resource.data.optIn is bool
+          && request.resource.data.name is string && request.resource.data.name.size() <= 160
+          && request.resource.data.lastActive is string && request.resource.data.lastActive.size() == 10;
+        allow update: if (isSelf(memberUid) && isChurchMember()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['optIn', 'name', 'lastActive'])
+            && request.resource.data.optIn is bool
+            && request.resource.data.name is string && request.resource.data.name.size() <= 160
+            && request.resource.data.lastActive is string && request.resource.data.lastActive.size() == 10)
+          || (isChurchLeader() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkedAt', 'checkedBy'])
+            && request.resource.data.checkedAt is string && request.resource.data.checkedAt.size() == 10
+            && request.resource.data.checkedBy == request.auth.uid);
+        allow delete: if isSelf(memberUid) || isChurchLeader();
+      }
+
+      // Care buddies: a leader pairs two members for a weekly call. The two and the leaders can read it; either of the
+      // two marks that they talked this week; a leader ends it.
+      match /buddies/{pairId} {
+        function buddyClean() {
+          let d = request.resource.data;
+          let members = church().memberUids;
+          return d.keys().hasOnly(['aUid', 'aName', 'bUid', 'bName', 'startDate', 'createdBy', 'callWeeks', 'lastCall'])
+            && d.aUid is string && d.bUid is string && d.aUid != d.bUid && d.aUid in members && d.bUid in members
+            && d.aName is string && d.aName.size() <= 160 && d.bName is string && d.bName.size() <= 160
+            && d.startDate is string && d.startDate.size() == 10
+            && d.callWeeks is int && d.callWeeks >= 0
+            && d.lastCall is string && d.lastCall.size() <= 10;
+        }
+        allow read: if isChurchLeader()
+          || (isSignedIn() && (request.auth.uid == resource.data.aUid || request.auth.uid == resource.data.bUid));
+        allow create: if isChurchLeader() && notBanned() && buddyClean()
+          && request.resource.data.createdBy == request.auth.uid && request.resource.data.callWeeks == 0;
+        allow update: if isSignedIn() && isChurchMember()
+          && (request.auth.uid == resource.data.aUid || request.auth.uid == resource.data.bUid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['callWeeks', 'lastCall'])
+          && request.resource.data.callWeeks is int && request.resource.data.callWeeks >= resource.data.callWeeks
+          && request.resource.data.lastCall is string && request.resource.data.lastCall.size() == 10;
+        allow delete: if isChurchLeader();
+      }
+
+      // The prayer-walk map: one document per square of the neighbourhood, counting the prayer walks that crossed it.
+      // A walk adds exactly one; nothing about who walked is stored.
+      match /prayerSquares/{square} {
+        allow read: if isChurchMember();
+        allow create: if isChurchMember() && notBanned() && square.matches('^[0-9]{1,2}_[0-9]{1,2}$')
+          && request.resource.data.keys().hasOnly(['walks', 'lastDay'])
+          && request.resource.data.walks == 1
+          && request.resource.data.lastDay is string && request.resource.data.lastDay.size() == 10;
+        allow update: if isChurchMember() && notBanned()
+          && request.resource.data.keys().hasOnly(['walks', 'lastDay'])
+          && request.resource.data.walks == resource.data.walks + 1
+          && request.resource.data.lastDay is string && request.resource.data.lastDay.size() == 10;
+        allow delete: if isChurchLeader();
+      }
+
+      match /sermons/{sermonId} {
+        allow read: if isChurchMember();
+        allow create: if isChurchLeader() && notBanned() && sermonClean()
+          && request.resource.data.createdBy == request.auth.uid;
+        allow update: if isChurchLeader() && notBanned() && sermonClean()
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isChurchLeader();
+
+        // A worship reaction, one per member (their own doc): a short emoji the congregation taps on a sermon.
+        match /reactions/{reactorUid} {
+          allow read: if isChurchMember();
+          allow create, update: if isSelf(reactorUid) && isChurchMember() && notBanned()
+            && request.resource.data.keys().hasOnly(['emoji', 'at'])
+            && request.resource.data.emoji is string && request.resource.data.emoji.size() <= 8
+            && request.resource.data.at is number;
+          allow delete: if isSelf(reactorUid) || isChurchLeader();
+        }
+        // A comment on a sermon. Any member may add their own; the author or a leader may remove it. Flags go to
+        // contentReports (the same moderation pipeline the Prayer Wall uses), so nothing extra is stored here.
+        match /comments/{commentId} {
+          allow read: if isChurchMember();
+          allow create: if isChurchMember() && notBanned()
+            && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'at'])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.name is string && request.resource.data.name.size() <= 60
+            && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+            && request.resource.data.at is number;
+          allow delete: if isChurchLeader() || request.auth.uid == resource.data.uid;
+        }
+      }
+    }
+
+    // ---------------- Accountability partners (two people, opt-in) ----------------
+    // A pairing has at most two members. Joining adds ONLY yourself and only while there is room; leaving removes
+    // only yourself; the last member out may delete it. Each member writes only their own "shares" document: a
+    // display name plus whichever of two optional items they switched on — the time their streak began and the date
+    // of their last check-in. Nothing else fits in it, so what someone is working on can't be sent even by a
+    // modified app. Messages are one per sender, kind and hour (the document id), with a timestamp that must be
+    // close to the server's clock, so a partner can't be flooded.
+    match /accountabilityPairs/{pairId} {
+      function pairData() {
+        return get(/databases/$(database)/documents/accountabilityPairs/$(pairId)).data;
+      }
+      function isPairMember() {
+        return isSignedIn() && request.auth.uid in pairData().memberUids;
+      }
+
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['memberUids', 'ownerUid', 'inviteCode', 'createdAt'])
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 24
+        && request.resource.data.createdAt is number;
+      allow update: if isSignedIn() && onlyChanged(['memberUids']) && (
+        (addedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)
+          && request.resource.data.memberUids.size() <= 2)
+        || removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)
+      );
+      allow delete: if isSignedIn() && resource.data.memberUids == [request.auth.uid];
+
+      match /shares/{memberUid} {
+        allow read: if isPairMember();
+        allow create, update: if isSelf(memberUid) && isPairMember()
+          // End-to-end encrypted (PairCrypto): the name, streak and check-ins live inside the sealed box.
+          && request.resource.data.keys().hasOnly(['box', 'updatedAt'])
+          && request.resource.data.box is string && request.resource.data.box.size() > 0 && request.resource.data.box.size() <= 2000
+          && request.resource.data.updatedAt is number;
+        allow delete: if isSelf(memberUid);
+      }
+
+      match /messages/{messageId} {
+        allow read: if isPairMember();
+        allow create: if isPairMember()
+          // End-to-end encrypted (PairCrypto): the kind of message and its words are inside the sealed box. The id
+          // is sender + an opaque tag for the kind + the hour, so each kind can still be sent once an hour.
+          && request.resource.data.keys().hasOnly(['fromUid', 'box', 'createdAt'])
+          && request.resource.data.fromUid == request.auth.uid
+          && request.resource.data.box is string && request.resource.data.box.size() > 0 && request.resource.data.box.size() <= 2000
+          && request.resource.data.createdAt is number
+          && math.abs(request.resource.data.createdAt - request.time.toMillis()) <= 1800000
+          && messageId.matches(request.auth.uid + '_[0-9a-f]{12}_' + string(int(math.floor(request.resource.data.createdAt / 3600000))));
+        allow update: if false;
+        allow delete: if isPairMember();
+      }
+    }
+
+    // ---------------- Walk Safety (safety circle, live walks, SOS) ----------------
+    // Who is in a circle is only ever changed by the HolySteps server (Admin SDK, bypasses these rules): invite codes
+    // are single-use and expire, the size limit follows the owner's plan, and nobody can add themselves. The app reads
+    // the circle, its members, live walks and alerts (members only) and writes just two things: its own live-walk
+    // document, and its own push address.
+    function safetyWalkClean(d) {
+      return d.keys().hasOnly(['displayName', 'activity', 'lat', 'lng', 'accuracy', 'speedMps', 'distanceM',
+                               'startedAt', 'updatedAt', 'shareUntil', 'dueAt', 'sos'])
+        && d.displayName is string && d.displayName.size() > 0 && d.displayName.size() <= 80
+        && d.activity is string && d.activity.size() <= 16
+        && d.lat is number && d.lat >= -90 && d.lat <= 90
+        && d.lng is number && d.lng >= -180 && d.lng <= 180
+        && d.accuracy is number && d.accuracy >= 0 && d.accuracy <= 100000
+        && d.speedMps is number && d.speedMps >= 0 && d.speedMps <= 120
+        && d.distanceM is number && d.distanceM >= 0 && d.distanceM <= 1000000
+        && d.startedAt is number && d.updatedAt is number
+        // Not from the future (a queued write may be hours old, which is fine).
+        && d.updatedAt <= request.time.toMillis() + 300000
+        && d.shareUntil is number && d.dueAt is number && d.sos is bool;
+    }
+    match /safetyCircles/{circleId} {
+      function safetyCircle() {
+        return get(/databases/$(database)/documents/safetyCircles/$(circleId)).data;
+      }
+      function isCircleMember() {
+        return isSignedIn() && request.auth.uid in safetyCircle().memberUids;
+      }
+
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow write: if false;
+
+      match /members/{memberUid} {
+        allow read: if isCircleMember();
+        allow write: if false;
+      }
+      match /alerts/{alertId} {
+        allow read: if isCircleMember();
+        allow write: if false;
+      }
+      match /walks/{walkUid} {
+        allow read: if isCircleMember();
+        allow create, update: if isSelf(walkUid) && isCircleMember() && safetyWalkClean(request.resource.data);
+        allow delete: if isSelf(walkUid);
+      }
+    }
+
+    // Where this phone receives push alerts. Only its owner can read or change it; the server reads it with the Admin SDK.
+    match /safetyDevices/{uid} {
+      allow read: if isSelf(uid);
+      allow create, update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['token', 'updatedAt', 'appVersion'])
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 20 && request.resource.data.token.size() <= 4096
+        && request.resource.data.updatedAt is number
+        && request.resource.data.appVersion is string && request.resource.data.appVersion.size() <= 32;
+      allow delete: if isSelf(uid);
+    }
+    // safetyInvites and safetyDue are server-only: no rule matches them, so every client read and write is refused.
+    // So are liveRoomIndex, liveRoomReports and liveBans (Live Rooms' own bookkeeping, used only by the server).
+
+    // ---------------- Reports (the Report buttons) -----------------
+    // Anyone signed in may file a report about a wall post, a comment, a reading-group note, a sermon or an AI reply.
+    // Nobody can read, change or delete one from the app: only the server (the admin site's moderation queue) reads
+    // them. An AI report points at nothing stored (the chat stays on the phone), so it carries the words themselves.
+    // Lengths are counted generously (accents and emoji), the app sends at most 2000 and 500 characters.
+    match /contentReports/{reportId} {
+      allow create: if isSignedIn() && notBanned()
+        && request.resource.data.keys().hasOnly(['reporterUid', 'kind', 'reason', 'refPath', 'authorUid', 'excerpt', 'details', 'status', 'createdAt'])
+        && request.resource.data.keys().hasAll(['reporterUid', 'kind', 'reason', 'refPath', 'authorUid', 'excerpt', 'details', 'status', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.kind in ['ai', 'testimony', 'testimonyComment', 'readingNote', 'sermon', 'circlePost', 'churchComment', 'habitNote', 'displayName']
+        && request.resource.data.reason in ['hate', 'harassment', 'sexual', 'violence', 'selfharm', 'advice', 'spam', 'other']
+        && request.resource.data.refPath is string
+        && ((request.resource.data.kind == 'ai' && request.resource.data.refPath == '')
+            || (request.resource.data.kind != 'ai' && request.resource.data.refPath.size() <= 300
+                && request.resource.data.refPath.matches('^(testimonies/[^/]{1,128}(/comments/[^/]{1,128})?|readingGroups/[^/]{1,128}/notes/[^/]{1,128}|churches/[^/]{1,128}/sermons/[^/]{1,128}|cycleCircles/[^/]{1,128}/posts/[^/]{1,128}|churches/[^/]{1,128}/sermons/[^/]{1,128}/comments/[^/]{1,128}|habitCircles/[^/]{1,128}/(checkins|members)/[^/]{1,128}|duelQueue/[^/]{1,128}|leagues/[^/]{1,128}/members/[^/]{1,128})$')))
+        && request.resource.data.authorUid is string && request.resource.data.authorUid.size() <= 128
+        && request.resource.data.authorUid != request.auth.uid
+        && request.resource.data.excerpt is string && request.resource.data.excerpt.size() <= 8000
+        && request.resource.data.details is string && request.resource.data.details.size() <= 2000
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // ---------------- Testimony & Prayer Wall (public feed) -----------------
+    // Who wrote a post or comment is never on the public document: an anonymous post must not lead back to a
+    // profile. Ownership lives in testimonyOwners/{postId} and commentOwners/{commentId}, which only the owner can
+    // read, and which can only be claimed in the same batch that creates the post or comment. Who is praying
+    // (testimonyPraying/{uid}/posts/{postId}) and who reported (testimonies/{postId}/reports/{uid}) are private
+    // too; the public post carries only counters, and each counter can move only together with its own record.
+    // Legacy documents written before this change may still carry authorUid; the server migration strips it.
+    function wallPost(postId) {
+      return /databases/$(database)/documents/testimonies/$(postId);
+    }
+    function ownsTestimony(postId) {
+      let o = /databases/$(database)/documents/testimonyOwners/$(postId);
+      return (exists(o) && get(o).data.uid == request.auth.uid)
+        || (exists(wallPost(postId)) && get(wallPost(postId)).data.get('authorUid', '') == request.auth.uid);
+    }
+    function ownsWallComment(postId, commentId) {
+      let o = /databases/$(database)/documents/commentOwners/$(commentId);
+      return (exists(o) && get(o).data.uid == request.auth.uid && get(o).data.postId == postId)
+        || resource.data.get('authorUid', '') == request.auth.uid;
+    }
+    // Account at least [days] old (anonymous accounts keep their first sign-in time), so a handful of brand-new
+    // throwaway accounts can't hide a post from everyone by reporting it.
+    function accountOlderThanDays(days) {
+      return request.auth.token.auth_time < request.time.toMillis() / 1000 - days * 86400;
+    }
+    function wallKeyOk(k) {
+      return k is string && k.size() >= 8 && k.size() <= 40;
+    }
+    function wallCount(postId, field) {
+      return get(wallPost(postId)).data.get(field, 0);
+    }
+    function wallCountAfter(postId, field) {
+      return getAfter(wallPost(postId)).data.get(field, 0);
+    }
+
+    match /testimonyOwners/{postId} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt is number
+        && !exists(wallPost(postId))
+        && existsAfter(wallPost(postId));
+      allow update: if false;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid && !existsAfter(wallPost(postId));
+    }
+
+    match /commentOwners/{commentId} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'postId'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.postId is string && request.resource.data.postId.size() <= 128
+        && !exists(/databases/$(database)/documents/testimonies/$(request.resource.data.postId)/comments/$(commentId))
+        && existsAfter(/databases/$(database)/documents/testimonies/$(request.resource.data.postId)/comments/$(commentId));
+      allow update: if false;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid
+        && !existsAfter(/databases/$(database)/documents/testimonies/$(resource.data.postId)/comments/$(commentId));
+    }
+
+    match /testimonyPraying/{uid}/posts/{postId} {
+      allow read: if isSelf(uid);
+      allow create: if isSelf(uid) && hasAnyPlan()
+        && request.resource.data.keys().hasOnly(['createdAt'])
+        && request.resource.data.createdAt is number
+        && wallCountAfter(postId, 'prayingCount') == wallCount(postId, 'prayingCount') + 1;
+      allow update: if false;
+      allow delete: if isSelf(uid)
+        && (!exists(wallPost(postId)) || wallCountAfter(postId, 'prayingCount') == wallCount(postId, 'prayingCount') - 1);
+    }
+
+    match /testimonies/{postId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && hasAnyPlan()
+        && request.resource.data.keys().hasOnly(['authorKey', 'authorName', 'anonymous', 'type', 'text', 'createdAt', 'prayingCount',
+             'commentCount', 'lastCommentId', 'reportCount', 'flagged', 'answered', 'answeredNote'])
+        && wallKeyOk(request.resource.data.authorKey)
+        && getAfter(/databases/$(database)/documents/testimonyOwners/$(postId)).data.uid == request.auth.uid
+        && request.resource.data.anonymous is bool
+        && request.resource.data.get('authorName', '') is string && request.resource.data.get('authorName', '').size() <= 100
+        // An anonymous post carries no name at all.
+        && (request.resource.data.anonymous == false || request.resource.data.get('authorName', '') == '')
+        && request.resource.data.get('flagged', false) is bool
+        && request.resource.data.get('answeredNote', '') == ''
+        && nearServerTime(request.resource.data.get('createdAt', 0))
+        && request.resource.data.type in ['TESTIMONY', 'PRAYER_REQUEST', 'DISCUSSION']
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 600
+        && request.resource.data.prayingCount == 0
+        && request.resource.data.commentCount == 0
+        && request.resource.data.reportCount == 0
+        && request.resource.data.lastCommentId == ''
+        && request.resource.data.answered == false
+        && notBanned();
+      allow update: if isSignedIn() && (
+        // Author: mark their own prayer request answered.
+        (ownsTestimony(postId) && onlyChanged(['answered', 'answeredNote'])
+          && request.resource.data.answered is bool
+          && request.resource.data.get('answeredNote', '') is string && request.resource.data.get('answeredNote', '').size() <= 300)
+        // Praying: the count moves by one only together with the caller's own private praying record.
+        || (onlyChanged(['prayingCount'])
+            && ((request.resource.data.prayingCount == resource.data.get('prayingCount', 0) + 1
+                 && !exists(/databases/$(database)/documents/testimonyPraying/$(request.auth.uid)/posts/$(postId))
+                 && existsAfter(/databases/$(database)/documents/testimonyPraying/$(request.auth.uid)/posts/$(postId)))
+              || (request.resource.data.prayingCount == resource.data.get('prayingCount', 0) - 1
+                 && exists(/databases/$(database)/documents/testimonyPraying/$(request.auth.uid)/posts/$(postId))
+                 && !existsAfter(/databases/$(database)/documents/testimonyPraying/$(request.auth.uid)/posts/$(postId)))))
+        // Reports: one per account, not the author's own, and only accounts older than three days count.
+        || (onlyChanged(['reportCount'])
+            && request.resource.data.reportCount == resource.data.get('reportCount', 0) + 1
+            && !ownsTestimony(postId)
+            && accountOlderThanDays(3)
+            && !exists(/databases/$(database)/documents/testimonies/$(postId)/reports/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/testimonies/$(postId)/reports/$(request.auth.uid)))
+        // Comments: the count moves by one only together with creating or deleting the comment named in lastCommentId.
+        || (onlyChanged(['commentCount', 'lastCommentId'])
+            && request.resource.data.lastCommentId is string && request.resource.data.lastCommentId.size() > 0
+            && request.resource.data.lastCommentId.size() <= 128
+            && ((request.resource.data.commentCount == resource.data.get('commentCount', 0) + 1
+                 && !exists(/databases/$(database)/documents/testimonies/$(postId)/comments/$(request.resource.data.lastCommentId))
+                 && existsAfter(/databases/$(database)/documents/testimonies/$(postId)/comments/$(request.resource.data.lastCommentId)))
+              || (request.resource.data.commentCount == resource.data.get('commentCount', 0) - 1
+                 && exists(/databases/$(database)/documents/testimonies/$(postId)/comments/$(request.resource.data.lastCommentId))
+                 && !existsAfter(/databases/$(database)/documents/testimonies/$(postId)/comments/$(request.resource.data.lastCommentId)))))
+      );
+      allow delete: if isSignedIn() && ownsTestimony(postId);
+
+      // Who reported is private: nobody reads these from the app; the admin console sees them.
+      match /reports/{reporterUid} {
+        allow read: if false;
+        allow create: if isSignedIn() && reporterUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt is number
+          && !ownsTestimony(postId);
+        allow update, delete: if false;
+      }
+
+      match /comments/{commentId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn() && hasAnyPlan()
+          && request.resource.data.keys().hasOnly(['authorKey', 'authorName', 'anonymous', 'text', 'createdAt', 'flagged'])
+          // flagged: crisis words (the app's shared list); it only lists the comment in the admin moderation queue.
+          && request.resource.data.get('flagged', false) is bool
+          && wallKeyOk(request.resource.data.authorKey)
+          && getAfter(/databases/$(database)/documents/commentOwners/$(commentId)).data.uid == request.auth.uid
+          && getAfter(/databases/$(database)/documents/commentOwners/$(commentId)).data.postId == postId
+          && request.resource.data.anonymous is bool
+          && request.resource.data.get('authorName', '') is string && request.resource.data.get('authorName', '').size() <= 100
+          && (request.resource.data.anonymous == false || request.resource.data.get('authorName', '') == '')
+          && nearServerTime(request.resource.data.get('createdAt', 0))
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 300
+          && wallCountAfter(postId, 'commentCount') == wallCount(postId, 'commentCount') + 1
+          && notBanned();
+        allow update: if false;
+        allow delete: if isSignedIn()
+          && (ownsWallComment(postId, commentId) || ownsTestimony(postId))
+          && (!existsAfter(wallPost(postId)) || wallCountAfter(postId, 'commentCount') == wallCount(postId, 'commentCount') - 1);
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+# ── Secrets: never commit ─────────────────────────────────────────────────────
+# local.properties holds the release signing passwords and the AI provider keys.
+# It is NOT recoverable from anywhere else — keep it in a password manager.
+local.properties
+
+# Release signing keys. The real one lives outside this tree at
+# ~/.holysteps-signing/holysteps-release.jks (mode 600).
+*.jks
+*.keystore
+
+# Firebase client config. Not a secret (it ships inside the APK), but excluded so
+# a repo that ever goes public leaks nothing. Re-downloadable from the Firebase
+# console at any time: Project settings > Your apps > google-services.json.
+google-services.json
+
+# ── Build output ──────────────────────────────────────────────────────────────
+build/
+.gradle/
+.cxx/
+captures/
+*.apk
+*.aab
+*.aar
+*.ap_
+*.dex
+local.log
+
+# ── Stale duplicate source tree ───────────────────────────────────────────────
+# A partial copy of this project nested inside itself, holding its own stale
+# local.properties and a superseded release keystore. Slated for deletion.
+holysteps-native/
+
+# ── Editors / OS ──────────────────────────────────────────────────────────────
+.idea/
+*.iml
+*.hprof
+.DS_Store
+Thumbs.db

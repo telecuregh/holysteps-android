@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HolySteps launcher icon: two footsteps climbing toward a small star of light, inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:rotation="-14" android:pivotX="40" android:pivotY="70">
+        <path android:fillColor="#C4B5FD" android:pathData="M34.00,70.00 a6,9.5 0 1,0 12.00,0 a6,9.5 0 1,0 -12.00,0 Z M33.70,57.10 a2.2,2.2 0 1,0 4.40,0 a2.2,2.2 0 1,0 -4.40,0 Z M38.40,56.00 a2.0,2.0 0 1,0 4.00,0 a2.0,2.0 0 1,0 -4.00,0 Z M42.65,57.10 a1.75,1.75 0 1,0 3.50,0 a1.75,1.75 0 1,0 -3.50,0 Z" />
+    </group>
+    <group android:rotation="-14" android:pivotX="56" android:pivotY="51">
+        <path android:fillColor="#DDD6FE" android:pathData="M50.00,51.00 a6,9.5 0 1,0 12.00,0 a6,9.5 0 1,0 -12.00,0 Z M49.70,38.10 a2.2,2.2 0 1,0 4.40,0 a2.2,2.2 0 1,0 -4.40,0 Z M54.40,37.00 a2.0,2.0 0 1,0 4.00,0 a2.0,2.0 0 1,0 -4.00,0 Z M58.65,38.10 a1.75,1.75 0 1,0 3.50,0 a1.75,1.75 0 1,0 -3.50,0 Z" />
+    </group>
+    <path android:fillColor="#FBBF24" android:pathData="M69.00,28.80 L70.56,32.44 L74.20,34.00 L70.56,35.56 L69.00,39.20 L67.44,35.56 L63.80,34.00 L67.44,32.44 Z" />
+</vector>

@@ -1,0 +1,46 @@
+package com.holysteps.app.data
+
+/**
+ * Addresses that open HolySteps from outside (AndroidManifest.xml's holysteps:// filter). Today there is one: the
+ * website's "Open HolySteps" button after a plan switched on, holysteps://open/pricing, and invite links (/join).
+ * Anything else opens nothing.
+ */
+object AppLinks {
+    const val SCHEME = "holysteps"
+    /** Where people get HolySteps; every shared verse, reflection and invite points here. */
+    const val STORE_URL = "https://play.google.com/store/apps/details?id=com.holysteps.app"
+    const val AFTER_PAYMENT = "holysteps://open/pricing"
+
+    /** The smart link every share carries: holysteps.org/get sends each phone to its own store (App Store or Play). */
+    const val GET_URL = "https://holysteps.org/get"
+
+    /**
+     * The link for one share: GET_URL tagged with the kind of share (verse, duel, year, testimony, invite, ...) and the
+     * sharer's ref code, so installs from shares can be counted (POST /api/attribution after install).
+     */
+    fun shareUrl(content: String): String {
+        val ref = refCode()
+        return "$GET_URL?utm_source=share&utm_content=" + android.net.Uri.encode(content) + if (ref.isNotEmpty()) "&r=$ref" else ""
+    }
+
+    /**
+     * The sharer's ref code: the first 10 hex characters of SHA-256 over "holysteps-ref:" + the account id. It can't be
+     * turned back into the account id; the server, which knows the ids, can match it to credit a referral.
+     */
+    fun refCode(): String = runCatching {
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return ""
+        java.security.MessageDigest.getInstance("SHA-256").digest("holysteps-ref:$uid".toByteArray())
+            .joinToString("") { "%02x".format(it) }.take(10).uppercase(java.util.Locale.US)
+    }.getOrDefault("")
+
+    fun route(scheme: String?, host: String?, path: String?, query: String? = null): String? = when {
+        scheme.equals(SCHEME, ignoreCase = true) && host.equals("open", ignoreCase = true) && path == "/pricing" -> "pricing"
+        // Invites: https://holysteps.org/join?c=… (QR codes and shared links) or holysteps://join?c=… (the
+        // invite page's "Open in HolySteps" button). Only a well-formed code reaches the join screen, which asks first.
+        scheme.equals("https", ignoreCase = true) && host.equals(InviteLinks.HOST, ignoreCase = true) && (path == "/join" || path == "/join/") ->
+            query?.let { InviteLinks.fromQuery(it) }?.let { InviteLinks.route(it) }
+        scheme.equals(SCHEME, ignoreCase = true) && host.equals("join", ignoreCase = true) && (path.isNullOrEmpty() || path == "/") ->
+            query?.let { InviteLinks.fromQuery(it) }?.let { InviteLinks.route(it) }
+        else -> null
+    }
+}

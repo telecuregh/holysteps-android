@@ -1,0 +1,227 @@
+package com.holysteps.app.ui.screens
+
+import com.holysteps.app.ui.components.lockedLook
+import com.holysteps.app.ui.premium.Text
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.holysteps.app.data.*
+import com.holysteps.app.ui.components.GlassCard
+import com.holysteps.app.ui.theme.*
+import kotlinx.coroutines.launch
+
+private val KidSky = Color(0xFF38BDF8)
+private val KidSun = Color(0xFFFDE047)
+
+/** Parents: add a child, set the PIN that locks kids mode, and open a child's space. */
+@Composable
+fun KidsProfilesScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit, onBack: () -> Unit) {
+    var adding by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var pinDialog by remember { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf<Kids.Profile?>(null) }
+    LazyColumn(Modifier.fillMaxSize().background(BgDark), contentPadding = PaddingValues(bottom = 100.dp)) {
+        item {
+            Column(Modifier.padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 8.dp)) {
+                Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
+                Spacer(Modifier.height(6.dp))
+                Text("🧸 Kids profiles", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Light, modifier = Modifier.semantics { heading() })
+                Text(
+                    "A safe space for each child: bedtime Bible stories read aloud, short prayers, a verse for the week and gentle Bible stories. " +
+                        "No chat, no posts, no distractions. Leaving kids mode needs your PIN.",
+                    color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp
+                )
+            }
+        }
+        item {
+            Row(
+                Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(NeutralOverlay(0.04f))
+                    .clickable { pinDialog = true }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("🔒", fontSize = 20.sp); Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(if (state.kidsPinSet) "Parent PIN is set" else "Set a parent PIN", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(if (state.kidsPinSet) "Tap to change it" else "Needed before a child can use kids mode", color = TextMuted, fontSize = 12.sp)
+                }
+            }
+        }
+        items(state.kidsProfiles, key = { it.id }) { k ->
+            Row(
+                Modifier.padding(horizontal = 20.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(KidSky.copy(alpha = 0.10f)).clickable(enabled = state.kidsPinSet) { onNavigate("kids_mode/${k.id}") }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(KidSky.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) { Text(k.emoji, fontSize = 26.sp) }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(k.name, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Age ${k.age} · tap to open their space", color = TextMuted, fontSize = 12.sp)
+                }
+                Text("✕", color = TextMuted, fontSize = 16.sp, modifier = Modifier.clip(CircleShape).clickable { confirmRemove = k }.padding(8.dp))
+            }
+        }
+        item {
+            Button(onClick = { adding = true }, enabled = state.kidsProfiles.size < 8, modifier = Modifier.padding(20.dp).fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)) { Text("+ Add a child", color = HarmonyOnGold, fontWeight = FontWeight.Bold) }
+        }
+    }
+    if (adding) AddKidDialog(onAdd = { n, a, e -> viewModel.addKid(n, a, e); adding = false }, onDismiss = { adding = false })
+    if (pinDialog) PinDialog(title = if (state.kidsPinSet) "New parent PIN" else "Set a parent PIN", onPin = { viewModel.setKidsPin(it); pinDialog = false }, onDismiss = { pinDialog = false })
+    confirmRemove?.let { k ->
+        AlertDialog(onDismissRequest = { confirmRemove = null }, containerColor = SolidSurface,
+            title = { Text("Remove ${k.name}'s profile?", color = TextPrimary) },
+            confirmButton = { TextButton(onClick = { viewModel.removeKid(k.id); confirmRemove = null }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text("Cancel") } })
+    }
+}
+
+@Composable
+private fun AddKidDialog(onAdd: (String, Int, String) -> Unit, onDismiss: () -> Unit) {
+    // Saveable: tapping an emoji closes the keyboard and can rebuild the dialog; what was typed must survive it.
+    var name by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var age by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(6) }
+    var emoji by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Kids.EMOJIS.first()) }
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = SolidSurface,
+        title = { Text("Add a child", color = TextPrimary) },
+        text = {
+            Column {
+                OutlinedTextField(name, { name = it.take(24) }, label = { Text("First name or nickname") }, singleLine = true)
+                Spacer(Modifier.height(10.dp))
+                Text("Age: $age", color = TextSecondary)
+                Slider(value = age.toFloat(), onValueChange = { age = it.toInt() }, valueRange = 2f..12f, steps = 9)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Kids.EMOJIS.take(5).forEach { e -> Text(e, fontSize = 24.sp, modifier = Modifier.clip(CircleShape).background(if (e == emoji) KidSky.copy(alpha = 0.3f) else Color.Transparent).clickable { emoji = e }.padding(6.dp)) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Kids.EMOJIS.drop(5).forEach { e -> Text(e, fontSize = 24.sp, modifier = Modifier.clip(CircleShape).background(if (e == emoji) KidSky.copy(alpha = 0.3f) else Color.Transparent).clickable { emoji = e }.padding(6.dp)) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onAdd(name, age, emoji) }, enabled = name.isNotBlank()) { Text("Add") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun PinDialog(title: String, onPin: (String) -> Unit, onDismiss: () -> Unit, error: String? = null) {
+    var pin by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = SolidSurface,
+        title = { Text(title, color = TextPrimary) },
+        text = {
+            Column {
+                OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(4) }, label = { Text("4 digits") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                error?.let { Text(it, color = Color(0xFFFCA5A5), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPin(pin) }, enabled = Kids.validPin(pin)) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+/** A child's own space. Back (or "Grown-ups") asks for the parent PIN. */
+@Composable
+fun KidsModeScreen(viewModel: AppViewModel, state: AppState, kidId: String, onNavigate: (String) -> Unit, onExit: () -> Unit) {
+    val kid = state.kidsProfiles.firstOrNull { it.id == kidId }
+    val scope = rememberCoroutineScope()
+    var askPin by remember { mutableStateOf(false) }
+    var pinError by remember { mutableStateOf<String?>(null) }
+    var openStory by remember { mutableStateOf<Kids.Story?>(null) }
+    BackHandler { askPin = true }
+    if (kid == null) { LaunchedEffect(Unit) { onExit() }; return }
+    val faith = state.user.contentMode.isFaith
+    val verse = remember { Kids.verseOfWeek(System.currentTimeMillis() / 86_400_000L) }
+    val bedtime = remember(faith) { SleepLibrary.list(SleepKind.KIDS, faith) }
+
+    LazyColumn(Modifier.fillMaxSize().background(headerBrush(Brush.verticalGradient(listOf(Color(0xFF0C4A6E), Color(0xFF1E1B4B))))), contentPadding = PaddingValues(bottom = 80.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 48.dp, start = 20.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Text(kid.emoji, fontSize = 40.sp) // the child's own picture stays, even in the quiet look
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Hi, ${kid.name}!", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
+                    Text(if (faith) "God loves you so much." else "You are loved.", color = if (PremiumDark) TextSecondary else KidSun, fontSize = 15.sp)
+                }
+                Text("Grown-ups 🔒", color = TextMuted, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { askPin = true }.padding(8.dp))
+            }
+        }
+        if (faith) item {
+            Column(Modifier.padding(20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cardBrush(androidx.compose.ui.graphics.SolidColor(KidSun))).padding(18.dp)) { androidx.compose.runtime.CompositionLocalProvider(com.holysteps.app.ui.premium.LocalOnDark provides true) {
+                Text("⭐ VERSE OF THE WEEK", color = if (PremiumDark) TextMuted else Color(0xFF713F12), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(verse.text, color = if (PremiumDark) TextPrimary else Color(0xFF422006), fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp)
+                Text(verse.ref, color = if (PremiumDark) TextMuted else Color(0xFF713F12), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+            }}
+        }
+        item { KidHeader("🌙 Bedtime stories") }
+        items(bedtime, key = { it.id }) { j ->
+            val kidLocked = j.premium && !state.user.canUse(Feature.SANCTUARY_FULL)
+            Box(if (kidLocked) Modifier.lockedLook() else Modifier) {
+                KidTile(if (kidLocked) "${j.title}  🔒" else j.title, if (kidLocked) Feature.SANCTUARY_FULL.lockLabel() else j.minutesLabel, "🧸") {
+                    if (!kidLocked) onNavigate("sanctuary/${j.id}")
+                }
+            }
+        }
+        if (faith) {
+            item { KidHeader("📖 Bible stories") }
+            items(Kids.STORIES, key = { it.title }) { s -> KidTile(s.title, s.ref, s.emoji) { openStory = s } }
+            item { KidHeader("🙏 Prayers") }
+            items(Kids.prayersFor(kid.age), key = { it.title }) { p ->
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (PremiumDark) BgSurface else Color.White.copy(alpha = 0.10f)).padding(14.dp)) {
+                    Text(p.title, color = if (PremiumDark) TextSecondary else KidSun, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(p.text, color = TextPrimary, fontSize = 16.sp, lineHeight = 23.sp)
+                }
+            }
+        }
+    }
+
+    openStory?.let { s ->
+        AlertDialog(onDismissRequest = { openStory = null }, containerColor = sheetFill(Color(0xFF1E3A8A)),
+            title = { Text("${s.emoji} ${s.title}", color = TextPrimary) },
+            text = { Column { Text(s.summary, color = TextPrimary, fontSize = 18.sp, lineHeight = 26.sp); Text(s.ref, color = if (PremiumDark) TextMuted else KidSun, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) } },
+            confirmButton = { TextButton(onClick = { openStory = null }) { Text("The end! 🌟", color = if (PremiumDark) TextPrimary else KidSun) } })
+    }
+    if (askPin) PinDialog(title = "Parent PIN", error = pinError, onPin = { pin ->
+        scope.launch { if (viewModel.checkKidsPin(pin)) { askPin = false; onExit() } else pinError = "That PIN isn't right." }
+    }, onDismiss = { askPin = false; pinError = null })
+}
+
+@Composable
+private fun KidHeader(text: String) {
+    Text(text, color = TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 6.dp).semantics { heading() })
+}
+
+@Composable
+private fun KidTile(title: String, sub: String, emoji: String, onClick: () -> Unit) {
+    Row(
+        Modifier.padding(horizontal = 20.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (PremiumDark) BgSurface else Color.White.copy(alpha = 0.12f))
+            .border(1.dp, Color.White.copy(alpha = if (PremiumDark) 0.06f else 0.15f), RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        androidx.compose.material3.Text(emoji, fontSize = 30.sp); Spacer(Modifier.width(12.dp))
+        Column { Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp); Text(sub, color = TextMuted, fontSize = 13.sp) }
+    }
+}

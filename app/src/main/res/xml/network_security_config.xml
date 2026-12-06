@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Network security: cleartext HTTP is blocked everywhere, and only the system's trusted certificate
+    authorities are accepted (apps targeting API 24+ already ignore user-installed CAs; this states it
+    explicitly so nobody adds a debug override by accident).
+
+    HolySteps' own server (AI chat, purchase checks, update downloads) is additionally pinned to the public
+    certificate authorities that actually issue certificates today. The pins are root CAs (not the server's own
+    certificate), so a normal certificate renewal or a switch between these authorities keeps working, while a
+    certificate from any other authority is refused — which is what stops a rogue or user-installed certificate
+    authority from reading chat traffic. Firebase and Google services are not pinned here (Google rotates those).
+
+    The pins stop applying on the date below, so a stale list can only ever stop protecting, never lock anyone
+    out. Refresh the list in a release before then. Each pin is the base64 SHA-256 of the root's public key:
+      ISRG Root X1, ISRG Root X2 (Let's Encrypt) · GTS Root R1/R3/R4 (Google Trust Services)
+      USERTrust RSA/ECC and COMODO RSA/ECC (Sectigo, also ZeroSSL) · DigiCert Global Root G2/G3
+      SSL.com TLS RSA/ECC Root 2022 · GlobalSign Root R3, ECC Root R5
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">holysteps.org</domain>
+        <pin-set expiration="2028-01-01">
+            <pin digest="SHA-256">C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=</pin>
+            <pin digest="SHA-256">diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=</pin>
+            <pin digest="SHA-256">hxqRlPTu1bMS/0DITB1SSu0vd4u/8l8TjPgfaAp63Gc=</pin>
+            <pin digest="SHA-256">QXnt2YHvdHR3tJYmQIr0Paosp6t/nggsEGD4QJZ3Q0g=</pin>
+            <pin digest="SHA-256">mEflZT5enoR1FuXLgYYGqnVEoZvmf9c2bVBpiOjYQ0c=</pin>
+            <pin digest="SHA-256">x4QzPSC810K5/cMjb05Qm4k3Bw5zBn4lTdO/nEW/Td4=</pin>
+            <pin digest="SHA-256">ICGRfpgmOUXIWcQ/HXPLQTkFPEFPoDyjvH7ohhQpjzs=</pin>
+            <pin digest="SHA-256">i7WTqTvh0OioIruIfFR4kMPnBqrS2rdiVPl/s2uC/CY=</pin>
+            <pin digest="SHA-256">uUwZgwDOxcBXrQcntwu+kYFpkiVkOaezL0WYEZ3anJc=</pin>
+            <pin digest="SHA-256">K89VOmb1cJAN3TK6bf4ezAbJGC1mLcG2Dh97dnwr3VQ=</pin>
+            <pin digest="SHA-256">G/ANXI8TwJTdF+AFBM8IiIUPEv0Gf6H5LA/b9guG4yE=</pin>
+            <pin digest="SHA-256">cGuxAXyFXFkWm61cF4HPWX8S0srS9j0aSqN0k4AP+4A=</pin>
+            <pin digest="SHA-256">fg6tdrtoGdwvVFEahDVPboswe53YIFjqbABPAdndpd8=</pin>
+            <pin digest="SHA-256">grX4Ta9HpZx6tSHkmCrvpApTQGo67CYDnvprLg5yRME=</pin>
+            <pin digest="SHA-256">58qRu/uxh4gFezqAcERupSkRYBlBAvfcw7mEjGPLnNU=</pin>
+        </pin-set>
+    </domain-config>
+</network-security-config>

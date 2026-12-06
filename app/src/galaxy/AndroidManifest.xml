@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Samsung Galaxy Store build: no self-update (the store updates the app), so the install permission is removed,
+    and the site filter's VPN service is left out as in the Play build. The file provider stays: the skin journal
+    hands the camera app a file to save its photo in.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+
+    <application>
+        <service
+            android:name="com.holysteps.app.blocker.DnsVpnService"
+            tools:node="remove" />
+    </application>
+</manifest>

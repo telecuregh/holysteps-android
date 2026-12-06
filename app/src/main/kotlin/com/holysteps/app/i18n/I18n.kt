@@ -1,0 +1,192 @@
+package com.holysteps.app.i18n
+
+import android.content.Context
+import org.json.JSONObject
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The app's languages. The English text stays in the code; the Spanish table (assets/i18n/es.json) maps each English
+ * line to its translation. Text built from parts ("Hi {0}, {1} steps today") is stored as a template and matched at
+ * run time, and each part is translated too, so "Next: {0}" with {0} = "Morning prayer" comes out fully in Spanish.
+ *
+ * Every Text() on screen goes through [tr] (see ui/premium/Text.kt), as do notifications, toasts, share text and spoken prompts.
+ */
+object I18n {
+    enum class Choice(val key: String, val label: String) { SYSTEM("system", "Automatic"), EN("en", "English"), ES("es", "Español") }
+
+    private const val PREFS = "hs_lang"
+    private const val K_CHOICE = "lang"
+
+    @Volatile private var lang: String = "en"
+    @Volatile private var table: Table? = null
+    private var appContext: Context? = null
+
+    /** "en" or "es": the language the app shows. */
+    val language: String get() = lang
+    val spanish: Boolean get() = lang == "es"
+
+    /** Called once from HolyStepsApp.onCreate (and lazily from receivers that run before it). */
+    fun init(ctx: Context) {
+        val app = ctx.applicationContext ?: ctx
+        appContext = app
+        lang = resolve(choice(app), Locale.getDefault().language)
+        if (lang == "es") ensureTable(app)
+    }
+
+    fun choice(ctx: Context): Choice {
+        val k = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_CHOICE, null)
+        return Choice.entries.firstOrNull { it.key == k } ?: Choice.SYSTEM
+    }
+
+    /** Saves the choice. The caller restarts the activity so every screen redraws in the new language. */
+    fun setChoice(ctx: Context, c: Choice) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(K_CHOICE, c.key).commit()
+        init(ctx)
+    }
+
+    /** The voice the phone should read prompts in. */
+    fun speechLocale(): Locale = if (lang == "es") Locale.forLanguageTag("es-US") else Locale.US
+
+    /** The phone's language code to choose a Bible by: Spanish when the app is in Spanish. */
+    fun bibleLang(): String = if (lang == "es") "es" else Locale.getDefault().language
+
+    /** Added to every AI system prompt so the coach, chat and devotional answer in the app's language. */
+    fun aiInstruction(): String = if (lang == "es")
+        "\n\nIMPORTANT: The user reads this app in Spanish. Always reply in natural, warm Latin American Spanish (tú form), " +
+        "whatever language the instructions above are written in. Quote Scripture from the Reina-Valera 1909 wording when you quote it."
+    else ""
+
+    internal fun resolveForTest(c: Choice, phoneLang: String) = resolve(c, phoneLang)
+
+    internal fun resolve(c: Choice, phoneLang: String): String = when (c) {
+        Choice.EN -> "en"
+        Choice.ES -> "es"
+        Choice.SYSTEM -> if (phoneLang.lowercase().startsWith("es")) "es" else "en"
+    }
+
+    private fun ensureTable(ctx: Context) {
+        if (table != null) return
+        synchronized(this) {
+            if (table != null) return
+            table = runCatching {
+                ctx.assets.open("i18n/es.json").bufferedReader(Charsets.UTF_8).use { Table.parse(it.readText()) }
+            }.getOrElse { Table(emptyMap(), emptyList()) }
+        }
+    }
+
+    /** For tests: use this table and language without a Context. */
+    internal fun useForTest(json: String?, language: String) {
+        table = json?.let { Table.parse(it) }; lang = language; cache.clear()
+    }
+
+    private val cache = ConcurrentHashMap<String, String>()
+
+    /** The text in the app's language. English, unknown text (names, posts, numbers) and blanks come back unchanged. */
+    fun tr(s: String): String {
+        if (lang == "en" || s.isBlank()) return s
+        val t = table ?: appContext?.let { ensureTable(it); table } ?: return s
+        cache[s]?.let { return it }
+        val out = t.translate(s, 0)
+        if (cache.size < 20_000) cache[s] = out
+        return out
+    }
+
+    /** Templates are compiled once into a pattern; parts are filled back in the translation's own order. */
+    internal class Table(private val exact: Map<String, String>, private val templates: List<Tpl>) {
+        class Tpl(val en: String, val es: String, val regex: Regex, val literal: Int)
+
+        // Templates indexed by their first two letters (or by "" when they start with a placeholder).
+        private val byPrefix: Map<String, List<Tpl>> = templates.groupBy { key(it.en) }
+
+        fun translate(s: String, depth: Int): String {
+            exact[s]?.let { return it }
+            // Keep surrounding spaces and line structure: "  Done  " and multi-line text built from known lines.
+            val trimmed = s.trim()
+            if (trimmed.length != s.length && trimmed.isNotEmpty()) {
+                val inner = translate(trimmed, depth)
+                if (inner !== trimmed) return s.substring(0, s.indexOf(trimmed[0])) + inner + s.substring(s.lastIndexOf(trimmed.last()) + 1)
+                return s
+            }
+            // A quoted line, like a verse shown as "“...”" or "\"...\"": translate inside the quotes.
+            if (s.length > 2) {
+                val open = s.first(); val close = s.last()
+                if ((open == '"' && close == '"') || (open == '\u201C' && close == '\u201D')) {
+                    val inner = s.substring(1, s.length - 1)
+                    val done = translate(inner, depth)
+                    if (done !== inner) return open + done + close
+                }
+            }
+            if (depth > 3) return s
+            for (list in listOfNotNull(byPrefix[key(s)], byPrefix[""])) {
+                for (t in list) {
+                    val m = t.regex.matchEntire(s) ?: continue
+                    // A short pattern like "{0} and {1}" must not swallow whole sentences or "A · B" parts; those are
+                    // joined from known pieces below instead.
+                    if (m.groupValues.drop(1).any { g -> BOUNDARIES.any { it in g } }) continue
+                    val parts = m.groupValues.drop(1).map { translate(it, depth + 1) }
+                    return PH.replace(t.es) { r -> parts.getOrElse(r.groupValues[1].toInt()) { r.value } }
+                }
+            }
+            // Text joined from known pieces: lines, "A · B", "A — B", "A: B", "A, B" and "3 steps".
+            if (depth < 3) {
+                for (sep in SEPARATORS) {
+                    if (sep !in s) continue
+                    val parts = s.split(sep)
+                    val done = parts.map { if (it.isBlank()) it else translate(it, depth + 1) }
+                    if (done != parts) return done.joinToString(sep)
+                }
+                // Scripture references: "1 Corinthians 10:13" → "1 Corintios 10:13" (book names are in the table).
+                REFERENCE.matchEntire(s)?.let { m ->
+                    exact[m.groupValues[1]]?.let { book -> return book + " " + m.groupValues[2] + translate(m.groupValues[3], depth + 1) }
+                }
+                LEADING_NUMBER.matchEntire(s)?.let { m ->
+                    val rest = translate(m.groupValues[2], depth + 1)
+                    if (rest != m.groupValues[2]) return m.groupValues[1] + rest
+                }
+            }
+            // SHOUTED labels ("TODAY") made with uppercase() after the lookup key was written.
+            if (s.length > 1 && s == s.uppercase() && s != s.lowercase()) upper[s]?.let { return it }
+            return s
+        }
+
+        private val upper: Map<String, String> by lazy {
+            HashMap<String, String>(exact.size * 2).also { m -> for ((en, es) in exact) m.putIfAbsent(en.uppercase(), es.uppercase()) }
+        }
+
+        companion object {
+            val PH = Regex("""\{(\d+)\}""")
+            private val BOUNDARIES = listOf(" · ", " — ", " – ", " • ", ". ")
+            private val SEPARATORS = listOf("\n", " · ", " — ", " – ", " • ", " | ", ": ", ". ", ", ")
+            private val REFERENCE = Regex("""^((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+| [A-Z][a-z]+)?) (\d+(?::\d+)?(?:[–-]\d+(?::\d+)?)?(?:, ?\d+(?:[–-]\d+)?)*)(.*)$""")
+            private val LEADING_NUMBER = Regex("""^([\d.,:/+%×x-]+\s*)(\D.*)$""", RegexOption.DOT_MATCHES_ALL)
+            private fun key(en: String): String = if (en.startsWith("{")) "" else en.take(2)
+
+            fun parse(json: String): Table {
+                val o = JSONObject(json)
+                val exact = HashMap<String, String>(o.length() * 2)
+                val tpls = ArrayList<Tpl>()
+                for (en in o.keys()) {
+                    val es = o.getString(en)
+                    if (!PH.containsMatchIn(en)) { exact[en] = es; continue }
+                    val literal = PH.replace(en, "").count { it.isLetter() }
+                    if (literal < 2) continue   // "{0} {1}" would match anything
+                    val pattern = buildString {
+                        append('^'); var last = 0
+                        for (m in PH.findAll(en)) {
+                            append(Regex.escape(en.substring(last, m.range.first))); append("(.+?)"); last = m.range.last + 1
+                        }
+                        append(Regex.escape(en.substring(last))); append('$')
+                    }
+                    tpls += Tpl(en, es, Regex(pattern, RegexOption.DOT_MATCHES_ALL), literal)
+                }
+                // Most specific first, so "Walked {0} km today" wins over "Walked {0}".
+                tpls.sortByDescending { it.literal }
+                return Table(exact, tpls)
+            }
+        }
+    }
+}
+
+/** Short form used across the app (Text() on screen already calls it; see ui/premium/Text.kt). */
+fun tr(s: String): String = I18n.tr(s)
