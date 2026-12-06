@@ -2,6 +2,7 @@ package com.holysteps.app
 
 import com.holysteps.app.data.CyclePhase
 import com.holysteps.app.data.Insights
+import com.holysteps.app.data.PeriodDays
 import com.holysteps.app.data.SeasonDates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,5 +73,24 @@ class InsightsTest {
         assertNull(Insights.cycleRing(31, 28, 5, CyclePhase.LUTEAL))
         assertNull(Insights.cycleRing(3, 28, 5, CyclePhase.MENSTRUAL, "2026-06-13", "2026-05-01", "2026-05-02")!!.fertileFrom)
         assertTrue(Insights.cyclePhaseLine(CyclePhase.MENSTRUAL, 2, true).startsWith("Day 2, period days."))
+    }
+    @Test fun cycleHistoryLengthsAndAverage() {
+        val l = Insights.cycleLengths(listOf("2026-08-01", "2026-06-04", "2026-07-02", "2026-07-02", "2026-12-30"))
+        assertEquals(listOf(28, 30), l.map { it.days })   // the 151-day gap is left out
+        assertEquals("2026-06-04", l.first().start)
+        assertEquals(29, Insights.averageDays(l))
+        assertTrue(Insights.cycleLengths(listOf("2026-06-04")).isEmpty())
+        val periods = listOf(PeriodDays.Period("2026-06-04", "2026-06-08", 5, 5), PeriodDays.Period("2026-07-02", "2026-07-07", 6, 6),
+            PeriodDays.Period("2026-08-01", "2026-08-03", 3, 3))
+        // The last one may still be going on Aug 4, so it waits.
+        assertEquals(listOf(5, 6), Insights.periodLengths(periods, "2026-08-04").map { it.days })
+        assertEquals(listOf(5, 6, 3), Insights.periodLengths(periods, "2026-08-06").map { it.days })
+    }
+
+    @Test fun cycleRingPlacesOvulationInsideTheWindow() {
+        val r = Insights.cycleRing(12, 28, 5, CyclePhase.FOLLICULAR, "2026-06-04", "2026-06-14", "2026-06-19", "2026-06-18", phases = false)!!
+        assertEquals(15, r.ovulation)
+        assertEquals(false, r.phases)
+        assertNull(Insights.cycleRing(12, 28, 5, CyclePhase.FOLLICULAR, "2026-06-04", "2026-06-14", "2026-06-19", "2026-06-25")!!.ovulation)
     }
 }

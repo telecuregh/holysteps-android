@@ -50,22 +50,53 @@ object Insights {
     // ── (b) The cycle ────────────────────────────────────────────────────────────────────────────
 
     /** Where today falls in the cycle, for the cycle ring. Fertile days are only set when ovulation is shown at all. */
-    data class CycleRing(val day: Int, val length: Int, val periodLength: Int, val fertileFrom: Int?, val fertileTo: Int?, val phase: CyclePhase)
+    data class CycleRing(val day: Int, val length: Int, val periodLength: Int, val fertileFrom: Int?, val fertileTo: Int?, val phase: CyclePhase,
+                         /** The predicted ovulation day (1-based), inside the fertile window, or null. */
+                         val ovulation: Int? = null,
+                         /** False on a hormonal method: only the bleeding days are drawn, no phases are named. */
+                         val phases: Boolean = true)
 
     /**
      * The ring for cycle [day] (1-based). Null past the usual length (a late period is the Cycle tab's job, with care)
      * or without real numbers.
      */
     fun cycleRing(day: Int, length: Int, periodLength: Int, phase: CyclePhase, lastPeriod: String = "",
-                  fertileStart: String? = null, fertileEnd: String? = null): CycleRing? {
+                  fertileStart: String? = null, fertileEnd: String? = null, ovulationDate: String? = null,
+                  phases: Boolean = true): CycleRing? {
         if (length !in 15..60 || day !in 1..length || periodLength !in 1..14) return null
         fun dayOf(date: String?): Int? = if (date == null || date.length != 10 || lastPeriod.length != 10) null
             else runCatching { SeasonDates.daysBetween(lastPeriod, date) + 1 }.getOrNull()?.takeIf { it in 1..length }
         val from = dayOf(fertileStart)
         val to = dayOf(fertileEnd)
         val ok = from != null && to != null && to >= from
-        return CycleRing(day, length, periodLength, if (ok) from else null, if (ok) to else null, phase)
+        val ov = dayOf(ovulationDate)?.takeIf { ok && it in from!!..to!! }
+        return CycleRing(day, length, periodLength, if (ok) from else null, if (ok) to else null, phase, ov, phases)
     }
+
+    // ── Cycle history (Cycle › Insights) ────────────────────────────────────────────────────────
+
+    /** One bar of a history chart: the day it starts (yyyy-MM-dd) and its length in days. */
+    data class Length(val start: String, val days: Int)
+
+    /**
+     * Cycle lengths from period starts (any order): the days from each start to the next, oldest first, the last [max].
+     * Gaps under 10 or over 120 days are left out (a mistaken entry or a long pause, not a cycle to draw).
+     */
+    fun cycleLengths(starts: List<String>, max: Int = 6): List<Length> {
+        val s = starts.filter { it.length == 10 }.distinct().sorted()
+        return s.zipWithNext().mapNotNull { (a, b) ->
+            runCatching { SeasonDates.daysBetween(a, b) }.getOrNull()?.takeIf { it in 10..120 }?.let { Length(a, it) }
+        }.takeLast(max)
+    }
+
+    /** Period lengths, oldest first, the last [max]: a period whose last day is [today] or yesterday may still be going, so it waits. */
+    fun periodLengths(periods: List<PeriodDays.Period>, today: String, max: Int = 6): List<Length> =
+        periods.filter { p -> runCatching { SeasonDates.daysBetween(p.lastDay, today) }.getOrDefault(0) >= 2 }
+            .filter { it.lengthDays in 1..14 }
+            .map { Length(it.start, it.lengthDays) }.takeLast(max)
+
+    /** The average, rounded to a whole day. */
+    fun averageDays(l: List<Length>): Int = if (l.isEmpty()) 0 else (l.sumOf { it.days }.toDouble() / l.size).roundToInt()
 
     /** One general-wellness line for the phase (no predictions of how she feels, no medical claims). */
     fun cyclePhaseLine(phase: CyclePhase, day: Int, faith: Boolean): String = when (phase) {
