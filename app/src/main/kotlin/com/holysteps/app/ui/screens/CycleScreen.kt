@@ -243,7 +243,8 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 modifier = Modifier
                     .padding(horizontal = 20.dp)
                     .fillMaxWidth(),
-                glow = HarmonyRingCycle,
+                // Soft gold; on period days only, a very faint rose (a faded glow keeps its own tone in GlassCard).
+                glow = if (onPeriodNow) com.holysteps.app.ui.components.ChartRose.copy(alpha = 0.32f) else HarmonyGoldButton.copy(alpha = 0.45f),
                 warm = true
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -268,6 +269,36 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                     } else {
                         val pred = state.cyclePrediction
                         val onPeriod = state.cyclePhase == CyclePhase.MENSTRUAL
+                        val peri = state.isPerimenopause()
+                        // Perimenopause: cycles shift, so the screen leads with the life stage, not a confident phase.
+                        // On a hormonal method there's no ovulation, so no follicular/ovulation/luteal phase is named (CycleModel).
+                        val onHormones = CycleModel.hormonal(state.birthControl)
+                        // The phase ring, from her own cycle model: only while predictions run (not paused, postpartum,
+                        // after a loss, a long gap or perimenopause) and today still falls inside her usual length.
+                        val ring = remember(state.currentCycleDay, state.user.cycleLength, state.user.periodLength, state.cyclePhase,
+                            pred, state.user.lastPeriodStart, state.birthControl, peri, lossPaused, state.cycleLongGap, state.predictionsPaused, state.user.cycleGoal) {
+                            if (peri || lossPaused || state.cycleLongGap || state.predictionsPaused || state.user.cycleGoal.pausesPredictions) null
+                            else {
+                                val p = pred?.takeIf { CycleModel.showsOvulation(state.birthControl) }
+                                com.holysteps.app.data.Insights.cycleRing(state.currentCycleDay, state.user.cycleLength, state.user.periodLength, state.cyclePhase,
+                                    state.user.lastPeriodStart, p?.fertileWindowStart, p?.fertileWindowEnd, p?.ovulationDate, phases = !onHormones)
+                            }
+                        }
+                        if (ring != null) {
+                            val phaseWord = when {
+                                onHormones && onPeriod -> "of ${ring.length} · bleeding days"
+                                onHormones -> "of ${ring.length}"
+                                else -> when (state.cyclePhase) {
+                                    CyclePhase.MENSTRUAL -> "of ${ring.length} · menstrual"
+                                    CyclePhase.FOLLICULAR -> "of ${ring.length} · follicular"
+                                    CyclePhase.OVULATION -> "of ${ring.length} · ovulation"
+                                    CyclePhase.LUTEAL -> "of ${ring.length} · luteal"
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            com.holysteps.app.ui.components.CycleTodayRing(ring, phaseWord)
+                            Spacer(Modifier.height(16.dp))
+                        } else {
                         StatRing(
                             progress = (state.currentCycleDay.toFloat() / state.user.cycleLength.coerceAtLeast(1)).coerceIn(0f, 1f),
                             size = 150.dp, color = HarmonyRingCycle,
@@ -276,10 +307,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                             label = if (onPeriod) "period · of ${state.user.cycleLength}" else "of ${state.user.cycleLength}", strokeWidth = 14f
                         )
                         Spacer(Modifier.height(10.dp))
-                        val peri = state.isPerimenopause()
-                        // Perimenopause: cycles shift, so the screen leads with the life stage, not a confident phase.
-                        // On a hormonal method there's no ovulation, so no follicular/ovulation/luteal phase is named (CycleModel).
-                        val onHormones = CycleModel.hormonal(state.birthControl)
+                        }
                         Text(when {
                                 peri -> "Perimenopause"
                                 onHormones && state.cyclePhase == CyclePhase.MENSTRUAL -> "Bleeding days"
@@ -705,8 +733,14 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 // A hormonal method: no ovulation date or fertile window, and a kind word on why (CycleModel).
                 val showOv = CycleModel.showsOvulation(state.birthControl)
                 Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PredCard("🌹", CycleModel.bleedLabel(state.birthControl), prettyDate(pred.nextPeriodDate), PinkCycle, Modifier.weight(1f))
-                    if (showOv) PredCard("☀️", "Ovulation", prettyDate(pred.ovulationDate), HarmonyGoldButton, Modifier.weight(1f))
+                    val range = remember(state.periodStarts, pred, state.user.cycleRegularity, state.user.cycleConditions, state.user.lifeStage) {
+                        PredictionRange.forNext(state.periodStarts, pred.nextPeriodDate, CycleModel.irregular(state.user.cycleRegularity, state.user.cycleConditions),
+                            state.user.lifeStage == LifeStage.PERIMENOPAUSE, pred.source.takeIf { it.confirms }, pred.lutealDays)
+                    }
+                    PredCard(com.holysteps.app.ui.components.ChartRose, CycleModel.bleedLabel(state.birthControl), prettyDate(pred.nextPeriodDate),
+                        range?.let { "${prettyDate(it.earliest)} – ${prettyDate(it.latest)}" }, Modifier.weight(1f))
+                    if (showOv) PredCard(com.holysteps.app.ui.components.ChartGold, "Ovulation", prettyDate(pred.ovulationDate),
+                        "Estimate", Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
                 PredictionRangeCard(state, pred.nextPeriodDate)
@@ -736,6 +770,9 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 )
                 Spacer(Modifier.height(8.dp))
             }
+
+            // ── Your cycle history: charts once two periods are logged, a welcoming line before that ──
+            CycleHistorySection(state, onLog = { premarkToday = hasData && !onPeriodNow; showEditor = true })
 
             var moreInsights by rememberSaveable { mutableStateOf(state.user.cycleGoal == CycleGoal.CONCEIVE) }
             MoreEntry(
@@ -1011,13 +1048,89 @@ private fun PrivacyLine(emoji: String, title: String, body: String) {
     }
 }
 
+/** A short month for a chart label ("Oct"), in the app's language. */
+private fun monthShort(ymd: String): String = runCatching {
+    val loc = if (com.holysteps.app.i18n.I18n.spanish) Locale("es") else Locale.US
+    java.time.LocalDate.parse(ymd).month.getDisplayName(java.time.format.TextStyle.SHORT, loc).trimEnd('.').replaceFirstChar { it.uppercase() }
+}.getOrDefault("")
+
+/**
+ * Cycle › Insights: cycle lengths and period lengths as rounded bars (the latest gold), each with one big number (the
+ * average), one label and one short line. Worked out on this phone from her logged days; nothing is sent.
+ */
 @Composable
-private fun PredCard(emoji: String, label: String, value: String, color: Color, modifier: Modifier = Modifier) {
-    GlassCard(modifier = modifier) {
-        com.holysteps.app.ui.components.EmojiLineIcon(emoji, tint = color.readable(), size = 20.dp)
+private fun CycleHistorySection(state: AppState, onLog: () -> Unit) {
+    val today = todayString()
+    val cycles = remember(state.periodStarts, state.user.lastPeriodStart) {
+        com.holysteps.app.data.Insights.cycleLengths(state.periodStarts + listOfNotNull(state.user.lastPeriodStart.takeIf { it.length == 10 }))
+    }
+    val periods = remember(state.periodDays, state.confirmedPeriodStarts, today) {
+        com.holysteps.app.data.Insights.periodLengths(PeriodDays.periods(state.periodDays, state.confirmedPeriodStarts), today)
+    }
+    SectionHeader("Your cycle history")
+    if (cycles.isEmpty()) {
+        // Designed empty state: one quiet icon, one line, one action.
+        GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                com.holysteps.app.ui.components.EmojiLineIcon("🗓", tint = com.holysteps.app.ui.components.ChartGold, size = 28.dp)
+                Spacer(Modifier.height(12.dp))
+                Text("Log two periods and your cycle history appears here", color = TextSecondary, fontSize = 14.sp,
+                    lineHeight = 20.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onLog) { Text("Log period", color = HarmonyAccent, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        return
+    }
+    HistoryCard(
+        label = "Average cycle", lengths = cycles,
+        line = "Your last cycle was ${cycles.last().days} days",
+        description = "Cycle lengths, average {0} days"
+    )
+    if (periods.size >= 2) {
+        Spacer(Modifier.height(8.dp))
+        HistoryCard(
+            label = "Average period", lengths = periods,
+            line = "Your last period was ${periods.last().days} days",
+            description = "Period lengths, average {0} days"
+        )
+    }
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun HistoryCard(label: String, lengths: List<com.holysteps.app.data.Insights.Length>, line: String, description: String) {
+    val avg = com.holysteps.app.data.Insights.averageDays(lengths)
+    val tnum = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+    GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
+        Text(com.holysteps.app.i18n.I18n.tr(label).uppercase(), color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         Spacer(Modifier.height(4.dp))
-        Text(label, color = TextMuted, fontSize = 11.sp)
-        Text(value, color = color.readable(), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("$avg days", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.Light, style = tnum)
+        Spacer(Modifier.height(16.dp))
+        com.holysteps.app.ui.components.HistoryBarsChart(
+            values = lengths.map { it.days }, labels = lengths.map { monthShort(it.start) }, average = avg,
+            description = com.holysteps.app.i18n.I18n.tr(description).replace("{0}", "$avg"), modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(line, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+    }
+}
+
+@Composable
+private fun PredCard(dot: Color, label: String, value: String, sub: String?, modifier: Modifier = Modifier) {
+    // One label, one big date, one small range line; the dot is the only color.
+    GlassCard(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+            Spacer(Modifier.width(8.dp))
+            Text(com.holysteps.app.i18n.I18n.tr(label).uppercase(), color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(value, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Light, maxLines = 1,
+            style = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+        if (sub != null) Text(sub, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp,
+            style = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
     }
 }
 
