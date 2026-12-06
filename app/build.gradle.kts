@@ -269,4 +269,12 @@ tasks.matching { it.name.matches(Regex("^(assemble|bundle|package)(Release|Play|
             throw GradleException("Add HOLYSTEPS_STORE_PASSWORD and HOLYSTEPS_KEY_PASSWORD to local.properties (see signingConfigs in app/build.gradle.kts).")
         }
     }
+    // No release reaches a phone without the unit tests passing. Among those tests are the policy guards the app's
+    // promises rest on: NoPhoneVoiceTest fails the build if android.speech.tts reappears, and NoHotlineNumbersTest
+    // fails it if any crisis hotline or emergency number returns to a script or string. Before this line, the whole
+    // suite was advisory — and it had in fact stopped compiling, unnoticed, for the length of a release series.
+    // Override for a genuine emergency build with -PskipTests.
+    if (!project.hasProperty("skipTests")) {
+        dependsOn("testDebugUnitTest")
+    }
 }
