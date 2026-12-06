@@ -47,21 +47,30 @@ class WorksTogetherTest {
     }
 
     @Test fun aRingOrWatchShapesTheDay() {
-        // Follicular is a high-energy rhythm; a short night caps it.
-        assertEquals(EnergyZone.HIGH, buildDailyCoachPlan(input()).zone)
-        val short = buildDailyCoachPlan(input(wear = HealthSnapshot(at = now, sleep = night(5 * 60 + 30))))
-        assertEquals(EnergyZone.STEADY, short.zone)
-        assertTrue(short.reasons.any { it.contains("ring or watch") && it.contains("5h 30m") })
+        // The cycle explains the day but never sets it harder — baseZone cites McNulty 2020 and Colenso-Semple 2023
+        // for at most a small, inconsistent performance difference across the cycle — so follicular is a steady day.
+        // This assertion previously expected HIGH, from before that forced intensity was removed.
+        assertEquals(EnergyZone.STEADY, buildDailyCoachPlan(input()).zone)
+        // A short night takes a steady day down to gentle, and says where that came from.
+        val short = buildDailyCoachPlan(input(wear = HealthSnapshot(at = now, sleep = night(4 * 60 + 20))))
+        assertEquals(EnergyZone.LOW, short.zone)
+        assertTrue(short.reasons.any { it.contains("ring or watch") && it.contains("4h 20m") })
+        // Between five and six hours there is nothing to lower on a steady day, so it holds — and says nothing,
+        // because that branch only fires above steady.
+        val fiveish = buildDailyCoachPlan(input(wear = HealthSnapshot(at = now, sleep = night(5 * 60 + 30))))
+        assertEquals(EnergyZone.STEADY, fiveish.zone)
         assertEquals(EnergyZone.LOW, buildDailyCoachPlan(input(wear = HealthSnapshot(at = now, sleep = night(4 * 60)))).zone)
         // Resting heart rate well above the person's own usual.
         val hr = buildDailyCoachPlan(input(wear = HealthSnapshot(at = now, restingHr = 66, restingHrBaseline = 58)))
         assertEquals(EnergyZone.LOW, hr.zone)
         assertTrue(hr.reasons.any { it.contains("66") && it.contains("58") })
-        // A sleep rating the person gave wins over the watch.
+        // A sleep rating the person gave wins over the watch: the same 4h 20m night no longer lowers the day.
         val rated = DailyCheckIn("2026-11-11", mood = 4, energy = 4, clarity = 4, peace = 4, sleep = "great")
-        assertEquals(EnergyZone.HIGH, buildDailyCoachPlan(input(wear = HealthSnapshot(at = now, sleep = night(5 * 60)), checkIn = rated)).zone)
-        // A good night changes nothing; the gentle day lowers the step target the same way everywhere.
-        assertEquals(EnergyZone.HIGH, buildDailyCoachPlan(input(wear = HealthSnapshot(at = now, sleep = night(8 * 60), restingHr = 57, restingHrBaseline = 58))).zone)
+        assertEquals(EnergyZone.STEADY, buildDailyCoachPlan(input(wear = HealthSnapshot(at = now, sleep = night(4 * 60 + 20)), checkIn = rated)).zone)
+        // A good night changes nothing, so the day stays the steady one the rhythm set. (This expected HIGH while
+        // the follicular phase forced a hard day; the assertion is the same point, against the current base.)
+        assertEquals(EnergyZone.STEADY, buildDailyCoachPlan(input(wear = HealthSnapshot(at = now, sleep = night(8 * 60), restingHr = 57, restingHrBaseline = 58))).zone)
+        // The gentle day lowers the step target the same way everywhere.
         assertTrue(buildDailyCoachPlan(input(wear = HealthSnapshot(at = now, sleep = night(4 * 60)))).stepTargetMultiplier < 1.0)
     }
 

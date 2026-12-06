@@ -147,11 +147,18 @@ class FreedomLogicTest {
             assertTrue("$k crisis line", HELP_CRISIS in p.helplines)
         }
         assertNotNull(freedomProfile(FreedomKind.ALCOHOL).safetyNote)
-        assertTrue(freedomProfile(FreedomKind.DRUGS).safetyNote!!.contains("911"))
-        assertTrue(HELP_GAMBLING in freedomProfile(FreedomKind.GAMBLING).helplines)
-        assertEquals("18006973738", HELP_GAMBLING.call) // 1-800-MY-RESET, the current national number
-        assertTrue(HELP_QUITLINE in freedomProfile(FreedomKind.SMOKING).helplines)
-        assertTrue(HELP_SAMHSA in freedomProfile(FreedomKind.ALCOHOL).helplines)
+        // HolySteps is used worldwide, so a safety note points at the reader's own emergency number and never a
+        // single country's hotline. This replaces an older assertion that required the US number "911" in this
+        // string: that number has since been removed from the app, and NoHotlineNumbersTest now fails the build if
+        // any hotline or emergency number reappears in a script or string. The two tests would contradict.
+        assertTrue(freedomProfile(FreedomKind.DRUGS).safetyNote!!.contains("local emergency number"))
+        // Every struggle carries a recovery group as well as the crisis line.
+        FreedomKind.values().forEach { k ->
+            assertTrue("$k recovery group", freedomProfile(k).helplines.size >= 2)
+        }
+        // The crisis line is a directory of lines by country, not a number to call.
+        assertEquals(CrisisLine.DIRECTORY, HELP_CRISIS.web)
+        assertTrue("crisis line is flagged as emergency", HELP_CRISIS.emergency)
     }
 
     // ── 30-Day Plan Tests ─────────────────────────────────────────────────────

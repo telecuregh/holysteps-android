@@ -1,5 +1,6 @@
 package com.holysteps.app
 
+import com.holysteps.app.data.HELP_CRISIS
 import com.holysteps.app.data.Postpartum
 import com.holysteps.app.data.Postpartum.Role
 import com.holysteps.app.data.Postpartum.Urgency
@@ -22,8 +23,12 @@ class PostpartumTest {
     @Test fun anySelfHarmAnswerIsACrisisWhateverTheScore() {
         val r = Postpartum.result(check(listOf(0, 0, 0, 0, 0, 0, 0, 0, 1)))
         assertEquals(Urgency.CRISIS, r.urgency)
-        assertTrue(r.advice.any { "988" in it })
-        assertTrue(r.advice.any { "911" in it })
+        // The advice points at the reader's own emergency number and a crisis line where they live. This replaced
+        // two assertions requiring the US numbers "988" and "911", which NoHotlineNumbersTest now forbids in every
+        // script and string — HolySteps is used worldwide. The crisis classification itself is unchanged.
+        assertTrue("tells them to call their local emergency number", r.advice.any { "local emergency number" in it })
+        assertTrue("points to a crisis line where they live", r.advice.any { "crisis line where you live" in it })
+        assertTrue("tells them not to be alone", r.advice.any { "stay with you" in it })
     }
 
     @Test fun urgencyByScore() {
@@ -59,6 +64,9 @@ class PostpartumTest {
         Role.values().forEach { assertNotNull(Postpartum.VERSES[it]); assertNotNull(Postpartum.PRAYERS[it]) }
         assertEquals(9, Postpartum.PHQ9.size)
         assertEquals(2, Postpartum.GAD2.size)
-        assertTrue(Postpartum.HELP.any { it.call == "18338526262" })
+        // Postpartum help is the worldwide crisis directory, not a US number. This replaced an assertion requiring
+        // 1-833-TLC-MAMA, which NoHotlineNumbersTest now forbids by name in every script and string.
+        assertTrue(Postpartum.HELP.contains(HELP_CRISIS))
+        assertTrue("emergency wording stays country-neutral", Postpartum.EMERGENCY.contains("local emergency number"))
     }
 }
