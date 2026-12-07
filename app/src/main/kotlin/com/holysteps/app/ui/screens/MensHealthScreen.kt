@@ -78,7 +78,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
         com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_wellness_men)
         Box(Modifier.fillMaxWidth().padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
             Column {
-                Text("Men", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
+                Text("Men's Health", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
                 HarmonyItalicAccent(text = "your readiness & strength", fontSize = 19, textAlign = TextAlign.Start)
             }
             // Same search button as Home: opens the app-wide feature search.

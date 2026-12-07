@@ -554,7 +554,7 @@ private fun PeriodStartPicker(selected: String, answered: Boolean, onSelect: (St
         Spacer(Modifier.height(8.dp))
         Text("← swipe for earlier dates", color = TextSubtle, fontSize = 11.sp)
         Spacer(Modifier.height(20.dp))
-        OptionRow("🤔", "I don't remember", "You can log it later from the Cycle tab",
+        OptionRow("🤔", "I don't remember", "You can log it later from the Women tab",
             selected = answered && selected.isBlank(), accent = PINK) { onSelect("") }
         if (selected.isNotBlank()) {
             Spacer(Modifier.height(12.dp))

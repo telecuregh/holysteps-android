@@ -699,7 +699,7 @@ private fun getMensInsight(phase: MensPhase, faith: Boolean = true): String = wh
 
 private fun getCycleInsight(state: AppState): String {
     val faith = state.user.contentMode.isFaith
-    if (state.user.lastPeriodStart.isBlank()) return "Log your last period in the Cycle tab to unlock your phase, predictions and daily tips."
+    if (state.user.lastPeriodStart.isBlank()) return "Log your last period in the Women tab to unlock your phase, predictions and daily tips."
     return when (state.cyclePhase) {
         CyclePhase.MENSTRUAL  -> if (faith) "Rest and restore today. Gentle walks and prayer will carry you through." else "Rest and restore today. Gentle walks and calm breathing will carry you through."
         CyclePhase.FOLLICULAR -> "Your energy is rising — a great time to set new goals and push your steps higher."

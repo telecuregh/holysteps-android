@@ -92,8 +92,8 @@ fun VitalityScreen(
             com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") },
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 14.dp))
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp).fillMaxWidth(0.72f)) {
-                Text("VITALITY", color = GoldText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
-                Text("${focus.label} day", color = Color.White, fontWeight = FontWeight.Normal, fontSize = 26.sp)
+                Text("WOMEN'S HEALTH", color = GoldText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                Text("Vitality · ${focus.label} day", color = Color.White, fontWeight = FontWeight.Normal, fontSize = 26.sp)
                 HarmonyItalicAccent(
                     text = focus.description,
                     fontSize = 14,

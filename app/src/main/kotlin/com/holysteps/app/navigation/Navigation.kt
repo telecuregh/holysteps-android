@@ -46,7 +46,7 @@ sealed class Screen(val route: String, val label: String) {
     object Home        : Screen("home", "Home")
     object Walk        : Screen("walk", "Fitness")
     object Faith       : Screen("faith", "Faith")
-    object Cycle       : Screen("cycle", "Cycle")
+    object Cycle       : Screen("cycle", "Women")
     object MensHealth  : Screen("mens_health", "Men")
     object Chat        : Screen("chat", "Faith Chat")
     object Devotional  : Screen("devotional", "Devotional")
@@ -204,15 +204,9 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     val wellnessScreen = when { isMale -> Screen.MensHealth; postMenopause -> Screen.Vitality; else -> Screen.Cycle }
     val wellnessIcon = when { isMale -> Icons.Outlined.FitnessCenter; postMenopause -> Icons.Outlined.Spa; else -> Icons.Outlined.Autorenew }
     val faithMode = state.user.contentMode.isFaith
-    // The fourth tab names the season the person chose; the content behind it follows the same setting.
-    val wellnessLabel = when {
-        isMale -> "Men"
-        postMenopause -> "Vitality"
-        state.user.cycleGoal == com.holysteps.app.data.CycleGoal.CONCEIVE -> "Fertility"
-        state.user.cycleGoal == com.holysteps.app.data.CycleGoal.PREGNANT -> "Pregnancy"
-        state.user.cycleGoal == com.holysteps.app.data.CycleGoal.POSTPARTUM -> "Postpartum"
-        else -> "Cycle"
-    }
+    // The fourth tab is the person's health area. The screen inside follows the chosen season (cycle, fertility,
+    // pregnancy, postpartum or vitality), without renaming the main navigation every time that season changes.
+    val wellnessLabel = if (isMale) "Men" else "Women"
 
     val bottomItems = listOf(
         Triple(Screen.Home,    Icons.Default.Home,              "Home"),

@@ -89,7 +89,7 @@ private fun HomeRing(label: String, value: String, color: Color, progress: Float
     }
 }
 
-/** The four big doors, as on iPhone: Faith, Fitness, Cycle (or Men's), Sleep. */
+/** The four big doors, as on iPhone: Faith, Fitness, personal health, Sleep. */
 @Composable
 fun HomeTiles(isMale: Boolean, onNavigate: (String) -> Unit) {
     Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -98,8 +98,8 @@ fun HomeTiles(isMale: Boolean, onNavigate: (String) -> Unit) {
             HomeTile(Icons.Outlined.DirectionsWalk, "Fitness", "Steps and walks", Modifier.weight(1f)) { onNavigate("walk") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (isMale) HomeTile(Icons.Outlined.FitnessCenter, "Men's health", "Strength and energy", Modifier.weight(1f)) { onNavigate("mens_health") }
-            else HomeTile(Icons.Outlined.LocalFlorist, "Cycle", "Your rhythm, day by day", Modifier.weight(1f)) { onNavigate("cycle") }
+            if (isMale) HomeTile(Icons.Outlined.FitnessCenter, "Men's Health", "Strength and energy", Modifier.weight(1f)) { onNavigate("mens_health") }
+            else HomeTile(Icons.Outlined.LocalFlorist, "Women's Health", "Your season, health and rhythm", Modifier.weight(1f)) { onNavigate("cycle") }
             HomeTile(Icons.Outlined.Bedtime, "Sleep", "Stories and night prayers", Modifier.weight(1f)) { onNavigate("sleep") }
         }
     }

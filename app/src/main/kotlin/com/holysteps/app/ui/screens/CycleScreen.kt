@@ -193,13 +193,6 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
     val lossSince by PregnancyLoss.since.collectAsState()
     val lossPaused by PregnancyLoss.paused.collectAsState()
     val onPeriodNow = hasData && state.cyclePhase == CyclePhase.MENSTRUAL
-    val seasonTitle = when (state.season()) {
-        Season.CONCEIVE -> "Fertility"
-        Season.PREGNANT -> "Pregnancy"
-        Season.POSTPARTUM -> "Postpartum"
-        Season.PERIMENOPAUSE -> "Perimenopause"
-        else -> "Cycle"
-    }
     val seasonSubtitle = when (state.season()) {
         Season.CONCEIVE -> "fertility & support"
         Season.PREGNANT -> "your pregnancy & support"
@@ -226,7 +219,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
         com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_cycle)
         Box(Modifier.fillMaxWidth().padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
             Column {
-                Text(seasonTitle, color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
+                Text("Women's Health", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
                 HarmonyItalicAccent(
                     text = seasonSubtitle,
                     fontSize = 19,
@@ -1157,7 +1150,7 @@ private fun CyclePrivacyCard(viewModel: AppViewModel, state: AppState, onNavigat
         var discreet by remember { mutableStateOf(CycleLock.discreetIcon(context)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Lock the Cycle tab", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Lock the Women tab", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(if (CycleLock.deviceSecure(context)) "Asks for your fingerprint, face or screen lock, and hides this screen from screenshots." else "Set a screen lock on your phone first (Settings, Security) so there is something to ask for.",
                     color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
             }
