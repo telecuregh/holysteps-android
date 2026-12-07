@@ -12,7 +12,7 @@ object ScreenKeys {
 
     /** The server's allowlist. Anything else is stored as "other" there, and sent as [OTHER] from here. */
     val ALLOWLIST: Set<String> = setOf(
-        "home", "faith", "bible", "bible_reader", "bible_studies", "devotionals", "sermon", "prayer", "prayer_list", "prayer_garden",
+        "home", "faith", "bible", "bible_reader", "bible_studies", "journeys", "devotionals", "sermon", "prayer", "prayer_list", "prayer_garden",
         "verse_memory", "duels", "quiz", "hymns", "music", "sanctuary", "listen", "declarations", "sleep", "kids", "true_stories",
         "fitness", "walk", "workout", "form_coach", "programs", "challenges", "leagues", "rewards", "community", "circles",
         "testimonies", "church", "live_rooms", "profile", "settings", "plans", "paywall", "account", "backup", "link_computer",
@@ -53,7 +53,7 @@ object ScreenKeys {
         "sleep" to "sleep", "kids" to "kids", "kids_mode" to "kids", "breath_pace" to "breathe",
         "spatial_sanctuary" to "sanctuary",
         "walk_session" to "walk", "walk_live" to "walk", "walk_summary" to "walk", "walk_stats" to "walk", "walk_tracking" to "walk",
-        "prayer_walk" to "walk", "mindful_walk" to "walk", "journeys" to "walk", "bible_walk" to "walk", "season" to "walk",
+        "prayer_walk" to "walk", "mindful_walk" to "walk", "journeys" to "journeys", "bible_walk" to "walk", "season" to "walk",
         "safety" to "walk", "adaptive_coach" to "fitness", "coach" to "workout", "coach_routine" to "workout",
         "strength_log" to "workout", "form_coach" to "form_coach", "programs" to "programs", "program" to "programs",
         "challenges" to "challenges", "family_relay" to "challenges", "leagues" to "leagues", "faith_leagues" to "leagues",
