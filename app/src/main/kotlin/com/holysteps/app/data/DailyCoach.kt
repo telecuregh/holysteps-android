@@ -13,7 +13,7 @@ import java.util.Calendar
 //   • today's check-in (energy, sleep, symptoms) overrides the calendar — how
 //     someone actually feels always beats what the phase "should" feel like.
 // Pure functions only: everything here is deterministic and unit-tested, so the
-// plan works offline and without AI. The AI coach note then explains it.
+// plan and coach note work offline and remain on the phone.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 enum class EnergyZone(val label: String, val emoji: String, val colorHex: String, val rank: Int, val headline: String) {

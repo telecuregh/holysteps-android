@@ -99,7 +99,7 @@ object Explainers {
             "One short, personal plan for today that blends movement, faith and rest.",
             "Instead of choosing from dozens of options, you get the next best step for your day.",
             listOf("Open it each morning for today's plan.", "Start a guided routine in one tap.", "The plan adapts as you complete things."),
-            "Built from your data on your phone. Some context may be sent to our AI provider to write the text (see Privacy Policy)."),
+            "Built from your data on your phone. No devotional context is sent to an AI provider."),
         Explainer("trends", "📈", "Life & Health Trends",
             "Charts of your steps, prayer, mood and rest over time.",
             "Patterns you can't feel day to day become clear over weeks, so you can see what helps.",
@@ -124,12 +124,12 @@ object Explainers {
             "A private list of what you're praying for and answered prayers.",
             "Remembering and recording answers builds faith.",
             listOf("Add a request.", "Mark it answered and add a note.", "Pray through your list each day."),
-            "Stays on your phone. Today's open requests may be sent to our AI provider if you use the personalized devotional (see Privacy Policy)."),
+            "Stays on your phone and is never sent to an AI provider."),
         Explainer("chat", "💬", "Faith Companion",
             "An AI chat for questions about the Bible, prayer and Christian living.",
             "Get a thoughtful answer at any hour, in your tradition.",
             listOf("Ask a question in your own words.", "Answers are scripture-based and short.", "Free accounts have a daily allowance."),
-            "Your messages and a little profile context are sent to our AI providers to produce a reply. AI can be wrong and isn't medical or pastoral advice. Don't type anything you wouldn't want sent."),
+            "Only the words you deliberately type in this AI Chat are sent to an approved AI provider. Your profile and app data stay on your phone. AI can be wrong and isn't medical or pastoral advice."),
     )
 
     fun byId(id: String): Explainer? = all.firstOrNull { it.id == id }
@@ -163,7 +163,7 @@ object Explainers {
             "One short, personal plan for today that blends movement, mindfulness and rest.",
             "Instead of choosing from dozens of options, you get the next best step for your day.",
             listOf("Open it each morning for today's plan.", "Start a guided routine in one tap.", "The plan adapts as you complete things."),
-            "Built from your data on your phone. Some context may be sent to our AI provider to write the text (see Privacy Policy)."),
+            "Built from your data on your phone. No coach context is sent to an AI provider."),
         Explainer("trends", "📈", "Life & Health Trends",
             "Charts of your steps, daily practice, mood and rest over time.",
             "Patterns you can't feel day to day become clear over weeks, so you can see what helps.",
@@ -188,12 +188,12 @@ object Explainers {
             "A private list of what you're working toward and the ones you've achieved.",
             "Writing intentions down and marking them done builds momentum.",
             listOf("Add an intention.", "Mark it achieved and add a note.", "Look through your list each day."),
-            "Stays on your phone. Today's open intentions may be sent to our AI provider if you use the personalized daily insight (see Privacy Policy)."),
+            "Stays on your phone and is never sent to an AI provider."),
         Explainer("chat", "💬", "Coach Chat",
             "An AI chat for questions about fitness, sleep, stress and building healthy habits.",
             "Get a thoughtful answer at any hour.",
             listOf("Ask a question in your own words.", "Answers are practical and short.", "Free accounts have a daily allowance."),
-            "Your messages and a little profile context are sent to our AI providers to produce a reply. AI can be wrong and isn't medical advice. Don't type anything you wouldn't want sent."),
+            "Only the words you deliberately type in this AI Chat are sent to an approved AI provider. Your profile and app data stay on your phone. AI can be wrong and isn't medical advice."),
     ).associateBy { it.id }
 
     /** The explainers for [mode], in the same order as [all]. */

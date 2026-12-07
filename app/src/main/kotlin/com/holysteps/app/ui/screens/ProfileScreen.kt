@@ -1464,7 +1464,7 @@ private fun ActivityShareSwitch() {
     }
 }
 
-/** "Use AI features": one switch for everything an AI writes, with plain words about what it covers. */
+/** AI Chat consent switch. On-device coaching and reflections do not depend on it. */
 @Composable
 private fun AiFeaturesSwitch(on: Boolean, faith: Boolean, onChange: (Boolean) -> Unit) {
     Column(Modifier.padding(horizontal = 20.dp)) {
@@ -1478,10 +1478,10 @@ private fun AiFeaturesSwitch(on: Boolean, faith: Boolean, onChange: (Boolean) ->
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Use smart features", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Use AI Chat", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (on) (if (faith) "On: Faith Chat, the daily reflection, coach notes, journal reflections and the walk check are generated for you." else "On: Coach Chat, the daily insight, coach notes, journal reflections and the walk check are generated for you.")
-                    else "Off: none of these run, and nothing you write is sent to the service. Reflections are written on the phone instead.",
+                    if (on) (if (faith) "On: words you deliberately type in Faith Chat can be sent through HolySteps to an approved AI provider." else "On: words you deliberately type in Coach Chat can be sent through HolySteps to an approved AI provider.")
+                    else "Off: AI Chat sends nothing to an AI provider. Coaching and reflections still run on this phone.",
                     color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
                 )
             }

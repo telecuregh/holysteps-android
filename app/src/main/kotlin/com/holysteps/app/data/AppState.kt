@@ -754,9 +754,9 @@ data class AppState(
     // Audio Sanctuary — listening history (date to journeyId) + saved player preferences
     val sanctuaryLog: List<Pair<String, String>> = emptyList(),
     val sanctuaryVoice: String = "",            // chosen Kokoro narrator id ("" = Grace); never a phone voice
-    /** "Use AI features" (Profile). Off: no chat, no AI-written notes, nothing sent to the AI service. */
+    /** Typed AI Chat consent. Coaching and reflections remain on-device. */
     val aiFeaturesOn: Boolean = true,
-    /** "Use my health info in coaching": a separate consent, off by default. Off: no cycle, mood, journal, prayer or ring data in AI prompts. */
+    /** Legacy preference retained for migration. App/health context is never sent to AI. */
     val aiHealthContext: Boolean = false,
     /** People whose posts this person hid (uid → name), on this phone only. */
     val hiddenPeople: Map<String, String> = emptyMap(),

@@ -18,7 +18,7 @@ import org.json.JSONObject
 
 /**
  * The connection to Health Connect, for the whole app: whether it's there, what the person shared, the latest
- * reading, and their two choices (use the wearable's steps; let the AI coach see the numbers). Readings are kept on
+ * reading, and their two choices (use the wearable's steps; use the numbers in the on-device coach). Readings are kept on
  * the phone only. Callers never touch Health Connect classes directly (see HealthConnectReader).
  */
 object HealthSync {

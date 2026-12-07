@@ -108,28 +108,19 @@ private fun CrisisButton(label: String, filled: Boolean, onClick: () -> Unit) {
     ) { Text(label, color = if (filled) Color.White else TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
 }
 
-/** The "Use my health info in coaching" switch for Settings. Turning it on opens [AiHealthConsentDialog] first. */
+/** Privacy statement replacing the former health-sharing switch. */
 @Composable
-fun AiHealthContextSwitch(on: Boolean, aiOn: Boolean, onChange: (Boolean) -> Unit) {
-    var asking by remember { mutableStateOf(false) }
-    if (asking) AiHealthConsentDialog(onAllow = { asking = false; onChange(true) }, onDismiss = { asking = false })
+fun AiHealthContextSwitch(on: Boolean, @Suppress("UNUSED_PARAMETER") aiOn: Boolean, onChange: (Boolean) -> Unit) {
+    LaunchedEffect(on) { if (on) onChange(false) }
     Row(
         Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface)
-            .clickable(enabled = aiOn) { if (on) onChange(false) else asking = true }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Text(AiHealthContext.CONSENT_TITLE, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                when {
-                    !aiOn -> "Smart features are off, so nothing is sent."
-                    on -> "On: your cycle, mood check-ins, stressors, journal and prayer text and ring numbers go with AI requests. Tap to turn off."
-                    else -> "Off: no health details go to the AI service."
-                }, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
-            )
+            Text(AiHealthContext.CONSENT_INTRO, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
         }
-        Switch(checked = on && aiOn, enabled = aiOn, onCheckedChange = { if (it) asking = true else onChange(false) })
     }
 }
 
@@ -154,12 +145,8 @@ fun AiHealthConsentDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             Text(AiHealthContext.CONSENT_PROVIDER_NOTE, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(6.dp))
-            Text(AiHealthContext.CONSENT_OFF_NOTE, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Not now") }
-                Button(onClick = onAllow, modifier = Modifier.weight(1f)) { Text("Turn on") }
-            }
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Done") }
         }
     }
 }

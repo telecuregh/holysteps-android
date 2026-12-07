@@ -209,8 +209,7 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
         Spacer(Modifier.height(16.dp))
         WalkCheckCard(record, unit)
 
-        // The written AI check (Maximum). Hidden when the person turned AI off.
-        if (state.aiFeaturesOn || record.aiCheck.isNotBlank()) {
+        // Private written walk check (Maximum), generated on this phone.
         Spacer(Modifier.height(16.dp))
         GlassCard(Modifier.fillMaxWidth(), color = PurplePrimary.copy(alpha = 0.08f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -221,14 +220,14 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
             when {
                 record.aiCheck.isNotBlank() -> Column {
                     Text(record.aiCheck, color = TextPrimary, fontSize = 14.sp, lineHeight = 21.sp)
-                    com.holysteps.app.ui.components.AiReportLink(viewModel, record.aiCheck)
+                    Text("🔒 Generated on this phone", color = TextSubtle, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
                 }
                 aiBusy == record.id -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     Text("  The coach is reading your walk…", color = TextMuted, fontSize = 13.sp)
                 }
                 else -> {
-                    Text("A short written note from the coach on how this walk went and what to try next. Only the numbers above are sent: no name, no place, no map.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("A short written note on how this walk went and what to try next. It is generated on this phone; no walk data is sent to AI.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
                     Spacer(Modifier.height(10.dp))
                     Button(onClick = { viewModel.requestWalkAiCheck(record.id) }, enabled = state.user.canUse(Feature.WALK_AI_CHECK), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)) {
                         Text("Check this walk", fontWeight = FontWeight.Bold, color = HarmonyOnGold)
@@ -236,7 +235,6 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
                     if (aiError.isNotBlank()) Text(aiError, color = Color(0xFFF87171), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-        }
         }
 
         Spacer(Modifier.height(16.dp))

@@ -1131,7 +1131,7 @@ private fun SeasonMoreTab(viewModel: AppViewModel, state: AppState, onNavigate: 
 /**
  * Where cycle data lives, in plain words, with export and delete. Each line matches what the app does: records stay in
  * this phone's storage (left out of Android backups and transfers), Partner Coaching shares only what's listed, and the
- * AI-written reflection uses the phase name only while AI features are on.
+ * cycle and pregnancy details are never sent to an AI provider.
  */
 @Composable
 private fun CyclePrivacyCard(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit) {
@@ -1151,12 +1151,7 @@ private fun CyclePrivacyCard(viewModel: AppViewModel, state: AppState, onNavigat
         val (whereTitle, whereBody) = remember(backupOn) { Backup.cyclePrivacyLine(Backup.cloudOn(context), Recovery.escrowOn(context)) }
         PrivacyLine("📱", whereTitle, whereBody)
         PrivacyLine("🤝", "Shared only if you choose", "Partner Coaching sends only the context you choose: a daily tip and, where applicable, your phase, days until a period, pregnancy week, or fertile days while trying to conceive. It never sends dates or symptom logs. Circle posts are seen by your circle.")
-        val smartContext = when (state.user.cycleGoal) {
-            CycleGoal.PREGNANT -> "pregnancy week"
-            CycleGoal.POSTPARTUM -> "postpartum season"
-            else -> "phase and cycle day (like ‘Luteal phase, day 22’)"
-        }
-        PrivacyLine("💬", "Smart features", if (state.aiFeaturesOn) "Smart features are on, so the daily reflection, coach note and chats get your $smartContext, never your dates or symptom logs. Turn smart features off in Profile to stop it." else "Smart features are off, so nothing about this health season is sent to the service.")
+        PrivacyLine("💬", "AI privacy", "Nothing about this health season is sent to an AI provider. Only words you deliberately type in AI Chat can be sent.")
         Spacer(Modifier.height(8.dp))
         var lockOn by remember { mutableStateOf(CycleLock.enabled(context)) }
         var discreet by remember { mutableStateOf(CycleLock.discreetIcon(context)) }

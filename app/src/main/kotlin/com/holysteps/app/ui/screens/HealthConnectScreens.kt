@@ -154,7 +154,7 @@ private fun ConnectedBody(ui: HealthSync.Ui, onSync: (force: Boolean) -> Unit, i
     ToggleRow("Steps", "Count your ring or watch's steps when they're more than your phone's (never added on top). Your daily total counts in leagues and duels as usual.", ui.useSteps) {
         HealthSync.setUseSteps(ctx, it); if (it) onSync(false)
     }
-    ToggleRow("Coach insights", "Let the coach see a short summary: last night's sleep, resting heart rate, HRV and recent workouts.", ui.coachUse) {
+    ToggleRow("On-device coach insights", "Use a short summary on this phone: last night's sleep, resting heart rate, HRV and recent workouts. Nothing is sent to AI.", ui.coachUse) {
         HealthSync.setCoachUse(ctx, it)
     }
 

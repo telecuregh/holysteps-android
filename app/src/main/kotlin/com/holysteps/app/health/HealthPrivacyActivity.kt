@@ -69,7 +69,7 @@ class HealthPrivacyActivity : ComponentActivity() {
             "Basal body temperature and older history (Cycle > Fertility signs > Bring temperature from my ring or watch): fills in your waking temperatures to sharpen the ovulation estimate.",
             "Menstruation and older history (Profile > Bring your data > Bring period history from Health Connect): brings your past periods in from another tracker, once, when you ask.",
             "Health data stays on your phone. It is not uploaded to HolySteps, sold, or used for ads. Only your daily step total counts in leagues, as it does from the phone.",
-            "The AI coach sees a short summary (sleep, resting heart rate, HRV, workouts) only if you turn that on in Rings & watches.",
+            "If you turn on coach insights, sleep, resting heart rate, HRV and workout summaries are used only on this phone and are never sent to AI.",
             "Turn off any kind of data, or disconnect, at any time in Rings & watches or in Health Connect's own settings."
         )
     }

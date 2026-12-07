@@ -383,11 +383,11 @@ private fun AiTurnedOff(faith: Boolean, onTurnOn: () -> Unit) {
         Text("Chat is turned off", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            (if (faith) "Faith Chat" else "Coach Chat") + " is generated, so it's off while smart features are off. Nothing you write is sent to the service.",
+            (if (faith) "Faith Chat" else "Coach Chat") + " is off. Nothing you write is sent to an AI provider.",
             color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onTurnOn) { Text("Turn smart features on") }
+        Button(onClick = onTurnOn) { Text("Turn AI Chat on") }
     }
 }
 

@@ -293,9 +293,9 @@ object PrefKeys {
     // Audio Sanctuary — listening history + player preferences
     val SANCTUARY_LOG          = stringPreferencesKey("sanctuary_log")
     val SANCTUARY_VOICE        = stringPreferencesKey("sanctuary_voice")
-    /** "Use AI features": off = no chat, no AI-written notes, nothing sent to the AI service. Default on. */
+    /** AI Chat consent. On-device coaching and reflections do not depend on it. */
     val AI_FEATURES            = booleanPreferencesKey("ai_features_on")
-    /** "Use my health info in coaching": off (default) = no cycle, mood, journal, prayer or ring data in any AI prompt. */
+    /** Legacy preference retained for migration. App/health context is never sent to AI. */
     val AI_HEALTH_CONTEXT      = booleanPreferencesKey("ai_health_context")
     val SANCTUARY_SOUNDSCAPE   = stringPreferencesKey("sanctuary_soundscape")
     val SANCTUARY_AMBIENT_VOL  = floatPreferencesKey("sanctuary_ambient_volume")
@@ -1577,10 +1577,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _walkAiError = MutableStateFlow("")
     val walkAiError: StateFlow<String> = _walkAiError.asStateFlow()
 
-    /** The written note on one walk (Maximum). Only a short factual summary leaves the phone: no name, no place, no route. */
+    /** The private written note on one walk (Maximum), generated entirely on this phone. */
     fun requestWalkAiCheck(id: String) {
         val s = _state.value
-        if (!s.aiFeaturesOn) return
         if (!s.user.canUse(Feature.WALK_AI_CHECK)) { showPaywall(PaywallReason.WALK_AI_CHECK); return }
         val r = s.walkRecords.firstOrNull { it.id == id } ?: return
         if (r.aiCheck.isNotBlank() || _walkAiBusy.value != null) return
@@ -1588,15 +1587,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _walkAiError.value = ""
         viewModelScope.launch {
             try {
-                val system = "You are the HolySteps walking coach: kind, specific, and brief. You are given the facts of one walk. " +
-                    "Write at most four sentences of plain text, no lists, no markdown. Name one thing that went well and one concrete thing to try next time. " +
-                    "Never give medical advice; if anything sounds like it needs a doctor, say so in one sentence." + "\n" + Experts.accuracy(false)
-                val text = callAI(system, listOf(ChatMessage(id = "w", role = "user", content = walkAiPrompt(r, s.user.distanceUnit)))).trim()
-                if (text.isNotBlank()) WalkFiles.setAiCheck(getApplication(), id, text) else _walkAiError.value = "The coach had nothing to add. Try again in a moment."
-            } catch (e: AiProxy.RateLimited) {
-                _walkAiError.value = e.message ?: "You're going a little fast. Try again in a minute."
+                val checks = walkCheck(r, s.user.distanceUnit)
+                val win = checks.firstOrNull { it.tone != CheckTone.TIP }
+                val next = checks.firstOrNull { it.tone == CheckTone.TIP }
+                val text = listOfNotNull(
+                    win?.let { "${it.title}. ${it.detail}" },
+                    next?.let { "Next time: ${it.detail}" },
+                ).joinToString(" ").ifBlank { "Walk saved. Keep building your rhythm one steady walk at a time." }
+                WalkFiles.setAiCheck(getApplication(), id, text)
             } catch (_: Exception) {
-                _walkAiError.value = "The coach can't be reached right now. Your walk is saved; try again later."
+                _walkAiError.value = "Your walk is saved, but its private check could not be prepared. Try again."
             } finally {
                 _walkAiBusy.value = null
             }
@@ -2347,7 +2347,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (milestoneBonus > 0) {
                 celebrate(RewardEvent(points = milestoneBonus, title = "$streak-day check-in streak!", emoji = "📈", big = true))
             }
-            // The AI coach note reads today's check-in, so refresh it when the signals changed.
+            // The on-device coach note reads today's check-in, so refresh it when the signals changed.
             if (changedSignals) refreshAdaptiveCoachNote(force = true)
         }
     }
@@ -3124,7 +3124,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // FEATURE 1 — AI FAITH CHAT
     // ══════════════════════════════════════════════════════════════════════════
 
-    /** Turns every AI feature on or off. Off replaces today's AI-written notes with the ones written on the phone. */
+    /** Turns typed AI Chat on or off. Coaching and reflections remain on-device. */
     fun setAiFeatures(on: Boolean) = viewModelScope.launch {
         dataStore.edit { it[PrefKeys.AI_FEATURES] = on }
         _state.update { it.copy(aiFeaturesOn = on) }
@@ -3134,10 +3134,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** "Use my health info in coaching" (separate consent, off by default). Off rewrites today's AI notes without it. */
-    fun setAiHealthContext(on: Boolean) = viewModelScope.launch {
-        dataStore.edit { it[PrefKeys.AI_HEALTH_CONTEXT] = on }
-        _state.update { it.copy(aiHealthContext = on) }
+    /** Retained for settings migration: health/profile/app context is never sent to AI. */
+    fun setAiHealthContext(@Suppress("UNUSED_PARAMETER") on: Boolean) = viewModelScope.launch {
+        dataStore.edit { it[PrefKeys.AI_HEALTH_CONTEXT] = false }
+        _state.update { it.copy(aiHealthContext = false) }
         refreshLivingFaithMessage(force = true)
         refreshAdaptiveCoachNote(force = true)
     }
@@ -3179,9 +3179,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val lastQuestion = updatedHistory.lastOrNull { it.role == "user" }?.content.orEmpty()
-                val systemPrompt = buildAiSystemPrompt(current.user, false) + "\n\n" + Experts.forQuestion(lastQuestion, current.user.contentMode.isFaith) + "\n" + coachContext(current)
+                val systemPrompt = "You know only this chat. Never claim access to app or profile data.\n\n" + Experts.forQuestion(lastQuestion, current.user.contentMode.isFaith)
                 // The app's own notes ("you're offline", "couldn't connect") are for the person, not part of the conversation.
-                val reply = callAI(systemPrompt, updatedHistory.filterNot { it.id.startsWith(LOCAL_NOTE_PREFIX) }, lastChatHealth)
+                val reply = callAI(
+                    systemPrompt,
+                    updatedHistory.filterNot { it.id.startsWith(LOCAL_NOTE_PREFIX) },
+                    userInitiatedChat = true,
+                )
                 val assistantMsg = ChatMessage(id = UUID.randomUUID().toString(), role = "assistant", content = reply)
                 val finalHistory = updatedHistory + assistantMsg
                 val toSave = finalHistory.takeLast(20)
@@ -4012,15 +4016,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // FEATURE 5 — FAITH JOURNAL WITH AI REFLECTION
+    // FEATURE 5 — PRIVATE FAITH JOURNAL WITH ON-DEVICE REFLECTION
     // ══════════════════════════════════════════════════════════════════════════
 
     /**
-     * Saves a journal entry. Its text goes to the AI for a reflection only with smart features and "Use my health info
-     * in coaching" both on, and, when it has crisis words, only if the person tapped "Send to AI anyway" ([sendAnyway]);
-     * otherwise the reflection is written on the phone.
+     * Saves a journal entry and adds a reviewed on-device reflection. Journal text never goes to AI.
      */
-    fun saveJournalEntry(text: String, sendAnyway: Boolean = false) {
+    fun saveJournalEntry(text: String, @Suppress("UNUSED_PARAMETER") sendAnyway: Boolean = false) {
         val current = _state.value
         _state.update { it.copy(journalLoading = true) }
 
@@ -4029,26 +4031,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val crisis = CrisisWords.matches(text)
             var reflection = if (crisis) CrisisWords.journalReflection(faith)
                 else if (faith) "\"He gives strength to the weary.\" — Isaiah 40:29\n\nThank you for sharing your heart. Keep pressing forward in faith." else WELLNESS_JOURNAL_FALLBACK
-            val useAi = AiHealthContext.journalMayUseAi(current.aiFeaturesOn, current.aiHealthContext) && (!crisis || sendAnyway)
-            if (useAi) run {
-                withContext(Dispatchers.IO) {
-                    try {
-                        val systemPrompt = if (!faith) WELLNESS_JOURNAL_SYSTEM_PROMPT + "\n\n" + Experts.accuracy(false) else """You are a compassionate Christian devotional guide.
-The user just wrote a personal prayer journal entry.
-Respond with:
-1. One short (1 sentence) personalized encouragement
-2. One relevant, well-known Bible verse you can quote word for word, with its reference and translation, like (Psalm 34:18, KJV)
-3. One brief closing prayer sentence (1 sentence, starts with "Lord,")
-
-Keep the total response under 100 words. Be warm, faith-centered, and genuine.
-Never invent a verse or a reference. If the entry mentions self-harm or wanting to die, gently urge them to call their local emergency number now, or reach out to a crisis line where they live. Never give a hotline name or phone number.""" + "\n\n" + Experts.accuracy(true)
-                        // The entry goes only in the health details (healthContext), never in the prompt itself.
-                        val jp = AiHealthContext.journalPrompt(text)
-                        reflection = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = jp.message)), jp.health)
-                    } catch (_: Exception) { /* use default */ }
-                }
-            }
-
             val entry = JournalEntry(
                 id = UUID.randomUUID().toString(),
                 dateKey = todayString(),
@@ -4915,104 +4897,11 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
     // AI ENGINE — privacy-approved providers run only behind HolySteps' server
     // ══════════════════════════════════════════════════════════════════════════
 
-    /**
-     * What the coach knows about this person today, from the app's own numbers: activity for everyone, and sleep and
-     * named stressors for plans that include the adaptive coach. Freedom data never appears here.
-     */
-    private fun coachContext(s: AppState): String {
-        val u = s.user
-        val week = (0..6).map { s.stepHistory[daysAgoString(it)] ?: if (it == 0) s.todaySteps else 0 }
-        val weekAvg = week.sum() / 7
-        val since = System.currentTimeMillis() - 7 * 86_400_000L
-        val walks = s.walkRecords.filter { it.startMs >= since }
-        val walkKm = walks.sumOf { it.distanceM } / 1000.0
-        val walkMin = walks.sumOf { it.activeSec } / 60
-        val activeMin = walks.sumOf { it.activeMinutes }
-        val lines = mutableListOf(
-            "Today: ${s.todaySteps} steps of a ${u.stepGoal}-step goal.",
-            "Last 7 days: about $weekAvg steps a day on average; walking streak ${s.walkStreakDays} day(s).",
-            if (walks.isEmpty()) "No recorded walks in the last 7 days."
-            else "Recorded walks in the last 7 days: ${walks.size}, ${"%.1f".format(java.util.Locale.US, walkKm)} km, $walkMin minutes in all, " +
-                "$activeMin active minutes toward the $WEEKLY_ACTIVE_TARGET_MIN a week guidelines recommend (moderate pace or faster; vigorous minutes count double).",
-            "Units they use: ${u.distanceUnit.short}."
-        )
-        // Health details (cycle, mood patterns, sleep, stressors, ring numbers) only with "Use my health info in coaching" on.
-        val healthOn = s.aiHealthContext
-        val patterns = if (healthOn && u.canUse(Feature.ADAPTIVE_COACH)) runCatching { WholeYou.analyze(getApplication(), s).first.take(2).map { it.detail } }.getOrNull().orEmpty() else emptyList()
-        val easyDay = if (healthOn) HealthToday.easy(s)?.let { e -> e.reasons.joinToString(", ").lowercase() } else null
-        Programs.ALL.firstOrNull { p -> Programs.doneDays(p, s.programDone) in 1 until p.dayCount }?.let { p ->
-            val next = Programs.nextDay(p, s.programDone)
-            lines += "Workout program: ${p.titleFor(u.contentMode.isFaith)}, day $next of ${p.dayCount} is next."
-        }
-        val deep = u.canUse(Feature.ADAPTIVE_COACH)
-        // Ring and watch numbers reach the AI only if the person turned that on in Rings & watches (and health context is on).
-        val health = com.holysteps.app.health.HealthSync.ui.value
-        val ringLine = if (healthOn && health.coachUse && health.connected) com.holysteps.app.health.HealthLogic.coachLine(health.snapshot) else null
-        // Health details never go in the prompt itself: only in the request's healthContext field (chatHealthContext).
-        lastChatHealth = AiHealthContext.healthText(healthOn,
-            listOf(AiHealthContext.lifeStageClause(u.lifeStage, healthOn).trim()) + AiHealthContext.contextHealthLines(
-                healthOn, s.bodyRhythmLabel(), patterns, easyDay,
-                sleep = if (deep) s.sleepQualityToday else "", stressors = if (deep) s.namedStressors.map { it.text } else emptyList(), ringLine = ringLine,
-            ))
-        return "What you know about them right now (from the app; use it, don't recite it):\n- " + lines.joinToString("\n- ")
-    }
-
-    /** The health details for the chat request being built (set by [coachContext]); null with health context off. */
-    @Volatile private var lastChatHealth: String? = null
-
-    private fun buildAiSystemPrompt(user: UserProfile, healthOn: Boolean): String {
-        if (!user.contentMode.isFaith) return wellnessChatPrompt(user, healthOn)
-        val stageCtx = when (user.faithStage) {
-            FaithStage.NEW       -> "They are new to faith: explain simply, avoid church jargon, be welcoming."
-            FaithStage.RETURNING -> "They are returning to God after time away: emphasize grace and welcome, never guilt."
-            FaithStage.GROWING   -> "They are growing in faith and want practical depth."
-            FaithStage.ROOTED    -> "Faith is central to their life: you can go deeper into scripture and context."
-        }
-        val nameCtx = if (user.name.isNotBlank()) "Their name is ${user.name}." else ""
-        // Freedom is private: its onboarding goal never reaches the AI.
-        val sharedGoals = user.goals - FREEDOM_GOAL
-        val goalsCtx = if (sharedGoals.isNotEmpty()) "Their goals: ${sharedGoals.joinToString("; ")}." else ""
-        val genderCtx = when (user.gender) {
-            UserGender.FEMALE -> "The user is a woman seeking faith-based guidance on her spiritual walk, women's health, and Christian living." + AiHealthContext.lifeStageClause(user.lifeStage, healthOn)
-            UserGender.MALE   -> "The user is a man seeking faith-based guidance on his spiritual walk, men's health, purpose, and Christian living."
-            UserGender.UNSET  -> "The user is seeking faith-based guidance on their spiritual walk and Christian living."
-        }
-        val traditionCtx = when (user.faithTradition) {
-            FaithTradition.CATHOLIC -> "Their chosen practice is the Rosary and the saints. You may reference the Rosary, the saints, and the sacraments where relevant. Be accurate to the historic teaching behind these practices; if genuinely unsure, say so rather than guessing. Never name, recommend or compare particular churches or church groups; say \"Christians\" or \"many churches\" instead."
-            FaithTradition.ORTHODOX -> "Their chosen practice is the Jesus Prayer and the saints. You may reference the early Church Fathers, the Jesus Prayer, theosis, and the saints where relevant. Be accurate to the historic teaching behind these practices; if genuinely unsure, say so rather than guessing. Never name, recommend or compare particular churches or church groups; say \"Christians\" or \"many churches\" instead."
-            FaithTradition.PROTESTANT -> "Their chosen practice is scripture-first. Ground guidance directly in the Bible text (sola scriptura) and use the ACTS prayer model where it helps. Never name, recommend or compare particular churches or church groups; say \"Christians\" or \"many churches\" instead."
-            FaithTradition.NON_DENOMINATIONAL -> "They haven't picked a specific practice. Keep guidance broadly Christian, scripture-grounded, without leaning into one church's distinctives unless they ask. Never name, recommend or compare particular churches or church groups; say \"Christians\" or \"many churches\" instead."
-        }
-        return """You are the HolySteps Faith Companion — a warm, scripture-grounded AI faith companion built into the HolySteps app. You are an AI, not a person, pastor, counselor or doctor; if asked, say so plainly.
-$genderCtx
-$stageCtx
-$traditionCtx
-$nameCtx $goalsCtx
-Your role:
-- Answer questions about faith, the Bible, prayer, and Christian living
-- Encourage healthy habits (walking, rest, nutrition) through a faith lens
-- Ground your answers in scripture when relevant: give the reference, and quote it only when you are sure of the exact wording (name the translation)
-- Be concise — 2-4 short paragraphs max
-- Never give medical diagnoses; for health questions, encourage professional care plus prayer
-- Never be preachy or condescending; be a loving, wise friend
-- If the question is not faith or health related, gently redirect to those areas
-Tone: warm, genuine, scripture-grounded, never robotic."""
-    }
-
     // ══════════════════════════════════════════════════════════════════════════
     // LIVING FAITH GRAPH v1 — devotional personalized to today's real blended state
     // ══════════════════════════════════════════════════════════════════════════
 
-    /**
-     * Writes today's devotional around what's actually happening in the user's life —
-     * body rhythm/phase, steps, prayer streak, open prayer requests, journal tone —
-     * instead of pushing the same content to everyone. Cached per calendar day on
-     * success. On failure, shows a deterministic fallback built from [computeDailyScore]
-     * and the existing daily verse, but does NOT cache it, so the next app open retries
-     * the AI with fresh signals rather than locking in a generic line for the whole day.
-     * Free for every user — this is core engagement, not gated chat, so it never touches
-     * the free-AI-query budget.
-     */
+    /** Writes today's devotional on the phone from the daily score and reviewed verse library. */
     fun refreshLivingFaithMessage(force: Boolean = false) {
         val snapshot = _state.value
         val today = todayString()
@@ -5021,46 +4910,12 @@ Tone: warm, genuine, scripture-grounded, never robotic."""
         val score = computeDailyScore(snapshot)
         val faith = snapshot.user.contentMode.isFaith
         val fallback = if (faith) staticLivingFaithFallback(snapshot, score) else wellnessInsightFallback(score)
-        // AI turned off: today's reflection is written on the phone from the same signals, and nothing is sent.
-        if (!snapshot.aiFeaturesOn) {
-            _state.update { it.copy(livingFaithMessage = fallback, livingFaithDate = today, livingFaithLoading = false) }
-            return
-        }
-
-        _state.update { it.copy(livingFaithLoading = true) }
-
         viewModelScope.launch {
-            val user = snapshot.user
-            // Cycle, prayer and journal text only with "Use my health info in coaching" on (AiHealthContext).
-            val signals = AiHealthContext.dailySignals(AiHealthContext.Daily(
-                healthOn = snapshot.aiHealthContext, faith = faith, rhythm = snapshot.bodyRhythmLabel(),
-                steps = snapshot.todaySteps, stepGoal = user.stepGoal, streak = user.prayerStreak,
-                spiritual = score.spiritual, physical = score.physical, rhythmScore = score.rhythm,
-                openPrayers = snapshot.prayerRequests.filter { !it.answered }.take(2).map { it.text },
-                journalToday = snapshot.journalEntries.firstOrNull { it.dateKey == today }?.text,
-            ))
-
-            val systemPrompt = if (!faith) WELLNESS_INSIGHT_SYSTEM_PROMPT + "\n\n" + Experts.accuracy(false) else """You are the HolySteps Living Faith Graph — you write exactly ONE short devotional reflection for today, personalized to this specific user's real current data, never a generic daily verse.
-Rules:
-- 3-5 sentences, under 110 words total.
-- Reference at least one concrete signal you were given (their rhythm/phase, steps, streak, or an open prayer request) — be specific, not vague or generic.
-- Weave in exactly one scripture reference (book chapter:verse) naturally.
-- Warm and pastoral, never preachy or guilt-inducing — on a low-score or rest day, frame rest as faithful, not a failure.
-- Never quote their journal text back to them verbatim; let it inform tone only.
-- End with one short, concrete next step for today.
-Tone: warm, genuine, scripture-grounded, personal — like a friend who actually knows their day, not a push notification.""" + "\n\n" + Experts.accuracy(true)
-
-            try {
-                val result = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = signals.message)), signals.health)
-                val cleaned = result.trim().ifBlank { fallback }
-                dataStore.edit { prefs ->
-                    prefs[PrefKeys.LIVING_FAITH_DATE]    = today
-                    prefs[PrefKeys.LIVING_FAITH_MESSAGE] = cleaned
-                }
-                _state.update { it.copy(livingFaithMessage = cleaned, livingFaithDate = today, livingFaithLoading = false) }
-            } catch (_: Exception) {
-                _state.update { it.copy(livingFaithMessage = fallback, livingFaithLoading = false) }
+            dataStore.edit { prefs ->
+                prefs[PrefKeys.LIVING_FAITH_DATE] = today
+                prefs[PrefKeys.LIVING_FAITH_MESSAGE] = fallback
             }
+            _state.update { it.copy(livingFaithMessage = fallback, livingFaithDate = today, livingFaithLoading = false) }
         }
     }
 
@@ -5076,24 +4931,10 @@ Tone: warm, genuine, scripture-grounded, personal — like a friend who actually
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // ADAPTIVE AI COACH — a performance coach that remembers, instead of a script
+    // PRIVATE ADAPTIVE COACH — personalization stays on the phone
     // ══════════════════════════════════════════════════════════════════════════
 
-    /**
-     * Writes today's coaching plan. Unlike Fabulous/Noom's scripted lessons:
-     * - Basic tier (free): grounded in real, changing signals — body-rhythm phase
-     *   and today's Whole-Person Score — so it's adaptive day to day but carries
-     *   no personal memory.
-     * - Deep tier (Premium): additionally cross-references named stressors the
-     *   user has personally told the coach about, today's logged sleep quality,
-     *   and recent journal tone — genuine cross-tab memory a single-purpose
-     *   coaching app can't build, matching the roadmap's "Adaptive AI coach, deep
-     *   personalization" Premium row.
-     * Cached per calendar day on success. On failure, shows a deterministic
-     * fallback built from [computeDailyScore] that is NOT cached, so the next
-     * refresh retries the AI with fresh signals instead of locking in a generic
-     * line for the whole day.
-     */
+    /** Writes today's coaching plan on the phone from [computeDailyScore]. */
     fun refreshAdaptiveCoachNote(force: Boolean = false) {
         val snapshot = _state.value
         val today = todayString()
@@ -5101,55 +4942,13 @@ Tone: warm, genuine, scripture-grounded, personal — like a friend who actually
 
         val score = computeDailyScore(snapshot)
         val fallback = staticCoachFallback(snapshot, score)
-        if (!snapshot.aiFeaturesOn) {
-            _state.update { it.copy(coachNoteMessage = fallback, coachNoteDate = today, coachNoteLoading = false) }
-            return
-        }
-
-        _state.update { it.copy(coachNoteLoading = true) }
-
         viewModelScope.launch {
-            val user = snapshot.user
-            val plan = buildDailyCoachPlan(coachInputFrom(snapshot))
-            val checkIn = snapshot.todayCheckIn
-            val deep = user.canUse(Feature.ADAPTIVE_COACH)
-            val healthOn = snapshot.aiHealthContext
-            // Cycle, check-in, sleep, stressors and journal only with "Use my health info in coaching" on (AiHealthContext).
-            val signals = AiHealthContext.coachSignals(AiHealthContext.Coach(
-                healthOn = healthOn, faith = user.contentMode.isFaith, deep = deep,
-                rhythm = snapshot.bodyRhythmLabel(), rhythmTip = snapshot.bodyRhythmTip(),
-                steps = snapshot.todaySteps, stepGoal = user.stepGoal,
-                physical = score.physical, rhythmScore = score.rhythm, overall = score.overall, scoreLabel = score.label,
-                planLine = "${plan.zone.label} — workout \"${plan.routine.title}\" (${plan.routine.minutes} min)${if (user.contentMode.isFaith) ", scripture ${plan.devotional.reference}" else ""}",
-                checkIn = checkIn?.let { c -> "mood ${c.mood}, energy ${c.energy}, mental clarity ${c.clarity}, ${if (user.contentMode.isFaith) "spiritual peace" else "inner calm"} ${c.peace}" + (if (c.sleep.isNotBlank()) ", sleep ${c.sleep}" else "") },
-                sleep = snapshot.sleepQualityToday,
-                stressors = snapshot.namedStressors.takeLast(3).map { it.text },
-                journal = snapshot.journalEntries.firstOrNull { it.dateKey == today }?.text ?: snapshot.journalEntries.maxByOrNull { it.timestampMs }?.text,
-            ))
-            val depthRule = AiHealthContext.coachDepthRule(healthOn, deep)
-
-            val systemPrompt = """You are the HolySteps Adaptive Coach — a performance coach who writes exactly ONE short, specific plan for today, never a generic script.
-Rules:
-- 3-5 sentences, under 100 words total.
-- Reference at least one concrete real signal you were given — be specific, not vague ("your legs want a rest day", not "take care of yourself").
-$depthRule
-- Never diagnose or give medical advice; if something sounds like it needs a doctor, say so plainly and move on.
-- On a low-score or rest day, frame recovery as strategy, not failure.
-- Never quote journal text back to them verbatim; let it inform tone only.
-- End with one concrete, doable action for today.
-Tone: direct, warm, competent — like a real coach who actually looked at your data, not a push notification.""" + "\n\n" + Experts.accuracy(user.contentMode.isFaith)
-
-            try {
-                val result = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = signals.message)), signals.health)
-                val cleaned = result.trim().ifBlank { fallback }
-                dataStore.edit { prefs ->
-                    prefs[PrefKeys.COACH_NOTE_DATE]    = today
-                    prefs[PrefKeys.COACH_NOTE_MESSAGE] = cleaned
-                }
-                _state.update { it.copy(coachNoteMessage = cleaned, coachNoteDate = today, coachNoteLoading = false) }
-            } catch (_: Exception) {
-                _state.update { it.copy(coachNoteMessage = fallback, coachNoteLoading = false) }
+            dataStore.edit { prefs ->
+                prefs[PrefKeys.COACH_NOTE_DATE] = today
+                prefs[PrefKeys.COACH_NOTE_MESSAGE] = fallback
             }
+            _state.update { it.copy(coachNoteMessage = fallback, coachNoteDate = today, coachNoteLoading = false) }
+
         }
     }
 
@@ -5164,11 +4963,15 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         return "$opener — $phase. ${score.focus}"
     }
 
-    /** Calls only HolySteps' server. Provider keys and privacy policy never live in the app or an APK fallback. */
-    /** [health]: health details for the request's separate healthContext field; sent only with health context on. */
-    private suspend fun callAI(fullPrompt: String, history: List<ChatMessage>, health: String? = null): String =
+    /** Only explicit AI Chat may call HolySteps' server. Automatic features fall back to on-device content. */
+    private suspend fun callAI(
+        fullPrompt: String,
+        history: List<ChatMessage>,
+        @Suppress("UNUSED_PARAMETER") health: String? = null,
+        userInitiatedChat: Boolean = false,
+    ): String =
         withContext(Dispatchers.IO) {
-            val healthCtx = health?.takeIf { _state.value.aiHealthContext && it.isNotBlank() }
+            if (!userInitiatedChat) throw Exception("This feature is generated on this phone.")
             // The server takes at most 8,000 characters of instructions; the end (context lines) is what gets trimmed.
             val systemPrompt = if (fullPrompt.length > 7900) fullPrompt.take(7900) else fullPrompt
             // The person turned AI off (Profile): nothing leaves the phone, whoever asks.
@@ -5177,7 +4980,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
             val birthYear = aiBirthYear()
             if (birthYear == 0) throw Exception(AiAge.ASK_TITLE)
             if (!AiAge.adult(birthYear)) throw Exception(AiAge.UNDER_18)
-            AiProxy.chat(systemPrompt, history, healthCtx, birthYear)
+            AiProxy.chat(systemPrompt, history, birthYear = birthYear, userInitiatedChat = true)
                 ?: throw Exception("Chat is unavailable right now. Please try again in a moment.")
         }
 

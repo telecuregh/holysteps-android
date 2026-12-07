@@ -27,22 +27,27 @@ object AiProxy {
 
     /** Returns the reply, or null when the server can't help right now (not set up, busy, offline) so the caller can fall back. */
     /**
-     * [healthContext]: health details the person chose to share ("Use my health info in coaching"). They go only in
-     * their own field with healthConsent: true; the server adds them to the prompt only then, and drops them otherwise.
+     * [birthYear] is checked on the phone. The year itself is never sent; the server receives only an adult confirmation.
+     * Legacy [healthContext] is deliberately ignored. Only an explicit, user-initiated AI Chat may call this endpoint.
      */
-    /**
-     * [birthYear]: the person's self-attested birth year (asked once before the first chat; the stakes birth year is
-     * reused). Sent with ageConfirmed: true only when it makes them 18 or older; the server refuses chat otherwise.
-     */
-    suspend fun chat(system: String, history: List<ChatMessage>, healthContext: String? = null, birthYear: Int = 0): String? {
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun chat(
+        system: String,
+        history: List<ChatMessage>,
+        healthContext: String? = null,
+        birthYear: Int = 0,
+        userInitiatedChat: Boolean = false,
+    ): String? {
+        if (!userInitiatedChat || !AiAge.adult(birthYear)) return null
         val msgs = history.takeLast(10).filter { it.content.isNotBlank() }
         if (msgs.isEmpty()) return null
         val body = JSONObject().apply {
-            put("system", (system.take(8000 - 300) + com.holysteps.app.i18n.I18n.aiInstruction()))
+            put("system", "User-initiated HolySteps AI Chat")
+            put("privacyMode", "typed_text_only_v1")
+            put("userInitiatedChat", true)
             // Used only to select the reviewed emergency/crisis resource. The server never infers a number from AI.
             java.util.Locale.getDefault().country.takeIf { it.matches(Regex("[A-Za-z]{2}")) }?.let { put("countryCode", it.uppercase(java.util.Locale.ROOT)) }
-            if (!healthContext.isNullOrBlank()) { put("healthContext", healthContext.take(1500)); put("healthConsent", true) }
-            if (AiAge.adult(birthYear)) { put("ageConfirmed", true); put("birthYear", birthYear) }
+            put("ageConfirmed", true)
             put("messages", JSONArray().also { arr ->
                 msgs.forEach { arr.put(JSONObject().put("role", if (it.role == "assistant") "assistant" else "user").put("content", it.content.take(6000))) }
             })
