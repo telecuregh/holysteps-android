@@ -39,6 +39,8 @@ object AiProxy {
         if (msgs.isEmpty()) return null
         val body = JSONObject().apply {
             put("system", (system.take(8000 - 300) + com.holysteps.app.i18n.I18n.aiInstruction()))
+            // Used only to select the reviewed emergency/crisis resource. The server never infers a number from AI.
+            java.util.Locale.getDefault().country.takeIf { it.matches(Regex("[A-Za-z]{2}")) }?.let { put("countryCode", it.uppercase(java.util.Locale.ROOT)) }
             if (!healthContext.isNullOrBlank()) { put("healthContext", healthContext.take(1500)); put("healthConsent", true) }
             if (AiAge.adult(birthYear)) { put("ageConfirmed", true); put("birthYear", birthYear) }
             put("messages", JSONArray().also { arr ->

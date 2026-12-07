@@ -5,11 +5,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * HolySteps is used worldwide, so the app never names a crisis hotline or gives a hotline or emergency number: people
- * are told to call their local emergency number, or reach out to a crisis line where they live, and call buttons open
- * the phone's dialer empty. This reads every script the app narrates and every string it shows (the Kotlin sources, where
- * the sermons, stories, sessions and screens live) and the Spanish string table it ships, and fails on any hotline
- * number, spoken or written. Prices, verse numbers and ids don't match (a number inside a longer number or word is skipped).
+ * HolySteps is used worldwide, so ordinary screens and narrated content never hard-code a crisis number. The sole
+ * exception is EmergencyResources.kt: a reviewed country registry which selects by the phone's current network country
+ * and falls back to an empty dialer for every unknown country. This test prevents a number leaking into any other UI,
+ * story, prompt or translation.
  */
 class NoHotlineNumbersTest {
     private fun main(): File = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
@@ -21,7 +20,7 @@ class NoHotlineNumbersTest {
     )
 
     /** Generated from the iPhone app (tools/gen_android_mind.py); its own check is [mindAudioHasNoHotline]. */
-    private val generated = setOf("MindAudio.kt")
+    private val excluded = setOf("MindAudio.kt", "EmergencyResources.kt")
 
     private fun hits(f: File): List<String> =
         f.readLines().mapIndexedNotNull { i, line -> hotline.find(line)?.let { "${f.name}:${i + 1}: …${line.substring((it.range.first - 40).coerceAtLeast(0), (it.range.last + 40).coerceAtMost(line.length))}…" } }
@@ -29,7 +28,7 @@ class NoHotlineNumbersTest {
     @Test fun noHotlineInAnyScriptOrString() {
         val root = main()
         val sources = listOf(File(root, "kotlin"), File(root, "java")).filter { it.isDirectory }
-            .flatMap { d -> d.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name !in generated }.toList() }
+            .flatMap { d -> d.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name !in excluded }.toList() }
         val tables = File(root, "assets/i18n").listFiles { f -> f.extension == "json" }.orEmpty().toList()
         assertTrue("no sources found under ${root.absolutePath}", sources.size > 100)
         assertTrue("no string table found", tables.isNotEmpty())

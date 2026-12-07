@@ -630,7 +630,7 @@ internal fun FastingCard(viewModel: AppViewModel, state: AppState) {
             Text("\"When you fast… your Father, who sees what is done in secret, will reward you.\" — Matthew 6:17-18",
                 color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (com.holysteps.app.data.WebStakes.adult(state.user.birthYear)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(12 to "12h", 16 to "16h", 24 to "24h").forEach { (h, label) ->
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
@@ -646,13 +646,16 @@ internal fun FastingCard(viewModel: AppViewModel, state: AppState) {
                         }
                     }
                 }
+            } else {
+                Text("Food-fast timers are for adults 18 and older. Choose a non-food fast instead—pause social media, entertainment, or another habit and use the time for prayer. Add your birth year in Profile if you're an adult.",
+                    color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
             }
             if (state.fastsCompleted > 0) {
                 Spacer(Modifier.height(8.dp))
                 Text("${state.fastsCompleted} fasts completed", color = GoldText, fontSize = 12.sp)
             }
             Spacer(Modifier.height(6.dp))
-            Text("Skip fasting if you are pregnant, nursing, diabetic, or have a history of disordered eating — talk to your doctor first.",
+            Text("Do not start a food fast if you are under 18, pregnant, nursing, have diabetes, take medicine that needs food, or have a history of disordered eating. Choose a non-food fast or talk with a qualified clinician first.",
                 color = TextSubtle, fontSize = 11.sp, lineHeight = 14.sp)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {

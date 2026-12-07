@@ -164,7 +164,8 @@ class FirebaseRepository {
                 "weeklySteps" to doc.weeklySteps,
                 "duelRating" to doc.duelRating,
                 "lastActiveAt" to doc.lastActiveAt,
-                "appVersion" to doc.appVersion
+                "appVersion" to doc.appVersion,
+                "adultConfirmed" to doc.adultConfirmed
             ),
             com.google.firebase.firestore.SetOptions.merge()
         ).await()

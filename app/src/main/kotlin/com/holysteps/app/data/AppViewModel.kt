@@ -1008,7 +1008,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             weeklySteps = _state.value.user.totalSteps,
                             duelRating = _state.value.duelRating,
                             lastActiveAt = System.currentTimeMillis(),
-                            appVersion = com.holysteps.app.BuildConfig.VERSION_NAME
+                            appVersion = com.holysteps.app.BuildConfig.VERSION_NAME,
+                            adultConfirmed = WebStakes.adult(_state.value.user.birthYear)
                         )
                     )
                 } catch (_: Exception) { /* offline — local cache already has what's needed */ }
@@ -2287,6 +2288,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun updateBirthYear(year: Int) = viewModelScope.launch {
         dataStore.edit { prefs -> if (year <= 0) prefs.remove(PrefKeys.BIRTH_YEAR) else prefs[PrefKeys.BIRTH_YEAR] = year }
+        val uid = _state.value.firebaseUid
+        if (uid.isNotBlank()) {
+            try {
+                repo.upsertPublicProfile(uid, PublicUserDoc(
+                    displayName = _state.value.firebaseDisplayName,
+                    prayerStreak = _state.value.prayerStreakDays,
+                    weeklySteps = _state.value.user.totalSteps,
+                    duelRating = _state.value.duelRating,
+                    lastActiveAt = System.currentTimeMillis(),
+                    appVersion = com.holysteps.app.BuildConfig.VERSION_NAME,
+                    adultConfirmed = WebStakes.adult(year)
+                ))
+            } catch (_: Exception) { /* next app open retries */ }
+        }
     }
     fun setShowAllContent(on: Boolean) = viewModelScope.launch {
         dataStore.edit { prefs -> prefs[PrefKeys.SHOW_ALL_CONTENT] = on }
@@ -3041,6 +3056,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ── Fasting ───────────────────────────────────────────────────────────────
     fun startFast(goalHours: Int) {
+        if (!WebStakes.adult(_state.value.user.birthYear)) {
+            celebrate(RewardEvent(points = 0, title = "Food-fast timers are for adults 18 and older. Choose a non-food fast, or add your birth year in Profile.", emoji = "🛡️"))
+            return
+        }
         val start = System.currentTimeMillis()
         viewModelScope.launch {
             dataStore.edit { prefs ->
@@ -3230,7 +3249,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Crisis help, the same in every country: the local emergency number or a crisis line where they live, no hotline numbers. */
     private fun crisisNote(): ChatMessage {
-        val text = "${CrisisWords.TITLE}. ${CrisisWords.ACT_NOW} ${CrisisWords.TRUSTED}"
+        val text = "${CrisisWords.TITLE}. ${CrisisLine.message(getApplication())}"
         return ChatMessage(id = CrisisWords.CHAT_NOTE_ID_PREFIX + UUID.randomUUID().toString(), role = "assistant", content = text)
     }
 
@@ -6045,7 +6064,9 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                     uid,
                     PublicUserDoc(
                         displayName = _state.value.firebaseDisplayName, prayerStreak = _state.value.prayerStreakDays,
-                        weeklySteps = _state.value.user.totalSteps, duelRating = newRating, lastActiveAt = System.currentTimeMillis()
+                        weeklySteps = _state.value.user.totalSteps, duelRating = newRating, lastActiveAt = System.currentTimeMillis(),
+                        appVersion = com.holysteps.app.BuildConfig.VERSION_NAME,
+                        adultConfirmed = WebStakes.adult(_state.value.user.birthYear)
                     )
                 )
             } catch (_: Exception) {}
@@ -6852,6 +6873,12 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
 
     // ── Testimony & Prayer Wall ─────────────────────────────────────────────
 
+    private fun needsAdultCommunity(): Boolean {
+        if (WebStakes.adult(_state.value.user.birthYear)) return false
+        celebrate(RewardEvent(points = 0, title = "Community posting and live voice are for adults 18 and older. Add your birth year in Profile.", emoji = "🛡️"))
+        return true
+    }
+
     private var testimonyMineJob: kotlinx.coroutines.Job? = null
     private var testimonyMyCommentsJob: kotlinx.coroutines.Job? = null
 
@@ -6899,6 +6926,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
      *  post earns no points or celebration. */
     fun postTestimony(type: TestimonyType, text: String, anonymous: Boolean, afterCrisisCard: Boolean = false) {
         if (!afterCrisisCard && holdForCrisisCard(text) { postTestimony(type, text, anonymous, afterCrisisCard = true) }) return
+        if (needsAdultCommunity()) return
         if (needsPlanForGroups()) return
         val uid = _state.value.firebaseUid.ifBlank { return }
         val display = _state.value.firebaseDisplayName.ifBlank { "A believer" }
@@ -6939,6 +6967,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     }
 
     fun togglePrayingFor(postId: String) {
+        if (needsAdultCommunity()) return
         if (needsPlanForGroups()) return
         val uid = _state.value.firebaseUid.ifBlank { return }
         if (_testimonyWall.value.posts.none { it.first == postId }) return
@@ -7019,6 +7048,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     fun postTestimonyComment(postId: String, text: String, anonymous: Boolean, afterCrisisCard: Boolean = false) {
         // Comments get the same crisis check as posts: the private card first, then (if they choose) the comment.
         if (!afterCrisisCard && holdForCrisisCard(text) { postTestimonyComment(postId, text, anonymous, afterCrisisCard = true) }) return
+        if (needsAdultCommunity()) return
         if (needsPlanForGroups()) return
         val uid = _state.value.firebaseUid.ifBlank { return }
         val display = _state.value.firebaseDisplayName.ifBlank { "A believer" }
@@ -7795,4 +7825,3 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         duelObserveJob?.cancel()
     }
 }
-

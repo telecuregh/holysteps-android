@@ -38,8 +38,8 @@ fun AiNotAPersonLabel(modifier: Modifier = Modifier) {
 
 /**
  * The local crisis card: shown on the phone (no AI) when a chat message, journal entry or community post/comment has
- * crisis words, and for any screening answer about self-harm. No hotline names or numbers: the call button opens the
- * dialer empty, and "Find a helpline near you" opens an international directory of crisis lines by country.
+ * crisis words, and for any screening answer about self-harm. Reviewed countries get their official emergency number
+ * offline; unknown countries get an empty dialer and the international country directory.
  * [onSafetyPlan] opens the safety plan (null hides that button).
  */
 @Composable
@@ -54,7 +54,8 @@ fun CrisisCard(modifier: Modifier = Modifier, onSafetyPlan: (() -> Unit)?) {
         Text(CrisisWords.ACT_NOW, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(CrisisWords.TRUSTED, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(10.dp))
-        CrisisButton("📞 ${CrisisWords.CALL}", filled = true) { CrisisLine.openDialer(ctx) }
+        CrisisButton("📞 ${CrisisLine.callLabel(ctx)}", filled = true) { CrisisLine.openDialer(ctx) }
+        Text(CrisisLine.supportText(ctx), color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(8.dp))
         // A directory of crisis lines by country: the app itself never names a hotline or a number.
         CrisisButton(CrisisWords.FIND_HELPLINE, filled = false) { openHelplineDirectory(ctx) }

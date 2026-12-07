@@ -21,8 +21,8 @@ object WorkoutReadiness {
     const val INTRO = "7 quick questions so the workouts fit you. Your answers stay on this phone."
     const val PREGNANT_NOTE = "Pregnant or had a baby in the last few months? Check with your doctor or midwife before starting."
     const val DOCTOR_FIRST = "Talk to your doctor first"
-    const val DOCTOR_FIRST_BODY = "You answered yes to at least one question. Please talk to your doctor before you start harder exercise, and show them the workout you'd like to do. " +
-        "Gentle walking and stretching are usually fine while you wait, but stop and get help if you feel chest pain, faintness or severe shortness of breath."
+    const val DOCTOR_FIRST_BODY = "You answered yes to at least one question. Do not start this workout yet. Talk to your doctor or another appropriately qualified clinician, show them the workout, and follow the limits they give you. " +
+        "Get urgent help for chest pain, fainting or severe shortness of breath."
     /** Shown on every routine without its own caution, and under any routine's own. */
     const val GENERAL_CAUTION = "Go at your own pace. Stop if you feel chest pain, dizziness, faintness or severe shortness of breath, and get medical help. Pain that is sharp or doesn't ease: stop and talk to your doctor."
 

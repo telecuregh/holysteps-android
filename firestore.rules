@@ -62,6 +62,12 @@ service cloud.firestore {
         || (u.get('isPremium', false) == true && (u.get('premiumExpiresAt', 0) == 0 || u.get('premiumExpiresAt', 0) > request.time.toMillis()))
         || planLive(u, 'faithEndsAt') || planLive(u, 'fitnessEndsAt') || planLive(u, 'cycleEndsAt') || planLive(u, 'wellnessEndsAt');
     }
+    // Interactive community and live voice features are adults-only. Apps sync this single self-attested boolean;
+    // no birth date or birth year is stored on the server. Reading public faith content and all private on-device
+    // wellness tools remain available without it.
+    function adultConfirmed() {
+      return isSignedIn() && me().get('adultConfirmed', false) == true;
+    }
     // Family Faith Relay comes with the Faith plan (every older tier included faith).
     function hasFaithPlan() {
       let u = me();
@@ -436,7 +442,8 @@ service cloud.firestore {
         && (!('redeemedLicenseCode' in d) || (d.redeemedLicenseCode is string && d.redeemedLicenseCode.size() <= 40))
         && (!('prayerStreak' in d) || (d.prayerStreak is number && d.prayerStreak >= 0 && d.prayerStreak <= 100000))
         && (!('weeklySteps' in d) || (d.weeklySteps is number && d.weeklySteps >= 0 && d.weeklySteps <= 1000000000))
-        && (!('duelRating' in d) || (d.duelRating is number && d.duelRating >= 0 && d.duelRating <= 10000));
+        && (!('duelRating' in d) || (d.duelRating is number && d.duelRating >= 0 && d.duelRating <= 10000))
+        && (!('adultConfirmed' in d) || d.adultConfirmed is bool);
     }
 
     // ---------------- Users ----------------
@@ -449,11 +456,11 @@ service cloud.firestore {
       // Private to its owner. Other people only ever see /publicProfiles (display name + duel rating), and only by uid.
       allow read: if isSelf(uid);
       allow create: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(['displayName', 'prayerStreak', 'weeklySteps', 'duelRating', 'lastActiveAt', 'appVersion'])
+        && request.resource.data.keys().hasOnly(['displayName', 'prayerStreak', 'weeklySteps', 'duelRating', 'lastActiveAt', 'appVersion', 'adultConfirmed'])
         && userWriteIsClean();
       allow update: if isSelf(uid) && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'prayerStreak', 'weeklySteps', 'duelRating',
-               'lastActiveAt', 'appVersion'])
+               'lastActiveAt', 'appVersion', 'adultConfirmed'])
           && userWriteIsClean())
         || isValidLicenseRedemption(uid)
         || isValidPlanRedemption(uid)
@@ -1606,9 +1613,11 @@ service cloud.firestore {
     match /safetyDevices/{uid} {
       allow read: if isSelf(uid);
       allow create, update: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(['token', 'updatedAt', 'appVersion'])
+        && request.resource.data.keys().hasOnly(['token', 'platform', 'sandbox', 'updatedAt', 'appVersion'])
         && request.resource.data.token is string
         && request.resource.data.token.size() > 20 && request.resource.data.token.size() <= 4096
+        && (!('platform' in request.resource.data) || request.resource.data.platform in ['android', 'ios'])
+        && (!('sandbox' in request.resource.data) || request.resource.data.sandbox is bool)
         && request.resource.data.updatedAt is number
         && request.resource.data.appVersion is string && request.resource.data.appVersion.size() <= 32;
       allow delete: if isSelf(uid);
@@ -1678,7 +1687,7 @@ service cloud.firestore {
 
     match /testimonyOwners/{postId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
-      allow create: if isSignedIn()
+      allow create: if isSignedIn() && adultConfirmed()
         && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.createdAt is number
@@ -1690,7 +1699,7 @@ service cloud.firestore {
 
     match /commentOwners/{commentId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
-      allow create: if isSignedIn()
+      allow create: if isSignedIn() && adultConfirmed()
         && request.resource.data.keys().hasOnly(['uid', 'postId'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.postId is string && request.resource.data.postId.size() <= 128
@@ -1703,7 +1712,7 @@ service cloud.firestore {
 
     match /testimonyPraying/{uid}/posts/{postId} {
       allow read: if isSelf(uid);
-      allow create: if isSelf(uid) && hasAnyPlan()
+      allow create: if isSelf(uid) && adultConfirmed() && hasAnyPlan()
         && request.resource.data.keys().hasOnly(['createdAt'])
         && request.resource.data.createdAt is number
         && wallCountAfter(postId, 'prayingCount') == wallCount(postId, 'prayingCount') + 1;
@@ -1714,7 +1723,7 @@ service cloud.firestore {
 
     match /testimonies/{postId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && hasAnyPlan()
+      allow create: if isSignedIn() && adultConfirmed() && hasAnyPlan()
         && request.resource.data.keys().hasOnly(['authorKey', 'authorName', 'anonymous', 'type', 'text', 'createdAt', 'prayingCount',
              'commentCount', 'lastCommentId', 'reportCount', 'flagged', 'answered', 'answeredNote'])
         && wallKeyOk(request.resource.data.authorKey)
@@ -1738,11 +1747,11 @@ service cloud.firestore {
         && notBanned();
       allow update: if isSignedIn() && (
         // Author: mark their own prayer request answered.
-        (ownsTestimony(postId) && onlyChanged(['answered', 'answeredNote'])
+        (adultConfirmed() && ownsTestimony(postId) && onlyChanged(['answered', 'answeredNote'])
           && request.resource.data.answered is bool
           && request.resource.data.get('answeredNote', '') is string && request.resource.data.get('answeredNote', '').size() <= 300)
         // Praying: the count moves by one only together with the caller's own private praying record.
-        || (onlyChanged(['prayingCount'])
+        || (adultConfirmed() && onlyChanged(['prayingCount'])
             && ((request.resource.data.prayingCount == resource.data.get('prayingCount', 0) + 1
                  && !exists(/databases/$(database)/documents/testimonyPraying/$(request.auth.uid)/posts/$(postId))
                  && existsAfter(/databases/$(database)/documents/testimonyPraying/$(request.auth.uid)/posts/$(postId)))
@@ -1757,7 +1766,7 @@ service cloud.firestore {
             && !exists(/databases/$(database)/documents/testimonies/$(postId)/reports/$(request.auth.uid))
             && existsAfter(/databases/$(database)/documents/testimonies/$(postId)/reports/$(request.auth.uid)))
         // Comments: the count moves by one only together with creating or deleting the comment named in lastCommentId.
-        || (onlyChanged(['commentCount', 'lastCommentId'])
+        || (adultConfirmed() && onlyChanged(['commentCount', 'lastCommentId'])
             && request.resource.data.lastCommentId is string && request.resource.data.lastCommentId.size() > 0
             && request.resource.data.lastCommentId.size() <= 128
             && ((request.resource.data.commentCount == resource.data.get('commentCount', 0) + 1
@@ -1781,7 +1790,7 @@ service cloud.firestore {
 
       match /comments/{commentId} {
         allow read: if isSignedIn();
-        allow create: if isSignedIn() && hasAnyPlan()
+        allow create: if isSignedIn() && adultConfirmed() && hasAnyPlan()
           && request.resource.data.keys().hasOnly(['authorKey', 'authorName', 'anonymous', 'text', 'createdAt', 'flagged'])
           // flagged: crisis words (the app's shared list); it only lists the comment in the admin moderation queue.
           && request.resource.data.get('flagged', false) is bool

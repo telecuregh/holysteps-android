@@ -97,7 +97,7 @@ object MenCareRules {
         when (r.id) {
             "tdap" -> r.copy(note = "Pregnant? Get a Tdap shot in every pregnancy, at 27–36 weeks.")
             "rsv" -> r.copy(note = "Pregnant between September and January? An RSV shot at 32–36 weeks protects your baby.")
-            "hpv" -> r.copy(what = "Routine through 26; at 27–45 talk it over with your doctor. It prevents most cervical cancers.")
+            "hpv" -> r.copy(what = "Routine through 26; at 27–45 talk it over with your doctor. It protects against HPV types that cause most cervical cancers.")
             else -> r
         }
     }

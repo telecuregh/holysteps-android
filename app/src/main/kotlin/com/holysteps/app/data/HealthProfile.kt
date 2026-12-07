@@ -23,7 +23,7 @@ object HealthProfile {
         GynCondition.THYROID -> "Take your medicine at the same time each day as prescribed. Energy can swing, so let the plan go gentler on sluggish days."
         GynCondition.ANEMIA -> "On worn-out or dizzy days, choose walking or stretching over hard cardio. Iron-rich foods with vitamin C help your body absorb iron."
         GynCondition.MIGRAINE -> "Regular sleep, meals and water help many people. Logging what came before each migraine (food, sleep, your cycle) can show your triggers."
-        GynCondition.DIABETES -> "A 10–15 minute walk after meals helps blood sugar. If you take insulin or similar medicine, check before hard workouts and keep a fast snack with you."
+        GynCondition.DIABETES -> "A short walk after meals may support blood-sugar management. If you use insulin or medicine that can cause low blood sugar, follow your clinician's exercise plan and ask when to check and what fast-acting carbohydrate to carry."
         GynCondition.HIGH_BP -> "Brisk walking, cycling and swimming help blood pressure. Breathe out on the effort and skip very heavy lifts that make you hold your breath."
         else -> null
     }

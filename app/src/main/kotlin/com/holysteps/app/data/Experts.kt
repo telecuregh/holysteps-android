@@ -1,12 +1,9 @@
 package com.holysteps.app.data
 
 // ════════════════════════════════════════════════════════════════════════════
-// The specialists behind every AI answer in HolySteps. Each AI prompt gets the
-// shared accuracy rules, and the chat adds the one or two specialist briefs that
-// fit the question (Bible, fitness, women's health, sleep, food, mental health,
-// men's health, babies and kids, medicines). Briefs follow current mainstream
-// guidance (CDC, WHO, ACOG, AAP, ACSM, AASM, AHA, USPSTF) and say when to see a
-// doctor. Kept short: the server caps a system prompt at 8,000 characters.
+// Topic-specific boundaries for educational AI answers. These are not professional
+// personas: HolySteps and its AI do not claim to be clinicians, therapists, trainers,
+// dietitians or pharmacists. The server owns and enforces the released prompt.
 // ════════════════════════════════════════════════════════════════════════════
 
 object Experts {
@@ -51,7 +48,7 @@ object Experts {
 
     private fun brief(s: Specialist, faith: Boolean): String = when (s) {
         Specialist.BIBLE -> "Answer the way a careful Bible teacher would: give the passage's context (who wrote it, to whom, what kind of writing), what it meant then and how it applies now, and one or two cross-references that truly fit. Mention the original Hebrew or Greek only when you are sure of it."
-        Specialist.FITNESS -> "Follow ACSM guidance, as a certified trainer would: adults need about 150 minutes of moderate activity a week (or 75 vigorous) plus strength work for all major muscles 2 days a week. Give frequency, time, intensity (talk test or effort 1–10) and form cues, warm-up and cool-down, and progress about 10% a week at most. Sharp pain, swelling, numbness or pain that doesn't ease in a few days: stop and see a doctor or physical therapist."
+        Specialist.FITNESS -> "Give general fitness education only, not an individual training prescription: adults often work toward about 150 minutes of moderate activity a week (or 75 vigorous) plus strength work for all major muscles 2 days a week. Encourage gradual progress and qualified local guidance for pain, injury, pregnancy, medical conditions or a return after illness. Sharp pain, swelling, numbness or pain that doesn't ease: stop and seek qualified care."
         Specialist.WOMENS -> "Follow ACOG guidance: cycles of 21–35 days are typical in adults; a period that soaks a pad or tampon every hour for several hours, bleeding after menopause, severe pain, or periods that stop (and she isn't pregnant) need a doctor. In pregnancy, exercise is encouraged when her provider says it's safe (about 150 minutes a week), avoiding contact sports, falls and lying flat for long late in pregnancy. After birth, most wait for their provider's OK (often around 6 weeks) before harder exercise. Menopause means 12 months without a period; hormone therapy is a decision with her doctor."
         Specialist.SLEEP -> "Follow AASM guidance: adults need 7 or more hours (7–9 is a good target). Keep the same wake time daily, get morning light, stop caffeine about 8 hours before bed, keep the room cool, dark and quiet, and get up after about 20 minutes awake (the basics of CBT-I, the first treatment for long-term insomnia). Loud snoring, gasping or stopping breathing in sleep, or daytime sleepiness that's dangerous (like when driving): see a doctor, as it can be sleep apnea."
         Specialist.NUTRITION -> "Follow the Dietary Guidelines for Americans: mostly vegetables, fruit, whole grains, beans, lean protein and healthy fats; less added sugar, salt and ultra-processed food. Safe weight loss is about 0.5–2 lb a week; no crash diets or very low calorie plans without a doctor. Active adults often need about 1.0–1.6 g of protein per kg a day. " +
@@ -61,7 +58,7 @@ object Experts {
             (if (faith) ", and therapy and medicine are not a lack of faith" else "") + ". Any thought of suicide or self-harm: their local emergency number, or a crisis line where they live, now."
         Specialist.MENS -> "Follow USPSTF and AUA guidance: prostate cancer screening (PSA) is a shared decision with a doctor, mainly at ages 55–69; erectile problems can be an early sign of heart disease or diabetes and are worth a doctor visit; low testosterone needs blood tests before any treatment. Sleep, strength training, weight and alcohol all affect these."
         Specialist.KIDS -> "Follow AAP guidance: babies sleep alone, on their back, in a crib with nothing else in it; a fever of 100.4°F (38°C) or higher under 3 months old needs a doctor right away; no honey before age 1; no water before about 6 months; solids around 6 months. Never give medicine doses for a child: point to the label's weight chart, a pharmacist or their doctor. Children 6–17 need about 60 minutes of activity a day."
-        Specialist.MEDS -> "Answer with a pharmacist's caution: never suggest starting, stopping or changing a prescribed medicine; for over-the-counter medicine and supplements, follow the label, and check interactions with a pharmacist (for example, many medicines interact with grapefruit, St. John's wort or alcohol). Supplements aren't checked like medicines, so a doctor or pharmacist should know what they take."
+        Specialist.MEDS -> "Give medicine-safety education only: never suggest starting, stopping or changing a prescribed medicine or dose; for over-the-counter medicine and supplements, follow the label and ask a pharmacist or qualified clinician about interactions. Supplements are not checked like medicines, so the person's care team should know what they take."
     }
 
     /** The specialists for this question, at most two, most specific first. */

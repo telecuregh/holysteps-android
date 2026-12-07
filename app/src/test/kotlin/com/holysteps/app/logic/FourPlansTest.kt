@@ -99,7 +99,7 @@ class FourPlansTest {
             val fam = WebStore.FAMILY
             assertEquals(79.99, fam.priceUsd, 0.001)
             assertFalse(fam.onSale)
-            assertEquals(29.99, WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR).priceUsd, 0.001)
+            assertEquals(44.99, WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR).priceUsd, 0.001)
             assertEquals(14.99, WebStore.complete(WebStore.Term.MONTH).priceUsd, 0.001)
             // Lines written as sentences follow the website's prices too.
             assertEquals("Plans from \$6.49 a month", "Plans from ${WebStore.lowestMonthly().shortText} a month")
@@ -180,7 +180,7 @@ class FourPlansTest {
         assertEquals("wellness_yearly", WebStore.planItem(Plan.WELLNESS, WebStore.Term.YEAR).id)
         // The usual prices set in the admin console (no discounts): a month, then a year.
         // Each plan has its own price now (Cycle's year costs less than Faith's or Wellness's).
-        val prices = mapOf(Plan.FAITH to (6.99 to 49.99), Plan.FITNESS to (7.99 to 59.99), Plan.CYCLE to (6.99 to 29.99), Plan.WELLNESS to (6.99 to 49.99))
+        val prices = mapOf(Plan.FAITH to (6.99 to 49.99), Plan.FITNESS to (8.99 to 59.99), Plan.CYCLE to (10.99 to 44.99), Plan.WELLNESS to (10.99 to 49.99))
         prices.forEach { (p, mY) ->
             assertEquals(p.name, mY.first, WebStore.planItem(p, WebStore.Term.MONTH).priceUsd, 0.001)
             assertEquals(p.name, mY.second, WebStore.planItem(p, WebStore.Term.YEAR).priceUsd, 0.001)

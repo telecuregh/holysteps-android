@@ -326,33 +326,3 @@ object SafetyOutbox {
         }
     } catch (_: Exception) { emptyList() }
 }
-
-/**
- * Where the phone is: the network it's on first, since what works locally depends on where you are, not where the SIM
- * came from. Then the SIM's country, then the phone's region setting ("" if none is known).
- */
-fun phoneCountryIso(ctx: android.content.Context): String {
-    val tm = ctx.getSystemService(android.content.Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
-    return listOfNotNull(runCatching { tm?.networkCountryIso }.getOrNull(), runCatching { tm?.simCountryIso }.getOrNull(), java.util.Locale.getDefault().country)
-        .firstOrNull { it.length == 2 } ?: ""
-}
-
-/**
- * Crisis help, the same in every country. HolySteps is used worldwide, so it never names a hotline or gives a phone
- * number: people are told to call their local emergency number, or reach out to a crisis line where they live. The
- * call button opens the phone's dialer empty, so the person dials their own local number, and Find a helpline opens
- * a directory of crisis lines by country.
- */
-object CrisisLine {
-    const val DIRECTORY = "https://findahelpline.com"
-    /** The crisis sentence the screens show. */
-    const val MESSAGE = "If you're thinking about ending your life or you're in danger, call your local emergency number now, or reach out to a crisis line where you live."
-    /** The label of the button that opens the dialer empty. */
-    const val CALL = "Call emergency services"
-
-    /** The phone's dialer with no number in it. */
-    fun dialer(): android.content.Intent =
-        android.content.Intent(android.content.Intent.ACTION_DIAL).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-
-    fun openDialer(ctx: android.content.Context) { runCatching { ctx.startActivity(dialer()) } }
-}

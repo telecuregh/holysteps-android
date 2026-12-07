@@ -725,7 +725,7 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
             SBody("If you're in danger now, call your local emergency number, or reach out to a domestic violence helpline where you live.", TextSecondary)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { ctx.launchSafely(CrisisLine.dialer()) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) { Text(CrisisLine.CALL) }
+                OutlinedButton(onClick = { ctx.launchSafely(CrisisLine.dialer(ctx)) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) { Text(CrisisLine.callLabel(ctx)) }
                 OutlinedButton(onClick = { ctx.launchSafely(Intent(Intent.ACTION_VIEW, Uri.parse(CrisisLine.DIRECTORY))) },
                     shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) { Text("Find a helpline") }
             }
