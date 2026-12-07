@@ -296,8 +296,9 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         }
         val (pd, offer) = found
         val owned = ownedPlans
-        val oldToken = owned[pd.productId]
-            ?: if (pd.productId == "plan_complete") owned.entries.firstOrNull { it.key != "plan_complete" }?.value else null
+        // The catalog is one level at a time: One Plan → Choose 2 → Complete. Replacing the existing product avoids
+        // accidental overlapping subscriptions when a person changes a single plan or moves to/from Choose 2.
+        val oldToken = owned[pd.productId] ?: owned.entries.firstOrNull()?.value
         val builder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(
                 BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(pd).setOfferToken(offer.offerToken).build()

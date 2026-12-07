@@ -1357,7 +1357,7 @@ private fun PlanEndItems(state: AppState, running: Set<com.holysteps.app.data.Pl
             onClick = onRenew
         )
     } else {
-        // The other spouse's plan (Women's Health for him, Wellness for her) isn't listed: it's theirs to use.
+        // A partner-only health plan is not listed when it belongs to the other person on a shared account.
         all.filter { it in running && !state.user.planIsForOthers(it) }.forEach { p ->
             SettingsItem(emoji = p.emoji, title = "${state.user.nameOf(p)} plan", value = value(ends[p]), accentColor = color(ends[p]), onClick = onRenew)
         }

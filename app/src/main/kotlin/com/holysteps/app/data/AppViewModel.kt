@@ -4163,20 +4163,33 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
 
     /** Opens the website checkout for [tier]/[period], tied to this account so the plan switches on here by itself. */
     /** Opens the website checkout for [item], tied to this account (or, as a [gift], not: the code comes by email to give away). */
-    fun buyOnWebsite(item: WebStore.Item, gift: Boolean = false) {
+    fun buyOnWebsite(item: WebStore.Item, gift: Boolean = false, selectedPlans: Set<Plan> = emptySet()) {
         if (_state.value.webCheckoutBusy) return
+        if (item.isChooseTwo && selectedPlans.size != 2) {
+            _state.update { it.copy(webCheckoutMessage = "Choose exactly two plans.") }
+            return
+        }
         _state.update { it.copy(webCheckoutBusy = true, webCheckoutMessage = null) }
         viewModelScope.launch {
             val faith = _state.value.user.contentMode.isFaith
+            if (item.isChooseTwo && !gift) {
+                when (val saved = WebCheckout.saveChooseTwo(selectedPlans)) {
+                    is WebCheckout.ChooseTwoResult.Failed -> {
+                        _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = saved.message) }
+                        return@launch
+                    }
+                    WebCheckout.ChooseTwoResult.Saved -> Unit
+                }
+            }
             // Google Play build. US: Play's external content links program shows Play's notice, then the website
             // checkout opens inside the app in a Custom Tab (PlayLinkOut). If Play hasn't opened the program to this
             // user, a US buyer gets the "Finish on our website" email sheet instead. Outside the US, Google Play
             // Billing (Play requires it there): see PurchaseRegion and PlayPlans.
             if (WebPayments.viaPlay) {
-                val sheet = { _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = null, webCheckoutCode = null, playCheckout = PlayCheckout(item.id, gift)) } }
+                val sheet = { _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = null, webCheckoutCode = null, playCheckout = PlayCheckout(item.id, gift, selectedPlans)) } }
                 if (WebPayments.PLAY_LINK_OUT && com.holysteps.app.billing.PlayLinkOut.available == true) {
                     val token = com.holysteps.app.billing.PlayLinkOut.token()
-                    val r = try { WebCheckout.start(item.id, faith, gift, token) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+                    val r = try { WebCheckout.start(item.id, faith, gift, token, selectedPlans) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                     val url = when (r) { is WebCheckout.Result.Linked -> r.url; is WebCheckout.Result.Unlinked -> r.url; else -> null }
                     if (r is WebCheckout.Result.Refused) { _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = r.message) }; return@launch }
                     val ok = url != null && com.holysteps.app.billing.PlayLinkOut.launch(url)
@@ -4190,7 +4203,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                 val uid = _state.value.firebaseUid
                 _state.update {
                     it.copy(webCheckoutBusy = false, webCheckoutMessage = when {
-                        gift || !com.holysteps.app.billing.PlayPlans.sells(item) -> "In Google Play you can choose one of the four plans or Complete, monthly or yearly."
+                        gift || !com.holysteps.app.billing.PlayPlans.sells(item) -> "In Google Play you can choose one plan, Choose 2, or Complete, monthly or yearly."
                         activity == null || uid.isBlank() -> "Couldn't open Google Play. Try again in a moment."
                         else -> null
                     })
@@ -4200,7 +4213,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                 }
                 return@launch
             }
-            val result = try { WebCheckout.start(item.id, faith, gift) }
+            val result = try { WebCheckout.start(item.id, faith, gift, plans = selectedPlans) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { WebCheckout.Result.Unlinked(WebCheckout.plainUrl(item.id, faith, gift), "Your code will come by email.") }
             val (url, note) = when (result) {
@@ -4237,7 +4250,8 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         _state.update { it.copy(webCheckoutBusy = true, webCheckoutMessage = null) }
         viewModelScope.launch {
             val faith = _state.value.user.contentMode.isFaith
-            val r = try { WebCheckout.email(item.id, faith, gift, address) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            val selected = _state.value.playCheckout?.selectedPlans.orEmpty()
+            val r = try { WebCheckout.email(item.id, faith, gift, address, selected) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { WebCheckout.EmailResult.Failed("Couldn't send the email. Try again in a moment.") }
             when (r) {
                 is WebCheckout.EmailResult.Sent -> {
@@ -4255,7 +4269,8 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         _state.update { it.copy(webCheckoutBusy = true, webCheckoutMessage = null) }
         viewModelScope.launch {
             val faith = _state.value.user.contentMode.isFaith
-            val r = try { WebCheckout.code(item.id, faith) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            val selected = _state.value.playCheckout?.selectedPlans.orEmpty()
+            val r = try { WebCheckout.code(item.id, faith, selected) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { WebCheckout.CodeResult.Failed("Couldn't get a code. Try again in a moment.") }
             _state.update {
                 when (r) {

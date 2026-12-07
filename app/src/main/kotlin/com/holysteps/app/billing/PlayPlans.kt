@@ -20,6 +20,7 @@ object PlayPlans {
         "plan_fitness" to setOf(Plan.FITNESS),
         "plan_cycle" to setOf(Plan.CYCLE),
         "plan_wellness" to setOf(Plan.WELLNESS),
+        "plan_choose_two" to emptySet(),
         "plan_complete" to Plan.ALL,
     )
 
@@ -33,7 +34,8 @@ object PlayPlans {
             WebStore.Term.YEAR -> YEARLY
             WebStore.Term.TWO_YEARS -> return null
         }
-        val product = if (item.plans == Plan.ALL) "plan_complete"
+        val product = if (item.isChooseTwo) "plan_choose_two"
+            else if (item.plans == Plan.ALL) "plan_complete"
             else item.plans.singleOrNull()?.let { "plan_${it.key}" } ?: return null
         return if (product in PRODUCTS) product to base else null
     }

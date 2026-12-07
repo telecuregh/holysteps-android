@@ -1582,7 +1582,7 @@ val AppState.groupStepHistory: Map<String, Int> get() = GroupSteps.counted(stepH
 fun AppState.bibleTranslationId(): String = bibleTranslation.ifBlank { "KJV" }
 
 /** Google Play build: [itemId] is being bought on the website; [sentTo] is set once the link is emailed. */
-data class PlayCheckout(val itemId: String, val gift: Boolean, val sentTo: String = "")
+data class PlayCheckout(val itemId: String, val gift: Boolean, val selectedPlans: Set<Plan> = emptySet(), val sentTo: String = "")
 
 
 /** A plan for several people, from the code this account redeemed: its name, the code to share, and places used. */

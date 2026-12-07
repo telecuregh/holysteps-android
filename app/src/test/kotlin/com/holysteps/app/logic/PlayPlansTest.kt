@@ -12,6 +12,8 @@ class PlayPlansTest {
         assertEquals("plan_cycle" to "yearly", PlayPlans.forItem(WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR)))
         assertEquals("plan_complete" to "monthly", PlayPlans.forItem(WebStore.complete(WebStore.Term.MONTH)))
         assertEquals("plan_complete" to "yearly", PlayPlans.forItem(WebStore.complete(WebStore.Term.YEAR)))
+        assertEquals("plan_choose_two" to "monthly", PlayPlans.forItem(WebStore.chooseTwo(WebStore.Term.MONTH)))
+        assertEquals("plan_choose_two" to "yearly", PlayPlans.forItem(WebStore.chooseTwo(WebStore.Term.YEAR)))
         // Not sold in Play: 2 years, Couple, Family, Church.
         assertNull(PlayPlans.forItem(WebStore.complete(WebStore.Term.TWO_YEARS)))
         assertNull(PlayPlans.forItem(WebStore.COUPLE))
@@ -20,6 +22,7 @@ class PlayPlansTest {
         // Every product grants exactly the plans of the website item it stands for.
         Plan.entries.forEach { p -> assertEquals(setOf(p), PlayPlans.PRODUCTS[PlayPlans.forItem(WebStore.planItem(p, WebStore.Term.YEAR))!!.first]) }
         assertEquals(Plan.ALL, PlayPlans.PRODUCTS["plan_complete"])
+        assertEquals(emptySet<Plan>(), PlayPlans.PRODUCTS["plan_choose_two"])
         // None of them is an older tier's product id.
         PlayPlans.PRODUCTS.keys.forEach { assertNull(PlanTier.fromSku(it)); assertEquals(0, rankOfProduct(it)) }
     }

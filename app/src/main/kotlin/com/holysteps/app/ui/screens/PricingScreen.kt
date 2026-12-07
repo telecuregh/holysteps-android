@@ -130,6 +130,15 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 Spacer(Modifier.height(4.dp))
                 (everyPlanPerks(faith) + "${WebPayments.MONTHLY_PLAN_SHIELDS} Streak Shields every month").forEach { PricingLine("✓", it) }
             }
+            val two30 = WebStore.chooseTwo(WebStore.Term.MONTH)
+            val two1 = WebStore.chooseTwo(WebStore.Term.YEAR)
+            PlanCard(
+                emoji = "✌️", title = "Choose 2", subtitle = "Any two plans, one subscription",
+                price = "${two30.priceText} for 30 days · ${two1.priceText} for a year",
+                lines = listOf("Pick the two areas you use", "Change from one plan without overlapping billing", "Both plans appear together on Home"),
+                running = running.size == 2,
+                highlight = running.size == 1
+            )
             val c30 = WebStore.complete(WebStore.Term.MONTH)
             val c1 = WebStore.complete(WebStore.Term.YEAR)
             val c2 = WebStore.complete(WebStore.Term.TWO_YEARS)
@@ -144,7 +153,7 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
             PlanCard(
                 emoji = "💍", title = "Couple", subtitle = "Complete for 2 people",
                 price = "${couple.priceText} a year for two",
-                lines = listOf("👑 Complete for both of you: all four plans", "🌸 Women's Health for her · 💚 Wellness for him, with partner coaching",
+                lines = listOf("👑 Complete for both of you: all four plans", "🌸 Women's Health for her · 💚 Men's Health for him, with partner coaching",
                     "One code: each of you redeems it on your own phone"),
                 running = state.sharedPlan?.planId?.startsWith("couple_") == true
             )

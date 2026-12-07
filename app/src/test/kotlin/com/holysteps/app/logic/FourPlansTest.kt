@@ -64,7 +64,7 @@ class FourPlansTest {
         assertEquals(Plan.FAITH, PaywallReason.HYMNS.suggestedPlan(free))
         assertEquals(Plan.CYCLE, PaywallReason.BABY_TRACKER.suggestedPlan(UserProfile(gender = UserGender.FEMALE)))
         assertEquals(Plan.WELLNESS, PaywallReason.BODY_ENERGY.suggestedPlan(UserProfile(gender = UserGender.MALE)))
-        assertEquals("Women's Health or Wellness", Feature.BABY_TRACKER.planLabel(true, webStore = true))
+        assertEquals("Women's Health or Men's Health", Feature.BABY_TRACKER.planLabel(true, webStore = true))
     }
 
     @Test fun freeShowsAWeekOfJournalAndThreeFullDevotionalDays() {
@@ -187,6 +187,9 @@ class FourPlansTest {
             assertFalse(p.name, WebStore.planItem(p, WebStore.Term.YEAR).onSale)
         }
         assertEquals("\$59.99", WebStore.planItem(Plan.FITNESS, WebStore.Term.YEAR).priceText)
+        assertEquals(listOf("choose2_monthly", "choose2_yearly"), WebStore.CHOOSE_TWO.map { it.id })
+        assertEquals(listOf(12.99, 79.99), WebStore.CHOOSE_TWO.map { it.priceUsd })
+        assertTrue(WebStore.CHOOSE_TWO.all { it.plans.isEmpty() && it.isChooseTwo })
         assertEquals(listOf("complete_monthly", "complete_yearly", "complete_2yr"), WebStore.COMPLETE.map { it.id })
         assertEquals(listOf(14.99, 99.99, 179.99), WebStore.COMPLETE.map { it.priceUsd })
         assertEquals(149.99, WebStore.COUPLE.priceUsd, 0.001)
@@ -198,7 +201,7 @@ class FourPlansTest {
         assertEquals(listOf(10, 15, 25, 80, 100), WebStore.CHURCH.map { it.seats })
         assertEquals(listOf(897.60, 1346.40, 2244.00, 7180.80, 8976.00), WebStore.CHURCH.map { it.priceUsd })
         assertEquals("\$8,976.00", ChurchUpgrade.money(Math.round(WebStore.CHURCH.last().priceUsd * 100)))
-        assertEquals(18, WebStore.ALL_ITEMS.map { it.id }.toSet().size)
+        assertEquals(20, WebStore.ALL_ITEMS.map { it.id }.toSet().size)
         assertEquals(279.96, WebStore.SEPARATE_APPS_TOTAL, 0.001)
     }
 
@@ -283,7 +286,7 @@ class FourPlansTest {
         assertNull(PaywallReason.AI_CHAT_LIMIT.suggestedPlan(him))
         assertEquals("Fitness", Feature.WALK_PLUS.planLabel(true, webStore = true))
         assertEquals("Fit", Feature.WALK_PLUS.planLabel(true, webStore = false))
-        assertEquals("Women's Health or Wellness", Feature.TRENDS.planLabel(true, webStore = true))
+        assertEquals("Women's Health or Men's Health", Feature.TRENDS.planLabel(true, webStore = true))
         assertEquals("Complete", Feature.HABIT_TEMPLATES.planLabel(true, webStore = true))
         assertEquals("Calm", Plan.FAITH.nameFor(false))
     }

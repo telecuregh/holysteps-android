@@ -249,7 +249,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
                             .clickable { viewModel.showPaywall(PaywallReason.MENS_HEALTH) }
                             .padding(10.dp)
                     ) {
-                        Text("👑 See your whole plan: every move, meal and mindset idea, each day. Comes with Wellness.",
+                        Text("👑 See your whole plan: every move, meal and mindset idea, each day. Comes with Men's Health.",
                             color = TextPrimary, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -407,4 +407,3 @@ private fun phaseFocusOptions(phase: MensPhase): List<String> = when (phase) {
         "Plan next week with priorities first"
     )
 }
-

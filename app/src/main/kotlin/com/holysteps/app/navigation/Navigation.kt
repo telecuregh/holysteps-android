@@ -326,7 +326,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                         state.user.canUse(com.holysteps.app.data.Feature.BODY_ENERGY) || legacy?.contains("body") == true ->
                             com.holysteps.app.ui.screens.BodyEnergyScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() })
                         legacy != null -> PlanLockScreen(
-                            emoji = "🔋", title = "Body & energy", planLine = "Comes with the Women's Health or Wellness plan",
+                            emoji = "🔋", title = "Body & energy", planLine = "Comes with the Women's Health or Men's Health plan",
                             points = listOf("A daily log for menopause, arthritis, thyroid or chronic pain",
                                 "Rest days on hard days that keep your streak", "Patterns and a 30-day report to share with your doctor",
                                 "Anything you've already logged is saved on this phone"),
@@ -340,7 +340,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                         state.user.canUse(com.holysteps.app.data.Feature.BABY_TRACKER) || legacy?.contains("baby") == true ->
                             com.holysteps.app.ui.screens.BabyScreen(state, onNavigate = go, onBack = { navController.popBackStack() })
                         legacy != null -> PlanLockScreen(
-                            emoji = "🍼", title = "Baby tracker", planLine = "Comes with the Women's Health or Wellness plan",
+                            emoji = "🍼", title = "Baby tracker", planLine = "Comes with the Women's Health or Men's Health plan",
                             points = listOf("Feeds, sleep and diapers, with timers", "Growth charts and milestones",
                                 "White noise, and sharing with a partner or caregiver", "Anything you've already logged is saved on this phone"),
                             onSeePlans = { vm.showPaywall(com.holysteps.app.data.PaywallReason.BABY_TRACKER) }, onBack = { navController.popBackStack() },

@@ -127,7 +127,7 @@ enum class Plan(
         listOf("Periods, fertility, pregnancy, postpartum and menopause in one plan", "Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
         10.99, 44.99),
-    WELLNESS("wellness", "Wellness", "Wellness", "💚", "Strength and health for every stage", "Strength and health for every stage",
+    WELLNESS("wellness", "Men's Health", "Men's Health", "💚", "Strength and health for every stage", "Strength and health for every stage",
         listOf("Your whole men's health plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
             "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", BABY_LINE, BODY_LINE),
         listOf("Your whole men's health plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
