@@ -18,8 +18,8 @@ import com.holysteps.app.ui.premium.Text
 import com.holysteps.app.ui.theme.*
 
 /**
- * "Your first week": today's one step during a new account's first 7 days, with a row of seven dots. Shown only during
- * those days and until the person closes it. It never mentions a trial or a free week. Closing it is remembered on the phone only.
+ * "7-day Complete Preview": today's discovery step, a clear no-charge disclosure and seven progress dots. Shown only
+ * during the preview and until the person closes it. Closing it is remembered on the phone only.
  */
 @Composable
 internal fun FirstWeekCard(state: AppState, wellnessRoute: String, onNavigate: (String) -> Unit) {
@@ -32,7 +32,7 @@ internal fun FirstWeekCard(state: AppState, wellnessRoute: String, onNavigate: (
     val faith = state.user.contentMode.isFaith
     val step = FirstWeek.stepFor(day, faith, wellnessRoute) ?: return
 
-    SectionHeader("Your first week")
+    SectionHeader("7-day Complete Preview")
     GlassCard(
         modifier = Modifier
             .padding(horizontal = 20.dp)
@@ -67,7 +67,7 @@ internal fun FirstWeekCard(state: AppState, wellnessRoute: String, onNavigate: (
                 )
             }
         }
-        // No closing line on the last day: the first week is never announced or counted down (owner rule). The day-6
-        // "Your week" card (WeekRecapCard) is the one place that points to the plans.
+        Spacer(Modifier.height(8.dp))
+        Text("No card, no charge, and it ends automatically. Free stays available afterward.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
     }
 }

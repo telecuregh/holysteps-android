@@ -29,7 +29,7 @@ object ScreenKeys {
         "women_care", "preg_tools", "new_parents", "np_helpers", "np_nights", "np_sessions", "np_session", "np_safety", "baby",
         "vitality", "mind", "mind_talks", "mind_tracks", "mind_track", "men_mood", "men_care",
         "blood_pressure", "numbers", "temperature", "headaches", "body", "trends", "health_connect", "calm_check", "food_water",
-        "weekly_report", "health_helper", "about_you", "whole_you", "check_in", "doctor_summary",
+        "weekly_report", "health_helper", "about_you", "whole_you", "check_in", "doctor_summary", "outcome_journey",
     )
     private val HEALTH_PREFIXES = listOf(
         "cycle", "freedom", "preg", "np_", "baby", "menopause", "postpartum", "mind_", "mood", "symptom", "medic",

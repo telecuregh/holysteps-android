@@ -51,6 +51,10 @@ fun AppState.isPerimenopause(): Boolean =
 fun AppState.bodyRhythmLabel(): String = when {
     user.gender == UserGender.MALE -> "${mensPhase.label} (today's readiness from his own sleep and activity)"
     isPostMenopause() -> "Post-menopause — ${vitalityFocusFor(todayDayOfWeek()).label} day"
+    user.cycleGoal == CycleGoal.PREGNANT -> pregnancyDue.takeIf { it.length == 10 }
+        ?.let { runCatching { CycleSigns.weekFromDue(it, todayString()) }.getOrNull() }
+        ?.let { "Pregnancy — week $it" } ?: "Pregnancy"
+    user.cycleGoal == CycleGoal.POSTPARTUM -> "Postpartum recovery"
     // Says nothing about why: this line can reach the smart features.
     PregnancyLoss.pausing -> "Cycle tracking paused — keep today gentle"
     hasCycleData() -> buildString {
@@ -65,6 +69,8 @@ fun AppState.bodyRhythmLabel(): String = when {
 fun AppState.bodyRhythmTip(): String = when {
     user.gender == UserGender.MALE -> mensPhase.tip
     isPostMenopause() -> vitalityFocusFor(todayDayOfWeek()).description
+    user.cycleGoal == CycleGoal.PREGNANT -> "Use pregnancy-safe movement cleared by your prenatal care team and go by how you feel today."
+    user.cycleGoal == CycleGoal.POSTPARTUM -> "Recovery comes first: rest, short easy walks when comfortable, and follow your postpartum care team's advice."
     PregnancyLoss.pausing -> "Rest first. Short, easy walks when you feel ready."
     hasCycleData() -> phasePlan(cyclePhase).move
     else -> "Steady, moderate movement — log a period start to sync the plan to the cycle."

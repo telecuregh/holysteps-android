@@ -47,7 +47,7 @@ object FeatureSearch {
         Item("Sermon notes", "Private notes on the sermon", "sermon_notes", "📝", keywords = "sermon notes church sunday preaching", faith = true),
         Item("Walk through the Bible", "1 km walked opens a chapter", "bible_walk", "📖", faith = true),
         Item("Devotional", "Today's reading and prayer", "devotional", "📖", keywords = "daily reading plan", faith = true),
-        Item("Bible Journeys", "Walk real biblical routes", "journeys", "🧭", keywords = "emmaus exodus route", faith = true),
+        Item("Journeys", "Start with an outcome and discover the right tools", "journeys", "🧭", keywords = "better sleep walk god break habit cycle men strength new parent recover bible emmaus exodus route"),
         Item("Verse Memory", "Learn verses by heart", "verses", "📖", keywords = "memorize scripture", faith = true),
         Item("Pray about…", "Words and verses to pray about a need, for you or someone", "pray_about", "🙏", keywords = "pray prayer sick healing job work grief loss anxiety money marriage children exams travel addiction guidance lonely forgive protection thanks", faith = true),
         Item("Prayer List", "The people and needs you pray for", "prayer_list", "🙏", keywords = "requests answered", faith = true),

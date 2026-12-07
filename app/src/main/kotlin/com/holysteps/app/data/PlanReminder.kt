@@ -68,15 +68,15 @@ object PlanReminder {
         JobAlarm.set(app, WORK_ENDED, endsAt + 60_000L, extras + ("kind" to "ended"))
     }
 
-    /** The plan name passed for a trial; the reminder then names no plan (and says nothing about a free week). */
+    /** The internal name passed for the no-card Complete Preview. */
     const val TRIAL = "trial"
 
     /** What the reminder says. */
     fun text(kind: String, planName: String): Pair<String, String> = when {
         planName == TRIAL && kind == "soon" ->
-            "Your plan ends in 3 days" to "Keep everything you've started: Complete is ${WebStore.complete(WebStore.Term.YEAR).shortText} a year, or pick just the plan you use. Tap to see them."
+            "Your Complete Preview ends in 3 days" to "No charge will occur. Free stays available; choose a plan only if you want to continue Complete."
         planName == TRIAL ->
-            "Your plan has ended" to "You're back on the free app, and everything you saved is still here. Tap to pick a plan whenever you like."
+            "Your Complete Preview has ended" to "Nothing was charged. Free is still available, and everything you saved is still here."
         kind == "soon" ->
             "Your $planName plan ends in 3 days" to "Tap to keep it going. Subscribed? Check the card on file at holysteps.org/manage."
         else ->

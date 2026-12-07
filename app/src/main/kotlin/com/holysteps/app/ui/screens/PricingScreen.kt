@@ -144,7 +144,7 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
             PlanCard(
                 emoji = "💍", title = "Couple", subtitle = "Complete for 2 people",
                 price = "${couple.priceText} a year for two",
-                lines = listOf("👑 Complete for both of you: all four plans", "🌸 Cycle for her · 💚 Wellness for him, with partner coaching",
+                lines = listOf("👑 Complete for both of you: all four plans", "🌸 Women's Health for her · 💚 Wellness for him, with partner coaching",
                     "One code: each of you redeems it on your own phone"),
                 running = state.sharedPlan?.planId?.startsWith("couple_") == true
             )
@@ -210,7 +210,7 @@ internal fun freeFeatures(faith: Boolean): List<Pair<String, String>> = buildLis
         add("🏠" to "The home screen widget, with a reflection for your morning, afternoon and evening")
     }
     add("📓" to "Journal and daily check-ins")
-    add("🌸" to "Period tracking (the deeper cycle insights are in the Cycle plan)")
+    add("🌸" to "Period tracking (the deeper cycle insights are in the Women's Health plan)")
     add("⏰" to "Period product and birth control reminders, with missed-pill help and heavy-bleeding warning signs")
     add("🛡️" to "Men's checkups, vaccines and monthly self-checks for your age")
     add("🧠" to "A private mood check-in, with crisis help one tap away")

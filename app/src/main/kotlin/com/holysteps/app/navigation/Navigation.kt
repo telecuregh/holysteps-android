@@ -63,7 +63,7 @@ sealed class Screen(val route: String, val label: String) {
     object WalkLive    : Screen("walk_live?go={go}&venue={venue}&plan={plan}&prayer={prayer}", "Walk")
     object WalkSummary : Screen("walk_summary/{id}", "Walk summary")
     object WalkStats   : Screen("walk_stats", "Activity statistics")
-    object Journeys    : Screen("journeys", "Bible Journeys")
+    object Journeys    : Screen("journeys", "Journeys")
     object FormCoach   : Screen("form_coach", "Form Coach")
     object Challenges  : Screen("challenges", "Challenges")
     object Leagues      : Screen("leagues", "Leagues")
@@ -204,8 +204,15 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     val wellnessScreen = when { isMale -> Screen.MensHealth; postMenopause -> Screen.Vitality; else -> Screen.Cycle }
     val wellnessIcon = when { isMale -> Icons.Outlined.FitnessCenter; postMenopause -> Icons.Outlined.Spa; else -> Icons.Outlined.Autorenew }
     val faithMode = state.user.contentMode.isFaith
-    // Men see their health tab, women past menopause see Vitality, everyone else sees Cycle.
-    val wellnessLabel = when { isMale -> "Men"; postMenopause -> "Vitality"; else -> "Cycle" }
+    // The fourth tab names the season the person chose; the content behind it follows the same setting.
+    val wellnessLabel = when {
+        isMale -> "Men"
+        postMenopause -> "Vitality"
+        state.user.cycleGoal == com.holysteps.app.data.CycleGoal.CONCEIVE -> "Fertility"
+        state.user.cycleGoal == com.holysteps.app.data.CycleGoal.PREGNANT -> "Pregnancy"
+        state.user.cycleGoal == com.holysteps.app.data.CycleGoal.POSTPARTUM -> "Postpartum"
+        else -> "Cycle"
+    }
 
     val bottomItems = listOf(
         Triple(Screen.Home,    Icons.Default.Home,              "Home"),
@@ -319,7 +326,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                         state.user.canUse(com.holysteps.app.data.Feature.BODY_ENERGY) || legacy?.contains("body") == true ->
                             com.holysteps.app.ui.screens.BodyEnergyScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() })
                         legacy != null -> PlanLockScreen(
-                            emoji = "🔋", title = "Body & energy", planLine = "Comes with the Cycle or Wellness plan",
+                            emoji = "🔋", title = "Body & energy", planLine = "Comes with the Women's Health or Wellness plan",
                             points = listOf("A daily log for menopause, arthritis, thyroid or chronic pain",
                                 "Rest days on hard days that keep your streak", "Patterns and a 30-day report to share with your doctor",
                                 "Anything you've already logged is saved on this phone"),
@@ -333,7 +340,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                         state.user.canUse(com.holysteps.app.data.Feature.BABY_TRACKER) || legacy?.contains("baby") == true ->
                             com.holysteps.app.ui.screens.BabyScreen(state, onNavigate = go, onBack = { navController.popBackStack() })
                         legacy != null -> PlanLockScreen(
-                            emoji = "🍼", title = "Baby tracker", planLine = "Comes with the Cycle or Wellness plan",
+                            emoji = "🍼", title = "Baby tracker", planLine = "Comes with the Women's Health or Wellness plan",
                             points = listOf("Feeds, sleep and diapers, with timers", "Growth charts and milestones",
                                 "White noise, and sharing with a partner or caregiver", "Anything you've already logged is saved on this phone"),
                             onSeePlans = { vm.showPaywall(com.holysteps.app.data.PaywallReason.BABY_TRACKER) }, onBack = { navController.popBackStack() },
@@ -388,6 +395,13 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                     WalkStatsScreen(vm, state, onBack = { navController.popBackStack() }, onOpenWalk = { go("walk_summary/$it") })
                 } }
                 composable(Screen.Journeys.route)    { SkyGlass { JourneysScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable("outcome_journey/{id}") { entry -> SkyGlass {
+                    OutcomeJourneyScreen(
+                        id = entry.arguments?.getString("id").orEmpty(),
+                        onNavigate = go,
+                        onBack = { navController.popBackStack() }
+                    )
+                } }
                 composable("search") { SkyGlass { com.holysteps.app.ui.screens.SearchScreen(state, onNavigate = { r -> navController.popBackStack(); go(r) }, onBack = { navController.popBackStack() }) } }
                 composable("sleep") { SkyGlass { com.holysteps.app.ui.screens.SleepScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 // Men's / Women's Mental Health: the hub (sessions, Bible stories) and its talks library. hub = "men" | "women".

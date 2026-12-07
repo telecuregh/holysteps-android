@@ -180,8 +180,8 @@ object WebStore {
         Item("complete_yearly", "Complete", Plan.ALL, 1, Term.YEAR, 99.99),
         Item("complete_2yr", "Complete", Plan.ALL, 1, Term.TWO_YEARS, 179.99)
     )
-    /** Husband and wife: one code for two people. Faith for both, Cycle for her, Wellness (men's health) for him. */
-    private val BASE_COUPLE = Item("couple_yearly", "Couple", setOf(Plan.FAITH, Plan.CYCLE, Plan.WELLNESS), 2, Term.YEAR, 149.99)
+    /** Couple is Complete for two people. Keep this entitlement identical to the promise in every paywall. */
+    private val BASE_COUPLE = Item("couple_yearly", "Couple", Plan.ALL, 2, Term.YEAR, 149.99)
     private val BASE_FAMILY = Item("family_yearly", "Family", Plan.ALL, 6, Term.YEAR, 179.99)
     // Church, a year, at $7.48 a person a month billed yearly ($89.76 a person a year) at every size: 10 people $897.60,
     // 15 $1,346.40, 25 $2,244.00, 80 $7,180.80, 100 $8,976.00; more than 100, $89.76 a person (see [churchYearCents]).

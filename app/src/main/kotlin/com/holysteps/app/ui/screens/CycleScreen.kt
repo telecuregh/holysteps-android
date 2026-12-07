@@ -146,7 +146,7 @@ private fun FirstCycleReportCard(viewModel: AppViewModel, state: AppState) {
         } else {
             Text("Your first report is ready", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Text("You logged $logged days. Share a summary with your doctor, made on your phone, shared only with the app you pick." +
-                (if (hasPlan) "" else " The Cycle plan adds every phase insight and a 90-day report."),
+                (if (hasPlan) "" else " The Women's Health plan adds every phase insight and a 90-day report."),
                 color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(12.dp))
             Button(
@@ -161,7 +161,7 @@ private fun FirstCycleReportCard(viewModel: AppViewModel, state: AppState) {
                     onClick = { viewModel.showPaywall(PaywallReason.CYCLE_INSIGHTS) },
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(16.dp)
-                ) { Text("See every pattern with the Cycle plan") }
+                ) { Text("See every pattern with the Women's Health plan") }
             }
         }
     }
@@ -170,6 +170,13 @@ private fun FirstCycleReportCard(viewModel: AppViewModel, state: AppState) {
 
 @Composable
 fun CycleScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
+    if (state.isPostMenopause()) {
+        VitalityScreen(
+            viewModel = viewModel, state = state, onNavigate = onNavigate,
+            onSymptoms = { viewModel.updateSymptoms(it) }, onPaywall = { viewModel.showPaywall(it) }
+        )
+        return
+    }
     CycleLockGate { CycleScreenBody(viewModel, state, onNavigate) }
 }
 
@@ -186,6 +193,20 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
     val lossSince by PregnancyLoss.since.collectAsState()
     val lossPaused by PregnancyLoss.paused.collectAsState()
     val onPeriodNow = hasData && state.cyclePhase == CyclePhase.MENSTRUAL
+    val seasonTitle = when (state.season()) {
+        Season.CONCEIVE -> "Fertility"
+        Season.PREGNANT -> "Pregnancy"
+        Season.POSTPARTUM -> "Postpartum"
+        Season.PERIMENOPAUSE -> "Perimenopause"
+        else -> "Cycle"
+    }
+    val seasonSubtitle = when (state.season()) {
+        Season.CONCEIVE -> "fertility & support"
+        Season.PREGNANT -> "your pregnancy & support"
+        Season.POSTPARTUM -> "recovery & new-parent support"
+        Season.PERIMENOPAUSE -> "your changing rhythm"
+        else -> "your rhythm & season"
+    }
 
     if (showEditor) {
         PeriodDaysEditor(
@@ -205,9 +226,9 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
         com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_cycle)
         Box(Modifier.fillMaxWidth().padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
             Column {
-                Text("Cycle", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
+                Text(seasonTitle, color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
                 HarmonyItalicAccent(
-                    text = "your rhythm & season",
+                    text = seasonSubtitle,
                     fontSize = 19,
                     textAlign = TextAlign.Start
                 )
@@ -219,12 +240,15 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
         // Same Season and setSeason as Profile › Your season, so both always show the same mode.
         CycleModeChips(state, onPick = { season ->
             viewModel.setSeason(season)
-            // Perimenopause carries no goal of its own: clear any pregnancy/postpartum goal so predictions resume.
-            if (season == Season.PERIMENOPAUSE) viewModel.setCycleGoal(CycleGoal.SYMPTOMS)
         })
         var tab by rememberSaveable { mutableIntStateOf(0) }
         // Four tabs, each with at most four sections; Mental Health opens from More (its own screen, "mind/women").
-        SubTabs(listOf("Today", "Plan", "Insights", "More"), tab.coerceIn(0, 3), { tab = it }, accent = HarmonyAccent)
+        val seasonTabs = when (state.season()) {
+            Season.PREGNANT -> listOf("Today", "Plan", "Pregnancy", "More")
+            Season.POSTPARTUM -> listOf("Today", "Plan", "Recovery", "More")
+            else -> listOf("Today", "Plan", "Insights", "More")
+        }
+        SubTabs(seasonTabs, tab.coerceIn(0, 3), { tab = it }, accent = HarmonyAccent)
         // Back to the top only when the sub-tab really changes: an effect keyed on the tab alone also ran each time the
         // screen came back (after a workout, a walk or any screen opened from here) and threw away where you were.
         var scrolledTab by rememberSaveable { mutableIntStateOf(tab) }
@@ -249,11 +273,26 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 warm = true
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    if (!hasData) {
+                    if (state.user.cycleGoal == CycleGoal.PREGNANT && state.pregnancyDue.length != 10) {
+                        Text("🤰", fontSize = 56.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Pregnancy mode", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Add your due date for week-by-week notes and pregnancy-safe movement. Period predictions stay off.",
+                            color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
+                    } else if (state.user.cycleGoal == CycleGoal.POSTPARTUM) {
+                        Text("🍼", fontSize = 56.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Postpartum recovery", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Gentle recovery, rest, mood check-ins and new-parent support. Period predictions stay off until you log that they returned.",
+                            color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
+                    } else if (!hasData && state.user.cycleGoal != CycleGoal.PREGNANT) {
                         Text("🌸", fontSize = 56.sp)
                         Spacer(Modifier.height(8.dp))
-                        Text("Let's set up your cycle", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text("Log the first day of your last period to unlock your phase, predictions, and daily wellness plan.",
+                        Text(if (state.user.cycleGoal == CycleGoal.CONCEIVE) "Set up fertility tracking" else "Let's set up your cycle",
+                            color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(if (state.user.cycleGoal == CycleGoal.CONCEIVE)
+                                "Log the first day of your last period to estimate your fertile window and begin recording fertility signs."
+                            else "Log the first day of your last period to unlock your phase, predictions, and daily wellness plan.",
                             color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
                     } else if (state.user.cycleGoal == CycleGoal.PREGNANT && state.pregnancyDue.length == 10) {
                         // Pregnant: no period phases or "next period" here; lead with how far along she is.
@@ -344,15 +383,15 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                             )
                         }
                     }
-                    if (!(hasData && state.user.cycleGoal == CycleGoal.PREGNANT && state.pregnancyDue.length == 10)) {
+                    if (state.user.cycleGoal != CycleGoal.PREGNANT) {
                     Spacer(Modifier.height(14.dp))
                     Button(
                         onClick = { premarkToday = hasData && !onPeriodNow; showEditor = true },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
                     ) { Text(when {
-                            !hasData -> "🌹 Log my last period"
                             state.user.cycleGoal == CycleGoal.POSTPARTUM || lossPaused -> "🌹 Log when your period returns"
+                            !hasData -> "🌹 Log my last period"
                             onPeriodNow -> "🌹 Edit period days"
                             else -> "🌹 Log period"
                         }, fontWeight = FontWeight.Bold, color = HarmonyOnGold) }
@@ -505,6 +544,9 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 Spacer(Modifier.height(10.dp))
                 PeriodProductsCard(periodDay = state.currentCycleDay, flowToday = state.periodFlowToday)
             }
+            // Pregnancy and postpartum use their dedicated check-ins and safety flows above. Cycle symptom and
+            // birth-control cards would be misleading in those seasons, so they are not merely pushed farther down.
+            if (state.user.cycleGoal != CycleGoal.PREGNANT && state.user.cycleGoal != CycleGoal.POSTPARTUM) {
             // ── Symptoms ────────────────────────────────────────────────────────
             SectionHeader("How do you feel today?")
             Text(
@@ -625,13 +667,19 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 Spacer(Modifier.height(12.dp))
                 HealthProfileCareCard(state.user.cycleConditions)
                 // ── Birth control ───────────────────────────────────────────────────
-                if (!state.user.cycleGoal.pausesPredictions) { BirthControlCard(); BirthControlCycleNote(state.birthControl) }
+                if (!state.user.cycleGoal.pausesPredictions && state.user.cycleGoal != CycleGoal.CONCEIVE) {
+                    BirthControlCard(); BirthControlCycleNote(state.birthControl)
+                }
+            }
             }
 
             Spacer(Modifier.height(8.dp))
         }
         1 -> {
             Spacer(Modifier.height(16.dp))
+            if (state.user.cycleGoal == CycleGoal.PREGNANT || state.user.cycleGoal == CycleGoal.POSTPARTUM) {
+                PerinatalPlanTab(state.user.cycleGoal, state.user.contentMode.isFaith, onNavigate)
+            } else {
             // ── Cycle-synced plan ───────────────────────────────────────────────
             val plan = phasePlan(state.cyclePhase)
             var planTab by remember { mutableStateOf(0) }
@@ -723,9 +771,13 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 }
             }
             Spacer(Modifier.height(16.dp))
+            }
         }
         2 -> {
             Spacer(Modifier.height(16.dp))
+            if (state.user.cycleGoal == CycleGoal.PREGNANT || state.user.cycleGoal == CycleGoal.POSTPARTUM) {
+                PerinatalFocusTab(viewModel, state, onNavigate)
+            } else {
             // ── Predictions ─────────────────────────────────────────────────────
             val pred = state.cyclePrediction
             if (hasData && pred != null && !state.user.cycleGoal.pausesPredictions) {
@@ -867,8 +919,12 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 }
             }
             Spacer(Modifier.height(16.dp))
+            }
         }
         else -> {
+            if (state.user.cycleGoal == CycleGoal.CONCEIVE || state.user.cycleGoal == CycleGoal.PREGNANT || state.user.cycleGoal == CycleGoal.POSTPARTUM) {
+                SeasonMoreTab(viewModel, state, onNavigate)
+            } else {
             // Progressive disclosure (same rules as iOS): a few tools appear as she uses the app, the rest sit behind
             // "N more tools" so the first visit isn't a wall of cards.
             val engCtx = androidx.compose.ui.platform.LocalContext.current
@@ -918,21 +974,12 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             // ── New parents, sharing with your husband, pregnancy loss: behind one entry; privacy stays in view ──
             var moreSupport by rememberSaveable { mutableStateOf(false) }
             MoreEntry(
-                title = if (moreSupport) "Show less" else "New parents, sharing and loss",
-                sub = "After a birth, sharing with your husband, and support after a pregnancy loss",
+                title = if (moreSupport) "Show less" else "Sharing and pregnancy loss",
+                sub = "Share useful cycle context with your husband, or pause the tracker after a loss",
                 open = moreSupport,
             ) { moreSupport = !moreSupport }
             Spacer(Modifier.height(16.dp))
             if (moreSupport) {
-            if (!state.user.cycleGoal.pausesPredictions) {
-                NewParentsEntryCard(
-                    title = "Had a baby this year?",
-                    subtitle = "Postpartum depression and anxiety: a private check-in, tips, and help for you and your partner",
-                    onOpen = { onNavigate("new_parents") }
-                )
-                Spacer(Modifier.height(16.dp))
-            }
-            Spacer(Modifier.height(16.dp))
             InsightBubble(
                 text = "Your cycle is a vital sign. Tracking it helps you understand your energy, mood and health — and gives your doctor useful information.",
                 accentColor = phaseColor
@@ -948,10 +995,137 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             }
             }
             CyclePrivacyCard(viewModel, state, onNavigate)
+            }
         }
         }
         Spacer(Modifier.height(100.dp))
     }
+}
+
+/** A plan for the selected perinatal season. Pregnancy and postpartum never fall back to a menstrual-phase plan. */
+@Composable
+private fun PerinatalPlanTab(goal: CycleGoal, faith: Boolean, onNavigate: (String) -> Unit) {
+    val pregnant = goal == CycleGoal.PREGNANT
+    val title = if (pregnant) "Your pregnancy plan" else "Your postpartum recovery plan"
+    val intro = if (pregnant)
+        "Built around pregnancy-safe movement, steady nourishment and support — not period phases."
+    else "Built around healing, protected rest and mood support — not period predictions."
+    val sections = if (pregnant) listOf(
+        Triple("🤰 Move", "Choose gentle movement your prenatal clinician has cleared.", "Walking, mobility and light strength can be enough. Stop and get medical advice for pain, bleeding, dizziness, fluid leakage, chest pain or trouble breathing."),
+        Triple("🥗 Nourish", "Follow your prenatal clinician's vitamin and food-safety advice.", "Keep water and simple balanced meals within reach. Use Food & water for practical reminders, not calorie pressure."),
+        Triple("🧠 Mind", "Notice stress, mood and sleep without judging the day.", "Ask for practical help early. Persistent anxiety, low mood or frightening thoughts deserve prompt professional support."),
+    ) else listOf(
+        Triple("🌿 Recover", "Healing comes before a streak or workout target.", "Start with rest, breathing and short walks when comfortable. Follow your clinician's advice before returning to harder exercise."),
+        Triple("🥗 Refill", "Regular food and water matter when sleep is broken.", "Put easy meals, water and medicines where support people can help you keep up with them."),
+        Triple("🧠 Check in", "Your mood and sense of safety are part of recovery.", "Use the private new-parent check-in. If you might harm yourself or the baby, call emergency help now and tell someone you trust."),
+    )
+    SectionHeader(title)
+    GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), glow = HarmonyRingCycle) {
+        Text(intro, color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
+        sections.forEach { (label, lead, detail) ->
+            Spacer(Modifier.height(14.dp))
+            Text(label, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(lead, color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = TextSecondary, fontSize = 12.sp, lineHeight = 18.sp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Button(
+            onClick = { onNavigate(if (pregnant) "preg_tools" else "new_parents") },
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
+        ) { Text(if (pregnant) "Open pregnancy tools" else "Open new-parent support", fontWeight = FontWeight.Bold) }
+        if (faith) Text("Your devotional and prayer tools stay available without changing this health guidance.",
+            color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 10.dp))
+    }
+    Text("General wellness education only. Your obstetric, midwifery or postpartum care team should guide medical decisions.",
+        color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp))
+}
+
+/** The third tab follows the selected season instead of leaking cycle-history cards into pregnancy or postpartum. */
+@Composable
+private fun PerinatalFocusTab(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit) {
+    if (state.user.cycleGoal == CycleGoal.PREGNANT) {
+        SectionHeader("Your pregnancy")
+        PregnancyCard(state, onSetDue = { viewModel.setPregnancyDue(it) })
+        Spacer(Modifier.height(12.dp))
+        ToolSection("This season", listOf(
+            ToolItem(Icons.Outlined.PregnantWoman, PinkCycle, "Pregnancy tools", "Kick counter, contraction timer and appointments") { onNavigate("preg_tools") },
+            ToolItem(Icons.Default.Restaurant, GreenPrimary, "Food & water", "Hydration and simple meal reminders") { onNavigate("food_water") },
+            ToolItem(Icons.Default.Checklist, Color(0xFFF9A8D4), "Medicines & supplements", "Keep prenatal vitamins and medicines on schedule") { onNavigate("health_helper") },
+            ToolItem(Icons.Default.SelfImprovement, Color(0xFFA78BFA), "Mental health", "Support for worry, change and asking for help") { onNavigate("mind/women") },
+        ))
+        Spacer(Modifier.height(12.dp))
+        NewParentsEntryCard("Prepare for after the birth", "Set up support, night shifts and a private postpartum check-in before you need them") { onNavigate("new_parents") }
+    } else {
+        SectionHeader("Your recovery")
+        PostpartumCard(onOpen = { onNavigate("new_parents") })
+        Spacer(Modifier.height(12.dp))
+        ToolSection("New-parent support", listOf(
+            ToolItem(Icons.Default.Psychology, Color(0xFFA78BFA), "Private check-in", "Mood, anxiety, safety and practical next steps") { onNavigate("new_parents") },
+            ToolItem(Icons.Default.ChildCare, Color(0xFF38BDF8), "Baby log", "Feeds, sleep, diapers and growth") { onNavigate("baby") },
+            ToolItem(Icons.Default.Groups, PinkCycle, "Help list", "Turn offers of help into meals, chores and rest") { onNavigate("np_helpers") },
+            ToolItem(Icons.Default.Bedtime, Color(0xFF818CF8), "Night shifts", "Plan protected sleep with a partner or helper") { onNavigate("np_nights") },
+        ))
+    }
+}
+
+/** Season-specific tool shelves. These deliberately omit period-only tools in pregnancy/postpartum and omit baby tools
+ * while trying to conceive, so changing the season changes the actual product experience. */
+@Composable
+private fun SeasonMoreTab(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit) {
+    Spacer(Modifier.height(16.dp))
+    when (state.user.cycleGoal) {
+        CycleGoal.CONCEIVE -> {
+            ToolSection("Trying to conceive", listOf(
+                ToolItem(Icons.Default.Favorite, PinkCycle, "Mood and tests", "Pregnancy-test and mood log") { onNavigate("cycle_log") },
+                ToolItem(Icons.Default.MonitorHeart, PinkCycle, "Fertility signs", "Temperature, mucus and ovulation-test patterns") { onNavigate("cycle") },
+                ToolItem(Icons.Default.Checklist, Color(0xFFF9A8D4), "Medicines & supplements", "Reminders for prenatal vitamins and medicines") { onNavigate("health_helper") },
+                ToolItem(Icons.Default.HealthAndSafety, PinkCycle, "Preconception checkups", "Screenings, vaccines and questions for your clinician") { onNavigate("women_care") },
+            ))
+            Spacer(Modifier.height(14.dp))
+            ToolSection("Body and support", listOf(
+                ToolItem(Icons.Default.Restaurant, GreenPrimary, "Food & water", "Hydration, protein and regular meals") { onNavigate("food_water") },
+                ToolItem(Icons.Default.Psychology, Color(0xFFA78BFA), "Mental health", "Support for waiting, worry and disappointment") { onNavigate("mind/women") },
+                ToolItem(Icons.Default.Favorite, Color(0xFFF472B6), "Partner Coaching", "Share useful context without raw private data",
+                    locked = if (state.user.canUse(Feature.PARTNER_COACHING)) null else Feature.PARTNER_COACHING.lockLabel(),
+                    lockedFor = Feature.PARTNER_COACHING) { onNavigate("partner_coaching") },
+                ToolItem(Icons.Default.Bloodtype, HarmonyRingCycle, "Blood pressure", "Log readings, trends and warning signs") { onNavigate("blood_pressure") },
+            ))
+        }
+        CycleGoal.PREGNANT -> {
+            ToolSection("Pregnancy", listOf(
+                ToolItem(Icons.Outlined.PregnantWoman, PinkCycle, "Pregnancy tools", "Kick counter, contraction timer and appointments") { onNavigate("preg_tools") },
+                ToolItem(Icons.Default.Checklist, Color(0xFFF9A8D4), "Medicines & supplements", "Prenatal vitamin and medicine reminders") { onNavigate("health_helper") },
+                ToolItem(Icons.Default.Restaurant, GreenPrimary, "Food & water", "Hydration and regular meal support") { onNavigate("food_water") },
+                ToolItem(Icons.Default.HealthAndSafety, PinkCycle, "Checkups", "Age-aware preventive care alongside prenatal care") { onNavigate("women_care") },
+            ))
+            Spacer(Modifier.height(14.dp))
+            ToolSection("Prepare and feel supported", listOf(
+                ToolItem(Icons.Default.Psychology, Color(0xFFA78BFA), "Mental health", "Support for worry, sleep and big changes") { onNavigate("mind/women") },
+                ToolItem(Icons.Default.Groups, PinkCycle, "New-parent support", "Prepare help, nights and postpartum check-ins") { onNavigate("new_parents") },
+                ToolItem(Icons.Default.Bedtime, Color(0xFF818CF8), "Plan night shifts", "Agree how protected sleep will work") { onNavigate("np_nights") },
+                ToolItem(Icons.Default.ChildCare, Color(0xFF38BDF8), "Baby log", "Ready for feeds, sleep and diapers after birth") { onNavigate("baby") },
+            ))
+        }
+        CycleGoal.POSTPARTUM -> {
+            ToolSection("Recovery and support", listOf(
+                ToolItem(Icons.Default.Psychology, Color(0xFFA78BFA), "Private check-in", "Mood, anxiety, safety and practical next steps") { onNavigate("new_parents") },
+                ToolItem(Icons.Default.Groups, PinkCycle, "Help list", "Meals, chores and protected rest") { onNavigate("np_helpers") },
+                ToolItem(Icons.Default.Bedtime, Color(0xFF818CF8), "Night shifts", "Share overnight care so both adults sleep") { onNavigate("np_nights") },
+                ToolItem(Icons.Default.SelfImprovement, HarmonyRingMind, "Five minutes for you", "Short one-handed sessions, even mid-feed") { onNavigate("np_sessions") },
+            ))
+            Spacer(Modifier.height(14.dp))
+            ToolSection("Baby and body", listOf(
+                ToolItem(Icons.Default.ChildCare, Color(0xFF38BDF8), "Baby log", "Feeds, sleep, diapers and growth") { onNavigate("baby") },
+                ToolItem(Icons.Default.Thermostat, Color(0xFFF97316), "Temperature", "Fever guidance and a private log") { onNavigate("temperature") },
+                ToolItem(Icons.Default.Restaurant, GreenPrimary, "Food & water", "Hydration and regular meals during recovery") { onNavigate("food_water") },
+                ToolItem(Icons.Default.Checklist, Color(0xFFF9A8D4), "Medicines & supplements", "Keep recovery medicines and vitamins on schedule") { onNavigate("health_helper") },
+            ))
+        }
+        else -> Unit
+    }
+    Spacer(Modifier.height(16.dp))
+    CyclePrivacyCard(viewModel, state, onNavigate)
 }
 
 /**
@@ -966,14 +1140,23 @@ private fun CyclePrivacyCard(viewModel: AppViewModel, state: AppState, onNavigat
     var confirmDelete by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-        Text("🔒 Where your cycle data lives", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(when (state.user.cycleGoal) {
+            CycleGoal.PREGNANT -> "🔒 Where your pregnancy data lives"
+            CycleGoal.POSTPARTUM -> "🔒 Where your postpartum data lives"
+            else -> "🔒 Where your cycle data lives"
+        }, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Spacer(Modifier.height(8.dp))
         // Says exactly what the backup does with cycle records right now (Backup.cyclePrivacyLine, Backup.snapshot).
         val backupOn = Backup.status.collectAsState().value.on
         val (whereTitle, whereBody) = remember(backupOn) { Backup.cyclePrivacyLine(Backup.cloudOn(context), Recovery.escrowOn(context)) }
         PrivacyLine("📱", whereTitle, whereBody)
-        PrivacyLine("🤝", "Shared only if you choose", "Partner Coaching sends your partner a daily tip and your phase name. With predictions turned on, it also sends days until your period, your pregnancy week, or, only while you're trying to conceive, your fertile days. It never sends your dates or which symptoms you logged. Cycle Circle posts are seen by your circle.")
-        PrivacyLine("💬", "Smart features", if (state.aiFeaturesOn) "Smart features are on, so the daily reflection, coach note and chats get your phase and cycle day (like\u201cLuteal phase, day 22\u201d), never your dates or symptoms. Turn smart features off in Profile to stop it." else "Smart features are off, so nothing about your cycle is sent to the service.")
+        PrivacyLine("🤝", "Shared only if you choose", "Partner Coaching sends only the context you choose: a daily tip and, where applicable, your phase, days until a period, pregnancy week, or fertile days while trying to conceive. It never sends dates or symptom logs. Circle posts are seen by your circle.")
+        val smartContext = when (state.user.cycleGoal) {
+            CycleGoal.PREGNANT -> "pregnancy week"
+            CycleGoal.POSTPARTUM -> "postpartum season"
+            else -> "phase and cycle day (like ‘Luteal phase, day 22’)"
+        }
+        PrivacyLine("💬", "Smart features", if (state.aiFeaturesOn) "Smart features are on, so the daily reflection, coach note and chats get your $smartContext, never your dates or symptom logs. Turn smart features off in Profile to stop it." else "Smart features are off, so nothing about this health season is sent to the service.")
         Spacer(Modifier.height(8.dp))
         var lockOn by remember { mutableStateOf(CycleLock.enabled(context)) }
         var discreet by remember { mutableStateOf(CycleLock.discreetIcon(context)) }

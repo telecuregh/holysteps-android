@@ -103,12 +103,12 @@ class FourPlansTest {
             assertEquals(14.99, WebStore.complete(WebStore.Term.MONTH).priceUsd, 0.001)
             // Lines written as sentences follow the website's prices too.
             assertEquals("Plans from \$6.49 a month", "Plans from ${WebStore.lowestMonthly().shortText} a month")
-            assertTrue(PlanReminder.text("soon", PlanReminder.TRIAL).second.contains("Complete is \$39.99 a year"))
+            assertTrue(PlanReminder.text("soon", PlanReminder.TRIAL).second.contains("No charge"))
         } finally {
             WebStore.applyLive(emptyMap())
         }
         assertEquals(99.99, WebStore.complete(WebStore.Term.YEAR).priceUsd, 0.001)
-        assertTrue(PlanReminder.text("soon", PlanReminder.TRIAL).second.contains("Complete is \$99.99 a year"))
+        assertTrue(PlanReminder.text("soon", PlanReminder.TRIAL).second.contains("No charge"))
     }
 
     @Test fun completeOpensEverythingAndAPlanStopsOnItsEndDate() {
@@ -191,6 +191,7 @@ class FourPlansTest {
         assertEquals(listOf(14.99, 99.99, 179.99), WebStore.COMPLETE.map { it.priceUsd })
         assertEquals(149.99, WebStore.COUPLE.priceUsd, 0.001)
         assertEquals(2, WebStore.COUPLE.seats)
+        assertEquals(Plan.ALL, WebStore.COUPLE.plans)
         assertEquals(179.99, WebStore.FAMILY.priceUsd, 0.001)
         assertEquals(6, WebStore.FAMILY.seats)
         // Church: 10, 15, 25, 80 or 100 people (bigger: Upgrade from the church page, or contact us).
@@ -287,11 +288,13 @@ class FourPlansTest {
         assertEquals("Calm", Plan.FAITH.nameFor(false))
     }
 
-    @Test fun trialReminderIsPlanNeutral() {
-        // Nothing about a free week shows anywhere (the owner's decision).
-        assertEquals("Your plan ends in 3 days", PlanReminder.text("soon", PlanReminder.TRIAL).first)
-        assertEquals("Your plan has ended", PlanReminder.text("ended", PlanReminder.TRIAL).first)
-        listOf("soon", "ended").forEach { k -> PlanReminder.text(k, PlanReminder.TRIAL).toList().forEach { assertFalse(it.contains("free week")) } }
+    @Test fun previewReminderExplainsTheAutomaticEndAndNoCharge() {
+        val soon = PlanReminder.text("soon", PlanReminder.TRIAL)
+        val ended = PlanReminder.text("ended", PlanReminder.TRIAL)
+        assertEquals("Your Complete Preview ends in 3 days", soon.first)
+        assertTrue(soon.second.contains("No charge"))
+        assertEquals("Your Complete Preview has ended", ended.first)
+        assertTrue(ended.second.contains("Nothing was charged"))
         assertTrue(PlanReminder.text("ended", "Faith").first.contains("Faith plan"))
     }
 }

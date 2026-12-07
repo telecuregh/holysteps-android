@@ -54,6 +54,18 @@ import java.util.Locale
 
 @Composable
 fun JourneysScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
+    val context = LocalContext.current
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    var outcomeRevision by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) outcomeRevision++
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val outcomeDone = remember(outcomeRevision) { completedOutcomeSteps(context) }
+    val outcomeStarted = remember(outcomeRevision) { startedOutcomeJourneys(context) }
     val faith = state.user.contentMode.isFaith
     val active = journeyById(state.activeJourneyId)
     val km = state.journeyStepsDone * STEP_LENGTH_KM
@@ -78,14 +90,47 @@ fun JourneysScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
                     .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 20.dp)
             ) {
                 Column {
-                    Text(if (faith) "🛤️ Bible Journeys" else "🗺️ Walking Journeys", color = GreenText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("🧭 JOURNEYS", color = GreenText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
-                    Text(if (faith) "Walk where they walked" else "Walk the world, one step at a time", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(if (faith) "Your real steps carry you along real biblical routes. Every stop unlocks its story."
-                         else "Your real steps carry you along famous walking routes. Every stop unlocks a story.",
+                    Text("Start with the outcome you want", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Each journey brings the right HolySteps tools together and remembers your progress.",
                         color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
                 }
             }
+        }
+
+        item { SectionHeader("Choose a journey") }
+        items(OutcomeJourneys.all) { journey ->
+            val done = journey.steps.count { "${journey.id}:${it.id}" in outcomeDone }
+            val started = journey.id in outcomeStarted || done > 0
+            GlassCard(
+                Modifier.padding(horizontal = 20.dp, vertical = 5.dp).fillMaxWidth()
+                    .clickable { onNavigate("outcome_journey/${journey.id}") }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(journey.emoji, fontSize = 28.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(journey.title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(journey.outcome, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text(com.holysteps.app.i18n.tr("{0}-day path · {1} tools")
+                            .replace("{0}", journey.days.toString()).replace("{1}", journey.steps.size.toString()),
+                            color = TextSubtle, fontSize = 11.sp)
+                    }
+                    Text(when { done == journey.steps.size -> "✓ Done"; started -> "$done/${journey.steps.size}"; else -> "Start" },
+                        color = if (done == journey.steps.size) GreenText else GoldText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                if (started) {
+                    LinearProgressIndicator(progress = { done.toFloat() / journey.steps.size },
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(5.dp).clip(RoundedCornerShape(3.dp)),
+                        color = GoldText, trackColor = NeutralOverlay(0.10f))
+                }
+            }
+        }
+
+        item {
+            Spacer(Modifier.height(12.dp))
+            SectionHeader(if (faith) "Walking Bible journeys" else "Walking journeys")
         }
 
         // Active journey with story stops
@@ -135,7 +180,7 @@ fun JourneysScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
                 }
             }
             Spacer(Modifier.height(16.dp))
-            SectionHeader("Choose a journey")
+            SectionHeader("Choose a walking route")
         }
 
         items(journeysFor(state.user.contentMode)) { j ->

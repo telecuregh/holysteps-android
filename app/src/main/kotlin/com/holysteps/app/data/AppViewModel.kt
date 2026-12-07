@@ -2308,8 +2308,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** One choice for her season: sets the life stage and the cycle goal together. */
     fun setSeason(season: Season) {
-        updateLifeStage(season.stage)
-        season.goal?.let { setCycleGoal(it) }
+        viewModelScope.launch {
+            val goal = season.goal ?: if (season == Season.PERIMENOPAUSE) CycleGoal.SYMPTOMS else CycleGoal.WELLNESS
+            // One transaction prevents a frame where (for example) Perimenopause is paired with the old Pregnancy goal.
+            dataStore.edit { prefs ->
+                prefs[PrefKeys.LIFE_STAGE] = season.stage.name
+                prefs[PrefKeys.CYCLE_GOAL] = goal.name
+                if (goal == CycleGoal.PREGNANT && prefs[PrefKeys.PREGNANCY_DUE].isNullOrBlank()) {
+                    prefs[PrefKeys.LAST_PERIOD]?.takeIf { it.length == 10 }?.let {
+                        prefs[PrefKeys.PREGNANCY_DUE] = CycleSigns.dueFromLastPeriod(it)
+                    }
+                } else if (goal != CycleGoal.PREGNANT) {
+                    // The due date represents the current pregnancy, not history. Keeping it after a season change
+                    // makes water, exercise and Home cards silently behave as if she were still pregnant.
+                    prefs.remove(PrefKeys.PREGNANCY_DUE)
+                }
+            }
+            refreshAdaptiveCoachNote(force = true)
+        }
     }
 
     fun updateLifeStage(stage: LifeStage) {
@@ -4308,7 +4324,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         val gained = Plan.entries.filter { ends[it] > now && ends[it] > saved[it] }
         if (gained.isEmpty()) return
         val until = ends.latest(gained)
-        val text = if (doc.trialUsedAt > savedTrial) "Your free week of everything is on until ${longDate(until)}. 🎉"
+        val text = if (doc.trialUsedAt > savedTrial) com.holysteps.app.i18n.tr("Your 7-day Complete Preview is on until {0} — no card, no charge, and it ends automatically. 🎉").replace("{0}", longDate(until))
             else "${plansName(gained)} is on until ${untilText(gained, ends, until)} 🎉"
         _state.update { it.copy(showPaywall = false, webCheckoutMessage = null) }
         android.widget.Toast.makeText(getApplication(), com.holysteps.app.i18n.tr(text), android.widget.Toast.LENGTH_LONG).show()
@@ -4366,7 +4382,9 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                     }
                     _state.update { it.copy(trialBusy = false, showPaywall = false, momentOffer = null, planClock = startedAt,
                         user = it.user.copy(planEnds = ends, trialUsedAt = startedAt)) }
-                    android.widget.Toast.makeText(getApplication(), com.holysteps.app.i18n.tr("Your free week of everything is on until ${longDate(r.endsAt)}. 🎉"), android.widget.Toast.LENGTH_LONG).show()
+                    val notice = com.holysteps.app.i18n.tr("Your 7-day Complete Preview is on until {0} — no card, no charge, and it ends automatically. 🎉")
+                        .replace("{0}", longDate(r.endsAt))
+                    android.widget.Toast.makeText(getApplication(), notice, android.widget.Toast.LENGTH_LONG).show()
                 }
                 is WebCheckout.TrialResult.Refused -> {
                     // The server said no for good (the week was used, on this account or this phone): the offer goes away.

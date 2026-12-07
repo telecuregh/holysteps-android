@@ -53,7 +53,10 @@ fun HomeHarmonyRings(state: AppState, isMale: Boolean, onNavigate: (String) -> U
     val goal = state.user.stepGoal.coerceAtLeast(1)
     val prayers = state.prayerDone.count { it }
     val sleepMin = state.wearForInsights()?.sleep?.minutes?.takeIf { it > 0 }
-    val hasCycle = !isMale && state.user.lastPeriodStart.isNotBlank()
+    val pregnant = !isMale && state.user.cycleGoal == CycleGoal.PREGNANT
+    val postpartum = !isMale && state.user.cycleGoal == CycleGoal.POSTPARTUM
+    val pregnancyWeek = if (pregnant) CycleSigns.weekFromDue(state.pregnancyDue, todayString()) else null
+    val hasCycle = !isMale && state.user.lastPeriodStart.isNotBlank() && !state.user.cycleGoal.pausesPredictions
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(), warm = true) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Text("TODAY'S HARMONY", color = HarmonyPeachItalic, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
@@ -64,6 +67,10 @@ fun HomeHarmonyRings(state: AppState, isMale: Boolean, onNavigate: (String) -> U
                 HomeRing("Steps", if (state.todaySteps > 0) "%,d".format(state.todaySteps) else "Walk", GoldPrimary, state.todaySteps.toFloat() / goal) { onNavigate("walk") }
                 HomeRing(if (faithMode) "Prayer" else "Practice", if (prayers > 0) "$prayers/4" else if (faithMode) "Pray" else "Begin", GoldPrimary, prayers / 4f) { onNavigate("faith") }
                 when {
+                    pregnant -> HomeRing("Pregnancy", pregnancyWeek?.let { "Week $it" } ?: "Set up", GoldPrimary,
+                        (pregnancyWeek ?: 0) / 40f) { onNavigate("cycle") }
+                    postpartum -> HomeRing("Postpartum", if (state.checkInDoneToday) "Checked in" else "Check in", GoldPrimary,
+                        if (state.checkInDoneToday) 1f else 0f) { onNavigate("cycle") }
                     hasCycle -> HomeRing(state.cyclePhase.label, "Day ${state.currentCycleDay}", GoldPrimary,
                         state.currentCycleDay.toFloat() / state.user.cycleLength.coerceAtLeast(1)) { onNavigate("cycle") }
                     sleepMin != null -> HomeRing("Sleep", "${sleepMin / 60}h ${"%02d".format(sleepMin % 60)}m", GoldPrimary, sleepMin / 480f) { onNavigate("sleep") }
