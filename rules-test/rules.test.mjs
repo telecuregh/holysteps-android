@@ -268,8 +268,14 @@ test("weekly leagues: create, join, post your steps", async () => {
   await assertSucceeds(setDoc(doc(db("ama"), "leagues/w1"), { tier: 5, weekStart: monday(), memberUids: ["ama"], createdAt: now() }));
   await assertSucceeds(updateDoc(doc(db("kofi"), "leagues/w1"), { memberUids: arrayUnion("kofi") }));
   await assertSucceeds(setDoc(doc(db("kofi"), "leagues/w1/members/kofi"), { displayName: "Kofi", steps: 12000, workouts: 1, joinedAt: now() }));
+  await assertSucceeds(getDocs(collection(db("ama"), "leagues/w1/members")));
+  await assertSucceeds(getDocs(collection(db("kofi"), "leagues/w1/members")));
+  await assertFails(getDocs(collection(db("yaw"), "leagues/w1/members")));
   await assertFails(setDoc(doc(db("kofi"), "leagues/w1/members/kofi"), { displayName: "Kofi", steps: 12000, workouts: 1, joinedAt: now(), score: 99 }));
   await assertFails(setDoc(doc(db("kofi"), "leagues/w1/members/ama"), { displayName: "Ama", steps: 1, workouts: 0, joinedAt: now() }));
+  await assertSucceeds(deleteDoc(doc(db("kofi"), "leagues/w1/members/kofi")));
+  await assertSucceeds(updateDoc(doc(db("kofi"), "leagues/w1"), { memberUids: ["ama"] }));
+  await assertFails(updateDoc(doc(db("kofi"), "leagues/w1"), { memberUids: [] }));
 });
 
 test("weekly leagues: a row holds only what the days of this week allow, and a finished week is closed", async () => {

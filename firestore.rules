@@ -640,13 +640,17 @@ service cloud.firestore {
       // Joining adds only yourself (arrayUnion of your own uid), and a league stays near its size of 20; the small
       // margin lets two people who saw the last open seat at the same moment both get in.
       allow update: if isSignedIn()
-        && (joinedSelf() || rejoinedNoChange())
+        && (joinedSelf()
+          || rejoinedNoChange()
+          || (onlyChanged(['memberUids'])
+            && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)))
         && request.resource.data.memberUids.size() <= 25;
       allow delete: if false;
 
       // A member writes only their own row, with numbers that fit the days of this week gone by.
       match /members/{uid} {
-        allow read: if isSignedIn();
+        allow read: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/leagues/$(leagueId)).data.memberUids;
         allow create, update: if isSelf(uid)
           && request.auth.uid in get(/databases/$(database)/documents/leagues/$(leagueId)).data.memberUids
           && leagueMemberClean(request.resource.data)

@@ -25,6 +25,9 @@ captures/
 *.ap_
 *.dex
 local.log
+*.log
+rules-test/firepit-log.txt
+rules-test/node_modules/
 
 # ── Stale duplicate source tree ───────────────────────────────────────────────
 # A partial copy of this project nested inside itself, holding its own stale

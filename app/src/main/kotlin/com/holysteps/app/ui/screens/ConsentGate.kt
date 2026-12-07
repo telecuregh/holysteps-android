@@ -58,7 +58,7 @@ fun ConsentGate(onAccept: () -> Unit, onClose: () -> Unit) {
         Button(onClick = onAccept, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("I agree", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.height(8.dp))
         Text(
-            "By tapping “I agree” you confirm you are at least 13 years old, accept both documents, and agree that HolySteps may collect the health information you choose to log (such as cycle, pregnancy, mood and activity) to run the features you use, as described in the Consumer Health Data section of the Privacy Policy. You can withdraw this at any time by deleting the data or your account.",
+            "By tapping “I agree” you confirm you are at least 18 years old, accept both documents, and agree that HolySteps may collect the health information you choose to log (such as cycle, pregnancy, mood and activity) to run the features you use, as described in the Consumer Health Data section of the Privacy Policy. You can withdraw this at any time by deleting the data or your account.",
             color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center
         )
         TextButton(onClick = onClose) { Text("Close app", color = TextMuted) }

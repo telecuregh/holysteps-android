@@ -1429,7 +1429,7 @@ private fun HomeWidgetSwitch(faith: Boolean) {
 
 /**
  * "Share app activity with HolySteps": the screens this person opens, for the team's per-person timeline (AppTelemetry).
- * On unless they turn it off; someone who said no to the old "Share how I use HolySteps" stays off. The hello (device,
+ * Off until they turn it on; an explicit old "Share how I use HolySteps" choice is preserved. The hello (device,
  * app version, sign-ins) still goes when it's off, for account security, and the line under the switch says so.
  */
 @Composable

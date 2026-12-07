@@ -31,8 +31,7 @@ import java.util.UUID
  *    cold start, on coming back after 30+ minutes away, right after signing in or creating an account, and on the first
  *    launch of a new version. Always sent: the account's devices and sign-ins are kept for its security.
  *  - screens: which screen keys were opened and when, in batches (at most once a minute while open, and when the app
- *    goes to the background), only while "Share app activity with HolySteps" is on. Health screens are only ever sent
- *    as "health" (ScreenKeys).
+ *    goes to the background), only while "Share app activity with HolySteps" is on. Health screens are not recorded.
  *
  * Fire and forget, off the main thread; a few failed tries and it gives up. Never anything a person writes, logs, prays,
  * tracks or listens to: no titles, no search text, no free text.
@@ -94,10 +93,10 @@ object AppTelemetry {
 
     // ── "Share app activity with HolySteps" ───────────────────────────────────
 
-    /** On unless the person turned it off, here or in the old "Share how I use HolySteps" (whose "no" is kept). */
+    /** Off until the person turns it on; an explicit choice from the older switch is preserved. */
     fun shareOn(ctx: Context): Boolean {
         val p = sharePrefs(ctx)
-        return if (p.contains(K_SHARE)) p.getBoolean(K_SHARE, true) else FeatureUse.shareChoice(ctx) != false
+        return if (p.contains(K_SHARE)) p.getBoolean(K_SHARE, false) else FeatureUse.shareChoice(ctx) == true
     }
 
     /** When the person last flipped the switch (ms), or null if they never have. */
@@ -105,10 +104,9 @@ object AppTelemetry {
 
     fun setShare(ctx: Context, on: Boolean) {
         sharePrefs(ctx).edit().putBoolean(K_SHARE, on).putLong(K_SHARE_AT, System.currentTimeMillis()).apply()
+        FeatureUse.setShare(ctx, on)
         if (!on) {
             batch.clear()
-            // The old account-linked usage stops too, and what it kept is deleted.
-            FeatureUse.setShare(ctx, false)
         }
     }
 
@@ -120,21 +118,26 @@ object AppTelemetry {
 
     // ── Screens ───────────────────────────────────────────────────────────────
 
-    /** A NavHost destination (the NavController's listener): sent as its allowlist key, health screens as "health". */
+    /** A NavHost destination (the NavController's listener): sent as its allowlist key; health screens are dropped. */
     fun screen(route: String?, faith: Boolean, arg: (String) -> String?) {
         val c = app ?: return
         if (!shareOn(c)) return
-        record(c, ScreenKeys.keyFor(route, faith, arg))
+        val key = ScreenKeys.keyFor(route, faith, arg)
+        if (key == ScreenKeys.HEALTH) return
+        record(c, key)
     }
 
     /** A screen that isn't a NavHost route (sign-in, the plans sheet), by its allowlist key. */
     fun screenKey(key: String) {
         val c = app ?: return
         if (!shareOn(c)) return
-        record(c, ScreenKeys.allowed(key))
+        val allowed = ScreenKeys.allowed(key)
+        if (allowed == ScreenKeys.HEALTH) return
+        record(c, allowed)
     }
 
     private fun record(c: Context, key: String) {
+        if (key == ScreenKeys.HEALTH) return
         batch.add(key, System.currentTimeMillis())
         flushScreens(c, background = false)
     }
