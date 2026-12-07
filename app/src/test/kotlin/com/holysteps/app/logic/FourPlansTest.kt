@@ -64,7 +64,7 @@ class FourPlansTest {
         assertEquals(Plan.FAITH, PaywallReason.HYMNS.suggestedPlan(free))
         assertEquals(Plan.CYCLE, PaywallReason.BABY_TRACKER.suggestedPlan(UserProfile(gender = UserGender.FEMALE)))
         assertEquals(Plan.WELLNESS, PaywallReason.BODY_ENERGY.suggestedPlan(UserProfile(gender = UserGender.MALE)))
-        assertEquals("Cycle or Wellness", Feature.BABY_TRACKER.planLabel(true, webStore = true))
+        assertEquals("Women's Health or Wellness", Feature.BABY_TRACKER.planLabel(true, webStore = true))
     }
 
     @Test fun freeShowsAWeekOfJournalAndThreeFullDevotionalDays() {
@@ -121,7 +121,7 @@ class FourPlansTest {
         Feature.entries.forEach { assertEquals(it.name, it in FREE_LIKE_BIBLE_APPS, all.canUse(it, now + 2 * d)) }
         assertEquals(HABIT_CIRCLE_FREE_LIMIT, all.habitCircleLimit(now + 2 * d))
         assertEquals("Free", all.planName(now + 2 * d))
-        assertEquals("Faith + Cycle", user(PlanEnds(faith = now + d, cycle = now + d)).planName(now))
+        assertEquals("Faith + Women's Health", user(PlanEnds(faith = now + d, cycle = now + d)).planName(now))
         assertEquals(HABIT_CIRCLE_PLUS_LIMIT, user(PlanEnds(cycle = now + d)).habitCircleLimit(now))
     }
 
@@ -248,8 +248,8 @@ class FourPlansTest {
         // Faith + Fitness + Wellness: $159.97 apart.
         assertEquals("Or all four as Complete for \$99.99 a year, \$59.98 less than these 3 on their own.",
             com.holysteps.app.ui.screens.completeVsApart(c, apart(Plan.FAITH, Plan.FITNESS, Plan.WELLNESS), 3))
-        // Faith + Cycle: $79.98 apart.
-        assertEquals("Or all four as Complete for \$99.99 a year, just \$20.01 more than these 2.",
+        // Faith + Women's Health: $94.98 apart.
+        assertEquals("Or all four as Complete for \$99.99 a year, just \$5.01 more than these 2.",
             com.holysteps.app.ui.screens.completeVsApart(c, apart(Plan.FAITH, Plan.CYCLE), 2))
         assertEquals("Or all four as Complete for \$99.99 a year, the same as these 2 on their own.",
             com.holysteps.app.ui.screens.completeVsApart(99.99, 99.99, 2))
@@ -282,7 +282,7 @@ class FourPlansTest {
         assertNull(PaywallReason.AI_CHAT_LIMIT.suggestedPlan(him))
         assertEquals("Fitness", Feature.WALK_PLUS.planLabel(true, webStore = true))
         assertEquals("Fit", Feature.WALK_PLUS.planLabel(true, webStore = false))
-        assertEquals("Cycle or Wellness", Feature.TRENDS.planLabel(true, webStore = true))
+        assertEquals("Women's Health or Wellness", Feature.TRENDS.planLabel(true, webStore = true))
         assertEquals("Complete", Feature.HABIT_TEMPLATES.planLabel(true, webStore = true))
         assertEquals("Calm", Plan.FAITH.nameFor(false))
     }
