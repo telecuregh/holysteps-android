@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.holysteps.app.billing.PlayLinkOut
 import com.holysteps.app.data.*
 import com.holysteps.app.ui.components.GlassCard
 import com.holysteps.app.ui.components.HarmonyItalicAccent
@@ -35,13 +34,18 @@ import java.util.Locale
  */
 @Composable
 fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) {
+    // The Play release must show the live Google Play catalog, not website prices or website-only plans.
+    if (WebPayments.viaPlay) {
+        WebPlansPaywall(viewModel, state, PaywallReason.GENERIC, onBack)
+        return
+    }
     val user = state.user
     val faith = user.contentMode.isFaith
     val now = remember(state.planClock) { System.currentTimeMillis() }
     val running = user.runningPlans(now)
     var showRedeem by remember { mutableStateOf(false) }
     if (showRedeem) RedeemCodeDialog(viewModel, state, onDismiss = { showRedeem = false })
-    val onSite = !(WebPayments.viaPlay && WebPayments.PLAY_LINK_OUT && PlayLinkOut.available != true)
+    val onSite = true
 
     Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()).padding(bottom = 60.dp)) {
         Column(

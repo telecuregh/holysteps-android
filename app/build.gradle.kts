@@ -43,8 +43,8 @@ android {
         applicationId = "com.holysteps.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 404
-        versionName = "1.4.386"
+        versionCode = 405
+        versionName = "1.4.387"
         // Self-update (the app downloading and installing its own new version) is for the build distributed from
         // holysteps.org. The Google Play build turns it off — see the "play" build type below.
         buildConfigField("boolean", "SELF_UPDATE", "true")
@@ -62,15 +62,6 @@ android {
         buildConfigField("String", "SIGNING_SHA256", "\"${releaseCertSha256()}\"")
         buildConfigField("String", "PLAY_SIGNING_SHA256", "\"${localProps.getProperty("PLAY_SIGNING_SHA256", "").filter { it.isLetterOrDigit() || it == ':' || it == ',' }}\"")
 
-        // ── AI backend secrets injected from local.properties ─────────────────
-        // Gemini (primary) — OpenAI-compatible endpoint
-        buildConfigField("String", "GEMINI_API_KEY", "\"\"")   // never in a release: the AI keys live on the server
-        buildConfigField("String", "GEMINI_BASE_URL", "\"${localProps.getProperty("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")}\"")
-        buildConfigField("String", "AI_MODEL",        "\"${localProps.getProperty("AI_MODEL",        "gemini-3.1-flash-lite")}\"")
-        // Groq fallback keys
-        buildConfigField("String", "GROQ_KEY_1", "\"\"")   // never in a release: the AI keys live on the server
-        buildConfigField("String", "GROQ_KEY_2", "\"\"")   // never in a release: the AI keys live on the server
-        buildConfigField("String", "GROQ_KEY_3", "\"\"")   // never in a release: the AI keys live on the server
     }
 
     signingConfigs {
@@ -117,13 +108,6 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
-            // Mirror all AI fields in debug so devs can test
-            buildConfigField("String", "GEMINI_API_KEY",  "\"${localProps.getProperty("GEMINI_API_KEY",  "")}\"")
-            buildConfigField("String", "GEMINI_BASE_URL", "\"${localProps.getProperty("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")}\"")
-            buildConfigField("String", "AI_MODEL",        "\"${localProps.getProperty("AI_MODEL",        "gemini-3.1-flash-lite")}\"")
-            buildConfigField("String", "GROQ_KEY_1", "\"${localProps.getProperty("GROQ_KEY_1", "")}\"")
-            buildConfigField("String", "GROQ_KEY_2", "\"${localProps.getProperty("GROQ_KEY_2", "")}\"")
-            buildConfigField("String", "GROQ_KEY_3", "\"${localProps.getProperty("GROQ_KEY_3", "")}\"")
         }
     }
 

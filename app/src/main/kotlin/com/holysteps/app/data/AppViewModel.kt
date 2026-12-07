@@ -23,7 +23,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Calendar
@@ -526,56 +525,6 @@ private fun serializeSymptomHistory(list: List<SymptomLog>): String =
 
 private val STREAK_MILESTONES = mapOf(3 to 15, 7 to 50, 14 to 75, 30 to 150, 60 to 250, 100 to 500, 365 to 1000)
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Chat provider config — read from BuildConfig (injected from local.properties)
-// ══════════════════════════════════════════════════════════════════════════════
-
-/** A single chat endpoint: a base URL, api key, and ordered list of models to try. */
-private data class AiProvider(val name: String, val baseUrl: String, val apiKey: String, val models: List<String>)
-
-/** Thrown when a provider rejects the key itself — skip the rest of that provider's models. */
-private class ProviderAuthException(msg: String) : Exception(msg)
-
-/**
- * Returns the ordered list of providers to try: Gemini → Groq key 1 → 2 → 3.
- *
- * IMPORTANT: BuildConfig fields are referenced directly (not via reflection).
- * Release builds run R8, which strips/renames anything only reached by reflection —
- * that previously left the app with zero providers and no chat replies.
- */
-private fun buildAiProviders(): List<AiProvider> {
-    val geminiKey    = com.holysteps.app.BuildConfig.GEMINI_API_KEY
-    val geminiBase   = com.holysteps.app.BuildConfig.GEMINI_BASE_URL
-        .ifBlank { "https://generativelanguage.googleapis.com/v1beta/openai/" }
-    val primaryModel = com.holysteps.app.BuildConfig.AI_MODEL.ifBlank { "gemini-flash-lite-latest" }
-
-    val groqBase   = "https://api.groq.com/openai/v1"
-    val groqModels = listOf("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b")
-
-    val providers = mutableListOf<AiProvider>()
-
-    if (geminiKey.isNotBlank()) {
-        val geminiModels = listOf(
-            primaryModel,
-            "gemini-flash-lite-latest",
-            "gemini-flash-latest",
-            "gemini-3.5-flash-lite",
-            "gemini-3.5-flash"
-        ).distinct()
-        providers += AiProvider("gemini", geminiBase, geminiKey, geminiModels)
-    }
-
-    listOf(
-        com.holysteps.app.BuildConfig.GROQ_KEY_1,
-        com.holysteps.app.BuildConfig.GROQ_KEY_2,
-        com.holysteps.app.BuildConfig.GROQ_KEY_3
-    ).filter { it.isNotBlank() }.forEachIndexed { i, key ->
-        providers += AiProvider("groq${i + 1}", groqBase, key, groqModels)
-    }
-
-    return providers
-}
-
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -614,9 +563,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val priceVersion: StateFlow<Int> = _priceVersion.asStateFlow()
     /** The uptime counter when the prices were last fetched (0 = not in this launch). */
     @Volatile private var pricesFetchedAt = 0L
-
-    // Chat providers resolved once at startup (BuildConfig is static)
-    private val aiProviders: List<AiProvider> by lazy { buildAiProviders() }
 
     // Guard so the perfect-day award is only launched once per day
     private var perfectDayAwardLaunchedFor: String = ""
@@ -4181,34 +4127,20 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                     WebCheckout.ChooseTwoResult.Saved -> Unit
                 }
             }
-            // Google Play build. US: Play's external content links program shows Play's notice, then the website
-            // checkout opens inside the app in a Custom Tab (PlayLinkOut). If Play hasn't opened the program to this
-            // user, a US buyer gets the "Finish on our website" email sheet instead. Outside the US, Google Play
-            // Billing (Play requires it there): see PurchaseRegion and PlayPlans.
+            // Google Play build: every in-app digital subscription uses Play Billing. No country, link-out, email,
+            // Custom Tab, or website fallback is allowed here; unavailable Play products fail closed.
             if (WebPayments.viaPlay) {
-                val sheet = { _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = null, webCheckoutCode = null, playCheckout = PlayCheckout(item.id, gift, selectedPlans)) } }
-                if (WebPayments.PLAY_LINK_OUT && com.holysteps.app.billing.PlayLinkOut.available == true) {
-                    val token = com.holysteps.app.billing.PlayLinkOut.token()
-                    val r = try { WebCheckout.start(item.id, faith, gift, token, selectedPlans) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-                    val url = when (r) { is WebCheckout.Result.Linked -> r.url; is WebCheckout.Result.Unlinked -> r.url; else -> null }
-                    if (r is WebCheckout.Result.Refused) { _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = r.message) }; return@launch }
-                    val ok = url != null && com.holysteps.app.billing.PlayLinkOut.launch(url)
-                    if (!ok) { sheet(); return@launch }
-                    _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = if (gift) "Your gift code will come by email after you pay." else null) }
-                    return@launch
-                }
-                if (com.holysteps.app.billing.PurchaseRegion.inUs) { sheet(); return@launch }
-                // Outside the US: Google Play Billing (PlayPlans), in the buyer's own currency.
                 val activity = com.holysteps.app.billing.PlayLinkOut.currentActivity()
                 val uid = _state.value.firebaseUid
                 _state.update {
                     it.copy(webCheckoutBusy = false, webCheckoutMessage = when {
                         gift || !com.holysteps.app.billing.PlayPlans.sells(item) -> "In Google Play you can choose one plan, Choose 2, or Complete, monthly or yearly."
+                        playPlanPrice(item) == null -> "That plan isn't available from Google Play yet. Try again in a moment."
                         activity == null || uid.isBlank() -> "Couldn't open Google Play. Try again in a moment."
                         else -> null
                     })
                 }
-                if (!gift && com.holysteps.app.billing.PlayPlans.sells(item) && activity != null && uid.isNotBlank()) {
+                if (!gift && com.holysteps.app.billing.PlayPlans.sells(item) && playPlanPrice(item) != null && activity != null && uid.isNotBlank()) {
                     billingManager.launchPlanPurchase(activity, item, com.holysteps.app.billing.PlayPlans.obfuscatedAccountId(uid))
                 }
                 return@launch
@@ -4980,7 +4912,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // AI ENGINE — Gemini primary, Groq fallback
+    // AI ENGINE — privacy-approved providers run only behind HolySteps' server
     // ══════════════════════════════════════════════════════════════════════════
 
     /**
@@ -5232,14 +5164,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         return "$opener — $phase. ${score.focus}"
     }
 
-    /**
-     * Calls the AI backend with automatic failover:
-     * 1. Gemini gemini-3.1-flash-lite (via OpenAI-compatible endpoint)
-     * 2. Each Gemini fallback model in order (lite-preview → 3.5-lite → flash-lite-latest → 3.5-flash → 3.6-flash → flash-latest)
-     * 3. Groq key-1 → key-2 → key-3, each with 3 model options
-     * A provider/model is skipped on HTTP 429 (rate limit), 503 (overload), or 5xx errors.
-     * Throws only when every provider and model has been exhausted.
-     */
+    /** Calls only HolySteps' server. Provider keys and privacy policy never live in the app or an APK fallback. */
     /** [health]: health details for the request's separate healthContext field; sent only with health context on. */
     private suspend fun callAI(fullPrompt: String, history: List<ChatMessage>, health: String? = null): String =
         withContext(Dispatchers.IO) {
@@ -5252,117 +5177,9 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
             val birthYear = aiBirthYear()
             if (birthYear == 0) throw Exception(AiAge.ASK_TITLE)
             if (!AiAge.adult(birthYear)) throw Exception(AiAge.UNDER_18)
-            // 1) HolySteps' own server: the AI keys live there, not in the app.
-            val proxyFailure: Exception? = try {
-                AiProxy.chat(systemPrompt, history, healthCtx, birthYear)?.let { return@withContext it }
-                null
-            } catch (e: AiProxy.Unavailable) { e }
-
-            // 2) Fallback for builds that still carry their own keys (older setups); empty once keys are removed.
-            val providers = aiProviders
-            if (providers.isEmpty()) throw proxyFailure ?: Exception("Chat is unavailable right now. Please try again in a moment.")
-
-            var lastError = "All providers exhausted."
-            for (provider in providers) {
-                modelLoop@ for (model in provider.models) {
-                    try {
-                        val result = callEndpoint(
-                            baseUrl      = provider.baseUrl,
-                            apiKey       = provider.apiKey,
-                            model        = model,
-                            systemPrompt = systemPrompt,
-                            history      = history
-                        )
-                        if (result != null) return@withContext result
-                    } catch (e: ProviderAuthException) {
-                        lastError = e.message ?: "auth"
-                        break@modelLoop          // bad key — skip this provider's other models
-                    } catch (e: Exception) {
-                        lastError = e.message ?: "Unknown error"
-                        // Continue to next model/provider
-                    }
-                }
-            }
-            // Every provider failed — throw so callers don't charge a free question for an error
-            throw Exception(lastError)
+            AiProxy.chat(systemPrompt, history, healthCtx, birthYear)
+                ?: throw Exception("Chat is unavailable right now. Please try again in a moment.")
         }
-
-    /**
-     * Makes a single OpenAI-compatible chat/completions request.
-     * Returns the reply string on success, null on retryable errors (429, 503, 5xx),
-     * throws on non-retryable errors (401, 400, etc.).
-     */
-    private fun callEndpoint(
-        baseUrl: String,
-        apiKey: String,
-        model: String,
-        systemPrompt: String,
-        history: List<ChatMessage>
-    ): String? {
-        val messagesArray = JSONArray()
-        messagesArray.put(JSONObject().apply {
-            put("role", "system")
-            put("content", systemPrompt + com.holysteps.app.i18n.I18n.aiInstruction())
-        })
-        history.takeLast(10).forEach { msg ->
-            messagesArray.put(JSONObject().apply {
-                put("role", msg.role)
-                put("content", msg.content)
-            })
-        }
-
-        val body = JSONObject().apply {
-            put("model", model)
-            put("messages", messagesArray)
-            // Reasoning models (gpt-oss, qwen3) spend tokens "thinking" before answering;
-            // keep reasoning short and leave enough room so the reply isn't empty.
-            if (model.startsWith("openai/gpt-oss")) put("reasoning_effort", "low")
-            if (model.startsWith("qwen/")) put("reasoning_effort", "none")
-            put("max_tokens", 1024)
-            put("temperature", 0.7)
-        }.toString()
-
-        // Normalize base URL — ensure it ends with a slash then append the path
-        val normalizedBase = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
-        val endpointUrl = "${normalizedBase}chat/completions"
-
-        val conn = URL(endpointUrl).openConnection() as HttpURLConnection
-        conn.requestMethod = "POST"
-        conn.setRequestProperty("Content-Type", "application/json")
-        conn.setRequestProperty("Authorization", "Bearer $apiKey")
-        conn.doOutput = true
-        conn.connectTimeout = 15_000
-        conn.readTimeout   = 30_000
-
-        OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
-
-        val responseCode = conn.responseCode
-        val stream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
-        val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-        conn.disconnect()
-
-        return when (responseCode) {
-            in 200..299 -> {
-                val json = JSONObject(response)
-                val content = json.getJSONArray("choices")
-                    .getJSONObject(0)
-                    .getJSONObject("message")
-                    .optString("content", "")
-                    .replace(Regex("(?s)<think>.*?</think>"), "")
-                    .trim()
-                if (content.isBlank()) null else content   // empty → try the next model
-            }
-            401, 403 -> throw ProviderAuthException("HTTP $responseCode from $endpointUrl")
-            429, 503, 502, 500, 504 -> {
-                // Retryable — signal caller to try next model/provider
-                null
-            }
-            else -> {
-                // Non-retryable (401 wrong key, 400 bad request) — skip this provider entirely
-                throw Exception("HTTP $responseCode from $endpointUrl")
-            }
-        }
-    }
 
     // ══════════════════════════════════════════════════════════════════════════
     // CYCLE MATH

@@ -10,11 +10,8 @@ import java.util.Locale
 /**
  * How the Google Play build sells plans in the country it is used in.
  *
- * Google Play's Payments policy requires Play Billing for digital subscriptions everywhere except the US, where apps
- * may link out to their own website checkout (external content links program, since Oct 29, 2025). So the Play build
- * sells through the website (Stripe) in the US, and through Google Play Billing everywhere else ([playBilling]):
- * the four plans and Complete, monthly or yearly (PlayPlans), in the buyer's own currency. Couple, Family and
- * Church stay on the website. A license key bought elsewhere, or a gift, can still be redeemed anywhere.
+ * HolySteps deliberately uses Google Play Billing for every digital subscription sold inside the Play build in every
+ * country. This removes policy ambiguity around external-offer programs and keeps the purchase flow consistent.
  *
  * Which country, best source first:
  *  1. Play's own answer: the external content links program is available to this user (it is US-only), or the
@@ -44,13 +41,10 @@ object PurchaseRegion {
     /** True when the phone is (as far as we can tell) in the US. */
     val inUs: Boolean get() = linkOutOpen == true || country == "US"
 
-    /**
-     * Play build: true means plans are bought through Google Play Billing here (outside the US); false means the
-     * website checkout (the US). Until Play answers, the phone's own hints decide; Play's answer then wins.
-     */
-    val playBilling: Boolean get() = !inUs
+    /** Play subscriptions always use Google Play Billing, independent of country detection. */
+    val playBilling: Boolean get() = true
 
-    /** The Play build can sell plans on this phone: the website checkout in the US, Play Billing everywhere else. */
+    /** The Play build can sell plans wherever Google Play returns an active product and base plan. */
     val playSalesOpen: Boolean get() = true
 
     internal fun fromDevice(ctx: Context): String? {

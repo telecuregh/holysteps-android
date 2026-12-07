@@ -283,7 +283,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     fun formattedPlanPrice(item: com.holysteps.app.data.WebStore.Item): String? = planOffer(item)?.let { recurringPrice(it.second) }
 
     /**
-     * Opens Play's purchase sheet for [item] (Play Billing outside the US). [accountId] is PlayPlans.obfuscatedAccountId
+     * Opens Play's purchase sheet for [item]. [accountId] is PlayPlans.obfuscatedAccountId
      * of the signed-in account. Moving from monthly to yearly on the same plan, or from one plan up to Complete, replaces
      * the old subscription (the unused time is credited), so nobody pays twice.
      */

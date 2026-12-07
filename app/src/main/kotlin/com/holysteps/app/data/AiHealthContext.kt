@@ -16,7 +16,7 @@ object AiHealthContext {
 
     const val CONSENT_TITLE = "Use my health info in coaching"
     const val CONSENT_INTRO = "Coach notes, the daily reflection, chats and journal reflections are written by an AI service " +
-        "(Google Gemini or Groq, through HolySteps' server). If you turn this on, these details go with each request so the " +
+        "through HolySteps' server. If you turn this on, these details go with each request so the " +
         "answers fit your day:"
     /** Exactly what is sent when health context is on (and nothing here is sent when it's off). */
     val SENT_ITEMS = listOf(
@@ -30,7 +30,7 @@ object AiHealthContext {
     const val CONSENT_OFF_NOTE = "Off (the default): none of this is sent. Smart features still work from your steps, " +
         "walks and what you type in a chat. Journal reflections are written on your phone instead. " +
         "You can turn this off any time in Profile, Settings."
-    const val CONSENT_PROVIDER_NOTE = "The AI service receives the text to write the answer. HolySteps doesn't sell it or use it for ads."
+    const val CONSENT_PROVIDER_NOTE = "HolySteps never sends your request to a free AI tier. An approved API provider receives it to generate the answer and for limited safety monitoring under its terms; API content is not used to train its models. HolySteps doesn't sell it or use it for ads."
 
     // ── Chat system prompts ──────────────────────────────────────────────────────────────────────────────────
 
