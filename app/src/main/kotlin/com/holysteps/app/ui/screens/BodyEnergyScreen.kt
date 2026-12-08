@@ -37,7 +37,7 @@ private val Flare = Color(0xFFEF4444)
 @Composable
 fun BodyEnergyScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    val faith = state.user.contentMode.isFaith
+    val faith = fitnessFaithFull(state)   // a Fitness tool: Faith in Fitness decides its verse and prayer
     val today = todayString()
     var editing by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }

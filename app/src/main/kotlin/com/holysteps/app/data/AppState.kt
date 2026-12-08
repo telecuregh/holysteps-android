@@ -355,7 +355,9 @@ data class UserProfile(
     /** Miles or kilometers for every distance shown (data is stored in km either way). */
     val distanceUnit: DistanceUnit = defaultDistanceUnit(java.util.Locale.getDefault().country),
     /** Faith (Bible, prayer, Christian music) or Wellness (the same app with none of it). See ContentMode.kt. */
-    val contentMode: ContentMode = ContentMode.FAITH
+    val contentMode: ContentMode = ContentMode.FAITH,
+    /** How much faith shows in Fitness and walks (Full, Light, Fitness only). Only applies in Faith mode. See FitnessFaith.kt. */
+    val fitnessFaith: FitnessFaith = FitnessFaith.FULL
 )
 
 // ── Cycle phase (women) ───────────────────────────────────────────────────────
@@ -775,6 +777,9 @@ data class AppState(
     val prayerPlacesTotal: Int = 0,
     val walkVenue: WalkVenue = WalkVenue.OUTDOOR,
     val walkPlanId: String = FREE_WALK.id,
+    /** Walk goals for the week, month and year (WalkAnalytics.kt), and whether pace is shown on walk stats (off: steps and time first). */
+    val walkGoals: WalkGoals = WalkGoals(),
+    val walkShowPace: Boolean = false,
     val sanctuaryAfterglowMinutes: Int = -1,    // -1 = automatic (30 for sleep/evening journeys)
 ) {
     val todayCheckIn: DailyCheckIn? get() = checkIns.lastOrNull { it.date == todayString() }

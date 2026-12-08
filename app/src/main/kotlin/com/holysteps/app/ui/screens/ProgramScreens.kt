@@ -43,8 +43,9 @@ private fun progBibleRoute(book: String, ch: Int) = "bible?book=${Uri.encode(boo
 
 /** Small card that opens the programs list; shown on the Faith and Walk screens. */
 @Composable
-fun ProgramsEntryCard(state: AppState, onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
-    val faith = state.user.contentMode.isFaith
+fun ProgramsEntryCard(state: AppState, onNavigate: (String) -> Unit, modifier: Modifier = Modifier, inFitness: Boolean = false) {
+    // On the Fitness tab, Faith in Fitness decides; on the Faith tab, the whole-app mode does.
+    val faith = if (inFitness) fitnessFaithFull(state) else state.user.contentMode.isFaith
     val active = Programs.ALL.firstOrNull { p -> Programs.doneDays(p, state.programDone) in 1 until p.dayCount }
     GlassCard(modifier.padding(horizontal = 20.dp).fillMaxWidth().clickable { onNavigate(if (active != null) "program/${active.id}" else "programs") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -67,7 +68,7 @@ fun ProgramsEntryCard(state: AppState, onNavigate: (String) -> Unit, modifier: M
 
 @Composable
 fun ProgramsScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> Unit) {
-    val faith = state.user.contentMode.isFaith
+    val faith = fitnessFaithFull(state)   // workouts: Faith in Fitness decides (Full shows the passage and prayer)
     LazyColumn(Modifier.fillMaxSize().background(BgDark), contentPadding = PaddingValues(bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 8.dp)) {
@@ -124,7 +125,7 @@ fun ProgramsScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> 
 @Composable
 fun ProgramScreen(viewModel: AppViewModel, state: AppState, programId: String, onNavigate: (String) -> Unit, onBack: () -> Unit) {
     val p = Programs.byId(programId) ?: run { LaunchedEffect(Unit) { onBack() }; return }
-    val faith = state.user.contentMode.isFaith
+    val faith = fitnessFaithFull(state)   // workouts: Faith in Fitness decides
     val next = Programs.nextDay(p, state.programDone)
     val finished = next > p.dayCount
     var open by remember(programId) { mutableStateOf(next.coerceAtMost(p.dayCount)) }

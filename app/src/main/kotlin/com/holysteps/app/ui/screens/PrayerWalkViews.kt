@@ -53,7 +53,7 @@ private val PrayerAccent = Color(0xFF8B5CF6)
 /** The way in, on the Walk tab: opens the walk setup with the Prayer walk map on (or the plans, when it isn't included). */
 @Composable
 internal fun PrayerWalkMapCard(state: AppState, modifier: Modifier = Modifier, onLocked: () -> Unit, onOpen: () -> Unit) {
-    val faith = state.user.contentMode.isFaith
+    val faith = com.holysteps.app.data.fitnessFaithFull(state)   // Faith in Fitness: prayers only at Full
     val locked = !state.user.canUse(Feature.PRAYER_WALK_MAP)
     val n = state.prayerPlacesTotal
     GlassCard(
@@ -88,7 +88,7 @@ internal fun PrayerWalkMapCard(state: AppState, modifier: Modifier = Modifier, o
 /** Prayer walk map on or off for this walk, and reading prayers aloud. Outdoor walks only (it needs GPS). */
 @Composable
 internal fun PrayerWalkToggle(state: AppState, on: Boolean, onChange: (Boolean) -> Unit, onAloud: (Boolean) -> Unit, onLocked: () -> Unit) {
-    val faith = state.user.contentMode.isFaith
+    val faith = com.holysteps.app.data.fitnessFaithFull(state)   // Faith in Fitness: prayers only at Full
     val locked = !state.user.canUse(Feature.PRAYER_WALK_MAP)
     GlassCard(Modifier.fillMaxWidth().then(if (locked) Modifier.lockedLook() else Modifier), color = PrayerAccent.copy(alpha = if (on && !locked) 0.14f else 0.06f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -121,7 +121,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             }
             HolyStepsTheme(themeMode = state.themeMode) {
                 androidx.compose.runtime.CompositionLocalProvider(
-                    com.holysteps.app.data.LocalContentMode provides state.user.contentMode
+                    com.holysteps.app.data.LocalContentMode provides state.user.contentMode,
+                    com.holysteps.app.data.LocalFitnessFaith provides com.holysteps.app.data.effectiveFitnessFaith(state.user.contentMode, state.user.fitnessFaith)
                 ) {
                     TabletFrame { HolyStepsNavHost(vm) }
                 }

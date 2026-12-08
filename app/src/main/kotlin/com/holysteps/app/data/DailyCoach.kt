@@ -1055,7 +1055,7 @@ fun coachInputFrom(state: AppState, now: Calendar = Calendar.getInstance()): Coa
         daySeed = todayEpochDay(),
         workedOutToday = state.coachLog.any { it.date == today },
         yesterdayKind = state.coachLog.lastOrNull { it.date == yesterday }?.kind,
-        faith = state.user.contentMode.isFaith,
+        faith = fitnessFaithFull(state),   // the coach plan lives in Fitness: Faith in Fitness decides its word
         wear = state.wearForInsights(),
         sabbath = DayPlan.isSabbath(today, state.user.sabbathDay),
         sleepRated = state.sleepQualityToday,

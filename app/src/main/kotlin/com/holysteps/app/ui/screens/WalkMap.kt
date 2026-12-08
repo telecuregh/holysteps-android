@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -433,7 +434,13 @@ fun WalkMap(
     showStart: Boolean = true,
     description: String = "Map of the walk route",
     offlineNote: String = "Map pictures can't load right now. Your route is still being recorded.",
-    marks: List<MapMark> = emptyList()
+    marks: List<MapMark> = emptyList(),
+    /** One entry per route point: false where others never see the route (drawn gray, for the owner only). */
+    shownToOthers: BooleanArray? = null,
+    /** Private zones, drawn as soft circles (owner only). */
+    zones: List<com.holysteps.app.data.PrivateZone> = emptyList(),
+    /** Long-press on the map: the place pressed (used to add a private zone). */
+    onLongPress: ((Double, Double) -> Unit)? = null
 ) {
     val ctx = LocalContext.current
     val density = LocalDensity.current
@@ -506,13 +513,25 @@ fun WalkMap(
         }
     })
 
+    val longPressAt = rememberUpdatedState(fun(at: Offset) {
+        val cb = onLongPress ?: return
+        if (size.width == 0) return
+        val lat = MapMath.latAt(MapMath.worldY(cLat, z, tilePx) + at.y - size.height / 2.0, z, tilePx)
+        var lon = MapMath.lonAt(MapMath.worldX(cLon, z, tilePx) + at.x - size.width / 2.0, z, tilePx)
+        if (lon > 180.0) lon -= 360.0 else if (lon < -180.0) lon += 360.0
+        cb(lat.coerceIn(-85.0, 85.0), lon)
+    })
+
     Box(
         modifier
             .clip(shape)
             .background(ink.ground)
             .onSizeChanged { size = it }
             .semantics { contentDescription = description }
-            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoomBy.value(1) }, onTap = { tapAt.value(it) }) }
+            .pointerInput(onLongPress != null) {
+                detectTapGestures(onDoubleTap = { zoomBy.value(1) }, onTap = { tapAt.value(it) },
+                    onLongPress = if (onLongPress == null) null else { at -> longPressAt.value(at) })
+            }
             .pointerInput(Unit) {
                 val slop = viewConfiguration.touchSlop
                 awaitEachGesture {
@@ -568,7 +587,17 @@ fun WalkMap(
             }
             fun offscreen(a: Offset, b: Offset) =
                 (a.x < -50 && b.x < -50) || (a.y < -50 && b.y < -50) || (a.x > size.width + 50 && b.x > size.width + 50) || (a.y > size.height + 50 && b.y > size.height + 50)
+            // Private zones (owner only): a soft circle around each moved center.
+            for (zn in zones) {
+                val (zx, zy) = MapMath.project(zn.lat, zn.lon, cLat, cLon, z, w, h, tilePx)
+                val rad = (zn.radiusM / MapScale.metersPerPixel(zn.lat, z, tilePx)).toFloat()
+                if (rad < 2f || rad > 20_000f) continue
+                drawCircle(Color(0xFF7C3AED).copy(alpha = 0.12f), rad, Offset(zx.toFloat(), zy.toFloat()))
+                drawCircle(Color(0xFF7C3AED).copy(alpha = 0.55f), rad, Offset(zx.toFloat(), zy.toFloat()), style = Stroke(2.dp.toPx()))
+            }
             val casing = 9.dp.toPx(); val line = 5.dp.toPx()
+            val hiddenInk = if (night) Color(0xFF5B6170) else Color(0xFF9CA3AF)
+            fun shown(i: Int) = shownToOthers == null || (shownToOthers.getOrElse(i) { true } && shownToOthers.getOrElse(i - 1) { true })
             for (i in 1 until route.size) {
                 val a = route[i - 1]; val b = route[i]
                 if (a.seg != b.seg) continue
@@ -581,7 +610,7 @@ fun WalkMap(
                 if (a.seg != b.seg) continue
                 val pa = pt(a); val pb = pt(b)
                 if (offscreen(pa, pb)) continue
-                drawLine(bandColor(b.band, night), pa, pb, line, StrokeCap.Round)
+                drawLine(if (shown(i)) bandColor(b.band, night) else hiddenInk, pa, pb, line, StrokeCap.Round)
             }
             if (route.isNotEmpty() && showStart) {
                 val s = pt(route.first())
@@ -668,4 +697,15 @@ fun BandLegend(modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/**
+ * Map tiles for a share picture: asks for any that aren't loaded yet and waits up to [waitMs] for them. Only tile
+ * numbers are requested (as for the map on screen); the picture is drawn on the phone. Missing tiles come back absent.
+ */
+internal suspend fun tilesForShare(ctx: Context, tiles: List<MapMath.TileId>, waitMs: Long): Map<MapMath.TileId, android.graphics.Bitmap> {
+    val until = System.currentTimeMillis() + waitMs
+    tiles.forEach { if (TileStore.peek(it) == null) TileStore.request(ctx, it) }
+    while (tiles.any { TileStore.peek(it) == null } && System.currentTimeMillis() < until) delay(150)
+    return tiles.mapNotNull { t -> TileStore.peek(t)?.let { t to it.asAndroidBitmap() } }.toMap()
 }

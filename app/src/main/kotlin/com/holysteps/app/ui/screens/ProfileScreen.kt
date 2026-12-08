@@ -751,6 +751,11 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             viewModel.setContentMode(if (on) ContentMode.FAITH else ContentMode.WELLNESS)
         })
         Spacer(Modifier.height(10.dp))
+        // Faith in Fitness: faith in walks and workouts only (Faith mode; Wellness already has none). Never locked.
+        if (state.user.contentMode.isFaith) {
+            FitnessFaithSetting(state.user.fitnessFaith) { viewModel.setFitnessFaith(it) }
+            Spacer(Modifier.height(10.dp))
+        }
         AiFeaturesSwitch(on = state.aiFeaturesOn, faith = state.user.contentMode.isFaith, onChange = { viewModel.setAiFeatures(it) })
         Spacer(Modifier.height(10.dp))
         com.holysteps.app.ui.components.AiHealthContextSwitch(on = state.aiHealthContext, aiOn = state.aiFeaturesOn, onChange = { viewModel.setAiHealthContext(it) })
@@ -939,6 +944,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         SectionHeader("Your data")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsItem("📈", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
+            SettingsItem("🗺️", "Map privacy", "Hide the start, end and private places on walks you share", PurplePrimary, onClick = { onNavigate("map_privacy") })
             ActivityShareSwitch()
             SettingsItem(
                 "🗑️", "Delete my account",

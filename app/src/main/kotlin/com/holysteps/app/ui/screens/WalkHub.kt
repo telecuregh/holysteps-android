@@ -104,7 +104,7 @@ fun WalkDateStrip(state: AppState, onOpenWalk: (String) -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Text("Walks", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
-                walks.forEach { WalkRow(it, unit, onOpenWalk, state.user.contentMode.isFaith) }
+                walks.forEach { WalkRow(it, unit, onOpenWalk, fitnessFaithOn(state), state.walkShowPace) }
             }
             if (episodes.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))

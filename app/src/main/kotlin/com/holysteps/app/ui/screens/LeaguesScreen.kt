@@ -34,7 +34,7 @@ import com.holysteps.app.ui.theme.*
 @Composable
 fun LeaguesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) {
     val leagues by viewModel.leagues.collectAsState()
-    val faith = state.user.contentMode.isFaith
+    val faith = com.holysteps.app.data.fitnessFaithFull(state)   // Faith in Fitness: faith tier names only at Full
 
     LaunchedEffect(Unit) { viewModel.syncLeagueProgress() }
     LaunchedEffect(state.todaySteps) { viewModel.syncLeagueProgress() }

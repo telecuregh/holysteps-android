@@ -349,7 +349,8 @@ private fun NewChallengeDialog(
     onStart: (ChallengeMetric, Int, Long, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val faith = com.holysteps.app.data.LocalContentMode.current.isFaith
+    // Faith in Fitness: new challenges are offered with faith names only at Full (the neutral twin counts the same slots).
+    val faith = com.holysteps.app.data.LocalFitnessFaith.current == com.holysteps.app.data.FitnessFaith.FULL
     var metric by remember { mutableStateOf(ChallengeMetric.STEP_GOAL) }
     var days by remember { mutableStateOf(14) }
     var dollars by remember { mutableStateOf(10) }

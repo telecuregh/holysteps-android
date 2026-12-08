@@ -52,7 +52,7 @@ object ScreenKeys {
         "music" to "music", "music_mine" to "music", "music_hymns" to "hymns",
         "sleep" to "sleep", "kids" to "kids", "kids_mode" to "kids", "breath_pace" to "breathe",
         "spatial_sanctuary" to "sanctuary",
-        "walk_session" to "walk", "walk_live" to "walk", "walk_summary" to "walk", "walk_stats" to "walk", "walk_tracking" to "walk",
+        "walk_session" to "walk", "walk_live" to "walk", "walk_summary" to "walk", "walk_stats" to "walk", "walk_tracking" to "walk", "map_privacy" to "walk",
         "prayer_walk" to "walk", "mindful_walk" to "walk", "journeys" to "walk", "bible_walk" to "walk", "season" to "walk",
         "safety" to "walk", "adaptive_coach" to "fitness", "coach" to "workout", "coach_routine" to "workout",
         "strength_log" to "workout", "form_coach" to "form_coach", "programs" to "programs", "program" to "programs",

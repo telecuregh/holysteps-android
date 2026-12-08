@@ -1157,7 +1157,8 @@ private fun NightTogetherPanel(stats: List<NightStat>, onNavigate: (String) -> U
 /** "Genesis 1 is ready to read": shows only while a chapter opened by Walk through the Bible is waiting to be read. */
 @Composable
 private fun BibleWalkReadyCard(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit) {
-    if (!state.user.contentMode.isFaith || state.bibleWalkStart.isBlank()) return
+    // Faith in Fitness "Fitness only": walking doesn't surface Bible chapters on Home (they wait in the Faith tab).
+    if (!state.user.contentMode.isFaith || state.bibleWalkStart.isBlank() || state.fitnessFaith() == FitnessFaith.OFF) return
     val p = remember(state.bibleWalkStart, state.bibleWalkBank, state.bibleWalkBankedTo, state.bibleWalkRead, state.todaySteps, state.stepHistory) {
         viewModel.bibleWalkProgress(state)
     }

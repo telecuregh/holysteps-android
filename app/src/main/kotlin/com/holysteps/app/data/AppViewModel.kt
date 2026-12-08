@@ -184,6 +184,9 @@ object PrefKeys {
     val FAITH_STAGE          = stringPreferencesKey("faith_stage")
     val FAITH_TRADITION      = stringPreferencesKey("faith_tradition")  // FaithTradition.name
     val CONTENT_MODE         = stringPreferencesKey("content_mode")     // ContentMode.name; absent = FAITH (existing users)
+    val FITNESS_FAITH        = stringPreferencesKey("fitness_faith")    // FitnessFaith.name; absent = FULL
+    val WALK_GOALS           = stringPreferencesKey("walk_goals")       // WalkGoals.serialize()
+    val WALK_SHOW_PACE       = booleanPreferencesKey("walk_show_pace")
     val USER_GOALS           = stringPreferencesKey("user_goals")          // pipe-delimited
     val CYCLE_REGULARITY     = stringPreferencesKey("cycle_regularity")
     val CYCLE_GOAL           = stringPreferencesKey("cycle_goal")
@@ -1264,7 +1267,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             birthYear = prefs[PrefKeys.BIRTH_YEAR] ?: 0,
                             showAllContent = prefs[PrefKeys.SHOW_ALL_CONTENT] ?: false,
                             distanceUnit = distanceUnit,
-                            contentMode = contentMode
+                            contentMode = contentMode,
+                            fitnessFaith = FitnessFaith.fromName(prefs[PrefKeys.FITNESS_FAITH])
                         ),
                         todaySteps = todaySteps,
                         currentCycleDay = cycleDay,
@@ -1391,6 +1395,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         prayerPlacesTotal = prefs[PrefKeys.PRAYER_PLACES] ?: 0,
                         walkVenue = walkVenue,
                         walkPlanId = walkPlanId,
+                        walkGoals = WalkGoals.parse(prefs[PrefKeys.WALK_GOALS]),
+                        walkShowPace = prefs[PrefKeys.WALK_SHOW_PACE] ?: false,
                         sanctuaryVoice = prefs[PrefKeys.SANCTUARY_VOICE] ?: "",
                         aiFeaturesOn = prefs[PrefKeys.AI_FEATURES] ?: true,
                         aiHealthContext = prefs[PrefKeys.AI_HEALTH_CONTEXT] ?: false,
@@ -1675,6 +1681,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             prefs[PrefKeys.CONTENT_MODE] = mode.name
         }
+    }
+    /** Faith in Fitness: Full, Light or Fitness only. Free for everyone; nothing is deleted either way. */
+    fun setFitnessFaith(level: FitnessFaith) = viewModelScope.launch {
+        dataStore.edit { prefs -> prefs[PrefKeys.FITNESS_FAITH] = level.name }
+    }
+    fun setWalkGoals(goals: WalkGoals) = viewModelScope.launch {
+        dataStore.edit { prefs -> prefs[PrefKeys.WALK_GOALS] = goals.serialize() }
+    }
+    fun setWalkShowPace(on: Boolean) = viewModelScope.launch {
+        dataStore.edit { prefs -> prefs[PrefKeys.WALK_SHOW_PACE] = on }
     }
     fun updateFaithStage(stage: FaithStage) = viewModelScope.launch {
         dataStore.edit { prefs -> prefs[PrefKeys.FAITH_STAGE] = stage.name }
@@ -5136,7 +5152,7 @@ Tone: warm, genuine, scripture-grounded, personal — like a friend who actually
                 rhythm = snapshot.bodyRhythmLabel(), rhythmTip = snapshot.bodyRhythmTip(),
                 steps = snapshot.todaySteps, stepGoal = user.stepGoal,
                 physical = score.physical, rhythmScore = score.rhythm, overall = score.overall, scoreLabel = score.label,
-                planLine = "${plan.zone.label} — workout \"${plan.routine.title}\" (${plan.routine.minutes} min)${if (user.contentMode.isFaith) ", scripture ${plan.devotional.reference}" else ""}",
+                planLine = "${plan.zone.label} — workout \"${plan.routine.title}\" (${plan.routine.minutes} min)${if (fitnessFaithFull(snapshot) && plan.devotional.reference.isNotBlank()) ", scripture ${plan.devotional.reference}" else ""}",
                 checkIn = checkIn?.let { c -> "mood ${c.mood}, energy ${c.energy}, mental clarity ${c.clarity}, ${if (user.contentMode.isFaith) "spiritual peace" else "inner calm"} ${c.peace}" + (if (c.sleep.isNotBlank()) ", sleep ${c.sleep}" else "") },
                 sleep = snapshot.sleepQualityToday,
                 stressors = snapshot.namedStressors.takeLast(3).map { it.text },
@@ -5442,13 +5458,13 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                         val myRank = ranked.indexOfFirst { it.first == uid }
                         if (myRank in 0 until LEAGUE_PROMOTE_COUNT && tier > MIN_LEAGUE_TIER) {
                             tier -= 1
-                            resultMsg = "Promoted to ${leagueTierName(tier, _state.value.user.contentMode.isFaith)}! Keep it up."
-                            val promotedTo = leagueTierName(tier, _state.value.user.contentMode.isFaith)
+                            resultMsg = "Promoted to ${leagueTierName(tier, fitnessFaithFull(_state.value))}! Keep it up."
+                            val promotedTo = leagueTierName(tier, fitnessFaithFull(_state.value))
                             dataStore.edit { it[PrefKeys.MOMENT_PENDING] = "promoted:$promotedTo" }
                             evaluateMoments()
                         } else if (myRank >= 0 && ranked.size > LEAGUE_DEMOTE_COUNT && myRank >= ranked.size - LEAGUE_DEMOTE_COUNT) {
                             tier = (tier + 1).coerceAtMost(6)
-                            resultMsg = "Moved to ${leagueTierName(tier, _state.value.user.contentMode.isFaith)} this week. Every step still counts."
+                            resultMsg = "Moved to ${leagueTierName(tier, fitnessFaithFull(_state.value))} this week. Every step still counts."
                         }
                     } catch (_: Exception) { /* offline — rejoin at last-known tier, try the rollover again next open */ }
                 }

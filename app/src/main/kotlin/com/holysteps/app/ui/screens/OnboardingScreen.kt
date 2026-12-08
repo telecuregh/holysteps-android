@@ -54,6 +54,8 @@ fun OnboardingScreen(viewModel: AppViewModel) {
     var selectedGender by remember { mutableStateOf<UserGender?>(null) }
     var name by remember { mutableStateOf("") }
     var selectedGoals by remember { mutableStateOf(setOf<String>()) }
+    // Optional, after goals: how much faith shows in walks and workouts (Full unless they pick otherwise).
+    var fitnessFaith by remember { mutableStateOf(FitnessFaith.FULL) }
     // Everything they came for, in the order picked (several allowed). The first pick decides the opening tab.
     var personas by remember { mutableStateOf<List<Persona>>(emptyList()) }
     val personaCtx = androidx.compose.ui.platform.LocalContext.current
@@ -204,6 +206,13 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             SetupHeading("What are your goals?", "Choose all that matter to you.")
                             GoalsOptions(faith = faith, gender = selectedGender ?: UserGender.UNSET, selectedGoals = selectedGoals,
                                 onToggle = { g -> selectedGoals = if (g in selectedGoals) selectedGoals - g else selectedGoals + g })
+                            if (faith) {
+                                SetupHeading("Faith in your workouts?", "Optional. Your Faith tab stays the same either way, and you can change this anytime in Profile.")
+                                FitnessFaith.entries.forEach { f ->
+                                    OptionRow(when (f) { FitnessFaith.FULL -> "✝️"; FitnessFaith.LIGHT -> "📖"; FitnessFaith.OFF -> "👟" },
+                                        f.label, f.blurb, fitnessFaith == f, PurplePrimary) { fitnessFaith = f }
+                                }
+                            }
                             SetupHeading(if (faith) "When should we nudge you to pray?" else "When should we remind you to move?",
                                 if (faith) "A gentle daily reminder with your verse and streak." else "A gentle daily reminder with your steps and your reflection.")
                             ReminderTime.values().forEach { r ->
@@ -236,6 +245,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                                 lifeStage = if (isFemale) lifeStage ?: LifeStage.CYCLING else LifeStage.CYCLING,
                                 contentMode = contentMode ?: ContentMode.FAITH
                             )
+                            if (faith && fitnessFaith != FitnessFaith.FULL) viewModel.setFitnessFaith(fitnessFaith)
                         }
                     )
                 }

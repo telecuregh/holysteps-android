@@ -11735,3 +11735,183 @@ Next period in about {0} days
 Day
 Likely {0}
 Fertile {0}
+Gray parts are hidden on pictures you share.
+Map privacy
+Hide the start, end and private places on walks you share
+Before you share
+Shared pictures never show where a walk starts or ends. HolySteps hides at least 400 m at each end, plus a random extra picked once for each walk, and everything inside your private zones.
+The distance, time and steps on the picture count only the part people can see.
+I understand
+What others see
+Your full walk
+Others see
+Preview of the picture others will see
+Your settings hide the map on every share, so this picture has the numbers only, rounded down.
+Too little of this walk is left after the hidden parts, so the map stays off and the numbers are rounded down.
+Only you see this. Gray parts and your private zones are left off the picture.
+Not enough is left to show a map.
+Style
+recommended
+Route only
+The line of your walk, no streets or names
+Map
+Your route on the street map
+Sticker
+See-through route and numbers for stories
+Stats only
+Just the numbers, no route
+Hide on this walk
+At the start: {0}
+At the end: {0}
+Plus this walk's own random 100 to 300 m, and your private zones.
+Hide pace
+Hide start time
+Shows the day only
+This share is a picture. HolySteps doesn't post it anywhere: you pick where it goes next.
+Your usual audience
+Only me
+Pictures stay with you. The app asks before you send one anywhere.
+People I choose
+Family, friends or your church group, in a message you send.
+Anyone
+A public post. Route only, with no street map, is the safest look.
+Getting the picture ready…
+Share picture
+Share anyway?
+Your usual audience is Only me. The picture goes only where you send it next.
+Walk pictures you share never show where you start or finish. Hidden parts are left off the picture and out of its numbers, on old walks too.
+Hide the start and end
+{0} at each end
+Measured along your route, plus a random 100 to 300 m picked once for each walk.
+Private zones
+Nothing inside a zone is ever shown. Add your home, work, church, a school or family.
+No zones yet.
+Zone: Home
+Zone: Work
+Zone: Church
+Zone: School
+Zone: Family
+Zone: Other
+{0} across
+Add a zone
+Size: {0} across
+Finding you…
+Use where I am now
+Pick on the map
+Your location isn't available. Allow location for HolySteps, or pick the place on the map.
+Zone added.
+Turn on location, or open a recorded walk and add the zone from its share screen.
+Long-press the place to hide.
+Map for choosing a private zone
+Add {0} zone here
+Zones are kept only on this phone, encrypted. HolySteps never looks up an address on a server. Each circle's center is moved a little at random, once, so it doesn't point at the exact spot.
+Usual audience
+Shares are pictures you send yourself. HolySteps never posts your walks.
+On every share
+Hide pace on shares
+Hide map entirely
+Share the numbers only, rounded down
+Start and end hidden for privacy
+min
+I just walked {0} with HolySteps.
+I just finished a {0} prayer walk on HolySteps.
+Full
+Fitness only
+Prayer walks, scripture cues and faith challenges in your walks and workouts.
+Plain fitness while you move, with a verse at the finish.
+Walks and workouts with no faith content. Your Faith tab stays the same. Turn it back on anytime.
+Faith in Fitness
+Choose how much faith shows up in your walks and workouts. Your Faith tab stays the same.
+Free for everyone. Turn it back on anytime.
+They shall run, and not be weary; and they shall walk, and not faint.
+Thy word is a lamp unto my feet, and a light unto my path.
+The LORD is my strength and my shield; my heart trusted in him, and I am helped.
+Let us run with patience the race that is set before us.
+— {0} (KJV)
+Every step today was a choice you made for yourself.
+Done is better than perfect. You showed up.
+Small, steady moves add up to big change.
+You moved your body and cleared your head. Well done.
+Consistency beats intensity. See you next time.
+Strong legs, steady breath, a clearer mind.
+One more walk in the books. Be proud of it.
+One step at a time.
+Walking with God, one step at a time.
+Scripture cues
+Prayers and verses during your walk.
+Off while you walk. A verse at the finish.
+Fitness only. Turn it back on anytime.
+Faith in your workouts?
+Optional. Your Faith tab stays the same either way, and you can change this anytime in Profile.
+Music to walk with
+Seasonal step journey
+moving time
+elapsed time
+effort
+Effort
+From your heart rate during the walk.
+Estimated from your pace and time. Wear a ring or watch for heart-rate Effort.
+Solid
+Hard
+Very hard
+Effort adds up how hard and how long you moved. Your daily Effort feeds the Fitness & Freshness trend on the statistics screen.
+Splits
+Each mile of this walk.
+Each kilometer of this walk.
+Time
+Pace
+Elev
+Elevation
+From your phone's GPS altitude. Small wobbles under 3 m (10 ft) aren't counted as climbing.
+Heart-rate zones
+Based on an estimated max of {0} bpm for your age. From your ring or watch; it stays on this phone.
+Zone 1
+Zone 2
+Zone 3
+Zone 4
+Zone 5
+Max
+Show pace
+Off: walk stats lead with steps and time.
+Goals
+This month
+This year
+Set a target for steps, time, walks or distance, and a ring fills as you go.
+of {0}
+Distance
+goals
+Leave a box empty for no target.
+Minutes walking
+Distance (mi)
+Distance (km)
+Training log
+The last 8 weeks. Each dot is a day's walks, sized by distance.
+Fitness & Freshness
+The last 90 days, from each day's walking Effort.
+Fitness
+Form
+Walk a few times this week and your trend will start to show here.
+Fresh: you've rested more than you've trained lately. A good day for a longer walk.
+Balanced: your recent walks match your usual load. Keep it steady.
+Building: you've done more than usual this week. That's how fitness grows; plan an easier day soon.
+Tired: much more than usual lately. An easy day or rest will let your body catch up.
+Fitness is your average Effort over about six weeks: it rises slowly as you keep walking. Fatigue is the same over about one week, so it moves fast. Form is Fitness minus Fatigue: above zero you're fresh, below zero you're carrying recent work.
+Best efforts
+Your personal records. A new one gets a PR badge on its walk.
+Fastest mile
+Fastest 5K
+Fastest 10K
+Longest walk
+Most steps in a day
+Year in Steps {0}
+Steps of Faith {0}
+distance
+walks
+Time walking
+Longest goal streak
+Days at your step goal
+Top month
+{0} days
+Share my year
+The card shows totals only: never a map, a route or a place.
+PR

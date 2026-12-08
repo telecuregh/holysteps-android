@@ -200,6 +200,18 @@ internal object HealthConnectReader {
         return avg.toInt() to maxOf(avg, max).toInt()
     }
 
+    /**
+     * Every heart-rate sample between [startMs] and [endMs] as (epoch ms, bpm), oldest first, for heart-rate zones and
+     * the walk's Effort score. Empty when not allowed or nothing was recorded. Read on demand; nothing is stored.
+     */
+    suspend fun heartRateSamples(ctx: Context, startMs: Long, endMs: Long): List<Pair<Long, Int>> {
+        if (perm(HeartRateRecord::class) !in granted(ctx)) return emptyList()
+        val recs = client(ctx).readRecords(ReadRecordsRequest(HeartRateRecord::class,
+            TimeRangeFilter.between(Instant.ofEpochMilli(startMs), Instant.ofEpochMilli(endMs)), pageSize = 1000)).records
+        return recs.flatMap { r -> r.samples.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() } }
+            .filter { it.first in startMs..endMs && it.second in 30..230 }.sortedBy { it.first }
+    }
+
     /** One kind of data. [t] counts the parts tried ([0]) and the ones that failed ([1]). */
     private suspend fun <T> part(t: IntArray, name: String, block: suspend () -> T?): T? {
         t[0]++

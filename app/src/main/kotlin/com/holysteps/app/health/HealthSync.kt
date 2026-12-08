@@ -213,6 +213,14 @@ object HealthSync {
         }
     }
 
+    /** Heart-rate samples during one walk (epoch ms, bpm), for zones and Effort. Empty when not connected. Nothing is stored. */
+    suspend fun heartRateSamples(ctx: Context, startMs: Long, endMs: Long): List<Pair<Long, Int>> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || endMs <= startMs || !_ui.value.connected) return emptyList()
+        return try { HealthConnectReader.heartRateSamples(ctx, startMs, endMs) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            Log.w(TAG, "walk heart rate samples", e); emptyList()
+        }
+    }
+
     fun setUseSteps(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("use_steps", on).apply(); _ui.update { it.copy(useSteps = on) } }
     fun setCoachUse(ctx: Context, on: Boolean) { prefs(ctx).edit().putBoolean("coach_use", on).apply(); _ui.update { it.copy(coachUse = on) } }
 

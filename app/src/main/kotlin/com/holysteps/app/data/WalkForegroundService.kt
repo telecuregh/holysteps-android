@@ -186,7 +186,8 @@ class WalkForegroundService : Service(), WalkLive.Controller {
             )
             unit = (prefs?.get(PrefKeys.DISTANCE_UNIT))?.let { n -> DistanceUnit.entries.firstOrNull { it.name == n } }
                 ?: defaultDistanceUnit(Locale.getDefault().country)
-            faithMode = ContentMode.fromName(prefs?.get(PrefKeys.CONTENT_MODE)).isFaith
+            // Faith in Fitness: prayers and "Was this a prayer walk?" only at Full; Light and Fitness only get the neutral twins.
+            faithMode = prefs?.fitnessFaith()?.let { it == FitnessFaith.FULL } ?: true
             startWallMs = System.currentTimeMillis()
             startElapsed = SystemClock.elapsedRealtime(); waterSent.clear()
             lastStepElapsed = startElapsed
@@ -195,7 +196,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
             planVoice = TrainingCues.WalkPlanVoice()
             prayerAloud = prayer && a.gpsAvailable && (prefs?.get(PrefKeys.PRAYER_ALOUD) ?: false)
             if (prayer && a.gpsAvailable) {
-                val faith = ContentMode.fromName(prefs?.get(PrefKeys.CONTENT_MODE)).isFaith
+                val faith = faithMode
                 prayerSession = PrayerSession(applicationContext, scope, faith, prefs?.get(PrefKeys.PRAYER_ALOUD) ?: false,
                     seed = (startWallMs xor (startWallMs ushr 32)).toInt()) { m -> onPrayer(m) }
             }
@@ -328,7 +329,9 @@ class WalkForegroundService : Service(), WalkLive.Controller {
         }
         a.onFix(GpsFix(
             loc.latitude, loc.longitude, if (loc.hasAccuracy()) loc.accuracy else 99f,
-            if (loc.hasSpeed()) loc.speed else null, loc.elapsedRealtimeNanos / 1_000_000L
+            if (loc.hasSpeed()) loc.speed else null, loc.elapsedRealtimeNanos / 1_000_000L,
+            // Altitude for the elevation profile, unless the phone says it's unsure by more than 25 m.
+            altM = if (loc.hasAltitude() && !(android.os.Build.VERSION.SDK_INT >= 26 && loc.hasVerticalAccuracy() && loc.verticalAccuracyMeters > 25f)) loc.altitude else null
         ))
         // Prayer walk: not while paused, and never in a vehicle (no reading while driving).
         prayerSession?.let { s ->

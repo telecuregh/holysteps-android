@@ -347,6 +347,8 @@ object Backup {
                 if (total + f.length() <= MAX_WALK_BYTES) runCatching { LocalCrypto.open(f.readBytes()) }.getOrNull()?.let { plain -> total += f.length().toInt(); walks.put(f.name, android.util.Base64.encodeToString(plain, android.util.Base64.NO_WRAP)) }
             }
         root.put("walks", walks)
+        // Map privacy: the private zones and each walk's stored random trim, so a restored phone shares walks the same way.
+        MapPrivacyStore.backupText(app)?.let { root.put("mapPrivacy", it) }
         return root
     }
 
@@ -471,6 +473,7 @@ object Backup {
                 runCatching { File(dir, name).writeBytes(LocalCrypto.seal(LocalCrypto.open(android.util.Base64.decode(walks.optString(name), android.util.Base64.NO_WRAP)))) }
             }
         }
+        snapshot.optString("mapPrivacy").takeIf { it.isNotBlank() }?.let { runCatching { MapPrivacyStore.restoreText(app, it) } }
         // Keep backing up to the same place, now from this phone.
         if (keepBackingUp) {
             val old = recoveryCode(app)

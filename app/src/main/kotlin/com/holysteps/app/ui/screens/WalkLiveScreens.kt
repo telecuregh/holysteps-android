@@ -127,9 +127,9 @@ fun WalkLiveScreen(
         val f = finished ?: return@LaunchedEffect
         WalkLive.consumeFinished()
         if (!f.record.auto && f.record.activeSec >= 60) viewModel.completePrayerWalk(minutes = (f.record.activeSec / 60).coerceAtLeast(1), manualSteps = 0,
-            prayer = f.record.prayers > 0 && state.user.contentMode.isFaith)
+            prayer = f.record.prayers > 0 && fitnessFaithFull(state))
         // A prayer walk colours in the streets it crossed on each of my churches' prayer maps (squares only).
-        if (!f.record.auto && f.record.prayers > 0 && state.user.contentMode.isFaith) viewModel.addPrayerWalkToChurches(f.route)
+        if (!f.record.auto && f.record.prayers > 0 && fitnessFaithFull(state)) viewModel.addPrayerWalkToChurches(f.route)
         onFinished(f.record.id)
     }
 
@@ -165,6 +165,32 @@ fun WalkLiveScreen(
     Column(Modifier.fillMaxSize().background(BgDark)) {
         if (live.started) RecordingView(live, state, onBack, onOpenSafety)
         else SetupView(viewModel, state, startError, onBack, presetVenue, presetPlan, presetPrayer, onOpenSafety) { r -> startWithLocation(r) }
+    }
+}
+
+/**
+ * The quick "Scripture cues" switch on the walk setup screen, mirroring Profile > Faith in Fitness. On is Full. Off is
+ * Light (a verse at the finish only) unless the person already chose Fitness only, which it leaves as it is.
+ */
+@Composable
+internal fun ScriptureCuesToggle(level: FitnessFaith, onChange: (FitnessFaith) -> Unit) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Scripture cues", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    when (level) {
+                        FitnessFaith.FULL -> "Prayers and verses during your walk."
+                        FitnessFaith.LIGHT -> "Off while you walk. A verse at the finish."
+                        FitnessFaith.OFF -> "Fitness only. Turn it back on anytime."
+                    },
+                    color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp
+                )
+            }
+            Switch(checked = level == FitnessFaith.FULL, onCheckedChange = { on ->
+                onChange(if (on) FitnessFaith.FULL else if (level == FitnessFaith.OFF) FitnessFaith.OFF else FitnessFaith.LIGHT)
+            })
+        }
     }
 }
 
@@ -281,6 +307,11 @@ private fun SetupView(
 
         Spacer(Modifier.height(16.dp))
         BodyCard(viewModel, state)
+        // Faith in Fitness, in context: scripture and prayer cues during the walk on or off (off keeps a verse for the finish).
+        if (state.user.contentMode.isFaith) {
+            Spacer(Modifier.height(12.dp))
+            ScriptureCuesToggle(state.user.fitnessFaith) { viewModel.setFitnessFaith(it) }
+        }
         if (venue == WalkVenue.OUTDOOR) {
             Spacer(Modifier.height(12.dp))
             PrayerWalkToggle(state, prayer, onChange = { prayer = it }, onAloud = { viewModel.setPrayerAloud(it) },
@@ -450,7 +481,7 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
             Spacer(Modifier.height(10.dp))
         } else if (state.walkPrayer && live.venue == WalkVenue.OUTDOOR && !live.auto && live.gps == GpsState.NOT_USED) {
             Text(
-                "${PrayerWords.featureName(state.user.contentMode.isFaith)} needs location to know which places you pass. " +
+                "${PrayerWords.featureName(fitnessFaithFull(state))} needs location to know which places you pass. " +
                     "You can allow it in the phone's Settings, under Apps, HolySteps, Permissions.",
                 color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
             )

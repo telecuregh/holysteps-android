@@ -99,7 +99,7 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
         }
         Spacer(Modifier.height(12.dp))
         // Recorded by itself: was it a prayer walk? Yes counts as today's prayer (and keeps the streak).
-        if (record.auto && state.user.contentMode.isFaith && record.id !in prayerAnswers) {
+        if (record.auto && fitnessFaithFull(state) && record.id !in prayerAnswers) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface)
                 .border(1.dp, NeutralOverlay(0.08f), RoundedCornerShape(14.dp)).padding(14.dp)) {
                 Text("Was this a prayer walk?", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -124,20 +124,24 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
 
         if (record.hasRoute && route.size >= 2) {
             val marks = remember(prayed) { prayed.map { MapMark(it.lat, it.lon, it.kind.emoji, it.title) } }
-            WalkMap(route, Modifier.fillMaxWidth().height(260.dp), marks = marks)
+            // Owner's view: the parts never shown on shared pictures (map privacy) are drawn gray.
+            val shareTrim = rememberWalkTrim(record.id, route)
+            WalkMap(route, Modifier.fillMaxWidth().height(260.dp), marks = marks, shownToOthers = shareTrim?.visible)
             Spacer(Modifier.height(6.dp))
             BandLegend()
+            if (shareTrim != null) Text("Gray parts are hidden on pictures you share.", color = TextSubtle, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(12.dp))
         }
 
+        // Steps and time first; pace only for those who turned "Show pace" on (walkers can feel judged by pace).
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             WalkTile("time", formatClock(record.activeSec), "", Modifier.weight(1f))
+            WalkTile("steps", "%,d".format(record.steps), "", Modifier.weight(1f))
             WalkTile("distance", unit.valueText(record.distanceKm, 2), unit.short, Modifier.weight(1f))
-            WalkTile("avg pace", formatPace(record.avgKmh, unit), paceUnitLabel(unit), Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WalkTile("steps", "%,d".format(record.steps), "", Modifier.weight(1f))
+            if (state.walkShowPace) WalkTile("avg pace", formatPace(record.avgKmh, unit), paceUnitLabel(unit), Modifier.weight(1f))
             WalkTile("calories", "${record.kcal}", "kcal", Modifier.weight(1f))
             WalkTile("active minutes", "${record.activeMinutes}", "min", Modifier.weight(1f))
         }
@@ -147,9 +151,12 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
                 "Calories are the total for the walk, including what your body burns at rest.",
             color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp
         )
-        // Share the walk as a picture with the short link (only the numbers above: never the map, route or place).
-        val faithMode = state.user.contentMode.isFaith
-        com.holysteps.app.ui.ShareMomentButton(share = {
+        // Share the walk as a picture with the short link. A walk with a route opens the privacy-safe share sheet
+        // (trimmed route, numbers from the visible part only); a walk without one shares only the numbers above.
+        // Faith in Fitness decides the share card's faith line: on at Full and Light, the neutral line with Fitness only.
+        val faithMode = fitnessFaithOn(state)
+        if (record.hasRoute && route.size >= 2) WalkShareButton(record, route, prayerWalk = prayerAnswers[record.id] == true || prayed.isNotEmpty(), faith = faithMode, unit = unit)
+        else com.holysteps.app.ui.ShareMomentButton(share = {
             val prayerWalk = prayerAnswers[record.id] == true || prayed.isNotEmpty()
             val dist = "${unit.valueText(record.distanceKm, 2)} ${unit.short}"
             com.holysteps.app.ui.MomentShare(
@@ -205,6 +212,9 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
             Spacer(Modifier.height(4.dp))
             Text("Moderate and Brisk minutes count once, and Power minutes (running included) count twice, toward the $WEEKLY_ACTIVE_TARGET_MIN active minutes a week that health guidelines recommend.", color = TextSubtle, fontSize = 11.sp, lineHeight = 16.sp)
         }
+
+        // Training analytics: moving vs elapsed, Effort, splits, elevation, heart-rate zones, PR badges, the finish line.
+        WalkTrainingSection(state, record, route)
 
         Spacer(Modifier.height(16.dp))
         WalkCheckCard(record, unit)
@@ -377,6 +387,11 @@ fun WalkStatsScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
             Text("Strength workouts, program days, logged lifts and Form Coach sets. Guidelines suggest working all major muscle groups on 2 or more days a week.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
         }
 
+        // Training analytics, free: goals, training log, Fitness & Freshness, best efforts (replacing the old personal
+        // bests list), Year in Steps, and the Show pace choice.
+        Spacer(Modifier.height(16.dp))
+        WalkTrainingStats(viewModel, state, onOpenWalk)
+
         // Insights
         Spacer(Modifier.height(16.dp))
         Text("Insights", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -421,26 +436,13 @@ fun WalkStatsScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
             }
         }
 
-        // Personal bests
-        val longest = bests.longestKm; val fastest = bests.fastest; val steps = bests.mostSteps
-        if (longest != null || fastest != null) {
-            Spacer(Modifier.height(16.dp))
-            GlassCard(Modifier.fillMaxWidth()) {
-                Text("Personal bests", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Spacer(Modifier.height(6.dp))
-                if (longest != null) BestRow("📏 Longest walk", "${unit.distanceText(longest.distanceKm, 2)} · ${formatMinutes(longest.activeSec)}", longest, onOpenWalk)
-                if (fastest != null) BestRow("⚡ Fastest walk (10+ min)", "${formatPace(fastest.avgKmh, unit)} ${paceUnitLabel(unit)}", fastest, onOpenWalk)
-                if (steps != null) BestRow("👟 Most steps", "%,d".format(steps.steps), steps, onOpenWalk)
-            }
-        }
-
         // Recent walks
         Spacer(Modifier.height(16.dp))
         Text("Recent walks", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(Modifier.height(8.dp))
         val recent = state.walkRecords.sortedByDescending { it.startMs }.take(12)
         if (recent.isEmpty()) Text("No recorded walks yet. Tap Start a walk, or just start walking: HolySteps can record it for you.", color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
-        recent.forEach { WalkRow(it, unit, onOpenWalk, state.user.contentMode.isFaith) }
+        recent.forEach { WalkRow(it, unit, onOpenWalk, fitnessFaithOn(state), state.walkShowPace) }
         if (state.walkRecords.isNotEmpty() || state.activityLog.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             TextButton(onClick = { confirmWipe = true }) { Text("Delete all walks and activity history", color = Color(0xFFF87171), fontSize = 13.sp) }
@@ -470,7 +472,7 @@ private fun BestRow(title: String, value: String, r: WalkRecord, onOpen: (String
 }
 
 @Composable
-internal fun WalkRow(r: WalkRecord, unit: DistanceUnit, onOpen: (String) -> Unit, faith: Boolean = true) {
+internal fun WalkRow(r: WalkRecord, unit: DistanceUnit, onOpen: (String) -> Unit, faith: Boolean = true, showPace: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(BgSurface)
             .border(1.dp, NeutralOverlay(0.08f), RoundedCornerShape(14.dp)).clickable { onOpen(r.id) }.padding(12.dp),
@@ -489,7 +491,8 @@ internal fun WalkRow(r: WalkRecord, unit: DistanceUnit, onOpen: (String) -> Unit
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(unit.distanceText(r.distanceKm, 2), color = GreenText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text("${formatPace(r.avgKmh, unit)} ${paceUnitLabel(unit)}", color = TextSubtle, fontSize = 11.sp)
+            // Steps unless the person chose to see pace.
+            Text(if (showPace) "${formatPace(r.avgKmh, unit)} ${paceUnitLabel(unit)}" else "%,d steps".format(r.steps), color = TextSubtle, fontSize = 11.sp)
         }
     }
 }

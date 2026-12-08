@@ -384,6 +384,9 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable(Screen.WalkSummary.route) { entry -> SkyGlass {
                     WalkSummaryScreen(vm, state, id = entry.arguments?.getString("id").orEmpty(), onBack = { navController.popBackStack() })
                 } }
+                composable("map_privacy") { SkyGlass {
+                    com.holysteps.app.ui.screens.MapPrivacyScreen(onBack = { navController.popBackStack() }, unit = state.user.distanceUnit)
+                } }
                 composable(Screen.WalkStats.route) { SkyGlass {
                     WalkStatsScreen(vm, state, onBack = { navController.popBackStack() }, onOpenWalk = { go("walk_summary/$it") })
                 } }

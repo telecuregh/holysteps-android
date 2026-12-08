@@ -60,6 +60,24 @@ internal fun shareSeasonWalk(ctx: android.content.Context, walk: SeasonWalk) {
     try { ctx.startActivity(Intent.createChooser(send, com.holysteps.app.i18n.tr("Invite someone to walk with you")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
 }
 
+/** The season walk's neutral twin for Faith in Fitness "Fitness only": the same goal and progress, plain wording. */
+@Composable
+private fun SeasonNeutralCard(emoji: String, dayCount: Int, dayNumber: Int, km: Double, routeKm: Double, fraction: Float, unit: DistanceUnit, onOpen: () -> Unit) {
+    GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth().clickable { onOpen() }, glow = HarmonyGoldButton, warm = true) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(emoji, fontSize = 28.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Seasonal step journey", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Day $dayNumber of $dayCount", color = HarmonyAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text("${unit.valueText(km)} / ${unit.compactText(routeKm)}", color = TextMuted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        ProgressBar(progress = fraction, color = HarmonyGoldButton, modifier = Modifier.fillMaxWidth())
+    }
+}
+
 /** On Home, in Faith mode, from three weeks before the season walk until two weeks after it. */
 @Composable
 fun SeasonHomeCard(state: AppState, onOpen: (String) -> Unit, todayOverride: String? = null) {
@@ -67,6 +85,14 @@ fun SeasonHomeCard(state: AppState, onOpen: (String) -> Unit, todayOverride: Str
     val today = todayOverride ?: remember(state.todaySteps / 500, state.planClock) { todayString() }
     val walk = SeasonWalks.current(today, state.user.faithTradition == FaithTradition.ORTHODOX) ?: return
     val p = SeasonWalks.progress(walk, state.stepHistory, state.todaySteps, today)
+    // Faith in Fitness: the season walk is promoted only at Full. Once it has started it keeps its goal; with Fitness
+    // only it shows just the distance, without the day's reading or prayer.
+    val fitLevel = state.fitnessFaith()
+    if (!p.started && fitLevel != FitnessFaith.FULL) return
+    if (fitLevel == FitnessFaith.OFF && !p.ended) {
+        SeasonNeutralCard(walk.emoji, walk.dayCount, p.dayNumber, p.km.coerceAtMost(walk.routeKm), walk.routeKm, p.fraction, state.user.distanceUnit) { onOpen("season/${walk.id}") }
+        return
+    }
     val unit = state.user.distanceUnit
     val ctx = LocalContext.current
     GlassCard(
