@@ -115,6 +115,59 @@ object TrainingCues {
     const val FORM_READY = "I can see you. Start when you're ready."
     const val FORM_LOST = "I can't see you. Step back so your whole body is in the picture."
 
+    // ── Form Coach: coach-paced reps (CoachPacedSet, patent design-around P1) ──
+
+    const val PACED_HOLD = "Hold."
+    const val PACED_SET_DONE = "Set complete. Nice work."
+
+    /** What the coach says as each rep starts: "Go down.", "Curl up.", "Sit up.". */
+    fun pacedMove(exercise: FormExercise): String = CoachPacedSet.moveWord(exercise) + "."
+
+    /** Every line coach-paced reps can say that isn't a rep number (for Grace's recordings, see VoiceManifestTest). */
+    fun pacedLines(): List<String> = FormExercise.values().map { pacedMove(it) }.distinct() + PACED_HOLD + PACED_SET_DONE
+
+    /**
+     * What the coach says in coach-paced reps: the move as each rep starts, "Hold." at the bottom, then the rep's
+     * number as it's time to come back up. A rep the camera saw short of the target gets the same short correction
+     * Form Coach always used (never twice within [FormVoice.CORRECTION_GAP_MS]); every fifth rep gets a word of
+     * encouragement instead. These are the rep lines Grace already recorded ("seven.", "seven. Go a little deeper.").
+     */
+    class PacedVoice(private val exercise: FormExercise) {
+        private var lastCorrectionAt = NO_TIME
+        private var readySaid = false
+
+        /** The line for [call], or null to stay quiet (the countdown is beeps, not words). [nowMs] must only grow. */
+        fun onCall(call: CoachPacedSet.Call, nowMs: Long): FormVoice.Say? = when (call) {
+            is CoachPacedSet.Call.GetReady -> null
+            is CoachPacedSet.Call.Down -> FormVoice.Say(pacedMove(exercise), interrupt = true)
+            is CoachPacedSet.Call.Hold -> FormVoice.Say(PACED_HOLD, interrupt = true)
+            is CoachPacedSet.Call.Rep -> FormVoice.Say(repLine(call, nowMs), interrupt = true)
+            is CoachPacedSet.Call.Paused -> if (call.lost) FormVoice.Say(FORM_LOST, interrupt = false) else null
+            CoachPacedSet.Call.SetDone -> FormVoice.Say(PACED_SET_DONE, interrupt = false)
+        }
+
+        /** Before the set: "I can see you. Start when you're ready." once, the first time someone is in the picture. */
+        fun onSeen(personDetected: Boolean): FormVoice.Say? {
+            if (!personDetected || readySaid) return null
+            readySaid = true
+            return FormVoice.Say(FORM_READY, interrupt = false)
+        }
+
+        private fun repLine(c: CoachPacedSet.Call.Rep, nowMs: Long): String {
+            var line = "${spokenNumber(c.rep)}."
+            if (c.rep % 5 == 0) {
+                line += if (c.check == CoachPacedSet.Check.PASS) " Nice work." else " Keep going."
+            } else if (c.check == CoachPacedSet.Check.TRY_AGAIN &&
+                (lastCorrectionAt == NO_TIME || nowMs - lastCorrectionAt >= FormVoice.CORRECTION_GAP_MS)) {
+                lastCorrectionAt = nowMs
+                line += " " + shallowCorrection(exercise)
+            }
+            return line
+        }
+
+        private companion object { const val NO_TIME = Long.MIN_VALUE }
+    }
+
     /** The short correction for a rep that counted but was shallow. */
     fun shallowCorrection(exercise: FormExercise): String = when (exercise) {
         FormExercise.SQUAT, FormExercise.LUNGE -> "Go a little deeper."
@@ -124,6 +177,9 @@ object TrainingCues {
     }
 
     /**
+     * The voice for automatic camera rep counting, which is off and unreachable (FormCoachMode.AUTO_COUNT_ENABLED,
+     * pending attorney review); coach-paced reps use [PacedVoice]. Kept with the old mode.
+     *
      * Decides what Form Coach says aloud, frame by frame. A rep is counted out loud as soon as it lands, a shallow rep
      * gets a short correction (never twice within [CORRECTION_GAP_MS]), every fifth rep gets a word of encouragement,
      * and losing the person for [LOST_AFTER_MS] earns a gentle "I can't see you" that repeats no faster than

@@ -77,17 +77,14 @@ object UpgradeMoments {
             )
         }
 
-        // The biggest streak milestone reached and not yet celebrated.
-        val streak = maxOf(i.walkStreak, i.prayerStreak)
-        val prayerLed = i.faith && i.prayerStreak >= i.walkStreak
+        // The biggest prayer (or practice) streak milestone reached and not yet celebrated. The walking (step-goal)
+        // streak never triggers a moment: patent design-around P2, see StreakRewards.
+        val streak = i.prayerStreak
         STREAK_MILESTONES.filter { it <= streak && "streak$it" !in i.shown }.maxOrNull()?.let { m ->
             return UpgradeMoment(
                 "streak$m", "🔥", "$m days in a row!",
-                when {
-                    prayerLed -> "You've met with God $m days running. That's how lasting habits are built."
-                    i.faith -> "You've kept your walk going $m days running. Faith and fitness, one step at a time."
-                    else -> "You've kept going $m days running. That's how lasting habits are built."
-                },
+                if (i.faith) "You've met with God $m days running. That's how lasting habits are built."
+                else "You've kept going $m days running. That's how lasting habits are built.",
                 unlocks, NO_TRIAL_OFFER
             )
         }

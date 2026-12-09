@@ -12107,3 +12107,38 @@ Subscriptions in this app are purchased and managed securely through Google Play
 Renews until you cancel.
 On for you as soon as you pay, with 1 more place to share. Renews until you cancel.
 On for you as soon as you pay, with {0} more places to share. Renews until you cancel.
+Prayer streak milestones (3 · 7 · 14 · 30 · 100 days)
+Practice streak milestones (3 · 7 · 14 · 30 · 100 days)
+10 Walks
+50 Walks
+Check in, or connect a ring or watch, and each morning you'll see how ready your body is.
+The coach sets the pace and calls each rep, and your phone's camera checks your position at each hold — entirely on your device.
+The form coach needs your camera to check your position. Nothing is recorded or leaves your phone.
+The coach sets the pace and calls each rep. At each hold, the camera checks your position.
+Paused: step back into the picture, then tap Resume.
+Get ready
+Go down
+Come up
+Curl up
+Lower down
+Sit up
+Lie back
+Set complete
+in position
+In position
+Not quite
+Couldn't see you
+Steady pace
+Slow pace
+Tap Start to begin
+End set · {0} reps
+Go a little deeper.
+Lower your chest a bit more.
+Curl a bit higher.
+Come up a bit higher.
+Go down.
+Curl up.
+Sit up.
+Set complete. Nice work.
+What changed in Form Coach
+Form Coach now paces your reps. The coach sets the tempo and calls each rep, and at each hold the camera checks your position. Your past sets and badges are all still here.

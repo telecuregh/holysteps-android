@@ -123,6 +123,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                     com.holysteps.app.data.ReviewPrompt.maybeAsk(this@MainActivity, vm.state.value.user.walkStreak, vm.state.value.user.prayerStreak)
                 }
             }
+            // Patent design-around P2: walking-streak badges and step-goal pledges already earned stay earned (noted once).
+            androidx.compose.runtime.LaunchedEffect(state.loaded) {
+                if (state.loaded) runCatching { com.holysteps.app.data.LegacyStreakBadges.snapshotOnce(applicationContext, vm.state.value) }
+            }
             HolyStepsTheme(themeMode = state.themeMode) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.holysteps.app.data.LocalContentMode provides state.user.contentMode,

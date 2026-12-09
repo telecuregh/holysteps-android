@@ -9,26 +9,37 @@ import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseLandmark
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
+import com.holysteps.app.data.FormCoachMode
 import com.holysteps.app.data.FormExercise
 import kotlin.math.abs
 import kotlin.math.atan2
 
 /**
- * One rep-counter update emitted after every analyzed frame. The UI renders
- * this directly — no frame, image, or video is ever kept past this object.
+ * One update emitted after every analyzed frame. The UI renders this directly — no frame, image, or video is ever
+ * kept past this object. With coach-paced reps (the only mode the app offers) [reps] and [goodFormReps] stay 0: the
+ * frame only says where the body is ([personDetected], [keyAngleDegrees], [thighRatio]) and the coach does the counting.
  */
 data class FormCoachFrame(
     val reps: Int,
     val goodFormReps: Int,
     val formNote: String,
     val personDetected: Boolean,
-    val keyAngleDegrees: Int = 0
+    val keyAngleDegrees: Int = 0,
+    /** Squats and lunges: hip-to-knee height over shoulder-to-hip length (SquatDepth.ratio), when surely seen. */
+    val thighRatio: Float? = null
 )
 
 /**
- * Counts reps and gives live form feedback for [exercise], entirely on-device.
+ * Reads the body's position for [exercise] from the camera, entirely on-device.
  * Every camera frame is analyzed locally through ML Kit Pose Detection and then
  * discarded immediately — nothing is saved, recorded, or sent anywhere.
+ *
+ * Coach-paced reps (data/CoachPacedReps.kt, patent design-around P1): each frame only reports whether the whole body
+ * is in the picture and the key joint angle (plus the thigh ratio for squats and lunges). It never decides when a rep
+ * starts or ends and never counts; the coach calls the reps and checks these readings at each "Hold.".
+ *
+ * The automatic counting below (the angle state machine in [countAutomatically]) is kept but unreachable while
+ * [FormCoachMode.AUTO_COUNT_ENABLED] is false: PENDING ATTORNEY REVIEW (Kaia/Sword US 11,282,298 and 11,328,534).
  *
  * Depth is tracked with the classic three-point joint angle (hip-knee-ankle for
  * squats, shoulder-elbow-wrist for push-ups), using the same angle formula as
@@ -108,6 +119,39 @@ class FormCoachAnalyzer(
     }
 
     private fun handlePose(pose: Pose) {
+        if (FormCoachMode.AUTO_COUNT_ENABLED) countAutomatically(pose) else readPosition(pose)
+    }
+
+    /**
+     * Coach-paced reps: where the body is right now, and nothing else. The angle is the median of the last few frames
+     * so one jittery frame doesn't misread the position. No rep is started, ended or counted here.
+     */
+    private fun readPosition(pose: Pose) {
+        val raw = jointAngleFor(pose)
+        if (raw == null) {
+            missed++
+            if (missed >= LOST_FRAMES) {
+                recent.clear()
+                onFrame(FormCoachFrame(0, 0, "Step back so your full body is in frame", personDetected = false))
+            }
+            return
+        }
+        missed = 0
+        recent.addLast(raw)
+        while (recent.size > SMOOTH_FRAMES) recent.removeFirst()
+        val angle = recent.sorted()[recent.size / 2]
+        val stepBack = if (legExercise) "Step back so your whole body, feet included, is in frame" else "Step back so your full body is in frame"
+        if (!wholeBodyInView(pose)) { onFrame(FormCoachFrame(0, 0, stepBack, personDetected = false)); return }
+        val thigh = if (legExercise) thighRatio(pose) else null
+        if (legExercise && thigh == null) { onFrame(FormCoachFrame(0, 0, stepBack, personDetected = false)); return }
+        onFrame(FormCoachFrame(0, 0, "", personDetected = true, keyAngleDegrees = angle, thighRatio = thigh))
+    }
+
+    /**
+     * Automatic camera rep counting. NOT REACHABLE: [FormCoachMode.AUTO_COUNT_ENABLED] is false, pending attorney
+     * review (Kaia/Sword US 11,282,298 and 11,328,534). Kept unchanged so the feature isn't lost.
+     */
+    private fun countAutomatically(pose: Pose) {
         val raw = jointAngleFor(pose)
         if (raw == null) {
             missed++

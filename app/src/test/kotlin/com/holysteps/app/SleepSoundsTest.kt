@@ -40,6 +40,47 @@ class SleepSoundsTest {
         assertNotNull(night.settledAtMs)
     }
 
+    /**
+     * Patent design-around P3 (Hyfe US 12,004,851): whether a sound is a cough never depends on how its energy is
+     * spread across frequencies, and each event lasts as long as the sound does (no fixed-length snippet).
+     */
+    @Test fun coughRuleIgnoresTheLowFrequencyShareAndEventsKeepTheirOwnLength() {
+        fun night(low: Double): SleepSounds.Night {
+            val start = 5_000_000L
+            val d = SleepSounds.Detector(start)
+            var t = start
+            fun play(f: SleepSounds.Frame, frames: Int) = repeat(frames) { d.feed(t, f); t += 100 }
+            play(quiet, 100)
+            listOf(2, 4, 7).forEach { frames -> play(SleepSounds.Frame(-30.0, 0.25, low), frames); play(quiet, 50) }
+            play(quiet, 600)
+            return d.finish(t)
+        }
+        val boomy = night(low = 0.95); val hissy = night(low = 0.05); val usual = night(low = 0.3)
+        assertEquals(3, boomy.coughs); assertEquals(3, hissy.coughs); assertEquals(3, usual.coughs)
+        assertEquals(usual.log, boomy.log)
+        // Variable length: each cough is as long as the sound was (200, 400 and 700 ms), not a fixed clip.
+        assertEquals(listOf(200, 400, 700), usual.log.filter { it.kind == SleepSounds.Kind.COUGH }.map { it.durationMs })
+        // The rule is the time-domain shape alone.
+        assertTrue(SleepSounds.isCough(durationMs = 300, attackMs = 0, peakOverFloorDb = 20.0, zcr = 0.25))
+        assertFalse("too long", SleepSounds.isCough(1_100, 0, 20.0, 0.25))
+        assertFalse("too slow to peak", SleepSounds.isCough(600, 300, 20.0, 0.25))
+        assertFalse("too soft", SleepSounds.isCough(300, 0, 12.0, 0.25))
+        assertFalse("snore-like hum", SleepSounds.isCough(300, 0, 20.0, 0.09))
+    }
+
+    @Test fun shortSuddenSnoresAreNeverCoughs() {
+        val start = 0L
+        val d = SleepSounds.Detector(start)
+        var t = start
+        fun play(f: SleepSounds.Frame, frames: Int) = repeat(frames) { d.feed(t, f); t += 100 }
+        play(quiet, 100)
+        // Loud, short, sudden rumbles with a snore's low zero-crossing rate, every 4 seconds.
+        repeat(10) { play(SleepSounds.Frame(-30.0, 0.09, 0.9), 4); play(quiet, 36) }
+        val night = d.finish(t)
+        assertEquals(0, night.coughs)
+        assertTrue(night.snores >= 8)
+    }
+
     @Test fun ownNarrationIsIgnored() {
         val d = SleepSounds.Detector(0L)
         var t = 0L
