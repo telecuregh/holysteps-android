@@ -16,6 +16,7 @@ class FeatureSearchTest {
         assertTrue(FeatureSearch.search(faith, "OURA").any { it.route == "health_connect" })
         assertTrue(FeatureSearch.search(faith, "period").any { it.route == "cycle" })
         assertTrue(FeatureSearch.search(faith, "baby").any { it.route == "new_parents" })
+        assertTrue(FeatureSearch.search(faith, "break habit").any { it.route == "journeys" })
     }
 
     @Test fun findsSessionsAndStories() {

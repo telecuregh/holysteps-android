@@ -63,7 +63,7 @@ sealed class Screen(val route: String, val label: String) {
     object WalkLive    : Screen("walk_live?go={go}&venue={venue}&plan={plan}&prayer={prayer}", "Walk")
     object WalkSummary : Screen("walk_summary/{id}", "Walk summary")
     object WalkStats   : Screen("walk_stats", "Activity statistics")
-    object Journeys    : Screen("journeys", "Bible Journeys")
+    object Journeys    : Screen("journeys", "Journeys")
     object FormCoach   : Screen("form_coach", "Form Coach")
     object Challenges  : Screen("challenges", "Challenges")
     object Leagues      : Screen("leagues", "Leagues")
@@ -395,6 +395,14 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                     WalkStatsScreen(vm, state, onBack = { navController.popBackStack() }, onOpenWalk = { go("walk_summary/$it") })
                 } }
                 composable(Screen.Journeys.route)    { SkyGlass { JourneysScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable("outcome_journey/{id}") { entry -> SkyGlass {
+                    OutcomeJourneyScreen(
+                        id = entry.arguments?.getString("id").orEmpty(),
+                        faith = state.user.contentMode.isFaith,
+                        onNavigate = go,
+                        onBack = { navController.popBackStack() }
+                    )
+                } }
                 composable("search") { SkyGlass { com.holysteps.app.ui.screens.SearchScreen(state, onNavigate = { r -> navController.popBackStack(); go(r) }, onBack = { navController.popBackStack() }) } }
                 composable("sleep") { SkyGlass { com.holysteps.app.ui.screens.SleepScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 // Men's / Women's Mental Health: the hub (sessions, Bible stories) and its talks library. hub = "men" | "women".
