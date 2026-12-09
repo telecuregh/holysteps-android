@@ -67,7 +67,7 @@ fun BodyEnergyScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
                             "A flare or an empty day becomes a rest day: no step goal, and your walking streak is safe.",
                             "A low day eases your goal, so you're never pushed into a crash.",
                             "Over time you see your own patterns, and can share a 30-day summary with your doctor.",
-                            "It stays on this phone. It's a log, not medical advice.",
+                            "It stays on this phone, and in your encrypted backup if you turn that on. It's a log, not medical advice.",
                         ), "✓", Teal)
                     }
                 }
@@ -153,7 +153,7 @@ fun BodyEnergyScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
                 CarePill("Delete my log", Flare, Modifier.weight(1f)) { confirmDelete = true }
             }
             Spacer(Modifier.height(12.dp))
-            Text("Everything here stays on this phone. HolySteps doesn't diagnose or treat anything; talk with your doctor about your care.",
+            Text("Everything here stays on this phone, and in your encrypted backup if you turn that on. HolySteps doesn't diagnose or treat anything; talk with your doctor about your care.",
                 color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 24.dp))
         }
     }

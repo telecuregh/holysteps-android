@@ -52,7 +52,8 @@ class AppTelemetryTest {
             "rewards" to "rewards", "habit_circles" to "circles", "testimony_wall" to "testimonies", "church/{id}" to "church",
             "live_room?ct={ct}&cid={cid}&rid={rid}" to "live_rooms", "pricing" to "plans", "account" to "account",
             "backup" to "backup", "link_computer" to "link_computer", "search" to "search", "my_reminders" to "notifications",
-            "onboarding" to "onboarding", "mens_health" to "mens", "breath_pace" to "breathe", "mindful_walk" to "walk",
+            "onboarding" to "onboarding", "mens_health" to "health", "breath_pace" to "breathe", "mindful_walk" to "walk",
+            "journeys" to "journeys",
             "join?c={c}&t={t}" to "community", "legal/{doc}" to "settings", "prayer_garden" to "prayer_garden",
         )
         expected.forEach { (route, key) -> assertEquals(route, key, ScreenKeys.keyFor(route, faith = true)) }

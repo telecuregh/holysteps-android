@@ -109,7 +109,7 @@ fun BabyScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> Unit
                     Spacer(Modifier.height(8.dp))
                     CarePill("Join a baby shared with me", Sky, Modifier.fillMaxWidth()) { sharing = true }
                     Spacer(Modifier.height(8.dp))
-                    Text("Everything stays on this phone. A guide, not medical advice.", color = TextMuted, fontSize = 11.sp)
+                    Text("Everything stays on this phone, and in your encrypted backup if you turn that on. A guide, not medical advice.", color = TextMuted, fontSize = 11.sp)
                 }
             }
             return@Column
@@ -773,7 +773,7 @@ private fun SleepTab(context: Context, data: BabyData, baby: BabyLog.Baby, now: 
         Spacer(Modifier.height(12.dp))
         Text("Delete the whole baby tracker", color = Alert, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { confirmAll = true }.padding(6.dp))
-        Text("Everything here stays on this phone. A guide for parents, not medical advice.", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+        Text("Everything here stays on this phone, and in your encrypted backup if you turn that on. A guide for parents, not medical advice.", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

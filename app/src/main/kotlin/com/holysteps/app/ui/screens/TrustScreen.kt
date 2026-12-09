@@ -21,7 +21,7 @@ fun TrustScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
         Block("🔒 Your data", listOf(
             "We do not sell your personal information. There are no ad networks in HolySteps.",
             "To keep your account secure, we record your phone model, app version, sign-ins and the city and country you connect from. We never collect what you write, log, pray or listen to.",
-            "We also keep a 90-day list of the screens you open (never health areas). Turn it off with “Share app activity with HolySteps” in Profile → Your data.",
+            "A 90-day list of the non-health screens you open stays off unless you turn on “Share app activity with HolySteps” in Profile → Your data.",
             "Your mood check-ins stay on your phone. Your journal and prayers are only copied off it if you turn on backup.",
             "Backup is encrypted with a recovery code only you hold. We can't open it and we can't recover the code for you.",
             "Sharing your cycle with your partner sends only your phase dates, never symptoms, notes or moods. You choose how long the code works.",

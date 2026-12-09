@@ -108,8 +108,8 @@ fun BackupScreen(onBack: () -> Unit) {
                 } else {
                     CareBullets(listOf(
                         "Your settings, streaks, journals, prayers, Bible highlights, walks, medicines, health logs (cycle, blood pressure, headaches, temperature), Body & energy and the baby tracker, backed up every hour.",
-                        "Locked on this phone with a recovery code that only you have. We can't open it unless you add a recovery email, which lets us help you restore.",
-                        "On a new phone, enter the code and everything comes back.",
+                        "Locked on this phone with a recovery code that only you have. We can't open it — unless you tick the box to let HolySteps keep a sealed copy of your code, which is what lets us help you restore.",
+                        "On a new phone, enter the code and your backup comes back. If HolySteps keeps a copy of your code, your cycle and pregnancy records also need the second key from your device keychain.",
                     ), "✓", Green)
                     Spacer(Modifier.height(10.dp))
                     CarePill("Turn on backup", Green, Modifier.fillMaxWidth(), filled = true) {

@@ -12004,3 +12004,17 @@ Live voice rooms are for adults 18 and older. Add your birth year in Profile to 
 Live voice is for adults
 Add your birth year in Profile. Everything else in HolySteps, and crisis help, stays available.
 🎙️  Live rooms
+By creating an account you agree to the Terms of Service and Privacy Policy
+We keep your username, your recovery email and the locked data your phone sends
+Everything stays on this phone, and in your encrypted backup if you turn that on. A guide, not medical advice.
+Everything here stays on this phone, and in your encrypted backup if you turn that on. A guide for parents, not medical advice.
+Locked on this phone with a recovery code that only you have. We can't open it — unless you tick the box to let HolySteps keep a sealed copy of your code, which is what lets us help you restore.
+On a new phone, enter the code and your backup comes back. If HolySteps keeps a copy of your code, your cycle and pregnancy records also need the second key from your device keychain.
+It stays on this phone, and in your encrypted backup if you turn that on. It's a log, not medical advice.
+Everything here stays on this phone, and in your encrypted backup if you turn that on. HolySteps doesn't diagnose or treat anything; talk with your doctor about your care.
+Two quick logs that help you and your doctor see patterns. Private: they stay on your phone. If you turn on backup they go in it, locked with your recovery code — and sealed with a second key your phone keeps if you also turn on email recovery.
+A 90-day list of the non-health screens you open stays off unless you turn on “Share app activity with HolySteps” in Profile → Your data.
+This only happens while a walk or run is being recorded, and a notification shows while it does. The route is stored on this phone, and in your encrypted backup if you turn that on, locked with your recovery code.
+This only happens while a walk or run is being recorded, and a notification shows while it does. The route is stored on this phone, and in your encrypted backup if you turn that on, locked with your recovery code. 
+The route is stored on this phone, and in your encrypted backup if you turn that on, locked with your recovery code
+This only happens while a walk or run is being recorded, and a notification shows while it does

@@ -217,7 +217,7 @@ private fun CreateForm(onDone: (email: String) -> Unit) {
             if (Backup.recoveryCode(context) == null) newCode = Vault.newRecoveryCode() else submit(null)
         }
         ErrorText(error)
-        Text("By creating an account you agree to the Terms of Use and Privacy Policy. We keep your username, your recovery email and the locked data your phone sends. ${Recovery.PRIVACY_NOTE}",
+        Text("By creating an account you agree to the Terms of Service and Privacy Policy. We keep your username, your recovery email and the locked data your phone sends. ${Recovery.PRIVACY_NOTE}",
             color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }

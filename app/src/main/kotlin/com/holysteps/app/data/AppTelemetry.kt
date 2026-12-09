@@ -31,7 +31,7 @@ import java.util.UUID
  *    launch of a new version. Always sent: the account's devices and sign-ins are kept for its security.
  *  - screens: which screen keys were opened and when, in batches (at most once a minute while open, and when the app
  *    goes to the background), only while "Share app activity with HolySteps" is on. It is OFF until the person turns it
- *    on (Profile). Health screens are only ever sent as "health" (ScreenKeys).
+ *    on (Profile). Health screens are not recorded at all (not even as "health").
  *
  * The hello carries the phone's model, never the name the person gave their phone, and no time zone: where the
  * connection comes from is worked out on the server, to the city and country only.
@@ -122,21 +122,26 @@ object AppTelemetry {
 
     // ── Screens ───────────────────────────────────────────────────────────────
 
-    /** A NavHost destination (the NavController's listener): sent as its allowlist key, health screens as "health". */
+    /** A NavHost destination (the NavController's listener): sent as its allowlist key; health screens are dropped. */
     fun screen(route: String?, faith: Boolean, arg: (String) -> String?) {
         val c = app ?: return
         if (!shareOn(c)) return
-        record(c, ScreenKeys.keyFor(route, faith, arg))
+        val key = ScreenKeys.keyFor(route, faith, arg)
+        if (key == ScreenKeys.HEALTH) return
+        record(c, key)
     }
 
     /** A screen that isn't a NavHost route (sign-in, the plans sheet), by its allowlist key. */
     fun screenKey(key: String) {
         val c = app ?: return
         if (!shareOn(c)) return
-        record(c, ScreenKeys.allowed(key))
+        val allowed = ScreenKeys.allowed(key)
+        if (allowed == ScreenKeys.HEALTH) return
+        record(c, allowed)
     }
 
     private fun record(c: Context, key: String) {
+        if (key == ScreenKeys.HEALTH) return
         batch.add(key, System.currentTimeMillis())
         flushScreens(c, background = false)
     }

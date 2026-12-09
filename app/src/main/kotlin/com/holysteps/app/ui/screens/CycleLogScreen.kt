@@ -73,7 +73,7 @@ fun CycleLogScreen(onBack: () -> Unit) {
     val todayMood = moods.lastOrNull { it.first == today }?.second
     val recent = moods.takeLast(14)
 
-    DetailScreen("🌸 CYCLE", "Mood and tests", "Two quick logs that help you and your doctor see patterns. Private: they stay on your phone.", PinkCycle, onBack) {
+    DetailScreen("🌸 CYCLE", "Mood and tests", "Two quick logs that help you and your doctor see patterns. Private: they stay on your phone. If you turn on backup they go in it, locked with your recovery code — and sealed with a second key your phone keeps if you also turn on email recovery.", PinkCycle, onBack) {
         GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
             Text("How is your mood today?", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))

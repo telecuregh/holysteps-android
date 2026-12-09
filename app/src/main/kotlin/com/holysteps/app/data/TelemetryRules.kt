@@ -12,7 +12,7 @@ object ScreenKeys {
 
     /** The server's allowlist. Anything else is stored as "other" there, and sent as [OTHER] from here. */
     val ALLOWLIST: Set<String> = setOf(
-        "home", "faith", "bible", "bible_reader", "bible_studies", "devotionals", "sermon", "prayer", "prayer_list", "prayer_garden",
+        "home", "faith", "bible", "bible_reader", "bible_studies", "journeys", "devotionals", "sermon", "prayer", "prayer_list", "prayer_garden",
         "verse_memory", "duels", "quiz", "hymns", "music", "sanctuary", "listen", "declarations", "sleep", "kids", "true_stories",
         "fitness", "walk", "workout", "form_coach", "programs", "challenges", "leagues", "rewards", "community", "circles",
         "testimonies", "church", "live_rooms", "profile", "settings", "plans", "paywall", "account", "backup", "link_computer",
@@ -29,7 +29,12 @@ object ScreenKeys {
         "women_care", "preg_tools", "new_parents", "np_helpers", "np_nights", "np_sessions", "np_session", "np_safety", "baby",
         "vitality", "mind", "mind_talks", "mind_tracks", "mind_track", "men_mood", "men_care",
         "blood_pressure", "numbers", "temperature", "headaches", "body", "trends", "health_connect", "calm_check", "food_water",
-        "weekly_report", "health_helper", "about_you", "whole_you", "check_in", "doctor_summary",
+        "weekly_report", "health_helper", "about_you", "whole_you", "check_in", "doctor_summary", "outcome_journey",
+        // The men's health hub (age-aware checkups, energy and practical health guidance). It was the one health area
+        // that still reached the screen timeline, as "mens" — the privacy policy says EVERY health area is never
+        // recorded, so it belongs here with the rest. keyFor checks isHealthBase before the KEYS map, so the
+        // "mens_health" to "mens" entry below is now unreachable and kept only so the route stays documented.
+        "mens_health",
     )
     private val HEALTH_PREFIXES = listOf(
         "cycle", "freedom", "preg", "np_", "baby", "menopause", "postpartum", "mind_", "mood", "symptom", "medic",
@@ -53,7 +58,7 @@ object ScreenKeys {
         "sleep" to "sleep", "kids" to "kids", "kids_mode" to "kids", "breath_pace" to "breathe",
         "spatial_sanctuary" to "sanctuary",
         "walk_session" to "walk", "walk_live" to "walk", "walk_summary" to "walk", "walk_stats" to "walk", "walk_tracking" to "walk", "map_privacy" to "walk",
-        "prayer_walk" to "walk", "mindful_walk" to "walk", "journeys" to "walk", "bible_walk" to "walk", "season" to "walk",
+        "prayer_walk" to "walk", "mindful_walk" to "walk", "journeys" to "journeys", "bible_walk" to "walk", "season" to "walk",
         "safety" to "walk", "adaptive_coach" to "fitness", "coach" to "workout", "coach_routine" to "workout",
         "strength_log" to "workout", "form_coach" to "form_coach", "programs" to "programs", "program" to "programs",
         "challenges" to "challenges", "family_relay" to "challenges", "leagues" to "leagues", "faith_leagues" to "leagues",
