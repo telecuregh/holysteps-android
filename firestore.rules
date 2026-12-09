@@ -624,24 +624,60 @@ service cloud.firestore {
     }
 
     // ---------------- Invite codes ----------------
-    // code -> { type, targetId, createdBy, createdAt }. Lets a client
+    // code -> v2 { v?: 2, type, targetId, createdAt, exp } (no creator; legacy { type, targetId, createdBy, createdAt }
+    // stays readable). Lets a client
     // resolve a shared code to a group id without a Cloud Function.
     // Single lookup by exact code only. Listing the collection would let anyone enumerate every
     // code and walk into every private group, so `list` is denied.
+    // v2 invite (CONTRACT.md 2.2): {v?: 2, type, targetId, createdAt, exp}. It names no creator: the right to publish a
+    // code comes from the target itself. The caller must hold the target (a sealed group's member; a partner link's,
+    // pair's or church's owner, or a church leader) and the target's current inviteCode must be this very code (the
+    // same batch is fine). So nobody can point a code at someone else's group, and a code nobody stored on its target
+    // can't be published. exp (TTL) is at most 30 days; whoever holds the target may push it forward (refresh), e.g. a
+    // church leader opening the invite screen.
+    function inviteTargetOk(code, d) {
+      let t = d.type;
+      let id = d.targetId;
+      return id is string
+        && ((t == 'sg' && id.matches('^[A-Za-z0-9]{20}$')
+              && request.auth.uid in getAfter(/databases/$(database)/documents/sg/$(id)).data.memberUids
+              && getAfter(/databases/$(database)/documents/sg/$(id)).data.inviteCode == code)
+          || (t == 'partnerLink' && id.matches('^[A-Za-z0-9_-]{1,128}$')
+              && getAfter(/databases/$(database)/documents/partnerLinks/$(id)).data.ownerUid == request.auth.uid
+              && getAfter(/databases/$(database)/documents/partnerLinks/$(id)).data.inviteCode == code)
+          || (t == 'accountabilityPair' && id.matches('^[A-Za-z0-9_-]{1,128}$')
+              && getAfter(/databases/$(database)/documents/accountabilityPairs/$(id)).data.ownerUid == request.auth.uid
+              && request.auth.uid in getAfter(/databases/$(database)/documents/accountabilityPairs/$(id)).data.memberUids
+              && getAfter(/databases/$(database)/documents/accountabilityPairs/$(id)).data.inviteCode == code)
+          || (t == 'church' && id.matches('^[A-Za-z0-9_-]{1,128}$')
+              && (getAfter(/databases/$(database)/documents/churches/$(id)).data.ownerUid == request.auth.uid
+                  || request.auth.uid in getAfter(/databases/$(database)/documents/churches/$(id)).data.adminUids)
+              && request.auth.uid in getAfter(/databases/$(database)/documents/churches/$(id)).data.memberUids
+              && getAfter(/databases/$(database)/documents/churches/$(id)).data.inviteCode == code));
+    }
+    function inviteV2Shape(d) {
+      return d.keys().hasOnly(['v', 'type', 'targetId', 'createdAt', 'exp'])
+        && d.keys().hasAll(['type', 'targetId', 'createdAt', 'exp'])
+        && d.get('v', 2) == 2
+        && d.type in ['sg', 'partnerLink', 'accountabilityPair', 'church']
+        && d.createdAt is number;
+    }
+
     match /inviteCodes/{code} {
       allow get: if isSignedIn();
       allow list: if false;
-      // New apps (CONTRACT.md 2.2): a sealed group's code, with no creator and an expiry (TTL on exp).
+      // New apps (CONTRACT.md 2.2): the v2 shape, no creator, an expiry (TTL on exp). Works with the switch off.
       allow create: if isSignedIn()
-        && request.resource.data.keys().hasOnly(['type', 'targetId', 'createdAt', 'exp'])
-        && request.resource.data.keys().hasAll(['type', 'targetId', 'createdAt', 'exp'])
-        && request.resource.data.type == 'sg'
-        && request.resource.data.targetId is string && request.resource.data.targetId.matches('^[A-Za-z0-9]{20}$')
-        && request.auth.uid in getAfter(/databases/$(database)/documents/sg/$(request.resource.data.targetId)).data.memberUids
-        && getAfter(/databases/$(database)/documents/sg/$(request.resource.data.targetId)).data.inviteCode == code
-        && request.resource.data.createdAt is number
+        && inviteV2Shape(request.resource.data)
         && sfExp(request.resource.data.exp, 0, sfDays(30))
-        && code.size() <= 40 && code.matches('^[A-Za-z0-9-]+$');
+        && code.size() <= 40 && code.matches('^[A-Za-z0-9-]+$')
+        && inviteTargetOk(code, request.resource.data);
+      // Refresh: only exp moves forward (≤ 30 days from now), by whoever holds the target, while it still uses this code.
+      allow update: if isSignedIn()
+        && inviteV2Shape(resource.data)
+        && onlyChanged(['exp'])
+        && sfExp(request.resource.data.exp, 0, sfDays(30))
+        && inviteTargetOk(code, resource.data);
       // Old apps: the old shape, which names its creator. Only while sfLegacyWrites is on.
       allow create: if sfLegacyWrites() && isSignedIn()
         && request.resource.data.keys().hasOnly(['type', 'targetId', 'createdBy', 'createdAt'])
@@ -652,7 +688,7 @@ service cloud.firestore {
         && request.resource.data.targetId.matches('^[A-Za-z0-9_-]+$')
         && request.resource.data.createdAt is number
         && code.size() <= 40 && code.matches('^[A-Za-z0-9-]+$');
-      allow update, delete: if false;
+      allow delete: if false;
     }
 
     // ---------------- Licenses (admin-issued comp/gift access codes) ----------------

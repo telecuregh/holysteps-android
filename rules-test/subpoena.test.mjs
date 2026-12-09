@@ -192,6 +192,71 @@ test("invite codes: new codes carry no creator and expire; old-shape codes only 
   await assertFails(setDoc(doc(as(off, "ama"), "inviteCodes/CIRCLE-OLD1"), legacy));
 });
 
+// v2 invites for pairs and churches (integration, Dec 9): no creator uid; the right to publish comes from the target.
+const inv2 = (type, targetId, extra = {}) => ({ v: 2, type, targetId, createdAt: now(), exp: exp(30 * DAY - 60_000), ...extra });
+const seedPairsAndChurch = (env) => seed(env, async d => {
+  await setDoc(doc(d, "partnerLinks/link1"), { ownerUid: "ama", ownerName: "", partnerUid: "", partnerName: "", status: "PENDING",
+    inviteCode: "LINK-ABCDEFGHJK", createdAt: now(), updatedAt: now() });
+  await setDoc(doc(d, "accountabilityPairs/pair1"), { memberUids: ["ama"], ownerUid: "ama", inviteCode: "PAIR-ABCDEFGHJK", createdAt: now() });
+  await setDoc(doc(d, "churches/ch1"), { name: "Grace", ownerUid: "ama", adminUids: ["ama", "kofi"], memberUids: ["ama", "kofi", "efua"],
+    inviteCode: "CHURCH-ABCDEFGHJK", createdAt: now() });
+});
+
+test("v2 invites (pair, partner link, church): no creator, only the target's holder, only the target's current code, with the switch off", async () => {
+  for (const env of [on, off]) {
+    await seedPairsAndChurch(env);
+    const ama = as(env, "ama");
+    await assertSucceeds(setDoc(doc(ama, "inviteCodes/LINK-ABCDEFGHJK"), inv2("partnerLink", "link1")));
+    await assertSucceeds(setDoc(doc(ama, "inviteCodes/PAIR-ABCDEFGHJK"), inv2("accountabilityPair", "pair1")));
+    await assertSucceeds(setDoc(doc(ama, "inviteCodes/CHURCH-ABCDEFGHJK"), inv2("church", "ch1")));
+    // `v` may be left out (the sealed-group codes already shipped that way).
+    const { v: _v, ...noV } = inv2("church", "ch1");
+    await env.clearFirestore(); await seedPairsAndChurch(env);
+    await assertSucceeds(setDoc(doc(ama, "inviteCodes/CHURCH-ABCDEFGHJK"), noV));
+    // A church leader (not the owner) may publish the church's code; an ordinary member may not.
+    await env.clearFirestore(); await seedPairsAndChurch(env);
+    await assertSucceeds(setDoc(doc(as(env, "kofi"), "inviteCodes/CHURCH-ABCDEFGHJK"), inv2("church", "ch1")));
+    await env.clearFirestore(); await seedPairsAndChurch(env);
+    await assertFails(setDoc(doc(as(env, "efua"), "inviteCodes/CHURCH-ABCDEFGHJK"), inv2("church", "ch1")));
+    // Strangers can't point a code at someone else's link, pair or church.
+    for (const [c, t, id] of [["LINK-ABCDEFGHJK", "partnerLink", "link1"], ["PAIR-ABCDEFGHJK", "accountabilityPair", "pair1"]]) {
+      await assertFails(setDoc(doc(as(env, "mallory"), `inviteCodes/${c}`), inv2(t, id)));
+    }
+    // Only the target's current code; no creator field; exp required and ≤ 30 days; no unknown type or odd id.
+    await assertFails(setDoc(doc(ama, "inviteCodes/LINK-OTHERCODE2"), inv2("partnerLink", "link1")));
+    await assertFails(setDoc(doc(ama, "inviteCodes/LINK-ABCDEFGHJK"), inv2("partnerLink", "link1", { createdBy: "ama" })));
+    await assertFails(setDoc(doc(ama, "inviteCodes/LINK-ABCDEFGHJK"), inv2("partnerLink", "link1", { exp: exp(31 * DAY) })));
+    await assertFails(setDoc(doc(ama, "inviteCodes/LINK-ABCDEFGHJK"), inv2("partnerLink", "link1", { exp: now() + DAY })));
+    await assertFails(setDoc(doc(ama, "inviteCodes/LINK-ABCDEFGHJK"), inv2("partnerLink", "link1", { v: 1 })));
+    await assertFails(setDoc(doc(ama, "inviteCodes/LINK-ABCDEFGHJK"), inv2("faithLeague", "link1")));
+    await assertFails(setDoc(doc(ama, "inviteCodes/LINK-ABCDEFGHJK"), inv2("partnerLink", "../users/ama")));
+  }
+});
+
+test("v2 invites: a new code and the target's change go in one batch; the holder refreshes exp; nobody else, nothing else", async () => {
+  await seedPairsAndChurch(off);
+  const ama = as(off, "ama");
+  // The church owner removes a member: new code on the church and its invite in the same batch.
+  const b = writeBatch(ama);
+  b.update(doc(ama, "churches/ch1"), { inviteCode: "CHURCH-NEWCODE234" });
+  b.set(doc(ama, "inviteCodes/CHURCH-NEWCODE234"), inv2("church", "ch1", { exp: exp(7 * DAY) }));
+  await assertSucceeds(b.commit());
+  // Refresh: only exp, forward, ≤ 30 days, by a holder of the target.
+  await assertSucceeds(updateDoc(doc(as(off, "kofi"), "inviteCodes/CHURCH-NEWCODE234"), { exp: exp(29 * DAY) }));
+  await assertFails(updateDoc(doc(as(off, "efua"), "inviteCodes/CHURCH-NEWCODE234"), { exp: exp(29 * DAY) }));
+  await assertFails(updateDoc(doc(ama, "inviteCodes/CHURCH-NEWCODE234"), { exp: exp(40 * DAY) }));
+  await assertFails(updateDoc(doc(ama, "inviteCodes/CHURCH-NEWCODE234"), { targetId: "ch2" }));
+  await assertFails(deleteDoc(doc(ama, "inviteCodes/CHURCH-NEWCODE234")));
+  // Old-shape (legacy) codes stay readable after the switch, but can't be refreshed or changed.
+  await seed(off, d => setDoc(doc(d, "inviteCodes/PAIR-OLDOLDOLD2"), { type: "accountabilityPair", targetId: "pair1", createdBy: "ama", createdAt: now() }));
+  const old = await assertSucceeds(getDoc(doc(as(off, "efua"), "inviteCodes/PAIR-OLDOLDOLD2")));
+  if (old.data().targetId !== "pair1") throw new Error("legacy invite unreadable");
+  await assertFails(updateDoc(doc(ama, "inviteCodes/PAIR-OLDOLDOLD2"), { exp: exp(DAY) }));
+  await assertFails(setDoc(doc(ama, "inviteCodes/PAIR-OLDNEW2345"), { type: "accountabilityPair", targetId: "pair1", createdBy: "ama", createdAt: now() }));
+  // A joiner can still use a v2 code to join the pair (joinCode is the pair's current code).
+  await assertSucceeds(updateDoc(doc(as(off, "efua"), "accountabilityPairs/pair1"), { memberUids: arrayUnion("efua"), joinCode: "PAIR-ABCDEFGHJK" }));
+});
+
 // ── Moving an old group ─────────────────────────────────────────────────────
 test("migration: a member points the old group at the sealed one; other old members read the code and join; strangers can't", async () => {
   await withPlans(off, "ama", "efua");
