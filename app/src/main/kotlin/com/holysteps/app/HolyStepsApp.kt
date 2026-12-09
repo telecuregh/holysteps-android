@@ -38,6 +38,8 @@ class HolyStepsApp : Application() {
         com.holysteps.app.data.PregnancyLoss.init(this)
         PartnerSync.init(this)
         SafetyManager.init(this)
+        // Whether the short privacy promise may show without its caveat (fetched once a day; caveat until then).
+        runCatching { com.holysteps.app.data.PrivacyPromise.refreshIfStale(this) }
         com.holysteps.app.live.LiveRoomManager.init(this)
         com.holysteps.app.live.LiveNotifier.createChannel(this)
         com.holysteps.app.live.LiveRoomService.createChannel(this)

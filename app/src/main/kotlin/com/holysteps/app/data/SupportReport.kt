@@ -89,8 +89,17 @@ object SupportReport {
         return mac(prk, info + byteArrayOf(1))
     }
 
-    /** The support key this build trusts (its kid), set at build time. */
+    /** The production support key (public; the server serves it and iOS pins the same one). CONTRACT.md "Support key pin". */
+    const val PRODUCTION_KID = "81850204404eec87"
+    const val PRODUCTION_PUB = "XzVAv64ouDn6a-Yjskgq6h0-vzfCBCCFBEs39ZnGtWE"
+    const val PRODUCTION_FINGERPRINT = "81850204404eec8767e1655118cd3d776b05224f5426ad92a8d572582b57d4dd"
+
+    /** The support key this build trusts (its kid): the production key, unless local.properties overrides it. */
     val PINNED_KID: String get() = BuildConfig.SUPPORT_KEY_KID
+
+    /** Pure rule (tested): the production key must match its full fingerprint, not only the 16-hex kid. */
+    fun fingerprintOk(kid: String, raw: ByteArray): Boolean =
+        kid != PRODUCTION_KID || java.security.MessageDigest.getInstance("SHA-256").digest(raw).joinToString("") { "%02x".format(it) } == PRODUCTION_FINGERPRINT
 
     /** Pure rule (tested): a key is used only when its kid is the one pinned in the app (fail closed when none is). */
     fun pinned(kid: String, pinnedKid: String = PINNED_KID): Boolean =
@@ -112,7 +121,7 @@ object SupportReport {
                 // The kid must be the key's own: a key that doesn't match its id isn't used.
                 val kid = j.optString("kid").takeIf { it == kidOf(raw) } ?: return@runCatching null
                 // Pinned (review fix S1): a key the app wasn't built with is never used, even if the server serves it.
-                if (!pinned(kid)) { needsUpdate = true; return@runCatching null }
+                if (!pinned(kid) || !fingerprintOk(kid, raw)) { needsUpdate = true; return@runCatching null }
                 needsUpdate = false
                 SupportKey(kid, pub)
             } finally { c.disconnect() }

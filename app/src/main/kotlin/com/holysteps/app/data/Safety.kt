@@ -50,7 +50,9 @@ data class SafetyWalk(
 /** SOS, SAFE (the SOS was cancelled) and OVERDUE (a safe-walk timer ran out) are kept in the circle's feed. */
 data class SafetyAlert(val id: String, val fromUid: String, val name: String, val kind: String, val at: Long, val lat: Double?, val lng: Double?,
                        /** The sender's clock looked far off (or the box had no time): shown with "Time may be off". */
-                       val timeOff: Boolean = false)
+                       val timeOff: Boolean = false,
+                       /** A sealed alert this phone has no key for: shown as "someone in your circle", never dropped. */
+                       val unopened: Boolean = false)
 
 enum class ShareFreshness { LIVE, STALE, ENDED }
 
@@ -183,6 +185,12 @@ object SafetyLogic {
             "exp" to com.google.firebase.Timestamp(java.util.Date(until)))
     }
 
+    /**
+     * The key number for a brand-new circle key: one above every number seen on the members' cards (and this phone), so
+     * it never reuses a number members already hold a different secret for (REVIEW-2 M4). 0 for a circle with none.
+     */
+    fun freshKid(seen: List<Int>): Int = (seen.filter { it >= 0 }.maxOrNull() ?: -1) + 1
+
     /** A walk from an opened box (null when the place isn't valid). */
     fun walkFromSealed(uid: String, o: org.json.JSONObject): SafetyWalk? {
         val lat = o.optDouble("lat", Double.NaN); val lng = o.optDouble("lng", Double.NaN)
@@ -264,7 +272,8 @@ object SafetyLogic {
     /** The people whose latest word in the feed is an SOS or a missed check-in (a later SAFE clears it). Newest alert per person. */
     fun activeAlerts(alerts: List<SafetyAlert>, now: Long): Map<String, SafetyAlert> {
         val latest = HashMap<String, SafetyAlert>()
-        for (a in alerts.sortedBy { it.at }) if (now - a.at <= 24 * 3_600_000L) latest[a.fromUid] = a
+        // An alert this phone couldn't open names nobody, so it stands on its own (no one else's SAFE can clear it).
+        for (a in alerts.sortedBy { it.at }) if (now - a.at <= 24 * 3_600_000L) latest[if (a.unopened || a.fromUid.isBlank()) "?${a.id}" else a.fromUid] = a
         return latest.filterValues { it.kind == "SOS" || it.kind == "OVERDUE" }
     }
 
@@ -341,6 +350,74 @@ object SafetyText {
         reachable >= members -> "Everyone in your circle was alerted."
         reachable == 0 -> "Nobody's phone could be alerted yet. Phone them. They may not have opened HolySteps since joining."
         else -> "$reachable of $members people could be alerted. Phone the others."
+    }
+}
+
+/**
+ * Safety before privacy (owner decision, Dec 9; REVIEW-2 M3/M4). An SOS and a live walk must always reach everyone in
+ * the circle with a name and a place they can see:
+ * - When this phone has no circle key yet, or someone in the circle can't open the sealed copy (an older app with no
+ *   card, or a card not yet on the current key), the alert and the walk also go out in the older readable shape, with an
+ *   expiry ([LEGACY_TTL_MS] at most for alerts; the share-until time for a walk), so the server and the TTL delete them.
+ *   The person is told in one line ([NOTICE]).
+ * - A sealed alert this phone can't open is never dropped: it shows as [UNOPENED_NAME] with its time and [UNOPENED_HELP],
+ *   and still alerts loudly. When the readable twin of the same request id is there, the twin shows instead.
+ */
+object SafetyBridge {
+    const val NOTICE = "Some of your circle use an older version, so this alert is also sent in a form HolySteps could read, deleted within 72 hours."
+    const val POLICY = "Safety comes first: if your safety circle has no key yet, or someone in it still uses an older HolySteps, your SOS and live walk are also sent in a form HolySteps could read, so everyone sees who and where. That copy is deleted within 72 hours."
+    const val UNOPENED_NAME = "Someone in your circle"
+    const val UNOPENED_TITLE = "SOS from someone in your circle"
+    const val UNOPENED_HELP = "This phone couldn't open who or where. Open the latest version of HolySteps, or ask them to call you."
+    /** The readable copy of an alert lives no longer than a sealed one (server exp = 72 h). */
+    const val LEGACY_TTL_MS = 72 * 3_600_000L
+    /** Only these alerts get a readable twin: the SOS and the "I'm safe" that answers it. */
+    val TWIN_KINDS = setOf("SOS", "SAFE")
+
+    /** One member's sealed card as this phone sees it: the key epoch its box is on (null: no box, an older app's or none). */
+    data class Card(val kid: Int?, val hasBox: Boolean)
+
+    /**
+     * Whether the readable copy is needed: this phone has no circle key ([myKid] null), or another member has no card
+     * (an older app), a card without a box (waiting for the key), or a box on an older key than the current one.
+     */
+    fun needed(me: String, myKid: Int?, members: List<String>, cards: Map<String, Card>): Boolean {
+        val others = members.filter { it != me && it.isNotBlank() }
+        if (others.isEmpty()) return false
+        if (myKid == null) return true
+        return others.any { u -> val c = cards[u]; c == null || !c.hasBox || c.kid == null || c.kid < myKid }
+    }
+
+    /** The readable alert an older app understands ({kind, lat, lng}); the server stores it with fromUid and a 72 h exp. */
+    fun legacyAlertBody(kind: String, rid: String, name: String, lat: Double?, lng: Double?, checkin: Boolean): org.json.JSONObject {
+        val o = org.json.JSONObject().put("action", "alert").put("kind", kind).put("rid", rid).put("legacy", true)
+            .put("name", name.trim().take(80).ifBlank { "A friend" })
+        if (lat != null && lng != null && SafetyLogic.validCoords(lat, lng)) o.put("lat", Math.round(lat * 1e5) / 1e5).put("lng", Math.round(lng * 1e5) / 1e5)
+        if (checkin) o.put("checkin", true)
+        return o
+    }
+
+    /**
+     * The walk document with the readable fields an older app shows ([plain], the [SafetyLogic.walkDoc] keys) next to the
+     * sealed ones ([sealed], or null with no key), always with `exp` = the share-until time (at most 24 h ahead), so the
+     * TTL policy deletes it even if the phone dies. firestore.rules `safetyWalkBridge` accepts exactly this.
+     */
+    fun bridgedWalkDoc(plain: Map<String, Any>, sealed: Map<String, Any>?, now: Long, shareUntil: Long): Map<String, Any> {
+        val until = shareUntil.coerceIn(now + 60_000L, now + 24 * 3_600_000L)
+        return plain + (sealed ?: emptyMap()) + ("exp" to (sealed?.get("exp") ?: com.google.firebase.Timestamp(java.util.Date(until))))
+    }
+
+    /** The request id at the end of an alert id (`…_rid`), or null. */
+    fun ridOf(alertId: String): String? = alertId.substringAfterLast('_', "").takeIf { it.isNotEmpty() && alertId.contains('_') }
+
+    /**
+     * Which of two twins to skip (pure, tested). A readable alert whose request id also came sealed and opened here is
+     * skipped (the sealed one shows the name); a sealed alert this phone can't open is skipped only when its readable
+     * twin is there (which has the place). Nothing else is skipped.
+     */
+    fun skip(sealed: Boolean, opened: Boolean, alertId: String, openedRids: Set<String>, plainRids: Set<String>): Boolean {
+        val rid = ridOf(alertId) ?: return false
+        return if (!sealed) rid in openedRids else !opened && rid in plainRids
     }
 }
 

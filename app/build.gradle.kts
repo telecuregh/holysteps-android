@@ -65,9 +65,12 @@ android {
         // No AI keys in any build: chat goes only through HolySteps' server (AiProxy), which holds the keys.
 
         // "Share with support" is sealed only to this support key (its kid = first 16 hex of SHA-256 of the public key;
-        // OWNER-STEPS step 2 prints it). Put SUPPORT_KEY_KID in local.properties. Empty or not matching the server's
-        // key: the app sends no report (fails closed), so a swapped key on the server can't redirect reports.
-        buildConfigField("String", "SUPPORT_KEY_KID", "\"${(signingSecret("SUPPORT_KEY_KID") ?: "").lowercase().filter { it in "0123456789abcdef" }.take(16)}\"")
+        // OWNER-STEPS step 2 prints it). The production key's kid is built in (the same key iOS pins; it is public), so
+        // every build can send reports. SUPPORT_KEY_KID in local.properties or the environment is an optional override
+        // (a test key). A key that doesn't match the pinned one: the app sends no report (fails closed), so a swapped
+        // key on the server can't redirect reports.
+        val supportKid = (signingSecret("SUPPORT_KEY_KID") ?: "").lowercase().filter { it in "0123456789abcdef" }.take(16)
+        buildConfigField("String", "SUPPORT_KEY_KID", "\"${if (supportKid.length == 16) supportKid else "81850204404eec87"}\"")
     }
 
     signingConfigs {

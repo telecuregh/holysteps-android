@@ -61,6 +61,7 @@ object LegalText {
         LegalSection("The short version", listOf(
             "We don't sell your information, and there are no ads.",
             PrivacyPromise.BASE,
+            PrivacyPromise.CAVEAT,
             "Your health, cycle, mood, journal and walk routes stay on your phone unless you choose to back them up with encryption or to share them.",
         )),
         LegalSection("What stays on your phone", listOf(
@@ -71,6 +72,7 @@ object LegalText {
             "An account ID, the display name you choose and your plan. We don't keep a log of when or where you open the app, and we don't keep your network address with your account. For fraud checks we keep, for 30 days and under a coded ID, when your account last checked in and the phones it was used on.",
             "Group posts, the names in groups, church care and your Walk Safety location are encrypted on your phone with a key only your group holds. We store and pass on only what we can't read, and keep it no longer than about a year after the group was last used.",
             "Posts made in groups before this update stay on our server unencrypted until we delete them, once everyone has had time to update.",
+            SafetyBridge.POLICY,
             "Prayer Wall posts are visible to HolySteps members and can be read by HolySteps. New app versions don't record who wrote an anonymous post or who prays for which request.",
             "Church member lists, league step totals and your purchases are not encrypted.",
         )),

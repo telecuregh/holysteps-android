@@ -204,6 +204,13 @@ private fun SosCountdown(secLeft: Int) {
     }
 }
 
+/** One line while an SOS or walk also goes out readable for older apps (SafetyBridge, REVIEW-2 M3). */
+@Composable
+private fun BridgeNotice(color: Color = StaleAmber) {
+    val bridge by SafetyManager.legacyBridge.collectAsState()
+    if (bridge) SBody(SafetyBridge.NOTICE, color, 12)
+}
+
 @Composable
 private fun SosDone(s: SosFlow.Done, local: SafetyLocal) {
     val ctx = LocalContext.current
@@ -219,6 +226,10 @@ private fun SosDone(s: SosFlow.Done, local: SafetyLocal) {
         Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(detail, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+        if (s.outcome is SosOutcome.Sent || s.outcome is SosOutcome.Queued) {
+            val bridge by SafetyManager.legacyBridge.collectAsState()
+            if (bridge) { Spacer(Modifier.height(8.dp)); Text(SafetyBridge.NOTICE, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 16.sp) }
+        }
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = { ctx.dial(local.emergencyNumber) }, modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(16.dp),
@@ -351,6 +362,7 @@ fun WalkSafetyCard(onOpenSafety: () -> Unit) {
             }
             Spacer(Modifier.height(4.dp))
             SBody("Stops in ${SafetyLogic.untilText(local.shareUntil - now)}" + if (local.dueAt > 0) " · Timer: ${SafetyLogic.untilText(local.dueAt - now)} left" else "", TextMuted, 12)
+            BridgeNotice()
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 if (local.dueAt > 0) {
@@ -486,9 +498,10 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
             val lat = walk?.lat ?: a.lat
             val lng = walk?.lng ?: a.lng
             SCard(border = SosRed) {
-                Text(if (a.kind == "SOS") "🆘 ${a.name} pressed SOS" else "⏰ ${a.name} didn't check in", color = SosRed, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                Text(if (a.unopened && a.kind == "SOS") "🆘 ${SafetyBridge.UNOPENED_TITLE}" else if (a.kind == "SOS") "🆘 ${a.name} pressed SOS" else "⏰ ${a.name} didn't check in", color = SosRed, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                 Spacer(Modifier.height(4.dp))
                 SBody(SafetyLogic.agoText(now - a.at) + if (lat != null) ". Their last known location is below." else ". No location was shared.", TextSecondary)
+                if (a.unopened) SBody(SafetyBridge.UNOPENED_HELP, TextSecondary, 13)
                 if (a.timeOff) SBody("Time may be off", TextMuted, 12)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -496,7 +509,7 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
                     OutlinedButton(onClick = { ctx.dial(local.emergencyNumber) }, shape = RoundedCornerShape(12.dp)) { Text(if (local.emergencyNumber.isBlank()) "Call emergency services" else "Call ${local.emergencyNumber}") }
                 }
                 Spacer(Modifier.height(6.dp))
-                SBody("Try phoning ${a.name} first. If you can't reach them, call emergency services and give them this location.", TextMuted, 12)
+                if (!a.unopened) SBody("Try phoning ${a.name} first. If you can't reach them, call emergency services and give them this location.", TextMuted, 12)
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -700,6 +713,7 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
             SCard(border = SosRed.copy(alpha = 0.5f)) {
                 STitle("SOS")
                 SBody(SafetyText.SOS_HELP, TextSecondary)
+                BridgeNotice()
                 Spacer(Modifier.height(10.dp))
                 SosHoldButton(Modifier.fillMaxWidth()) { SafetyManager.beginSos() }
                 Spacer(Modifier.height(8.dp))
@@ -715,6 +729,7 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
                         val what = when (a.kind) { "SOS" -> "pressed SOS"; "SAFE" -> "says they're safe"; "OVERDUE" -> "didn't check in"; "CHECKIN" -> "checked in and is okay"; else -> a.kind.lowercase() }
                         Text("${a.name} $what · ${SafetyLogic.agoText(now - a.at)}", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp, bottom = if (a.timeOff) 0.dp else 3.dp))
                         if (a.timeOff) Text("Time may be off", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp))
+                        if (a.unopened && a.kind == "SOS") Text(SafetyBridge.UNOPENED_HELP, color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp))
                     }
                 }
                 Spacer(Modifier.height(12.dp))

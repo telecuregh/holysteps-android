@@ -326,7 +326,7 @@ class SubpoenaFreeTest {
         assertFalse(SupportReport.pinned("aaa8fff703b50b22", ""))                   // nothing pinned: send nothing
         assertFalse(SupportReport.pinned("", ""))
         val s = src("data/SupportReport.kt")
-        assertTrue(s.contains("if (!pinned(kid))") && s.contains("c.responseCode == 409"))
+        assertTrue(s.contains("if (!pinned(kid) || !fingerprintOk(kid, raw))") && s.contains("c.responseCode == 409"))
     }
 
     @Test fun onlyTheStewardHandsOutKeys() {
@@ -371,8 +371,8 @@ class SubpoenaFreeTest {
         assertTrue(base.startsWith("We keep as little as we can."))
         assertTrue(base.contains("church member lists") && base.contains("public Prayer Wall posts") && base.contains("your sign-in email if you use one"))
         assertFalse(base.contains("can't hand over"))
-        assertEquals(listOf(base), com.holysteps.app.data.PrivacyPromise.linesFor(olderGroupPosts = false, backupOn = false))
-        assertEquals(3, com.holysteps.app.data.PrivacyPromise.linesFor(olderGroupPosts = true, backupOn = true).size)
+        assertEquals(listOf(base), com.holysteps.app.data.PrivacyPromise.linesFor(olderGroupPosts = false, backupOn = false, full = true))
+        assertEquals(3, com.holysteps.app.data.PrivacyPromise.linesFor(olderGroupPosts = true, backupOn = true, full = true).size)
         // The old absolute promise is gone from every screen.
         for (f in listOf("data/LegalText.kt", "ui/screens/TrustScreen.kt", "ui/screens/RecoveryUi.kt", "ui/screens/ProfileScreen.kt"))
             assertFalse(f, src(f).contains("We can't hand over what we don't have"))

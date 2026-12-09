@@ -12189,3 +12189,10 @@ Saved on this phone
 Your own comments and notes from before this update are kept here, on your phone. Older comments and notes written by other members may not move over.
 Coach notes, the daily reflection, chats and journal reflections are written by an AI service (one of OpenAI, Google (Gemini), xAI (Grok), and Groq, through HolySteps' server). If you turn this on, these details go with each request so the answers fit your day:
 Time may be off
+Until every phone has updated to the current app version (we will then require the update), older app versions still send group posts, names and Walk Safety locations without this encryption; we delete those older copies after the update.
+Some of your circle use an older version, so this alert is also sent in a form HolySteps could read, deleted within 72 hours.
+Safety comes first: if your safety circle has no key yet, or someone in it still uses an older HolySteps, your SOS and live walk are also sent in a form HolySteps could read, so everyone sees who and where. That copy is deleted within 72 hours.
+Someone in your circle
+SOS from someone in your circle
+🆘 SOS from someone in your circle
+This phone couldn't open who or where. Open the latest version of HolySteps, or ask them to call you.
