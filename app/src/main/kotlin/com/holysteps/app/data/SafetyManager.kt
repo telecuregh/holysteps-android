@@ -159,7 +159,8 @@ object SafetyManager {
 
     /**
      * Keys: picks up a key wrapped for this phone; the owner makes the circle's first key for a circle that has none
-     * (made before 1.4.392); and anyone holding the key wraps it for members whose card has no sealed part yet.
+     * (made before 1.4.392); and the circle's owner (or anyone, once the owner has left) wraps it for members whose card
+     * has no sealed part yet. Only that steward may write keyring entries (firestore.rules).
      */
     private suspend fun syncKeys(cid: String, ownerUid: String) {
         val app = appContext ?: return
@@ -179,6 +180,7 @@ object SafetyManager {
         val secret = SealedKeys.secret(app, keyId(cid), kid) ?: return
         runCatching {
             val members = (circle.get().await().get("memberUids") as? List<*>)?.map { it.toString() }.orEmpty()
+            if (!com.holysteps.app.firebase.SealedGroups.stewardRule(me, members, ownerUid, emptyList())) return@runCatching
             for (c in circle.collection("cards").get().await().documents) {
                 val u = c.id
                 if (u == me || u !in members) continue
@@ -718,7 +720,8 @@ object SafetyManager {
                 val key = kid?.let { keyFor(cid, it) }
                 if (cid.isNotBlank() && kid != null && key != null) {
                     body.put("circleId", cid).put("kid", kid)
-                    body.put("box", SafetyLogic.sealedAlertBox(key, "safetyCircles/$cid/alerts", uid().orEmpty(), _local.value.myName, op.lat, op.lng))
+                    body.put("box", SafetyLogic.sealedAlertBox(key, "safetyCircles/$cid/alerts", uid().orEmpty(), _local.value.myName, op.lat, op.lng,
+                        kind = op.kind, at = nowMs(), rid = op.id))
                 }
             }
             "due" -> body.put("dueAt", _local.value.dueAt)
@@ -807,7 +810,10 @@ object SafetyManager {
                     val kind = d.getString("kind") ?: return@mapNotNull null
                     val at = d.getLong("at") ?: return@mapNotNull null
                     // Sealed alerts (1.4.392): who and where are inside the box.
-                    val box = d.getLong("kid")?.toInt()?.let { k -> keyFor(circleId, k)?.let { SealedCrypto.open(it, d.getString("box"), "safetyCircles/$circleId/alerts") } }
+                    val opened = d.getLong("kid")?.toInt()?.let { k -> keyFor(circleId, k)?.let { SealedCrypto.open(it, d.getString("box"), "safetyCircles/$circleId/alerts") } }
+                    // A box that doesn't match this alert (another kind, another time, too old) is a replay: drop it.
+                    if (opened != null && !SafetyLogic.alertBoxValid(opened, kind, at, d.id, nowMs())) return@mapNotNull null
+                    val box = opened
                     val from = box?.optString("from")?.takeIf { it.isNotBlank() } ?: d.getString("fromUid") ?: ""
                     if (from.isBlank() && box == null && d.getString("fromUid") == null) return@mapNotNull null
                     SafetyAlert(d.id, from, box?.optString("name")?.takeIf { it.isNotBlank() } ?: d.getString("name") ?: "Someone", kind, at,

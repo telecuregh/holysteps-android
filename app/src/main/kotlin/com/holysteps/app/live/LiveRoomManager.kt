@@ -162,7 +162,11 @@ object LiveRoomManager {
     suspend fun create(ctx: Context, group: LiveGroup, title: String, kind: LiveKind, startAt: Long, openMic: Boolean): CreateOutcome {
         init(ctx)
         LiveRules.problem(title, startAt, System.currentTimeMillis())?.let { return CreateOutcome.Failed(it) }
-        val body = LiveApi.body("create", group).put("title", LiveRules.cleanTitle(title)).put("kind", kind.code).put("openMic", openMic)
+        val body = LiveApi.body("create", group).put("kind", kind.code).put("openMic", openMic)
+        // A sealed group's title goes sealed (the server stores only "Live room" and the box); an old group's as typed.
+        val sealedTitle = if (group.sealed) LiveSealedTitle.seal(ctx, group.id, LiveRules.cleanTitle(title)) else null
+        if (sealedTitle != null) body.put("title", "Live room").put("kid", sealedTitle.first).put("box", sealedTitle.second)
+        else body.put("title", LiveRules.cleanTitle(title))
         if (startAt > 0) body.put("startAt", startAt)
         if (startAt == 0L && _ui.value.inRoom) leave()
         return when (val r = LiveApi.call(body)) {
@@ -315,16 +319,18 @@ object LiveRoomManager {
 
     private fun listenToDoc(group: LiveGroup, rid: String) {
         docListener?.remove()
-        docListener = FirebaseFirestore.getInstance().collection(group.type.collection).document(group.id)
-            .collection("liveRooms").document(rid)
+        // A sealed group's room is under sg/{gid}/liveRooms, or (started by an old app) under the old group.
+        val regs = group.roomCollections.map { path -> FirebaseFirestore.getInstance().collection(path).document(rid)
             .addSnapshotListener { snap, err ->
                 if (err != null || snap == null || !snap.exists()) return@addSnapshotListener
-                val info = LiveRoomInfo.from(snap.id, snap.data ?: return@addSnapshotListener) ?: return@addSnapshotListener
+                val data = snap.data ?: return@addSnapshotListener
+                val info = LiveRoomInfo.from(snap.id, data)?.let { LiveSealedTitle.apply(if (::app.isInitialized) app else null, group, it, data) } ?: return@addSnapshotListener
                 val me = _ui.value.me
                 _ui.update { it.copy(info = info, title = info.title, myRole = info.roleOf(me)) }
                 if (info.status == LiveStatus.ENDED && _ui.value.inRoom) ended("This room has ended.", canRejoin = false)
                 else refresh()
-            }
+            } }
+        docListener = ListenerRegistration { regs.forEach { it.remove() } }
     }
 
     private fun onEvent(r: Room, e: RoomEvent) {

@@ -12174,3 +12174,17 @@ Group posts, the names in groups, church care and your Walk Safety location are 
 Prayer Wall posts are visible to HolySteps members. We don't record who wrote an anonymous post or who prays for which request.
 When you use an AI feature, what you type is sent to our AI providers (Google Gemini and Groq) to write the reply, without your name, birth year or health information unless you type them, and HolySteps doesn't keep it. Freedom is never sent to AI.
 We don't keep a log of when or where you open the app, and we don't keep your network address with your account.
+We keep as little as we can. Your health logs, journal and prayers stay on your phone. Posts and names in your private groups and circles, and your Walk Safety location, are encrypted so only your group can read them. Some things are not encrypted and we could be required to hand them over: your sign-in email if you use one, your purchases, church member lists, league step totals and public Prayer Wall posts.
+Posts and names you shared in groups before this update are still on our server unencrypted. We delete them once everyone has had time to update.
+Your backup is on: an encrypted copy of your data is kept on our server, and only your recovery code opens it.
+An account ID, the display name you choose and your plan. We don't keep a log of when or where you open the app, and we don't keep your network address with your account. For fraud checks we keep, for 30 days and under a coded ID, when your account last checked in and the phones it was used on.
+Group posts, the names in groups, church care and your Walk Safety location are encrypted on your phone with a key only your group holds. We store and pass on only what we can't read, and keep it no longer than about a year after the group was last used.
+Posts made in groups before this update stay on our server unencrypted until we delete them, once everyone has had time to update.
+Prayer Wall posts are visible to HolySteps members and can be read by HolySteps. New app versions don't record who wrote an anonymous post or who prays for which request.
+Church member lists, league step totals and your purchases are not encrypted.
+When you use an AI feature, what you type is sent to one of our AI providers (OpenAI, Google (Gemini), xAI (Grok), and Groq) to write the reply, without your name, birth year or health information unless you type them, and HolySteps doesn't keep it. Freedom is never sent to AI.
+We don't keep a log of when or where you open the app, and we don't keep your network address with your account. For fraud checks we keep, for 30 days and under a coded ID, when your account last checked in and the phones it was used on.
+This version of HolySteps can't send reports. Update the app to send one.
+Saved on this phone
+Your own comments and notes from before this update are kept here, on your phone. Older comments and notes written by other members may not move over.
+Coach notes, the daily reflection, chats and journal reflections are written by an AI service (one of OpenAI, Google (Gemini), xAI (Grok), and Groq, through HolySteps' server). If you turn this on, these details go with each request so the answers fit your day:

@@ -500,6 +500,9 @@ class FirebaseRepository {
     private suspend fun moveLegacy(col: String, uid: String, one: suspend (DocumentSnapshot) -> Unit) {
         if (!movedThisRun.add("$col|$uid")) return
         val docs = runCatching { db.collection(col).whereArrayContains("memberUids", uid).get().await().documents }.getOrElse { movedThisRun.remove("$col|$uid"); return }
+        // The privacy promise mentions older plain-text group posts only while this account still has old groups (a
+        // church itself isn't one: it stays where it is).
+        if (col != "churches") com.holysteps.app.data.PrivacyPromise.setLegacyFound(app, col, docs.isNotEmpty())
         for (d in docs) runCatching { one(d) }.onFailure { Log.w(TAG, "moveLegacy $col/${d.id}", it) }
     }
 
@@ -1546,10 +1549,12 @@ class FirebaseRepository {
         if (sealedGroups.read(gid)?.meta == null) return@moveLegacy
         if (sealedGroups.readMembers(gid)[uid]?.data == null) runCatching { sealedGroups.writeCard(gid, uid, card) }
         if (me != null) saveReadingProgress(gid, uid, me)
-        // My reflections move into the sealed group, then their plaintext goes.
+        // My reflections are kept on this phone (LegacyArchive) and move into the sealed group, then their plaintext goes.
         val notes = runCatching { d.reference.collection("notes").whereEqualTo("uid", uid).get().await().documents }.getOrDefault(emptyList())
         for (n in notes) {
             val note = n.toObjectSafe(com.holysteps.app.data.ReadingNoteDoc::class.java) ?: continue
+            com.holysteps.app.data.LegacyArchive.save(app, n.reference.path, "readingGroups/${d.id}", "note",
+                "${old.name} · day ${note.day}", note.text, note.createdAt)
             val flag = "copied:$gid/${n.id}"
             if (!com.holysteps.app.data.SealedKeys.flag(app, flag)) {
                 sealedGroups.addItem(gid, "note", com.holysteps.app.data.DocJson.toJson(note), 90.0)
@@ -1859,6 +1864,9 @@ class FirebaseRepository {
      */
     private suspend fun moveMyLegacyChurches(uid: String) = moveLegacy("churches", uid) { d ->
         val church = d.toObjectSafe(com.holysteps.app.data.ChurchDoc::class.java) ?: return@moveLegacy
+        // My own sermon comments are kept on this phone first, whatever happens next (the server purge deletes the old
+        // copies after the forced-update date). Other members' comments are theirs and are not copied.
+        val myComments = runCatching { archiveMySermonComments(d, uid) }.getOrDefault(emptyList())
         val myName = runCatching { d.reference.collection("members").document(uid).get().await().getString("displayName") }.getOrNull().orEmpty().ifBlank { myName() }
         val gid = churchSealed(d.id, uid, myName, church.name)
         val g = gid ?: return@moveLegacy
@@ -1869,6 +1877,17 @@ class FirebaseRepository {
             careId(g, uid)?.let { sid -> sealedGroups.setState(g, sid, com.holysteps.app.data.DocJson.toJson(care).put("from", uid).put("uid", uid), 60.0) }
             runCatching { c.reference.delete().await() }
         }
+        // Then they move into the church's sealed group (channel "sermon:{id}", as on iPhone), and their plaintext and my
+        // sermon reactions go.
+        for ((ref, sermonId, c) in myComments) {
+            sealedGroups.copyLegacyItem(g, "sermon:$sermonId", ref.id, json("from" to uid, "name" to c.name.ifBlank { myName }, "text" to c.text),
+                c.at, 90.0, mine = true)
+            if (com.holysteps.app.data.SealedKeys.flag(app, "copied:$g/${ref.id}")) runCatching { ref.delete().await() }
+        }
+        runCatching {
+            for (s in d.reference.collection("sermons").get().await().documents)
+                runCatching { s.reference.collection("reactions").document(uid).delete().await() }
+        }
         if (uid in church.adminUids || uid == church.ownerUid) {
             val buddies = runCatching { d.reference.collection("buddies").get().await().documents }.getOrDefault(emptyList())
             for (b in buddies) {
@@ -1878,6 +1897,21 @@ class FirebaseRepository {
                 runCatching { b.reference.delete().await() }
             }
         }
+    }
+
+    /** Copies this member's own old sermon comments onto the phone; returns them (ref, sermon id, comment) for the move. */
+    private suspend fun archiveMySermonComments(d: DocumentSnapshot, uid: String): List<Triple<com.google.firebase.firestore.DocumentReference, String, com.holysteps.app.data.SermonCommentDoc>> {
+        val out = mutableListOf<Triple<com.google.firebase.firestore.DocumentReference, String, com.holysteps.app.data.SermonCommentDoc>>()
+        for (s in d.reference.collection("sermons").get().await().documents) {
+            val title = s.getString("title").orEmpty().ifBlank { "Sermon" }
+            val mine = runCatching { s.reference.collection("comments").whereEqualTo("uid", uid).get().await().documents }.getOrDefault(emptyList())
+            for (c in mine) {
+                val doc = c.toObjectSafe(com.holysteps.app.data.SermonCommentDoc::class.java) ?: continue
+                com.holysteps.app.data.LegacyArchive.save(app, c.reference.path, "churches/${d.id}", "sermonComment", title, doc.text, doc.at)
+                out += Triple(c.reference, s.id, doc)
+            }
+        }
+        return out
     }
 
     // ── Generic helpers ───────────────────────────────────────────────────────

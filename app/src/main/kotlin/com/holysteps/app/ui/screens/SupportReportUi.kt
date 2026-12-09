@@ -57,7 +57,7 @@ fun SupportReportDialog(state: AppState, onDismiss: () -> Unit) {
                         scope.launch {
                             val key = SupportReport.fetchKey()
                             val sealed = key?.let { SupportReport.seal(it, build()) }
-                            if (sealed != null) qr = sealed.qrText() else message = SupportReport.NOT_SENT
+                            if (sealed != null) qr = sealed.qrText() else message = if (SupportReport.needsUpdate) SupportReport.UPDATE_APP else SupportReport.NOT_SENT
                             busy = false
                         }
                     }) { Text(SupportReport.SHOW_QR) }
@@ -71,7 +71,8 @@ fun SupportReportDialog(state: AppState, onDismiss: () -> Unit) {
                     val key = SupportReport.fetchKey()
                     val sealed = key?.let { SupportReport.seal(it, build()) }
                     val ref = sealed?.let { SupportReport.send(it) }
-                    message = if (ref != null) com.holysteps.app.i18n.I18n.tr(SupportReport.SENT.replace("{0}", ref)) else SupportReport.NOT_SENT
+                    message = if (ref != null) com.holysteps.app.i18n.I18n.tr(SupportReport.SENT.replace("{0}", ref))
+                        else if (SupportReport.needsUpdate) SupportReport.UPDATE_APP else SupportReport.NOT_SENT
                     busy = false
                 }
             }) { Text(if (busy) "Sending…" else SupportReport.SEND) }

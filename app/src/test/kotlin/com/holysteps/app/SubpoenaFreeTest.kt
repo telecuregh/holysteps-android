@@ -160,7 +160,7 @@ class SubpoenaFreeTest {
         val opened = SealedCrypto.open(k, doc["box"] as String, "safetyCircles/circle1/walks/u1")!!
         assertEquals(40.71234, opened.getDouble("lat"), 1e-9)
         assertEquals("Ana", SafetyLogic.walkFromSealed("u1", opened)?.name)
-        val box = SafetyLogic.sealedAlertBox(k, "safetyCircles/circle1/alerts", "u1", "Ana", 40.7, -74.0)
+        val box = SafetyLogic.sealedAlertBox(k, "safetyCircles/circle1/alerts", "u1", "Ana", 40.7, -74.0, "SOS", 5_000L, "r1")
         assertEquals(40.7, SealedCrypto.open(k, box, "safetyCircles/circle1/alerts")!!.getDouble("lat"), 1e-9)
         assertFalse(src("data/SafetyManager.kt").contains("body.put(\"lat\", op.lat)"))
         assertEquals(Triple("ABCD2345", "ABCDEFGHJKLMNPQR", 0), SafetyLogic.parseSealedInvite("ABCD-2345-ABCDEFGHJKLMNPQR"))
@@ -256,12 +256,116 @@ class SubpoenaFreeTest {
         assertTrue(BackupOnboarding.dueRule(1_000L + week, reminded = false, backupOn = false, now = 1_000L + week))
         assertFalse(BackupOnboarding.dueRule(1_000L + week, reminded = true, backupOn = false, now = 2 * week))
         assertFalse(BackupOnboarding.dueRule(1_000L + week, reminded = false, backupOn = true, now = 2 * week))
-        assertTrue(BackupOnboarding.PROMISE.startsWith("We can't hand over what we don't have."))
+        assertTrue(BackupOnboarding.PROMISE.startsWith("We keep as little as we can."))
     }
 
     @Test fun reportsNeverNameTheAuthor() {
         val f = com.holysteps.app.data.ContentReports.fields("me", com.holysteps.app.data.ReportKind.SG_ITEM, com.holysteps.app.data.ReportReason.SPAM,
             "sg/AAAAAAAAAAAAAAAAAAAA/items/abc", "someoneElse", "text", "")!!
         assertEquals("", f["authorUid"])
+    }
+
+    // ── Review fixes (Dec 9, REVIEW.md) ────────────────────────────────────
+
+    @Test fun sosBoxIsBoundToItsAlert() {
+        val k = SealedCrypto.safetyKey("ABCDEFGHJKLMNPQR", "circle1", 0)
+        val at = 1_000_000_000L
+        val box = SealedCrypto.open(k, SafetyLogic.sealedAlertBox(k, "safetyCircles/circle1/alerts", "u1", "Ana", null, null, "SOS", at, "r1"),
+            "safetyCircles/circle1/alerts")!!
+        assertEquals("SOS", box.getString("kind")); assertEquals(at, box.getLong("at")); assertEquals("r1", box.getString("rid"))
+        assertTrue(SafetyLogic.alertBoxValid(box, "SOS", at + 2_000L, "u1_r1", at + 60_000L))
+        // Relabeled SAFE <-> SOS, re-posted later as a new alert, too old, or under another request id: refused.
+        assertFalse(SafetyLogic.alertBoxValid(box, "SAFE", at + 2_000L, "u1_r1", at + 60_000L))
+        assertFalse(SafetyLogic.alertBoxValid(box, "SOS", at + 3_600_000L, "u1_r9", at + 3_600_000L))
+        assertFalse(SafetyLogic.alertBoxValid(box, "SOS", at + 3_600_000L, "u1_r1", at + 3_600_000L))
+        assertFalse(SafetyLogic.alertBoxValid(box, "SOS", at, "u1_r1", at + 73 * 3_600_000L))
+        assertFalse(SafetyLogic.alertBoxValid(box, "SOS", at + 1_000L, "u1_r2", at + 60_000L))
+        // An older app's box (no kind/at inside) only while the alert itself is within its 72 hours.
+        val legacy = JSONObject().put("from", "u1").put("name", "Ana")
+        assertTrue(SafetyLogic.alertBoxValid(legacy, "SOS", at, "auto", at + 60_000L))
+        assertFalse(SafetyLogic.alertBoxValid(legacy, "SOS", at, "auto", at + 73 * 3_600_000L))
+        assertTrue(src("data/SafetyManager.kt").contains("SafetyLogic.alertBoxValid(opened, kind, at, d.id, nowMs())"))
+    }
+
+    @Test fun supportKeyIsPinnedAndFailsClosed() {
+        assertTrue(SupportReport.pinned("aaa8fff703b50b22", "aaa8fff703b50b22"))
+        assertFalse(SupportReport.pinned("aaa8fff703b50b22", "bbb8fff703b50b22"))   // the server swapped the key
+        assertFalse(SupportReport.pinned("aaa8fff703b50b22", ""))                   // nothing pinned: send nothing
+        assertFalse(SupportReport.pinned("", ""))
+        val s = src("data/SupportReport.kt")
+        assertTrue(s.contains("if (!pinned(kid))") && s.contains("c.responseCode == 409"))
+    }
+
+    @Test fun onlyTheStewardHandsOutKeys() {
+        assertTrue(SealedGroups.stewardRule("ama", listOf("ama", "efua"), "ama", emptyList()))
+        assertFalse(SealedGroups.stewardRule("efua", listOf("ama", "efua"), "ama", emptyList()))
+        assertTrue(SealedGroups.stewardRule("efua", listOf("ama", "efua"), "ama", listOf("efua")))
+        assertTrue(SealedGroups.stewardRule("efua", listOf("efua", "kofi"), "ama", emptyList()))     // the owner has gone
+        assertFalse(SealedGroups.stewardRule("mallory", listOf("ama"), "ama", listOf("mallory")))   // not a member
+        val g = src("firebase/SealedGroups.kt")
+        assertTrue(g.contains("if (!g.isSteward(me)) return"))
+        assertTrue(src("data/SafetyManager.kt").contains("SealedGroups.stewardRule(me, members, ownerUid, emptyList())"))
+    }
+
+    @Test fun movedGroupsKeepTheirPointerAndJoiningIsFree() {
+        val g = src("firebase/SealedGroups.kt")
+        // Each open refreshes exp and code; a lost pointer is re-made to the same group, not a second one.
+        assertTrue(g.contains("runCatching { refreshPointer(gid) }"))
+        assertTrue(g.contains("cur.getString(\"to\") == gid -> ref.update(fields).await()"))
+        assertTrue(g.contains("if (!ptr.exists() && known != null)"))
+        // A mover without the plan still moves the group (gate 0).
+        assertTrue(g.contains("create(uid, kind, prefix, JSONObject(m.toString()), card, 0)"))
+    }
+
+    @Test fun liveRoomsInSealedGroupsSendTheSealedIdAndTheOldOne() {
+        val moved = com.holysteps.app.live.LiveGroup.sealed(com.holysteps.app.live.LiveGroupType.CYCLE, "Gq7Lm2Xc9Vb4Nk8Pz3Rw", "Circle", "ama", "cycleCircles/old123")
+        val b = com.holysteps.app.live.LiveApi.body("join", moved, "room01")
+        assertEquals("sg", b.getString("gt")); assertEquals("Gq7Lm2Xc9Vb4Nk8Pz3Rw", b.getString("gid"))
+        assertEquals("cycle", b.getString("lgt")); assertEquals("old123", b.getString("lgid")); assertEquals("room01", b.getString("rid"))
+        assertEquals(listOf("sg/Gq7Lm2Xc9Vb4Nk8Pz3Rw/liveRooms", "cycleCircles/old123/liveRooms"), moved.roomCollections)
+        val fresh = com.holysteps.app.live.LiveGroup.sealed(com.holysteps.app.live.LiveGroupType.HABIT, "Gq7Lm2Xc9Vb4Nk8Pz3Rw", "H")
+        val f = com.holysteps.app.live.LiveApi.body("create", fresh)
+        assertEquals("sg", f.getString("gt")); assertFalse(f.has("lgid"))
+        // An old-group pointer of another kind is never sent as this group's old id.
+        assertNull(com.holysteps.app.live.LiveGroup.sealed(com.holysteps.app.live.LiveGroupType.HABIT, "Gq7Lm2Xc9Vb4Nk8Pz3Rw", "H", movedFrom = "cycleCircles/x").legacyId)
+        assertEquals(com.holysteps.app.live.LiveGroupType.CYCLE to true, com.holysteps.app.live.LiveGroupType.parseCt("sg-cycle"))
+        assertEquals(com.holysteps.app.live.LiveGroupType.FAITH to false, com.holysteps.app.live.LiveGroupType.parseCt("faith"))
+        assertTrue(src("MainActivity.kt").contains("live_room(\\?ct=(sg-)?(habit|cycle|family|faith)"))
+    }
+
+    @Test fun privacyPromiseSaysOnlyWhatIsTrueNow() {
+        val base = com.holysteps.app.data.PrivacyPromise.BASE
+        assertTrue(base.startsWith("We keep as little as we can."))
+        assertTrue(base.contains("church member lists") && base.contains("public Prayer Wall posts") && base.contains("your sign-in email if you use one"))
+        assertFalse(base.contains("can't hand over"))
+        assertEquals(listOf(base), com.holysteps.app.data.PrivacyPromise.linesFor(olderGroupPosts = false, backupOn = false))
+        assertEquals(3, com.holysteps.app.data.PrivacyPromise.linesFor(olderGroupPosts = true, backupOn = true).size)
+        // The old absolute promise is gone from every screen.
+        for (f in listOf("data/LegalText.kt", "ui/screens/TrustScreen.kt", "ui/screens/RecoveryUi.kt", "ui/screens/ProfileScreen.kt"))
+            assertFalse(f, src(f).contains("We can't hand over what we don't have"))
+        val legal = src("data/LegalText.kt")
+        assertFalse(legal.contains("deleted on a timer"))
+        assertTrue(legal.contains("New app versions don't record who wrote an anonymous post"))
+    }
+
+    @Test fun aiProvidersMatchTheWebsite() {
+        // The website's privacy page: "OpenAI, Google (Gemini), xAI (Grok), and Groq".
+        val list = "OpenAI, Google (Gemini), xAI (Grok), and Groq"
+        assertTrue(src("data/LegalText.kt").contains(list))
+        assertTrue(src("data/AiHealthContext.kt").contains(list))
+        assertFalse(src("data/LegalText.kt").contains("(Google Gemini and Groq)"))
+        assertFalse(src("data/AiHealthContext.kt").contains("(Google Gemini or Groq"))
+    }
+
+    @Test fun ownOldCommentsAndNotesAreKeptOnThePhone() {
+        val e = com.holysteps.app.data.LegacyArchive.Entry("churches/c1/sermons/s1/comments/x", "churches/c1", "sermonComment", "Sunday", "Amen to that", 42L)
+        assertEquals(e, com.holysteps.app.data.LegacyArchive.decode(e.path, com.holysteps.app.data.LegacyArchive.encode(e)))
+        val repo = src("firebase/FirebaseRepository.kt")
+        assertTrue(repo.contains("LegacyArchive.save(app, c.reference.path, \"churches/${'$'}{d.id}\", \"sermonComment\""))
+        assertTrue(repo.contains("LegacyArchive.save(app, n.reference.path, \"readingGroups/${'$'}{d.id}\", \"note\""))
+        assertTrue(src("data/Backup.kt").contains("LegacyArchive.PREFS"))
+        assertTrue(com.holysteps.app.data.LegacyArchive.NOTE.contains("other members may not move over"))
+        // No screen writes plaintext sermon comments any more.
+        assertFalse(main("ui/screens/SermonFeed.kt").exists())
     }
 }

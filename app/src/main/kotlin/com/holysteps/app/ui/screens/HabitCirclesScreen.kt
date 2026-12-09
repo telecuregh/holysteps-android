@@ -239,7 +239,7 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
         }
         Spacer(Modifier.height(12.dp))
         LiveRoomsCard(
-            group = com.holysteps.app.live.LiveGroup(com.holysteps.app.live.LiveGroupType.HABIT, circleId, c.name.ifBlank { "your circle" }, c.ownerUid),
+            group = com.holysteps.app.live.LiveGroup.sealed(com.holysteps.app.live.LiveGroupType.HABIT, circleId, c.name.ifBlank { "your circle" }, c.ownerUid, movedFrom = com.holysteps.app.data.SealedKeys.str(androidx.compose.ui.platform.LocalContext.current, "movedFrom:${circleId}")),
             state = state,
             onOpenRoom = { onNavigate("live_room") },
             onUpgrade = actions.showLivePaywall

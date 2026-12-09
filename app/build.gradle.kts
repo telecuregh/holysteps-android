@@ -63,6 +63,11 @@ android {
         buildConfigField("String", "PLAY_SIGNING_SHA256", "\"${localProps.getProperty("PLAY_SIGNING_SHA256", "").filter { it.isLetterOrDigit() || it == ':' || it == ',' }}\"")
 
         // No AI keys in any build: chat goes only through HolySteps' server (AiProxy), which holds the keys.
+
+        // "Share with support" is sealed only to this support key (its kid = first 16 hex of SHA-256 of the public key;
+        // OWNER-STEPS step 2 prints it). Put SUPPORT_KEY_KID in local.properties. Empty or not matching the server's
+        // key: the app sends no report (fails closed), so a swapped key on the server can't redirect reports.
+        buildConfigField("String", "SUPPORT_KEY_KID", "\"${(signingSecret("SUPPORT_KEY_KID") ?: "").lowercase().filter { it in "0123456789abcdef" }.take(16)}\"")
     }
 
     signingConfigs {

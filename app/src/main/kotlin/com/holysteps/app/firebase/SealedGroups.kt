@@ -38,9 +38,12 @@ class SealedGroups(private val db: FirebaseFirestore, private val ctx: Context) 
         /** Null when this phone has no key for the group's current epoch yet (waiting for a keyring entry). */
         val meta: JSONObject?,
         val at: Long,
+        val adminUids: List<String> = emptyList(),
     ) {
         val kind: String get() = meta?.optString("kind").orEmpty()
         val name: String get() = meta?.optString("name").orEmpty()
+        /** Who may hand out keys (keyring): the owner, an admin, or anyone once the owner has gone (firestore.rules). */
+        fun isSteward(uid: String): Boolean = stewardRule(uid, memberUids, ownerUid, adminUids)
     }
 
     data class Card(val uid: String, val data: JSONObject?, val pub: String, val kid: Int)
@@ -73,8 +76,9 @@ class SealedGroups(private val db: FirebaseFirestore, private val ctx: Context) 
         val mkid = (m?.get("kid") as? Number)?.toInt() ?: epoch
         val meta = key(d.id, mkid)?.let { SealedCrypto.open(it, m?.get("box") as? String, "sg/${d.id}#meta") }
         meta?.optString("tagSeed")?.takeIf { it.isNotBlank() }?.let { SealedKeys.setSeed(ctx, d.id, it) }
+        @Suppress("UNCHECKED_CAST") val admins = (d.get("adminUids") as? List<String>).orEmpty()
         return Group(d.id, members, d.getString("ownerUid").orEmpty(), d.getString("inviteCode").orEmpty(), epoch,
-            (d.getLong("gate") ?: 0L).toInt(), meta, d.getLong("at") ?: 0L)
+            (d.getLong("gate") ?: 0L).toInt(), meta, d.getLong("at") ?: 0L, admins)
     }
 
     suspend fun read(gid: String): Group? = runCatching { parse(sg(gid).get().await()) }.getOrNull()
@@ -170,7 +174,7 @@ class SealedGroups(private val db: FirebaseFirestore, private val ctx: Context) 
         val m = JSONObject(meta.toString()).put("kind", kind).put("tagSeed", tagSeed)
         val t = now()
         val me = SealedKeys.myKeyPair(ctx)
-        db.batch()
+        try { db.batch()
             .set(ref, mapOf(
                 "v" to 2, "memberUids" to listOf(uid), "ownerUid" to uid, "inviteCode" to code, "gate" to gate, "keyEpoch" to 0,
                 "meta" to mapOf("v" to 2, "kid" to 0, "box" to SealedCrypto.seal(k, m, "sg/$id#meta")), "at" to t, "exp" to exp(400.0),
@@ -178,6 +182,7 @@ class SealedGroups(private val db: FirebaseFirestore, private val ctx: Context) 
             .set(ref.collection("members").document(uid), cardFields(id, uid, 0, k, card, me.pub, t))
             .also { b -> if (register) b.set(db.collection("inviteCodes").document(code), inviteFields(id, t)) }
             .commit().await()
+        } catch (e: Exception) { SealedKeys.forget(ctx, id); SealedKeys.setStr(ctx, "kind:$id", null); throw e }
         return Created(id, code, secret)
     }
 
@@ -226,11 +231,16 @@ class SealedGroups(private val db: FirebaseFirestore, private val ctx: Context) 
         return gid
     }
 
-    /** Pushes the group's expiry forward (opening it keeps it alive), at most once a day per group. */
+    /**
+     * Pushes the group's expiry forward (opening it keeps it alive), at most once a day per group. A group moved from an
+     * old one also refreshes its sgMove pointer (exp and the current code), so the pointer never runs out while the group
+     * is used and a church's sealed side never splits in two (review fix, Dec 9).
+     */
     suspend fun touch(gid: String) {
         val k = "touch:$gid"; val today = (now() / 86_400_000L).toString()
         if (SealedKeys.str(ctx, k) == today) return
         runCatching { sg(gid).update(mapOf("at" to now(), "exp" to exp(400.0))).await(); SealedKeys.setStr(ctx, k, today) }
+        runCatching { refreshPointer(gid) }
         // An invite code lives 30 days (TTL); while the group is used, its code is put back once it has gone.
         runCatching {
             val code = read(gid)?.inviteCode?.takeIf { it.isNotBlank() } ?: return@runCatching
@@ -294,7 +304,7 @@ class SealedGroups(private val db: FirebaseFirestore, private val ctx: Context) 
         meta.optJSONObject("legacy")?.let { l ->
             val col = l.optString("col"); val lid = l.optString("id")
             if (col.isNotBlank() && lid.isNotBlank())
-                runCatching { db.collection("sgMove").document(col).collection("groups").document(lid).update(mapOf("code" to code, "at" to now())).await() }
+                runCatching { db.collection("sgMove").document(col).collection("groups").document(lid).update(mapOf("code" to code, "at" to now(), "exp" to exp(POINTER_DAYS))).await() }
         }
         // My own card under the new key.
         cards[me]?.data?.let { runCatching { writeCard(gid, me, it) } }
@@ -321,11 +331,19 @@ class SealedGroups(private val db: FirebaseFirestore, private val ctx: Context) 
      */
     suspend fun serveWaiting(gid: String, me: String) {
         val g = read(gid) ?: return
+        // Only the steward hands out keys (firestore.rules keyring); the others wait for them.
+        if (!g.isSteward(me)) return
         val secret = SealedKeys.secret(ctx, gid, g.keyEpoch) ?: return
         val cards = readMembers(gid)
+        // A moved group lets in only members of the old group (CONTRACT.md 5 step 3): holding the code alone isn't enough.
+        val legacy = movedFrom(g)
+        val oldMembers: Set<String>? = legacy?.let { (col, id) ->
+            runCatching { @Suppress("UNCHECKED_CAST") (db.collection(col).document(id).get().await().get("memberUids") as? List<String>).orEmpty().toSet() }.getOrNull()
+        }
         for ((uid, c) in cards) {
             if (uid == me || uid !in g.memberUids || c.pub.length != 88) continue
             if (c.kid >= g.keyEpoch && c.data != null) continue
+            if (legacy != null && (oldMembers == null || uid !in oldMembers)) continue
             val id = "${g.keyEpoch}_$uid"
             val path = "sg/$gid/keyring/$id"
             val ref = sg(gid).collection("keyring").document(id)
@@ -399,25 +417,45 @@ class SealedGroups(private val db: FirebaseFirestore, private val ctx: Context) 
      */
     suspend fun moveLegacy(col: String, id: String, uid: String, kind: String, prefix: String, gate: Int, ownerUid: String,
                            build: () -> Pair<JSONObject, JSONObject>): String? {
-        SealedKeys.str(ctx, "moved:$col/$id")?.let { gid -> if (SealedKeys.hasAny(ctx, gid)) return gid }
+        val known = SealedKeys.str(ctx, "moved:$col/$id")
+        known?.let { gid -> if (SealedKeys.hasAny(ctx, gid)) { SealedKeys.setStr(ctx, "movedFrom:$gid", "$col/$id"); return gid } }
         val ptrRef = db.collection("sgMove").document(col).collection("groups").document(id)
         val ptr = runCatching { ptrRef.get().await() }.getOrElse { return null }
+        if (!ptr.exists() && known != null) {
+            // The pointer ran out (TTL) but this phone already knows the sealed group: point at it again rather than
+            // making a second one (which would split the group).
+            val g = read(known)
+            if (g != null && uid in g.memberUids) {
+                if (runCatching { ptrRef.set(mapOf("to" to known, "code" to g.inviteCode, "at" to now(), "exp" to exp(POINTER_DAYS))).await() }.isSuccess) {
+                    pickUpKeys(known, uid)
+                    return known
+                }
+            }
+        }
         if (!ptr.exists()) {
             val (meta, card) = build()
-            val c = create(uid, kind, prefix, meta.put("legacy", JSONObject().put("col", col).put("id", id)), card, gate)
+            val m = meta.put("legacy", JSONObject().put("col", col).put("id", id))
+            // The gate is checked only when a group is made. A mover without the plan still moves the group (it was paid
+            // for when it was made), with gate 0.
+            val c = runCatching { create(uid, kind, prefix, m, card, gate) }.getOrElse { e ->
+                if (gate == 0) throw e
+                create(uid, kind, prefix, JSONObject(m.toString()), card, 0)
+            }
             runCatching {
-                ptrRef.set(mapOf("to" to c.gid, "code" to c.code, "at" to now(), "exp" to exp(120.0))).await()
+                ptrRef.set(mapOf("to" to c.gid, "code" to c.code, "at" to now(), "exp" to exp(POINTER_DAYS))).await()
             }.onFailure {
                 // Someone else moved it at the same moment: use theirs, drop ours.
                 runCatching { sg(c.gid).delete().await() }; SealedKeys.forget(ctx, c.gid)
                 return moveLegacy(col, id, uid, kind, prefix, gate, ownerUid, build)
             }
             SealedKeys.setStr(ctx, "moved:$col/$id", c.gid)
+            SealedKeys.setStr(ctx, "movedFrom:${c.gid}", "$col/$id")
             return c.gid
         }
         val gid = ptr.getString("to") ?: return null
         val code = ptr.getString("code").orEmpty()
         SealedKeys.setStr(ctx, "moved:$col/$id", gid)
+        SealedKeys.setStr(ctx, "movedFrom:$gid", "$col/$id")
         SealedKeys.setStr(ctx, "kind:$gid", kind)
         val g = read(gid)
         if (g == null || uid !in g.memberUids) {
@@ -428,6 +466,32 @@ class SealedGroups(private val db: FirebaseFirestore, private val ctx: Context) 
         }
         pickUpKeys(gid, uid)
         return gid
+    }
+
+    /** The old group [g] was moved from, as (collection, id), from its meta or from what this phone remembers. */
+    private fun movedFrom(g: Group): Pair<String, String>? {
+        g.meta?.optJSONObject("legacy")?.let { l ->
+            val col = l.optString("col"); val id = l.optString("id")
+            if (col in LEGACY_COLS && id.isNotBlank()) return col to id
+        }
+        if (g.kind == "church") g.meta?.optString("churchId")?.takeIf { it.isNotBlank() }?.let { return "churches" to it }
+        return SealedKeys.str(ctx, "movedFrom:${g.gid}")?.split('/', limit = 2)?.takeIf { it.size == 2 && it[0] in LEGACY_COLS && it[1].isNotBlank() }?.let { it[0] to it[1] }
+    }
+
+    /**
+     * Keeps a moved group's sgMove pointer alive: exp pushed forward and the current code. If the TTL policy removed it,
+     * it is made again pointing at this same group. A pointer that leads somewhere else is left alone.
+     */
+    suspend fun refreshPointer(gid: String) {
+        val g = read(gid) ?: return
+        val (col, id) = movedFrom(g) ?: return
+        val ref = db.collection("sgMove").document(col).collection("groups").document(id)
+        val cur = ref.get().await()
+        val fields = mapOf("code" to g.inviteCode, "at" to now(), "exp" to exp(POINTER_DAYS))
+        when {
+            !cur.exists() -> ref.set(fields + ("to" to gid)).await()
+            cur.getString("to") == gid -> ref.update(fields).await()
+        }
     }
 
     /** Copies one old item into the sealed group once (its original time goes inside as "ot"). */
@@ -443,6 +507,13 @@ class SealedGroups(private val db: FirebaseFirestore, private val ctx: Context) 
 
     companion object {
         private const val TAG = "SealedGroups"
+        /** sgMove pointers live 120 days at most (rules); each open pushes them forward. */
+        const val POINTER_DAYS = 120.0
+        val LEGACY_COLS = setOf("faithLeagues", "familyRelays", "cycleCircles", "habitCircles", "readingGroups", "churches")
+
+        /** Pure rule (tested; same as firestore.rules sgStewardOf). */
+        fun stewardRule(uid: String, members: List<String>, owner: String, admins: List<String>): Boolean =
+            uid in members && (uid == owner || uid in admins || owner !in members)
 
         private val NAME_KEYS = listOf("name", "displayName", "authorName", "fromName")
         private val UID_KEYS = listOf("from", "uid", "authorUid", "fromUid")

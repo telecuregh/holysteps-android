@@ -89,6 +89,17 @@ object SupportReport {
         return mac(prk, info + byteArrayOf(1))
     }
 
+    /** The support key this build trusts (its kid), set at build time. */
+    val PINNED_KID: String get() = BuildConfig.SUPPORT_KEY_KID
+
+    /** Pure rule (tested): a key is used only when its kid is the one pinned in the app (fail closed when none is). */
+    fun pinned(kid: String, pinnedKid: String = PINNED_KID): Boolean =
+        Regex("^[0-9a-f]{16}$").matches(pinnedKid) && kid == pinnedKid
+
+    /** Set when the server offered a key other than the pinned one, or answered 409 key_changed: the app must update. */
+    @Volatile var needsUpdate: Boolean = false
+        private set
+
     suspend fun fetchKey(): SupportKey? = withContext(Dispatchers.IO) {
         runCatching {
             val c = URL(KEY_URL).openConnection() as HttpURLConnection
@@ -100,6 +111,9 @@ object SupportReport {
                 val raw = unb64u(pub)?.takeIf { it.size == 32 } ?: return@runCatching null
                 // The kid must be the key's own: a key that doesn't match its id isn't used.
                 val kid = j.optString("kid").takeIf { it == kidOf(raw) } ?: return@runCatching null
+                // Pinned (review fix S1): a key the app wasn't built with is never used, even if the server serves it.
+                if (!pinned(kid)) { needsUpdate = true; return@runCatching null }
+                needsUpdate = false
                 SupportKey(kid, pub)
             } finally { c.disconnect() }
         }.getOrNull()
@@ -113,6 +127,7 @@ object SupportReport {
                 c.requestMethod = "POST"; c.connectTimeout = 10_000; c.readTimeout = 15_000; c.doOutput = true; c.instanceFollowRedirects = false
                 c.setRequestProperty("Content-Type", "application/json")
                 c.outputStream.use { it.write(s.envelope().toString().toByteArray()) }
+                if (c.responseCode == 409) { needsUpdate = true; return@runCatching null }
                 if (c.responseCode !in 200..299) return@runCatching null
                 JSONObject(c.inputStream.bufferedReader().use { it.readText().take(2048) }).optString("ref").takeIf { it.isNotBlank() }?.take(40)
             } finally { c.disconnect() }
@@ -128,5 +143,6 @@ object SupportReport {
     const val SHOW_QR = "Show as QR code instead"
     const val SENT = "Sent. Your reference is {0}. Support keeps it for 30 days at most."
     const val NOT_SENT = "Couldn't send it right now. You can show it as a QR code instead."
+    const val UPDATE_APP = "This version of HolySteps can't send reports. Update the app to send one."
     const val QR_NOTE = "Show this to HolySteps support. Nothing is sent from your phone."
 }

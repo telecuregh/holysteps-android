@@ -191,10 +191,38 @@ object SafetyLogic {
     }
 
     /** An alert's sealed part: who sent it and, for an SOS, where. The server sees only the kind. */
-    fun sealedAlertBox(key: ByteArray, context: String, fromUid: String, name: String, lat: Double?, lng: Double?): String {
+    /**
+     * The sealed part of an alert. [kind], [at] (server-time ms when sealed) and [rid] (the request id the server keys the
+     * alert by) are inside the box, so the server, or anyone replaying it, can't re-post an old SOS as new or turn a
+     * SAFE into an SOS: receivers check them with [alertBoxValid] (review fix S2, Dec 9).
+     */
+    fun sealedAlertBox(key: ByteArray, context: String, fromUid: String, name: String, lat: Double?, lng: Double?,
+                       kind: String, at: Long, rid: String): String {
         val o = org.json.JSONObject().put("from", fromUid).put("name", name.trim().take(80).ifBlank { "A friend" })
+            .put("kind", kind).put("at", at).put("rid", rid)
         if (lat != null && lng != null && validCoords(lat, lng)) o.put("lat", round5(lat)).put("lng", round5(lng))
         return SealedCrypto.seal(key, o, context)
+    }
+
+    /** How far apart the box's own time and the server's alert time may be (the phone's clock, a slow network). */
+    const val ALERT_SKEW_MS = 10 * 60_000L
+    /** Alerts live 72 hours (server exp); a box older than that is refused even if the alert looks new. */
+    const val ALERT_TTL_MS = 72 * 3_600_000L
+
+    /**
+     * Whether an opened alert box belongs to the alert it came in: same kind, sealed within [ALERT_SKEW_MS] of the alert's
+     * time, not older than the alert's lifetime, and (when the alert id carries it) the same request id. A box from an
+     * app version that didn't bind these (no "kind"/"at") is accepted only while the alert itself is within its lifetime.
+     */
+    fun alertBoxValid(box: org.json.JSONObject, alertKind: String, alertAt: Long, alertId: String, now: Long): Boolean {
+        if (now - alertAt > ALERT_TTL_MS) return false
+        if (!box.has("kind") && !box.has("at")) return true
+        if (box.optString("kind") != alertKind) return false
+        val at = box.optLong("at", -1L)
+        if (at <= 0L || kotlin.math.abs(at - alertAt) > ALERT_SKEW_MS || now - at > ALERT_TTL_MS) return false
+        val rid = box.optString("rid")
+        if (rid.isNotEmpty() && alertId.contains('_') && !alertId.endsWith("_$rid")) return false
+        return true
     }
 
     /**

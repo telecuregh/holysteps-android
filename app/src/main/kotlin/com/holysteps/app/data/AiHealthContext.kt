@@ -16,7 +16,7 @@ object AiHealthContext {
 
     const val CONSENT_TITLE = "Use my health info in coaching"
     const val CONSENT_INTRO = "Coach notes, the daily reflection, chats and journal reflections are written by an AI service " +
-        "(Google Gemini or Groq, through HolySteps' server). If you turn this on, these details go with each request so the " +
+        "(one of OpenAI, Google (Gemini), xAI (Grok), and Groq, through HolySteps' server). If you turn this on, these details go with each request so the " +
         "answers fit your day:"
     /** Exactly what is sent when health context is on (and nothing here is sent when it's off). */
     val SENT_ITEMS = listOf(

@@ -76,7 +76,7 @@ fun RecoveryEmailGate(onDone: () -> Unit) {
     ) {
         Text(BackupOnboarding.TITLE, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 26.sp)
         Spacer(Modifier.height(8.dp))
-        Text(BackupOnboarding.PROMISE, color = TextPrimary, fontSize = 15.sp, lineHeight = 21.sp)
+        Text(com.holysteps.app.data.PrivacyPromise.text(context), color = TextPrimary, fontSize = 15.sp, lineHeight = 21.sp)
         Spacer(Modifier.height(10.dp))
         val code = shownCode
         if (code != null) {
@@ -126,7 +126,8 @@ object BackupOnboarding {
     private const val PREFS = "backup_onboarding"
     private const val WEEK_MS = 7L * 24 * 3_600_000L
     const val TITLE = "Keep your data safe"
-    const val PROMISE = "We can't hand over what we don't have. Your health, faith and group posts stay on your phone or are encrypted so only you and your group can read them."
+    /** Only what is true for this person now (PrivacyPromise); the base wording is the same for everyone. */
+    const val PROMISE = com.holysteps.app.data.PrivacyPromise.BASE
     const val BODY = "Turn on the encrypted backup so you don't lose anything if you change or lose your phone. Only your recovery code opens it, and HolySteps never gets a copy of the code."
     const val SAVE_CODE = "This is your recovery code. Write it down or save it somewhere safe: it's the only way to open your backup on a new phone."
     private fun p(ctx: android.content.Context) = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)

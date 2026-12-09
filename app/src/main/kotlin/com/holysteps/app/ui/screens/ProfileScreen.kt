@@ -949,7 +949,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // The privacy promise (owner wording, 1.4.392): true for this version, which keeps health on the phone and
             // seals group posts, names and Walk Safety so only members can read them.
-            Text(BackupOnboarding.PROMISE, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+            Text(com.holysteps.app.data.PrivacyPromise.text(androidx.compose.ui.platform.LocalContext.current), color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
             SettingsItem("📈", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
             SettingsItem("🗺️", "Map privacy", "Hide the start, end and private places on walks you share", PurplePrimary, onClick = { onNavigate("map_privacy") })
             SettingsItem("🛟", "Share with support", "An encrypted report only HolySteps support can open", PurplePrimary, onClick = { showSupportReport = true })

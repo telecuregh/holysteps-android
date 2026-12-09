@@ -174,6 +174,8 @@ object Backup {
         "rhythms", "sermon_reflection", "spirit_stress", "engagement", "listen_planner", "declaration_planner", "breath_advisor", "breath_haptics", AppTelemetry.SHARE_PREFS,
         "cycle_lock", "training_voice", "voice_pace", "form_coach", "home_shortcuts", "right_now", "first_week",
         "habit_circle_help", "live_rooms", "sermon_takes", LeagueConsent.PREFS,
+        // Your own sermon comments and reading notes from before 1.4.392, kept on the phone (LegacyArchive).
+        LegacyArchive.PREFS,
         // Walking-streak badges and step pledges earned before patent design-around P2 (kept for good).
         LegacyStreakBadges.PREFS,
         // Left out on purpose: what belongs to this phone or this install (step_guard, step_trust, trust_report, route_seal,

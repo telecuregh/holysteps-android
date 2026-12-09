@@ -18,12 +18,64 @@ enum class LiveGroupType(val code: String, val collection: String) {
 
     companion object {
         fun fromCode(code: String?): LiveGroupType? = entries.firstOrNull { it.code == code }
+        /** The sealed-group kind (SealedGroups meta "kind") a type's groups have. */
+        fun fromKind(kind: String?): LiveGroupType? = when (kind) { "habit" -> HABIT; "cycle" -> CYCLE; "family" -> FAMILY; "faith" -> FAITH; else -> null }
+        /** A route's ct: "cycle" (an old group) or "sg-cycle" (a sealed group). */
+        fun parseCt(ct: String?): Pair<LiveGroupType, Boolean>? {
+            val sealed = ct?.startsWith("sg-") == true
+            return fromCode(if (sealed) ct!!.removePrefix("sg-") else ct)?.let { it to sealed }
+        }
     }
 }
 
-/** [ownerUid] is whoever leads the group itself (habit circle owner, cycle circle moderator, relay or league creator). */
-data class LiveGroup(val type: LiveGroupType, val id: String, val name: String, val ownerUid: String = "") {
+/**
+ * [ownerUid] is whoever leads the group itself (habit circle owner, cycle circle moderator, relay or league creator).
+ * [sealed]: [id] is a sealed group (sg/{id}, 1.4.392); its rooms are under sg/{id}/liveRooms, and [legacyId] is the old
+ * group it was moved from, if any (rooms old apps start are still under that old group until the forced update).
+ */
+data class LiveGroup(val type: LiveGroupType, val id: String, val name: String, val ownerUid: String = "",
+                     val sealed: Boolean = false, val legacyId: String? = null) {
     val key: String get() = "${type.code}:$id"
+    /** The route's ct for this group. */
+    val ct: String get() = if (sealed) "sg-${type.code}" else type.code
+    /** Where the server keeps this group's rooms (Firestore paths, members read them). */
+    val roomCollections: List<String> get() = if (!sealed) listOf("${type.collection}/$id/liveRooms")
+        else listOfNotNull("sg/$id/liveRooms", legacyId?.let { "${type.collection}/$it/liveRooms" })
+
+    companion object {
+        /** A sealed group's live-room group, with the old group it was moved from (known on this phone after the move). */
+        fun sealed(type: LiveGroupType, gid: String, name: String, ownerUid: String = "", movedFrom: String? = null): LiveGroup {
+            val legacy = movedFrom?.takeIf { it.substringBefore('/') == type.collection }?.substringAfter('/')?.takeIf { it.isNotBlank() }
+            return LiveGroup(type, gid, name, ownerUid, sealed = true, legacyId = legacy)
+        }
+    }
+}
+
+/**
+ * A sealed group's room title: the server keeps only "Live room" and, from the host's phone, the title sealed with the
+ * group key ({v:2, kid, box}, AAD "sg/{gid}/liveRooms"; the room id isn't known when sealing). Members open it here.
+ */
+object LiveSealedTitle {
+    fun context(gid: String) = "sg/$gid/liveRooms"
+
+    /** (kid, box) with the newest key this phone holds for [gid], or null without one (then only "Live room" is sent). */
+    fun seal(ctx: android.content.Context, gid: String, title: String): Pair<Int, String>? {
+        val kid = (100 downTo 0).firstOrNull { com.holysteps.app.data.SealedKeys.secret(ctx, gid, it) != null } ?: return null
+        val key = com.holysteps.app.data.SealedKeys.key(ctx, gid, kid) ?: return null
+        return kid to com.holysteps.app.data.SealedCrypto.seal(key, org.json.JSONObject().put("title", title), context(gid))
+    }
+
+    /** The room's real title, when it carries a sealed one this phone can open. */
+    fun open(ctx: android.content.Context, gid: String, d: Map<String, Any?>): String? {
+        val kid = (d["kid"] as? Number)?.toInt() ?: return null
+        val key = com.holysteps.app.data.SealedKeys.key(ctx, gid, kid) ?: return null
+        return com.holysteps.app.data.SealedCrypto.open(key, d["box"] as? String, context(gid))?.optString("title")
+            ?.let { LiveRules.cleanTitle(it) }?.takeIf { it.isNotBlank() }
+    }
+
+    /** [info] with its sealed title opened, for a room of [group]. */
+    fun apply(ctx: android.content.Context?, group: LiveGroup, info: LiveRoomInfo, d: Map<String, Any?>): LiveRoomInfo =
+        if (ctx == null || !group.sealed) info else open(ctx, group.id, d)?.let { info.copy(title = it) } ?: info
 }
 
 enum class LiveKind(val code: String) {
