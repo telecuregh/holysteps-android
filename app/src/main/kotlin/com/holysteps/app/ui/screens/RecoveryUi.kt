@@ -56,142 +56,6 @@ private fun RLink(label: String, tone: Color, onClick: () -> Unit) {
 }
 
 /**
- * Adding (and verifying) a recovery email: enter the email, get a 6-digit code, enter it. With [autoSend] and an
- * [initialEmail] the code is sent straight away (used right after sign-up). [onFinished] gets true when the email
- * was verified, false for "I'll verify later" / Cancel. Used in a dialog and inline after creating an account.
- *
- * With [requireEmail] (the required "Add your email" step) the email can't be skipped: there's no way out of the
- * email step until an email is saved on this phone; only the 6-digit verification may wait. With [setUpBackup] a
- * recovery code and the daily encrypted backup are made first when there are none, since that's what the email
- * protects.
- */
-@Composable
-internal fun RecoveryEmailSteps(
-    initialEmail: String?, autoSend: Boolean, tone: Color, laterLabel: String, startAtCode: Boolean = false,
-    requireEmail: Boolean = false, setUpBackup: Boolean = false, onFinished: (Boolean) -> Unit,
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var email by rememberSaveable { mutableStateOf(initialEmail.orEmpty()) }
-    var phase by rememberSaveable { mutableStateOf(if ((autoSend || startAtCode) && !initialEmail.isNullOrBlank()) "code" else "email") }
-    var code by rememberSaveable { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var sending by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    var info by remember { mutableStateOf("") }
-    var cooldown by remember { mutableStateOf(0) }
-    var autoSent by rememberSaveable { mutableStateOf(false) }
-    // The code was right but the email is another account's recovery email: offer to move it here, or use another.
-    var inUse by remember { mutableStateOf<Recovery.EmailInUse?>(null) }
-    // "Restore my backup": with the backup's code when the server sent it, otherwise through the recovery email.
-    var restoreFrom by remember { mutableStateOf<Recovery.EmailInUse?>(null) }
-    restoreFrom?.let { taken ->
-        RestoreDialog(onDismiss = { restoreFrom = null }, presetCode = taken.recoveryCode, presetEmail = Recovery.normalizeEmail(email))
-    }
-    // Whether an email is already kept on this phone (the required step lets people go on only once it is).
-    var emailSaved by remember { mutableStateOf(!requireEmail || Recovery.state(context).email != null) }
-    LaunchedEffect(cooldown) { if (cooldown > 0) { delay(1000); cooldown -= 1 } }
-
-    fun send(resend: Boolean) {
-        if (sending) return
-        Recovery.emailProblem(email)?.let { error = it; phase = "email"; return }
-        sending = true; error = ""; info = ""
-        scope.launch {
-            // Kept on this phone first, so the email is there even if the backup or the send fails (offline).
-            if (requireEmail) Recovery.saveEmail(context, email).onSuccess { emailSaved = true }
-            val ready = if (setUpBackup) Recovery.ensureBackup(context) else Result.success(Unit)
-            if (ready.isFailure) {
-                error = ready.exceptionOrNull()?.message ?: "Backup couldn't be turned on. Try again."
-            } else Recovery.enroll(context, email).fold(
-                { phase = "code"; code = ""; cooldown = RESEND_SECONDS; if (resend) info = "We sent a new code to ${Recovery.normalizeEmail(email)}." },
-                { error = it.message ?: "We couldn't send the email right now. Try again later." })
-            if (error.isNotEmpty() && requireEmail && emailSaved)
-                info = "Your email is saved on this phone. You can verify it later in Profile, Backup & restore."
-            sending = false
-        }
-    }
-    if (autoSend && !autoSent && phase == "code") LaunchedEffect(Unit) { autoSent = true; send(resend = false) }
-
-    when (phase) {
-        "done" -> {
-            Text("Your recovery email is verified. It can help you get back into your account. Your backup still opens only with your recovery code, so keep it safe.",
-                color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
-            Spacer(Modifier.height(14.dp))
-            CarePill("Done", tone, Modifier.fillMaxWidth(), filled = true) { onFinished(true) }
-        }
-        "email" -> {
-            Text("Enter an email you'll keep. We'll send a 6-digit code to confirm it's yours.", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
-            Spacer(Modifier.height(10.dp))
-            RecoveryEmailField(email, { email = it; error = "" }, null)
-            Text(Recovery.PRIVACY_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (emailSaved) CarePill(laterLabel, tone, Modifier.weight(1f)) { if (!sending) onFinished(false) }
-                CarePill(if (sending) "Sending…" else "Send code", tone, Modifier.weight(1f), filled = !sending) { send(resend = false) }
-            }
-        }
-        else -> {
-            val shown = Recovery.normalizeEmail(email)
-            Text(if (sending && code.isEmpty() && info.isEmpty() && cooldown == 0) "Sending a code to $shown…"
-                else "Enter the 6-digit code we sent to $shown. It expires in 15 minutes. Check your spam folder if you don't see it.",
-                color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
-            Spacer(Modifier.height(10.dp))
-            SixDigitField(code) { code = it; error = ""; info = ""; inUse = null }
-            Spacer(Modifier.height(12.dp))
-            CarePill(if (busy) "Checking…" else "Verify", tone, Modifier.fillMaxWidth(), filled = !busy) {
-                if (busy) return@CarePill
-                if (code.length != 6) { error = "Enter the 6-digit code from the email."; return@CarePill }
-                busy = true; error = ""; info = ""
-                scope.launch {
-                    Recovery.verify(context, code).fold({ phase = "done" }, { e ->
-                        if (e is Recovery.EmailInUse) inUse = e else error = e.message ?: "That code isn't right."
-                    })
-                    busy = false
-                }
-            }
-            inUse?.let { taken ->
-                Spacer(Modifier.height(12.dp))
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(tone.copy(alpha = 0.10f)).padding(12.dp)) {
-                    Text(Recovery.EMAIL_IN_USE, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Restore it to bring your data back to this phone.", color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp,
-                        modifier = Modifier.padding(top = 4.dp))
-                    Spacer(Modifier.height(8.dp))
-                    CarePill("Restore my backup", tone, Modifier.fillMaxWidth(), filled = true) { if (!busy) restoreFrom = taken }
-                    if (taken.canMove) {
-                        Spacer(Modifier.height(8.dp))
-                        CarePill(if (busy) "Moving…" else "Move this email to this phone instead", tone, Modifier.fillMaxWidth()) {
-                            if (busy) return@CarePill
-                            busy = true; error = ""; info = ""
-                            scope.launch {
-                                Recovery.verify(context, code, move = true).fold({ inUse = null; phase = "done" }, { e ->
-                                    if (e !is Recovery.EmailInUse) { inUse = null; error = e.message ?: "That code isn't right." }
-                                })
-                                busy = false
-                            }
-                        }
-                        Text("If you move it, the other backup can no longer be recovered with this email.",
-                            color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    CarePill("Use a different email", tone, Modifier.fillMaxWidth()) {
-                        if (!busy) { inUse = null; phase = "email"; email = ""; code = ""; error = ""; info = "" }
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                RLink(when { sending -> "Sending…"; cooldown > 0 -> "Resend code (${cooldown}s)"; else -> "Resend code" }, tone) {
-                    if (!sending && cooldown == 0 && !busy) send(resend = true)
-                }
-                RLink("Use a different email", tone) { if (!sending && !busy) { inUse = null; phase = "email"; code = ""; error = ""; info = "" } }
-            }
-            RLink(laterLabel, TextMuted) { if (!busy) onFinished(false) }
-        }
-    }
-    if (info.isNotBlank()) Text(info, color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
-    if (error.isNotBlank()) Text(error, color = RRed, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
-}
-
-/**
  * The one-time "Back up your data" step, full screen, and skippable ("Not now"). The default is an encrypted backup
  * whose recovery code stays with the person: on this phone and in Google's Block Store (which moves it to their next
  * Android phone), never on HolySteps' server. A recovery email, which makes HolySteps keep a sealed copy of the code
@@ -275,111 +139,33 @@ object BackupOnboarding {
     fun reminded(ctx: android.content.Context) { p(ctx).edit().putBoolean("reminded", true).apply() }
 }
 
-/** [RecoveryEmailSteps] in a dialog. */
-@Composable
-internal fun RecoveryEmailDialog(initialEmail: String?, autoSend: Boolean, startAtCode: Boolean = false, onDismiss: (Boolean) -> Unit) {
-    Dialog(onDismissRequest = { onDismiss(false) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.padding(20.dp).widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(20.dp)) {
-            Text("Recovery email", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Spacer(Modifier.height(10.dp))
-            RecoveryEmailSteps(initialEmail, autoSend, RGreen, laterLabel = if (startAtCode || autoSend) "I'll verify later" else "Cancel", onFinished = onDismiss, startAtCode = startAtCode)
-        }
-    }
-}
-
 /**
- * The recovery email on the Account and Backup screens: a gentle reminder until it's added and verified (or confirmed
- * again after the recovery code changed), and the on/off controls once it is. Shown only when this phone has a
- * recovery code, because that's what the recovery email protects.
+ * The recovery email on the Account and Backup screens. 1.4.392: no new recovery emails and no changing one (the
+ * server answers 410), as on iPhone (EscrowRetireCard). Someone who still has one on this phone sees "Recovery email
+ * is ending": they open their code, confirm they saved it, and HolySteps' copy (email and escrow) is deleted.
  */
 @Composable
 fun RecoveryCard(compact: Boolean = false) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val backup by Backup.status.collectAsState()
-    var state by remember { mutableStateOf(Recovery.state(context)) }
-    LaunchedEffect(backup) { state = Recovery.state(context) }
-    if (Backup.recoveryCode(context) == null) return
-    // 1.4.392: no new recovery emails (with no server copy of the code, an email can't restore anything; as on iPhone).
-    // Someone who already set one up can still change or turn it off here.
-    if (state.email == null) return
-    var dialog by remember { mutableStateOf<String?>(null) }    // "add" | "code" | "resend" | "change"
-    var confirmOff by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
-
-    dialog?.let { d ->
-        RecoveryEmailDialog(
-            initialEmail = if (d == "add" || d == "change") null else state.email,
-            autoSend = d == "resend", startAtCode = d == "code",
-        ) { dialog = null; state = Recovery.state(context) }
-    }
-    if (confirmOff) AlertDialog(
-        onDismissRequest = { confirmOff = false },
-        title = { Text("Turn off your recovery email?") },
-        text = { Text("HolySteps deletes its sealed copy of your recovery code. Your backup still opens with your recovery code, but if you lose it, nobody can help you restore.") },
-        confirmButton = {
-            TextButton(onClick = {
-                confirmOff = false; busy = true
-                scope.launch {
-                    message = Recovery.disable(context).fold({ "Your recovery email is off." }, { it.message ?: "Couldn't turn it off. Try again." })
-                    state = Recovery.state(context); busy = false
-                }
-            }) { Text("Turn off", color = RRed) }
-        },
-        dismissButton = { TextButton(onClick = { confirmOff = false }) { Text("Keep it on") } })
-
-    val email = state.email.orEmpty()
-    CareCard(tint = if (state.on) null else RGold) {
-        when {
-            state.on -> {
-                CareTitle("Recovery email is on")
-                Spacer(Modifier.height(6.dp))
-                Text(if (Recovery.escrowOn(context)) "If you lose your phone, password or recovery code, HolySteps can send your recovery code to $email."
-                    else "$email can help you get back into your account. Your backup opens only with your recovery code (also kept in Google's Block Store on this phone).",
-                    color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
-                if (!compact) Text(Recovery.PRIVACY_NOTE, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CarePill("Change email", RGreen, Modifier.weight(1f)) { if (!busy) dialog = "change" }
-                    CarePill(if (busy) "Working…" else "Turn off", RRed, Modifier.weight(1f)) { if (!busy) confirmOff = true }
-                }
-            }
-            state.email == null -> {
-                CareTitle("Add a recovery email")
-                Spacer(Modifier.height(6.dp))
-                Text("If you lose your phone, password or recovery code, a verified email lets HolySteps help you get back in.",
-                    color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
-                if (!compact) Text(Recovery.PRIVACY_NOTE, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
-                Spacer(Modifier.height(10.dp))
-                CarePill("Add email", RGreen, Modifier.fillMaxWidth(), filled = true) { dialog = "add" }
-            }
-            state.stale -> {
-                CareTitle("Confirm your recovery email again")
-                Spacer(Modifier.height(6.dp))
-                Text("Your recovery code changed. Confirm $email again so it can still help you get back in.",
-                    color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CarePill("Use a different email", RGreen, Modifier.weight(1f)) { dialog = "change" }
-                    CarePill("Send code", RGreen, Modifier.weight(1f), filled = true) { dialog = "resend" }
-                }
-            }
-            else -> {
-                CareTitle("Verify your recovery email")
-                Spacer(Modifier.height(6.dp))
-                Text("Finish setting up $email so HolySteps can help you get back in if you lose your phone, password or recovery code.",
-                    color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CarePill("Use a different email", RGreen, Modifier.weight(1f)) { dialog = "change" }
-                    CarePill("Enter code", RGreen, Modifier.weight(1f), filled = true) { dialog = "code" }
-                }
-            }
-        }
-        if (message.isNotBlank()) Text(message, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+    var needs by remember { mutableStateOf(Recovery.needsRetire(context)) }
+    LaunchedEffect(backup) { needs = Recovery.needsRetire(context) }
+    var open by remember { mutableStateOf(false) }
+    if (open) EscrowFarewellDialog(onDone = { open = false; needs = Recovery.needsRetire(context) })
+    if (!needs || Backup.recoveryCode(context) == null) return
+    CareCard(tint = RGold) {
+        CareTitle(RETIRE_TITLE)
+        Spacer(Modifier.height(6.dp))
+        Text(RETIRE_BODY, color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
+        if (!compact) Text(Recovery.PRIVACY_NOTE, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
+        Spacer(Modifier.height(10.dp))
+        CarePill(RETIRE_BUTTON, RGreen, Modifier.fillMaxWidth(), filled = true) { Recovery.reopenFarewell(context); open = true }
     }
 }
+
+internal const val RETIRE_TITLE = "Recovery email is ending"
+internal const val RETIRE_BODY = "Save your recovery code, then we'll delete the copy HolySteps kept. After that only your code can open your backup."
+internal const val RETIRE_BUTTON = "Show my recovery code"
 
 /**
  * Lost the recovery code: enter the recovery email, get a one-time code, and HolySteps hands the recovery code back.
@@ -489,6 +275,7 @@ fun EscrowFarewellDialog(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val code = remember { Recovery.farewellCode(context) }
     var saved by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     if (code == null) { LaunchedEffect(Unit) { onDone() }; return }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = { },
@@ -509,11 +296,13 @@ fun EscrowFarewellDialog(onDone: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(enabled = saved, onClick = {
-                scope.launch { Recovery.confirmSavedAndEndEscrow(context) }
-                onDone()
+            // Waits for the server before closing: closing first cancelled this dialog's scope and the request with it
+            // (offline, retryEscrowDelete sends it at the next start).
+            TextButton(enabled = saved && !busy, onClick = {
+                busy = true
+                scope.launch { Recovery.confirmSavedAndEndEscrow(context); busy = false; onDone() }
             }) { Text(Recovery.FAREWELL_DONE) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text(Recovery.FAREWELL_LATER) } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDone) { Text(Recovery.FAREWELL_LATER) } },
     )
 }

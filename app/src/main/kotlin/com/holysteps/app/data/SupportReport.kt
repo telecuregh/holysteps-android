@@ -11,28 +11,44 @@ import java.net.URL
 import java.util.Base64
 
 /**
- * "Share with support" (1.4.392, CONTRACT.md "Share with support" v1, same as iPhone): a report the person chooses to
- * send, end-to-end encrypted to HolySteps support's public key, so only the support inbox (which decrypts in the
- * browser with a private key that is never on the server) can read it. Sent with no sign-in and no account; or shown
- * as a QR code for the admin console to scan, and then nothing is sent at all.
+ * "Share with support" (1.4.392): a report the person chooses to send, end-to-end encrypted to HolySteps support's
+ * public key, so only the support inbox (which decrypts in the browser with a private key that is never on the server)
+ * can read it. Sent with no sign-in and no account; or shown as a QR code for the admin console, and then nothing is
+ * sent at all.
+ *
+ * Format: the server's (server-fix src/supportReports.ts, CONTRACT.md "Support reports", same as iPhone):
+ *   GET  /holysteps/api/support-report/key → {v:1, alg, kid, pub}; pub = 32-byte X25519 key, base64url;
+ *        kid = first 16 hex of SHA-256(pub raw).
+ *   envelope {v:1, kid, epk, iv, ct}: epk = one-time X25519 public key (base64url); key = HKDF-SHA256(ikm = X25519
+ *        shared, salt = epk ‖ pub, info = "holysteps-support-report-v1", 32); ct = AES-256-GCM(ciphertext ‖ tag),
+ *        AAD = "holysteps-support-report-v1|" + kid; iv 12 random bytes. All base64url without padding.
+ *   POST /holysteps/api/support-report (the envelope, no Authorization) → {id, ref}. QR: the envelope JSON itself.
  *
  * It holds the app version, phone model, system, language, recent problem codes, and only what the person ticks:
  * feature settings, and health details (off unless ticked). The server keeps the sealed blob for 30 days at most.
  */
 object SupportReport {
-    private const val KEY_URL = "https://holysteps.org/holysteps/api/support/key"
-    private const val REPORT_URL = "https://holysteps.org/holysteps/api/support/report"
-    const val AAD = "holysteps-support-v1"
-    const val QR_PREFIX = "HSSUP1"
+    private const val KEY_URL = "https://holysteps.org/holysteps/api/support-report/key"
+    private const val REPORT_URL = "https://holysteps.org/holysteps/api/support-report"
+    const val INFO = "holysteps-support-report-v1"
+
+    private val B64U = Base64.getUrlEncoder().withoutPadding()
+    private fun unb64u(s: String): ByteArray? = runCatching { Base64.getUrlDecoder().decode(s) }.getOrNull()
 
     data class SupportKey(val kid: String, val pub: String)
-    data class Sealed(val kid: String, val epk: String, val box: String) {
-        fun qrText(): String = "$QR_PREFIX.$kid.$epk.$box"
+    data class Sealed(val kid: String, val epk: String, val iv: String, val ct: String) {
+        fun envelope(): JSONObject = JSONObject().put("v", 1).put("kid", kid).put("epk", epk).put("iv", iv).put("ct", ct)
+        /** The QR alternative: the same envelope JSON the admin console pastes or scans. */
+        fun qrText(): String = envelope().toString()
     }
+
+    /** kid of a support public key: the first 16 hex characters of SHA-256 of its 32 raw bytes. */
+    fun kidOf(pubRaw: ByteArray): String = Vault.sha256(pubRaw).joinToString("") { "%02x".format(it) }.take(16)
 
     /** Pure: the report's plain JSON (before sealing). [features] and [health] only when the person ticked them. */
     fun plain(problems: List<String>, features: Map<String, Any>?, health: Map<String, Any>?, note: String, now: Long = System.currentTimeMillis()): JSONObject {
         val o = JSONObject()
+            .put("v", 1)
             .put("app", "android ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             .put("model", "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(60))
             .put("os", "Android ${Build.VERSION.RELEASE}")
@@ -45,17 +61,32 @@ object SupportReport {
         return o
     }
 
-    /** Pure: seals [plain] to the support key (ECDH P-256 → HMAC-SHA-256 → AES-256-GCM, AAD [AAD]). */
-    fun seal(key: SupportKey, plain: JSONObject): Sealed? {
-        val pub = SealedCrypto.decodePub(key.pub) ?: return null
-        val eph = SealedCrypto.newKeyPair()
-        val shared = runCatching {
-            val pk = java.security.KeyFactory.getInstance("EC").generatePrivate(java.security.spec.PKCS8EncodedKeySpec(eph.priv))
-            javax.crypto.KeyAgreement.getInstance("ECDH").apply { init(pk); doPhase(pub, true) }.generateSecret()
+    /** Pure: seals [plain] to the support key (X25519 → HKDF-SHA-256 → AES-256-GCM). */
+    fun seal(key: SupportKey, plain: JSONObject): Sealed? =
+        sealBytes(key, plain.toString().toByteArray(Charsets.UTF_8), X25519.newPrivate(), ByteArray(12).also { java.security.SecureRandom().nextBytes(it) })
+
+    /** The seal with a given one-time key and iv (tests check it against the server's shared vector). */
+    fun sealBytes(key: SupportKey, plain: ByteArray, ephPriv: ByteArray, iv: ByteArray): Sealed? {
+        val pubRaw = unb64u(key.pub)?.takeIf { it.size == 32 } ?: return null
+        if (kidOf(pubRaw) != key.kid || iv.size != 12) return null
+        val epkRaw = X25519.publicKey(ephPriv)
+        val shared = X25519.shared(ephPriv, pubRaw) ?: return null
+        val k = hkdf(shared, epkRaw + pubRaw, INFO.toByteArray(Charsets.US_ASCII))
+        val ct = runCatching {
+            javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").run {
+                init(javax.crypto.Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(k, "AES"), javax.crypto.spec.GCMParameterSpec(128, iv))
+                updateAAD("$INFO|${key.kid}".toByteArray(Charsets.US_ASCII))
+                doFinal(plain)
+            }
         }.getOrNull() ?: return null
-        val k = Vault.hmac(Vault.sha256("holysteps-support-v1|".toByteArray(Charsets.UTF_8) + shared), "support|${key.kid}|${eph.pub}")
-        val box = Base64.getEncoder().encodeToString(Vault.seal(k, plain.toString().toByteArray(Charsets.UTF_8), AAD))
-        return Sealed(key.kid, eph.pub, box)
+        return Sealed(key.kid, B64U.encodeToString(epkRaw), B64U.encodeToString(iv), B64U.encodeToString(ct))
+    }
+
+    /** HKDF-SHA256 (RFC 5869) with a 32-byte output: one expand block. */
+    internal fun hkdf(ikm: ByteArray, salt: ByteArray, info: ByteArray): ByteArray {
+        fun mac(k: ByteArray, m: ByteArray) = javax.crypto.Mac.getInstance("HmacSHA256").run { init(javax.crypto.spec.SecretKeySpec(k, "HmacSHA256")); doFinal(m) }
+        val prk = mac(salt, ikm)
+        return mac(prk, info + byteArrayOf(1))
     }
 
     suspend fun fetchKey(): SupportKey? = withContext(Dispatchers.IO) {
@@ -65,8 +96,10 @@ object SupportReport {
                 c.connectTimeout = 10_000; c.readTimeout = 10_000; c.instanceFollowRedirects = false
                 if (c.responseCode != 200) return@runCatching null
                 val j = JSONObject(c.inputStream.bufferedReader().use { it.readText().take(4096) })
-                val kid = j.optString("kid").takeIf { it.isNotBlank() && it.length <= 40 } ?: return@runCatching null
-                val pub = j.optString("pub").takeIf { it.length == 88 } ?: return@runCatching null
+                val pub = j.optString("pub")
+                val raw = unb64u(pub)?.takeIf { it.size == 32 } ?: return@runCatching null
+                // The kid must be the key's own: a key that doesn't match its id isn't used.
+                val kid = j.optString("kid").takeIf { it == kidOf(raw) } ?: return@runCatching null
                 SupportKey(kid, pub)
             } finally { c.disconnect() }
         }.getOrNull()
@@ -79,7 +112,7 @@ object SupportReport {
             try {
                 c.requestMethod = "POST"; c.connectTimeout = 10_000; c.readTimeout = 15_000; c.doOutput = true; c.instanceFollowRedirects = false
                 c.setRequestProperty("Content-Type", "application/json")
-                c.outputStream.use { it.write(JSONObject().put("v", 1).put("kid", s.kid).put("epk", s.epk).put("box", s.box).toString().toByteArray()) }
+                c.outputStream.use { it.write(s.envelope().toString().toByteArray()) }
                 if (c.responseCode !in 200..299) return@runCatching null
                 JSONObject(c.inputStream.bufferedReader().use { it.readText().take(2048) }).optString("ref").takeIf { it.isNotBlank() }?.take(40)
             } finally { c.disconnect() }

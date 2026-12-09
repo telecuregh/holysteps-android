@@ -7237,7 +7237,12 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         churchListJob = viewModelScope.launch {
             repo.observeMyChurches(uid)
                 .catch { _church.update { it.copy(loading = false) } }
-                .collect { list -> _church.update { it.copy(loading = false, churches = list.sortedBy { c -> c.second.name.lowercase() }) } }
+                .collect { list ->
+                    _church.update { it.copy(loading = false, churches = list.sortedBy { c -> c.second.name.lowercase() }) }
+                    // A church's code (v2 invite, 30-day TTL) stays resolvable while its owner or a leader uses the app.
+                    for ((id, c) in list) if (c.inviteCode.isNotBlank() && (c.ownerUid == uid || uid in c.adminUids))
+                        launch { repo.refreshInviteCode(c.inviteCode, "church", id) }
+                }
         }
     }
 

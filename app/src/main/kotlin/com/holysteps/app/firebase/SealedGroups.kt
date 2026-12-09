@@ -290,6 +290,12 @@ class SealedGroups(private val db: FirebaseFirestore, private val ctx: Context) 
         }
         batch.commit().await()
         SealedKeys.put(ctx, gid, kid, secret)
+        // A group moved from an old one: its sgMove pointer carries the new code, so late movers can still join (as iPhone).
+        meta.optJSONObject("legacy")?.let { l ->
+            val col = l.optString("col"); val lid = l.optString("id")
+            if (col.isNotBlank() && lid.isNotBlank())
+                runCatching { db.collection("sgMove").document(col).collection("groups").document(lid).update(mapOf("code" to code, "at" to now())).await() }
+        }
         // My own card under the new key.
         cards[me]?.data?.let { runCatching { writeCard(gid, me, it) } }
         return PairCrypto.invite(code, secret)

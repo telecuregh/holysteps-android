@@ -36,6 +36,10 @@ object InviteLinks {
         val k = kind?.takeIf { it in KINDS && kindOf(c) == null }
         val sealed = sealedParts(c)
         if (sealed != null) return "$BASE#c=" + URLEncoder.encode(sealed.first, "UTF-8") + "&k=" + sealed.second
+        // A safety circle's invite with its key (CODE-SECRET[-KID]): c=CODE&t=safety&k=SECRET[&e=KID], as iPhone makes it.
+        if (k == "safety") safetyParts(c)?.let { (code, secret, kid) ->
+            return "$BASE#c=$code&t=safety&k=$secret" + (if (kid > 0) "&e=$kid" else "")
+        }
         return "$BASE#c=" + URLEncoder.encode(c, "UTF-8") + (if (k != null) "&t=$k" else "")
     }
 
@@ -43,6 +47,12 @@ object InviteLinks {
     fun sealedParts(c: String): Pair<String, String>? {
         val m = Regex("^([A-Z]+-[A-Z2-9]{10})-([A-Z2-9]{${PairCrypto.SECRET_CHARS}})$").find(c.trim().uppercase()) ?: return null
         return m.groupValues[1] to m.groupValues[2]
+    }
+
+    /** A safety invite typed as CODE-SECRET[-KID] (8-character server code, 16-character circle key, epoch), or null. */
+    fun safetyParts(c: String): Triple<String, String, Int>? {
+        val m = Regex("^([A-HJ-NP-Z2-9]{4})-?([A-HJ-NP-Z2-9]{4})-([A-Z2-9]{${PairCrypto.SECRET_CHARS}})(?:-(\\d{1,4}))?$").find(c.trim().uppercase()) ?: return null
+        return Triple(m.groupValues[1] + m.groupValues[2], m.groupValues[3], m.groupValues[4].toIntOrNull() ?: 0)
     }
 
     /** A sealed group's invite from a link: the code, the secret (k), the group id (g) and key epoch (e), when present. */
@@ -84,7 +94,9 @@ object InviteLinks {
     fun fromParts(query: String?, fragment: String?): Invite? {
         val params = params(query.orEmpty()) + params(fragment.orEmpty())
         val k = params["k"]?.trim()?.uppercase()?.takeIf { Regex("^[A-Z2-9]{${PairCrypto.SECRET_CHARS}}$").matches(it) }
-        val c = params["c"]?.let { if (k != null && sealedParts(it) == null) "${it.trim()}-$k" else it }
+        // A safety key's epoch (e=, after a rotation) stays with it as "-KID", which the safety join screen reads.
+        val e = params["e"]?.toIntOrNull()?.takeIf { it in 1..9999 && params["t"]?.lowercase() == "safety" }
+        val c = params["c"]?.let { if (k != null && sealedParts(it) == null) "${it.trim()}-$k" + (if (e != null) "-$e" else "") else it }
         return validate(c, params["t"])
     }
 

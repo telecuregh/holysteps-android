@@ -59,7 +59,7 @@ import java.util.Date
 private val Green = androidx.compose.ui.graphics.Color(0xFFE2BE76)   // one accent: gold (was green)
 private val Red = androidx.compose.ui.graphics.Color(0xFFEF4444)
 private val Gold = androidx.compose.ui.graphics.Color(0xFFFBBF24)
-private const val AGREE_TEXT = "I understand that if I lose my password, my recovery code and access to my recovery email, nobody can bring my data back, not even HolySteps."
+private const val AGREE_TEXT = "I understand that if I lose both my password and my recovery code, nobody can bring my data back, not even HolySteps."
 
 @Composable
 fun AccountScreen(onBack: () -> Unit, startWithSignIn: Boolean = false) {
@@ -68,12 +68,10 @@ fun AccountScreen(onBack: () -> Unit, startWithSignIn: Boolean = false) {
     val status by Account.status.collectAsState()
     val online by remember { ConnectivityObserver.observe(context) }.collectAsState(initial = ConnectivityObserver.isOnlineNow(context))
     var mode by rememberSaveable { mutableStateOf(if (startWithSignIn && !Account.status.value.signedIn) "signin" else "home") }
-    // Right after creating an account: the email given at sign-up, while its 6-digit code is entered.
-    var verifyEmail by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().background(BgDark)) {
         CareHeader("👤 ACCOUNT", "Your HolySteps account", PurpleLight) {
-            if (verifyEmail != null) { verifyEmail = null; mode = "home" } else if (mode == "home" || mode == "signedin") onBack() else mode = "home"
+            if (mode == "home" || mode == "signedin") onBack() else mode = "home"
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(bottom = 32.dp)) {
             if (!online) OfflineNote()
@@ -81,14 +79,9 @@ fun AccountScreen(onBack: () -> Unit, startWithSignIn: Boolean = false) {
             // to throw the flow away mid-way (its work was cancelled), so a sign-in never offered to bring the backup
             // back and a new account never reached its next step.
             when {
-                verifyEmail != null -> CareCard {
-                    CareTitle("Verify your email")
-                    Spacer(Modifier.height(8.dp))
-                    RecoveryEmailSteps(verifyEmail, autoSend = true, tone = PurpleLight, laterLabel = "I'll verify later") { verifyEmail = null; mode = "home" }
-                }
                 mode == "signin" -> SignInFlow(prefill = status.username.orEmpty(), onForgot = { mode = "forgot" }, onFinished = { mode = "home" })
                 mode == "forgot" -> ForgotFlow(prefill = status.username.orEmpty(), onReady = { mode = "home" })
-                mode == "create" -> CreateForm(onDone = { email -> verifyEmail = email; mode = "home" })
+                mode == "create" -> CreateForm(onDone = { mode = "home" })
                 status.signedIn -> SignedIn(status)
                 else -> Intro(status, onCreate = { mode = "create" }, onSignIn = { mode = "signin" })
             }
@@ -146,11 +139,10 @@ private fun Intro(status: Account.Status, onCreate: () -> Unit, onSignIn: () -> 
 }
 
 @Composable
-private fun CreateForm(onDone: (email: String) -> Unit) {
+private fun CreateForm(onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var username by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var agreed by rememberSaveable { mutableStateOf(false) }
@@ -159,18 +151,15 @@ private fun CreateForm(onDone: (email: String) -> Unit) {
     var newCode by remember { mutableStateOf<String?>(null) }
     val userProblem = username.takeIf { it.isNotBlank() }?.let { AccountRules.usernameProblem(it) }
     val passProblem = password.takeIf { it.isNotEmpty() }?.let { AccountRules.passwordProblem(it, username) }
-    val emailProblem = Recovery.emailProblem(email)
-    val ready = username.isNotBlank() && userProblem == null && emailProblem == null && password.isNotEmpty() && passProblem == null && password == confirm && agreed
+    // No email is asked for (1.4.392, as on iPhone): recovery email has ended, and the server keeps no email.
+    val ready = username.isNotBlank() && userProblem == null && password.isNotEmpty() && passProblem == null && password == confirm && agreed
 
     fun submit(code: String?) {
         busy = true; error = ""
         scope.launch {
             Account.create(context, username, password, code).onFailure { error = it.message ?: "Something went wrong. Try again." }
-            // The account exists now: keep its email on this phone straight away, before the 6-digit code is even sent,
-            // so an account can never end up without one (if the app closes here, the email is still kept).
-            if (error.isEmpty()) Recovery.saveEmail(context, email)
             busy = false
-            if (error.isEmpty()) { password = ""; confirm = ""; onDone(Recovery.normalizeEmail(email)) }
+            if (error.isEmpty()) { password = ""; confirm = ""; onDone() }
         }
     }
 
@@ -182,8 +171,6 @@ private fun CreateForm(onDone: (email: String) -> Unit) {
         CareTitle("Create your account")
         Spacer(Modifier.height(10.dp))
         UsernameField(username, { username = it; error = "" }, userProblem, newAccount = true)
-        Spacer(Modifier.height(8.dp))
-        RecoveryEmailField(email, { email = it; error = "" }, if (email.isNotBlank()) emailProblem else null)
         Spacer(Modifier.height(8.dp))
         PasswordField(password, { password = it; error = "" }, "Password", passProblem, newPassword = true)
         StrengthBar(AccountRules.strength(password))
@@ -205,7 +192,6 @@ private fun CreateForm(onDone: (email: String) -> Unit) {
                 error = when {
                     username.isBlank() -> "Choose a username."
                     userProblem != null -> userProblem
-                    emailProblem != null -> emailProblem
                     password.isEmpty() -> "Choose a password."
                     passProblem != null -> passProblem
                     confirm != password -> "Type the same password again to confirm it."
@@ -217,7 +203,7 @@ private fun CreateForm(onDone: (email: String) -> Unit) {
             if (Backup.recoveryCode(context) == null) newCode = Vault.newRecoveryCode() else submit(null)
         }
         ErrorText(error)
-        Text("By creating an account you agree to the Terms of Service and Privacy Policy. We keep your username, your recovery email and the locked data your phone sends. ${Recovery.PRIVACY_NOTE}",
+        Text("By creating an account you agree to the Terms of Service and Privacy Policy. We keep your username and the locked data your phone sends. ${Recovery.PRIVACY_NOTE}",
             color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
@@ -687,9 +673,6 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
     val online by remember { ConnectivityObserver.observe(context) }.collectAsState(initial = ConnectivityObserver.isOnlineNow(context))
     var tab by rememberSaveable { mutableStateOf(startTab) }   // "create" | "signin" | "forgot"
     var username by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
-    // After the account is made: the sign-up email, while its 6-digit code is entered (or "I'll verify later").
-    var verifyEmail by rememberSaveable { mutableStateOf<String?>(null) }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var agreed by rememberSaveable { mutableStateOf(false) }
@@ -704,16 +687,14 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
 
     val userProblem = if (tab == "create") username.takeIf { it.isNotBlank() }?.let { AccountRules.usernameProblem(it) } else null
     val passProblem = if (tab == "create") password.takeIf { it.isNotEmpty() }?.let { AccountRules.passwordProblem(it, username) } else null
-    val emailProblem = if (tab == "create") Recovery.emailProblem(email) else null
 
     fun create(code: String?) {
         busy = true; error = ""
         scope.launch {
             Account.create(context, username, password, code).onFailure { error = it.message ?: "Something went wrong. Try again." }
-            // Kept on this phone straight away, so the account always has its email (see CreateForm).
-            if (error.isEmpty()) Recovery.saveEmail(context, email)
             busy = false
-            if (error.isEmpty()) { password = ""; confirm = ""; verifyEmail = Recovery.normalizeEmail(email) }
+            // No email step (1.4.392, as on iPhone): the account is ready.
+            if (error.isEmpty()) { password = ""; confirm = ""; onDone() }
         }
     }
 
@@ -767,12 +748,7 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
                         Spacer(Modifier.height(14.dp))
                     }
 
-                    if (verifyEmail != null) {
-                        Text("Verify your email", color = WInk, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("Your account is ready. One last step so we can help you get back in if you ever need to.",
-                            color = WMuted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
-                        RecoveryEmailSteps(verifyEmail, autoSend = true, tone = WChampagneDeep, laterLabel = "I'll verify later") { onDone() }
-                    } else when (val r = result) {
+                    when (val r = result) {
                         // After signing in: whatever the account still needs (same steps as Profile → Account).
                         is Account.SignIn.Restore -> RestoreStep(r)
                         is Account.SignIn.NoBackup -> {
@@ -804,10 +780,6 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
                                     autofill = if (tab == "create") AutofillType.NewUsername else AutofillType.Username, last = false,
                                     problem = userProblem, hint = if (tab == "create") "3 to 24 letters or numbers. No real name needed." else null)
                                 Spacer(Modifier.height(10.dp))
-                                if (tab == "create") {
-                                    RecoveryEmailField(email, { email = it; error = "" }, if (email.isNotBlank()) emailProblem else null)
-                                    Spacer(Modifier.height(10.dp))
-                                }
                                 WelcomeField(password, { password = it.take(AccountRules.PASSWORD_MAX); error = "" }, "Password", password = true,
                                     autofill = if (tab == "create") AutofillType.NewPassword else AutofillType.Password, last = tab != "create",
                                     problem = passProblem)
@@ -837,14 +809,13 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
                                         else -> "Sign in"
                                     },
                                     ready = !busy && username.isNotBlank() && password.isNotEmpty() &&
-                                        (tab != "create" || (userProblem == null && emailProblem == null && passProblem == null && password == confirm && agreed))
+                                        (tab != "create" || (userProblem == null && passProblem == null && password == confirm && agreed))
                                 ) {
                                     if (busy) return@WelcomePrimary
                                     if (tab == "create") {
                                         error = when {
                                             username.isBlank() -> "Choose a username."
                                             userProblem != null -> userProblem
-                                            emailProblem != null -> emailProblem
                                             password.isEmpty() -> "Choose a password."
                                             passProblem != null -> passProblem
                                             confirm != password -> "Type the same password again to confirm it."
@@ -873,10 +844,10 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
 
                     // ── Footer ──────────────────────────────────────────────
                     Spacer(Modifier.height(14.dp))
-                    if (result == null && verifyEmail == null) {
+                    if (result == null) {
                         WelcomeLink("Continue without an account", WMuted, Modifier.fillMaxWidth()) { onDone() }
                     }
-                    Text(if (tab == "create" || verifyEmail != null) "Your password never leaves this phone. Your data is locked before it's sent. ${Recovery.PRIVACY_NOTE}"
+                    Text(if (tab == "create") "Your password never leaves this phone. Your data is locked before it's sent. ${Recovery.PRIVACY_NOTE}"
                         else "Your password never leaves this phone. Your data is locked before it's sent.",
                         color = WMuted.copy(alpha = 0.8f), fontSize = 11.sp, lineHeight = 15.sp, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp))

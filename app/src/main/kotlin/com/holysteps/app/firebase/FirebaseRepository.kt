@@ -361,10 +361,38 @@ class FirebaseRepository {
 
     // ── Invite codes ─────────────────────────────────────────────────────────
 
-    suspend fun createInviteCode(code: String, type: String, targetId: String, createdBy: String) {
-        db.collection("inviteCodes").document(code)
-            .set(InviteCodeDoc(type = type, targetId = targetId, createdBy = createdBy, createdAt = System.currentTimeMillis()))
-            .await()
+    /**
+     * The v2 invite (CONTRACT.md 2.2): `{v: 2, type, targetId, createdAt, exp}` and no creator uid. firestore.rules let
+     * only the target's holder publish it (a partner link's or pair's owner, a church's owner or leader), and only the
+     * code the target itself stores as inviteCode, so the target must already carry the code (or be changed in the
+     * same batch). exp (TTL) is at most 30 days; [refreshInviteCode] keeps a long-lived code alive.
+     */
+    fun inviteV2Fields(type: String, targetId: String): Map<String, Any> = mapOf(
+        "v" to 2, "type" to type, "targetId" to targetId, "createdAt" to System.currentTimeMillis(), "exp" to sealedGroups.exp(30.0))
+
+    suspend fun createInviteCode(code: String, type: String, targetId: String) {
+        db.collection("inviteCodes").document(code).set(inviteV2Fields(type, targetId)).await()
+    }
+
+    private val refreshedInvites = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Once per app run: a v2 code that is past a third of its life gets exp pushed forward, and one the TTL policy has
+     * already removed is published again (the target still names it). An old-shape code (no exp) never expires and is
+     * left alone. Best effort; a failure just leaves it for next time.
+     */
+    suspend fun refreshInviteCode(code: String, type: String, targetId: String) {
+        if (code.isBlank() || !refreshedInvites.add("$type/$targetId/$code")) return
+        val ref = db.collection("inviteCodes").document(code)
+        runCatching {
+            val snap = ref.get().await()
+            when {
+                !snap.exists() -> ref.set(inviteV2Fields(type, targetId)).await()
+                snap.contains("createdBy") -> Unit
+                (snap.getTimestamp("exp")?.toDate()?.time ?: 0L) - System.currentTimeMillis() < 20L * 86_400_000L ->
+                    ref.update("exp", sealedGroups.exp(30.0)).await()
+            }
+        }.onFailure { refreshedInvites.remove("$type/$targetId/$code"); Log.w(TAG, "refreshInviteCode", it) }
     }
 
     /** The invite behind a code, or null if there is no such code. Throws when it can't be checked (offline, say), so
@@ -740,7 +768,7 @@ class FirebaseRepository {
                 inviteCode = code, createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()
             )
         ).await()
-        createInviteCode(code, "partnerLink", ref.id, uid)
+        createInviteCode(code, "partnerLink", ref.id)
         pendingCardName[ref.id] = ownerName
         return ref.id to code
     }
@@ -1148,7 +1176,7 @@ class FirebaseRepository {
         val code = com.holysteps.app.data.generateInviteCode("PAIR")
         ref.set(mapOf("memberUids" to listOf(uid), "ownerUid" to uid, "inviteCode" to code, "createdAt" to System.currentTimeMillis())).await()
         try {
-            createInviteCode(code, "accountabilityPair", ref.id, uid)
+            createInviteCode(code, "accountabilityPair", ref.id)
         } catch (e: Exception) {
             runCatching { ref.delete().await() }   // a pair nobody can join is no use; don't leave it behind
             throw e
@@ -1159,12 +1187,14 @@ class FirebaseRepository {
     suspend fun joinPartnerPairByCode(uid: String, code: String): PartnerJoinResult {
         val invite = resolveInviteCode(code) ?: return PartnerJoinResult.NotFound
         if (invite.type != "accountabilityPair") return PartnerJoinResult.NotFound
+        // v2 invites name no creator: "your own code" is a pair this person already reads and is alone in.
         if (invite.createdBy == uid) return PartnerJoinResult.Own
         val ref = pairs().document(invite.targetId)
-        val alreadyIn = try {
-            ref.get().await().toObjectSafe(com.holysteps.app.data.PairDoc::class.java)?.memberUids?.contains(uid) == true
-        } catch (_: Exception) { false }       // not a member yet: the rules don't let non-members read it
-        if (alreadyIn) return PartnerJoinResult.Joined(invite.targetId)
+        val members = try {
+            ref.get().await().toObjectSafe(com.holysteps.app.data.PairDoc::class.java)?.memberUids
+        } catch (_: Exception) { null }       // not a member yet: the rules don't let non-members read it
+        if (members != null && members == listOf(uid)) return PartnerJoinResult.Own
+        if (members?.contains(uid) == true) return PartnerJoinResult.Joined(invite.targetId)
         return try {
             ref.update("memberUids", FieldValue.arrayUnion(uid)).await()
             PartnerJoinResult.Joined(invite.targetId)
@@ -1539,7 +1569,7 @@ class FirebaseRepository {
         // the church's sealed side (below), so the member list here holds no names.
         ref.set(mapOf("name" to name, "ownerUid" to uid, "adminUids" to listOf(uid), "memberUids" to listOf(uid), "inviteCode" to code, "createdAt" to now)).await()
         ref.collection("members").document(uid).set(mapOf("displayName" to "", "joinedAt" to now)).await()
-        createInviteCode(code, "church", ref.id, uid)
+        createInviteCode(code, "church", ref.id)
         // Its sealed side (names, care, buddies), reached by members through sgMove/churches/{id}, as on iPhone.
         runCatching { churchSealed(ref.id, uid, displayName, name) }.onFailure { Log.w(TAG, "church sealed side", it) }
         return ref.id to code
@@ -1813,8 +1843,10 @@ class FirebaseRepository {
         }.await()
         runCatching { ref.collection("members").document(memberUid).delete().await() }
         val code = com.holysteps.app.data.generateInviteCode("CHURCH")
-        createInviteCode(code, "church", churchId, ownerUid)
-        ref.update("inviteCode", code).await()
+        // One batch: firestore.rules publish a v2 code only when the church names it as its inviteCode.
+        db.batch().update(ref, "inviteCode", code)
+            .set(db.collection("inviteCodes").document(code), inviteV2Fields("church", churchId))
+            .commit().await()
         val gid = churchGid(churchId) ?: return code
         runCatching { sealedGroups.remove(gid, memberUid, ownerUid) }
         return code

@@ -16,6 +16,7 @@ import com.holysteps.app.data.SupportReport
 import com.holysteps.app.data.TestimonyPostDoc
 import com.holysteps.app.data.TrustDays
 import com.holysteps.app.data.Vault
+import com.holysteps.app.data.X25519
 import com.holysteps.app.firebase.FirebaseRepository
 import com.holysteps.app.firebase.SealedGroups
 import com.holysteps.app.ui.screens.BackupOnboarding
@@ -72,7 +73,11 @@ class SubpoenaFreeTest {
     }
 
     @Test fun recoveryCodeIsNeverEnrolledAndEscrowEndsOnlyAfterShown() {
-        assertFalse(Recovery.enrollBody("a@b.co").has("code"))
+        // The server answers enroll/verify with 410 (recovery email retired): no source file may call them (as iPhone),
+        // and sign-up asks for no email.
+        val all = main("").walkTopDown().filter { it.isFile && it.extension == "kt" }.joinToString("\n") { it.readText() }
+        for (gone in listOf("/recovery/enroll", "/recovery/verify", "RecoveryEmailSteps", "Recovery.saveEmail")) assertFalse(gone, all.contains(gone))
+        assertFalse(src("ui/screens/AccountScreen.kt").contains("RecoveryEmailField("))
         assertFalse(Recovery.mayDeleteEscrow(farewellShown = false))
         assertTrue(Recovery.mayDeleteEscrow(farewellShown = true))
         assertTrue(src("data/Recovery.kt").contains("/recovery/escrow/delete"))
@@ -171,19 +176,78 @@ class SubpoenaFreeTest {
         assertTrue(src("data/ComputerLink.kt").contains("\"X-HS-Link-Token\" to LinkCode.phoneToken(code.key)"))
     }
 
-    @Test fun supportReportOpensOnlyWithTheSupportPrivateKey() {
-        val support = SealedCrypto.newKeyPair()
-        val plain = JSONObject().put("app", "android 1.4.392").put("problems", org.json.JSONArray(listOf("audio_failed")))
-        val s = SupportReport.seal(SupportReport.SupportKey("k1", support.pub), plain)!!
-        // What the admin inbox does in the browser.
-        val shared = javax.crypto.KeyAgreement.getInstance("ECDH").apply {
-            init(java.security.KeyFactory.getInstance("EC").generatePrivate(java.security.spec.PKCS8EncodedKeySpec(support.priv)))
-            doPhase(SealedCrypto.decodePub(s.epk)!!, true)
-        }.generateSecret()
-        val key = Vault.hmac(Vault.sha256("holysteps-support-v1|".toByteArray() + shared), "support|k1|${s.epk}")
-        val opened = Vault.open(key, Base64.getDecoder().decode(s.box), SupportReport.AAD)!!
-        assertEquals("android 1.4.392", JSONObject(String(opened)).getString("app"))
-        assertTrue(s.qrText().startsWith("HSSUP1.k1."))
+    @Test fun safetyInviteLinkCarriesKeyAndEpochLikeIphone() {
+        // iPhone and Android make and read the same link: c=CODE&t=safety&k=SECRET[&e=KID], all after "#".
+        assertEquals("https://holysteps.org/join#c=ABCD2345&t=safety&k=ABCDEFGHJKLMNPQR", InviteLinks.url("ABCD2345-ABCDEFGHJKLMNPQR", "safety"))
+        val link = InviteLinks.url("ABCD2345-ABCDEFGHJKLMNPQR-3", "safety")
+        assertEquals("https://holysteps.org/join#c=ABCD2345&t=safety&k=ABCDEFGHJKLMNPQR&e=3", link)
+        assertEquals(Triple("ABCD2345", "ABCDEFGHJKLMNPQR", 3), SafetyLogic.parseSealedInvite(link))
+        // Opened from the link, the join screen gets CODE-SECRET-KID (the epoch isn't lost on the way).
+        val opened = InviteLinks.parse(link)!!
+        assertEquals("safety", opened.kind)
+        assertEquals(Triple("ABCD2345", "ABCDEFGHJKLMNPQR", 3), SafetyLogic.parseSealedInvite(opened.code))
+        assertEquals(Triple("ABCD2345", "ABCDEFGHJKLMNPQR", 0), SafetyLogic.parseSealedInvite(InviteLinks.parse("https://holysteps.org/join#c=ABCD2345&t=safety&k=ABCDEFGHJKLMNPQR")!!.code))
+    }
+
+    @Test fun pairAndChurchInvitesUseTheV2ShapeWithNoCreator() {
+        // CONTRACT.md 2.2 (integration, Dec 9): {v:2, type, targetId, createdAt, exp} and no createdBy, so new pairings and
+        // churches keep working once SUBPOENA:LEGACY_WRITES is off. A church's new code goes in one batch with the church.
+        val repo = src("firebase/FirebaseRepository.kt")
+        assertTrue(repo.contains("\"v\" to 2, \"type\" to type, \"targetId\" to targetId, \"createdAt\" to System.currentTimeMillis(), \"exp\" to sealedGroups.exp(30.0)"))
+        assertFalse(repo.contains("createdBy = createdBy"))
+        assertFalse(Regex("""createInviteCode\([^)]*, uid\)""").containsMatchIn(repo))
+        assertTrue(repo.contains(".set(db.collection(\"inviteCodes\").document(code), inviteV2Fields(\"church\", churchId))"))
+    }
+
+    // Shared vectors (integration, Dec 9): the same numbers are in server-fix test/subpoenaFree.test.ts and iOS
+    // SubpoenaFreeTests.swift, so the three can't drift apart again.
+    private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
+
+    @Test fun linkTokenSharedVector() {
+        val k = ByteArray(32) { it.toByte() }                      // 00 01 .. 1f
+        assertEquals("2iTR2k-SmWyYufRaZg61I4fZybXJl6Dcuf6TxLPMoeQ", LinkCode.phoneToken(k))
+        // The browser's side and the hashes it registers (POST /sync/session {v:2, webHash, phoneHash}).
+        val web = Base64.getUrlEncoder().withoutPadding().encodeToString(
+            javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(k, "HmacSHA256")) }.doFinal("hs-link-web-v2".toByteArray()))
+        assertEquals("A2ml3VXBjKkpwZEwHjYHyjlJTYbJk2zOUwYGa2bKfWA", web)
+        fun sha(t: String) = Vault.sha256(t.toByteArray(Charsets.US_ASCII)).joinToString("") { "%02x".format(it) }
+        assertEquals("bb9c0f9e7b873490b62482348d59dcce3c92edba0d95ddd23332f62aac8026a9", sha(LinkCode.phoneToken(k)))
+        assertEquals("7fe0e660e8f87502a374555095b918e12e4c58e1f6c7048132d657a71dd3b608", sha(web))
+    }
+
+    @Test fun x25519MatchesRfc7748() {
+        val a = hex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a")
+        val b = hex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb")
+        assertEquals("8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a", X25519.publicKey(a).joinToString("") { "%02x".format(it) })
+        assertEquals("de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f", X25519.publicKey(b).joinToString("") { "%02x".format(it) })
+        assertEquals("4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742",
+            X25519.shared(a, X25519.publicKey(b))!!.joinToString("") { "%02x".format(it) })
+        assertNull(X25519.shared(a, ByteArray(32)))                 // a small-order key gives no secret
+    }
+
+    @Test fun supportReportMatchesTheServerFormat() {
+        // Fixed keys and iv: the server's supportReports.ts gives exactly this envelope (and the console opens it).
+        val key = SupportReport.SupportKey("aaa8fff703b50b22", "B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9_AsrhtHHw")
+        assertEquals(key.kid, SupportReport.kidOf(Base64.getUrlDecoder().decode(key.pub)))
+        val s = SupportReport.sealBytes(key, """{"v":1,"note":"test vector"}""".toByteArray(),
+            hex("404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"), ByteArray(12) { 7 })!!
+        assertEquals("eaYx7t4b-cmPEgMs3q3Q56B5OY_HhriMyEbsia-FpRo", s.epk)
+        assertEquals("BwcHBwcHBwcHBwcH", s.iv)
+        assertEquals("o8hjRNYpOh9kManrAUEAW5hxu7Ut4ltmO_g4qg3DRlGzErDwP0fkr7x266Y", s.ct)
+        assertEquals(setOf("v", "kid", "epk", "iv", "ct"), JSONObject(s.qrText()).keys().asSequence().toSet())
+        // A random seal opens with the support private key (as the console does), and a wrong kid is refused.
+        val supD = hex("0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20")
+        val r = SupportReport.seal(key, JSONObject().put("app", "android 1.4.392"))!!
+        val epk = Base64.getUrlDecoder().decode(r.epk)
+        val k = SupportReport.hkdf(X25519.shared(supD, epk)!!, epk + Base64.getUrlDecoder().decode(key.pub), SupportReport.INFO.toByteArray())
+        val plain = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").run {
+            init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(k, "AES"), javax.crypto.spec.GCMParameterSpec(128, Base64.getUrlDecoder().decode(r.iv)))
+            updateAAD("${SupportReport.INFO}|${key.kid}".toByteArray()); doFinal(Base64.getUrlDecoder().decode(r.ct))
+        }
+        assertEquals("android 1.4.392", JSONObject(String(plain)).getString("app"))
+        assertNull(SupportReport.seal(key.copy(kid = "0000000000000000"), JSONObject()))
+        val src = src("data/SupportReport.kt")
+        assertTrue(src.contains("/holysteps/api/support-report/key") && src.contains("\"https://holysteps.org/holysteps/api/support-report\""))
     }
 
     @Test fun backupReminderComesOnceAWeekLaterWhileBackupIsOff() {

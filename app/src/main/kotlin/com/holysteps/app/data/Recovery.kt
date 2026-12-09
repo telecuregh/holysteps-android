@@ -14,12 +14,16 @@ import org.json.JSONObject
  * code once ([EscrowFarewell]); after they confirm they saved it, the app asks the server to delete its copy
  * (POST /recovery/escrow/delete). The server deletes any copy left after 60 days.
  *
+ * No new recovery emails (as on iPhone): the server answers enroll and verify with 410 recovery_email_retired, and
+ * this app never calls them. Someone who has a recovery email on this phone (with or without escrow) is shown their
+ * code once, confirms they saved it, and then the server's row (email and escrow) is deleted.
+ *
  * Server contract (holysteps.org/holysteps/api, any Firebase sign-in, JSON bodies):
- *   PUT  /recovery/enroll  { email, code: recoveryCode }  → { ok } and emails a 6-digit code (15 minutes)
- *   POST /recovery/verify  { email, code: sixDigits }     → { ok }
- *   POST /recovery/disable { email, code: recoveryCode }  → { ok: boolean }
- *   POST /recovery/request { email }                      → { ok } always (emails a code only to a verified email)
- *   POST /recovery/redeem  { email, code: sixDigits }     → { recoveryCode }
+ *   POST /recovery/escrow/delete { email? }               → { ok } deletes this account's row (email + escrow)
+ *   POST /recovery/disable { email, code: recoveryCode }  → { ok: boolean } (only while escrow is on)
+ *   POST /recovery/rotate  { email, code, newCode }        → { ok, escrowDeleted } (deletes the old escrow)
+ *   POST /recovery/request { email }                      → { ok } always (until the escrow purge)
+ *   POST /recovery/redeem  { email, code: sixDigits }     → { recoveryCode } (until the escrow purge)
  */
 object Recovery {
     private const val PREFS = "hs_recovery"
@@ -58,7 +62,7 @@ object Recovery {
     // ── Input ────────────────────────────────────────────────────────────────
 
     const val EMAIL_NOTE = "We'll only use this to help you get back into your account if you lose your phone, password or recovery code. No marketing."
-    const val PRIVACY_NOTE = "Optional. A recovery email helps you get back into your account. Your backup opens only with your recovery code: HolySteps never gets a copy of it."
+    const val PRIVACY_NOTE = "Your backup opens only with your recovery code: HolySteps never gets a copy of it."
 
     /** Whether the server still keeps a sealed copy of this phone's code (turned on with a version before 1.4.392). */
     fun escrowOn(ctx: Context): Boolean = prefs(ctx).getBoolean(K_ESCROW, false)
@@ -73,11 +77,18 @@ object Recovery {
     const val FAREWELL_LATER = "Show me later"
 
     /**
-     * Whether to show the one-time "Save your recovery code" step: this phone turned escrow on before, holds the code,
-     * and hasn't shown it yet. Never drops the server's copy before the code has been shown here.
+     * Whether to show the one-time "Save your recovery code" step: this phone turned escrow on before or still keeps a
+     * recovery email (as iPhone's Recovery.needsRetire), holds the code, and hasn't shown it yet. Never drops the
+     * server's copy before the code has been shown here.
      */
     fun needsEscrowFarewell(ctx: Context): Boolean =
-        escrowOn(ctx) && !prefs(ctx).getBoolean(K_FAREWELL_SHOWN, false) && Backup.recoveryCode(ctx) != null
+        needsRetire(ctx) && !prefs(ctx).getBoolean(K_FAREWELL_SHOWN, false) && Backup.recoveryCode(ctx) != null
+
+    /** An old recovery email (or escrow) is still to be retired on this phone: the Backup and Account card shows. */
+    fun needsRetire(ctx: Context): Boolean = escrowOn(ctx) || readEmail(prefs(ctx), K_EMAIL) != null
+
+    /** "Show my recovery code" on the card: the step shows again even after "Show me later" or an earlier failure. */
+    fun reopenFarewell(ctx: Context) { prefs(ctx).edit().putBoolean(K_FAREWELL_SHOWN, false).apply() }
 
     /** The code to show, grouped for writing down ("ABCD-EFGH-..."), or null when the phone holds none. */
     fun farewellCode(ctx: Context): String? = Backup.recoveryCode(ctx)?.let { Vault.grouped(Vault.normalizeRecoveryCode(it) ?: it) }
@@ -93,7 +104,7 @@ object Recovery {
 
     /** At start: a deletion the person already confirmed but that didn't reach the server yet. */
     suspend fun retryEscrowDelete(ctx: Context) {
-        if (escrowOn(ctx) && prefs(ctx).getBoolean(K_FAREWELL_SHOWN, false)) runCatching { deleteEscrowOnly(ctx) }
+        if (needsRetire(ctx) && prefs(ctx).getBoolean(K_FAREWELL_SHOWN, false)) runCatching { deleteEscrowOnly(ctx) }
     }
 
     /** Pure rule, tested: escrow is deleted only after the code was shown here. */
@@ -160,23 +171,6 @@ object Recovery {
     /** The one-time backup step was shown and skipped ("Not now"): it isn't shown again. The email stays optional. */
     fun markStepSeen(ctx: Context) { prefs(ctx).edit().putBoolean(K_STEP_SEEN, true).apply() }
 
-    /** Keeps [emailInput] on this phone (sealed) as the recovery email still to be confirmed. No network. */
-    fun saveEmail(ctx: Context, emailInput: String): Result<Unit> {
-        emailProblem(emailInput)?.let { return fail(it) }
-        val code = Backup.recoveryCode(ctx)?.let { Vault.normalizeRecoveryCode(it) ?: it }
-        remember(ctx, normalizeEmail(emailInput), code)
-        return Result.success(Unit)
-    }
-
-    private fun remember(ctx: Context, email: String, code: String?) {
-        val p = prefs(ctx)
-        val previous = readEmail(p, K_EMAIL)
-        val e = p.edit().putString(K_EMAIL, sealEmail(email)).putBoolean(K_VERIFIED, false).putBoolean(K_GIVEN, true)
-        if (code != null) e.putString(K_FP, AccountRules.codeFingerprint(code)) else e.remove(K_FP)
-        if (previous != null && previous != email) e.putString(K_OLD, sealEmail(previous))
-        e.apply()
-    }
-
     /**
      * The recovery email protects the recovery code, so there must be one, with the daily encrypted cloud backup it
      * opens: makes a new code and turns backup on when there's none, or turns the cloud backup on for a code kept only
@@ -191,33 +185,9 @@ object Recovery {
         return if (Backup.recoveryCode(ctx) != null) Result.success(Unit) else r
     }
 
-    // ── Setting it up ────────────────────────────────────────────────────────
-
-    /** Sends this phone's recovery code to be sealed under [emailInput]; the server emails a 6-digit code to confirm. */
-    suspend fun enroll(ctx: Context, emailInput: String): Result<Unit> {
-        emailProblem(emailInput)?.let { return fail(it) }
-        val email = normalizeEmail(emailInput)
-        val raw = Backup.recoveryCode(ctx) ?: return fail("Turn on backup first, so there's a recovery code to protect.")
-        val code = Vault.normalizeRecoveryCode(raw) ?: raw
-        // Remember the email right away, so "verify later" can pick it up even if the email is slow or the send failed.
-        remember(ctx, email, code)
-        // Never the recovery code itself (1.4.392): the server only learns the email, to send a 6-digit code.
-        val r = call("PUT", "/recovery/enroll", enrollBody(email))
-        if (!r.ok) return fail(when (r.code) {
-            503 -> "We couldn't send the email right now. Try again later."
-            else -> r.error()
-        })
-        return Result.success(Unit)
-    }
-
-    /** Pure: what enroll sends. Only the email, never a "code" field (tested). */
-    fun enrollBody(email: String): JSONObject = JSONObject().put("email", email)
-
-    /** Sends a new 6-digit code to the email this phone is setting up. */
-    suspend fun resend(ctx: Context): Result<Unit> {
-        val email = readEmail(prefs(ctx), K_EMAIL) ?: return fail("Enter your email first.")
-        return enroll(ctx, email)
-    }
+    // ── Setting it up: ended (1.4.392) ──────────────────────────────────────
+    // No enroll, resend or verify: the server refuses them (410 recovery_email_retired), and an email with no escrow
+    // could not restore anything; it would only be an email-to-account link on the server.
 
     /**
      * The code was right, but the email already protects another backup (usually this person's own, from before a
@@ -244,33 +214,6 @@ object Recovery {
         val c = Vault.normalizeRecoveryCode(code) ?: code
         prefs(ctx).edit().putString(K_REDEEMED_EMAIL, sealEmail(normalizeEmail(emailInput))).putString(K_REDEEMED_FP, AccountRules.codeFingerprint(c))
             .putBoolean(K_GIVEN, true).apply()
-    }
-
-    /**
-     * Confirms the email with the 6-digit code from the email. Fails with [EmailInUse] when the email belongs to another
-     * account; then [move] = true (same email and code) moves it to this account, and the other account can no longer
-     * recover with it.
-     */
-    suspend fun verify(ctx: Context, codeInput: String, move: Boolean = false): Result<Unit> {
-        val p = prefs(ctx)
-        val email = readEmail(p, K_EMAIL) ?: return fail("Enter your email first.")
-        val code = cleanSixDigit(codeInput)
-        if (code.length != 6) return fail("Enter the 6-digit code from the email.")
-        val body = JSONObject().put("email", email).put("code", code)
-        if (move) body.put("move", true)
-        val r = call("POST", "/recovery/verify", body)
-        if (r.code == 409) emailInUse(r.text())?.let { return Result.failure(it) }
-        if (!r.ok) return fail(when (r.code) {
-            404 -> "That code has expired. Tap Resend to get a new one."
-            else -> r.error()
-        })
-        p.edit().putBoolean(K_VERIFIED, true).apply()
-        // A different email was set up before: the new one replaces it, so the server drops the old copy.
-        readEmail(p, K_OLD)?.let { old ->
-            Backup.recoveryCode(ctx)?.let { c -> runCatching { disableOn(old, Vault.normalizeRecoveryCode(c) ?: c) } }
-            p.edit().remove(K_OLD).apply()
-        }
-        return Result.success(Unit)
     }
 
     /** Turns the recovery email off: the server deletes its sealed copy of the recovery code. */
@@ -309,10 +252,12 @@ object Recovery {
      */
     suspend fun deleteEscrowOnly(ctx: Context): Boolean {
         if (!mayDeleteEscrow(prefs(ctx).getBoolean(K_FAREWELL_SHOWN, false))) return false
-        val email = readEmail(prefs(ctx), K_EMAIL) ?: return false
-        val r = runCatching { call("POST", "/recovery/escrow/delete", JSONObject().put("email", email)) }.getOrNull()
+        val email = readEmail(prefs(ctx), K_EMAIL)
+        // The server deletes this account's whole row (email and escrow); the account is the proof (as iPhone).
+        val body = JSONObject().apply { if (email != null) put("email", email) }
+        val r = runCatching { call("POST", "/recovery/escrow/delete", body) }.getOrNull()
         val ok = r != null && r.ok
-        if (ok) prefs(ctx).edit().putBoolean(K_ESCROW, false).apply()
+        if (ok) { clearKeepingGiven(prefs(ctx)); prefs(ctx).edit().putBoolean(K_ESCROW, false).putBoolean(K_FAREWELL_SHOWN, true).apply() }
         return ok
     }
 
