@@ -1,12 +1,26 @@
 # Firestore rules tests
 
-These run `../firestore.rules` on the Firestore emulator against the writes the app really makes (joining a group by
-code, posting, Walk Safety, license redemption and the rest). Run them before deploying a rules change.
+These run `../firestore.rules` on the Firestore emulator. Run them before every rules deploy.
+
+| File | What it checks |
+|---|---|
+| `rules.test.mjs` | The reads and writes the apps really make (joining a group by code, posting, Walk Safety, license redemption, leagues, duels and the rest) still go through. |
+| `security.test.mjs` | The security audit's attacks (Dec 8 2026, probes P1-P14 and F3) are refused, and the controls (plans, bans, safety circle) stay closed. |
+| `phase2.test.mjs` | The same rules with every `PHASE2:` switch turned on: each stricter rule closes what it should, and the new app behavior it expects goes through. |
 
 Needs Node 20+ and Java 11+.
 
 ```
 cd rules-test
-npm install
+npm ci
 npm test
 ```
+
+`npm test` starts the emulator, runs the three files one after another and prints a pass/fail count for each test.
+
+## Phase 2 switches
+
+`firestore.rules` has nine functions near the top named `p2…` that return `false`, each marked `// PHASE2:NAME`. Each one
+turns on a stricter rule that today's apps would fail. Turn one on (change `false` to `true` on that line) only after the
+app change it needs has shipped; `phase2.test.mjs` already tests every switch turned on. The list and the app change for
+each are in the comments next to the switches and in the audit fix report (`audit/fixes/rules.md`).

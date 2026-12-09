@@ -38,6 +38,46 @@ service cloud.firestore {
         && v >= request.time.toMillis() - 86400000;
     }
 
+    // ---------------- Phase 2 switches (security audit, Dec 8 2026) ----------------
+    // Each switch turns on a stricter rule that the apps already in people's hands would fail. Leave a switch false
+    // until the app change written next to it has shipped on Android AND iPhone and older versions are retired (or the
+    // owner accepts the effect on older versions that is written there). Turning one on is the only edit needed:
+    // change "false" to "true" on that one line and deploy. rules-test runs every switch both off and on.
+    // The full list, with the exact app change for each, is in /home/claude/audit/fixes/rules.md.
+    //
+    // Leagues are opt-in (D4): creating, joining or posting a row needs users/{uid}.leagueOptIn == true, which only the
+    //   new opt-in screen writes. Older apps then show an empty league screen (their join fails quietly).
+    function p2LeagueOptIn() { return false; }        // PHASE2:LEAGUE_OPT_IN
+    // Step totals and prayer streaks are not kept on the account (S15): users/{uid}.weeklySteps and .prayerStreak may
+    //   only be 0 or left out (nothing reads them; leagues and groups keep their own totals). Older Android apps send
+    //   them on every profile sync, so their whole sync would be refused until they update.
+    function p2NoProfileTotals() { return false; }    // PHASE2:NO_PROFILE_TOTALS
+    // Duels start only from a match both phones made and both tapped Start on, and carry the names both phones showed.
+    function p2DuelStrict() { return false; }         // PHASE2:DUEL_STRICT
+    // A duel rating moves only together with a one-time "settled" record for a finished duel the player was in.
+    function p2RatedDuels() { return false; }         // PHASE2:RATED_DUELS
+    // Joining an accountability pair needs its current invite code (joinCode), like every other group.
+    function p2PairJoinCode() { return false; }       // PHASE2:PAIR_JOIN_CODE
+    // Only the server hides reported wall posts: no app can move reportCount.
+    function p2ServerModeration() { return false; }   // PHASE2:SERVER_MODERATION
+    // The Prayer Wall is read only by accounts the server marked 18+ from the store's age signal (custom claim "adult").
+    function p2WallAdultClaim() { return false; }     // PHASE2:WALL_ADULT_CLAIM
+    // Licenses are redeemed only through the server (POST /holysteps/api/license/redeem): no app reads or writes one.
+    function p2LicenseServerOnly() { return false; }  // PHASE2:LICENSE_SERVER_ONLY
+    // Live safety walks are listed only while they are live (the app asks for shareUntil > now).
+    function p2SafetyLiveOnly() { return false; }     // PHASE2:SAFETY_LIVE_ONLY
+
+    // A name shown to strangers may not pass for the HolySteps team: the brand (also with look-alike letters, spaces or
+    // dots) or a staff word. The team itself posts through the server, which these rules don't apply to. Ordinary names
+    // ("Holly Stephens", "Administrative Kofi") are fine; only whole words count.
+    function impersonates(n) {
+      return n is string
+        && n.matches('(?i).*h[o0оοө][l1|iІ][yуү][\\s._*-]*[sѕ$5][tт][eе3][pр][sѕ$5].*|(?i).*\\b(admin|administrator|moderator|mods|staff|official|support|helpdesk|verified)\\b.*');
+    }
+    function publicName(n, maxLen) {
+      return n is string && n.size() <= maxLen && !impersonates(n);
+    }
+
     // ---------------- Plans for doing things with others ----------------
     // Groups and anything done with other people need a plan; a church needs all four (Complete, or a Family or
     // Church seat). The free week counts (it sets all four end dates). An admin grant and an older full-access code
@@ -436,7 +476,23 @@ service cloud.firestore {
         && (!('redeemedLicenseCode' in d) || (d.redeemedLicenseCode is string && d.redeemedLicenseCode.size() <= 40))
         && (!('prayerStreak' in d) || (d.prayerStreak is number && d.prayerStreak >= 0 && d.prayerStreak <= 100000))
         && (!('weeklySteps' in d) || (d.weeklySteps is number && d.weeklySteps >= 0 && d.weeklySteps <= 1000000000))
-        && (!('duelRating' in d) || (d.duelRating is number && d.duelRating >= 0 && d.duelRating <= 10000));
+        && (!('duelRating' in d) || (d.duelRating is number && d.duelRating >= 0 && d.duelRating <= 10000))
+        // A time stamp, not a place to park data (audit P11).
+        && (!('lastActiveAt' in d) || d.lastActiveAt is number)
+        // "I'm 18 or older", tapped in the app. Self-attested, so it gates nothing here; the live-room server reads it as
+        // the person's own statement. A store-verified age must be a server-only field (anything not listed is).
+        && (!('adultConfirmed' in d) || d.adultConfirmed is bool)
+        // The person chose to take part in weekly leagues (D4). Written by the opt-in screen; false when they leave.
+        && (!('leagueOptIn' in d) || d.leagueOptIn is bool)
+        && profileTotalsAllowed(d);
+    }
+    // S15: the account keeps no step total or prayer streak (no screen or server reads them; leagues and groups keep
+    // their own). The iPhone app already gets this (its profile sync never got through before, so nothing it does
+    // changes); Android gets it with p2NoProfileTotals.
+    function profileTotalsAllowed(d) {
+      let strict = p2NoProfileTotals() || d.get('appVersion', '').matches('^iOS.*');
+      return !strict
+        || (d.get('weeklySteps', 0) == 0 && d.get('prayerStreak', 0) == 0);
     }
 
     // ---------------- Users ----------------
@@ -449,11 +505,12 @@ service cloud.firestore {
       // Private to its owner. Other people only ever see /publicProfiles (display name + duel rating), and only by uid.
       allow read: if isSelf(uid);
       allow create: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(['displayName', 'prayerStreak', 'weeklySteps', 'duelRating', 'lastActiveAt', 'appVersion'])
+        && request.resource.data.keys().hasOnly(['displayName', 'prayerStreak', 'weeklySteps', 'duelRating', 'lastActiveAt', 'appVersion',
+             'adultConfirmed', 'leagueOptIn'])
         && userWriteIsClean();
       allow update: if isSelf(uid) && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'prayerStreak', 'weeklySteps', 'duelRating',
-               'lastActiveAt', 'appVersion'])
+               'lastActiveAt', 'appVersion', 'adultConfirmed', 'leagueOptIn'])
           && userWriteIsClean())
         || isValidLicenseRedemption(uid)
         || isValidPlanRedemption(uid)
@@ -466,9 +523,20 @@ service cloud.firestore {
     // fairly). Readable one uid at a time, never listed, so the user base can't be enumerated. A rating can move
     // by at most one duel's worth per write, and stays inside the range the app itself uses.
     function publicProfileClean(d) {
-      return d.keys().hasOnly(['displayName', 'duelRating'])
-        && d.displayName is string && d.displayName.size() <= 100
-        && d.duelRating is number && d.duelRating >= 100 && d.duelRating <= 3000;
+      return d.keys().hasOnly(['displayName', 'duelRating', 'lastDuelId'])
+        && publicName(d.displayName, 100)
+        && d.duelRating is number && d.duelRating >= 100 && d.duelRating <= 3000
+        // The duel the last rating change came from (see duels/{id}/settled and p2RatedDuels).
+        && d.get('lastDuelId', '') is string && d.get('lastDuelId', '').size() <= 64;
+    }
+    // A rating change comes with this player's one-time "settled" record for that duel, written in the same batch,
+    // holding exactly this change (see duels/{duelId}/settled/{uid}). Each finished duel moves a rating once.
+    function ratingSettled(uid) {
+      let duelId = request.resource.data.get('lastDuelId', '');
+      let s = /databases/$(database)/documents/duels/$(duelId)/settled/$(uid);
+      return duelId is string && duelId.size() > 0
+        && !exists(s) && existsAfter(s)
+        && getAfter(s).data.delta == request.resource.data.duelRating - resource.data.duelRating;
     }
     // Proof that this account accepted the Terms and Privacy Policy (the consent screen writes it once per legal version).
     // Owner-only; there is no delete — the admin console erases it with the rest of the account on a deletion request.
@@ -486,10 +554,13 @@ service cloud.firestore {
     match /publicProfiles/{uid} {
       allow get: if isSignedIn();
       allow list: if false;
-      allow create: if isSelf(uid) && publicProfileClean(request.resource.data);
+      // A new profile starts at the starting rating once ratings move only with duels (p2RatedDuels).
+      allow create: if isSelf(uid) && publicProfileClean(request.resource.data)
+        && (!p2RatedDuels() || request.resource.data.duelRating == 1000);
       allow update: if isSelf(uid) && publicProfileClean(request.resource.data)
         && math.abs(request.resource.data.duelRating - resource.data.duelRating) <= 30
-        && (request.resource.data.duelRating == resource.data.duelRating || notFlagged());
+        && (request.resource.data.duelRating == resource.data.duelRating
+            || (notFlagged() && (!p2RatedDuels() || ratingSettled(uid))));
       allow delete: if false;
     }
 
@@ -537,14 +608,21 @@ service cloud.firestore {
     // or already-redeemed-by-this-account code.
     // Exact-code lookup only (needed to redeem). Listing is denied so nobody can enumerate codes.
     match /licenses/{code} {
-      allow get: if isSignedIn();
+      allow get: if isSignedIn() && !p2LicenseServerOnly();
       allow list: if false;
       allow create, delete: if false;
-      allow update: if isSignedIn()
+      allow update: if isSignedIn() && !p2LicenseServerOnly()
         && licenseIsRedeemable(resource.data, request.auth.uid)
         && onlyChanged(['redemptionCount', 'redeemedByUids'])
         && request.resource.data.redemptionCount == resource.data.redemptionCount + 1
-        && request.resource.data.redeemedByUids == resource.data.redeemedByUids.concat([request.auth.uid]);
+        && request.resource.data.redeemedByUids == resource.data.redeemedByUids.concat([request.auth.uid])
+        // A seat is only given up by switching the plan on in the same batch (audit P10: no burning seats of a shared
+        // code without using them). Both apps' redemption is one transaction that writes the account too.
+        && licenseAppliedToSelf(code);
+    }
+    function licenseAppliedToSelf(code) {
+      let u = getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return u.get('planLicenseCode', '') == code || u.get('redeemedLicenseCode', '') == code;
     }
 
     // ---------------- License private records ----------------
@@ -566,7 +644,8 @@ service cloud.firestore {
       allow read: if false; // admin console reads via Admin SDK, which bypasses rules
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.code is string
+        && request.resource.data.code is string && request.resource.data.code.size() <= 64
+        && request.resource.data.get('appVersion', '') is string && request.resource.data.get('appVersion', '').size() <= 40
         && request.resource.data.outcome in
              ['success', 'notFound', 'revoked', 'expired', 'full', 'alreadyRedeemed', 'wrongAccount', 'higherPlan', 'lifetime', 'error']
         && request.resource.data.at is number
@@ -578,7 +657,7 @@ service cloud.firestore {
     // gone by (see "Step integrity" above); 'sig' is the real app's signature over the row.
     function leagueMemberClean(d) {
       return d.keys().hasOnly(['displayName', 'steps', 'workouts', 'joinedAt', 'sig'])
-        && d.displayName is string && d.displayName.size() <= 100
+        && publicName(d.displayName, 100)
         && d.steps is number && d.steps >= 0 && d.steps <= 1050000
         && d.workouts is number && d.workouts >= 0 && d.workouts <= 7
         && d.joinedAt is number
@@ -623,24 +702,42 @@ service cloud.firestore {
     }
 
     // ---------------- Leagues (random-cohort step/workout leagues) ----------------
+    // Who is in a league, their names and their steps are for the people in that league only (audit P2). Someone
+    // looking for a league to join sees only this week's leagues, a page at a time: who is in them, never their rows.
+    // Leagues are opt-in (D4): see p2LeagueOptIn.
+    function leagueOptedIn() {
+      return !p2LeagueOptIn() || me().get('leagueOptIn', false) == true;
+    }
+    function isThisWeek(ymd) {
+      return isDay(ymd) && msSince(ymd) > -54000000 && daysSince(ymd) <= 8;
+    }
     match /leagues/{leagueId} {
-      allow read: if isSignedIn();
-      // A league is made for the week that is running now (this Monday, as the maker's own time zone sees it).
-      allow create: if isSignedIn()
+      allow get: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      // The apps ask for tier == t and weekStart == this Monday, 15 at a time (findOrCreateLeague / Leagues.swift).
+      allow list: if isSignedIn() && request.query.limit <= 20 && isThisWeek(resource.data.weekStart) && leagueOptedIn();
+      // A league is made for the week that is running now (this Monday, as the maker's own time zone sees it), with
+      // exactly the four fields both apps write.
+      allow create: if isSignedIn() && leagueOptedIn()
+        && request.resource.data.keys().hasOnly(['tier', 'weekStart', 'memberUids', 'createdAt'])
         && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.get('tier', 5) is int && request.resource.data.get('tier', 5) >= 1 && request.resource.data.get('tier', 5) <= 10
+        && request.resource.data.get('createdAt', 0) is number
         && isDay(request.resource.data.weekStart)
         && msSince(request.resource.data.weekStart) > -54000000 && daysSince(request.resource.data.weekStart) <= 7;
       // Joining adds only yourself (arrayUnion of your own uid), and a league stays near its size of 20; the small
-      // margin lets two people who saw the last open seat at the same moment both get in.
-      allow update: if isSignedIn()
-        && (joinedSelf() || rejoinedNoChange())
-        && request.resource.data.memberUids.size() <= 25;
+      // margin lets two people who saw the last open seat at the same moment both get in. Leaving takes only yourself
+      // off (the opt-in screen does this for people who were put in a league before leagues were opt-in).
+      allow update: if isSignedIn() && (
+        ((joinedSelf() || rejoinedNoChange()) && request.resource.data.memberUids.size() <= 25 && leagueOptedIn())
+        || (onlyChanged(['memberUids']) && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids))
+      );
       allow delete: if false;
 
       // A member writes only their own row, with numbers that fit the days of this week gone by.
       match /members/{uid} {
-        allow read: if isSignedIn();
-        allow create, update: if isSelf(uid)
+        allow read: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/leagues/$(leagueId)).data.memberUids;
+        allow create, update: if isSelf(uid) && leagueOptedIn()
           && request.auth.uid in get(/databases/$(database)/documents/leagues/$(leagueId)).data.memberUids
           && leagueMemberClean(request.resource.data)
           && leagueRowFits(leagueId, request.resource.data);
@@ -723,12 +820,17 @@ service cloud.firestore {
 
     // ---------------- Scripture Memory Duels ----------------
     match /duelQueue/{uid} {
-      allow read: if isSignedIn();
+      // Only people searching now are visible (audit P3): the apps ask for queuedAt > now - 20 s, 50 at a time, and a
+      // list that reaches back further than 15 minutes (a phone clock that far off, or a script) is refused. Old
+      // entries left behind by a closed app stay out of sight.
+      allow get: if isSelf(uid)
+        || (isSignedIn() && resource.data.get('queuedAt', 0) is number && resource.data.get('queuedAt', 0) > request.time.toMillis() - 900000);
+      allow list: if isSignedIn() && request.query.limit <= 50 && resource.data.queuedAt > request.time.toMillis() - 900000;
       // Only the fields of a queue entry (DuelQueueDoc), each small, and a "searching since" no later than now.
       function duelQueueClean(d) {
         return d.keys().hasOnly(['uid', 'displayName', 'rating', 'queuedAt', 'duelId', 'matchedUid', 'pairedUid', 'ready', 'mode', 'v'])
           && d.get('uid', uid) == uid
-          && d.get('displayName', '') is string && d.get('displayName', '').size() <= 100
+          && publicName(d.get('displayName', ''), 100)
           && d.get('rating', 1000) is int && d.get('rating', 1000) >= 0 && d.get('rating', 1000) <= 10000
           && d.get('queuedAt', 0) is number && d.get('queuedAt', 0) <= request.time.toMillis() + 300000
           && d.get('duelId', '') is string && d.get('duelId', '').size() <= 64
@@ -793,9 +895,47 @@ service cloud.firestore {
                                        : after.player2Score > after.player1Score ? after.player2Uid : ''));
     }
 
+    // A duel needs the other player's consent (audit P4): they are searching right now and picked this player (both
+    // apps pair two searchers who name each other in duelQueue.pairedUid before the smaller id starts the duel). For
+    // phones on an older matching, an unpaired searcher seen in the last two minutes also counts; p2DuelStrict drops that.
+    function duelQueueEntry(u) {
+      return /databases/$(database)/documents/duelQueue/$(u);
+    }
+    function duelOtherPlayer(d) {
+      return d.player1Uid == request.auth.uid ? d.player2Uid : d.player1Uid;
+    }
+    function duelConsented(d) {
+      let other = duelOtherPlayer(d);
+      let q = duelQueueEntry(other);
+      return other is string && other.size() > 0 && other.size() <= 128 && other.matches('^[A-Za-z0-9_-]+$')
+        && exists(q)
+        && (get(q).data.get('pairedUid', '') == request.auth.uid
+            || (!p2DuelStrict()
+                && get(q).data.get('pairedUid', '') == ''
+                && get(q).data.get('queuedAt', 0) is number
+                && get(q).data.get('queuedAt', 0) > request.time.toMillis() - 120000))
+        && (!p2DuelStrict() || duelMatchedBothWays(d, other));
+    }
+    // Phase 2: the starter is player 1, both entries name each other, the other tapped Start, and the names are the
+    // ones each phone showed on the "opponent found" screen.
+    function duelMatchedBothWays(d, other) {
+      let mine = duelQueueEntry(request.auth.uid);
+      let theirs = get(duelQueueEntry(other)).data;
+      return d.player1Uid == request.auth.uid
+        && theirs.get('ready', false) == true
+        && exists(mine) && get(mine).data.get('pairedUid', '') == other
+        && d.player1Name == get(mine).data.get('displayName', '')
+        && d.player2Name == theirs.get('displayName', '');
+    }
+
     match /duels/{duelId} {
-      allow read: if isSignedIn()
+      allow get: if isSignedIn()
         && request.auth.uid in [resource.data.player1Uid, resource.data.player2Uid];
+      // The apps' "my duel" queries ask for player1Uid == me or player2Uid == me (with status). Written as an "or" so
+      // each of those queries can be checked; the "in [both]" form above refused them, which stopped a duel in
+      // progress from reopening after the app restarted.
+      allow list: if isSignedIn()
+        && (resource.data.player1Uid == request.auth.uid || resource.data.player2Uid == request.auth.uid);
       allow create: if isSignedIn() && notBanned()   // free for everyone, like the queue
         && request.auth.uid in [request.resource.data.player1Uid, request.resource.data.player2Uid]
         && request.resource.data.player1Uid != request.resource.data.player2Uid
@@ -808,7 +948,9 @@ service cloud.firestore {
         && request.resource.data.currentRound == 0
         && request.resource.data.player1Score == 0 && request.resource.data.player2Score == 0
         && request.resource.data.winnerUid == ''
-        && request.resource.data.player1Name.size() <= 100 && request.resource.data.player2Name.size() <= 100;
+        && request.resource.data.get('createdAt', 0) is number
+        && publicName(request.resource.data.player1Name, 100) && publicName(request.resource.data.player2Name, 100)
+        && duelConsented(request.resource.data);
       allow update: if isSignedIn()
         && request.auth.uid in [resource.data.player1Uid, resource.data.player2Uid]
         && (duelUpdateOk(duelId, resource.data, request.resource.data)
@@ -825,7 +967,12 @@ service cloud.firestore {
         allow create: if isSignedIn() && duelPlayer(duelId)
           && request.resource.data.keys().hasOnly(['verseId', 'blankedWords', 'player1AnswerMs', 'player1Correct', 'player2AnswerMs', 'player2Correct',
                'kind', 'prompt', 'options'])
-          && request.resource.data.blankedWords.size() <= 30
+          && request.resource.data.blankedWords is list && request.resource.data.blankedWords.size() <= 30
+          // Words, verse ids and short answers: small, so a round can't carry anything else to the other player.
+          && request.resource.data.blankedWords.join('|').size() <= 1500
+          && request.resource.data.get('options', []).join('|').size() <= 1500
+          && request.resource.data.get('verseId', '') is string && request.resource.data.get('verseId', '').size() <= 100
+          && request.resource.data.get('player1AnswerMs', 0) is number && request.resource.data.get('player2AnswerMs', 0) is number
           // A multiple-choice round: its kind, a question (quiz, books) and four answers; its answer is blankedWords[0].
           && request.resource.data.get('kind', '') in ['', 'where', 'finish', 'quiz', 'books']
           && request.resource.data.get('prompt', '') is string && request.resource.data.get('prompt', '').size() <= 300
@@ -835,12 +982,32 @@ service cloud.firestore {
           && ((request.auth.uid == get(/databases/$(database)/documents/duels/$(duelId)).data.player1Uid
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['player1AnswerMs', 'player1Correct'])
                 && resource.data.player1Correct == -1
+                && request.resource.data.player1AnswerMs is number
                 && request.resource.data.player1Correct >= 0 && request.resource.data.player1Correct <= resource.data.blankedWords.size())
               || (request.auth.uid == get(/databases/$(database)/documents/duels/$(duelId)).data.player2Uid
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['player2AnswerMs', 'player2Correct'])
                 && resource.data.player2Correct == -1
+                && request.resource.data.player2AnswerMs is number
                 && request.resource.data.player2Correct >= 0 && request.resource.data.player2Correct <= resource.data.blankedWords.size()));
         allow delete: if false;
+      }
+
+      // Phase 2 (p2RatedDuels): a player's one-time record that their rating moved for this finished duel. Created in
+      // the same batch as the publicProfiles rating change it describes; never changed or removed, so a duel can't
+      // be counted twice. A winner's rating can only go up, a loser's only down, by at most one duel's worth.
+      match /settled/{playerUid} {
+        allow read: if isSelf(playerUid);
+        allow create: if isSelf(playerUid)
+          && get(/databases/$(database)/documents/duels/$(duelId)).data.status == 'COMPLETED'
+          && playerUid in [get(/databases/$(database)/documents/duels/$(duelId)).data.player1Uid,
+                           get(/databases/$(database)/documents/duels/$(duelId)).data.player2Uid]
+          && request.resource.data.keys().hasOnly(['delta', 'at'])
+          && request.resource.data.delta is int && request.resource.data.delta >= -30 && request.resource.data.delta <= 30
+          && request.resource.data.at is number
+          && (get(/databases/$(database)/documents/duels/$(duelId)).data.winnerUid == ''
+              || (get(/databases/$(database)/documents/duels/$(duelId)).data.winnerUid == playerUid
+                    ? request.resource.data.delta >= 0 : request.resource.data.delta <= 0));
+        allow update, delete: if false;
       }
     }
 
@@ -1095,6 +1262,12 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && validHabitText('name', 240)
         && validHabitText('habit', 320)
+        // The rest is small too: a template id, one emoji, a day and the invite code (HABIT-/FRIEND- + 10).
+        && request.resource.data.get('templateId', '') is string && request.resource.data.get('templateId', '').size() <= 64
+        && request.resource.data.get('emoji', '') is string && request.resource.data.get('emoji', '').size() <= 32
+        && request.resource.data.get('startDate', '') is string && request.resource.data.get('startDate', '').size() <= 10
+        && request.resource.data.get('inviteCode', '') is string && request.resource.data.get('inviteCode', '').size() <= 40
+        && request.resource.data.get('createdAt', 0) is number
         && request.resource.data.days is int && request.resource.data.days >= 0 && request.resource.data.days <= 365
         && request.resource.data.proof in ['MANUAL', 'STEP_GOAL', 'PRAYER', 'WORKOUT', 'SCRIPTURE', 'CHECKIN', 'SANCTUARY', 'PRAY_AND_MOVE', 'PRAY_OR_READ'];
       allow update: if isSignedIn() && (
@@ -1113,7 +1286,9 @@ service cloud.firestore {
         allow read: if isHabitMember();
         allow create, update: if isSelf(memberUid) && isHabitMember()
           && request.resource.data.keys().hasOnly(['displayName', 'joinedAt', 'figure'])
-          && validHabitText('displayName', 160);
+          && validHabitText('displayName', 160)
+          && request.resource.data.get('joinedAt', 0) is number
+          && request.resource.data.get('figure', 0) is int && request.resource.data.get('figure', 0) >= 0 && request.resource.data.get('figure', 0) <= 100;
         allow delete: if isSelf(memberUid)
           || (isSignedIn() && request.auth.uid == get(/databases/$(database)/documents/habitCircles/$(circleId)).data.ownerUid);
       }
@@ -1139,7 +1314,8 @@ service cloud.firestore {
           && checkinId == request.resource.data.date + '_' + request.auth.uid
           && request.resource.data.verified is bool
           && request.resource.data.note is string && request.resource.data.note.size() <= 600
-          && request.resource.data.name is string && request.resource.data.name.size() <= 160;
+          && request.resource.data.name is string && request.resource.data.name.size() <= 160
+          && request.resource.data.get('createdAt', 0) is number;
         allow update: if false;
         allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
       }
@@ -1153,7 +1329,8 @@ service cloud.firestore {
           && request.resource.data.toUid in habitCircle().memberUids
           && cheerId == request.resource.data.date + '_' + request.auth.uid + '_' + request.resource.data.toUid
           && request.resource.data.emoji is string && request.resource.data.emoji.size() <= 16
-          && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 160;
+          && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 160
+          && request.resource.data.get('createdAt', 0) is number;
         allow delete: if isSignedIn() && resource.data.fromUid == request.auth.uid;
       }
 
@@ -1208,7 +1385,9 @@ service cloud.firestore {
           && readingText('displayName', 160)
           && request.resource.data.joinedAt is number
           && request.resource.data.updatedAt is number
-          && request.resource.data.done is list && request.resource.data.done.size() <= 400;
+          && request.resource.data.done is list && request.resource.data.done.size() <= 400
+          // Day numbers (1-400), so the whole list is small.
+          && request.resource.data.done.join(',').size() <= 2000;
         allow delete: if isSelf(memberUid)
           || (isSignedIn() && request.auth.uid == get(/databases/$(database)/documents/readingGroups/$(groupId)).data.ownerUid);
       }
@@ -1335,7 +1514,16 @@ service cloud.firestore {
       }
 
       // The church plan's license code: leaders (and the owner) only. Members switch on their seat through the server
-      // (POST /holysteps/api/church/seat), which checks they belong to the church. It must be a real group code (2+ seats).
+      // (POST /holysteps/api/church/seat), which checks they belong to the church. It must be a real group code (2+ seats)
+      // that is a church's own (audit P14): a church plan from the store (planId church…), an admin-made church code
+      // (planLabel "Church · N people"), or a code whose first seat went to one of this church's leaders. Someone
+      // else's Family code can't be handed to a congregation.
+      function churchCodeFits(lic) {
+        return lic.get('maxRedemptions', 0) >= 2
+          && (lic.get('planId', '').matches('church.*')
+              || lic.get('planLabel', '').matches('Church .*')
+              || (lic.get('redeemedByUids', []).size() > 0 && lic.redeemedByUids[0] in church().adminUids));
+      }
       match /private/{docId} {
         allow read: if docId == 'plan' && (isChurchLeader() || (isSignedIn() && request.auth.uid == church().ownerUid));
         allow create, update: if docId == 'plan' && isChurchLeader()
@@ -1344,7 +1532,7 @@ service cloud.firestore {
           && (request.resource.data.planCode == ''
               || (request.resource.data.planCode.size() <= 32
                   && exists(/databases/$(database)/documents/licenses/$(request.resource.data.planCode))
-                  && get(/databases/$(database)/documents/licenses/$(request.resource.data.planCode)).data.maxRedemptions >= 2));
+                  && churchCodeFits(get(/databases/$(database)/documents/licenses/$(request.resource.data.planCode)).data)));
         allow delete: if false;
       }
       function challengeClean(c) {
@@ -1523,10 +1711,14 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 24
         && request.resource.data.createdAt is number;
-      allow update: if isSignedIn() && onlyChanged(['memberUids']) && (
+      // Joining: add yourself while there is room. With the pair's current code (joinCode, as every other group
+      // takes it) the join is always fine; without one only until p2PairJoinCode (audit P7: today's apps send none).
+      allow update: if isSignedIn() && (
         (addedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)
-          && request.resource.data.memberUids.size() <= 2)
-        || removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)
+          && request.resource.data.memberUids.size() <= 2
+          && ((onlyChanged(['memberUids', 'joinCode']) && hasJoinCode())
+              || (!p2PairJoinCode() && onlyChanged(['memberUids']))))
+        || (onlyChanged(['memberUids']) && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids))
       );
       allow delete: if isSignedIn() && resource.data.memberUids == [request.auth.uid];
 
@@ -1574,7 +1766,10 @@ service cloud.firestore {
         && d.startedAt is number && d.updatedAt is number
         // Not from the future (a queued write may be hours old, which is fine).
         && d.updatedAt <= request.time.toMillis() + 300000
-        && d.shareUntil is number && d.dueAt is number && d.sos is bool;
+        && d.startedAt <= request.time.toMillis() + 300000
+        // Sharing lasts at most 8 hours in both apps: a live walk can't claim to be live for days.
+        && d.shareUntil is number && d.shareUntil >= 0 && d.shareUntil <= request.time.toMillis() + 25 * 3600000
+        && d.dueAt is number && d.sos is bool;
     }
     match /safetyCircles/{circleId} {
       function safetyCircle() {
@@ -1595,8 +1790,12 @@ service cloud.firestore {
         allow read: if isCircleMember();
         allow write: if false;
       }
+      // A live walk is for the circle's members, and only while its walker is still one of them. Both apps listen to
+      // the whole walks list; p2SafetyLiveOnly limits that list to walks still being shared (shareUntil > now).
       match /walks/{walkUid} {
-        allow read: if isCircleMember();
+        allow get: if isCircleMember() && walkUid in safetyCircle().memberUids;
+        allow list: if isCircleMember()
+          && (!p2SafetyLiveOnly() || resource.data.shareUntil > request.time.toMillis() - 900000);
         allow create, update: if isSelf(walkUid) && isCircleMember() && safetyWalkClean(request.resource.data);
         allow delete: if isSelf(walkUid);
       }
@@ -1675,6 +1874,17 @@ service cloud.firestore {
     function wallCountAfter(postId, field) {
       return getAfter(wallPost(postId)).data.get(field, 0);
     }
+    // Reading the wall is free for anyone signed in, a page at a time: both apps ask for the newest 100 posts, and
+    // the first 200 comments of one post, so a single request can't copy the whole wall (audit P1). A script can
+    // still page through it; Firebase App Check (rules.md) is what keeps scripts out, and p2WallAdultClaim limits
+    // the wall to accounts the server marked 18+ from the app store's age signal.
+    function wallReader() {
+      return isSignedIn() && (!p2WallAdultClaim() || request.auth.token.get('adult', false) == true);
+    }
+    // A name on a post or comment that isn't anonymous may not pass for the HolySteps team (audit P5).
+    function wallNameOk(d) {
+      return d.get('authorName', '') is string && d.get('authorName', '').size() <= 100 && !impersonates(d.get('authorName', ''));
+    }
 
     match /testimonyOwners/{postId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
@@ -1713,14 +1923,15 @@ service cloud.firestore {
     }
 
     match /testimonies/{postId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && hasAnyPlan()
+      allow get: if wallReader();
+      allow list: if wallReader() && request.query.limit <= 100;
+      allow create: if wallReader() && hasAnyPlan()
         && request.resource.data.keys().hasOnly(['authorKey', 'authorName', 'anonymous', 'type', 'text', 'createdAt', 'prayingCount',
              'commentCount', 'lastCommentId', 'reportCount', 'flagged', 'answered', 'answeredNote'])
         && wallKeyOk(request.resource.data.authorKey)
         && getAfter(/databases/$(database)/documents/testimonyOwners/$(postId)).data.uid == request.auth.uid
         && request.resource.data.anonymous is bool
-        && request.resource.data.get('authorName', '') is string && request.resource.data.get('authorName', '').size() <= 100
+        && wallNameOk(request.resource.data)
         // An anonymous post carries no name at all.
         && (request.resource.data.anonymous == false || request.resource.data.get('authorName', '') == '')
         && request.resource.data.get('flagged', false) is bool
@@ -1749,11 +1960,15 @@ service cloud.firestore {
               || (request.resource.data.prayingCount == resource.data.get('prayingCount', 0) - 1
                  && exists(/databases/$(database)/documents/testimonyPraying/$(request.auth.uid)/posts/$(postId))
                  && !existsAfter(/databases/$(database)/documents/testimonyPraying/$(request.auth.uid)/posts/$(postId)))))
-        // Reports: one per account, not the author's own, and only accounts older than three days count.
-        || (onlyChanged(['reportCount'])
+        // Reports: one per account, not the author's own. Three hide a post in the apps, so only reports from accounts
+        // older than three days that have a plan (paid, or the welcome week) and aren't banned count (audit F3): a
+        // stack of free throwaway accounts can't hide a post. Every report still reaches the team (contentReports).
+        // p2ServerModeration hands hiding to the server alone.
+        || (!p2ServerModeration() && onlyChanged(['reportCount'])
             && request.resource.data.reportCount == resource.data.get('reportCount', 0) + 1
             && !ownsTestimony(postId)
             && accountOlderThanDays(3)
+            && hasAnyPlan() && notBanned()
             && !exists(/databases/$(database)/documents/testimonies/$(postId)/reports/$(request.auth.uid))
             && existsAfter(/databases/$(database)/documents/testimonies/$(postId)/reports/$(request.auth.uid)))
         // Comments: the count moves by one only together with creating or deleting the comment named in lastCommentId.
@@ -1780,8 +1995,9 @@ service cloud.firestore {
       }
 
       match /comments/{commentId} {
-        allow read: if isSignedIn();
-        allow create: if isSignedIn() && hasAnyPlan()
+        allow get: if wallReader();
+        allow list: if wallReader() && request.query.limit <= 200;
+        allow create: if wallReader() && hasAnyPlan()
           && request.resource.data.keys().hasOnly(['authorKey', 'authorName', 'anonymous', 'text', 'createdAt', 'flagged'])
           // flagged: crisis words (the app's shared list); it only lists the comment in the admin moderation queue.
           && request.resource.data.get('flagged', false) is bool
@@ -1789,7 +2005,7 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/commentOwners/$(commentId)).data.uid == request.auth.uid
           && getAfter(/databases/$(database)/documents/commentOwners/$(commentId)).data.postId == postId
           && request.resource.data.anonymous is bool
-          && request.resource.data.get('authorName', '') is string && request.resource.data.get('authorName', '').size() <= 100
+          && wallNameOk(request.resource.data)
           && (request.resource.data.anonymous == false || request.resource.data.get('authorName', '') == '')
           && nearServerTime(request.resource.data.get('createdAt', 0))
           && request.resource.data.text is string
