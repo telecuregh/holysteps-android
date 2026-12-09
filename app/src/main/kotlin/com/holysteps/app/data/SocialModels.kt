@@ -42,6 +42,8 @@ data class PublicUserDoc(
      *  view show real version adoption across the install base instead of
      *  guessing from APK download counts. */
     val appVersion: String = "",
+    /** Privacy-preserving self-attestation used only to gate public community posting and live voice. */
+    val adultConfirmed: Boolean = false,
     val isPremium: Boolean = false,
     val subscriptionPlan: String = "",
     val premiumSince: Long = 0L,

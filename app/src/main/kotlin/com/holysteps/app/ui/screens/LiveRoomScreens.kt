@@ -124,6 +124,20 @@ fun LiveRoomsCard(group: LiveGroup, state: AppState, onOpenRoom: () -> Unit, onU
     val live by LiveRoomManager.ui.collectAsState()
     val me = state.firebaseUid
     val faith = state.user.contentMode.isFaith
+    if (!com.holysteps.app.data.WebStakes.adult(state.user.birthYear)) {
+        Column(
+            modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BgSurface)
+                .border(1.dp, NeutralOverlay(0.08f), RoundedCornerShape(16.dp)).padding(14.dp)
+        ) {
+            Text("🎙️  Live rooms", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Live voice rooms are for adults 18 and older. Add your birth year in Profile to join or host; the rest of this group still works.",
+                color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp
+            )
+        }
+        return
+    }
     var showStart by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -444,6 +458,17 @@ private fun utcMidnightOfLocalDay(ms: Long): Long {
  */
 @Composable
 fun LiveRoomScreen(state: AppState, ct: String, cid: String, rid: String, onBack: () -> Unit, onUpgrade: () -> Unit) {
+    if (!com.holysteps.app.data.WebStakes.adult(state.user.birthYear)) {
+        Column(Modifier.fillMaxSize().background(BgDark).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text("🛡️", fontSize = 44.sp)
+            Spacer(Modifier.height(10.dp))
+            Text("Live voice is for adults", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+            Text("Add your birth year in Profile. Everything else in HolySteps, and crisis help, stays available.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onBack) { Text("Back") }
+        }
+        return
+    }
     val ui by LiveRoomManager.ui.collectAsState()
     val ctx = LocalContext.current
     LaunchedEffect(rid) { if (rid.isNotBlank()) LiveNotifier.clear(ctx, rid) }

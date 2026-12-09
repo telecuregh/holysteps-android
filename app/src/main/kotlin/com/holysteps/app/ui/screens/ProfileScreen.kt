@@ -246,7 +246,9 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         NumberEditDialog(
             title = "Birth Year",
             current = if (state.user.birthYear > 0) state.user.birthYear else thisYear - 30,
-            range = (thisYear - 100)..(thisYear - 13),
+            // HolySteps accounts are 18+ (Terms, and the consent gate), so the youngest selectable birth year is
+            // 18 years ago. Offering 13 contradicted the age the same app asks people to confirm.
+            range = (thisYear - 100)..(thisYear - 18),
             step = 1,
             suffix = "",
             onConfirm = { viewModel.updateBirthYear(it); showBirthYearDialog = false },

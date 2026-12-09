@@ -158,7 +158,7 @@ class FirebaseRepository {
      *  completely untouched no matter what [doc] contains. */
     suspend fun upsertPublicProfile(uid: String, doc: PublicUserDoc, clearOldTotals: Boolean = false) {
         db.collection("users").document(uid).set(
-            ProfileFields.privateProfile(doc.displayName, doc.duelRating, doc.lastActiveAt, doc.appVersion) +
+            ProfileFields.privateProfile(doc.displayName, doc.duelRating, doc.lastActiveAt, doc.appVersion, doc.adultConfirmed) +
                 // Step totals and the prayer streak are no longer kept on the account (S15; nothing reads them): the
                 // values earlier versions sent are deleted once (firestore.rules NO_PROFILE_TOTALS needs them gone).
                 (if (clearOldTotals) ProfileFields.OLD_TOTALS.associateWith { FieldValue.delete() } else emptyMap()),
@@ -1664,10 +1664,16 @@ object ProfileFields {
     /** Sent by versions before Dec 2026; now deleted once and never sent again. */
     val OLD_TOTALS = listOf("weeklySteps", "prayerStreak")
 
-    fun privateProfile(displayName: String, duelRating: Int, lastActiveAt: Long, appVersion: String): Map<String, Any> = mapOf(
+    /**
+     * [adultConfirmed]: the person's own 18+ statement from the birth year on this phone (the year itself stays here).
+     * It gates public community posting and live voice, as on iPhone (AdultCommunityAccess). Every caller passes it, so a
+     * write for another reason (a duel rating) never resets it.
+     */
+    fun privateProfile(displayName: String, duelRating: Int, lastActiveAt: Long, appVersion: String, adultConfirmed: Boolean = false): Map<String, Any> = mapOf(
         "displayName" to displayName,
         "duelRating" to duelRating,
         "lastActiveAt" to lastActiveAt,
-        "appVersion" to appVersion
+        "appVersion" to appVersion,
+        "adultConfirmed" to adultConfirmed
     )
 }
