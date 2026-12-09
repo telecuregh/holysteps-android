@@ -34,8 +34,13 @@ object AiDataUse {
     /** AI-written daily notes (reflection, coach note) and the walk check: these send activity data, so both switches. */
     fun mayUseActivity(aiOn: Boolean, useMyData: Boolean): Boolean = aiOn && useMyData
 
-    /** Health details (cycle, mood, journal, prayer text, ring numbers): all three switches. */
-    fun mayUseHealth(aiOn: Boolean, useMyData: Boolean, healthOn: Boolean): Boolean = aiOn && useMyData && healthOn
+    /**
+     * Health details (cycle, mood, journal, prayer text, ring numbers): never, since 1.4.392 (subpoena-free, owner rule
+     * "health data never leaves the phone"). Only what the person types in a chat message goes; the old "Use my health
+     * info in coaching" switch is gone and the server discards any healthContext an older app sends.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun mayUseHealth(aiOn: Boolean, useMyData: Boolean, healthOn: Boolean): Boolean = false
 
     /** The profile a chat prompt is built from: with "Use my data with AI" off, nothing personal (no name, goals or gender). */
     fun chatProfile(user: UserProfile, useMyData: Boolean): UserProfile =

@@ -104,7 +104,8 @@ class PrivacyGuardsTest {
         assertFalse(AiDataUse.mayUseActivity(aiOn = false, useMyData = true))
         assertTrue(AiDataUse.mayUseActivity(aiOn = true, useMyData = true))
         assertFalse(AiDataUse.mayUseHealth(aiOn = true, useMyData = false, healthOn = true))
-        assertTrue(AiDataUse.mayUseHealth(aiOn = true, useMyData = true, healthOn = true))
+        // Since 1.4.392 health details never go to AI, whatever the switches say (subpoena-free).
+        assertFalse(AiDataUse.mayUseHealth(aiOn = true, useMyData = true, healthOn = true))
         // Typed chat: nothing personal in the prompt's profile.
         val me = UserProfile(name = "Sam", gender = UserGender.MALE, goals = setOf("Walk more"))
         val sent = AiDataUse.chatProfile(me, useMyData = false)

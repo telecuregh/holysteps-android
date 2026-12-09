@@ -569,13 +569,14 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                 )
                 com.holysteps.app.ui.components.ScanQrButton({ scanned -> joinText = scanned.take(300); error = "" })
-                val code = SafetyLogic.parseInvite(joinText)
+                val code = SafetyLogic.parseSealedInvite(joinText)?.first ?: SafetyLogic.parseInvite(joinText)
                 Button(
                     enabled = !busy && code != null,
                     onClick = {
                         busy = true; error = ""
                         scope.launch {
-                            val r = SafetyManager.join(code ?: return@launch)
+                            val sealedInvite = SafetyLogic.parseSealedInvite(joinText)
+                            val r = SafetyManager.join(sealedInvite?.first ?: code ?: return@launch, sealedInvite?.second, sealedInvite?.third ?: 0)
                             error = explain(r)
                             busy = false
                             if (r is SafetyResult.Ok) { joinText = ""; askNotifications() }

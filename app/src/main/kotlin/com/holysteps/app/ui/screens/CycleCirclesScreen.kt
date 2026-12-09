@@ -238,7 +238,7 @@ fun CycleCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
             hideName = if (post.authorName == "A member" || post.authorUid.isBlank()) null else who,
             onDismiss = { reporting = null },
             onSend = { reason, details, hide, done ->
-                viewModel.fileReport(com.holysteps.app.data.ReportKind.CIRCLE_POST, reason, "cycleCircles/$circleId/posts/$postId", post.authorUid, post.text, details) { problem ->
+                viewModel.fileReport(com.holysteps.app.data.ReportKind.SG_ITEM, reason, "sg/$circleId/items/$postId", post.authorUid, post.text, details) { problem ->
                     if (problem == null && hide) viewModel.hidePerson(post.authorUid, who)
                     done(problem)
                 }

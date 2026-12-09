@@ -10,8 +10,10 @@ import java.net.URL
 
 /**
  * Chat goes through HolySteps' own server, so the AI providers' secret keys never have to live inside the app
- * (anything inside an APK can be extracted). The server checks the caller's anonymous Firebase sign-in and
- * applies per-account limits.
+ * (anything inside an APK can be extracted). The sign-in token rides only in the Authorization header, for the
+ * server's in-memory rate limits; the body carries no account id, no birth year (just "18 or older: yes") and no
+ * health details: only the instructions and what the person typed (subpoena-free, 1.4.392). The server keeps no
+ * prompts or answers.
  */
 object AiProxy {
     private const val CHAT_URL = "https://holysteps.org/holysteps/api/ai/chat"
@@ -25,33 +27,33 @@ object AiProxy {
 
     private fun serverError(text: String): String = try { JSONObject(text).optString("error").trim() } catch (_: Exception) { "" }
 
-    /** Returns the reply, or null when the server can't help right now (not set up, busy, offline) so the caller can fall back. */
-    /**
-     * [healthContext]: health details the person chose to share ("Use my health info in coaching"). They go only in
-     * their own field with healthConsent: true; the server adds them to the prompt only then, and drops them otherwise.
-     */
-    /**
-     * [birthYear]: the person's self-attested birth year (asked once before the first chat; the stakes birth year is
-     * reused). Sent with ageConfirmed: true only when it makes them 18 or older; the server refuses chat otherwise.
-     */
-    suspend fun chat(system: String, history: List<ChatMessage>, healthContext: String? = null, birthYear: Int = 0): String? {
+    /** Pure: the request body. [birthYear] is checked here and never sent; no health field, no account id (tested). */
+    fun body(system: String, history: List<ChatMessage>, birthYear: Int, aiInstruction: String = ""): String? {
         val msgs = history.takeLast(10).filter { it.content.isNotBlank() }
         if (msgs.isEmpty()) return null
-        val body = JSONObject().apply {
-            put("system", (system.take(8000 - 300) + com.holysteps.app.i18n.I18n.aiInstruction()))
-            if (!healthContext.isNullOrBlank()) { put("healthContext", healthContext.take(1500)); put("healthConsent", true) }
-            if (AiAge.adult(birthYear)) { put("ageConfirmed", true); put("birthYear", birthYear) }
+        return JSONObject().apply {
+            put("system", (system.take(8000 - 300) + aiInstruction))
+            if (AiAge.adult(birthYear)) put("ageConfirmed", true)
+            put("userInitiatedChat", true)
+            put("privacyMode", "typed_text_only_v1")
             put("messages", JSONArray().also { arr ->
                 msgs.forEach { arr.put(JSONObject().put("role", if (it.role == "assistant") "assistant" else "user").put("content", it.content.take(6000))) }
             })
         }.toString()
+    }
+
+    /** Returns the reply, or null when the server can't help right now (not set up, busy, offline) so the caller can fall back. */
+    suspend fun chat(system: String, history: List<ChatMessage>, birthYear: Int = 0): String? {
+        val body = body(system, history, birthYear, com.holysteps.app.i18n.I18n.aiInstruction()) ?: return null
 
         for (attempt in 0..1) {
             val token = try { Firebase.auth.currentUser?.getIdToken(attempt == 1)?.await()?.token } catch (_: Exception) { null } ?: return null
-            val (code, text) = try { post(body, token) } catch (_: Exception) { return null }
+            // An anonymous pass (plan tier and expiry, no account id) when the server offers one; else the sign-in token.
+            val pass = aiPass(token, refresh = attempt == 1)
+            val (code, text) = try { post(body, if (pass != null) "X-HS-AI-Pass" to pass else "Authorization" to "Bearer $token") } catch (_: Exception) { return null }
             when (code) {
                 200 -> return try { JSONObject(text).optString("reply").trim().ifBlank { null } } catch (_: Exception) { null }
-                401 -> continue   // stale sign-in token: refresh once and retry
+                401 -> { cachedPass = null; continue }   // stale pass or sign-in token: refresh once and retry
                 403 -> throw Unavailable(serverError(text).ifBlank { AiAge.UNDER_18 })
                 429 -> throw RateLimited(serverError(text).ifBlank { "You're going a little fast. Try again in a minute." })
                 502, 503 -> throw Unavailable(serverError(text).ifBlank { "The service didn't answer. Try again in a moment." })
@@ -61,7 +63,32 @@ object AiProxy {
         return null
     }
 
-    private fun post(body: String, idToken: String): Pair<Int, String> {
+    private const val PASS_URL = "https://holysteps.org/holysteps/api/ai/pass"
+    /** In memory only: the pass and when it runs out (ms). */
+    @Volatile private var cachedPass: Pair<String, Long>? = null
+
+    /** POST /ai/pass (Bearer) → {pass, exp}; null from an older server (404) or offline, which falls back to the token. */
+    private fun aiPass(idToken: String, refresh: Boolean): String? {
+        val now = System.currentTimeMillis()
+        cachedPass?.let { (p, exp) -> if (!refresh && exp - 60_000 > now) return p }
+        return runCatching {
+            val c = URL(PASS_URL).openConnection() as HttpURLConnection
+            try {
+                c.requestMethod = "POST"; c.instanceFollowRedirects = false; c.connectTimeout = 10_000; c.readTimeout = 15_000; c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json")
+                c.setRequestProperty("Authorization", "Bearer $idToken")
+                c.outputStream.use { it.write("{}".toByteArray()) }
+                if (c.responseCode != 200) return@runCatching null
+                val j = JSONObject(c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(8 * 1024) })
+                val p = j.optString("pass").takeIf { it.isNotBlank() && it.length <= 2000 } ?: return@runCatching null
+                val exp = j.optLong("exp", now + 30 * 60_000L).let { if (it < 10_000_000_000L) it * 1000 else it }
+                cachedPass = p to exp
+                p
+            } finally { c.disconnect() }
+        }.getOrNull()
+    }
+
+    private fun post(body: String, auth: Pair<String, String>): Pair<Int, String> {
         val u = URL(CHAT_URL)
         require(u.protocol == "https" && u.host == HOST) { "blocked host" }
         val c = u.openConnection() as HttpURLConnection
@@ -72,7 +99,7 @@ object AiProxy {
             c.readTimeout = 60_000          // the server tries several models before giving up
             c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
-            c.setRequestProperty("Authorization", "Bearer $idToken")
+            c.setRequestProperty(auth.first, auth.second)
             c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
             val stream = if (code in 200..299) c.inputStream else c.errorStream

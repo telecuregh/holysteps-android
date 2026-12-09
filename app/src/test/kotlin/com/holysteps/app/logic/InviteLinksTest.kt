@@ -18,7 +18,9 @@ class InviteLinksTest {
             assertEquals("holysteps.org", u.host)
             assertEquals("/join", u.path)
             assertNull("nothing in the query: $url", u.rawQuery)
-            assertTrue(u.rawFragment.contains("c=$code"))
+            // A sealed invite (CODE-SECRET) puts its key in its own field, k=, still after the hash (1.4.392).
+            val sealed = InviteLinks.sealedParts(code)
+            assertTrue(if (sealed != null) u.rawFragment.contains("c=${sealed.first}&k=${sealed.second}") else u.rawFragment.contains("c=$code"))
             assertFalse(url.substringBefore('#').contains(code))
             // And it reads back.
             assertEquals(code, InviteLinks.parse(url)?.code)

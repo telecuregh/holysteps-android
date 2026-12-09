@@ -22,8 +22,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Then, as the privacy policy says:
  *  - Everyone: counts and problem codes are sent with no sign-in and no device id, so they can't be tied to anyone; and
  *    while the app is open, which screen is showing, with a random code made at each launch (the console's live view).
- *  - Only if the person chose "Share how I use HolySteps": sent with their sign-in, with the time of each screen opened
- *    (a timeline), so the team can see what that person uses and fix problems for them. Off deletes what was shared.
+ *  - Since 1.4.392 nothing is ever sent with a sign-in: the old "Share how I use HolySteps" timeline is gone, and a
+ *    phone that had it on asks the server once to delete what was kept under the account.
  * Never anything a person writes, logs or prays: only screen names, times, counts and problem codes.
  */
 object FeatureUse {
@@ -74,7 +74,12 @@ object FeatureUse {
                 for (i in 0 until a.length()) a.optJSONObject(i)?.let { events += it.optString("k") to it.optLong("t") }
             }
         }
-        if (p.getBoolean("forgetPending", false)) forget(c)
+        // Subpoena-free (1.4.392): the account-linked timeline is gone. Someone who had it on: delete it once.
+        if (p.getBoolean("share", false)) {
+            p.edit().putBoolean("share", false).apply()
+            synchronized(lock) { events.clear() }
+            forget(c)
+        } else if (p.getBoolean("forgetPending", false)) forget(c)
     }
 
     /** The console's switch, read from app-config. Off: nothing is kept or sent, and anything waiting is dropped. */
@@ -89,8 +94,11 @@ object FeatureUse {
 
     fun flagOn(): Boolean = flagOn
 
+    /** Problem codes noted since the last send (for "Share with support"); names content, never what the person wrote. */
+    fun recentProblems(): List<String> = synchronized(lock) { problems.map { (k, d) -> if (d.isBlank()) k else "$k: $d" } }
+
     /** true = share with my account (Profile → Your data), false or null = anonymous only. */
-    fun shareChoice(ctx: Context): Boolean? = prefs(ctx).let { if (it.contains("share")) it.getBoolean("share", false) else null }
+    fun shareChoice(ctx: Context): Boolean? = if (prefs(ctx).contains("share")) false else null
 
     fun setShare(ctx: Context, on: Boolean) {
         val was = shareChoice(ctx)
@@ -222,9 +230,8 @@ object FeatureUse {
         if (!sending.compareAndSet(false, true)) return
         scope.launch {
             try {
-                val token = if (sharing)
-                    runCatching { FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token }.getOrNull()
-                else null
+                // Never with a sign-in: counts and problem codes only, tied to no one.
+                val token: String? = null
                 val body = JSONObject()
                     .put("features", JSONObject().also { o -> sentCounts.forEach { (k, n) -> o.put(k, n) } })
                     .put("problems", JSONArray().also { a -> sentProblems.forEach { (k, d) -> a.put(JSONObject().put("kind", k).put("detail", d)) } })

@@ -110,6 +110,8 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
     var showScanInvite       by remember { mutableStateOf(false) }
     var redeemPrefill        by remember { mutableStateOf("") }
     var showDeleteDialog     by remember { mutableStateOf(false) }
+    var showSupportReport    by remember { mutableStateOf(false) }
+    if (showSupportReport) SupportReportDialog(state) { showSupportReport = false }
     val deletion by AccountDeletion.status.collectAsState()
     LaunchedEffect(state.firebaseUid) { AccountDeletion.refresh(state.firebaseUid) }
 
@@ -762,9 +764,6 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Spacer(Modifier.height(10.dp))
         com.holysteps.app.ui.components.AiUseMyDataSwitch(on = state.aiUseMyData, aiOn = state.aiFeaturesOn, onChange = { viewModel.setAiUseMyData(it) })
         Spacer(Modifier.height(10.dp))
-        com.holysteps.app.ui.components.AiHealthContextSwitch(on = state.aiHealthContext, aiOn = state.aiFeaturesOn && state.aiUseMyData,
-            offReason = if (state.aiFeaturesOn) "Turn on \"Use my data with AI\" first." else "Smart features are off, so nothing is sent.", onChange = { viewModel.setAiHealthContext(it) })
-        Spacer(Modifier.height(10.dp))
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val bibleNow = com.holysteps.app.data.Bible.KNOWN.firstOrNull { it.id == state.bibleTranslationId() }
             SettingsItem("📖", "Bible language", bibleNow?.let { "${it.language} · ${it.id}" } ?: "English", Color(0xFF0EA5E9),
@@ -948,9 +947,12 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         if (profileTab == 0) {
         SectionHeader("Your data")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The privacy promise (owner wording, 1.4.392): true for this version, which keeps health on the phone and
+            // seals group posts, names and Walk Safety so only members can read them.
+            Text(BackupOnboarding.PROMISE, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
             SettingsItem("📈", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
             SettingsItem("🗺️", "Map privacy", "Hide the start, end and private places on walks you share", PurplePrimary, onClick = { onNavigate("map_privacy") })
-            ActivityShareSwitch()
+            SettingsItem("🛟", "Share with support", "An encrypted report only HolySteps support can open", PurplePrimary, onClick = { showSupportReport = true })
             SettingsItem(
                 "🗑️", "Delete my account",
                 if (deletion is AccountDeletion.Status.Requested) "Request received" else "Erase my data from HolySteps",
@@ -1427,43 +1429,6 @@ private fun HomeWidgetSwitch(faith: Boolean) {
         Text(
             "It follows your Faith content setting by itself: with Faith off it shows reflections, never Bible text.",
             color = TextSubtle, fontSize = 11.sp, lineHeight = 16.sp
-        )
-    }
-}
-
-/**
- * "Share app activity with HolySteps": the screens this person opens, for the team's per-person timeline (AppTelemetry).
- * Off until they turn it on; an answer given to the old "Share how I use HolySteps" is kept. The hello (device,
- * app version, sign-ins) still goes when it's off, for account security, and the line under the switch says so.
- */
-@Composable
-private fun ActivityShareSwitch() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    var on by remember { mutableStateOf(com.holysteps.app.data.AppTelemetry.shareOn(ctx)) }
-    val set: (Boolean) -> Unit = { v -> on = v; com.holysteps.app.data.AppTelemetry.setShare(ctx, v) }
-    Column {
-        Row(
-            Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(BgSurface)
-                .border(1.dp, if (on) HarmonyGoldEdge.copy(alpha = 0.55f) else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-                .clickable { set(!on) }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Share app activity with HolySteps", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (on) "On: which screens you open and when, so we can fix problems for you. Health screens show only as \"Health area\". Never what you write, log or listen to."
-                    else "Off: no screen activity is sent.",
-                    color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
-                )
-            }
-            Switch(checked = on, onCheckedChange = set)
-        }
-        Text(
-            "Your device, app version and sign-ins are always kept, for account security.",
-            color = TextSubtle, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp)
         )
     }
 }

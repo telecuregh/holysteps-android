@@ -27,11 +27,39 @@ object InviteLinks {
 
     fun kindOf(code: String): String? = code.substringBefore('-').uppercase().takeIf { '-' in code && it in PREFIXES }
 
-    /** The invite link HolySteps makes: everything after "#" (never in the path or the query). */
+    /**
+     * The invite link HolySteps makes: everything after "#" (never in the path or the query). A sealed group's invite
+     * (CODE-SECRET, 1.4.392) becomes #c=CODE&k=SECRET, the shape iPhone reads too (CONTRACT.md 2.3).
+     */
     fun url(code: String, kind: String? = null): String {
         val c = code.trim()
         val k = kind?.takeIf { it in KINDS && kindOf(c) == null }
+        val sealed = sealedParts(c)
+        if (sealed != null) return "$BASE#c=" + URLEncoder.encode(sealed.first, "UTF-8") + "&k=" + sealed.second
         return "$BASE#c=" + URLEncoder.encode(c, "UTF-8") + (if (k != null) "&t=$k" else "")
+    }
+
+    /** CODE-SECRET (a prefixed code with a 16-character secret after it) split in two, or null. */
+    fun sealedParts(c: String): Pair<String, String>? {
+        val m = Regex("^([A-Z]+-[A-Z2-9]{10})-([A-Z2-9]{${PairCrypto.SECRET_CHARS}})$").find(c.trim().uppercase()) ?: return null
+        return m.groupValues[1] to m.groupValues[2]
+    }
+
+    /** A sealed group's invite from a link: the code, the secret (k), the group id (g) and key epoch (e), when present. */
+    data class Sealed(val code: String, val secret: String, val gid: String?, val epoch: Int?)
+
+    fun parseSealed(text: String): Sealed? {
+        val t = text.trim()
+        val rest = when {
+            t.startsWith(BASE, ignoreCase = true) -> t.substring(BASE.length)
+            t.startsWith(SCHEME_BASE, ignoreCase = true) -> t.substring(SCHEME_BASE.length)
+            else -> return null
+        }.removePrefix("/")
+        val query = if (rest.startsWith("?")) rest.substring(1).substringBefore('#') else ""
+        val p = params(query) + params(rest.substringAfter('#', ""))
+        val code = p["c"]?.trim()?.uppercase()?.takeIf { CODE_RE.matches(it) } ?: return null
+        val secret = p["k"]?.trim()?.uppercase().orEmpty()
+        return Sealed(code, secret, p["g"]?.takeIf { Regex("^[A-Za-z0-9]{20}$").matches(it) }, p["e"]?.toIntOrNull())
     }
 
     /**
@@ -51,10 +79,13 @@ object InviteLinks {
         return fromParts(query, fragment)
     }
 
-    /** An invite from an address's query and fragment (the fragment's fields win; either may be empty or null). */
+    /** An invite from an address's query and fragment (the fragment's fields win; either may be empty or null). A
+     *  sealed group's key (k) is put back after the code, as CODE-SECRET, which every join screen takes. */
     fun fromParts(query: String?, fragment: String?): Invite? {
         val params = params(query.orEmpty()) + params(fragment.orEmpty())
-        return validate(params["c"], params["t"])
+        val k = params["k"]?.trim()?.uppercase()?.takeIf { Regex("^[A-Z2-9]{${PairCrypto.SECRET_CHARS}}$").matches(it) }
+        val c = params["c"]?.let { if (k != null && sealedParts(it) == null) "${it.trim()}-$k" else it }
+        return validate(c, params["t"])
     }
 
     fun fromQuery(query: String): Invite? = fromParts(query, null)

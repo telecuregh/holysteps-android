@@ -12148,3 +12148,29 @@ Sit up.
 Set complete. Nice work.
 What changed in Form Coach
 Form Coach now paces your reps. The coach sets the tempo and calls each rep, and at each hold the camera checks your position. Your past sets and badges are all still here.
+Optional. A recovery email helps you get back into your account. Your backup opens only with your recovery code: HolySteps never gets a copy of it.
+Save your recovery code
+HolySteps no longer keeps a copy of your recovery code, so only you can open your backup. Write this code down or save it somewhere safe. We'll show it only this once, then delete our copy.
+I saved my recovery code
+Show me later
+Waiting for the group to update
+Share with support
+An encrypted report only HolySteps support can open
+Send our support team a short report to help fix a problem. It's encrypted so only HolySteps support can open it, and it isn't tied to your account. It includes the app version, your phone model and recent error codes.
+Include my app settings
+Include health details (cycle, sleep, steps)
+What went wrong? (optional)
+Show as QR code instead
+Sent. Your reference is {0}. Support keeps it for 30 days at most.
+Couldn't send it right now. You can show it as a QR code instead.
+Show this to HolySteps support. Nothing is sent from your phone.
+Keep your data safe
+We can't hand over what we don't have. Your health, faith and group posts stay on your phone or are encrypted so only you and your group can read them.
+Turn on the encrypted backup so you don't lose anything if you change or lose your phone. Only your recovery code opens it, and HolySteps never gets a copy of the code.
+This is your recovery code. Write it down or save it somewhere safe: it's the only way to open your backup on a new phone.
+You can see your recovery code any time in Profile, Backup & restore.
+An account ID, the display name you choose and your plan. We don't keep a log of when or where you open the app, and we don't keep your network address with your account.
+Group posts, the names in groups, church care and your Walk Safety location are encrypted on your phone with a key only your group holds. We store and pass on only what we can't read, and it's deleted on a timer.
+Prayer Wall posts are visible to HolySteps members. We don't record who wrote an anonymous post or who prays for which request.
+When you use an AI feature, what you type is sent to our AI providers (Google Gemini and Groq) to write the reply, without your name, birth year or health information unless you type them, and HolySteps doesn't keep it. Freedom is never sent to AI.
+We don't keep a log of when or where you open the app, and we don't keep your network address with your account.

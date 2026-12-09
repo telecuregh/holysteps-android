@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         com.holysteps.app.data.PlanOverridesLoader.init(this)   // the admin console: Free or paid
         com.holysteps.app.data.PlayUpdates.attach(this)   // Google Play build: offers and installs new versions
         runCatching { com.holysteps.app.audio.SleepSoundStore.load(this) }   // last night's sleep sounds, for today's plan
-        com.holysteps.app.data.InstallAttribution.start(this)   // Play install referrer + "how did you hear", once per account
+        com.holysteps.app.data.InstallAttribution.start(this)   // anonymous install count (campaign, "how did you hear"), once per install
         com.holysteps.app.billing.PurchaseRegion.init(this)
         if (com.holysteps.app.data.WebPayments.viaPlay) {
             // Billing needs the foreground Activity too. External checkout remains disabled for Play releases.
@@ -208,7 +208,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     override fun onStart() {
         super.onStart()
         com.holysteps.app.data.FeatureUse.appForeground()   // "opened the app" and the live view (if the console has them on)
-        com.holysteps.app.data.SecurityLog.opened(this)       // security and fraud log (every account; see the Privacy Policy)
         vm.setStepPermission(hasStepPermission())   // re-checked every time: the user may have changed it in Settings
         registerStepSensor()
         vm.refreshDay()
@@ -232,7 +231,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
         sensorManager?.unregisterListener(this)
         com.holysteps.app.data.FeatureUse.appBackground()   // "closed the app", leave the live view, send what's waiting
-        if (!isChangingConfigurations) com.holysteps.app.data.SecurityLog.closed(this)
         // Flush the newest reading so steps taken since the last throttled update aren't lost when the
         // app goes to the background.
         if (latestSensorTotal > lastForwardedSteps) {

@@ -39,6 +39,12 @@ class LinkCode(val version: Int, val sid: String, val key: ByteArray) {
             (scheme.equals("https", ignoreCase = true) && host.equals(InviteLinks.HOST, ignoreCase = true) && (path == "/link" || path == "/link/")) ||
                 (scheme.equals("holysteps", ignoreCase = true) && host.equals("link", ignoreCase = true) && (path.isNullOrEmpty() || path == "/"))
 
+        /** The phone's relay token for a QR-keyed session: base64url(HMAC-SHA256(k, "hs-link-phone-v2")), no padding. */
+        fun phoneToken(key: ByteArray): String {
+            val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256")) }
+            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal("hs-link-phone-v2".toByteArray(Charsets.US_ASCII)))
+        }
+
         /** Reads `https://holysteps.org/link#v=1&s=<sid>&k=<key>` or `holysteps://link#…` (what the QR code holds). */
         fun parse(text: String): Parsed {
             val t = text.trim()

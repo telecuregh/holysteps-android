@@ -165,6 +165,9 @@ object Backup {
         "body_basics",
         // Partner coaching pairing secrets (PairKeys), so a restored phone can still read and write the shared tips.
         PairKeys.FILE,
+        // Sealed-group and safety-circle keys, this phone's key pair, author tokens and the Prayer Wall praying list
+        // (subpoena-free, 1.4.392): only ever in the encrypted backup.
+        SealedKeys.FILE,
         // The person's own logs and the choices they made, so a restore brings everything back. Values sealed with this
         // phone's key ("hse1:") go in opened (see snapshot) and are sealed again on their next save.
         "blood_pressure", "headache_tracker", "temp_log", "men_care", "women_care", "fertility_prefs", "loss_prefs", "her_cycle",

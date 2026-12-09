@@ -467,21 +467,27 @@ object ComputerLink {
             else -> ERR_GENERIC
         }
 
+        /**
+         * Subpoena-free (1.4.392): the phone proves it scanned the QR code with a token made from the link key
+         * (X-HS-Link-Token, server sync.ts v2), with no sign-in, so the relay never learns an account. A page opened by
+         * an older website (a signed-in session) refuses the token; then, only for that, the account's sign-in is used.
+         */
         private suspend fun call(method: String, path: String, body: String?, readTimeoutMs: Int = 20_000): Reply = withContext(Dispatchers.IO) {
-            var last: Reply? = null
+            val r = once(method, path, body, "X-HS-Link-Token" to LinkCode.phoneToken(code.key), readTimeoutMs)
+            if (r.code != 403 && r.code != 401) return@withContext r
+            var last: Reply = r
             for (attempt in 0..1) {
                 val user = Firebase.auth.currentUser
-                if (user == null || user.isAnonymous) return@withContext Reply(403, "")
+                if (user == null || user.isAnonymous) return@withContext last
                 val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-                    ?: throw IOException("no token")
-                val r = once(method, path, body, token, readTimeoutMs)
-                if (r.code != 401) return@withContext r
-                last = r
+                    ?: return@withContext last
+                last = once(method, path, body, "Authorization" to "Bearer $token", readTimeoutMs)
+                if (last.code != 401) return@withContext last
             }
-            last ?: Reply(401, "")
+            last
         }
 
-        private fun once(method: String, path: String, body: String?, token: String, readTimeoutMs: Int): Reply {
+        private fun once(method: String, path: String, body: String?, auth: Pair<String, String>, readTimeoutMs: Int): Reply {
             val u = URL(API + path)
             require(u.protocol == "https" && u.host == HOST) { "blocked host" }
             val c = u.openConnection() as HttpURLConnection
@@ -491,7 +497,7 @@ object ComputerLink {
                 c.useCaches = false
                 c.connectTimeout = 15_000
                 c.readTimeout = readTimeoutMs
-                c.setRequestProperty("Authorization", "Bearer $token")
+                c.setRequestProperty(auth.first, auth.second)
                 c.setRequestProperty("Accept", "application/json")
                 if (body != null) {
                     c.doOutput = true

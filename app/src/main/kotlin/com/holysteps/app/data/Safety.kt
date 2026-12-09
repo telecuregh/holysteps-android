@@ -169,6 +169,46 @@ object SafetyLogic {
         "sos" to sos
     )
 
+    /**
+     * The sealed live-walk document (CONTRACT.md 2.6): everything from [walkDoc] inside a box sealed with the circle key,
+     * and only {v, kid, box, at, exp} outside. exp is the share-until time (at most 25 hours ahead), so the TTL policy
+     * removes a walk a crashed phone left behind.
+     */
+    fun sealedWalkDoc(plain: Map<String, Any>, key: ByteArray, kid: Int, path: String, now: Long, shareUntil: Long): Map<String, Any> {
+        val box = org.json.JSONObject().also { o -> plain.forEach { (k, v) -> o.put(if (k == "displayName") "name" else k, v) } }
+        val until = shareUntil.coerceIn(now + 60_000L, now + 24 * 3_600_000L)
+        return mapOf("v" to 2, "kid" to kid, "box" to SealedCrypto.seal(key, box, path), "at" to now,
+            "exp" to com.google.firebase.Timestamp(java.util.Date(until)))
+    }
+
+    /** A walk from an opened box (null when the place isn't valid). */
+    fun walkFromSealed(uid: String, o: org.json.JSONObject): SafetyWalk? {
+        val lat = o.optDouble("lat", Double.NaN); val lng = o.optDouble("lng", Double.NaN)
+        if (!validCoords(lat, lng)) return null
+        return SafetyWalk(uid, o.optString("name").ifBlank { "A friend" }, o.optString("activity", "WALK"), lat, lng,
+            o.optDouble("accuracy", 0.0), o.optDouble("speedMps", 0.0), o.optDouble("distanceM", 0.0),
+            o.optLong("startedAt"), o.optLong("updatedAt"), o.optLong("shareUntil"), o.optLong("dueAt"), o.optBoolean("sos"))
+    }
+
+    /** An alert's sealed part: who sent it and, for an SOS, where. The server sees only the kind. */
+    fun sealedAlertBox(key: ByteArray, context: String, fromUid: String, name: String, lat: Double?, lng: Double?): String {
+        val o = org.json.JSONObject().put("from", fromUid).put("name", name.trim().take(80).ifBlank { "A friend" })
+        if (lat != null && lng != null && validCoords(lat, lng)) o.put("lat", round5(lat)).put("lng", round5(lng))
+        return SealedCrypto.seal(key, o, context)
+    }
+
+    /**
+     * A sealed invite: the 8-character code, the circle key after it (16 characters), and its epoch when not 0 ("-3").
+     * From typed text or a link (…#c=CODE-SECRET&t=safety, or …#c=CODE&k=SECRET&e=1). Null when there is no key.
+     */
+    fun parseSealedInvite(text: String): Triple<String, String, Int>? {
+        val t = text.trim()
+        val link = InviteLinks.parseSealed(t)
+        if (link != null && link.secret.length == PairCrypto.SECRET_CHARS) parseInvite(link.code)?.let { return Triple(it, link.secret, link.epoch ?: 0) }
+        val m = Regex("""([$CODE_CHARS]{4})-?([$CODE_CHARS]{4})[-\s]+([A-Z2-9]{16})(?:-(\d{1,4}))?""", RegexOption.IGNORE_CASE).find(link?.code ?: t) ?: return null
+        return Triple(m.groupValues[1].uppercase() + m.groupValues[2].uppercase(), m.groupValues[3].uppercase(), m.groupValues[4].toIntOrNull() ?: 0)
+    }
+
     /** The people whose latest word in the feed is an SOS or a missed check-in (a later SAFE clears it). Newest alert per person. */
     fun activeAlerts(alerts: List<SafetyAlert>, now: Long): Map<String, SafetyAlert> {
         val latest = HashMap<String, SafetyAlert>()
@@ -176,7 +216,14 @@ object SafetyLogic {
         return latest.filterValues { it.kind == "SOS" || it.kind == "OVERDUE" }
     }
 
-    fun inviteDisplay(code: String): String = code.uppercase().let { if (it.length == 8) it.take(4) + "-" + it.drop(4) else it }
+    fun inviteDisplay(code: String): String = code.uppercase().let {
+        when {
+            it.length == 8 -> it.take(4) + "-" + it.drop(4)
+            // CODE-SECRET (1.4.392): the code as before, then the circle key.
+            it.length > 8 && it[8] == '-' -> it.take(4) + "-" + it.drop(4)
+            else -> it
+        }
+    }
 
     private const val CODE_CHARS = "A-HJ-NP-Z2-9"
     private val WHOLE_RE = Regex("""^([$CODE_CHARS]{4})[-\s]?([$CODE_CHARS]{4})$""", RegexOption.IGNORE_CASE)

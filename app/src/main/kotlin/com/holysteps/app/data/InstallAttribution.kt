@@ -7,7 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -15,17 +14,14 @@ import java.net.URL
 import kotlin.coroutines.resume
 
 /**
- * Where installs come from: Google Play's Install Referrer (the utm tags and ref code of the link that led to the
- * install, read once on first launch) and the optional onboarding answer "How did you hear about HolySteps?".
- * Sent once per account to POST https://holysteps.org/api/attribution (signed in), fields platform, source, medium,
- * campaign, content, ref, heardFrom and the raw installReferrer. No health data, no device ids, nothing else.
+ * Where installs come from, as anonymous counts only (subpoena-free, 1.4.392). Google Play's Install Referrer (the utm
+ * tags of the link that led to the install, read once on first launch) and the optional onboarding answer "How did you
+ * hear about HolySteps?" go to POST https://holysteps.org/api/attribution with **no sign-in, no account, no install or
+ * device id, no website visitor ID and no raw referrer**. The server adds one to that day's count for the channel
+ * (Google Play) and campaign. Each count is sent once per install.
  *
- * Website visitor (Play build only): when the install came through holysteps.org/get, Play's referrer carries the
- * site's visitor ID ("hsv_<id>", see [ReferrerVisitor]). It is checked strictly, stored once on first launch, and sent
- * as "visitorId" with the first attribution post after the account is created or signed in, then never again (not
- * for a second account either). If the person turned "Share app activity with HolySteps" off, it is never sent, and
- * it is removed from the raw installReferrer too (the server would otherwise find it there). Disclosed in the privacy
- * policy as account attribution.
+ * A friend's referral code in the link ("r=") is not part of the count: it is applied to the account through the
+ * referral program ([Referral.redeem]), as if the person had typed it, so the 30-day reward still arrives by itself.
  */
 object InstallAttribution {
     private const val URL_ATTRIBUTION = "https://holysteps.org/api/attribution"
@@ -33,10 +29,9 @@ object InstallAttribution {
     private const val K_READ = "referrer_read"
     private const val K_REFERRER = "referrer"
     private const val K_HEARD = "heard_from"
-    private const val K_SENT_UID = "sent_uid"
-    private const val K_SENT_HEARD = "sent_heard"
-    private const val K_VISITOR = "visitor_id"
-    private const val K_VISITOR_DONE = "visitor_done"
+    private const val K_INSTALL_COUNTED = "install_counted"
+    private const val K_HEARD_COUNTED = "heard_counted"
+    private const val K_REF_DONE = "ref_done"
 
     /** The onboarding choices, as (label, key the server keeps). */
     val HEARD_FROM: List<Pair<String, String>> = listOf(
@@ -46,7 +41,7 @@ object InstallAttribution {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** On every app start: reads Play's referrer the first time, then sends when signed in and not yet sent. */
+    /** On every app start: reads Play's referrer the first time, then sends the counts not yet sent. */
     fun start(ctx: Context) {
         val app = ctx.applicationContext
         scope.launch { runCatching { readReferrerOnce(app); sendIfDue(app) } }
@@ -85,16 +80,7 @@ object InstallAttribution {
                 }.onFailure { if (cont.isActive) cont.resume(null) }
             }
         }
-        if (!raw.isNullOrBlank()) p.edit().putString(K_REFERRER, raw.take(1000)).apply()
-        storeVisitorOnce(ctx)
-    }
-
-    /** Keeps the website visitor ID from the stored referrer, once (also for an install that read it before 1.4.390). */
-    private fun storeVisitorOnce(ctx: Context) {
-        val p = prefs(ctx)
-        if (p.contains(K_VISITOR) || !WebPayments.viaPlay) return
-        val referrer = p.getString(K_REFERRER, null) ?: return
-        p.edit().putString(K_VISITOR, ReferrerVisitor.fromReferrer(referrer)).apply()
+        if (!raw.isNullOrBlank()) p.edit().putString(K_REFERRER, ReferrerVisitor.withoutVisitor(raw).take(1000)).apply()
     }
 
     /** Pure: the tags inside Play's referrer string ("utm_source=share&utm_content=verse&r=AB12..."). */
@@ -106,42 +92,48 @@ object InstallAttribution {
         }.toMap()
     }
 
+    /** Pure: the count-only body. Never an account, a device, a visitor ID or the raw referrer (a test checks it). */
+    fun countBody(tags: Map<String, String>, heardFrom: String, install: Boolean, channel: String = "google_play"): JSONObject {
+        val o = JSONObject().put("countsOnly", true).put("platform", "android").put("channel", channel)
+        if (install) {
+            o.put("event", "install")
+            o.put("source", tags["utm_source"].orEmpty().take(60)).put("medium", tags["utm_medium"].orEmpty().take(60))
+                .put("campaign", tags["utm_campaign"].orEmpty().take(60))
+        } else o.put("event", "heard")
+        if (heardFrom.isNotEmpty()) o.put("heardFrom", heardFrom)
+        return o
+    }
+
     private suspend fun sendIfDue(ctx: Context) {
         val p = prefs(ctx)
-        val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser ?: return
+        // Older installs kept a website visitor ID: it is never sent and is forgotten here.
+        if (p.contains("visitor_id") || p.contains("sent_uid")) p.edit().remove("visitor_id").remove("visitor_done").remove("sent_uid").remove("sent_heard").apply()
         val heard = p.getString(K_HEARD, "").orEmpty()
-        val sentFor = p.getString(K_SENT_UID, "").orEmpty()
-        if (sentFor == user.uid && (heard.isEmpty() || p.getBoolean(K_SENT_HEARD, false))) return
-        storeVisitorOnce(ctx)
-        val visitor = p.getString(K_VISITOR, "").orEmpty()
-        val visitorDone = p.getBoolean(K_VISITOR_DONE, false)
-        val sharingOff = AppTelemetry.shareExplicitlyOff(ctx)
-        val attach = ReferrerVisitor.mayAttach(WebPayments.viaPlay, visitor, visitorDone, sharingOff)
-        val rawReferrer = p.getString(K_REFERRER, "").orEmpty()
-        // The visitor ID goes only in "visitorId" and only when allowed; never through the raw referrer.
-        val referrer = ReferrerVisitor.withoutVisitor(rawReferrer)
-        val tags = parse(referrer)
-        val token = runCatching { user.getIdToken(false).await().token }.getOrNull() ?: return
-        val body = JSONObject()
-            .put("platform", "android")
-            .put("source", tags["utm_source"].orEmpty()).put("medium", tags["utm_medium"].orEmpty())
-            .put("campaign", tags["utm_campaign"].orEmpty()).put("content", tags["utm_content"].orEmpty())
-            .put("ref", (tags["r"] ?: tags["ref"]).orEmpty())
-            .put("heardFrom", heard)
-            .put("installReferrer", referrer)
-        if (attach) body.put("visitorId", visitor)
-        val ok = runCatching {
-            val c = URL(URL_ATTRIBUTION).openConnection() as HttpURLConnection
-            try {
-                c.requestMethod = "POST"; c.connectTimeout = 10_000; c.readTimeout = 10_000; c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json")
-                c.setRequestProperty("Authorization", "Bearer $token")
-                c.outputStream.use { it.write(body.toString().toByteArray()) }
-                c.responseCode in 200..299
-            } finally { c.disconnect() }
-        }.getOrDefault(false)
-        if (ok) p.edit().putString(K_SENT_UID, user.uid).putBoolean(K_SENT_HEARD, heard.isNotEmpty())
-            // Sent, or held back because sharing is off: either way it is settled and never sent later.
-            .putBoolean(K_VISITOR_DONE, visitorDone || visitor.isNotEmpty()).apply()
+        val tags = parse(p.getString(K_REFERRER, "").orEmpty())
+        if (!p.getBoolean(K_INSTALL_COUNTED, false) && (p.getBoolean(K_READ, false) || !WebPayments.viaPlay)) {
+            if (post(countBody(tags, heard, install = true, channel = channel()))) p.edit().putBoolean(K_INSTALL_COUNTED, true).putBoolean(K_HEARD_COUNTED, heard.isNotEmpty()).apply()
+        } else if (p.getBoolean(K_INSTALL_COUNTED, false) && heard.isNotEmpty() && !p.getBoolean(K_HEARD_COUNTED, false)) {
+            if (post(countBody(emptyMap(), heard, install = false, channel = channel()))) p.edit().putBoolean(K_HEARD_COUNTED, true).apply()
+        }
+        // The friend's code from the link: through the referral program, once, when there is an account.
+        val ref = Referral.cleanCode((tags["r"] ?: tags["ref"]).orEmpty())
+        if (ref.length >= 4 && !p.getBoolean(K_REF_DONE, false) && com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) {
+            val r = Referral.redeem(ref)
+            // Applied or refused for good (own code, already used): settled. Offline: tried again next start.
+            if (r.ok || !r.message.startsWith("Couldn't")) p.edit().putBoolean(K_REF_DONE, true).apply()
+        }
     }
+
+    private fun channel() = if (WebPayments.viaPlay) "google_play" else "website"
+
+    /** Sent with no sign-in: the count is tied to no one. */
+    private fun post(body: JSONObject): Boolean = runCatching {
+        val c = URL(URL_ATTRIBUTION).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"; c.connectTimeout = 10_000; c.readTimeout = 10_000; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+            c.responseCode in 200..299
+        } finally { c.disconnect() }
+    }.getOrDefault(false)
 }

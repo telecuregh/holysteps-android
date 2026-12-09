@@ -581,7 +581,7 @@ fun ReadingGroupScreen(viewModel: AppViewModel, state: AppState, groupId: String
                 hideName = who,
                 onDismiss = { reportingNote = null },
                 onSend = { reason, details, hide, done ->
-                    viewModel.fileReport(ReportKind.READING_NOTE, reason, "readingGroups/$groupId/notes/$noteId", n.uid, n.text, details) { problem ->
+                    viewModel.fileReport(ReportKind.SG_ITEM, reason, "sg/$groupId/items/$noteId", n.uid, n.text, details) { problem ->
                         if (problem == null && hide) viewModel.hidePerson(n.uid, who)
                         done(problem)
                     }

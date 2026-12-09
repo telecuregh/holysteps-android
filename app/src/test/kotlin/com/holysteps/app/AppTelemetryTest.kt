@@ -152,10 +152,10 @@ class AppTelemetryTest {
         assertEquals(1_796_400_000_000L, off.getLong("activitySetAt"))
         assertEquals("x", off.getString("installId"))
         assertFalse(TelemetryRules.putActivity(org.json.JSONObject(), true, 0L).has("activitySetAt"))
-        // AppTelemetry's hello adds both on every send.
+        // Since 1.4.392 no hello is sent at all (subpoena-free): AppTelemetry makes no network call.
         val src = (File("src/main/kotlin/com/holysteps/app/data/AppTelemetry.kt").takeIf { it.exists() }
             ?: File("app/src/main/kotlin/com/holysteps/app/data/AppTelemetry.kt")).readText()
-        assertTrue(src.contains("TelemetryRules.putActivity(o, shareOn(c), shareSetAt(c))"))
+        assertFalse(src.contains("Vault.request") || src.contains("HttpURLConnection") || src.contains("/app/hello"))
     }
 
     // ── The phone ──

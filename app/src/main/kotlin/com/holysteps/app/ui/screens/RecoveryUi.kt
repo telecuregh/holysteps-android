@@ -81,8 +81,6 @@ internal fun RecoveryEmailSteps(
     var info by remember { mutableStateOf("") }
     var cooldown by remember { mutableStateOf(0) }
     var autoSent by rememberSaveable { mutableStateOf(false) }
-    // Server escrow of the recovery code: opt-in, off by default.
-    var escrow by rememberSaveable { mutableStateOf(Recovery.escrowOn(context)) }
     // The code was right but the email is another account's recovery email: offer to move it here, or use another.
     var inUse by remember { mutableStateOf<Recovery.EmailInUse?>(null) }
     // "Restore my backup": with the backup's code when the server sent it, otherwise through the recovery email.
@@ -104,7 +102,7 @@ internal fun RecoveryEmailSteps(
             val ready = if (setUpBackup) Recovery.ensureBackup(context) else Result.success(Unit)
             if (ready.isFailure) {
                 error = ready.exceptionOrNull()?.message ?: "Backup couldn't be turned on. Try again."
-            } else Recovery.enroll(context, email, escrow).fold(
+            } else Recovery.enroll(context, email).fold(
                 { phase = "code"; code = ""; cooldown = RESEND_SECONDS; if (resend) info = "We sent a new code to ${Recovery.normalizeEmail(email)}." },
                 { error = it.message ?: "We couldn't send the email right now. Try again later." })
             if (error.isNotEmpty() && requireEmail && emailSaved)
@@ -116,8 +114,7 @@ internal fun RecoveryEmailSteps(
 
     when (phase) {
         "done" -> {
-            Text(if (escrow) "Your recovery email is verified. If you lose your phone, password or recovery code, HolySteps can send your recovery code to ${Recovery.normalizeEmail(email)}."
-                else "Your recovery email is verified. It can help you get back into your account. Your backup still opens only with your recovery code, so keep it safe.",
+            Text("Your recovery email is verified. It can help you get back into your account. Your backup still opens only with your recovery code, so keep it safe.",
                 color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(14.dp))
             CarePill("Done", tone, Modifier.fillMaxWidth(), filled = true) { onFinished(true) }
@@ -127,11 +124,6 @@ internal fun RecoveryEmailSteps(
             Spacer(Modifier.height(10.dp))
             RecoveryEmailField(email, { email = it; error = "" }, null)
             Text(Recovery.PRIVACY_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Checkbox(checked = escrow, onCheckedChange = { escrow = it })
-                Text(Recovery.ESCROW_LABEL, color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
-            }
-            if (escrow) Text(Recovery.ESCROW_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (emailSaved) CarePill(laterLabel, tone, Modifier.weight(1f)) { if (!sending) onFinished(false) }
@@ -211,17 +203,36 @@ fun RecoveryEmailGate(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var withEmail by remember { mutableStateOf(false) }
+    // After turning backup on: the code, shown so the person can save it, before going on.
+    var shownCode by remember { mutableStateOf<String?>(null) }
+    var saved by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().background(BgDark).statusBarsPadding().navigationBarsPadding().imePadding()
             .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp)
     ) {
-        Text("Back up your data", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 26.sp)
+        Text(BackupOnboarding.TITLE, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 26.sp)
         Spacer(Modifier.height(8.dp))
-        Text("HolySteps can keep an encrypted backup of your data that only your recovery code can open. The code stays with you: on this phone, and in Google's Block Store, which brings it to your next Android phone (end-to-end encrypted when your phone has a screen lock). HolySteps' server never gets the code.",
-            color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+        Text(BackupOnboarding.PROMISE, color = TextPrimary, fontSize = 15.sp, lineHeight = 21.sp)
+        Spacer(Modifier.height(10.dp))
+        val code = shownCode
+        if (code != null) {
+            Text(BackupOnboarding.SAVE_CODE, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(code, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = saved, onCheckedChange = { saved = it })
+                Text(Recovery.FAREWELL_CONFIRM, color = TextSecondary, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            CarePill("Continue", RGreen, Modifier.fillMaxWidth(), filled = saved) { if (saved) { Recovery.markStepSeen(context); BackupOnboarding.done(context); onDone() } }
+            return@Column
+        }
+        Text(BackupOnboarding.BODY, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
         Spacer(Modifier.height(6.dp))
-        Text("You can see your recovery code any time in Profile, Backup & restore. No email needed.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+        Text("You can see your recovery code any time in Profile, Backup & restore.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
         // Someone coming back after a reinstall brings their old data back instead of starting a new backup.
         var restoring by remember { mutableStateOf(false) }
         if (restoring) RestoreDialog(onDismiss = { restoring = false })
@@ -232,22 +243,36 @@ fun RecoveryEmailGate(onDone: () -> Unit) {
             if (busy) return@CarePill
             busy = true; error = ""
             scope.launch {
-                Recovery.ensureBackup(context).fold({ Recovery.markStepSeen(context); onDone() }, { error = it.message ?: "Backup couldn't be turned on. Try again." })
+                Recovery.ensureBackup(context).fold(
+                    { shownCode = Backup.recoveryCode(context)?.let { com.holysteps.app.data.Vault.grouped(com.holysteps.app.data.Vault.normalizeRecoveryCode(it) ?: it) }
+                        if (shownCode == null) { Recovery.markStepSeen(context); BackupOnboarding.done(context); onDone() } },
+                    { error = it.message ?: "Backup couldn't be turned on. Try again." })
                 busy = false
             }
         }
         Spacer(Modifier.height(8.dp))
-        CarePill("Not now", RGreen, Modifier.fillMaxWidth()) { if (!busy) { Recovery.markStepSeen(context); onDone() } }
+        // Never blocks: "Not now" goes on, and a gentle reminder comes once, a week later.
+        CarePill("Not now", RGreen, Modifier.fillMaxWidth()) { if (!busy) { Recovery.markStepSeen(context); BackupOnboarding.later(context); onDone() } }
         if (error.isNotBlank()) Text(error, color = RRed, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-        Spacer(Modifier.height(16.dp))
-        if (!withEmail) RLink("Optional: also add a recovery email", TextMuted) { withEmail = true }
-        else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(20.dp)) {
-            Text("Recovery email (optional)", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Spacer(Modifier.height(6.dp))
-            RecoveryEmailSteps(initialEmail = null, autoSend = false, tone = RGreen, laterLabel = "Cancel",
-                requireEmail = false, setUpBackup = true) { verified -> if (verified) { Recovery.markStepSeen(context); onDone() } else withEmail = false }
-        }
     }
+}
+
+/** The backup step in onboarding and its one reminder after 7 days (on the phone only; nothing is sent). */
+object BackupOnboarding {
+    private const val PREFS = "backup_onboarding"
+    private const val WEEK_MS = 7L * 24 * 3_600_000L
+    const val TITLE = "Keep your data safe"
+    const val PROMISE = "We can't hand over what we don't have. Your health, faith and group posts stay on your phone or are encrypted so only you and your group can read them."
+    const val BODY = "Turn on the encrypted backup so you don't lose anything if you change or lose your phone. Only your recovery code opens it, and HolySteps never gets a copy of the code."
+    const val SAVE_CODE = "This is your recovery code. Write it down or save it somewhere safe: it's the only way to open your backup on a new phone."
+    private fun p(ctx: android.content.Context) = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+    fun later(ctx: android.content.Context, now: Long = System.currentTimeMillis()) { if (!p(ctx).contains("remindAt")) p(ctx).edit().putLong("remindAt", now + WEEK_MS).apply() }
+    fun done(ctx: android.content.Context) { p(ctx).edit().putBoolean("reminded", true).apply() }
+    /** Pure rule (tested): remind once, a week after "Not now", only while backup is still off. */
+    fun dueRule(remindAt: Long, reminded: Boolean, backupOn: Boolean, now: Long): Boolean = remindAt > 0 && !reminded && !backupOn && now >= remindAt
+    fun reminderDue(ctx: android.content.Context, now: Long = System.currentTimeMillis()): Boolean =
+        dueRule(p(ctx).getLong("remindAt", 0L), p(ctx).getBoolean("reminded", false), Backup.cloudOn(ctx), now)
+    fun reminded(ctx: android.content.Context) { p(ctx).edit().putBoolean("reminded", true).apply() }
 }
 
 /** [RecoveryEmailSteps] in a dialog. */
@@ -275,6 +300,9 @@ fun RecoveryCard(compact: Boolean = false) {
     var state by remember { mutableStateOf(Recovery.state(context)) }
     LaunchedEffect(backup) { state = Recovery.state(context) }
     if (Backup.recoveryCode(context) == null) return
+    // 1.4.392: no new recovery emails (with no server copy of the code, an email can't restore anything; as on iPhone).
+    // Someone who already set one up can still change or turn it off here.
+    if (state.email == null) return
     var dialog by remember { mutableStateOf<String?>(null) }    // "add" | "code" | "resend" | "change"
     var confirmOff by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -448,4 +476,44 @@ fun RecoveryRestoreDialog(onDismiss: () -> Unit, initialEmail: String? = null, o
             if (error.isNotBlank()) Text(error, color = RRed, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
+}
+
+/**
+ * The one-time "Save your recovery code" step for people who let an older version keep a server copy of their code
+ * (escrow, ended in 1.4.392). Shows the code once; only after "I saved my recovery code" is ticked and Done tapped does
+ * the app ask the server to delete its copy. "Show me later" keeps everything as it is and asks again next start.
+ */
+@Composable
+fun EscrowFarewellDialog(onDone: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val code = remember { Recovery.farewellCode(context) }
+    var saved by remember { mutableStateOf(false) }
+    if (code == null) { LaunchedEffect(Unit) { onDone() }; return }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { },
+        title = { Text(Recovery.FAREWELL_TITLE) },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                Text(Recovery.FAREWELL_BODY, fontSize = 14.sp, lineHeight = 19.sp)
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(code, fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = saved, onCheckedChange = { saved = it })
+                    Text(Recovery.FAREWELL_CONFIRM, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = saved, onClick = {
+                scope.launch { Recovery.confirmSavedAndEndEscrow(context) }
+                onDone()
+            }) { Text(Recovery.FAREWELL_DONE) }
+        },
+        dismissButton = { TextButton(onClick = onDone) { Text(Recovery.FAREWELL_LATER) } },
+    )
 }

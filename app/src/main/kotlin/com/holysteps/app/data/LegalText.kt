@@ -60,6 +60,7 @@ object LegalText {
     val privacy: List<LegalSection> = listOf(
         LegalSection("The short version", listOf(
             "We don't sell your information, and there are no ads.",
+            "We can't hand over what we don't have. Your health, faith and group posts stay on your phone or are encrypted so only you and your group can read them.",
             "Your health, cycle, mood, journal and walk routes stay on your phone unless you choose to back them up with encryption or to share them.",
         )),
         LegalSection("What stays on your phone", listOf(
@@ -67,15 +68,16 @@ object LegalText {
             "They leave it only inside an encrypted backup you turn on, which only your recovery key opens, or when you choose to share something. Each of those asks you first.",
         )),
         LegalSection("What we receive", listOf(
-            "An account ID, the display name you choose, your plan, and account activity that keeps accounts secure: your phone model, app version, sign-ins, and the city and country your connection comes from. We never use GPS for this.",
-            "If you turn on “Share app activity” in Profile, we also keep a 90-day list of the screens you open. Health areas of the app are never on it.",
+            "An account ID, the display name you choose and your plan. We don't keep a log of when or where you open the app, and we don't keep your network address with your account.",
+            "Group posts, the names in groups, church care and your Walk Safety location are encrypted on your phone with a key only your group holds. We store and pass on only what we can't read, and it's deleted on a timer.",
+            "Prayer Wall posts are visible to HolySteps members. We don't record who wrote an anonymous post or who prays for which request.",
         )),
         LegalSection("What other people see", listOf(
             "Only what you share: your display name and weekly steps in a league or group you join, what you post in circles or on the wall, and your live location with your safety circle while you share a walk or send an SOS.",
             "Walk pictures you share hide where you start and finish.",
         )),
         LegalSection("AI", listOf(
-            "When you use an AI feature, what you type is sent to our AI providers (Google Gemini and Groq) to write the reply, along with anything you choose to let it use. Freedom is never sent to AI.",
+            "When you use an AI feature, what you type is sent to our AI providers (Google Gemini and Groq) to write the reply, without your name, birth year or health information unless you type them, and HolySteps doesn't keep it. Freedom is never sent to AI.",
         )),
         LegalSection("Your health information", listOf(
             "Health information you log is used on your phone to run the features you ask for. Anything that would send it off your phone asks you separately first, and you can take that back at any time.",

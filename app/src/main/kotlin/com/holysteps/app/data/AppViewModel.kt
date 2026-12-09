@@ -1115,6 +1115,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
                 // Firebase social features — local caches (see PrefKeys.FIREBASE_DISPLAY_NAME doc)
                 val fbDisplayName = prefs[PrefKeys.FIREBASE_DISPLAY_NAME] ?: ""
+                com.holysteps.app.firebase.FirebaseRepository.myDisplayName = fbDisplayName
                 val duelRating    = prefs[PrefKeys.DUEL_RATING] ?: 1000
                 val leagueTier    = prefs[PrefKeys.LEAGUE_TIER] ?: DEFAULT_LEAGUE_TIER
 
@@ -5244,7 +5245,6 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     /** [health]: health details for the request's separate healthContext field; sent only with health context on. */
     private suspend fun callAI(fullPrompt: String, history: List<ChatMessage>, health: String? = null): String =
         withContext(Dispatchers.IO) {
-            val healthCtx = health?.takeIf { _state.value.let { s -> AiDataUse.mayUseHealth(s.aiFeaturesOn, s.aiUseMyData, s.aiHealthContext) } && it.isNotBlank() }
             // The server takes at most 8,000 characters of instructions; the end (context lines) is what gets trimmed.
             val systemPrompt = if (fullPrompt.length > 7900) fullPrompt.take(7900) else fullPrompt
             // The person turned AI off (Profile): nothing leaves the phone, whoever asks.
@@ -5254,7 +5254,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
             if (birthYear == 0) throw Exception(AiAge.ASK_TITLE)
             if (!AiAge.adult(birthYear)) throw Exception(AiAge.UNDER_18)
             // Only HolySteps' own server: the AI keys and the safety instructions live there, never in the app.
-            AiProxy.chat(systemPrompt, history, healthCtx, birthYear)
+            AiProxy.chat(systemPrompt, history, birthYear)   // health details never leave the phone (1.4.392)
                 ?: throw Exception("Chat is unavailable right now. Please try again in a moment.")
         }
 

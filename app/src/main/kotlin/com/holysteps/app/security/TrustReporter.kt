@@ -29,7 +29,8 @@ import java.security.MessageDigest
  * Keeps HolySteps' server informed about this phone, and brings back what the server decides.
  *
  * It sends what the phone's own checks saw (mock location on a recorded walk, a machine's step rhythm, impossible steps
- * that were dropped, a hooked or re-signed app), the last week's steps with how many were on recorded GPS walks, and,
+ * that were dropped, a hooked or re-signed app), one rounded number for the last week (average steps a day not backed by
+ * a recorded GPS walk; never dates or daily totals, since 1.4.392), and,
  * once a day, proof that this is the real app on a real phone: a hardware attestation chain ([KeyAttestation]) and, on
  * the Google Play build, a Play Integrity token ([PlayIntegrity]), both bound to a one-time challenge from the server.
  *
@@ -84,9 +85,10 @@ object TrustReporter {
             if (!force && !notable && !proofDue && sinceSent in 0 until HEARTBEAT_MS) return
 
             val idToken = runCatching { Firebase.auth.currentUser?.getIdToken(false)?.await()?.token }.getOrNull() ?: return
-            // Daily step totals go only for someone whose steps count somewhere (a league they joined, a shared church
-            // total, a mission) or who asked for this check (a money challenge); otherwise just the integrity flags (S15).
-            val days = if (force || com.holysteps.app.data.StepSharing.needed(app)) runCatching { recentDays(app) }.getOrDefault(emptyMap()) else emptyMap()
+            // Only for someone whose steps count somewhere (a league they joined, a shared church total, a mission) or who
+            // asked for this check (a money challenge): one rounded weekly number, never a daily step history (S15).
+            val unverified = if (force || com.holysteps.app.data.StepSharing.needed(app))
+                runCatching { TrustDays.unverifiedDaily(recentDays(app), todayString()) }.getOrNull() else null
             withContext(Dispatchers.IO) {
                 val body = JSONObject()
                     .put("flags", JSONArray((walkFlags + stepFlags).toList()))
@@ -95,7 +97,7 @@ object TrustReporter {
                     .put("store", com.holysteps.app.BuildConfig.STORE)
                     .put("appVersion", com.holysteps.app.BuildConfig.VERSION_NAME)
                     .put("device", deviceId(app))
-                    .put("days", JSONObject().also { o -> days.forEach { (d, v) -> o.put(d, JSONArray().put(v.first).put(v.second)) } })
+                    .also { o -> if (unverified != null) o.put("unverifiedDaily", unverified) }
                 var sentProof = false
                 if (proofDue) {
                     p.edit().putLong(K_PROOF_TRY, now).apply()

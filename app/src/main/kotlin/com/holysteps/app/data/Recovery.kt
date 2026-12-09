@@ -8,11 +8,11 @@ import org.json.JSONObject
 /**
  * Recovery email.
  *
- * Normally a backup can be opened only with the recovery code the person holds, and our server keeps nothing but
- * unreadable bytes. If someone adds a recovery email, the app sends the recovery code once and the server keeps a
- * sealed copy of it (sealed with the server's own key). HolySteps uses that copy only to help that person restore:
- * when they prove they own the email (a 6-digit code), the server hands the recovery code back to them. People who
- * never add an email stay fully zero-knowledge.
+ * A backup can be opened only with the recovery code the person holds, and our server keeps nothing but unreadable
+ * bytes. Since 1.4.392 (subpoena-free) the recovery code is never sent to the server: a recovery email no longer comes
+ * with a server-kept copy of the code ("escrow"). People who turned escrow on with an older version are shown their
+ * code once ([EscrowFarewell]); after they confirm they saved it, the app asks the server to delete its copy
+ * (POST /recovery/escrow/delete). The server deletes any copy left after 60 days.
  *
  * Server contract (holysteps.org/holysteps/api, any Firebase sign-in, JSON bodies):
  *   PUT  /recovery/enroll  { email, code: recoveryCode }  → { ok } and emails a 6-digit code (15 minutes)
@@ -58,12 +58,46 @@ object Recovery {
     // ── Input ────────────────────────────────────────────────────────────────
 
     const val EMAIL_NOTE = "We'll only use this to help you get back into your account if you lose your phone, password or recovery code. No marketing."
-    const val PRIVACY_NOTE = "Optional. A recovery email helps you get back into your account. Your backup still opens only with your recovery code, unless you also choose below to let HolySteps keep a sealed copy of it."
-    const val ESCROW_LABEL = "Also let HolySteps keep a sealed copy of my recovery code, so it can send it to this email if I lose it"
-    const val ESCROW_NOTE = "With this on, HolySteps' server holds a sealed copy of your code, so your backup is no longer opened only by you. Your cycle, pregnancy and pregnancy-loss records then go in a separate part of your backup, locked with a second key that stays on your phone and in your Google account's Block Store. HolySteps never gets that key. Off by default."
+    const val PRIVACY_NOTE = "Optional. A recovery email helps you get back into your account. Your backup opens only with your recovery code: HolySteps never gets a copy of it."
 
-    /** Whether this phone opted in to server escrow of the recovery code. */
+    /** Whether the server still keeps a sealed copy of this phone's code (turned on with a version before 1.4.392). */
     fun escrowOn(ctx: Context): Boolean = prefs(ctx).getBoolean(K_ESCROW, false)
+
+    // ── Ending escrow (1.4.392) ──────────────────────────────────────────────
+
+    private const val K_FAREWELL_SHOWN = "escrow_farewell_shown"
+    const val FAREWELL_TITLE = "Save your recovery code"
+    const val FAREWELL_BODY = "HolySteps no longer keeps a copy of your recovery code, so only you can open your backup. Write this code down or save it somewhere safe. We'll show it only this once, then delete our copy."
+    const val FAREWELL_CONFIRM = "I saved my recovery code"
+    const val FAREWELL_DONE = "Done"
+    const val FAREWELL_LATER = "Show me later"
+
+    /**
+     * Whether to show the one-time "Save your recovery code" step: this phone turned escrow on before, holds the code,
+     * and hasn't shown it yet. Never drops the server's copy before the code has been shown here.
+     */
+    fun needsEscrowFarewell(ctx: Context): Boolean =
+        escrowOn(ctx) && !prefs(ctx).getBoolean(K_FAREWELL_SHOWN, false) && Backup.recoveryCode(ctx) != null
+
+    /** The code to show, grouped for writing down ("ABCD-EFGH-..."), or null when the phone holds none. */
+    fun farewellCode(ctx: Context): String? = Backup.recoveryCode(ctx)?.let { Vault.grouped(Vault.normalizeRecoveryCode(it) ?: it) }
+
+    /**
+     * The person confirmed they saved the code: it is never shown again, and the server's copy is deleted now (or at the
+     * next start, if offline). Returns whether the server confirmed the deletion.
+     */
+    suspend fun confirmSavedAndEndEscrow(ctx: Context): Boolean {
+        prefs(ctx).edit().putBoolean(K_FAREWELL_SHOWN, true).apply()
+        return deleteEscrowOnly(ctx)
+    }
+
+    /** At start: a deletion the person already confirmed but that didn't reach the server yet. */
+    suspend fun retryEscrowDelete(ctx: Context) {
+        if (escrowOn(ctx) && prefs(ctx).getBoolean(K_FAREWELL_SHOWN, false)) runCatching { deleteEscrowOnly(ctx) }
+    }
+
+    /** Pure rule, tested: escrow is deleted only after the code was shown here. */
+    fun mayDeleteEscrow(farewellShown: Boolean): Boolean = farewellShown
 
     fun normalizeEmail(input: String): String = input.trim().lowercase(java.util.Locale.ROOT)
 
@@ -160,30 +194,24 @@ object Recovery {
     // ── Setting it up ────────────────────────────────────────────────────────
 
     /** Sends this phone's recovery code to be sealed under [emailInput]; the server emails a 6-digit code to confirm. */
-    suspend fun enroll(ctx: Context, emailInput: String, escrow: Boolean = escrowOn(ctx)): Result<Unit> {
+    suspend fun enroll(ctx: Context, emailInput: String): Result<Unit> {
         emailProblem(emailInput)?.let { return fail(it) }
         val email = normalizeEmail(emailInput)
         val raw = Backup.recoveryCode(ctx) ?: return fail("Turn on backup first, so there's a recovery code to protect.")
         val code = Vault.normalizeRecoveryCode(raw) ?: raw
         // Remember the email right away, so "verify later" can pick it up even if the email is slow or the send failed.
         remember(ctx, email, code)
-        val wasEscrow = escrowOn(ctx)
-        prefs(ctx).edit().putBoolean(K_ESCROW, escrow).apply()
-        // Escrow just turned on: replace the server's backup with one whose cycle, pregnancy and loss records are sealed
-        // with the separate on-phone key (Backup.cycleLeftOut, CycleBackupKey) before the code that opens the rest is sent.
-        // If that backup can't be made, the code isn't sent: the older backup on the server may still hold those records.
-        if (escrow && !wasEscrow && Backup.cloudOn(ctx) && runCatching { Backup.backUpNow(ctx) }.getOrNull()?.isSuccess != true) {
-            prefs(ctx).edit().putBoolean(K_ESCROW, false).apply()
-            return fail("Couldn't update your backup first, so nothing was sent. Check your connection and try again.")
-        }
-        // The recovery code goes to the server only when the person opted in to escrow.
-        val r = call("PUT", "/recovery/enroll", JSONObject().put("email", email).apply { if (escrow) put("code", code) })
+        // Never the recovery code itself (1.4.392): the server only learns the email, to send a 6-digit code.
+        val r = call("PUT", "/recovery/enroll", enrollBody(email))
         if (!r.ok) return fail(when (r.code) {
             503 -> "We couldn't send the email right now. Try again later."
             else -> r.error()
         })
         return Result.success(Unit)
     }
+
+    /** Pure: what enroll sends. Only the email, never a "code" field (tested). */
+    fun enrollBody(email: String): JSONObject = JSONObject().put("email", email)
 
     /** Sends a new 6-digit code to the email this phone is setting up. */
     suspend fun resend(ctx: Context): Result<Unit> {
@@ -280,6 +308,7 @@ object Recovery {
      * (/recovery/escrow/delete has always accepted uid proof; nothing called it before.)
      */
     suspend fun deleteEscrowOnly(ctx: Context): Boolean {
+        if (!mayDeleteEscrow(prefs(ctx).getBoolean(K_FAREWELL_SHOWN, false))) return false
         val email = readEmail(prefs(ctx), K_EMAIL) ?: return false
         val r = runCatching { call("POST", "/recovery/escrow/delete", JSONObject().put("email", email)) }.getOrNull()
         val ok = r != null && r.ok
@@ -294,9 +323,9 @@ object Recovery {
      */
     internal suspend fun rotate(ctx: Context, oldCode: String, newCode: String) {
         val p = prefs(ctx)
-        // Only when escrow is on. With it off there is no sealed copy to move, and sending the codes anyway would
-        // break the promise that we never receive them unless the person turned HolySteps recovery on.
-        if (!escrowOn(ctx)) return
+        // Only while an old escrow still waits for its farewell: with it off there is no sealed copy to move, and the
+        // code is never sent otherwise.
+        if (!escrowOn(ctx) || prefs(ctx).getBoolean(K_FAREWELL_SHOWN, false)) return
         val email = readEmail(p, K_EMAIL) ?: return
         val from = Vault.normalizeRecoveryCode(oldCode) ?: oldCode
         val to = Vault.normalizeRecoveryCode(newCode) ?: newCode

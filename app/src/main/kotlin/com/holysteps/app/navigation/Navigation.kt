@@ -135,12 +135,19 @@ fun HolyStepsNavHost(vm: AppViewModel) {
 
     // A one-time, skippable "Back up your data" step: encrypted backup with the recovery code kept on the phone and in
     // Block Store by default. A recovery email (and server escrow of the code) is optional.
-    var needsEmail by remember { mutableStateOf(com.holysteps.app.data.Recovery.needsEmailStep(gateContext)) }
+    // A week after "Not now", while backup is still off, the step comes back once (never blocks: "Not now" again goes on).
+    var needsEmail by remember { mutableStateOf(com.holysteps.app.data.Recovery.needsEmailStep(gateContext) ||
+        com.holysteps.app.ui.screens.BackupOnboarding.reminderDue(gateContext).also { if (it) com.holysteps.app.ui.screens.BackupOnboarding.reminded(gateContext) }) }
     if (needsEmail) {
         LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("onboarding") }
         SkyGlass { com.holysteps.app.ui.screens.RecoveryEmailGate(onDone = { needsEmail = false }) }
         return
     }
+
+    // Escrow ended (1.4.392): someone who let an older version keep a copy of their code sees it once, then it's deleted.
+    var escrowFarewell by remember { mutableStateOf(com.holysteps.app.data.Recovery.needsEscrowFarewell(gateContext)) }
+    LaunchedEffect(Unit) { com.holysteps.app.data.Recovery.retryEscrowDelete(gateContext) }
+    if (escrowFarewell) com.holysteps.app.ui.screens.EscrowFarewellDialog(onDone = { escrowFarewell = false })
 
     val navController = rememberNavController()
     val habitsContext = androidx.compose.ui.platform.LocalContext.current
