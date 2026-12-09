@@ -61,4 +61,20 @@ class SleepSoundsTest {
         assertNull(notes.seeDoctor)
         assertTrue(SleepSounds.parse("garbage").isEmpty())
     }
+
+    @Test fun switchedOffSoundsAreNotCountedAtAllAndNightsRememberIt() {
+        val s = 1_800_000_000_000L
+        val ev = listOf(SleepSounds.Event(SleepSounds.Kind.COUGH, s + 60_000, 300, 20.0),
+            SleepSounds.Event(SleepSounds.Kind.SNORE, s + 120_000, 900, 12.0),
+            SleepSounds.Event(SleepSounds.Kind.NOISE, s + 180_000, 500, 12.0))
+        val noCough = SleepSounds.summarize(s, s + 7 * 3_600_000L, ev, emptyList(), 0L, SleepSounds.Tracking(coughs = false))
+        assertEquals(0, noCough.coughs); assertEquals(1, noCough.snoreMinutes); assertEquals(1, noCough.noises)   // not moved to "other sounds"
+        assertTrue(noCough.coughMinutes.isEmpty()); assertFalse(noCough.countedCoughs); assertTrue(noCough.countedSnoring)
+        val back = SleepSounds.parse(SleepSounds.serialize(listOf(noCough))).single()
+        assertFalse(back.countedCoughs); assertTrue(back.countedSnoring)
+        assertTrue("older nights counted both", SleepSounds.parse("""[{"s":$s,"e":${s + 7 * 3_600_000L},"c":2}]""").single().let { it.countedCoughs && it.countedSnoring })
+        // A night that didn't count coughs is never compared as "fewer coughs than usual".
+        val usual = List(4) { SleepSounds.summarize(s, s + 7 * 3_600_000L, List(10) { ev[0] }, emptyList(), 0L) }
+        assertTrue(SleepSounds.notes(usual + noCough).lines.none { it.contains("ough") })
+    }
 }

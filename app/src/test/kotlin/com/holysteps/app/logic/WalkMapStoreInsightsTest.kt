@@ -75,6 +75,11 @@ class WalkMapStoreInsightsTest {
         assertEquals(listOf(a, b), back)
         assertNull(back[1].adherence); assertNull(back[1].warmUpDone)
         assertEquals(true, back[0].warmUpDone); assertEquals(false, back[0].coolDownDone)
+        // The step length a walk measured travels with it; walks saved before it existed, or with nonsense in it, have none.
+        val c = rec("w3", 1_700_200_000_000L).copy(stepMm = 684)
+        assertEquals(684, parseWalkRecords(serializeWalkRecords(listOf(c))).single().stepMm)
+        assertEquals(0, back[0].stepMm)
+        assertEquals(0, parseWalkRecords(serializeWalkRecords(listOf(c)).replace("684", "9999")).single().stepMm)
     }
 
     @Test fun badRecordsAreDropped() {
@@ -117,7 +122,7 @@ class WalkMapStoreInsightsTest {
         assertEquals(CheckTone.TIP, c.last().tone)                            // good news first, tips last
         assertTrue(c.any { it.title.startsWith("Warm-up cut short") })
         assertTrue(c.any { it.title == "No cool-down" })
-        assertTrue(c.any { it.title == "No route" })                          // outdoors without a measured route
+        assertTrue(c.any { it.title == "No route" })
         assertTrue(c.any { it.title.startsWith("Mostly easy pace") })
         assertTrue(c.any { it.title.startsWith("Stopped for") })
     }
@@ -147,6 +152,21 @@ class WalkMapStoreInsightsTest {
         assertEquals(2, s.goalDays); assertEquals(1, s.walks); assertEquals(15, s.activeMin)
         assertEquals(9000, s.bestDaySteps); assertEquals(dates[6], s.bestDay)
         assertEquals(15, weeklyActiveMinutes(walks, today, utc))
+    }
+
+    @Test fun powerAndRunningMinutesCountTwiceTowardTheWeek() {
+        val today = dateOfMs(day0 + 40_000_000)
+        // Ten minutes moderate, five brisk, ten at power pace (or running): 15 + 2 × 10.
+        val r = rec("a", day0 + 40_000_000, band = listOf(0, 0, 600, 300, 600), activeSec = 1500)
+        assertEquals(25, r.paceMinutes)
+        assertEquals(35, r.activeMinutes)
+        assertEquals(35, weeklyActiveMinutes(listOf(r), today, utc))
+        assertEquals(35, periodStats(lastNDates(today, 7), emptyMap(), listOf(r), 8000, utc).activeMin)
+        // The walk check says how long was actually spent at that pace, and what it counts for.
+        val line = walkCheck(r, DistanceUnit.MILES).first { it.title.contains("moderate pace or faster") }
+        assertTrue(line.title.startsWith("25 min"))
+        assertTrue(line.detail.contains("35 of the $WEEKLY_ACTIVE_TARGET_MIN"))
+        assertTrue(walkAiPrompt(r, DistanceUnit.MILES).contains("Moderate-or-faster minutes: 25."))
     }
 
     @Test fun personalBestsIgnoreTinyAndIndoorWalks() {

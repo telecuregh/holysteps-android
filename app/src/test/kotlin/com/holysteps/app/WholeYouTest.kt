@@ -35,4 +35,19 @@ class WholeYouTest {
         }
         assertFalse(WholeYou.findings(rows, true).any { it.id.startsWith("morning") })
     }
+
+    @Test fun storyRetellsTheWeekAcrossFeatures() {
+        val rows = days(14).mapIndexed { i, d ->
+            WholeYou.Row(date = d, steps = if (i < 7) 4000 else 6000, prayed = i >= 9, journaled = i == 13, mood = if (i < 7) 3 else 4)
+        }
+        val story = WholeYou.story(rows, faith = true, top = null)
+        assertTrue(story[0], story[0].startsWith("This week you prayed on 5 days, walked about 6,000 steps a day, up 2,000 from last week, and journaled 1 time"))
+        assertTrue(story.any { it == "Your mood has mostly been good, better than last week." })
+    }
+
+    @Test fun storyAsksForCheckInsWhenThereIsNothing() {
+        val story = WholeYou.story(days(14).map { WholeYou.Row(date = it) }, faith = false, top = null)
+        assertEquals(1, story.size)
+        assertTrue(story[0].startsWith("Check in each day"))
+    }
 }
