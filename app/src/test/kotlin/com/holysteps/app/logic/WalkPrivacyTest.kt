@@ -277,4 +277,166 @@ class WalkPrivacyTest {
             assertTrue("trial $trial: circle fit lands $miss m from home", miss > 200)
         }
     }
+
+    // ── Home-safe sharing (Dec 2026): secret trim, per-walk jitter, suggested home zone ──────────────────────────
+
+    @Test fun secretTrimAndSeedAreDrawnOnceAndKept() {
+        val rng = Random(11)
+        val st = WalkPrivacy.withUserSecrets(MapPrivacyState(), rng)
+        val s = st.settings
+        assertTrue(s.secretTrimM in WalkPrivacy.SECRET_TRIM_MIN_M..WalkPrivacy.SECRET_TRIM_MAX_M)
+        assertTrue(Regex("^[0-9a-f]{64}$").matches(s.seed))
+        assertFalse(s.customTrim)
+        assertEquals(s.secretTrimM, WalkPrivacy.effectiveTrim(s))
+        // Drawn once: asking again changes nothing, and it survives the encrypted file (and so the backup).
+        assertSame(st, WalkPrivacy.withUserSecrets(st, rng))
+        val back = WalkPrivacy.parse(WalkPrivacy.serialize(st))
+        assertEquals(s.secretTrimM, back.settings.secretTrimM)
+        assertEquals(s.seed, back.settings.seed)
+        assertSame(back, WalkPrivacy.withUserSecrets(back, rng))
+        // Uniform over 400–1,000 m.
+        val draws = (1..4000).map { WalkPrivacy.drawSecretTrim(rng) }
+        assertTrue(draws.all { it in 400..1000 })
+        assertTrue(draws.count { it < 450 } > 150 && draws.count { it > 950 } > 150)
+        assertEquals(700.0, draws.average(), 15.0)
+        // A file from before: the old default was nobody's choice (secret applies); anything else was the person's own.
+        assertFalse(WalkPrivacy.parse("{\"trim\":400}").settings.customTrim)
+        assertTrue(WalkPrivacy.parse("{\"trim\":900}").settings.customTrim)
+        val custom = s.copy(trimM = 1200, customTrim = true)
+        assertEquals(1200, WalkPrivacy.effectiveTrim(custom))
+        assertEquals(1200, WalkPrivacy.effectiveTrim(WalkPrivacy.parse(WalkPrivacy.serialize(MapPrivacyState(custom))).settings))
+    }
+
+    @Test fun eachWalkGetsAFixedJitterFromTheSeed() {
+        val rng = Random(5)
+        val s = WalkPrivacy.withUserSecrets(MapPrivacyState(), rng).settings
+        val a = WalkPrivacy.walkSecret(s.seed, "walk_a", rng)
+        assertTrue(a.v2)
+        assertEquals(a, WalkPrivacy.walkSecret(s.seed, "walk_a", Random(999)))   // the seed decides, not the draw
+        val many = (1..600).map { WalkPrivacy.walkSecret(s.seed, "w$it", rng) }
+        assertTrue(many.all { it.startExtraM in 100..300 && it.endExtraM in 100..300 })
+        assertTrue(many.map { it.startExtraM }.toSet().size > 100)
+        // The cut is the secret trim, jittered by at most 100 m each way.
+        for (x in many) {
+            val (cs, ce) = WalkPrivacy.endCuts(s, x)
+            assertTrue(cs in (s.secretTrimM - 100.0)..(s.secretTrimM + 100.0))
+            assertTrue(ce in (s.secretTrimM - 100.0)..(s.secretTrimM + 100.0))
+        }
+        val cuts = many.map { WalkPrivacy.endCuts(s, it).first }
+        assertTrue(cuts.min() < s.secretTrimM - 80 && cuts.max() > s.secretTrimM + 80)
+        // The store keeps it (marked v2), and secretFor hands out the seed's value.
+        var st = MapPrivacyState(s)
+        val (st2, got) = WalkPrivacy.secretFor(st, "walk_a", rng); st = st2
+        assertEquals(a, got)
+        assertEquals(a, WalkPrivacy.parse(WalkPrivacy.serialize(st)).walks["walk_a"])
+        // Never under the minimum, even with the lowest per-walk setting.
+        val low = WalkShareSecret(100, 100, startTrimM = 200, endTrimM = 200, v2 = true)
+        assertEquals(WalkPrivacy.MIN_TRIM_M.toDouble(), WalkPrivacy.endCuts(s, low).first, 0.0)
+    }
+
+    @Test fun walksSharedBeforeNeverShowMoreThanTheyDid() {
+        val rng = Random(17)
+        repeat(300) {
+            val s = WalkPrivacy.withUserSecrets(MapPrivacyState(), rng).settings
+            val old = WalkPrivacy.drawSecret(rng)   // a v1 secret from an earlier version
+            val (cs, ce) = WalkPrivacy.endCuts(s, old)
+            assertTrue(cs >= WalkPrivacy.DEFAULT_TRIM_M + old.startExtraM)
+            assertTrue(ce >= WalkPrivacy.DEFAULT_TRIM_M + old.endExtraM)
+        }
+        // And the trimmed route agrees.
+        val route = path(0.0 to 0.0, 0.0 to 4000.0)
+        val old = WalkShareSecret(150, 250)
+        val before = WalkPrivacy.trim(route, MapPrivacySettings(), old)
+        val now = WalkPrivacy.trim(route, WalkPrivacy.withUserSecrets(MapPrivacyState(), Random(1)).settings, old)
+        assertTrue(now.hiddenStartM >= before.hiddenStartM && now.hiddenEndM >= before.hiddenEndM)
+    }
+
+    @Test fun homeZoneIsSuggestedWhereWalksUsuallyStart() {
+        val rng = Random(23)
+        val home = at(120.0, -80.0)
+        fun near(p: RoutePoint, r: Double) = WalkPrivacy.moveM(p.lat, p.lon, (rng.nextDouble() - 0.5) * 2 * r, (rng.nextDouble() - 0.5) * 2 * r)
+        val ends = (0 until 5).map { i ->
+            val s = near(home, 40.0); val e = if (i % 2 == 0) near(home, 40.0) else WalkPrivacy.moveM(home.lat, home.lon, 2500.0, 900.0)
+            WalkPrivacy.WalkEnds("w$i", s.first, s.second, e.first, e.second)
+        } + WalkPrivacy.WalkEnds("park", at(3000.0, 3000.0).lat, at(3000.0, 3000.0).lon, at(3000.0, 3100.0).lat, at(3000.0, 3100.0).lon)
+        val sug = WalkPrivacy.suggestHome(ends)!!
+        assertEquals(5, sug.walks)
+        assertTrue(haversineM(sug.lat, sug.lon, home.lat, home.lon) < 60)
+        // One walk is not a pattern, and two walks far apart aren't either.
+        assertNull(WalkPrivacy.suggestHome(ends.takeLast(1)))
+        assertNull(WalkPrivacy.suggestHome(listOf(
+            WalkPrivacy.WalkEnds("a", home.lat, home.lon, at(2000.0, 0.0).lat, at(2000.0, 0.0).lon),
+            WalkPrivacy.WalkEnds("b", at(0.0, 2000.0).lat, at(0.0, 2000.0).lon, at(-2000.0, 0.0).lat, at(-2000.0, 0.0).lon))))
+        // Two walks starting within 150 m are enough.
+        val two = listOf(WalkPrivacy.WalkEnds("a", home.lat, home.lon, at(2000.0, 0.0).lat, at(2000.0, 0.0).lon),
+            near(home, 50.0).let { WalkPrivacy.WalkEnds("b", it.first, it.second, at(0.0, 2000.0).lat, at(0.0, 2000.0).lon) })
+        assertEquals(2, WalkPrivacy.suggestHome(two)?.walks)
+        // Already covered by a zone: nothing to suggest.
+        val zone = WalkPrivacy.newZone("h", ZoneKind.HOME, home.lat, home.lon, 800, rng)
+        assertNull(WalkPrivacy.suggestHome(ends, listOf(zone)))
+        // Sharing a route with no zone at all needs "share anyway"; numbers only, or with a zone, doesn't.
+        assertTrue(WalkPrivacy.needsShareAnyway(MapPrivacySettings(), showsRoute = true))
+        assertFalse(WalkPrivacy.needsShareAnyway(MapPrivacySettings(), showsRoute = false))
+        assertFalse(WalkPrivacy.needsShareAnyway(MapPrivacySettings(zones = listOf(zone)), showsRoute = true))
+    }
+
+    /** What an attacker can see of 10 shared walks: every visible piece's ends. */
+    private fun attackMisses(ends: List<Pair<Double, Double>>, perWalk: List<Pair<Pair<Double, Double>, Pair<Double, Double>>>, hx: Double, hy: Double): List<Double> {
+        val centroid = ends.sumOf { it.first } / ends.size to ends.sumOf { it.second } / ends.size
+        val fit = circleFit(ends)
+        // Loops come home: the middle of each walk's first and last visible point, averaged.
+        val mids = perWalk.map { (a, b) -> (a.first + b.first) / 2 to (a.second + b.second) / 2 }
+        val mid = mids.sumOf { it.first } / mids.size to mids.sumOf { it.second } / mids.size
+        return listOf(centroid, fit, mid).map { (x, y) -> hypot(x - hx, y - hy) }
+    }
+
+    /**
+     * CI guard for home-safe sharing (D1): 10 walks shared from one home with the defaults (the person's secret trim, each
+     * walk's jitter, and the home zone the share screen suggests from where walks start) must not place home within
+     * 250 m: the best of three attacks (centroid, Hassan circle fit, loop midpoints) misses by more than that, median
+     * over 200 homes (about 295 m today). Nothing shown is ever within 400 m of the door. (A home zone is 2 km across:
+     * with 1.6 km, walks leaving in many directions average out to within about 210 m.)
+     */
+    @Test fun tenDefaultSharesFromOneHomeDoNotLocateIt() {
+        val best = ArrayList<Double>()
+        for (trial in 0 until 200) {
+            val rng = Random(20_000L + trial)
+            val hx = rng.nextInt(400) - 200.0; val hy = rng.nextInt(400) - 200.0
+            val home = at(hx, hy)
+            val base = WalkPrivacy.withUserSecrets(MapPrivacyState(), rng).settings
+            // Each walk leaves from the door, give or take GPS (±20 m).
+            val walks = (0 until 10).map { gridWalk(rng, hx + rng.nextInt(41) - 20, hy + rng.nextInt(41) - 20) }
+            val sug = WalkPrivacy.suggestHome(walks.mapIndexed { i, w -> WalkPrivacy.WalkEnds("w$i", w.first().lat, w.first().lon, w.last().lat, w.last().lon) })
+            assertNotNull("trial $trial: a home zone is suggested", sug)
+            val zone = WalkPrivacy.newZone("h", ZoneKind.HOME, sug!!.lat, sug.lon, WalkPrivacy.defaultRadius(ZoneKind.HOME), rng)
+            val settings = base.copy(zones = listOf(zone))
+            val ends = ArrayList<Pair<Double, Double>>(); val perWalk = ArrayList<Pair<Pair<Double, Double>, Pair<Double, Double>>>()
+            for ((i, w) in walks.withIndex()) {
+                val t = WalkPrivacy.trim(w, settings, WalkPrivacy.walkSecret(base.seed, "w$i", rng))
+                if (t.pieces.isEmpty() || t.tooShort) continue   // too little left: the share has no map at all
+                t.pieces.forEach { p -> ends += xy(p.first()); ends += xy(p.last()) }
+                perWalk += xy(t.points.first()) to xy(t.points.last())
+                assertTrue("trial $trial: something shown is close to home", t.points.none { haversineM(it.lat, it.lon, home.lat, home.lon) < 400 })
+            }
+            if (perWalk.isEmpty()) continue   // nothing shown at all: nothing to attack
+            best += attackMisses(ends, perWalk, hx, hy).min()
+        }
+        assertTrue("most walks still show a map", best.size >= 190)
+        val median = best.sorted()[best.size / 2]
+        assertTrue("median best attack lands $median m from home", median > 250)
+    }
+
+    /** Without the zone ("share anyway"), the secret trim still keeps the old public-constant attack from working. */
+    @Test fun withoutAZoneTheSecretTrimStillBeatsTheKnownTrimAttack() {
+        // The attacker assumes the public constants (400 m + 100–300 m) and puts home 600 m back along the first leg.
+        val errs = ArrayList<Double>()
+        for (trial in 0 until 40) {
+            val rng = Random(9000L + trial)
+            val s = WalkPrivacy.withUserSecrets(MapPrivacyState(), rng).settings
+            val route = path(0.0 to 0.0, 0.0 to 3000.0, 1500.0 to 3000.0)
+            val t = WalkPrivacy.trim(route, s, WalkPrivacy.walkSecret(s.seed, "w", rng))
+            errs += abs(xy(t.points.first()).second - 600.0)
+        }
+        assertTrue("the known-trim guess is off by ${errs.sorted()[errs.size / 2]} m (median)", errs.sorted()[errs.size / 2] > 100)
+    }
 }

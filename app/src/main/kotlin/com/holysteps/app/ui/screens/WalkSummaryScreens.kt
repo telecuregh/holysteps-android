@@ -327,7 +327,7 @@ fun WalkStatsScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatPeriod.entries.forEach { p ->
                 val sel = p == period
-                val locked = p != StatPeriod.WEEK && !canPlus
+                val locked = false   // Week, Month and Year are all free: training stats are on the free-forever list
                 Text(
                     p.label + if (locked) " 🔒" else "", color = if (sel) HarmonyOnGold else TextSecondary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                     modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (sel) HarmonyGoldButton else BgSurface)

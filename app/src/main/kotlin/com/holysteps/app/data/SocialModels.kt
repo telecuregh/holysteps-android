@@ -256,7 +256,12 @@ data class LeagueUiState(
     val tier: Int = DEFAULT_LEAGUE_TIER,
     val weekStart: String = "",
     val standings: List<LeagueStanding> = emptyList(),
-    val lastResult: String = ""   // "Promoted to Silver!" shown once after a rollover, then cleared
+    val lastResult: String = "",   // "Promoted to Silver!" shown once after a rollover, then cleared
+    /** The person chose to join (LeagueConsent); leagues are opt-in. */
+    val joined: Boolean = false,
+    /** Their name shows instead of [nickname]. */
+    val showName: Boolean = false,
+    val nickname: String = ""
 )
 
 // ════════════════════════════════════════════════════════════════════════════

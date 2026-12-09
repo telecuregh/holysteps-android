@@ -373,9 +373,10 @@ private object TileStore {
             // OpenStreetMap requires an identifying User-Agent.
             c.setRequestProperty("User-Agent", "HolySteps/${BuildConfig.VERSION_NAME} (Android; https://holysteps.org)")
             c.setRequestProperty("Accept", "image/png")
-            // Our tile server serves new tiles only to signed-in HolySteps accounts (so it can't be used as a free
-            // map service). OpenStreetMap itself gets no sign-in.
-            if (host == MapTiles.PROXY_HOST) tileToken()?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+            // Our tile server serves new tiles only to the real HolySteps app (so it can't be used as a free map
+            // service). It gets an App Check token, never the account's sign-in token: which map squares are fetched
+            // must not be linkable to a person (they trace a walk). OpenStreetMap itself gets neither.
+            if (host == MapTiles.PROXY_HOST) tileToken()?.let { c.setRequestProperty("X-Firebase-AppCheck", it) }
             when (val code = c.responseCode) {
                 200 -> {
                     if (c.contentLength > MapTiles.MAX_TILE_BYTES) return Fetched.Bad
@@ -391,15 +392,14 @@ private object TileStore {
         } finally { c.disconnect() }
     }
 
-    /** The account's sign-in token, reused for a few minutes (tiles come in bursts). Called on a download thread. */
+    /**
+     * This app's App Check token (not linked to the account), reused for a few minutes (tiles come in bursts). Called on
+     * a download thread. Never the Firebase sign-in token.
+     */
     @Volatile private var token: Pair<String, Long>? = null
     private fun tileToken(): String? {
         token?.let { (t, at) -> if (System.currentTimeMillis() - at < 5 * 60_000L) return t }
-        return try {
-            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.let {
-                com.google.android.gms.tasks.Tasks.await(it, 5, java.util.concurrent.TimeUnit.SECONDS)?.token
-            }?.also { token = it to System.currentTimeMillis() }
-        } catch (_: Exception) { null }
+        return com.holysteps.app.security.AppCheckSetup.tokenBlocking()?.also { token = it to System.currentTimeMillis() }
     }
 
     private fun java.io.InputStream.readNBytesCapped(limit: Int): ByteArray {

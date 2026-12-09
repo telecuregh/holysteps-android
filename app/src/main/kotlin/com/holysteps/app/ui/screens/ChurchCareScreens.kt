@@ -380,18 +380,21 @@ fun PrayerMapSection(viewModel: AppViewModel, ch: ChurchUiState, c: ChurchDoc, l
         if (center == null) {
             Text("Walk your streets in prayer, together", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(
-                if (leader) "Stand at the church and set the map here. Then every prayer walk your people take colours in the streets they prayed over. Only squares of the map are shown, never who walked or where they live."
-                else "When a leader sets the map, your prayer walks colour in the streets around the church.",
+                if (leader) "Stand at the church and set the map here. Then each person's prayer walks color in the streets they prayed over, on their own phone. Nothing about anyone's walks is shared."
+                else "When a leader sets the map, your prayer walks color in the streets around the church, on your phone only.",
                 color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp
             )
             if (leader) { Spacer(Modifier.height(8.dp)); CareButton("I'm at the church: set the map here", Modifier.fillMaxWidth()) { viewModel.setChurchCenterHere() } }
             return@CareCardBox
         }
-        val squares = ch.prayerSquares.mapNotNull { (id, d) -> PrayerMap.parse(id)?.let { it to d.walks } }
+        // This phone's own prayer walks only (PrayerMapLocal); nothing is uploaded or read from others.
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val local = remember(ch.selectedId, center) { PrayerMapLocal.squares(ctx, ch.selectedId, center) }
+        val squares = local.mapNotNull { (id, d) -> PrayerMap.parse(id)?.let { it to d.walks } }
         val maxWalks = squares.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
         Text("${squares.size} street ${if (squares.size == 1) "square" else "squares"} prayed over · ${PrayerMap.coverage(squares.size)}% of the area",
             color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Text("About 3 km around the church. The first and last part of every walk is left off, so no one's home shows.",
+        Text("Your own prayer walks, about 3 km around the church. Kept on your phone only.",
             color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
         Spacer(Modifier.height(10.dp))
         val tint = ChurchTint

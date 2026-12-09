@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -29,7 +30,10 @@ object MapPrivacyStore {
         lock.withLock {
             if (!loaded) {
                 val f = file(ctx)
-                _state.value = if (f.exists()) WalkPrivacy.parse(runCatching { LocalCrypto.readText(f) }.getOrNull()) else MapPrivacyState()
+                val read = if (f.exists()) WalkPrivacy.parse(runCatching { LocalCrypto.readText(f) }.getOrNull()) else MapPrivacyState()
+                // The person's secret trim and seed are drawn once, here, and kept (home-safe sharing).
+                val withSecrets = WalkPrivacy.withUserSecrets(read, rng)
+                if (withSecrets !== read) write(ctx, withSecrets) else _state.value = read
                 loaded = true
             }
             _state.value
@@ -79,11 +83,40 @@ object MapPrivacyStore {
 
     suspend fun removeZone(ctx: Context, id: String) = update(ctx) { st -> st.copy(zones = st.zones.filter { it.id != id }) }
 
+    /** A home zone of the home-safe size (WalkPrivacy.HOME_ZONE_M) around the picked or suggested place. */
+    suspend fun addHomeZone(ctx: Context, lat: Double, lon: Double) = addZone(ctx, ZoneKind.HOME, lat, lon, WalkPrivacy.HOME_ZONE_M)
+
+    /** The person moved the "Hide the start and end" slider: their own trim replaces the secret one. */
+    suspend fun setCustomTrim(ctx: Context, trimM: Int) = update(ctx) { it.copy(trimM = trimM.coerceIn(WalkPrivacy.MIN_TRIM_M, WalkPrivacy.MAX_TRIM_M), customTrim = true) }
+
+    /** Back to the secret trim this phone drew (400–1,000 m). */
+    suspend fun useSecretTrim(ctx: Context) = update(ctx) { it.copy(customTrim = false) }
+
+    /** How many recent walks the home suggestion looks at. */
+    private const val SUGGEST_WALKS = 80
+
+    /**
+     * Where this person's walks usually start or end (WalkPrivacy.suggestHome), from the routes on this phone. Worked out
+     * here only; nothing is sent. Null when there is no clear place, or a zone already covers it.
+     */
+    suspend fun suggestHome(ctx: Context): WalkPrivacy.HomeSuggestion? = withContext(Dispatchers.IO) {
+        runCatching {
+            val zones = load(ctx).settings.zones
+            val records = parseWalkRecords(ctx.holyDataStore.data.first()[PrefKeys.WALK_RECORDS] ?: "[]")
+                .filter { it.hasRoute }.sortedByDescending { it.startMs }.take(SUGGEST_WALKS)
+            val ends = records.mapNotNull { r ->
+                val route = WalkFiles.readRoute(ctx, r.id)
+                if (route.size < 2) null else WalkPrivacy.WalkEnds(r.id, route.first().lat, route.first().lon, route.last().lat, route.last().lon)
+            }
+            WalkPrivacy.suggestHome(ends, zones)
+        }.getOrNull()
+    }
+
     /** For the encrypted backup: the file's plain text (or null), and putting it back on restore. */
     fun backupText(ctx: Context): String? = runCatching { file(ctx).takeIf { it.exists() }?.let { LocalCrypto.readText(it) } }.getOrNull()
 
     fun restoreText(ctx: Context, text: String) {
-        val parsed = WalkPrivacy.parse(text)
+        val parsed = WalkPrivacy.withUserSecrets(WalkPrivacy.parse(text), rng)
         runCatching {
             val f = file(ctx); f.parentFile?.mkdirs()
             LocalCrypto.writeText(f, WalkPrivacy.serialize(parsed))

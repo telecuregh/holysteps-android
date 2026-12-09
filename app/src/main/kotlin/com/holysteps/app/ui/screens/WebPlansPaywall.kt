@@ -59,7 +59,7 @@ internal fun webPaywallMessage(reason: PaywallReason, faith: Boolean, user: User
     PaywallReason.FAMILY_RELAY -> if (faith) "Family Faith Relay is part of the Faith plan." else "The Family Relay is part of the Calm plan."
     PaywallReason.ADAPTIVE_COACH -> "The Adaptive Coach is part of the Fitness plan:\nit learns your sleep, stress and week."
     PaywallReason.CAMERA_FORM_COACH -> "The Camera Form Coach is part of the Fitness plan."
-    PaywallReason.WALK_PLUS -> "Guided walk plans and month and year statistics\nare part of the Fitness plan."
+    PaywallReason.WALK_PLUS -> "Guided walk plans and every walk insight\nare part of the Fitness plan."
     PaywallReason.WALK_AI_CHECK -> "A written check on every walk\nis part of the Fitness plan."
     PaywallReason.REAL_STAKES_CHALLENGE -> "Commitment challenges are part of the Fitness plan."
     PaywallReason.WEARABLE_INSIGHTS -> "Sleep and heart insights from your ring or watch\ncome with the Fitness or Wellness plan. Steps stay free."

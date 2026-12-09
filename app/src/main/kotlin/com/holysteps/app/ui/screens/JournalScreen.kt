@@ -43,7 +43,8 @@ fun JournalScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
     // An entry with crisis words: the local crisis card first; its text goes to the AI only on "Send to AI anyway".
     var crisisText by remember { mutableStateOf<String?>(null) }
     crisisText?.let { t ->
-        val aiPossible = com.holysteps.app.data.AiHealthContext.journalMayUseAi(state.aiFeaturesOn, state.aiHealthContext)
+        val aiPossible = com.holysteps.app.data.AiHealthContext.journalMayUseAi(state.aiFeaturesOn,
+            com.holysteps.app.data.AiDataUse.mayUseHealth(state.aiFeaturesOn, state.aiUseMyData, state.aiHealthContext))
         androidx.compose.ui.window.Dialog(onDismissRequest = { crisisText = null }) {
             Column(Modifier.clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(16.dp)) {
                 com.holysteps.app.ui.components.CrisisCard(onSafetyPlan = { crisisText = null; showNewEntry = false; onNavigate(com.holysteps.app.data.CrisisWords.SAFETY_PLAN_ROUTE) })

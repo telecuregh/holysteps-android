@@ -39,8 +39,13 @@ enum class ShareAudience(val label: String, val detail: String) {
  */
 data class PrivateZone(val id: String, val kind: ZoneKind, val lat: Double, val lon: Double, val radiusM: Int)
 
-/** What is drawn once for each walk and kept with it, plus that walk's own start/end setting (null: use the default). */
-data class WalkShareSecret(val startExtraM: Int, val endExtraM: Int, val startTrimM: Int? = null, val endTrimM: Int? = null)
+/**
+ * What is drawn once for each walk and kept with it, plus that walk's own start/end setting (null: use the default).
+ * [v2]: drawn under the home-safe rules (Dec 2026): [startExtraM]/[endExtraM] (100–300) then stand for a jitter of
+ * -100…+100 m around the person's secret trim, and for the 100–300 m kept past a zone's edge. Older (v1) secrets keep
+ * their old meaning as a floor, so a walk shared before never shows more than it did then.
+ */
+data class WalkShareSecret(val startExtraM: Int, val endExtraM: Int, val startTrimM: Int? = null, val endTrimM: Int? = null, val v2: Boolean = false)
 
 data class MapPrivacySettings(
     val trimM: Int = WalkPrivacy.DEFAULT_TRIM_M,
@@ -50,7 +55,16 @@ data class MapPrivacySettings(
     val hideStartTime: Boolean = true,
     val hideMap: Boolean = false,
     /** The short explainer was shown and acknowledged (first share). */
-    val explained: Boolean = false
+    val explained: Boolean = false,
+    /**
+     * This person's secret trim (400–1,000 m, uniform), drawn once on this phone and kept in the encrypted file and the
+     * encrypted backup. 0 = not drawn yet. Used instead of [trimM] unless the person picked their own ([customTrim]).
+     */
+    val secretTrimM: Int = 0,
+    /** The person moved the "Hide the start and end" slider themselves: [trimM] is their choice. */
+    val customTrim: Boolean = false,
+    /** 32 random bytes (hex), drawn once: each walk's jitter is derived from it, so it never changes for that walk. */
+    val seed: String = ""
 )
 
 /** The whole file: settings plus each walk's secret, by walk id. */
@@ -108,6 +122,21 @@ object WalkPrivacy {
     const val MIN_VISIBLE_POINTS = 10
     const val MAX_ZONES = 12
     private const val MAX_SECRETS = 600
+    /** The per-person secret trim is drawn uniformly from this range, once (home-safe sharing, D1). */
+    const val SECRET_TRIM_MIN_M = 400
+    const val SECRET_TRIM_MAX_M = 1000
+    /** A v2 secret's extra (100–300) minus this is the walk's jitter on its trim: -100…+100 m. */
+    const val JITTER_CENTER_M = 200
+    /**
+     * A home zone's size: 1,000 m (2 km across). Walks leaving home in many directions leave a zone at points that
+     * average out about halfway between home and the zone's (moved) center; at 800 m that put home within about 200 m
+     * after 10 shares, at 1,000 m the best attack misses by over 250 m (WalkPrivacyTest).
+     */
+    const val HOME_ZONE_M = 1000
+    fun defaultRadius(kind: ZoneKind): Int = if (kind == ZoneKind.HOME) HOME_ZONE_M else DEFAULT_ZONE_M
+    /** Walks that start or end this close together suggest a home zone (on the phone only). */
+    const val SUGGEST_RADIUS_M = 150.0
+    const val SUGGEST_MIN_WALKS = 2
 
     // ── Randomness: drawn once, then stored ──────────────────────────────────
 
@@ -116,6 +145,86 @@ object WalkPrivacy {
         startExtraM = EXTRA_MIN_M + rng.nextInt(EXTRA_MAX_M - EXTRA_MIN_M + 1),
         endExtraM = EXTRA_MIN_M + rng.nextInt(EXTRA_MAX_M - EXTRA_MIN_M + 1)
     )
+
+    /** The person's secret trim, uniform in 400–1,000 m. */
+    fun drawSecretTrim(rng: java.util.Random): Int = SECRET_TRIM_MIN_M + rng.nextInt(SECRET_TRIM_MAX_M - SECRET_TRIM_MIN_M + 1)
+
+    /** 32 random bytes as hex, for [walkSecret]. */
+    fun drawSeed(rng: java.util.Random): String = ByteArray(32).also { rng.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+
+    /** Draws the secret trim and the seed if this file has none yet (once per person; both are then kept). */
+    fun withUserSecrets(state: MapPrivacyState, rng: java.util.Random): MapPrivacyState {
+        val s = state.settings
+        if (s.secretTrimM in SECRET_TRIM_MIN_M..SECRET_TRIM_MAX_M && s.seed.length == 64) return state
+        return state.copy(settings = s.copy(
+            secretTrimM = s.secretTrimM.takeIf { it in SECRET_TRIM_MIN_M..SECRET_TRIM_MAX_M } ?: drawSecretTrim(rng),
+            seed = s.seed.takeIf { it.length == 64 } ?: drawSeed(rng)
+        ))
+    }
+
+    /** The trim at each end before a walk's jitter: the person's own choice, else their secret, else the old default. */
+    fun effectiveTrim(s: MapPrivacySettings): Int =
+        if (s.customTrim || s.secretTrimM !in SECRET_TRIM_MIN_M..SECRET_TRIM_MAX_M) s.trimM.coerceIn(MIN_TRIM_M, MAX_TRIM_M) else s.secretTrimM
+
+    /**
+     * A walk's v2 secret, derived from the person's [seed] and the walk id (HMAC-SHA256), so the same walk always gets
+     * the same jitter, even after its stored copy was dropped. Without a seed, a fresh secure draw.
+     */
+    fun walkSecret(seed: String, walkId: String, rng: java.util.Random): WalkShareSecret {
+        if (seed.length != 64) return drawSecret(rng).copy(v2 = true)
+        val key = seed.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256")) }
+        val h = mac.doFinal("holysteps-walk-trim-v2|$walkId".toByteArray(Charsets.UTF_8))
+        fun u16(i: Int) = ((h[i].toInt() and 0xFF) shl 8) or (h[i + 1].toInt() and 0xFF)
+        val span = EXTRA_MAX_M - EXTRA_MIN_M + 1
+        return WalkShareSecret(EXTRA_MIN_M + u16(0) % span, EXTRA_MIN_M + u16(2) % span, v2 = true)
+    }
+
+    /**
+     * How far along the route each end is cut, before zones: the base (this walk's own setting, or [effectiveTrim])
+     * plus the walk's jitter, never under [MIN_TRIM_M]. A v1 secret also never cuts less than it did before.
+     */
+    fun endCuts(settings: MapPrivacySettings, secret: WalkShareSecret): Pair<Double, Double> {
+        val eff = effectiveTrim(settings)
+        val sx = secret.startExtraM.coerceIn(EXTRA_MIN_M, EXTRA_MAX_M); val ex = secret.endExtraM.coerceIn(EXTRA_MIN_M, EXTRA_MAX_M)
+        val bs = (secret.startTrimM ?: eff).coerceIn(MIN_TRIM_M, MAX_TRIM_M); val be = (secret.endTrimM ?: eff).coerceIn(MIN_TRIM_M, MAX_TRIM_M)
+        val v2s = maxOf(MIN_TRIM_M, bs + sx - JITTER_CENTER_M); val v2e = maxOf(MIN_TRIM_M, be + ex - JITTER_CENTER_M)
+        if (secret.v2) return v2s.toDouble() to v2e.toDouble()
+        val (os, oe) = baseTrims(settings, secret)
+        return maxOf(os + sx, v2s).toDouble() to maxOf(oe + ex, v2e).toDouble()
+    }
+
+    // ── Home zone suggestion (on the phone only) ─────────────────────────────
+
+    /** A walk's first and last recorded points. */
+    data class WalkEnds(val walkId: String, val startLat: Double, val startLon: Double, val endLat: Double, val endLon: Double)
+
+    /** Where walks usually begin or end, and how many walks do: the prefill for a home zone. */
+    data class HomeSuggestion(val lat: Double, val lon: Double, val walks: Int)
+
+    /**
+     * The densest place where walks start or end: the point with the most different walks starting or ending within
+     * [SUGGEST_RADIUS_M], when at least [SUGGEST_MIN_WALKS] walks do, averaged over those points. Null otherwise, or
+     * when a zone already covers it. Pure; worked out on the phone and never sent anywhere.
+     */
+    fun suggestHome(ends: List<WalkEnds>, zones: List<PrivateZone> = emptyList()): HomeSuggestion? {
+        data class P(val walk: String, val lat: Double, val lon: Double)
+        val pts = ends.flatMap { listOf(P(it.walkId, it.startLat, it.startLon), P(it.walkId, it.endLat, it.endLon)) }
+            .filter { it.lat in -90.0..90.0 && it.lon in -180.0..180.0 && !(it.lat == 0.0 && it.lon == 0.0) }
+        var best: List<P> = emptyList(); var bestWalks = 0
+        for (c in pts) {
+            val near = pts.filter { haversineM(c.lat, c.lon, it.lat, it.lon) <= SUGGEST_RADIUS_M }
+            val walks = near.map { it.walk }.toSet().size
+            if (walks > bestWalks || (walks == bestWalks && near.size > best.size)) { best = near; bestWalks = walks }
+        }
+        if (bestWalks < SUGGEST_MIN_WALKS) return null
+        val lat = best.sumOf { it.lat } / best.size; val lon = best.sumOf { it.lon } / best.size
+        if (zones.any { haversineM(lat, lon, it.lat, it.lon) <= it.radiusM }) return null
+        return HomeSuggestion(lat, lon, bestWalks)
+    }
+
+    /** A route-showing share with no private zone at all needs an explicit "share anyway" (D1). */
+    fun needsShareAnyway(settings: MapPrivacySettings, showsRoute: Boolean): Boolean = showsRoute && settings.zones.isEmpty()
 
     /** A zone around the picked place, its center moved once at random. The picked place itself is not kept. */
     fun newZone(id: String, kind: ZoneKind, pickedLat: Double, pickedLon: Double, radiusM: Int, rng: java.util.Random): PrivateZone {
@@ -150,13 +259,14 @@ object WalkPrivacy {
         for (i in 1 until n) cum[i] = cum[i - 1] + haversineM(route[i - 1].lat, route[i - 1].lon, route[i].lat, route[i].lon)
         val total = cum[n - 1]
         val hit = zoneHits(route, settings.zones)
-        val (baseS, baseE) = baseTrims(settings, secret)
+        val (firstCutS, firstCutE) = endCuts(settings, secret)
+        // Kept past a zone's edge (100–300 m, this walk's own), so the visible ends don't trace the circle.
         val sx = secret.startExtraM.coerceIn(EXTRA_MIN_M, EXTRA_MAX_M).toDouble()
         val ex = secret.endExtraM.coerceIn(EXTRA_MIN_M, EXTRA_MAX_M).toDouble()
 
-        // Start: the first point at least (base + extra) along the route; if that is in a zone, the first point the
+        // Start: the first point at least the cut along the route (see endCuts); if that is in a zone, the first point the
         // extra past where the route leaves it, and so on. Cuts land on points the route has (never mid-line).
-        var cutS = baseS + sx
+        var cutS = firstCutS
         var s: Int
         while (true) {
             s = (0 until n).firstOrNull { cum[it] >= cutS } ?: return none
@@ -164,7 +274,7 @@ object WalkPrivacy {
             val out = (s + 1 until n).firstOrNull { !hit[it] } ?: return none
             cutS = cum[out] + sx
         }
-        var cutE = baseE + ex
+        var cutE = firstCutE
         var e: Int
         while (true) {
             e = (n - 1 downTo 0).firstOrNull { total - cum[it] >= cutE } ?: return none
@@ -280,6 +390,9 @@ object WalkPrivacy {
         val st = s.settings
         put("trim", st.trimM); put("aud", st.audience.name); put("hp", st.hidePace); put("ht", st.hideStartTime)
         put("hm", st.hideMap); put("ex", st.explained)
+        put("ct", st.customTrim)
+        if (st.secretTrimM > 0) put("st", st.secretTrimM)
+        if (st.seed.isNotEmpty()) put("sd", st.seed)
         put("zones", JSONArray().also { a ->
             st.zones.forEach { z -> a.put(JSONObject().put("id", z.id).put("k", z.kind.name).put("lat", z.lat).put("lon", z.lon).put("r", z.radiusM)) }
         })
@@ -287,6 +400,7 @@ object WalkPrivacy {
             s.walks.entries.toList().takeLast(MAX_SECRETS).forEach { (id, x) ->
                 w.put(id, JSONObject().put("s", x.startExtraM).put("e", x.endExtraM).apply {
                     x.startTrimM?.let { put("os", it) }; x.endTrimM?.let { put("oe", it) }
+                    if (x.v2) put("j", 1)
                 })
             }
         })
@@ -305,11 +419,16 @@ object WalkPrivacy {
                         lat, lon, z.optInt("r", DEFAULT_ZONE_M).coerceIn(MIN_ZONE_M, MAX_ZONE_M))
                 }
             }.orEmpty().take(MAX_ZONES)
+            val trim = o.optInt("trim", DEFAULT_TRIM_M).coerceIn(MIN_TRIM_M, MAX_TRIM_M)
             val settings = MapPrivacySettings(
-                trimM = o.optInt("trim", DEFAULT_TRIM_M).coerceIn(MIN_TRIM_M, MAX_TRIM_M), zones = zones,
+                trimM = trim, zones = zones,
                 audience = ShareAudience.entries.firstOrNull { it.name == o.optString("aud") } ?: ShareAudience.PEOPLE,
                 hidePace = o.optBoolean("hp", true), hideStartTime = o.optBoolean("ht", true),
-                hideMap = o.optBoolean("hm", false), explained = o.optBoolean("ex", false)
+                hideMap = o.optBoolean("hm", false), explained = o.optBoolean("ex", false),
+                // Files from before the secret trim: a trim other than the old default was the person's own choice.
+                customTrim = if (o.has("ct")) o.optBoolean("ct", false) else trim != DEFAULT_TRIM_M,
+                secretTrimM = o.optInt("st", 0).takeIf { it in SECRET_TRIM_MIN_M..SECRET_TRIM_MAX_M } ?: 0,
+                seed = o.optString("sd", "").takeIf { Regex("^[0-9a-f]{64}$").matches(it) } ?: ""
             )
             val walks = LinkedHashMap<String, WalkShareSecret>()
             o.optJSONObject("walks")?.let { w ->
@@ -319,7 +438,8 @@ object WalkPrivacy {
                     walks[id] = WalkShareSecret(
                         x.optInt("s", EXTRA_MAX_M).coerceIn(EXTRA_MIN_M, EXTRA_MAX_M), x.optInt("e", EXTRA_MAX_M).coerceIn(EXTRA_MIN_M, EXTRA_MAX_M),
                         if (x.has("os")) x.optInt("os").coerceIn(MIN_TRIM_M, MAX_TRIM_M) else null,
-                        if (x.has("oe")) x.optInt("oe").coerceIn(MIN_TRIM_M, MAX_TRIM_M) else null
+                        if (x.has("oe")) x.optInt("oe").coerceIn(MIN_TRIM_M, MAX_TRIM_M) else null,
+                        v2 = x.optInt("j", 0) == 1
                     )
                 }
             }
@@ -327,10 +447,13 @@ object WalkPrivacy {
         } catch (_: Exception) { MapPrivacyState() }
     }
 
-    /** This walk's secret, drawing and adding one if it has none yet. Returns the (possibly new) state and the secret. */
+    /**
+     * This walk's secret, adding one if it has none yet (a v2 secret from the person's seed; see [walkSecret]). Returns
+     * the (possibly new) state and the secret.
+     */
     fun secretFor(state: MapPrivacyState, walkId: String, rng: java.util.Random): Pair<MapPrivacyState, WalkShareSecret> {
         state.walks[walkId]?.let { return state to it }
-        val s = drawSecret(rng)
+        val s = walkSecret(state.settings.seed, walkId, rng)
         return state.copy(walks = state.walks + (walkId to s)) to s
     }
 }

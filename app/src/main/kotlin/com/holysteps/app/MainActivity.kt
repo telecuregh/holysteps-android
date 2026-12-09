@@ -149,7 +149,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 if (code != null) com.holysteps.app.data.ComputerLink.offer(code)
                 return "link_computer"
             }
-            return com.holysteps.app.data.AppLinks.route(uri.scheme, uri.host, uri.path, uri.encodedQuery)
+            return com.holysteps.app.data.AppLinks.route(uri.scheme, uri.host, uri.path, uri.encodedQuery, uri.encodedFragment)
         }
         val raw = intent?.getStringExtra("open_route") ?: return null
         // A route that acts on arrival needs this app's own seal; without one it only opens the screen (or nothing).

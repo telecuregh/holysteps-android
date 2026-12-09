@@ -21,7 +21,6 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
-import java.util.TimeZone
 import java.util.UUID
 
 /**
@@ -31,8 +30,11 @@ import java.util.UUID
  *    cold start, on coming back after 30+ minutes away, right after signing in or creating an account, and on the first
  *    launch of a new version. Always sent: the account's devices and sign-ins are kept for its security.
  *  - screens: which screen keys were opened and when, in batches (at most once a minute while open, and when the app
- *    goes to the background), only while "Share app activity with HolySteps" is on. Health screens are only ever sent
- *    as "health" (ScreenKeys).
+ *    goes to the background), only while "Share app activity with HolySteps" is on. It is OFF until the person turns it
+ *    on (Profile). Health screens are only ever sent as "health" (ScreenKeys).
+ *
+ * The hello carries the phone's model, never the name the person gave their phone, and no time zone: where the
+ * connection comes from is worked out on the server, to the city and country only.
  *
  * Fire and forget, off the main thread; a few failed tries and it gives up. Never anything a person writes, logs, prays,
  * tracks or listens to: no titles, no search text, no free text.
@@ -94,10 +96,10 @@ object AppTelemetry {
 
     // ── "Share app activity with HolySteps" ───────────────────────────────────
 
-    /** On unless the person turned it off, here or in the old "Share how I use HolySteps" (whose "no" is kept). */
+    /** Off until the person turns it on, here or in the old "Share how I use HolySteps" (whose answer is kept). */
     fun shareOn(ctx: Context): Boolean {
         val p = sharePrefs(ctx)
-        return if (p.contains(K_SHARE)) p.getBoolean(K_SHARE, true) else FeatureUse.shareChoice(ctx) != false
+        return TelemetryRules.timelineOn(if (p.contains(K_SHARE)) p.getBoolean(K_SHARE, false) else null, FeatureUse.shareChoice(ctx))
     }
 
     /** When the person last flipped the switch (ms), or null if they never have. */
@@ -244,13 +246,10 @@ object AppTelemetry {
             .put("osVersion", Build.VERSION.RELEASE.orEmpty())
             .put("manufacturer", Build.MANUFACTURER.orEmpty())
             .put("model", Build.MODEL.orEmpty())
-            .also { o ->
-                TelemetryRules.friendlyName(Build.MANUFACTURER, Build.MODEL, runCatching { Settings.Global.getString(cr, "device_name") }.getOrNull())
-                    ?.let { o.put("deviceName", it) }
-            }
+            // A name for the model ("Galaxy S25 Ultra") from the model code only: the phone's own name is never read.
+            .also { o -> TelemetryRules.modelName(Build.MANUFACTURER, Build.MODEL)?.let { o.put("deviceName", it) } }
             .put("deviceClass", TelemetryRules.deviceClass(c.resources.configuration.smallestScreenWidthDp))
             .put("locale", Locale.getDefault().toLanguageTag())
-            .put("timezone", TimeZone.getDefault().id)
             .also { o -> info?.let { o.put("installedAt", it.firstInstallTime).put("updatedAt", it.lastUpdateTime) } }
             .put("installer", TelemetryRules.installerKey(installerPackage(c)))
             .put("env", env)

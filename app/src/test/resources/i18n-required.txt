@@ -11737,6 +11737,52 @@ Likely {0}
 Fertile {0}
 Gray parts are hidden on pictures you share.
 Map privacy
+Shared pictures never show where a walk starts or ends. HolySteps hides a stretch at each end, a length picked at random just for you (400 m to 1 km), a little more or less on each walk, and everything inside your private zones.
+Give or take up to 100 m on this walk, plus your private zones.
+Share without a home zone?
+Without a private zone, only a stretch at each end is hidden. Several pictures of walks from your door can still point to where you live. A home zone hides a whole area around it.
+Share anyway
+Set a home zone
+Hide your home first
+Your walks often start or end in the same area. Hide a circle 1.2 mi (2 km) wide around it on every picture you share? The circle is kept only on this phone.
+Add a home zone and nothing near your home shows on any picture you share. It is kept only on this phone.
+Hide this area
+Choose another place
+Choose my home zone
+Measured along your route, give or take up to 100 m on each walk.
+This length was picked at random just for you, so nobody can work back from it.
+Use my random length
+Use my data with AI
+On: your name, goals, steps, walks and today's plan go with chat questions, and the daily notes and walk check are written by AI.
+Off: only what you type in a chat is sent. Daily notes are written on your phone.
+Smart features are off, so nothing is sent.
+A coach note on this walk sends its distance, time and pace to the AI service. Turn on "Use my data with AI" in Profile to use it.
+Turn on "Use my data with AI" first.
+On: Faith Chat answers what you type. The daily reflection, coach notes and walk check are written by AI only with "Use my data with AI" on.
+On: Coach Chat answers what you type. The daily insight, coach notes and walk check are written by AI only with "Use my data with AI" on.
+Join this week's league?
+HolySteps will receive your daily step totals and show your weekly steps and active days to about 20 other members of your league. This is health data. It is used only to run the league and keep it fair. You can leave anytime, which removes you from the league.
+Show my name instead of my nickname
+Others see you as {0}.
+Join the league
+Leave the league
+Leave the league?
+Your name and steps are removed from this league, and nothing more is sent.
+Walker {0}
+Stand at the church and set the map here. Then each person's prayer walks color in the streets they prayed over, on their own phone. Nothing about anyone's walks is shared.
+When a leader sets the map, your prayer walks color in the streets around the church, on your phone only.
+Your own prayer walks, about 3 km around the church. Kept on your phone only.
+Walk and pray for what you pass: schools, churches, parks and your neighbors' streets.
+Walk and send a kind wish to what you pass: schools, parks, libraries and your neighbors' streets.
+A short prayer for each place you pass: schools, churches, parks and your neighbors' streets.
+A kind wish for each place you pass: schools, parks, libraries and your neighbors' streets.
+Walk on. A prayer will come up as you pass a school, a church, a park or a neighbor's street.
+Walk on. A kind wish will come up as you pass a school, a park, a library or a neighbor's street.
+Lord, be near everyone who is sick today, and give strength and rest to all who care for them. Amen.
+Wishing comfort to everyone who is unwell today, and strength to all who care for them.
+Guided walk plans and every insight
+Guided walk plans with warm-up and cool-down
+Guided walk plans and every walk insight\nare part of the Fitness plan.
 Hide the start, end and private places on walks you share
 Before you share
 Shared pictures never show where a walk starts or ends. HolySteps hides at least 400 m at each end, plus a random extra picked once for each walk, and everything inside your private zones.

@@ -111,7 +111,7 @@ object UpgradeMoments {
         if (faith && has("bible")) out += "Every devotional plan and Bible walking journey"
         if (has("body", "wellness")) out += if (afterMenopause) "Your full Vitality plan: menopause care, strength and heart days" else "Every cycle phase insight and your cycle report"
         if (has("stronger", "fitter", "discipline")) out += "Your Adaptive Coach and Camera Form Coach"
-        if (has("walk more")) out += "Guided walk plans with month and year statistics"
+        if (has("walk more")) out += "Guided walk plans with warm-up and cool-down"
         if (has("anxious", "anxiety", "calmer", "peace")) out += if (faith) "Calm check, night prayers and Bible sleep stories" else "Calm check, sleep stories and breathing insights"
         if (has("sleep")) out += if (faith) "Bible sleep stories and night prayers" else "Sleep stories, wind-downs and sleep insights"
         if (faith && has("family")) out += "Family Faith Relay for your household"

@@ -758,7 +758,10 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         }
         AiFeaturesSwitch(on = state.aiFeaturesOn, faith = state.user.contentMode.isFaith, onChange = { viewModel.setAiFeatures(it) })
         Spacer(Modifier.height(10.dp))
-        com.holysteps.app.ui.components.AiHealthContextSwitch(on = state.aiHealthContext, aiOn = state.aiFeaturesOn, onChange = { viewModel.setAiHealthContext(it) })
+        com.holysteps.app.ui.components.AiUseMyDataSwitch(on = state.aiUseMyData, aiOn = state.aiFeaturesOn, onChange = { viewModel.setAiUseMyData(it) })
+        Spacer(Modifier.height(10.dp))
+        com.holysteps.app.ui.components.AiHealthContextSwitch(on = state.aiHealthContext, aiOn = state.aiFeaturesOn && state.aiUseMyData,
+            offReason = if (state.aiFeaturesOn) "Turn on \"Use my data with AI\" first." else "Smart features are off, so nothing is sent.", onChange = { viewModel.setAiHealthContext(it) })
         Spacer(Modifier.height(10.dp))
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val bibleNow = com.holysteps.app.data.Bible.KNOWN.firstOrNull { it.id == state.bibleTranslationId() }
@@ -1428,7 +1431,7 @@ private fun HomeWidgetSwitch(faith: Boolean) {
 
 /**
  * "Share app activity with HolySteps": the screens this person opens, for the team's per-person timeline (AppTelemetry).
- * On unless they turn it off; someone who said no to the old "Share how I use HolySteps" stays off. The hello (device,
+ * Off until they turn it on; an answer given to the old "Share how I use HolySteps" is kept. The hello (device,
  * app version, sign-ins) still goes when it's off, for account security, and the line under the switch says so.
  */
 @Composable
@@ -1479,7 +1482,7 @@ private fun AiFeaturesSwitch(on: Boolean, faith: Boolean, onChange: (Boolean) ->
             Column(Modifier.weight(1f)) {
                 Text("Use smart features", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (on) (if (faith) "On: Faith Chat, the daily reflection, coach notes, journal reflections and the walk check are generated for you." else "On: Coach Chat, the daily insight, coach notes, journal reflections and the walk check are generated for you.")
+                    if (on) (if (faith) "On: Faith Chat answers what you type. The daily reflection, coach notes and walk check are written by AI only with \"Use my data with AI\" on." else "On: Coach Chat answers what you type. The daily insight, coach notes and walk check are written by AI only with \"Use my data with AI\" on.")
                     else "Off: none of these run, and nothing you write is sent to the service. Reflections are written on the phone instead.",
                     color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
                 )

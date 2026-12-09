@@ -756,10 +756,12 @@ data class AppState(
     // Audio Sanctuary — listening history (date to journeyId) + saved player preferences
     val sanctuaryLog: List<Pair<String, String>> = emptyList(),
     val sanctuaryVoice: String = "",            // chosen Kokoro narrator id ("" = Grace); never a phone voice
-    /** "Use AI features" (Profile). Off: no chat, no AI-written notes, nothing sent to the AI service. */
-    val aiFeaturesOn: Boolean = true,
+    /** "Use AI features" (Profile), off until the person turns it on. Off: no chat, no AI-written notes, nothing sent to the AI service. */
+    val aiFeaturesOn: Boolean = false,
     /** "Use my health info in coaching": a separate consent, off by default. Off: no cycle, mood, journal, prayer or ring data in AI prompts. */
     val aiHealthContext: Boolean = false,
+    /** "Use my data with AI" (AiDataUse), off by default. Off: typed chat only; no profile, steps or walks, no AI-written notes. */
+    val aiUseMyData: Boolean = false,
     /** People whose posts this person hid (uid → name), on this phone only. */
     val hiddenPeople: Map<String, String> = emptyMap(),
     val sanctuarySoundscape: String = "",       // Soundscape.name ("" = the journey's default)

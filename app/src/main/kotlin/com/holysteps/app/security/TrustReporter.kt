@@ -84,7 +84,9 @@ object TrustReporter {
             if (!force && !notable && !proofDue && sinceSent in 0 until HEARTBEAT_MS) return
 
             val idToken = runCatching { Firebase.auth.currentUser?.getIdToken(false)?.await()?.token }.getOrNull() ?: return
-            val days = runCatching { recentDays(app) }.getOrDefault(emptyMap())
+            // Daily step totals go only for someone whose steps count somewhere (a league they joined, a shared church
+            // total, a mission) or who asked for this check (a money challenge); otherwise just the integrity flags (S15).
+            val days = if (force || com.holysteps.app.data.StepSharing.needed(app)) runCatching { recentDays(app) }.getOrDefault(emptyMap()) else emptyMap()
             withContext(Dispatchers.IO) {
                 val body = JSONObject()
                     .put("flags", JSONArray((walkFlags + stepFlags).toList()))

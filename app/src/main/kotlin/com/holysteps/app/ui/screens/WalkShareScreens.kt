@@ -59,7 +59,12 @@ enum class WalkShareStyle(val label: String, val detail: String) {
     ROUTE("Route only", "The line of your walk, no streets or names"),
     MAP("Map", "Your route on the street map"),
     STICKER("Sticker", "See-through route and numbers for stories"),
-    STATS("Stats only", "Just the numbers, no route")
+    STATS("Stats only", "Just the numbers, no route");
+
+    /** Offered in the share sheet. "Map" (a street map with street names) is hidden until a label-free map exists. */
+    val offered: Boolean get() = this != MAP
+    /** Draws the route itself (so a private zone matters). */
+    val showsRoute: Boolean get() = this != STATS
 }
 
 /** This walk as others see it, worked out with the stored settings and this walk's secret. Null until the secret is loaded. */
@@ -105,20 +110,26 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
     // The first share ever: the explainer must be read, and the trim can't go under the default.
     val firstShare = remember { !MapPrivacyStore.state.value.settings.explained }
     val minTrim = if (firstShare) WalkPrivacy.DEFAULT_TRIM_M else WalkPrivacy.MIN_TRIM_M
-    var startTrim by remember(secret) { mutableIntStateOf(((secret?.startTrimM ?: settings.trimM)).coerceIn(minTrim, WalkPrivacy.MAX_TRIM_M)) }
-    var endTrim by remember(secret) { mutableIntStateOf(((secret?.endTrimM ?: settings.trimM)).coerceIn(minTrim, WalkPrivacy.MAX_TRIM_M)) }
+    // The default at each end is the person's secret trim (400–1,000 m, drawn once on this phone) unless they set their own.
+    val defaultTrim = WalkPrivacy.effectiveTrim(settings)
+    var startTrim by remember(secret, defaultTrim) { mutableIntStateOf(((secret?.startTrimM ?: defaultTrim)).coerceIn(minTrim, WalkPrivacy.MAX_TRIM_M)) }
+    var endTrim by remember(secret, defaultTrim) { mutableIntStateOf(((secret?.endTrimM ?: defaultTrim)).coerceIn(minTrim, WalkPrivacy.MAX_TRIM_M)) }
     var hidePace by remember { mutableStateOf(settings.hidePace) }
     var hideTime by remember { mutableStateOf(settings.hideStartTime) }
     var othersView by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
     var confirmOnlyMe by remember { mutableStateOf(false) }
+    var confirmNoZone by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // Home-safe sharing: where this person's walks usually start, worked out on the phone (never sent anywhere).
+    val suggestion by produceState<WalkPrivacy.HomeSuggestion?>(null, settings.zones) { value = MapPrivacyStore.suggestHome(ctx) }
+    val hasHomeZone = settings.zones.any { it.kind == ZoneKind.HOME }
 
     val effSecret = secret?.copy(startTrimM = startTrim, endTrimM = endTrim)
     val trimmed = remember(route, settings, effSecret) { effSecret?.let { WalkPrivacy.trim(route, settings, it) } }
     val mapAllowed = trimmed != null && !trimmed.tooShort && !settings.hideMap
     var style by remember { mutableStateOf(WalkShareStyle.ROUTE) }
-    val effStyle = if (!mapAllowed) WalkShareStyle.STATS else style
+    val effStyle = if (!mapAllowed) WalkShareStyle.STATS else style.takeIf { it.offered } ?: WalkShareStyle.ROUTE
     val stats = remember(trimmed, mapAllowed, hidePace, unit) {
         when {
             trimmed == null -> null
@@ -143,7 +154,7 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
         busy = true
         scope.launch {
             // This walk's own trims are kept with it, so sharing it again later looks exactly the same.
-            MapPrivacyStore.setWalkTrims(ctx, record.id, startTrim.takeIf { it != settings.trimM }, endTrim.takeIf { it != settings.trimM })
+            MapPrivacyStore.setWalkTrims(ctx, record.id, startTrim.takeIf { it != defaultTrim }, endTrim.takeIf { it != defaultTrim })
             if (firstShare) MapPrivacyStore.update(ctx) { it.copy(explained = true) }
             val bmp = preview ?: withContext(Dispatchers.Default) { runCatching { WalkShareCard.render(ctx, p, tileWaitMs = 4_000) }.getOrNull() }
             val file = bmp?.let { withContext(Dispatchers.IO) { runCatching { VerseImage.writePng(ctx, it) }.getOrNull() } }
@@ -168,7 +179,7 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
                     .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.4f), RoundedCornerShape(14.dp)).padding(14.dp)) {
                     Text("Before you share", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Spacer(Modifier.height(4.dp))
-                    Text("Shared pictures never show where a walk starts or ends. HolySteps hides at least 400 m at each end, plus a random extra picked once for each walk, and everything inside your private zones.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("Shared pictures never show where a walk starts or ends. HolySteps hides a stretch at each end, a length picked at random just for you (400 m to 1 km), a little more or less on each walk, and everything inside your private zones.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
                     Spacer(Modifier.height(4.dp))
                     Text("The distance, time and steps on the picture count only the part people can see.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
                     Spacer(Modifier.height(10.dp))
@@ -176,6 +187,13 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
                         modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(HarmonyGoldButton)
                             .clickable { scope.launch { MapPrivacyStore.update(ctx) { it.copy(explained = true) } } }.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
+                Spacer(Modifier.height(12.dp))
+            }
+
+            // Home-safe sharing: no home zone yet, and the picture shows the route.
+            if (!hasHomeZone && effStyle.showsRoute) {
+                HomeZonePrompt(suggestion, onAdd = { lat, lon -> scope.launch { MapPrivacyStore.addHomeZone(ctx, lat, lon) } },
+                    onPick = { showSettings = true })
                 Spacer(Modifier.height(12.dp))
             }
 
@@ -215,7 +233,7 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
             Spacer(Modifier.height(14.dp))
             Text("Style", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Spacer(Modifier.height(6.dp))
-            WalkShareStyle.entries.forEach { st ->
+            WalkShareStyle.entries.filter { it.offered }.forEach { st ->
                 val enabled = mapAllowed || st == WalkShareStyle.STATS
                 val sel = effStyle == st
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp))
@@ -235,7 +253,7 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
             Text("Hide on this walk", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             TrimSlider("At the start: {0}", startTrim, minTrim, unit) { startTrim = it }
             TrimSlider("At the end: {0}", endTrim, minTrim, unit) { endTrim = it }
-            Text("Plus this walk's own random 100 to 300 m, and your private zones.", color = TextSubtle, fontSize = 11.sp)
+            Text("Give or take up to 100 m on this walk, plus your private zones.", color = TextSubtle, fontSize = 11.sp)
 
             Spacer(Modifier.height(8.dp))
             SwitchRow("Hide pace", "", hidePace) { hidePace = it }
@@ -249,7 +267,14 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
             }
             Spacer(Modifier.height(14.dp))
             Button(
-                onClick = { if (settings.audience == ShareAudience.ONLY_ME) confirmOnlyMe = true else doShare() },
+                onClick = {
+                    when {
+                        // A route with no private zone at all: only after an explicit "Share anyway" (home-safe sharing).
+                        WalkPrivacy.needsShareAnyway(settings, effStyle.showsRoute) -> confirmNoZone = true
+                        settings.audience == ShareAudience.ONLY_ME -> confirmOnlyMe = true
+                        else -> doShare()
+                    }
+                },
                 enabled = !busy && settings.explained && picture != null,
                 modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
@@ -268,6 +293,41 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
         confirmButton = { TextButton(onClick = { confirmOnlyMe = false; doShare() }) { Text("Share") } },
         dismissButton = { TextButton(onClick = { confirmOnlyMe = false }) { Text("Cancel") } }
     )
+    if (confirmNoZone) AlertDialog(
+        onDismissRequest = { confirmNoZone = false },
+        title = { Text("Share without a home zone?") },
+        text = { Text("Without a private zone, only a stretch at each end is hidden. Several pictures of walks from your door can still point to where you live. A home zone hides a whole area around it.") },
+        confirmButton = { TextButton(onClick = {
+            confirmNoZone = false
+            if (settings.audience == ShareAudience.ONLY_ME) confirmOnlyMe = true else doShare()
+        }) { Text("Share anyway") } },
+        dismissButton = { TextButton(onClick = { confirmNoZone = false; showSettings = true }) { Text("Set a home zone") } }
+    )
+}
+
+/**
+ * Home-safe sharing (D1): shown on a share with a route while there is no home zone. With a place where walks usually
+ * start (worked out on the phone), one tap hides a circle 1.2 mi (2 km) wide there; otherwise the person picks it in Map privacy.
+ */
+@Composable
+private fun HomeZonePrompt(suggestion: WalkPrivacy.HomeSuggestion?, onAdd: (Double, Double) -> Unit, onPick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface)
+        .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.4f), RoundedCornerShape(14.dp)).padding(14.dp)) {
+        Text("Hide your home first", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            if (suggestion != null) "Your walks often start or end in the same area. Hide a circle 1.2 mi (2 km) wide around it on every picture you share? The circle is kept only on this phone."
+            else "Add a home zone and nothing near your home shows on any picture you share. It is kept only on this phone.",
+            color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (suggestion != null) Text("Hide this area", color = HarmonyOnGold, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(HarmonyGoldButton)
+                    .clickable { onAdd(suggestion.lat, suggestion.lon) }.padding(horizontal = 16.dp, vertical = 8.dp))
+            ShareChip(if (suggestion != null) "Choose another place" else "Choose my home zone", false, onClick = onPick)
+        }
+    }
 }
 
 @Composable
@@ -312,9 +372,10 @@ fun MapPrivacyScreen(onBack: () -> Unit, unit: DistanceUnit = DistanceUnit.MILES
     LaunchedEffect(Unit) { MapPrivacyStore.load(ctx) }
     val st by MapPrivacyStore.state.collectAsState()
     val s = st.settings
-    var trim by remember(s.trimM) { mutableIntStateOf(s.trimM) }
+    var trim by remember(s.trimM, s.customTrim, s.secretTrimM) { mutableIntStateOf(WalkPrivacy.effectiveTrim(s)) }
     var kind by remember { mutableStateOf(ZoneKind.HOME) }
-    var radius by remember { mutableIntStateOf(WalkPrivacy.DEFAULT_ZONE_M) }
+    var radius by remember(kind) { mutableIntStateOf(WalkPrivacy.defaultRadius(kind)) }
+    val suggestion by produceState<WalkPrivacy.HomeSuggestion?>(null, s.zones) { value = MapPrivacyStore.suggestHome(ctx) }
     var picking by remember { mutableStateOf(false) }
     var pickCenter by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var pressed by remember { mutableStateOf<Pair<Double, Double>?>(null) }
@@ -334,14 +395,22 @@ fun MapPrivacyScreen(onBack: () -> Unit, unit: DistanceUnit = DistanceUnit.MILES
         Text("Hide the start and end", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text("{0} at each end".replace("{0}", lengthText(trim, unit)), color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         Slider(value = trim.toFloat(), onValueChange = { trim = ((it / 100).toInt() * 100).coerceIn(WalkPrivacy.MIN_TRIM_M, WalkPrivacy.MAX_TRIM_M) },
-            onValueChangeFinished = { val v = trim; scope.launch { MapPrivacyStore.update(ctx) { it.copy(trimM = v) } } },
+            onValueChangeFinished = { val v = trim; scope.launch { MapPrivacyStore.setCustomTrim(ctx, v) } },
             valueRange = WalkPrivacy.MIN_TRIM_M.toFloat()..WalkPrivacy.MAX_TRIM_M.toFloat(), steps = (WalkPrivacy.MAX_TRIM_M - WalkPrivacy.MIN_TRIM_M) / 100 - 1)
-        Text("Measured along your route, plus a random 100 to 300 m picked once for each walk.", color = TextSubtle, fontSize = 11.sp)
+        Text("Measured along your route, give or take up to 100 m on each walk.", color = TextSubtle, fontSize = 11.sp)
+        if (!s.customTrim) Text("This length was picked at random just for you, so nobody can work back from it.", color = TextSubtle, fontSize = 11.sp)
+        else Text("Use my random length", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(8.dp)).clickable { scope.launch { MapPrivacyStore.useSecretTrim(ctx) } }.padding(vertical = 6.dp))
 
         Spacer(Modifier.height(18.dp))
         Text("Private zones", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text("Nothing inside a zone is ever shown. Add your home, work, church, a school or family.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(8.dp))
+        if (s.zones.none { it.kind == ZoneKind.HOME }) suggestion?.let { sug ->
+            HomeZonePrompt(sug, onAdd = { lat, lon -> scope.launch { MapPrivacyStore.addHomeZone(ctx, lat, lon); note = "Zone added." } },
+                onPick = { kind = ZoneKind.HOME })
+            Spacer(Modifier.height(8.dp))
+        }
         if (s.zones.isEmpty()) Text("No zones yet.", color = TextSubtle, fontSize = 13.sp)
         s.zones.forEach { z ->
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp)).background(BgSurface)
@@ -534,7 +603,8 @@ object WalkShareCard {
         ShareStamp.drawQr(c, com.holysteps.app.data.AppLinks.shareUrl("walk_map"), w - margin - qr, footTop, qr)
         val left = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 28f; color = (INK and 0x00FFFFFF) or (200 shl 24) }
         c.drawText(tr("Get HolySteps free:"), margin, footTop + qr * 0.42f, left)
-        c.drawText(ShareStamp.shortLink(), margin, footTop + qr * 0.62f, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 30f; color = GOLD; typeface = Typeface.DEFAULT_BOLD })
+        // No referral code on walk pictures (one stable code would tie a person's walks together).
+        c.drawText(ShareStamp.shortLinkFor(""), margin, footTop + qr * 0.62f, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 30f; color = GOLD; typeface = Typeface.DEFAULT_BOLD })
         c.drawText("HOLYSTEPS", margin, footTop + qr * 0.95f, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 26f; color = (INK and 0x00FFFFFF) or (170 shl 24); typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.25f })
         return bmp
     }
@@ -569,16 +639,21 @@ object WalkShareCard {
     }
 
     private fun drawPieces(c: android.graphics.Canvas, pieces: List<List<RoutePoint>>, proj: (RoutePoint) -> Pair<Float, Float>, casing: Int, ink: Int, casingW: Float, lineW: Float) {
-        val paths = pieces.map { piece -> Path().apply { piece.forEachIndexed { i, pt -> val (x, y) = proj(pt); if (i == 0) moveTo(x, y) else lineTo(x, y) } } }
-        val stroke = { col: Int, wd: Float -> Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = col; strokeWidth = wd; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND } }
-        paths.forEach { c.drawPath(it, stroke(casing, casingW)) }
-        paths.forEach { c.drawPath(it, stroke(ink, lineW)) }
-        // Small dots where the visible route begins and ends (these are trimmed points, not the real start or finish).
-        val first = pieces.first().first(); val last = pieces.last().last()
-        listOf(first to 0xFF4ADE80.toInt(), last to 0xFFFB7185.toInt()).forEach { (pt, col) ->
-            val (x, y) = proj(pt)
-            c.drawCircle(x, y, lineW * 1.3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
-            c.drawCircle(x, y, lineW * 0.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+        // No start or finish dots: a dot marks the exact place the hidden part begins. Each piece's ends fade out instead
+        // (WalkShareRules), so nothing points at the gap.
+        val projected = pieces.map { piece -> piece.map(proj) }
+        val fade = WalkShareRules.fadeLength(projected)
+        val strokes = projected.flatMap { WalkShareRules.fadedStrokes(it, fade) }
+        for ((col, wd) in listOf(casing to casingW, ink to lineW)) {
+            val baseAlpha = (col ushr 24) and 0xFF
+            strokes.forEach { st ->
+                val path = Path().apply { st.points.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x, y) else lineTo(x, y) } }
+                val a = (baseAlpha * st.alpha).toInt().coerceIn(0, 255)
+                c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE; color = (col and 0x00FFFFFF) or (a shl 24); strokeWidth = wd
+                    strokeCap = Paint.Cap.BUTT; strokeJoin = Paint.Join.ROUND
+                })
+            }
         }
     }
 

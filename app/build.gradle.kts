@@ -235,6 +235,10 @@ dependencies {
     // exceptions before MainActivity/AppViewModel ever run — including a
     // crash this early in app startup.
     implementation("com.google.firebase:firebase-crashlytics")
+    // Firebase App Check (monitor mode; not enforced yet): proves requests come from the real app on a real phone.
+    // Play Integrity in store builds; the debug provider only in debug builds (loaded by name, see AppCheckSetup).
+    implementation("com.google.firebase:firebase-appcheck-playintegrity")
+    debugImplementation("com.google.firebase:firebase-appcheck-debug")
 
     // Live Rooms: voice rooms inside the app's groups, through our own LiveKit server (open source, Apache-2.0).
     // Audio only; the screen-share service it ships with is removed in AndroidManifest.xml.

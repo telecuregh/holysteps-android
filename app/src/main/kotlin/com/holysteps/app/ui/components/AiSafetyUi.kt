@@ -109,7 +109,7 @@ private fun CrisisButton(label: String, filled: Boolean, onClick: () -> Unit) {
 
 /** The "Use my health info in coaching" switch for Settings. Turning it on opens [AiHealthConsentDialog] first. */
 @Composable
-fun AiHealthContextSwitch(on: Boolean, aiOn: Boolean, onChange: (Boolean) -> Unit) {
+fun AiHealthContextSwitch(on: Boolean, aiOn: Boolean, onChange: (Boolean) -> Unit, offReason: String = "Smart features are off, so nothing is sent.") {
     var asking by remember { mutableStateOf(false) }
     if (asking) AiHealthConsentDialog(onAllow = { asking = false; onChange(true) }, onDismiss = { asking = false })
     Row(
@@ -122,7 +122,7 @@ fun AiHealthContextSwitch(on: Boolean, aiOn: Boolean, onChange: (Boolean) -> Uni
             Text(AiHealthContext.CONSENT_TITLE, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 when {
-                    !aiOn -> "Smart features are off, so nothing is sent."
+                    !aiOn -> offReason
                     on -> "On: your cycle, mood check-ins, stressors, journal and prayer text and ring numbers go with AI requests. Tap to turn off."
                     else -> "Off: no health details go to the AI service."
                 }, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp

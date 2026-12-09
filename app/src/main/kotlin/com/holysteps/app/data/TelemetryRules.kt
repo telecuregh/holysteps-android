@@ -189,6 +189,15 @@ object TelemetryRules {
         else -> "sideload"
     }
 
+    /**
+     * Pure: is the screen timeline on? [saved] is this switch's own answer (null: never touched), [oldChoice] the old
+     * "Share how I use HolySteps" answer. Off unless the person said yes (privacy promise: off by default).
+     */
+    fun timelineOn(saved: Boolean?, oldChoice: Boolean?): Boolean = saved ?: (oldChoice == true)
+
+    /** Pure: the model's friendly name for the hello, from the model code alone (never the phone's own name). */
+    fun modelName(manufacturer: String?, model: String?): String? = friendlyName(manufacturer, model, null)
+
     /** Pure: a tablet is 600 dp or wider at its narrowest. */
     fun deviceClass(smallestScreenWidthDp: Int): String = if (smallestScreenWidthDp >= 600) "tablet" else "phone"
 

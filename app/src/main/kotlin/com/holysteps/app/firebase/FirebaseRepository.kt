@@ -156,16 +156,12 @@ class FirebaseRepository {
      *  premium fields (written only by the server or a valid license redemption)
      *  and banned/adminGrantedPremium (owned by the admin console) are left
      *  completely untouched no matter what [doc] contains. */
-    suspend fun upsertPublicProfile(uid: String, doc: PublicUserDoc) {
+    suspend fun upsertPublicProfile(uid: String, doc: PublicUserDoc, clearOldTotals: Boolean = false) {
         db.collection("users").document(uid).set(
-            mapOf(
-                "displayName" to doc.displayName,
-                "prayerStreak" to doc.prayerStreak,
-                "weeklySteps" to doc.weeklySteps,
-                "duelRating" to doc.duelRating,
-                "lastActiveAt" to doc.lastActiveAt,
-                "appVersion" to doc.appVersion
-            ),
+            ProfileFields.privateProfile(doc.displayName, doc.duelRating, doc.lastActiveAt, doc.appVersion) +
+                // Step totals and the prayer streak are no longer kept on the account (S15; nothing reads them): the
+                // values earlier versions sent are deleted once (firestore.rules NO_PROFILE_TOTALS needs them gone).
+                (if (clearOldTotals) ProfileFields.OLD_TOTALS.associateWith { FieldValue.delete() } else emptyMap()),
             com.google.firebase.firestore.SetOptions.merge()
         ).await()
         // The only part of the account other people can read: name + duel rating. Written separately so a problem
@@ -399,6 +395,23 @@ class FirebaseRepository {
     /** Takes this account's row out of a league (the rules let a member delete only their own row). */
     suspend fun removeLeagueMember(leagueId: String, uid: String) {
         db.collection("leagues").document(leagueId).collection("members").document(uid).delete().await()
+    }
+
+    /**
+     * Leaves a league (opt-out, LeagueConsent): this account's row (name and steps) is deleted, then its uid is taken off
+     * the league's member list (firestore.rules allows exactly that: removing only yourself). The row goes first and
+     * must succeed; the member list is best-effort (already off it, or a league from an older week).
+     */
+    suspend fun leaveLeague(leagueId: String, uid: String) {
+        removeLeagueMember(leagueId, uid)
+        try {
+            db.collection("leagues").document(leagueId).update("memberUids", FieldValue.arrayRemove(uid)).await()
+        } catch (e: Exception) { Log.w(TAG, "leaveLeague: memberUids (non-fatal)", e) }
+    }
+
+    /** The person's league choice on their own account (users/{uid}.leagueOptIn), which firestore.rules checks. */
+    suspend fun setLeagueOptIn(uid: String, optedIn: Boolean) {
+        db.collection("users").document(uid).set(mapOf(ProfileFields.LEAGUE_OPT_IN to optedIn), com.google.firebase.firestore.SetOptions.merge()).await()
     }
 
     fun observeLeagueMembers(leagueId: String): Flow<List<Pair<String, LeagueMemberDoc>>> =
@@ -1641,3 +1654,20 @@ private const val DUEL_QUEUE_FRESH_MS = 20_000L
 
 /** A duel older than this that never finished is treated as over. */
 private const val DUEL_STALE_MS = 15 * 60_000L
+
+/**
+ * The fields the app writes on users/{uid} (owner-only). Pure, so the S15 rule is tested on a computer
+ * (PrivacyGuardsTest): no step totals or prayer streak, ever.
+ */
+object ProfileFields {
+    const val LEAGUE_OPT_IN = "leagueOptIn"
+    /** Sent by versions before Dec 2026; now deleted once and never sent again. */
+    val OLD_TOTALS = listOf("weeklySteps", "prayerStreak")
+
+    fun privateProfile(displayName: String, duelRating: Int, lastActiveAt: Long, appVersion: String): Map<String, Any> = mapOf(
+        "displayName" to displayName,
+        "duelRating" to duelRating,
+        "lastActiveAt" to lastActiveAt,
+        "appVersion" to appVersion
+    )
+}

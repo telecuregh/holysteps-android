@@ -19,7 +19,8 @@ object AppLinks {
      * sharer's ref code, so installs from shares can be counted (POST /api/attribution after install).
      */
     fun shareUrl(content: String): String {
-        val ref = refCode()
+        // Walk shares carry no ref code: one stable code would tie a person's walks together (WalkShareRules).
+        val ref = if (WalkShareRules.carriesRef(content)) refCode() else ""
         return "$GET_URL?utm_source=share&utm_content=" + android.net.Uri.encode(content) + if (ref.isNotEmpty()) "&r=$ref" else ""
     }
 
@@ -33,14 +34,15 @@ object AppLinks {
             .joinToString("") { "%02x".format(it) }.take(10).uppercase(java.util.Locale.US)
     }.getOrDefault("")
 
-    fun route(scheme: String?, host: String?, path: String?, query: String? = null): String? = when {
+    fun route(scheme: String?, host: String?, path: String?, query: String? = null, fragment: String? = null): String? = when {
         scheme.equals(SCHEME, ignoreCase = true) && host.equals("open", ignoreCase = true) && path == "/pricing" -> "pricing"
-        // Invites: https://holysteps.org/join?c=… (QR codes and shared links) or holysteps://join?c=… (the
-        // invite page's "Open in HolySteps" button). Only a well-formed code reaches the join screen, which asks first.
+        // Invites: https://holysteps.org/join#c=… (QR codes and shared links; the code after "#" never reaches a server),
+        // the older …/join?c=…, or holysteps://join?c=… (the invite page's "Open in HolySteps" button). Only a
+        // well-formed code reaches the join screen, which asks first.
         scheme.equals("https", ignoreCase = true) && host.equals(InviteLinks.HOST, ignoreCase = true) && (path == "/join" || path == "/join/") ->
-            query?.let { InviteLinks.fromQuery(it) }?.let { InviteLinks.route(it) }
+            InviteLinks.fromParts(query, fragment)?.let { InviteLinks.route(it) }
         scheme.equals(SCHEME, ignoreCase = true) && host.equals("join", ignoreCase = true) && (path.isNullOrEmpty() || path == "/") ->
-            query?.let { InviteLinks.fromQuery(it) }?.let { InviteLinks.route(it) }
+            InviteLinks.fromParts(query, fragment)?.let { InviteLinks.route(it) }
         else -> null
     }
 }

@@ -50,6 +50,11 @@ fun LeaguesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 Text(leagueTierName(leagues.tier, faith) + " League", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
         }
+        // Leagues are opt-in (LeagueConsent): nothing is sent until the person joins here.
+        if (!leagues.joined) {
+            LeagueJoinCard(leagues.nickname, onJoin = { showName -> viewModel.joinLeague(showName) }, onNotNow = onBack)
+            return
+        }
         // The whole ladder, lowest to highest, with this week's place on it.
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             (6 downTo 1).forEach { t ->
@@ -118,9 +123,55 @@ fun LeaguesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 LeagueRow(rank = index + 1, standing = s, total = leagues.standings.size,
                     sameName = leagues.standings.count { it.displayName == s.displayName } > 1)
             }
+            item { LeagueSettings(leagues, onShowName = { viewModel.setLeagueShowName(it) }, onLeave = { viewModel.leaveLeague() }) }
             item { Spacer(Modifier.height(80.dp)) }
         }
     }
+}
+
+/** The consent to join (LeagueConsent): what is shared, with whom, and how to stop. Nickname by default. */
+@Composable
+private fun LeagueJoinCard(nickname: String, onJoin: (Boolean) -> Unit, onNotNow: () -> Unit) {
+    var showName by remember { mutableStateOf(false) }
+    GlassCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth(), glow = HarmonyGoldButton, warm = true) {
+        Text(LeagueConsent.TITLE, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(LeagueConsent.BODY, color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(10.dp))
+        if (nickname.isNotBlank() && !showName) Text(LeagueConsent.NICK_NOTE.replace("{0}", nickname), color = TextMuted, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(LeagueConsent.NAME_CHOICE, color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Switch(checked = showName, onCheckedChange = { showName = it })
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = onNotNow, modifier = Modifier.weight(1f)) { Text(LeagueConsent.NOT_NOW) }
+            Button(onClick = { onJoin(showName) }, modifier = Modifier.weight(1f)) { Text(LeagueConsent.JOIN) }
+        }
+    }
+}
+
+/** Under the standings: name or nickname, and leaving (which deletes this account's row). */
+@Composable
+private fun LeagueSettings(leagues: LeagueUiState, onShowName: (Boolean) -> Unit, onLeave: () -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(LeagueConsent.NAME_CHOICE, color = TextPrimary, fontSize = 14.sp)
+                if (!leagues.showName && leagues.nickname.isNotBlank()) Text(LeagueConsent.NICK_NOTE.replace("{0}", leagues.nickname), color = TextMuted, fontSize = 12.sp)
+            }
+            Switch(checked = leagues.showName, onCheckedChange = onShowName)
+        }
+        TextButton(onClick = { confirm = true }) { Text(LeagueConsent.LEAVE, color = TextMuted, fontSize = 13.sp) }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(LeagueConsent.LEAVE + "?") },
+        text = { Text("Your name and steps are removed from this league, and nothing more is sent.") },
+        confirmButton = { TextButton(onClick = { confirm = false; onLeave() }) { Text(LeagueConsent.LEAVE) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
+    )
 }
 
 @Composable

@@ -109,7 +109,7 @@ object MomentShareCard {
         val footTop = h - margin - qr
         ShareStamp.drawQr(c, AppLinks.shareUrl(m.kind), w - margin - qr, footTop, qr)
         val linkPaint = paint(if (tall) 30f else 27f, GOLD, bold = true)
-        val linkText = ShareStamp.shortLink()
+        val linkText = if (com.holysteps.app.data.WalkShareRules.carriesRef(m.kind)) ShareStamp.shortLink() else ShareStamp.shortLinkFor("")
         val textRight = w - margin - qr - 30f
         val linkSize = linkPaint.measureText(linkText)
         if (linkSize > textRight - margin) linkPaint.textSize *= (textRight - margin) / linkSize
