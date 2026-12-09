@@ -299,6 +299,8 @@ object PrefKeys {
     /** "Use AI features": off = no chat, no AI-written notes, nothing sent to the AI service. Default on. */
     val AI_FEATURES            = booleanPreferencesKey("ai_features_on")
     val AI_USE_MY_DATA         = booleanPreferencesKey("ai_use_my_data")
+    /** The Dec 2026 AI default change was applied to this install once (AiDataUse.usedBefore). */
+    val AI_DEFAULTS_SORTED     = booleanPreferencesKey("ai_defaults_sorted_2026_12")
     /** "Use my health info in coaching": off (default) = no cycle, mood, journal, prayer or ring data in any AI prompt. */
     val AI_HEALTH_CONTEXT      = booleanPreferencesKey("ai_health_context")
     val SANCTUARY_SOUNDSCAPE   = stringPreferencesKey("sanctuary_soundscape")
@@ -592,7 +594,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = FirebaseRepository()
 
     private val _leagues = MutableStateFlow(LeagueUiState(
-        joined = LeagueConsent.optedIn(app), showName = LeagueConsent.showName(app), nickname = LeagueConsent.nickname(app)))
+        joined = LeagueConsent.inLeague(app), askKeep = LeagueConsent.askingToKeep(app),
+        showName = LeagueConsent.showName(app), nickname = LeagueConsent.nickname(app)))
     val leagues: StateFlow<LeagueUiState> = _leagues.asStateFlow()
 
     private val _faithLeagues = MutableStateFlow(FaithLeagueUiState())
@@ -663,6 +666,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun closeCheckIn() { _showCheckIn.value = false }
 
     init {
+        // AI defaults changed (off for new people). Someone who already used AI keeps it on, saved once so it no longer
+        // depends on their chat history; "Use my data with AI" starts off for them, and they are told so once.
+        viewModelScope.launch {
+            var tell = false
+            runCatching {
+                dataStore.edit { p ->
+                    if (p[PrefKeys.AI_DEFAULTS_SORTED] == true) return@edit
+                    if (p[PrefKeys.AI_FEATURES] == null && AiDataUse.usedBefore(p[PrefKeys.CHAT_HISTORY], p[PrefKeys.WELLNESS_CHAT_HISTORY], p[PrefKeys.COACH_NOTE_DATE])) {
+                        p[PrefKeys.AI_FEATURES] = true
+                        tell = p[PrefKeys.AI_USE_MY_DATA] == null
+                    }
+                    p[PrefKeys.AI_DEFAULTS_SORTED] = true
+                }
+            }
+            if (tell) notice(AiDataUse.KEPT_ON_NOTICE)
+        }
         // A free listener who plays a paid recording is shown the plans, never asked to sign in.
         viewModelScope.launch { com.holysteps.app.audio.SanctuaryEngine.planNeeded.collect { showPaywall(PaywallReason.PREMIUM_AUDIO) } }
         // Before this phone signs in to another account: take the old identity's row out of this week's league
@@ -976,13 +995,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // uid is stable for the life of the install under anonymous auth.
                 if (!socialFeaturesLoaded) {
                     socialFeaturesLoaded = true
-                    // Leagues are opt-in (LeagueConsent): only someone who joined is loaded; an account placed in a league
-                    // automatically by an earlier version is taken out of it, once.
+                    // Leagues are opt-in (LeagueConsent): only someone who joined is loaded. Someone who was already
+                    // playing keeps their place and level, shown as their nickname, until they answer "Keep competing in
+                    // leagues?"; an account placed in a league automatically that never played is taken out of it, once.
                     if (LeagueConsent.optedIn(getApplication())) loadLeague()
                     else viewModelScope.launch {
-                        LeagueConsent.removeAutoRow(getApplication(), uid) { leagueId ->
+                        val asking = LeagueConsent.sortEarlierMembers(getApplication(), uid) { leagueId ->
                             repo.setLeagueOptIn(uid, false)
                             if (leagueId != null) repo.leaveLeague(leagueId, uid)
+                        }
+                        if (asking) {
+                            _leagues.update { it.copy(joined = true, askKeep = true) }
+                            loadLeague()
                         }
                     }
                     loadMyFaithLeagues()
@@ -1360,7 +1384,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         walkGoals = WalkGoals.parse(prefs[PrefKeys.WALK_GOALS]),
                         walkShowPace = prefs[PrefKeys.WALK_SHOW_PACE] ?: false,
                         sanctuaryVoice = prefs[PrefKeys.SANCTUARY_VOICE] ?: "",
-                        aiFeaturesOn = prefs[PrefKeys.AI_FEATURES] ?: false,   // off until the person turns it on
+                        // Off until the person turns it on; someone who already used AI keeps it on (AiDataUse.usedBefore).
+                        aiFeaturesOn = prefs[PrefKeys.AI_FEATURES] ?: AiDataUse.usedBefore(prefs[PrefKeys.CHAT_HISTORY], prefs[PrefKeys.WELLNESS_CHAT_HISTORY], prefs[PrefKeys.COACH_NOTE_DATE]),
                         aiHealthContext = prefs[PrefKeys.AI_HEALTH_CONTEXT] ?: false,
                         aiUseMyData = prefs[PrefKeys.AI_USE_MY_DATA] ?: false,
                         hiddenPeople = HiddenPeople.parse(prefs[PrefKeys.HIDDEN_PEOPLE]),
@@ -4140,6 +4165,17 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
     fun playPlanPrice(item: WebStore.Item): String? = billingManager.formattedPlanPrice(item)
 
     /**
+     * Google Play build: buying Complete replaces at most one Play plan. True when it would replace everything this
+     * person pays for (nothing yet, or exactly one plan and it is a Play plan); false means other plans (a second Play
+     * plan, a website, Couple, Family or Church plan, a code) keep renewing where they were bought, so the app must not
+     * call it an upgrade.
+     */
+    fun playCompleteReplacesAll(runningPlans: Int, sharedPlan: Boolean): Boolean {
+        val play = billingManager.ownedSinglePlanCount()
+        return !sharedPlan && (runningPlans == 0 || (play == 1 && runningPlans <= 1))
+    }
+
+    /**
      * Play Billing plans this Play account owns ([fresh]: just bought). The server checks each with Google and runs its
      * plans on the account; the account doc then switches them on here by itself (see the users/{uid} observer).
      */
@@ -5336,12 +5372,14 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     fun loadLeague() {
         val uid = _state.value.firebaseUid
         if (uid.isBlank()) return
-        if (!LeagueConsent.optedIn(getApplication())) { _leagues.update { it.copy(loading = false, joined = false) }; return }
+        if (!LeagueConsent.inLeague(getApplication())) { _leagues.update { it.copy(loading = false, joined = false, askKeep = false) }; return }
+        val askingToKeep = LeagueConsent.askingToKeep(getApplication())
         leagueJob?.cancel()
         leagueJob = viewModelScope.launch {
             // The person's choice goes on their account first (users/{uid}.leagueOptIn), which firestore.rules checks
             // before letting anyone find or join a league. Writes keep their order, so a slow one still lands first.
-            if (!leagueOptInSynced) {
+            // An earlier player who hasn't answered yet has made no choice, so nothing is written for them.
+            if (!leagueOptInSynced && !askingToKeep) {
                 val ok = try { kotlinx.coroutines.withTimeoutOrNull(10_000) { repo.setLeagueOptIn(uid, true) } != null } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
                 leagueOptInSynced = ok
             }
@@ -5407,9 +5445,10 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         val leagueId = _leagues.value.leagueId.ifBlank { return }
         if (AppIntegrity.tampered) return   // a changed copy of the app doesn't post to leaderboards
         val ctx = getApplication<android.app.Application>()
-        if (!LeagueConsent.optedIn(ctx)) return   // only someone who joined (LeagueConsent)
-        // A nickname ("Walker 4821") unless the person chose to show their name.
-        val display = LeagueConsent.displayName(LeagueConsent.showName(ctx), _state.value.firebaseDisplayName.ifBlank { defaultPublicName() }, LeagueConsent.nickname(ctx))
+        if (!LeagueConsent.inLeague(ctx)) return   // only someone who joined, or an earlier player not asked yet (LeagueConsent)
+        // A nickname ("Walker 4821") unless the person chose to show their name; always the nickname while an earlier
+        // player hasn't answered "Keep competing in leagues?".
+        val display = LeagueConsent.displayName(LeagueConsent.showName(ctx) && LeagueConsent.optedIn(ctx), _state.value.firebaseDisplayName.ifBlank { defaultPublicName() }, LeagueConsent.nickname(ctx))
         val week = _leagues.value.weekStart.ifBlank { currentWeekStart() }
         val measured = _state.value.groupStepHistory
         val counted = weeklyStepsFromHistory(measured, week)
@@ -5443,14 +5482,15 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
     fun joinLeague(showName: Boolean) {
         val ctx = getApplication<android.app.Application>()
         LeagueConsent.set(ctx, optedIn = true, showName = showName)
-        _leagues.update { it.copy(joined = true, loading = true, showName = showName, nickname = LeagueConsent.nickname(ctx)) }
+        _leagues.update { it.copy(joined = true, askKeep = false, loading = true, showName = showName, nickname = LeagueConsent.nickname(ctx)) }
         loadLeague()
     }
 
     /** Shows the person's name, or their nickname again, in the league from the next update. */
     fun setLeagueShowName(showName: Boolean) {
         val ctx = getApplication<android.app.Application>()
-        LeagueConsent.set(ctx, optedIn = LeagueConsent.optedIn(ctx), showName = showName)
+        if (!LeagueConsent.optedIn(ctx)) return   // an earlier player answers "Keep competing in leagues?" first
+        LeagueConsent.setShowName(ctx, showName)
         _leagues.update { it.copy(showName = showName) }
         syncLeagueProgress()
     }

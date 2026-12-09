@@ -35,15 +35,38 @@ class PrivacyGuardsTest {
         assertEquals("Walker 1234", LeagueConsent.displayName(showName = true, realName = "  ", nickname = "Walker 1234"))
         // Every way into a league checks the person's own choice first, and the row only ever carries the nickname or
         // the name they chose to show.
-        assertTrue(body("data/AppViewModel.kt", "loadLeague").contains("LeagueConsent.optedIn"))
+        assertTrue(body("data/AppViewModel.kt", "loadLeague").contains("LeagueConsent.inLeague"))
         assertTrue(body("data/AppViewModel.kt", "loadLeague").contains("setLeagueOptIn(uid, true)"))
+        assertTrue("no opt-in is written for someone who hasn't chosen", body("data/AppViewModel.kt", "loadLeague").contains("!askingToKeep"))
         val sync = body("data/AppViewModel.kt", "syncLeagueProgress")
-        assertTrue(sync.contains("LeagueConsent.optedIn") && sync.contains("LeagueConsent.displayName"))
+        assertTrue(sync.contains("LeagueConsent.inLeague") && sync.contains("LeagueConsent.displayName"))
+        // Until an earlier player answers, only the nickname shows (their name needs them to have joined).
+        assertTrue(sync.contains("LeagueConsent.showName(ctx) && LeagueConsent.optedIn(ctx)"))
         // Leaving deletes the row and takes the uid off the list (the rules' leave flow), and says no on the account.
         val leave = body("firebase/FirebaseRepository.kt", "leaveLeague")
         assertTrue(leave.contains("removeLeagueMember") && leave.contains("arrayRemove(uid)"))
         assertTrue(body("data/AppViewModel.kt", "leaveLeague").contains("setLeagueOptIn(uid, false)"))
         assertEquals("leagueOptIn", ProfileFields.LEAGUE_OPT_IN)
+    }
+
+    // ── Owner rule (Dec 8, 23:25): earlier league players keep their place and are asked ──────────────────────────
+
+    @Test fun earlierLeaguePlayersAreAskedAndKeepTheirPlace() {
+        // Opened Leagues, or moved a level by competing: played. Placed automatically and never looked: not played.
+        assertTrue(LeagueConsent.playedBefore(hadLeague = true, sawLeagues = true, tier = DEFAULT_LEAGUE_TIER))
+        assertTrue(LeagueConsent.playedBefore(hadLeague = true, sawLeagues = false, tier = DEFAULT_LEAGUE_TIER - 1))
+        assertTrue(LeagueConsent.playedBefore(hadLeague = true, sawLeagues = false, tier = DEFAULT_LEAGUE_TIER + 1))
+        assertFalse(LeagueConsent.playedBefore(hadLeague = true, sawLeagues = false, tier = DEFAULT_LEAGUE_TIER))
+        assertFalse(LeagueConsent.playedBefore(hadLeague = true, sawLeagues = false, tier = null))
+        assertFalse("not in a league now: nobody is put back in one", LeagueConsent.playedBefore(hadLeague = false, sawLeagues = true, tier = 2))
+        // Sign-in sorts earlier members (keep and ask, or take out) instead of taking everyone out.
+        val vm = src("data/AppViewModel.kt")
+        assertTrue(vm.contains("LeagueConsent.sortEarlierMembers("))
+        assertFalse(vm.contains("LeagueConsent.removeAutoRow("))
+        // The level is never reset by the opt-in work.
+        val consent = src("data/LeagueConsent.kt")
+        assertFalse(consent.contains("remove(PrefKeys.LEAGUE_TIER)") || consent.contains("[PrefKeys.LEAGUE_TIER] ="))
+        assertEquals("Keep competing in leagues?", LeagueConsent.KEEP_TITLE)
     }
 
     // ── S15: no step totals or prayer streak on the account; trust days only for step groups ─────────────────────────
@@ -68,7 +91,13 @@ class PrivacyGuardsTest {
     @Test fun aiIsOffByDefaultAndSendsNoDataUnlessAllowed() {
         val s = AppState()
         assertFalse(s.aiFeaturesOn); assertFalse(s.aiUseMyData); assertFalse(s.aiHealthContext)
-        assertTrue(src("data/AppViewModel.kt").contains("aiFeaturesOn = prefs[PrefKeys.AI_FEATURES] ?: false"))
+        // Off for new people; someone who already used AI keeps it on (owner rule), with "Use my data" off.
+        assertTrue(src("data/AppViewModel.kt").contains("aiFeaturesOn = prefs[PrefKeys.AI_FEATURES] ?: AiDataUse.usedBefore("))
+        assertFalse("a new install has no AI history", AiDataUse.usedBefore(null, null, null))
+        assertFalse(AiDataUse.usedBefore("[]", " [] ", ""))
+        assertTrue(AiDataUse.usedBefore("[{\"role\":\"user\"}]", null, null))
+        assertTrue(AiDataUse.usedBefore(null, "[{}]", null))
+        assertTrue(AiDataUse.usedBefore(null, null, "2026-12-01"))
         assertTrue(src("data/AppViewModel.kt").contains("aiUseMyData = prefs[PrefKeys.AI_USE_MY_DATA] ?: false"))
         // Notes and the walk check need both switches; health needs all three.
         assertFalse(AiDataUse.mayUseActivity(aiOn = true, useMyData = false))

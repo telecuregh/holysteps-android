@@ -18,6 +18,19 @@ object AiDataUse {
     const val SWITCH_AI_OFF = "Smart features are off, so nothing is sent."
     const val WALK_CHECK_NEEDS_DATA = "A coach note on this walk sends its distance, time and pace to the AI service. Turn on \"Use my data with AI\" in Profile to use it."
 
+    /** One-time notice for someone who already used AI before this change: AI stays on, "Use my data" starts off. */
+    const val KEPT_ON_NOTICE = "AI chat is still on. It now sends only what you type. To include your name, goals, steps and walks, turn on \"Use my data with AI\" in Profile."
+
+    /**
+     * Owner rule (Dec 8, 23:25): someone who already used AI keeps it on; only "Use my data" starts off. Earlier
+     * versions had AI on by default and saved nothing until the person changed the switch, so "already used" is read
+     * from what only the AI leaves behind: a saved chat (either mode) or an AI-written coach note.
+     */
+    fun usedBefore(chatJson: String?, wellnessChatJson: String?, coachNoteDate: String?): Boolean {
+        fun hasMessages(j: String?) = !j.isNullOrBlank() && j.trim() != "[]"
+        return hasMessages(chatJson) || hasMessages(wellnessChatJson) || !coachNoteDate.isNullOrBlank()
+    }
+
     /** AI-written daily notes (reflection, coach note) and the walk check: these send activity data, so both switches. */
     fun mayUseActivity(aiOn: Boolean, useMyData: Boolean): Boolean = aiOn && useMyData
 

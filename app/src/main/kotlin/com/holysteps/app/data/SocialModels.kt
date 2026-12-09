@@ -261,6 +261,8 @@ data class LeagueUiState(
     val lastResult: String = "",   // "Promoted to Silver!" shown once after a rollover, then cleared
     /** The person chose to join (LeagueConsent); leagues are opt-in. */
     val joined: Boolean = false,
+    /** An earlier player who hasn't answered "Keep competing in leagues?" yet: in their league, shown as the nickname. */
+    val askKeep: Boolean = false,
     /** Their name shows instead of [nickname]. */
     val showName: Boolean = false,
     val nickname: String = ""

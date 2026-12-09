@@ -171,6 +171,8 @@ object Backup {
         "rhythms", "sermon_reflection", "spirit_stress", "engagement", "listen_planner", "declaration_planner", "breath_advisor", "breath_haptics", AppTelemetry.SHARE_PREFS,
         "cycle_lock", "training_voice", "voice_pace", "form_coach", "home_shortcuts", "right_now", "first_week",
         "habit_circle_help", "live_rooms", "sermon_takes", LeagueConsent.PREFS,
+        // Walking-streak badges and step pledges earned before patent design-around P2 (kept for good).
+        LegacyStreakBadges.PREFS,
         // Left out on purpose: what belongs to this phone or this install (step_guard, step_trust, trust_report, route_seal,
         // push_registry, hs_update, play_updates, update_check, hs_home, health_connect, site_block_watch, content_keys,
         // plan_overrides, feature_use, env_log, my_music, sermon_audio, duel_alerts' topic sign-up), to the account on the
@@ -458,6 +460,8 @@ object Backup {
                 parseStepLedger(p[PrefKeys.BG_STEP_LEDGER] ?: "")))
         }
         BabyStore.restoreRaw(app) { p -> decodeInto(p, snapshot.optJSONObject("baby"), emptySet()) }
+        // A backup from before patent design-around P2 has no badge note: take it again from the restored data.
+        if (snapshot.optJSONObject("shared")?.has(LegacyStreakBadges.PREFS) != true) runCatching { LegacyStreakBadges.forgetAfterOlderRestore(app) }
         snapshot.optJSONObject("shared")?.let { shared ->
             for (name in SHARED_FILES) {
                 val obj = shared.optJSONObject(name) ?: continue

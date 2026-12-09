@@ -55,6 +55,8 @@ fun LeaguesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
             LeagueJoinCard(leagues.nickname, onJoin = { showName -> viewModel.joinLeague(showName) }, onNotNow = onBack)
             return
         }
+        // Someone who was already playing before leagues were opt-in keeps their place and is asked once.
+        if (leagues.askKeep) LeagueKeepCard(leagues.nickname, onKeep = { viewModel.joinLeague(showName = false) }, onLeave = { viewModel.leaveLeague() })
         // The whole ladder, lowest to highest, with this week's place on it.
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             (6 downTo 1).forEach { t ->
@@ -123,7 +125,7 @@ fun LeaguesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 LeagueRow(rank = index + 1, standing = s, total = leagues.standings.size,
                     sameName = leagues.standings.count { it.displayName == s.displayName } > 1)
             }
-            item { LeagueSettings(leagues, onShowName = { viewModel.setLeagueShowName(it) }, onLeave = { viewModel.leaveLeague() }) }
+            if (!leagues.askKeep) item { LeagueSettings(leagues, onShowName = { viewModel.setLeagueShowName(it) }, onLeave = { viewModel.leaveLeague() }) }
             item { Spacer(Modifier.height(80.dp)) }
         }
     }
@@ -147,6 +149,21 @@ private fun LeagueJoinCard(nickname: String, onJoin: (Boolean) -> Unit, onNotNow
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = onNotNow, modifier = Modifier.weight(1f)) { Text(LeagueConsent.NOT_NOW) }
             Button(onClick = { onJoin(showName) }, modifier = Modifier.weight(1f)) { Text(LeagueConsent.JOIN) }
+        }
+    }
+}
+
+/** "Keep competing in leagues?" for someone who was already playing (LeagueConsent): their place is kept meanwhile. */
+@Composable
+fun LeagueKeepCard(nickname: String, onKeep: () -> Unit, onLeave: () -> Unit, modifier: Modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+    GlassCard(modifier = modifier.fillMaxWidth(), glow = HarmonyGoldButton, warm = true) {
+        Text(LeagueConsent.KEEP_TITLE, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(LeagueConsent.KEEP_BODY.replace("{0}", nickname), color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = onLeave, modifier = Modifier.weight(1f)) { Text(LeagueConsent.KEEP_NO) }
+            Button(onClick = onKeep, modifier = Modifier.weight(1f)) { Text(LeagueConsent.KEEP_YES) }
         }
     }
 }

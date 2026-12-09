@@ -654,6 +654,21 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 }
             }
 
+            // "Keep competing in leagues?": asked once, for someone who was already playing before leagues were opt-in
+            // (LeagueConsent). Their place stays meanwhile, shown as their nickname; the Leagues screen keeps asking.
+            val leaguesUi by vm.leagues.collectAsState()
+            var keepPromptDone by remember { mutableStateOf(!com.holysteps.app.data.LeagueConsent.keepPromptDue(appContext)) }
+            if (leaguesUi.askKeep && state.hasCompletedOnboarding && !keepPromptDone) {
+                val close = { keepPromptDone = true; com.holysteps.app.data.LeagueConsent.markKeepPrompted(appContext) }
+                AlertDialog(
+                    onDismissRequest = { close() },
+                    title = { Text(com.holysteps.app.data.LeagueConsent.KEEP_TITLE) },
+                    text = { Text(com.holysteps.app.data.LeagueConsent.KEEP_BODY.replace("{0}", leaguesUi.nickname)) },
+                    confirmButton = { TextButton(onClick = { close(); vm.joinLeague(showName = false) }) { Text(com.holysteps.app.data.LeagueConsent.KEEP_YES) } },
+                    dismissButton = { TextButton(onClick = { close(); vm.leaveLeague() }) { Text(com.holysteps.app.data.LeagueConsent.KEEP_NO) } }
+                )
+            }
+
             RewardToast(
                 event = state.rewardEvent,
                 onDismiss = { vm.dismissRewardEvent() },

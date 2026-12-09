@@ -11565,6 +11565,12 @@ Leave the league
 Leave the league?
 Your name and steps are removed from this league, and nothing more is sent.
 Walker {0}
+Complete from Google Play is a new subscription. Your other plans keep renewing until you cancel them where you bought them.
+AI chat is still on. It now sends only what you type. To include your name, goals, steps and walks, turn on "Use my data with AI" in Profile.
+Keep competing in leagues?
+Leagues now ask first. Your place and level are kept, and until you choose, others see you only as {0}. If you keep competing, your weekly steps and active days keep showing to the members of your league. If you leave, your name and steps are removed.
+Keep competing
+Leave leagues
 Stand at the church and set the map here. Then each person's prayer walks color in the streets they prayed over, on their own phone. Nothing about anyone's walks is shared.
 When a leader sets the map, your prayer walks color in the streets around the church, on your phone only.
 Your own prayer walks, about 3 km around the church. Kept on your phone only.

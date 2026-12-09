@@ -10,7 +10,7 @@ import android.content.Context
  * Once, the first time this version opens with the person's data loaded, the phone notes the walking-streak badges
  * they already had ("7-Day Walk Streak", "30-Day Walk Streak") and the step-goal pledges they had already kept. Those
  * keep showing and keep counting toward "Challenges Won". From then on the walking streak's length earns no new badge,
- * and a newly kept step-goal pledge doesn't count toward a badge. Kept on this phone only.
+ * and a newly kept step-goal pledge doesn't count toward a badge. Kept on this phone and in the encrypted backup.
  */
 object LegacyStreakBadges {
     data class Snapshot(val walk7: Boolean = false, val walk30: Boolean = false, val stepPledgesKept: Set<String> = emptySet())
@@ -36,7 +36,8 @@ object LegacyStreakBadges {
             p.getOrNull(2).orEmpty().split(",").filter { it.isNotBlank() }.toSet())
     }
 
-    private const val PREFS = "patent_designarounds"
+    /** In the encrypted backup (Backup.SHARED_FILES), so a restored phone keeps what was earned. */
+    const val PREFS = "patent_designarounds"
     private const val KEY = "p2_legacy_badges"
 
     /** Notes what was already earned, the first time only (later calls change nothing). */
@@ -45,6 +46,14 @@ object LegacyStreakBadges {
         val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (p.contains(KEY)) return
         p.edit().putString(KEY, serialize(take(state.walkStreakDays, state.challenges))).apply()
+    }
+
+    /**
+     * After a restore from a backup made before this version (it has no snapshot): the note taken on this phone was of
+     * a fresh, empty install, so it is dropped and taken again from the restored data at the next start.
+     */
+    fun forgetAfterOlderRestore(ctx: Context) {
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).commit()
     }
 
     /** What was kept, or an empty snapshot before [snapshotOnce] ran. */
