@@ -62,15 +62,7 @@ android {
         buildConfigField("String", "SIGNING_SHA256", "\"${releaseCertSha256()}\"")
         buildConfigField("String", "PLAY_SIGNING_SHA256", "\"${localProps.getProperty("PLAY_SIGNING_SHA256", "").filter { it.isLetterOrDigit() || it == ':' || it == ',' }}\"")
 
-        // ── AI backend secrets injected from local.properties ─────────────────
-        // Gemini (primary) — OpenAI-compatible endpoint
-        buildConfigField("String", "GEMINI_API_KEY", "\"\"")   // never in a release: the AI keys live on the server
-        buildConfigField("String", "GEMINI_BASE_URL", "\"${localProps.getProperty("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")}\"")
-        buildConfigField("String", "AI_MODEL",        "\"${localProps.getProperty("AI_MODEL",        "gemini-3.1-flash-lite")}\"")
-        // Groq fallback keys
-        buildConfigField("String", "GROQ_KEY_1", "\"\"")   // never in a release: the AI keys live on the server
-        buildConfigField("String", "GROQ_KEY_2", "\"\"")   // never in a release: the AI keys live on the server
-        buildConfigField("String", "GROQ_KEY_3", "\"\"")   // never in a release: the AI keys live on the server
+        // No AI keys in any build: chat goes only through HolySteps' server (AiProxy), which holds the keys.
     }
 
     signingConfigs {
@@ -117,13 +109,6 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
-            // Mirror all AI fields in debug so devs can test
-            buildConfigField("String", "GEMINI_API_KEY",  "\"${localProps.getProperty("GEMINI_API_KEY",  "")}\"")
-            buildConfigField("String", "GEMINI_BASE_URL", "\"${localProps.getProperty("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")}\"")
-            buildConfigField("String", "AI_MODEL",        "\"${localProps.getProperty("AI_MODEL",        "gemini-3.1-flash-lite")}\"")
-            buildConfigField("String", "GROQ_KEY_1", "\"${localProps.getProperty("GROQ_KEY_1", "")}\"")
-            buildConfigField("String", "GROQ_KEY_2", "\"${localProps.getProperty("GROQ_KEY_2", "")}\"")
-            buildConfigField("String", "GROQ_KEY_3", "\"${localProps.getProperty("GROQ_KEY_3", "")}\"")
         }
     }
 
