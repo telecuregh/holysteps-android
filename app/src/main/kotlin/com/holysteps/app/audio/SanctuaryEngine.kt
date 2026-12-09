@@ -356,6 +356,12 @@ object SanctuaryEngine {
             // say so instead, and tell the team which session and how many lines.
             val gap = pack?.let { unrecordedShare(it) }
             val missing = gap != null && gap.first > 0 && gap.first > gap.second * MAX_UNRECORDED_SHARE
+            // The saved copy may be an older recording (Grace re-records studies when their text changes): fetch the newest
+            // pack once by itself before telling the listener audio isn't available, so nobody has to press "Try again".
+            if (missing && !latest) {
+                loadNarrator(narrator, journeyId, startWhenReady, switching, latest = true)
+                return@launch
+            }
             if (gap != null && gap.first > 0) runCatching {
                 com.holysteps.app.data.FeatureUse.problem(if (missing) "voice_lines_missing" else "voice_line_missing",
                     "${pack!!.voice}/$packId ${gap.first}/${gap.second}")
