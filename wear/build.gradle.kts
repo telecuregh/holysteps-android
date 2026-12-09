@@ -48,6 +48,8 @@ dependencies {
     implementation("androidx.wear.tiles:tiles:1.4.1")
     implementation("androidx.wear.protolayout:protolayout:1.2.1")
     implementation("androidx.wear.protolayout:protolayout-material:1.2.1")
+    // Heart rate during a breathing session only (BreatheActivity); read for the session, never stored or sent.
+    implementation("androidx.health:health-services-client:1.0.0")
     implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
     implementation("com.google.guava:guava:33.3.1-android")
     // Hears the phone's Faith in Fitness level and language (PhoneSettingsService).

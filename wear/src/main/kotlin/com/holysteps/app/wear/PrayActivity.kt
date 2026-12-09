@@ -54,6 +54,10 @@ class PrayActivity : ComponentActivity() {
                         }, colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFFFBBF24))) { Text(Prayers.Words.button(faith, lang), color = Color.Black) }
                     }
                     Spacer(Modifier.height(10.dp))
+                    Button(onClick = { startActivity(android.content.Intent(this@PrayActivity, BreatheActivity::class.java)) }) { Text(WearExtras.BREATHE.of(lang), fontSize = 13.sp) }
+                    Spacer(Modifier.height(6.dp))
+                    Button(onClick = { startActivity(android.content.Intent(this@PrayActivity, WorkoutActivity::class.java)) }) { Text(WearExtras.WORKOUT.of(lang), fontSize = 13.sp) }
+                    Spacer(Modifier.height(10.dp))
                     Text(Prayers.Words.today(Prayers.done(this@PrayActivity).size, lang), fontSize = 11.sp, color = Color.LightGray)
                 }
             }

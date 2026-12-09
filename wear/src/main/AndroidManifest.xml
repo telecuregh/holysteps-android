@@ -4,6 +4,9 @@
     <uses-feature android:name="android.hardware.type.watch" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Heart rate during a breathing session only; asked on the watch when the person taps "Show my heart rate". -->
+    <uses-permission android:name="android.permission.BODY_SENSORS" />
 
     <application
         android:allowBackup="false"
@@ -23,6 +26,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".WorkoutActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:label="Workout"
+            android:theme="@android:style/Theme.DeviceDefault" />
+
+        <activity
+            android:name=".BreatheActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:label="Breathe"
+            android:theme="@android:style/Theme.DeviceDefault" />
 
         <!-- Watch-face complication: the next of today's four moments (prayers only when the phone's Faith in Fitness is Full). -->
         <service
