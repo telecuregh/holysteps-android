@@ -60,6 +60,48 @@ class GraceAudioHealthTest {
         }
     }
 
+    /**
+     * The recorder (regenerate_bible_studies.py: parse_script / narration_items / spoken_text / narration_key) and the
+     * app must cut and key every line the same way, or Grace's clips are never found. These keys were computed by the
+     * recorder itself from the Dec 9 rewrite; the app must cut each study into exactly these lines with exactly these keys.
+     */
+    @Test fun appKeysMatchTheRecorder() {
+        val spanish = BibleStudies.parse(File("src/main/assets/bible_studies_es.json").readText(), spanish = true)
+        val golden = listOf(
+            Triple("study_baptism", "Today's Bible study is on baptism. Jesus commanded it, and Christians all over the world practice it.", "8b11f54546a9cb91"),
+            Triple("study_baptism", "This is the end of today's Bible study.", "0cb6f7f1b1b72ce2"),
+            Triple("study_who_is_god", "Your phone battery dies by dinner \u2014 and if you're anything like me, it dies right when you need the map.", "435b6794cd697f34"),
+            Triple("study_who_is_jesus", "Real wounds. A real body. A man who had died \u2014 and was standing right in front of him, alive!", "55e8c7f14d818b36"),
+            Triple("study_gods_love", "God said it through Jeremiah. \"The LORD hath appeared of old unto me, saying, Yea, I have loved thee with an everlasting love: therefore with lovingkindness have I drawn thee.\"", "e58a77b0323aacad"),
+            Triple("study_gods_love", "\"The LORD thy God in the midst of thee is mighty; he will save, he will rejoice over thee with joy; he will rest in his love, he will joy over thee with singing.\"", "ad51ae413b9e2830"),
+        )
+        val goldenEs = listOf(
+            Triple("study_baptism", "El estudio b\u00edblico de hoy es sobre el bautismo.", "2f94437be8200f44"),
+            Triple("study_baptism", "Este es el final del estudio b\u00edblico de hoy.", "cfbec6489f563c3b"),
+            Triple("study_baptism", "Mas Juan lo resist\u00eda mucho, diciendo: Yo he menester ser bautizado de ti, \u00bfy t\u00fa vienes a m\u00ed?", "3f53645239219e0a"),
+            Triple("study_baptism", "A la gente se le parte el coraz\u00f3n. Y preguntan, \u00bfqu\u00e9 haremos?", "73e80ea058bc3dc9"),
+        )
+        listOf(studies to golden, spanish to goldenEs).forEach { (list, lines) ->
+            lines.forEach { (id, text, key) ->
+                val study = list.first { it.journey.id == id }
+                val says = narrationItems(study.journey.segments).filterIsInstance<NarrationItem.Say>().map { it.text }
+                assertTrue("$id: the app does not cut \"$text\" as one line", text in says)
+                assertEquals(text, key, narrationKey(text))
+            }
+        }
+    }
+
+    /** The studies carry an "expression" field for the recorder only: the app ignores it, so it never changes a line or a key. */
+    @Test fun expressionFieldIsIgnored() {
+        val raw = File("src/main/assets/bible_studies.json").readText()
+        assertTrue(raw.contains("\"expression\""))
+        val o = JSONObject(raw)
+        val arr = o.getJSONArray("studies")
+        for (i in 0 until arr.length()) arr.getJSONObject(i).remove("expression")
+        val stripped = BibleStudies.parse(o.toString())
+        assertEquals(stripped, studies)
+    }
+
     /** Writes build/bible-studies-manifest.json (and -es.json for Grace's Spanish packs): every study's lines and keys, for checking a recording run. */
     @Test fun exportBibleStudiesManifest() {
         exportManifest(studies, "build/bible-studies-manifest.json")
