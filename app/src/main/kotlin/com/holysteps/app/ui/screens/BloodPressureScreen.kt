@@ -37,7 +37,11 @@ fun BloodPressureScreen(state: AppState, onBack: () -> Unit, onNavigate: (String
     val reminders by BloodPressure.reminders.collectAsState()
     val meds by HealthHelper.meds.collectAsState()
     val taken by HealthHelper.taken.collectAsState()
-    val perinatal = state.user.cycleGoal == CycleGoal.PREGNANT || state.user.cycleGoal == CycleGoal.POSTPARTUM
+    val babyData by BabyStore.flow(context).collectAsState(initial = BabyData())
+    val perinatalStatus = remember(state.user.cycleGoal, state.postpartumChecks, babyData.babies) {
+        PerinatalSafety.resolve(state.user.cycleGoal, babyData.babies.map { it.birth }, state.postpartumChecks)
+    }
+    val perinatal = perinatalStatus.active
     val sittings = remember(readings) { BloodPressure.sittings(readings) }
     val week = remember(sittings) { BloodPressure.average(BloodPressure.window(sittings, 7)) }
     val month = remember(sittings) { BloodPressure.average(BloodPressure.window(sittings, 30)) }
@@ -62,6 +66,18 @@ fun BloodPressureScreen(state: AppState, onBack: () -> Unit, onNavigate: (String
                     Text(a.words, color = Color.White, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
                     if (a.level == Numbers.Band.URGENT) Text("Call your local emergency number now if you have chest pain, shortness of breath, back pain, numbness or weakness, vision changes or trouble speaking.",
                         color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            if (perinatal) {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text("Pregnancy and recent-birth safety is on", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(
+                        if (perinatalStatus.source == PerinatalSafety.Source.UNDATED_POSTPARTUM)
+                            "HolySteps is using the safer pregnancy blood-pressure thresholds because your profile says postpartum. Add your baby's birth date in Baby so this setting can expire after one year."
+                        else "HolySteps uses the safer blood-pressure thresholds for pregnancy and the first year after birth, based on private information stored on this phone.",
+                        color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp,
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
             }

@@ -224,8 +224,8 @@ fun MenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> U
             "Sleep apnea is common in men and treatable. A phone or tracker can't diagnose it — a sleep test can.",
             "Source: American Academy of Sleep Medicine"))
         Expandable("❤️", "Erection trouble can be a heart signal", listOf(
-            "Erection problems often show up 3–5 years before heart disease, because the same small blood vessels are affected.",
-            "It's common and nothing to be ashamed of. Mention it at your next checkup and ask for a heart-risk check (blood pressure, cholesterol, blood sugar).",
+            "Erection changes can sometimes share risk factors with heart or blood-vessel conditions, but they do not predict a personal timeline or diagnosis.",
+            "It's common and nothing to be ashamed of. A qualified clinician can consider medicines, stress, hormones and heart or metabolic health in your individual situation.",
             "Skip online pill sellers — a doctor can treat both the cause and the symptom safely.",
             "Sources: peer-reviewed reviews; ACC 2024"))
         Expandable("🔋", "Low testosterone", listOf(

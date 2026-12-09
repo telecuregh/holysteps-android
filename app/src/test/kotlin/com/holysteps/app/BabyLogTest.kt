@@ -78,6 +78,17 @@ class BabyLogTest {
         assertTrue(BabyLog.flags(few.drop(1), baby, now, today).isEmpty())
     }
 
+    @Test fun zeroDiapersAndFeedsAreNeverSkippedAfterAFullDayOfLogging() {
+        val now = dayStart + 20 * 3_600_000L
+        val sleepOnly = listOf(
+            Entry("old", "b1", Kind.SLEEP, now - 30 * 3_600_000L, end = now - 29 * 3_600_000L),
+            Entry("recent", "b1", Kind.SLEEP, now - 3_600_000L, end = now - 2 * 3_600_000L),
+        )
+        val flags = BabyLog.flags(sleepOnly, baby, now, today)
+        assertTrue(flags.any { it.startsWith("No wet diapers logged") })
+        assertTrue(flags.any { it.startsWith("No feeds logged") })
+    }
+
     @Test fun whoPercentilesMatchTheTables() {
         // The WHO median is the 50th percentile.
         assertEquals(50.0, BabyLog.percentile(Measure.WEIGHT, Sex.BOY, 0, 3.3464)!!, 0.01)

@@ -227,10 +227,14 @@ object BabyLog {
         if (now - first < 24 * 3_600_000L) return emptyList()
         val last24 = summary(entries, baby.id, now - 24 * 3_600_000L, now)
         val out = mutableListOf<String>()
-        if (age in 6..60 && last24.wet in 1..5)
-            out += "Only ${last24.wet} wet diaper${if (last24.wet == 1) "" else "s"} logged in the last 24 hours. After the first week most babies have 6 or more. If that count is right, call your baby's doctor today."
-        if (age in 0..28 && last24.feeds in 1..7)
-            out += "${last24.feeds} feed${if (last24.feeds == 1) "" else "s"} logged in the last 24 hours. Newborns usually feed 8 to 12 times a day. If that count is right, talk with your baby's doctor or a lactation consultant."
+        if (age in 6..60 && last24.wet < 6) {
+            val count = if (last24.wet == 0) "No wet diapers" else "Only ${last24.wet} wet diaper${if (last24.wet == 1) "" else "s"}"
+            out += "$count logged in the last 24 hours. After the first week most babies have 6 or more. If that count is right, call your baby's doctor today."
+        }
+        if (age in 0..28 && last24.feeds < 8) {
+            val count = if (last24.feeds == 0) "No feeds" else "${last24.feeds} feed${if (last24.feeds == 1) "" else "s"}"
+            out += "$count logged in the last 24 hours. Newborns usually feed 8 to 12 times a day. If that count is right, talk with your baby's doctor or a lactation consultant."
+        }
         return out
     }
 

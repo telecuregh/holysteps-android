@@ -258,7 +258,7 @@ object CycleFacts {
             "Usually in the 40s: cycle lengths start to shift by a week or more, then gaps of 60 days or longer appear. Hot flashes, night sweats and poor sleep often come with it. There is no single test; doctors go by age, symptoms and your period pattern.",
             "The Menopause Society; STRAW+10"),
         Fact("🔥", "What helps hot flashes?",
-            "Hormone therapy is the most effective treatment for most healthy women near menopause. Non-hormone options with good evidence include certain prescription medicines, cognitive behavioral therapy, clinical hypnosis and weight loss. Supplements and cooling gadgets have not been shown to work.",
+            "Hormone therapy is often the most effective option for hot flashes, but only a qualified clinician can weigh its benefits and risks for you. Evidence-based non-hormone options also exist, including certain prescription medicines and behavioral approaches. Do not start, stop, or change hormones, medicine, or supplements based on HolySteps; bring this list to a clinician.",
             "The Menopause Society, 2022 and 2023 position statements"),
         Fact("🚫", "Can an app tell me which days are safe?",
             "No. HolySteps estimates fertile days to help you understand your body or conceive. It is not birth control. If you want to avoid pregnancy, use contraception or learn a fertility awareness method from a certified instructor.",
