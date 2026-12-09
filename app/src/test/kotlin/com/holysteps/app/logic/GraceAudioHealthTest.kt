@@ -60,8 +60,13 @@ class GraceAudioHealthTest {
         }
     }
 
-    /** Writes build/bible-studies-manifest.json: every study's lines and keys, for checking a recording run. */
+    /** Writes build/bible-studies-manifest.json (and -es.json for Grace's Spanish packs): every study's lines and keys, for checking a recording run. */
     @Test fun exportBibleStudiesManifest() {
+        exportManifest(studies, "build/bible-studies-manifest.json")
+        exportManifest(BibleStudies.parse(File("src/main/assets/bible_studies_es.json").readText(), spanish = true), "build/bible-studies-manifest-es.json")
+    }
+
+    private fun exportManifest(studies: List<BibleStudies.Study>, path: String) {
         val packs = JSONObject()
         studies.forEach { s ->
             val arr = JSONArray()
@@ -69,7 +74,7 @@ class GraceAudioHealthTest {
                 .forEach { t -> arr.put(JSONObject().put("key", narrationKey(t)).put("text", spokenText(t))) }
             packs.put("j_${s.journey.id}", JSONObject().put("lines", arr))
         }
-        val out = File("build/bible-studies-manifest.json")
+        val out = File(path)
         out.parentFile?.mkdirs()
         out.writeText(JSONObject().put("packs", packs).toString(1))
         assertEquals(studies.size, packs.length())

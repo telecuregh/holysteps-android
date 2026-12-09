@@ -42,7 +42,9 @@ fun BibleStudiesScreen(state: AppState, onBack: () -> Unit, onNavigate: (String)
                 Spacer(Modifier.height(8.dp))
                 Text("DEEP STUDY & HERITAGE", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
                 Text("Guided Bible studies", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Light)
-                Text("${all.size} studies, read by Grace. King James Version. Questions to think about and a prayer in every study.",
+                // In Spanish the studies quote the Reina-Valera 1909, so the line names it (written in Spanish here: it is not a translation of the KJV line).
+                Text(if (BibleStudies.inSpanish) "${all.size} estudios, leídos por Grace. Reina-Valera 1909. En cada estudio, preguntas para reflexionar y una oración."
+                    else "${all.size} studies, read by Grace. King James Version. Questions to think about and a prayer in every study.",
                     color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
@@ -65,7 +67,7 @@ fun BibleStudiesScreen(state: AppState, onBack: () -> Unit, onNavigate: (String)
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BibleStudies.GROUPS.filter { g -> all.any { it.group == g } }.forEach { g ->
                     val on = g == group
-                    Text(g, color = if (on) Color.White else TextMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    Text(all.firstOrNull { it.group == g }?.groupLabel ?: g, color = if (on) Color.White else TextMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) PurplePrimary else NeutralOverlay(0.06f))
                             .clickable { group = g }.padding(horizontal = 14.dp, vertical = 7.dp))
                 }
@@ -86,7 +88,8 @@ fun BibleStudiesScreen(state: AppState, onBack: () -> Unit, onNavigate: (String)
             }
         }
         item {
-            Text("Scripture is from the King James Version, read word for word. Write your answers to each study's questions in your Faith Journal.",
+            Text(if (BibleStudies.inSpanish) "Las Escrituras son de la Reina-Valera 1909, leídas palabra por palabra. Escribe tus respuestas a las preguntas de cada estudio en tu Diario de fe."
+                else "Scripture is from the King James Version, read word for word. Write your answers to each study's questions in your Faith Journal.",
                 color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(20.dp))
         }
     }
