@@ -273,7 +273,7 @@ fun VitalityScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Shortcut("📈", "Trends", Modifier.weight(1f)) { onNavigate("trends") }
                 Shortcut("🤝", "Circles", Modifier.weight(1f)) { onNavigate("habit_circles") }
-                Shortcut("🎧", if (faith) "Sanctuary" else "Calm", Modifier.weight(1f)) { onNavigate("audio") }
+                Shortcut("🎧", if (faith) "Sanctuary" else "Stillness", Modifier.weight(1f)) { onNavigate("audio") }
             }
         }
         }

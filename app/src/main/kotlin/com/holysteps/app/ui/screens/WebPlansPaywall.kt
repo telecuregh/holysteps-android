@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import com.holysteps.app.data.AppState
 import com.holysteps.app.data.AppViewModel
 import com.holysteps.app.data.COMPLETE_EXTRAS
+import com.holysteps.app.data.COUPLE_LINES
+import com.holysteps.app.data.COUPLE_SUBTITLE
 import com.holysteps.app.data.PaywallReason
 import com.holysteps.app.data.Plan
 import com.holysteps.app.data.UserProfile
@@ -51,12 +53,12 @@ import java.util.Locale
 /** Words under the title for each thing that can open the paywall, naming the plan that opens it. */
 internal fun webPaywallMessage(reason: PaywallReason, faith: Boolean, user: UserProfile? = null): String = when (reason) {
     PaywallReason.AI_CHAT_LIMIT -> "You've used your free questions.\n" + (if (faith) "Unlimited faith guidance" else "Unlimited coaching") + " comes with every plan."
-    PaywallReason.PREMIUM_DEVOTIONAL -> if (faith) "Devotional plans are part of the Faith plan." else "Guided plans are part of the Calm plan."
+    PaywallReason.PREMIUM_DEVOTIONAL -> if (faith) "Devotional plans are part of the Faith plan." else "Guided plans are part of the Stillness plan."
     PaywallReason.PREMIUM_AUDIO, PaywallReason.SANCTUARY ->
-        if (faith) "The full Sanctuary, every journey and soundscape,\nis part of the Faith plan." else "Every calm session and soundscape\nis part of the Calm plan."
-    PaywallReason.PREMIUM_JOURNEY -> if (faith) "Every Bible journey is part of the Faith plan." else "Every walking journey is part of the Calm plan."
-    PaywallReason.PREMIUM_VERSES -> if (faith) "Every Scripture memory verse\nis part of the Faith plan." else "More of this is part of the Calm plan."
-    PaywallReason.FAMILY_RELAY -> if (faith) "Family Faith Relay is part of the Faith plan." else "The Family Relay is part of the Calm plan."
+        if (faith) "The full Sanctuary, every journey and soundscape,\nis part of the Faith plan." else "Every calm session and soundscape\nis part of the Stillness plan."
+    PaywallReason.PREMIUM_JOURNEY -> if (faith) "Every Bible journey is part of the Faith plan." else "Every walking journey is part of the Stillness plan."
+    PaywallReason.PREMIUM_VERSES -> if (faith) "Every Scripture memory verse\nis part of the Faith plan." else "More of this is part of the Stillness plan."
+    PaywallReason.FAMILY_RELAY -> if (faith) "Family Faith Relay is part of the Faith plan." else "The Family Relay is part of the Stillness plan."
     PaywallReason.ADAPTIVE_COACH -> "The Adaptive Coach is part of the Fitness plan:\nit learns your sleep, stress and week."
     PaywallReason.CAMERA_FORM_COACH -> "The Camera Form Coach is part of the Fitness plan."
     PaywallReason.WALK_PLUS -> "Guided walk plans and month and year statistics\nare part of the Fitness plan."
@@ -73,15 +75,15 @@ internal fun webPaywallMessage(reason: PaywallReason, faith: Boolean, user: User
     PaywallReason.MENS_HEALTH -> "The men's health plan is part of the Wellness plan."
     PaywallReason.MENS_MIND_AUDIO -> "The full Men's Mental Health audio library\nis part of the Wellness plan. Two of each stay free."
     PaywallReason.WOMEN_MIND_AUDIO -> "The full Women's Mental Health audio library\nis part of the Cycle plan. Two of each stay free."
-    PaywallReason.PRAYER_WALK_MAP -> if (faith) "The Prayer walk map is part of the Faith plan:\na short prayer for each place you pass." else "The Kindness walk map is part of the Calm plan:\na kind wish for each place you pass."
+    PaywallReason.PRAYER_WALK_MAP -> if (faith) "The Prayer walk map is part of the Faith plan:\na short prayer for each place you pass." else "The Kindness walk map is part of the Stillness plan:\na kind wish for each place you pass."
     PaywallReason.LIVE_ROOMS -> "Hosting live rooms and group walks\ncomes with every plan. Joining is free."
     PaywallReason.BIBLE_AUDIO -> if (faith) "Listening to the Bible is free, every chapter.\nPlans add the rest of HolySteps." else "Listening is free.\nPlans add the rest of HolySteps."
     PaywallReason.HABIT_CIRCLES -> "Custom habit circles come with Complete."
     PaywallReason.HABIT_CIRCLE_LIMIT -> "Lead up to 3 habit circles with any plan,\nor 10 with Complete."
     PaywallReason.BABY_TRACKER -> "The baby tracker comes with the Cycle or Wellness plan:\nfeeds, sleep, diapers, growth and milestones."
     PaywallReason.BODY_ENERGY -> "The body & energy log comes with the Cycle or Wellness plan:\nyour energy, pain and rest days."
-    PaywallReason.HYMNS -> if (faith) "Every hymn and worship song\nis part of the Faith plan." else "This is part of the Calm plan."
-    PaywallReason.BIBLE_NOTES -> if (faith) "Verse images are part of the Faith plan.\nReading, highlights and notes stay free." else "This is part of the Calm plan."
+    PaywallReason.HYMNS -> if (faith) "Every hymn and worship song\nis part of the Faith plan." else "This is part of the Stillness plan."
+    PaywallReason.BIBLE_NOTES -> if (faith) "Verse images are part of the Faith plan.\nReading, highlights and notes stay free." else "This is part of the Stillness plan."
     PaywallReason.CREATE_GROUP -> if (faith) "Groups, circles and posting on the prayer wall\ncome with any plan." else "Groups, circles and posting on the wall\ncome with any plan."
     PaywallReason.CHURCH -> if (faith) "Your church comes with Complete,\nor a seat on your church's own plan." else "Your community comes with Complete,\nor a seat on its own plan."
     PaywallReason.JOURNAL_LIMIT -> "Your older entries are safe.\nEvery plan opens your whole journal."
@@ -233,10 +235,9 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 // only to someone already on one.
                 if (!playBilling || mine(fam)) OfferCard(
                     sale = fam,
-                    emoji = "💍", title = "Couple", subtitle = "Complete for 2 people",
+                    emoji = "💞", title = "Couple", subtitle = COUPLE_SUBTITLE,
                     price = fam.priceText + "/yr", highlight = mine(fam), badge = if (mine(fam)) "YOUR PLAN" else "Best for couples",
-                    lines = listOf("Complete for both of you: all four plans", "Cycle for her and Wellness for him, with partner coaching",
-                        "One code: each of you redeems it on your own phone"),
+                    lines = COUPLE_LINES,
                     note = if (gift) "Sent to you by email as a gift code." else mineNote(fam) ?: "On for you as soon as you pay, with 1 more place to share.",
                     button = if (playClosed || playBilling || (mine(fam) && !gift)) null else buyLabel(fam, appState, gift), enabled = !appState.webCheckoutBusy, onBuy = { buy(fam) }
                 )

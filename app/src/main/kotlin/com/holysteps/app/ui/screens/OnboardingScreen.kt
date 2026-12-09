@@ -729,7 +729,7 @@ private fun ReadyStep(
         }
         if (isFemale && lifeStage == LifeStage.POSTMENOPAUSE) {
             PlanRow("🌿", "Vitality plan", "Strength, balance and heart days built for this season — no cycle tracking")
-            PlanRow("🎧", "Menopause care", if (faith) "Guided calm for hot flashes and night sweats in the Audio Sanctuary" else "Guided calm for hot flashes and night sweats in the Calm Sessions")
+            PlanRow("🎧", "Menopause care", if (faith) "Guided calm for hot flashes and night sweats in the Audio Sanctuary" else "Guided calm for hot flashes and night sweats in Stillness sessions")
         } else if (isFemale) {
             if (phase != null) PlanRow(phase.emoji, "You're in your ${phase.label} phase",
                 "Cycle day $cycleDay · next period in about $daysToNext days")

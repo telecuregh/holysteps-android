@@ -1354,7 +1354,7 @@ private fun PlanEndItems(state: AppState, running: Set<com.holysteps.app.data.Pl
     if (running.containsAll(com.holysteps.app.data.Plan.ALL) && all.map { ends[it] }.distinct().size == 1) {
         val end = ends[com.holysteps.app.data.Plan.FAITH]
         val trial = state.user.trialUsedAt > 0L && end == state.user.trialUsedAt + com.holysteps.app.data.WebStore.TRIAL_DAYS * com.holysteps.app.data.WebStore.DAY_MS
-        SettingsItem(emoji = "👑", title = if (trial) "Free week of everything" else "Complete: all four plans", value = value(end), accentColor = color(end), onClick = onRenew)
+        SettingsItem(emoji = "👑", title = if (trial) "Welcome week: all four plans" else "Complete: all four plans", value = value(end), accentColor = color(end), onClick = onRenew)
     } else {
         // The other spouse's plan (Cycle for him, Wellness for her) isn't listed: it's theirs to use.
         all.filter { it in running && !state.user.planIsForOthers(it) }.forEach { p ->

@@ -24,8 +24,8 @@ object WeekRecapOffer {
 
     /** Screens (Habits route keys) whose full use needs a plan. Free things (walks, Bible reading, highlights) aren't listed. */
     private val KINDS: Map<String, Kind> = mapOf(
-        "audio" to Kind("🎧", "Prayer and calm sessions", "Calm sessions") { Plan.FAITH },
-        "sleep" to Kind("🌙", "Bible sleep stories", "Sleep stories") { Plan.FAITH },
+        "audio" to Kind("🎧", "Prayer and calm sessions", "Stillness sessions") { Plan.FAITH },
+        "sleep" to Kind("🌙", "Bible bedtime stories", "Bedtime stories") { Plan.FAITH },
         "journeys" to Kind("🧭", "Bible journeys", "Walking journeys") { Plan.FAITH },
         "verses" to Kind("📖", "Scripture memory", "Memory practice") { Plan.FAITH },
         "devotional" to Kind("📖", "Devotional plans", "Guided plans") { Plan.FAITH },

@@ -280,8 +280,11 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                 ComfortWords.word(ComfortWords.forFitness(walkPlan.zone, sabbathToday, state.wearForInsights()), todayEpochDay()),
                 fitFaith, modifier = Modifier.padding(horizontal = 20.dp)
             )
-            Spacer(Modifier.height(12.dp))
-            MusicForMoment(com.holysteps.app.audio.MusicPhase.WALKING, null, onDark = false, onMore = { onNavigate("music") }, modifier = Modifier.padding(horizontal = 20.dp))
+            // Worship music is faith content: only at Faith in Fitness = Full (Light and Fitness only get none on this tab).
+            if (fitFaith) {
+                Spacer(Modifier.height(12.dp))
+                MusicForMoment(com.holysteps.app.audio.MusicPhase.WALKING, null, onDark = false, onMore = { onNavigate("music") }, modifier = Modifier.padding(horizontal = 20.dp))
+            }
         }
         1 -> {
             ProgramsEntryCard(state, onNavigate, inFitness = true)
@@ -289,7 +292,8 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
             ToolSection("Train", listOf(
                 ToolItem(Icons.Default.Map, HarmonyRingFaith, PrayerWords.featureName(fitFaith),
                     if (fitFaith) "Pray for each place you pass" else "A kind thought for each place you pass",
-                    null, locked = if (canMap) null else Feature.PRAYER_WALK_MAP.lockLabel(faithMode), lockedFor = Feature.PRAYER_WALK_MAP) {
+                    // Below Full the plan's neutral name, as on the walk's own kindness-walk switch (no "Faith plan" here).
+                    null, locked = if (canMap) null else Feature.PRAYER_WALK_MAP.lockLabel(faithMode && fitFaith), lockedFor = Feature.PRAYER_WALK_MAP) {
                     onNavigate("walk_live?venue=outdoor&prayer=1")
                 },
                 ToolItem(Icons.Default.CameraAlt, HarmonyPeachItalic, "Form Coach", "Squats, push-ups, lunges and more, checked on-device",
@@ -301,9 +305,10 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                 ToolItem(Icons.Default.Psychology, HarmonyRingFaith, "Adaptive Coach", "Sleep and stress shape today's plan") { onNavigate("adaptive_coach") },
                 ToolItem(Icons.Default.Bolt, HarmonyPeachItalic, "Body energy", "How ready your body is today") { onNavigate("body") },
                 ToolItem(Icons.Default.TrackChanges, HarmonyRingBody, "Step goal", "%,d steps a day".format(state.user.stepGoal)) { showGoal = true },
-                // Same list, in the same order, as the iPhone's Train section.
-                ToolItem(Icons.Default.MusicNote, HarmonyPeachItalic, "Walking music", if (fitFaith) "Gospel songs to walk with" else "Music to walk with") { onNavigate("music") }
-            ))
+                // Same list, in the same order, as the iPhone's Train section. The music library is worship songs, so it
+                // shows here only at Faith in Fitness = Full (it stays in the Faith tab for everyone in Faith mode).
+                if (fitFaith) ToolItem(Icons.Default.MusicNote, HarmonyPeachItalic, "Walking music", "Gospel songs to walk with") { onNavigate("music") } else null
+            ).filterNotNull())
             // A walk added by hand by mistake (or twice) can be taken back today.
             state.manualWalksToday.lastOrNull()?.let { steps ->
                 Spacer(Modifier.height(12.dp))
@@ -355,7 +360,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
             ToolSection("Together", listOf(
                 ToolItem(Icons.Default.EmojiEvents, HarmonyPeachItalic, "Leagues", "Weekly step cohort, promotion and relegation") { onNavigate("leagues") },
                 ToolItem(Icons.Default.Groups, HarmonyRingBody, "Habit Circles",
-                    if (fitFaith) "Move and pray with friends" else "Move and grow with friends") { onNavigate("habit_circles") },
+                    if (fitFaith) "Move and pray with friends" else "Move and grow with friends") { SubTabRequest.circlesFromFitness = true; onNavigate("habit_circles") },
                 ToolItem(Icons.Default.Flag, HarmonyRingCycle, "Commitments",
                     if (activeCount > 0) "$activeCount pledge${if (activeCount == 1) "" else "s"} in progress" else "Pledge an amount, hit your goal",
                     null, locked = if (state.user.canUse(Feature.REAL_STAKES)) null else Feature.REAL_STAKES.lockLabel(faithMode), lockedFor = Feature.REAL_STAKES) { onNavigate("challenges") }
@@ -588,7 +593,10 @@ private fun ManualWalkDialog(onLog: (Int) -> Unit, onDismiss: () -> Unit) {
                 Text("$minutes min", color = GoldText, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
                 Text("≈ %,d steps".format(minutes * 100), color = TextMuted, fontSize = 13.sp)
                 Spacer(Modifier.height(6.dp))
-                Text("Added to your own day, goal and streak. Steps you add by hand don't count in leagues, group missions or church totals.",
+                // Church step totals are named only at Faith in Fitness = Full.
+                val fullFaith = com.holysteps.app.data.LocalFitnessFaith.current == com.holysteps.app.data.FitnessFaith.FULL
+                Text(if (fullFaith) "Added to your own day, goal and streak. Steps you add by hand don't count in leagues, group missions or church totals."
+                    else "Added to your own day, goal and streak. Steps you add by hand don't count in leagues or group missions.",
                     color = TextSubtle, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
                 Slider(

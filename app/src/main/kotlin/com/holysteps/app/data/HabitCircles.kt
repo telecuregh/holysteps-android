@@ -97,7 +97,7 @@ const val FRIEND_STREAK_ID = "friend_streak"
 const val FRIEND_STREAK_MAX = 5            // friend streaks one person can start
 
 val FRIEND_STREAK_TEMPLATE = HabitTemplate(
-    FRIEND_STREAK_ID, "Friend streak", "🔥", "Pray or read the Bible every day, both of you", 0,
+    FRIEND_STREAK_ID, "Two by Two", "🔥", "Pray or read the Bible every day, both of you", 0,
     HabitProof.PRAY_OR_READ, "Keep a streak alive together. It only grows on days you both show up.", SceneKind.DAWN
 )
 

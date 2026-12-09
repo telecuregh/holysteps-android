@@ -348,9 +348,10 @@ val HELP_CRISIS = FreedomHelpline(
     "Crisis help where you are", CrisisLine.MESSAGE,
     web = CrisisLine.DIRECTORY, emergency = true
 )
+// Owner rule: no ministry or church names. Generic wording, and our own page lists where to find groups.
 val HELP_CELEBRATE_RECOVERY = FreedomHelpline(
-    "Celebrate Recovery", "Christ-centered recovery groups for any hurt, habit or hang-up, at churches near you and online.",
-    web = "https://celebraterecovery.com"
+    "Christ-centered recovery groups", "Find a Christ-centered recovery group near you, in person or online.",
+    web = "https://holysteps.org/recovery"
 )
 
 /** The profile for [kind]. Wellness users get original thoughts instead of Scripture and a secular support group. */

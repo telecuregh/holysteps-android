@@ -91,7 +91,14 @@ fun FitnessInsights(state: AppState, onNavigate: (String) -> Unit) {
     }
     val nights = rememberSleepByWakeDay(state)
     val sleep = remember(nights, today) { Insights.sleepWeek(today, nights) }
-    val patterns = rememberPatterns(state, nights)
+    // Fitness tab: the prayer-days line only at Faith in Fitness = Full. Wellness mode keeps its neutral "practice" line;
+    // a Faith-mode person at Light or Fitness only gets no prayer-days line here (it stays on Home).
+    val prayerLine = when {
+        com.holysteps.app.data.fitnessFaithFull(state) -> PrayerLine.FAITH
+        !state.user.contentMode.isFaith -> PrayerLine.NEUTRAL
+        else -> PrayerLine.NONE
+    }
+    val patterns = rememberPatterns(state, nights, prayerLine)
     if (week == null && sleep == null && patterns.isEmpty()) return
     week?.let { StepWeekCard(it) { onNavigate("walk_stats") } }
     sleep?.let { s ->
@@ -163,13 +170,21 @@ private fun rememberSleepByWakeDay(state: AppState): Map<String, Int> {
 }
 
 /** The pattern one-liners that have enough data behind them, the strongest kinds first. */
+/** Which "steps on days you pray / do your practice" line a card may show (Fitness follows Faith in Fitness). */
+internal enum class PrayerLine { FAITH, NEUTRAL, NONE }
+
 @Composable
-private fun rememberPatterns(state: AppState, sleepByWakeDay: Map<String, Int> = emptyMap()): List<String> {
+private fun rememberPatterns(
+    state: AppState,
+    sleepByWakeDay: Map<String, Int> = emptyMap(),
+    prayerLine: PrayerLine = if (state.user.contentMode.isFaith) PrayerLine.FAITH else PrayerLine.NEUTRAL
+): List<String> {
     val today = todayString()
-    return remember(state.stepHistory, state.activeDays, state.checkIns, state.user.stepGoal, sleepByWakeDay, today) {
+    return remember(state.stepHistory, state.activeDays, state.checkIns, state.user.stepGoal, sleepByWakeDay, today, prayerLine) {
         val moods = state.checkIns.groupBy { it.date }.mapValues { (_, l) -> l.last().mood }
         listOfNotNull(
-            Insights.prayerStepsLine(today, state.stepHistory, state.activeDays, state.user.contentMode.isFaith),
+            if (prayerLine == PrayerLine.NONE) null
+            else Insights.prayerStepsLine(today, state.stepHistory, state.activeDays, prayerLine == PrayerLine.FAITH),
             Insights.moodStepsLine(today, state.stepHistory, state.user.stepGoal, moods),
             Insights.sleepStepsLine(today, state.stepHistory, state.user.stepGoal, sleepByWakeDay),
         )

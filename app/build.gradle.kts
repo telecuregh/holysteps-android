@@ -184,6 +184,8 @@ dependencies {
     // call Firestore/Auth's Task-based APIs as plain suspend functions.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("com.google.android.gms:play-services-location:21.0.1")
+    // Wear OS Data Layer: tells the watch app the Faith in Fitness level and language (data/WearSync.kt).
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
     // Block Store: keeps the backup recovery code on the phone and moves it to a new phone (the default, no server copy).
     implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
     // Play Integrity API — enterprise-grade device attestation (LocationIntegrityChecker, Play build).

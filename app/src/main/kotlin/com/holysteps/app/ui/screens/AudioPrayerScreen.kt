@@ -667,7 +667,7 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
                                 .padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Mic, null, tint = Color(0xFF86EFAC), modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Listening for snoring and coughs · nothing is recorded", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                                Text("Listening for snoring and coughs · stays on this phone", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
                             }
                         }
                     } else if (!playback.ambientOnly) {

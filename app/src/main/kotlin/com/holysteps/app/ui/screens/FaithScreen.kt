@@ -370,7 +370,7 @@ fun FaithScreen(
             Spacer(Modifier.height(16.dp))
             ToolSection("Listen", listOf(
                 ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Audio Sanctuary", "Guided prayer and soundscapes", null, onNavigateToAudio),
-                ToolItem(Icons.Default.Bedtime, HarmonyRingMind, "Bible Sleep Stories", "Stories and night prayers for sleep") { onNavigate("sleep") },
+                ToolItem(Icons.Default.Bedtime, HarmonyRingMind, "Bible bedtime stories", "Stories and night prayers for sleep") { onNavigate("sleep") },
                 ToolItem(Icons.Default.MusicNote, HarmonyPeachItalic, "Hymns", "Classic hymns like Amazing Grace, instrumental") { onNavigate("music_hymns") },
                 ToolItem(Icons.Default.MusicNote, HarmonyPeachItalic, "Gospel songs", "Songs on Bible passages, and your own music") { onNavigate("music") }
             ))

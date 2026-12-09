@@ -340,7 +340,8 @@ fun MapPrivacyScreen(onBack: () -> Unit, unit: DistanceUnit = DistanceUnit.MILES
 
         Spacer(Modifier.height(18.dp))
         Text("Private zones", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text("Nothing inside a zone is ever shown. Add your home, work, church, a school or family.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(if (com.holysteps.app.data.LocalFitnessFaith.current == com.holysteps.app.data.FitnessFaith.FULL) "Nothing inside a zone is ever shown. Add your home, work, church, a school or family."
+            else "Nothing inside a zone is ever shown. Add your home, work, a school or family.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(8.dp))
         if (s.zones.isEmpty()) Text("No zones yet.", color = TextSubtle, fontSize = 13.sp)
         s.zones.forEach { z ->
@@ -462,7 +463,7 @@ data class WalkSharePicture(
     val faith: Boolean,
     val dateLine: String
 ) {
-    val kicker: String get() = if (prayerWalk) "Prayer walk" else "Walk done"
+    val kicker: String get() = WalkShareWords.kicker(prayerWalk)
     /** Faith line only in faith mode (as on the walk summary). */
     val line: String get() = if (faith) "Walking with God, one step at a time." else "One step at a time."
     val distance: String get() = "${stats.distanceText} ${stats.unit.short}"
@@ -470,8 +471,8 @@ data class WalkSharePicture(
 
     /** For the share sheet's words and link (the link names only the kind of share, never a place). */
     fun moment(): MomentShare = MomentShare(
-        kind = "walk_map", emoji = if (prayerWalk) "🙏" else "👣", kicker = kicker, headline = distance, detail = detail, line = line,
-        message = if (prayerWalk) "I just finished a $distance prayer walk on HolySteps." else "I just walked $distance with HolySteps."
+        kind = "walk_map", emoji = WalkShareWords.emoji(prayerWalk), kicker = kicker, headline = distance, detail = detail, line = line,
+        message = WalkShareWords.message(prayerWalk, distance)
     )
 }
 

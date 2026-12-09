@@ -198,6 +198,8 @@ fun TrainerCard(clip: TrainerClip, modifier: Modifier = Modifier) {
                     color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
                 )
                 if (clip.credit.isNotEmpty()) Text(clip.credit, color = TextMuted, fontSize = 11.sp)
+                // The trainers are AI-generated; say so wherever one is shown (no "real trainer" claims).
+                Text("AI-generated trainer", color = TextMuted, fontSize = 11.sp)
             }
         }
     }

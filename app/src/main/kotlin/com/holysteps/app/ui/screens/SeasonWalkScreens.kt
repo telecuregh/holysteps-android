@@ -89,8 +89,9 @@ fun SeasonHomeCard(state: AppState, onOpen: (String) -> Unit, todayOverride: Str
     // only it shows just the distance, without the day's reading or prayer.
     val fitLevel = state.fitnessFaith()
     if (!p.started && fitLevel != FitnessFaith.FULL) return
-    if (fitLevel == FitnessFaith.OFF && !p.ended) {
-        SeasonNeutralCard(walk.emoji, walk.dayCount, p.dayNumber, p.km.coerceAtMost(walk.routeKm), walk.routeKm, p.fraction, state.user.distanceUnit) { onOpen("season/${walk.id}") }
+    if (fitLevel == FitnessFaith.OFF) {
+        // Fitness only: the neutral card while it runs, and nothing once the season is over (never the faith card).
+        if (!p.ended) SeasonNeutralCard(SEASON_NEUTRAL_EMOJI, walk.dayCount, p.dayNumber, p.km.coerceAtMost(walk.routeKm), walk.routeKm, p.fraction, state.user.distanceUnit) { onOpen("season/${walk.id}") }
         return
     }
     val unit = state.user.distanceUnit
@@ -156,6 +157,54 @@ fun SeasonHomeCard(state: AppState, onOpen: (String) -> Unit, todayOverride: Str
     }
 }
 
+/** The neutral card's mark: season emojis (a star, a cross) are faith symbols, so Fitness only shows plain steps. */
+private const val SEASON_NEUTRAL_EMOJI = "👣"
+
+/**
+ * The season walk's neutral screen for Faith in Fitness "Fitness only" (the Home card opens it): the same goal, distance
+ * and pace, with no season name, verse, prayer, calendar doors or invite text.
+ */
+@Composable
+private fun SeasonNeutralScreen(walk: SeasonWalk, p: SeasonProgress, unit: DistanceUnit, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(BgDark).padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 100.dp)) {
+        Text("← Back", color = TextMuted, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
+        Spacer(Modifier.height(10.dp))
+        GlassCard(modifier = Modifier.fillMaxWidth(), glow = HarmonyGoldButton, warm = true) {
+            Text("$SEASON_NEUTRAL_EMOJI Seasonal step journey", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Light)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "About ${unit.compactText(walk.routeKm)} in ${walk.dayCount} days, ${SeasonDates.shortDay(walk.start)} to ${SeasonDates.shortDay(walk.end)}. Every step you take counts, wherever you walk.",
+                color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp
+            )
+            Spacer(Modifier.height(12.dp))
+            if (!p.started) {
+                Text("Starts ${SeasonDates.longDay(walk.start)}", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            } else {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(unit.valueText(p.km.coerceAtMost(walk.routeKm)), color = TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("of ${unit.compactText(walk.routeKm)}", color = TextMuted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                ProgressBar(progress = p.fraction, color = HarmonyGoldButton, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                if (!p.ended) Text("Day ${p.dayNumber} of ${walk.dayCount} · ${unit.valueText(p.todayKm)} of ${unit.compactText(walk.dailyKm)} today",
+                    color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    when {
+                        p.arrived -> "You walked the whole distance. Well done!"
+                        p.ended -> "You walked ${unit.compactText(p.km)}. Every step counted."
+                        p.aheadKm >= 1.0 -> "${unit.compactText(p.aheadKm)} ahead of the pace to finish on time."
+                        p.aheadKm > -1.0 -> "Right on pace to finish on time."
+                        else -> "About ${unit.compactText(-p.aheadKm)} behind the pace. Walk what you can: every step still counts."
+                    },
+                    color = TextMuted, fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
 /** The whole season walk: progress along the road, today's reading and prayer, and every day so far. */
 @Composable
 fun SeasonWalkScreen(viewModel: AppViewModel, state: AppState, walkId: String, onBack: () -> Unit, todayOverride: String? = null) {
@@ -163,6 +212,8 @@ fun SeasonWalkScreen(viewModel: AppViewModel, state: AppState, walkId: String, o
     val today = todayOverride ?: remember(state.todaySteps / 500, state.planClock) { todayString() }
     val p = SeasonWalks.progress(walk, state.stepHistory, state.todaySteps, today)
     val unit = state.user.distanceUnit
+    // Faith in Fitness "Fitness only" (and Wellness mode): distance and pace only, no season, verse or prayer.
+    if (state.fitnessFaith() == FitnessFaith.OFF) { SeasonNeutralScreen(walk, p, unit, onBack); return }
     val ctx = LocalContext.current
     var open by remember(walkId) { mutableStateOf(p.dayNumber.coerceIn(1, walk.dayCount)) }
 

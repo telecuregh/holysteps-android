@@ -652,7 +652,7 @@ private val SOBER_MIND_DAYS: List<FreedomPlanDay> = listOf(
         title = "A sober community",
         reference = "Hebrews 10:24-25",
         verse = "Let’s consider how to provoke one another to love and good works, not forsaking our own assembling together, as the custom of some is, but exhorting one another, and so much the more as you see the Day approaching.",
-        reflection = "You weren't meant to recover alone. Find people who encourage you: a church small group, a Christian recovery group like Celebrate Recovery, or a sober friend. Meeting together keeps you strong when you're weak.",
+        reflection = "You weren't meant to recover alone. Find people who encourage you: a church small group, a Christ-centered recovery group, or a sober friend. Meeting together keeps you strong when you're weak.",
         prayer = "Lord, lead me to a community that will encourage me toward love and good works.",
         step = "Find one recovery group or meeting, near you or online.",
     ),

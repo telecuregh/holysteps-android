@@ -21,7 +21,7 @@ import com.holysteps.app.data.LegalDoc
 import com.holysteps.app.data.LegalText
 import com.holysteps.app.ui.theme.*
 
-/** Full Terms of Service / Privacy Policy, readable offline (bundled in the app) with a link to the web copy. */
+/** The Terms of Service / Privacy Policy summary, readable offline, with the link to the full (binding) text on the website. */
 @Composable
 fun LegalScreen(doc: LegalDoc, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -37,13 +37,16 @@ fun LegalScreen(doc: LegalDoc, onBack: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Text(LegalText.intro(doc), color = TextPrimary, fontSize = 14.sp, lineHeight = 21.sp)
                 Spacer(Modifier.height(6.dp))
-                // Not in the Google Play build: the web pages lead on to the website's plans, and Google Play only allows
-                // links to pages that don't. The whole text is right here anyway.
-                if (!com.holysteps.app.data.WebPayments.viaPlay) TextButton(onClick = {
+                // The in-app text is a summary; the website has the full, binding text, so the link shows in every build
+                // (Google Play requires the privacy policy to be reachable from inside the app). The legal pages link only
+                // to each other and to support, not to plans.
+                TextButton(onClick = {
                     runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://holysteps.org/${doc.route}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LegalText.url(doc))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
-                }, contentPadding = PaddingValues(0.dp)) { Text("View on the web", color = PurpleText, fontSize = 13.sp) }
+                }, contentPadding = PaddingValues(0.dp)) {
+                    Text(if (doc == LegalDoc.TERMS) "Read the full Terms of Service" else "Read the full Privacy Policy", color = PurpleText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
         items(sections) { s ->

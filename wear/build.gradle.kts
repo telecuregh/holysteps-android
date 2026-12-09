@@ -1,7 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// HolySteps for Wear OS: a watch-face complication and a tile with prayer nudges and the verse of the day.
-// Standalone (it needs no phone connection) and shares the phone app's package name, as Play requires for a watch app.
+// HolySteps for Wear OS: a watch-face complication and a tile. It follows the phone's Faith in Fitness setting through
+// the Data Layer: prayers, verses and prayer nudges only when the phone says Full; otherwise (and until it hears from the
+// phone) four neutral daily moves. Works standalone, and shares the phone app's package name, as Play requires.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -15,8 +16,8 @@ android {
         applicationId = "com.holysteps.app"
         minSdk = 30
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
     buildTypes {
         release {
@@ -49,4 +50,8 @@ dependencies {
     implementation("androidx.wear.protolayout:protolayout-material:1.2.1")
     implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
     implementation("com.google.guava:guava:33.3.1-android")
+    // Hears the phone's Faith in Fitness level and language (PhoneSettingsService).
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
+
+    testImplementation("junit:junit:4.13.2")
 }
