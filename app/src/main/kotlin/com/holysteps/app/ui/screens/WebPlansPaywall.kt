@@ -120,10 +120,16 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
 
     fun buy(item: WebStore.Item) = viewModel.buyOnWebsite(item, gift)
 
-    // Google Play build outside the US: plans are bought through Google Play Billing, at Play's price in the buyer's own
-    // currency (PurchaseRegion, PlayPlans). Couple, Family, gifts and Complete for 2 years stay on the website.
-    val playBilling = com.holysteps.app.data.WebPayments.viaPlay && com.holysteps.app.billing.PurchaseRegion.playBilling
-    fun priceOf(item: WebStore.Item): String = (if (playBilling) viewModel.playPlanPrice(item) else null) ?: item.priceText
+    // Every subscription sold inside the Play build uses Google Play Billing. A card is purchasable only after Play
+    // returns the exact product/base-plan price; website prices are never used as a Play fallback.
+    val playBilling = com.holysteps.app.data.WebPayments.viaPlay
+    fun playPrice(item: WebStore.Item): String? = if (playBilling) viewModel.playPlanPrice(item) else null
+    fun inPlayCatalog(item: WebStore.Item): Boolean = !playBilling || playPrice(item) != null
+    fun priceOf(item: WebStore.Item): String = if (playBilling) playPrice(item) ?: "Unavailable" else item.priceText
+    fun priceLine(item: WebStore.Item): String =
+        if (playBilling && !inPlayCatalog(item)) "Unavailable in Google Play" else priceOf(item) + item.term.per
+    fun playAvailabilityNote(item: WebStore.Item): String =
+        if (inPlayCatalog(item)) playNote(item) else "This option isn't available from Google Play yet."
 
     Box(Modifier.fillMaxSize().background(Color(0xCC000000)).clickable { }, contentAlignment = Alignment.BottomCenter) {
         Column(
@@ -150,7 +156,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             }
 
 
-            // Every build sells plans now (the Play build through Google Play Billing outside the US), so nothing is closed.
+            // Play cards fail closed individually when Google Play does not return an active base plan.
             val playClosed = false
 
             Spacer(Modifier.height(18.dp))
@@ -165,12 +171,12 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             OfferCard(
                 sale = if (playBilling) null else complete,
                 emoji = "👑", title = "Complete", subtitle = "All four plans, working together",
-                price = priceOf(complete) + term.per, highlight = suggested == null && !maxed, badge = if (maxed) "YOU HAVE THIS" else "BEST VALUE",
+                price = priceLine(complete), highlight = suggested == null && !maxed, badge = if (maxed) "YOU HAVE THIS" else "BEST VALUE",
                 yearlySave = if (term == WebStore.Term.YEAR) savePercent(WebStore.complete(WebStore.Term.MONTH), complete) else null,
                 lines = Plan.entries.map { "${it.emoji} ${user.nameOf(it)}: ${it.taglineFor(faith).lowercase(Locale.US)}" } + COMPLETE_EXTRAS,
                 note = if (playClosed) null else if (maxed && !gift) "You're on Complete — it renews until you cancel."
-                    else if (playBilling) playNote(complete) else buyLine(acct, user.planEnds, complete, now, running),
-                button = when { playClosed -> null; playBilling && maxed -> null; playBilling -> playLabel(priceOf(complete), ownsAny, toComplete = true); gift -> buyLabel(complete, appState, gift); maxed -> null; ownsAny -> upgradeLabel(complete, appState, toComplete = true); else -> buyLabel(complete, appState, gift) }, enabled = canBuy(acct, user.planEnds, complete, now, appState),
+                    else if (playBilling) playAvailabilityNote(complete) else buyLine(acct, user.planEnds, complete, now, running),
+                button = when { playClosed -> null; playBilling && (maxed || !inPlayCatalog(complete)) -> null; playBilling -> playLabel(priceOf(complete), ownsAny, toComplete = true); gift -> buyLabel(complete, appState, gift); maxed -> null; ownsAny -> upgradeLabel(complete, appState, toComplete = true); else -> buyLabel(complete, appState, gift) }, enabled = inPlayCatalog(complete) && canBuy(acct, user.planEnds, complete, now, appState),
                 onBuy = { buy(complete) },
                 modifier = Modifier.padding(horizontal = 20.dp)
             ) {
@@ -195,7 +201,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                     OfferCard(
                         sale = if (playBilling) null else item,
                         emoji = p.emoji, title = user.nameOf(p), subtitle = p.taglineFor(faith),
-                        price = priceOf(item) + item.term.per, highlight = p == suggested,
+                        price = priceLine(item), highlight = p == suggested,
                         yearlySave = if (item.term == WebStore.Term.YEAR) savePercent(WebStore.planItem(p, WebStore.Term.MONTH), item) else null,
                         badge = when {
                             p == suggested -> "FITS WHAT YOU TAPPED"
@@ -205,9 +211,9 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                         },
                         lines = if (open) p.featuresFor(faith) + everyPlanPerks(faith) else emptyList(),
                         note = if (open && !playClosed) (if (p in running && !gift) "You're on this — it renews until you cancel."
-                            else if (playBilling) playNote(item) else buyLine(acct, user.planEnds, item, now, running)) else null,
-                        button = if (!open || playClosed) null else when { playBilling && p in running -> null; playBilling -> playLabel(priceOf(item), ownsAny); gift -> buyLabel(item, appState, gift); p in running -> null; ownsAny -> upgradeLabel(item, appState); else -> buyLabel(item, appState, gift) },
-                        enabled = canBuy(acct, user.planEnds, item, now, appState),
+                            else if (playBilling) playAvailabilityNote(item) else buyLine(acct, user.planEnds, item, now, running)) else null,
+                        button = if (!open || playClosed) null else when { playBilling && (p in running || !inPlayCatalog(item)) -> null; playBilling -> playLabel(priceOf(item), ownsAny); gift -> buyLabel(item, appState, gift); p in running -> null; ownsAny -> upgradeLabel(item, appState); else -> buyLabel(item, appState, gift) },
+                        enabled = inPlayCatalog(item) && canBuy(acct, user.planEnds, item, now, appState),
                         onBuy = { buy(item) },
                         onClick = { open = !open }
                     )
@@ -238,7 +244,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                     emoji = "💞", title = "Couple", subtitle = COUPLE_SUBTITLE,
                     price = fam.priceText + "/yr", highlight = mine(fam), badge = if (mine(fam)) "YOUR PLAN" else "Best for couples",
                     lines = COUPLE_LINES,
-                    note = if (gift) "Sent to you by email as a gift code." else mineNote(fam) ?: "On for you as soon as you pay, with 1 more place to share.",
+                    note = if (gift) "Sent to you by email as a gift code." else mineNote(fam) ?: "On for you as soon as you pay, with 1 more place to share. Renews until you cancel.",
                     button = if (playClosed || playBilling || (mine(fam) && !gift)) null else buyLabel(fam, appState, gift), enabled = !appState.webCheckoutBusy, onBuy = { buy(fam) }
                 )
                 val family = WebStore.FAMILY   // up to 6 people (yearly only)
@@ -247,7 +253,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                     emoji = "🏡", title = "Family", subtitle = "Complete for up to ${family.seats} people",
                     price = family.priceText + "/yr", highlight = mine(family), badge = if (mine(family)) "YOUR PLAN" else null,
                     lines = listOf("Complete for everyone: all four plans", "One code: each person redeems it on their own phone"),
-                    note = if (gift) "Sent to you by email as a gift code." else mineNote(family) ?: "On for you as soon as you pay, with ${family.seats - 1} more places to share.",
+                    note = if (gift) "Sent to you by email as a gift code." else mineNote(family) ?: "On for you as soon as you pay, with ${family.seats - 1} more places to share. Renews until you cancel.",
                     button = if (playClosed || playBilling || (mine(family) && !gift)) null else buyLabel(family, appState, gift), enabled = !appState.webCheckoutBusy, onBuy = { buy(family) }
                 )
                 // Church & groups aren't sold by self-checkout: a church contacts us and we set the plan up and bill the
@@ -589,14 +595,14 @@ private fun buyLine(acct: WebStore.Account, ends: com.holysteps.app.data.PlanEnd
             else "Charged ${item.priceText} today. Renews on ${longDate(n.end)}, then every ${if (item.term.days >= 365) "year" else "month"} at ${item.priceText}, until you cancel. It switches on here as soon as you pay."
     }
 
-/** Play Billing (outside the US): the button on a plan card, with Play's price in the buyer's currency. */
+/** Play Billing: the button on a plan card, with Play's price in the buyer's currency. */
 private fun playLabel(price: String, ownsAny: Boolean, toComplete: Boolean = false): String = when {
     toComplete && ownsAny -> "Upgrade to Complete · $price"
     ownsAny -> "Add · $price"
     else -> "Subscribe · $price"
 }
 
-/** Play Billing (outside the US): the line under a plan's button. */
+/** Play Billing: the line under a plan's button. */
 private fun playNote(item: WebStore.Item): String =
     "Billed by Google Play in your currency. Renews every ${if (item.term.days >= 365) "year" else "month"} until you cancel in Google Play. It switches on here as soon as Google confirms it."
 

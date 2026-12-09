@@ -4,20 +4,16 @@ import com.holysteps.app.data.WebPayments
 import org.junit.Assert.*
 import org.junit.Test
 
-/**
- * The Google Play build links out to the website checkout only through Play's US external content links program
- * (Play's notice first, fee reported with the token). Outside the US it sells through Google Play Billing (PlayPlans).
- */
+/** The Play release must keep every in-app digital subscription inside Google Play Billing. */
 class PlayNoFeeTest {
-    @Test fun playBuildLinksOutThroughPlaysProgram() {
-        assertTrue("US Play checkout goes through PlayLinkOut", WebPayments.PLAY_LINK_OUT)
+    @Test fun playBuildDoesNotLinkToExternalCheckout() {
+        assertFalse("Play subscriptions must not open an external checkout", WebPayments.PLAY_LINK_OUT)
     }
 
-    @Test fun playBuildSaysWhereToBuyAndHowToRedeem() {
+    @Test fun playBuildExplainsGooglePlayBilling() {
         val t = WebPayments.PLAY_HOW_TO_BUY
-        assertTrue(t.contains("holysteps.org"))
-        assertTrue(t.contains("license key"))
-        assertTrue(t.contains("Have a license key or QR code?"))
-        assertFalse("Plain words only, never a link", t.contains("http"))
+        assertTrue(t.contains("Google Play"))
+        assertFalse(t.contains("holysteps.org"))
+        assertFalse(t.contains("http"))
     }
 }

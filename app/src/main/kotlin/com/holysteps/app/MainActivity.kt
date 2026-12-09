@@ -67,8 +67,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         com.holysteps.app.data.PlayUpdates.attach(this)   // Google Play build: offers and installs new versions
         runCatching { com.holysteps.app.audio.SleepSoundStore.load(this) }   // last night's sleep sounds, for today's plan
         com.holysteps.app.data.InstallAttribution.start(this)   // Play install referrer + "how did you hear", once per account
-        com.holysteps.app.billing.PurchaseRegion.init(this)   // where the Play build may sell plans (US only)
-        if (com.holysteps.app.data.WebPayments.viaPlay && com.holysteps.app.data.WebPayments.PLAY_LINK_OUT) { com.holysteps.app.billing.PlayLinkOut.attach(this); com.holysteps.app.billing.PlayLinkOut.init(this) }
+        com.holysteps.app.billing.PurchaseRegion.init(this)
+        if (com.holysteps.app.data.WebPayments.viaPlay) {
+            // Billing needs the foreground Activity too. External checkout remains disabled for Play releases.
+            com.holysteps.app.billing.PlayLinkOut.attach(this)
+            if (com.holysteps.app.data.WebPayments.PLAY_LINK_OUT) com.holysteps.app.billing.PlayLinkOut.init(this)
+        }
 
         sensorManager = getSystemService(SENSOR_SERVICE) as? SensorManager
         stepSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)

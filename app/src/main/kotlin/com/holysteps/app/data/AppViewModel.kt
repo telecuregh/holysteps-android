@@ -4162,34 +4162,20 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         _state.update { it.copy(webCheckoutBusy = true, webCheckoutMessage = null) }
         viewModelScope.launch {
             val faith = _state.value.user.contentMode.isFaith
-            // Google Play build. US: Play's external content links program shows Play's notice, then the website
-            // checkout opens inside the app in a Custom Tab (PlayLinkOut). If Play hasn't opened the program to this
-            // user, a US buyer gets the "Finish on our website" email sheet instead. Outside the US, Google Play
-            // Billing (Play requires it there): see PurchaseRegion and PlayPlans.
+            // Google Play build: every in-app digital subscription uses Play Billing, in every country (PurchaseRegion,
+            // PlayPlans). No link-out, email, Custom Tab or website fallback here; a plan Play hasn't priced fails closed.
             if (WebPayments.viaPlay) {
-                val sheet = { _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = null, webCheckoutCode = null, playCheckout = PlayCheckout(item.id, gift)) } }
-                if (WebPayments.PLAY_LINK_OUT && com.holysteps.app.billing.PlayLinkOut.available == true) {
-                    val token = com.holysteps.app.billing.PlayLinkOut.token()
-                    val r = try { WebCheckout.start(item.id, faith, gift, token) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-                    val url = when (r) { is WebCheckout.Result.Linked -> r.url; is WebCheckout.Result.Unlinked -> r.url; else -> null }
-                    if (r is WebCheckout.Result.Refused) { _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = r.message) }; return@launch }
-                    val ok = url != null && com.holysteps.app.billing.PlayLinkOut.launch(url)
-                    if (!ok) { sheet(); return@launch }
-                    _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = if (gift) "Your gift code will come by email after you pay." else null) }
-                    return@launch
-                }
-                if (com.holysteps.app.billing.PurchaseRegion.inUs) { sheet(); return@launch }
-                // Outside the US: Google Play Billing (PlayPlans), in the buyer's own currency.
                 val activity = com.holysteps.app.billing.PlayLinkOut.currentActivity()
                 val uid = _state.value.firebaseUid
                 _state.update {
                     it.copy(webCheckoutBusy = false, webCheckoutMessage = when {
                         gift || !com.holysteps.app.billing.PlayPlans.sells(item) -> "In Google Play you can choose one of the four plans or Complete, monthly or yearly."
+                        playPlanPrice(item) == null -> "That plan isn't available from Google Play yet. Try again in a moment."
                         activity == null || uid.isBlank() -> "Couldn't open Google Play. Try again in a moment."
                         else -> null
                     })
                 }
-                if (!gift && com.holysteps.app.billing.PlayPlans.sells(item) && activity != null && uid.isNotBlank()) {
+                if (!gift && com.holysteps.app.billing.PlayPlans.sells(item) && playPlanPrice(item) != null && activity != null && uid.isNotBlank()) {
                     billingManager.launchPlanPurchase(activity, item, com.holysteps.app.billing.PlayPlans.obfuscatedAccountId(uid))
                 }
                 return@launch
