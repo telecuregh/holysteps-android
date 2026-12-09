@@ -35,8 +35,9 @@ class LivingHomeTest {
         assertEquals("Perfect Day yesterday. Keep it going.", LivingHome.heroLine(t().copy(perfectDayYesterday = true, prayerStreak = 7)))
         assertEquals("7 days of prayer in a row.", LivingHome.heroLine(t().copy(prayerStreak = 7)))
         assertEquals("7 days of practice in a row.", LivingHome.heroLine(t(faith = false).copy(prayerStreak = 7)))
-        // 8 is not a milestone; the walk streak is.
-        assertEquals("14 days of walking in a row.", LivingHome.heroLine(t().copy(prayerStreak = 8, walkStreak = 14)))
+        // 8 is not a milestone. A walking-streak "milestone" gets no line at all (patent design-around P2): the next rule speaks.
+        assertEquals("You hit your step goal yesterday.", LivingHome.heroLine(t().copy(prayerStreak = 8, walkStreak = 14, stepsYesterday = 9000, stepGoal = 8000)))
+        for (n in LivingHome.MILESTONES) assertFalse(LivingHome.heroLine(t().copy(walkStreak = n)).contains("walking in a row"))
         assertEquals("You hit your step goal yesterday.", LivingHome.heroLine(t().copy(stepsYesterday = 9000, stepGoal = 8000)))
         assertEquals("You sleep better after morning walks.", LivingHome.heroLine(t().copy(leverFindingId = "morning_sleep", cycleDay = 2)))
         // A finding without a plain sentence falls through to the next rule.

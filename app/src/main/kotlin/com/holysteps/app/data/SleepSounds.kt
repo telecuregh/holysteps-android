@@ -66,6 +66,30 @@ object SleepSounds {
 
     fun noiseKind(peakOverFloorDb: Double) = if (peakOverFloorDb >= LOUD_DB) Kind.LOUD else Kind.NOISE
 
+    /** A cough lasts this long at most (whole event, from rising over the floor to fading back). */
+    const val COUGH_MAX_MS = 1_000
+    /** A cough reaches its loudest within this time of starting: a sudden burst. */
+    const val COUGH_ATTACK_MS = 200
+    const val COUGH_PEAK_DB = 15.0
+    /**
+     * A cough's average zero-crossing rate is at least this. Snoring is only ever below it (see snoreLike), so the
+     * two shapes can't overlap.
+     */
+    const val COUGH_MIN_ZCR = 0.10
+
+    /**
+     * Whether a finished sound event is a cough, from its time-domain shape only: how long the whole event lasted
+     * (it ends when the sound fades, so its length varies), how fast it rose to its peak, how loud the peak was, and
+     * its zero-crossing rate.
+     *
+     * Patent design-around P3 (Hyfe US 12,004,851, audit report 11 §3.5): the cough decision never looks at how the
+     * sound's energy is spread across frequencies (the "share below 500 Hz" test it used to have is gone), and it
+     * never cuts a fixed-length snippet to classify. Don't add a spectral, spectrogram or learned cough classifier
+     * without a new patent check. Nights saved before the change keep their counts; the rule applies to new nights.
+     */
+    fun isCough(durationMs: Int, attackMs: Int, peakOverFloorDb: Double, zcr: Double): Boolean =
+        durationMs in 100..COUGH_MAX_MS && attackMs <= COUGH_ATTACK_MS && peakOverFloorDb >= COUGH_PEAK_DB && zcr >= COUGH_MIN_ZCR
+
     /** One detected sound. [floorDb] is the room's level (dBFS) at the time; [peakOverFloorDb] how far above it it rose. */
     data class Event(val kind: Kind, val atMs: Long, val durationMs: Int, val peakOverFloorDb: Double, val floorDb: Double = 0.0)
 
@@ -86,7 +110,7 @@ object SleepSounds {
 
     /**
      * Listens frame by frame. Loud stretches stand out from a slowly rising noise floor; each one is sorted by its
-     * shape: a cough is short, sudden and broadband; a snore is low and comes back in a rhythm every few seconds;
+     * shape: a cough is short, sudden and hissy (see [isCough]); a snore is low and comes back in a rhythm every few seconds;
      * talking is mid-pitched, rises and falls with syllables, and runs on for a second or more; anything else is a
      * noise (a loud one when it is far above the floor). Frames heard while the app's own story or prayer is speaking
      * are skipped, and so are the gaps when the listener rests to save battery ([pause]).
@@ -161,7 +185,7 @@ object SleepSounds {
             // Average change in loudness from one tenth of a second to the next: speech rises and falls with
             // syllables (several dB), while a fan, rain or a passing car changes smoothly.
             val swing = if (evFrames > 1) evSwing / (evFrames - 1) else 0.0
-            val cough = dur in 100..1000 && attackMs <= 200 && evPeak >= 15.0 && zcr >= 0.08 && low < 0.7
+            val cough = isCough(dur, attackMs, evPeak, zcr)
             val snoreLike = !cough && dur in 300..3000 && low >= 0.6 && zcr < 0.1
             val speechy = !cough && !snoreLike && dur in 300..8_000 && low in 0.2..0.75 && zcr in 0.03..0.3 && swing >= 2.5
             if (!speechy) flushTalk()

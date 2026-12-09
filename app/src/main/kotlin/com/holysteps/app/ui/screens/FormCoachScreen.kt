@@ -42,6 +42,8 @@ import com.holysteps.app.data.Feature
 import com.holysteps.app.data.canUse
 import com.holysteps.app.data.AppViewModel
 import com.holysteps.app.data.FormExercise
+import com.holysteps.app.data.CoachPacedSet
+import com.holysteps.app.data.FormCoachMode
 import com.holysteps.app.data.FormCoachSet
 import com.holysteps.app.data.PaywallReason
 import com.holysteps.app.data.TrainingCues
@@ -122,7 +124,7 @@ private fun FormCoachLockedView(onBack: () -> Unit, onUnlock: () -> Unit) {
             Text("See your form in real time", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Text(
-                "Your phone's camera counts reps and checks your depth on squats and push-ups — entirely on your device.",
+                "The coach sets the pace and calls each rep, and your phone's camera checks your position at each hold — entirely on your device.",
                 color = TextMuted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(24.dp))
@@ -183,6 +185,7 @@ private fun FormCoachExercisePicker(
         }
 
         Column(Modifier.padding(20.dp).fillMaxWidth()) {
+            FormCoachWhatChanged()
             FormExercise.entries.forEach { ex ->
                 Row(
                     modifier = Modifier
@@ -218,6 +221,33 @@ private fun FormCoachExercisePicker(
                 )
             }
         }
+    }
+}
+
+/**
+ * A one-time note for people who already have Form Coach: reps are now coach-paced (patent design-around P1). Their
+ * saved sets, history and badge progress are untouched and keep counting. One tap closes it for good.
+ */
+@Composable
+private fun FormCoachWhatChanged() {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("form_coach", android.content.Context.MODE_PRIVATE) }
+    var show by remember { mutableStateOf(!prefs.getBoolean(FormCoachMode.WHAT_CHANGED_SEEN_KEY, false)) }
+    if (!show) return
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 14.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(BgSurface)
+            .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.40f), RoundedCornerShape(18.dp))
+            .padding(16.dp)
+    ) {
+        Text("What changed in Form Coach", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(FormCoachMode.WHAT_CHANGED, color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
+        TextButton(onClick = {
+            prefs.edit().putBoolean(FormCoachMode.WHAT_CHANGED_SEEN_KEY, true).apply()
+            show = false
+        }) { Text("Got it", color = HarmonyAccent, fontWeight = FontWeight.SemiBold) }
     }
 }
 
@@ -288,7 +318,7 @@ private fun FormCoachPermissionNeeded(blocked: Boolean, onRetry: () -> Unit, onE
         Text("Camera access needed", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "The form coach needs your camera to count reps. Nothing is recorded or leaves your phone.",
+            "The form coach needs your camera to check your position. Nothing is recorded or leaves your phone.",
             color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 36.dp)
         )
@@ -310,33 +340,65 @@ private fun FormCoachCameraView(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var reps by remember(exercise) { mutableStateOf(0) }
-    var goodFormReps by remember(exercise) { mutableStateOf(0) }
     var formNote by remember(exercise) { mutableStateOf("Step back so your full body is in frame") }
     var personDetected by remember(exercise) { mutableStateOf(false) }
 
-    // The coach counts reps out loud, so nobody has to look at the phone mid-set. One switch for every workout screen.
+    // Coach-paced reps (patent design-around P1, data/CoachPacedReps.kt): the coach sets the pace and calls each rep;
+    // the camera only checks the body's position at each "Hold.". Automatic camera counting is off and unreachable.
+    val paced = remember(exercise) { mutableStateOf(CoachPacedSet(exercise)) }
+    var reps by remember(exercise) { mutableStateOf(0) }
+    var goodFormReps by remember(exercise) { mutableStateOf(0) }
+    var results by remember(exercise) { mutableStateOf(emptyList<CoachPacedSet.Check>()) }
+    var phase by remember(exercise) { mutableStateOf(CoachPacedSet.Phase.IDLE) }
+    var coachWord by remember(exercise) { mutableStateOf("") }
+    var lostPause by remember(exercise) { mutableStateOf(false) }
+
+    // The coach calls the reps out loud, so nobody has to look at the phone mid-set. One switch for every workout screen.
     var voiceOn by remember { mutableStateOf(TrainingVoice.savedOn(context)) }
     val voice = rememberTrainingVoice()
     SideEffect { voice.muted = !voiceOn }
-    val spoken = remember(exercise) { TrainingCues.FormVoice(exercise) }
+    val spoken = remember(exercise) { TrainingCues.PacedVoice(exercise) }
     LaunchedEffect(exercise) {
         delay(600)
         voice.say(TrainingCues.FORM_INTRO)
     }
 
-    // Frames are analyzed on a background thread; what they find is shown and spoken on the main one.
+    fun sync(p: CoachPacedSet) {
+        reps = p.calledReps; goodFormReps = p.passes; results = p.results.toList(); phase = p.phase
+    }
+    // The coach's clock: every tenth of a second it says, shows and counts whatever is due. A timer, not an animation.
+    LaunchedEffect(exercise) {
+        while (true) {
+            delay(100)
+            val p = paced.value
+            val now = SystemClock.elapsedRealtime()
+            for (call in p.tick(now)) {
+                when (call) {
+                    is CoachPacedSet.Call.GetReady -> { coachWord = "Get ready · ${call.secondsLeft}"; voice.beep(TrainingVoice.Beep.TICK) }
+                    is CoachPacedSet.Call.Down -> coachWord = CoachPacedSet.moveWord(exercise)
+                    is CoachPacedSet.Call.Hold -> coachWord = CoachPacedSet.HOLD_WORD
+                    is CoachPacedSet.Call.Rep -> coachWord = CoachPacedSet.returnWord(exercise)
+                    is CoachPacedSet.Call.Paused -> { coachWord = ""; lostPause = call.lost }
+                    CoachPacedSet.Call.SetDone -> { coachWord = "Set complete"; voice.beep(TrainingVoice.Beep.DONE) }
+                }
+                spoken.onCall(call, now)?.let { voice.say(it.text, flush = it.interrupt) }
+            }
+            sync(p)
+        }
+    }
+
+    // Frames are analyzed on a background thread; where the body is goes to the coach on the main one.
     val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     val analyzer = remember(exercise) {
         FormCoachAnalyzer(
             exercise = exercise,
             onFrame = { frame -> mainHandler.post {
-                reps = frame.reps
-                goodFormReps = frame.goodFormReps
                 formNote = frame.formNote
                 personDetected = frame.personDetected
-                spoken.onFrame(frame.reps, frame.goodFormReps, frame.personDetected, SystemClock.elapsedRealtime())
-                    ?.let { voice.say(it.text, flush = it.interrupt) }
+                val p = paced.value
+                p.onReading(CoachPacedSet.Reading(frame.personDetected, frame.keyAngleDegrees.takeIf { frame.personDetected }, frame.thighRatio),
+                    SystemClock.elapsedRealtime())
+                if (p.phase == CoachPacedSet.Phase.IDLE) spoken.onSeen(frame.personDetected)?.let { voice.say(it.text, flush = it.interrupt) }
             } }
         )
     }
@@ -416,7 +478,7 @@ private fun FormCoachCameraView(
             backdrop = CamInk.glass, tint = CamInk.text
         )
 
-        // ── Bottom panel: rep counter, good-form count, what to fix, end the set. Smoky glass over the picture. ──
+        // ── Bottom panel: the coach's call, reps called, reps in position, the check at each rep, the controls. ──
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -427,6 +489,9 @@ private fun FormCoachCameraView(
                 .border(0.5.dp, CamInk.edge, RoundedCornerShape(22.dp))
                 .padding(18.dp)
         ) {
+            val p = paced.value
+            val running = phase == CoachPacedSet.Phase.GET_READY || phase == CoachPacedSet.Phase.DOWN ||
+                phase == CoachPacedSet.Phase.HOLD || phase == CoachPacedSet.Phase.UP
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("$reps", color = CamInk.text, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold)
@@ -435,28 +500,90 @@ private fun FormCoachCameraView(
                 Spacer(Modifier.width(24.dp))
                 Column {
                     Text("$goodFormReps", color = CamInk.sage, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("good form", color = CamInk.muted, fontSize = 12.sp)
+                    Text("in position", color = CamInk.muted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.weight(1f))
                 if (!personDetected) CamPill("Finding you…")
             }
+            // The coach's call, big enough to follow from across the room.
+            if (coachWord.isNotEmpty() && (running || phase == CoachPacedSet.Phase.DONE)) {
+                Spacer(Modifier.height(8.dp))
+                Text(coachWord, color = CamInk.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            }
+            // What the camera saw at each called rep: in position, not quite, or not seen (the last ten).
+            if (results.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    results.takeLast(10).forEach { c ->
+                        Box(
+                            Modifier.padding(end = 6.dp).size(12.dp).clip(RoundedCornerShape(6.dp))
+                                .background(when (c) {
+                                    CoachPacedSet.Check.PASS -> CamInk.sage
+                                    CoachPacedSet.Check.TRY_AGAIN -> CamInk.amber
+                                    CoachPacedSet.Check.NOT_SEEN -> CamInk.edge
+                                })
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        when (results.last()) {
+                            CoachPacedSet.Check.PASS -> "In position"
+                            CoachPacedSet.Check.TRY_AGAIN -> "Not quite: " + TrainingCues.shallowCorrection(exercise)
+                            CoachPacedSet.Check.NOT_SEEN -> "Couldn't see you"
+                        },
+                        color = if (results.last() == CoachPacedSet.Check.TRY_AGAIN) CamInk.amber else CamInk.muted, fontSize = 13.sp
+                    )
+                }
+            }
             Spacer(Modifier.height(10.dp))
-            Text(
-                formNote, color = CamInk.text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                lineHeight = 19.sp
-            )
+            val note = when {
+                lostPause && phase == CoachPacedSet.Phase.PAUSED -> "Paused: step back into the picture, then tap Resume."
+                !personDetected && formNote.isNotEmpty() -> formNote
+                phase == CoachPacedSet.Phase.IDLE -> "The coach sets the pace and calls each rep. At each hold, the camera checks your position."
+                else -> ""
+            }
+            if (note.isNotEmpty()) Text(note, color = CamInk.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 19.sp)
+            // The pace, chosen before the set starts.
+            if (phase == CoachPacedSet.Phase.IDLE && reps == 0) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CoachPacedSet.Tempo.entries.forEach { t ->
+                        val on = p.tempo == t
+                        Box(
+                            Modifier.clip(RoundedCornerShape(12.dp))
+                                .background(if (on) CamInk.sage else Color(0x26F3EEE8))
+                                .clickable { if (!on) paced.value = CoachPacedSet(exercise, t) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) { Text(t.label, color = if (on) CamInk.onSage else CamInk.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+            }
             Spacer(Modifier.height(14.dp))
-            Button(
-                onClick = { onFinish(reps, goodFormReps) },
-                enabled = reps > 0,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CamInk.sage, contentColor = CamInk.onSage,
-                    disabledContainerColor = Color(0x26F3EEE8), disabledContentColor = CamInk.muted
-                ),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(50.dp)
-            ) {
-                Text(if (reps > 0) "End set · $reps reps" else "Do a rep to begin", fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val (label, action) = when {
+                    running -> "Pause" to { p.pause(SystemClock.elapsedRealtime()); lostPause = false; sync(p) }
+                    phase == CoachPacedSet.Phase.DONE -> "Keep going" to { p.keepGoing(SystemClock.elapsedRealtime()); sync(p) }
+                    phase == CoachPacedSet.Phase.PAUSED -> "Resume" to { lostPause = false; p.resume(SystemClock.elapsedRealtime()); sync(p) }
+                    else -> "Start" to { p.start(SystemClock.elapsedRealtime()); sync(p) }
+                }
+                Button(
+                    onClick = action,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0x26F3EEE8), contentColor = CamInk.text),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).height(50.dp)
+                ) { Text(label, fontWeight = FontWeight.Bold) }
+                Button(
+                    onClick = { p.pause(SystemClock.elapsedRealtime()); onFinish(reps, goodFormReps) },
+                    enabled = reps > 0,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CamInk.sage, contentColor = CamInk.onSage,
+                        disabledContainerColor = Color(0x26F3EEE8), disabledContentColor = CamInk.muted
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).height(50.dp)
+                ) {
+                    Text(if (reps > 0) "End set · $reps reps" else "Tap Start to begin", fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
@@ -471,6 +598,7 @@ private object CamInk {
     val muted = Color(0xFFB9B2AA)
     val sage = Color(0xFF8CB8AE)
     val onSage = Color(0xFF14141A)
+    val amber = Color(0xFFE8B86B)
 }
 
 /** A small dark-glass label over the camera. */

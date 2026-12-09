@@ -534,7 +534,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                             takeItEasy = com.holysteps.app.health.HealthLogic.readiness(wear).first == com.holysteps.app.health.Readiness.TAKE_IT_EASY,
                             flareOrPain = state.bodyToday(today)?.let { it.flare || it.pain >= 4 } == true,
                             periodDay = periodDayNow, sabbath = sabbath,
-                            winYesterday = perfectYesterday || state.prayerStreakDays in LivingHome.MILESTONES || state.walkStreakDays in LivingHome.MILESTONES,
+                            winYesterday = perfectYesterday || state.prayerStreakDays in LivingHome.MILESTONES,   // not walking-streak milestones (P2)
                         )
                         val v = if (need != null && faith) LivingHome.verseFor(need, todayEpochDay().toLong()) else null
                         LivingHomeStore.keepVerse(livingCtx, today, need, v?.reference.orEmpty())

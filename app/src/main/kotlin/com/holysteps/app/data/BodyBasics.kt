@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
 //     "how good / how full" tap (no calorie database: fast, offline, private).
 //   • Strength log — sets, reps and weight per exercise, personal bests, and the
 //     next target (double progression: reach the top of the rep range, then add weight).
-//   • Readiness — one morning number from sleep, resting heart rate, yesterday's load,
+//   • Readiness — one morning word (no number shown) from sleep, resting heart rate, yesterday's load,
 //     last night's drinks and today's check-in, with the reasons and what to do.
 //   • Know your numbers — weight, waist, blood pressure, resting heart rate,
 //     cholesterol, blood sugar, A1C, each with its usual range, plus age-based
@@ -211,6 +211,11 @@ object Readiness {
         val sleepEstimated: Boolean = false,
     )
 
+    /**
+     * [score] only picks one of the four bands (and the men's mode) and is never shown, sent or stored: readiness is a
+     * word, never a number (patent guardrail P4, audit report 11 §3.1). This engine reads no heart-rate effort (TRIMP)
+     * score, sets no sleep need or time-in-bed target, and doesn't use the cycle.
+     */
     data class Result(val score: Int, val label: String, val advice: String, val reasons: List<String>)
 
     fun score(i: Input): Result? {

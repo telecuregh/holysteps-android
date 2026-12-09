@@ -140,6 +140,8 @@ internal fun graceCoachCueLines(): List<String> {
         }
     }
     coach += listOf(TEN_SECONDS_CUE, WORKOUT_DONE_CUE, TrainingCues.PLAN_DONE, TrainingCues.FORM_INTRO, TrainingCues.FORM_READY, TrainingCues.FORM_LOST)
+    // Coach-paced reps: the move, "Hold." and "Set complete." (rep numbers and corrections are below).
+    coach += TrainingCues.pacedLines()
     WALK_PLANS.forEach { plan ->
         listOf(plan, plan.withoutWarmCool()).forEach { pl ->
             pl.phases.forEachIndexed { i, ph ->

@@ -488,20 +488,22 @@ private fun Preferences.pacingRestDays(): Set<String> {
     return if (body.isEmpty()) pacing else pacing + body
 }
 
-/** Awards the daily step-goal points and advances the walking streak for [date]. Returns points and a milestone event. */
+/**
+ * Awards the daily step-goal points and advances the walking streak for [date]. Returns points and an optional event.
+ *
+ * Patent design-around P2 (Nike streak-reward family US 9,375,608 / 11,735,308 / 11,749,395 / 11,798,673; audit
+ * report 11 §3.2): the step-goal streak is a plain running counter. Every goal day earns the same flat
+ * [StreakRewards.WALK_GOAL_DAY_POINTS], with no bonus points, pop-up or upgrade moment when the streak reaches a set
+ * number of days, and a comeback that restores it is silent (the counter on screen shows it). Prayer, practice and
+ * check-in streaks are not athletic activity and keep their milestones.
+ */
 private fun MutablePreferences.awardWalkGoal(date: String): Pair<Int, RewardEvent?> {
-    var pts = 20
-    var event: RewardEvent? = null
+    val pts = StreakRewards.walkGoalDayPoints()
     val bump = bumpStreak(PrefKeys.WALK_STREAK, PrefKeys.LAST_WALK_GOAL_DATE, date, pacingRestDays())
-    val bonus = if (bump.changed) bump.milestoneBonus else null
-    if (bonus != null) pts += bonus
-    event = when {
-        !bump.changed -> null
-        bump.restoredFrom > 0 -> RewardEvent(points = bonus ?: 0, title = "Comeback! Your ${bump.newStreak}-day walking streak is back", emoji = "💪", big = true)
-        bonus != null -> RewardEvent(points = bonus, title = "${bump.newStreak}-day walking streak!", emoji = "⚡", big = true)
-        bump.comebackStarted > 0 -> RewardEvent(points = 0, title = "Hit your goal ${StreakComeback.DAYS_TO_RETURN - 1} more days in a row to win back your ${bump.comebackStarted}-day streak", emoji = "💪")
-        else -> null
-    }
+    // Only the "how to win it back" hint after a break; never a celebration for reaching a number of goal days.
+    val event = if (bump.changed && bump.restoredFrom == 0 && bump.comebackStarted > 0)
+        RewardEvent(points = 0, title = "Hit your goal ${StreakComeback.DAYS_TO_RETURN - 1} more days in a row to win back your ${bump.comebackStarted}-day streak", emoji = "💪")
+    else null
     award(pts)
     return pts to event
 }
@@ -2577,6 +2579,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val completed = mutableListOf<Challenge>()
             dataStore.edit { prefs ->
                 val current = parseChallenges(prefs[PrefKeys.CHALLENGES] ?: "[]")
+                // Patent design-around P2: a step-goal challenge earns flat points on each goal day it credits.
+                var dayPts = 0
                 val updated = current.map { c ->
                     if (c.status != ChallengeStatus.ACTIVE || c.lastCreditedDate == today) return@map c
 
@@ -2590,6 +2594,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     when {
                         gap >= 2 -> c.copy(status = ChallengeStatus.FAILED, endedDate = today)
                         metToday -> {
+                            dayPts += StreakRewards.challengeDayPoints(c.metric)
                             val hit = c.daysHit + 1
                             if (hit >= c.durationDays) {
                                 val done = c.copy(daysHit = hit, lastCreditedDate = today,
@@ -2604,15 +2609,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 prefs[PrefKeys.CHALLENGES] = serializeChallenges(updated)
-                if (completed.isNotEmpty()) {
-                    val pts = completed.sumOf { (it.durationDays * 5).coerceAtMost(100) }
-                    prefs.award(pts)
-                }
+                // No completion bonus for a step-goal challenge (P2); a prayer challenge keeps its bonus.
+                val pts = dayPts + completed.sumOf { StreakRewards.challengeCompletionBonus(it.metric, it.durationDays) }
+                if (pts > 0) prefs.award(pts)
             }
             refreshStakes()
-            completed.forEach { c ->
+            completed.filter { StreakRewards.celebratesCompletion(it.metric) }.forEach { c ->
                 celebrate(RewardEvent(
-                    points = (c.durationDays * 5).coerceAtMost(100),
+                    points = StreakRewards.challengeCompletionBonus(c.metric, c.durationDays),
                     title = "Challenge complete: ${c.metric.labelFor(_state.value.user.contentMode.isFaith)} × ${c.durationDays} days!",
                     emoji = "🏆", big = true
                 ))

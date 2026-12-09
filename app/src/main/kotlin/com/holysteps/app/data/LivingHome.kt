@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
 
 object LivingHome {
 
-    /** Streak lengths worth a word on Home. */
+    /** Prayer (or practice) streak lengths worth a word on Home. Never used for the walking streak (P2). */
     val MILESTONES = setOf(3, 7, 14, 21, 30, 40, 50, 100)
 
     /** The hero line never runs longer than this. */
@@ -89,7 +89,8 @@ object LivingHome {
     internal fun winLine(t: Today): String? = when {
         t.perfectDayYesterday -> "Perfect Day yesterday. Keep it going."
         t.prayerStreak in MILESTONES -> if (t.faith) "${t.prayerStreak} days of prayer in a row." else "${t.prayerStreak} days of practice in a row."
-        t.walkStreak in MILESTONES -> "${t.walkStreak} days of walking in a row."
+        // No line for walking-streak milestones (patent design-around P2, see StreakRewards): the walking streak is a
+        // plain counter, and yesterday's goal is said as a daily fact below.
         t.stepsYesterday != null && t.stepGoal > 0 && t.stepsYesterday >= t.stepGoal -> "You hit your step goal yesterday."
         else -> null
     }
