@@ -108,7 +108,9 @@ service cloud.firestore {
       return (!ch.hasAny(['at']) || nearServerTime(request.resource.data.at))
         && (!ch.hasAny(['exp']) || sfExp(request.resource.data.exp, 0, sfDays(400)));
     }
-    // A sealed group's paywall hint: 0 free, 1 any plan, 2 Faith plan.
+    // A sealed group's paywall hint: 0 free, 1 any plan, 2 Faith plan. It is checked only when a group is made (as the
+    // old rules checked only creating a paid group): joining, and taking part in a group you are in, are free, so a
+    // free relative or a Choose-2 member without Faith keeps their family relay or circle (owner decision, Dec 9).
     function sfGateOk(g) {
       return g == 0 || (g == 1 && hasAnyPlan()) || (g == 2 && hasFaithPlan());
     }
@@ -1879,6 +1881,16 @@ service cloud.firestore {
     function sgDocAfter(gid) {
       return getAfter(/databases/$(database)/documents/sg/$(gid)).data;
     }
+    // The group's steward: its owner, an admin the owner named (adminUids), or any member once the owner has gone.
+    // Only a steward hands out keys (keyring), so a hostile member can't plant a bogus wrap or delete a real one.
+    function sgStewardOf(d) {
+      return isSignedIn() && request.auth.uid in d.memberUids
+        && (request.auth.uid == d.ownerUid || request.auth.uid in d.get('adminUids', []) || !(d.ownerUid in d.memberUids));
+    }
+    function sgAdminsOk(d) {
+      return !('adminUids' in d)
+        || (d.adminUids is list && d.adminUids.size() <= 10 && d.memberUids.hasAll(d.adminUids));
+    }
     function sgMeta(m, kid) {
       return m is map && m.keys().hasOnly(['v', 'kid', 'box']) && m.keys().hasAll(['v', 'kid', 'box'])
         && m.v == 2 && m.kid == kid && sfBox(m.box, 4000);
@@ -1894,9 +1906,10 @@ service cloud.firestore {
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
       allow create: if isSignedIn() && notBanned()
         && gid.matches('^[A-Za-z0-9]{20}$')
-        && request.resource.data.keys().hasOnly(['v', 'memberUids', 'ownerUid', 'inviteCode', 'gate', 'keyEpoch', 'meta', 'at', 'exp'])
+        && request.resource.data.keys().hasOnly(['v', 'memberUids', 'ownerUid', 'inviteCode', 'gate', 'keyEpoch', 'meta', 'at', 'exp', 'adminUids'])
         && request.resource.data.keys().hasAll(['v', 'memberUids', 'ownerUid', 'inviteCode', 'gate', 'keyEpoch', 'meta', 'at', 'exp'])
         && request.resource.data.v == 2
+        && request.resource.data.get('adminUids', []) == []
         && request.resource.data.memberUids == [request.auth.uid]
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.inviteCode is string
@@ -1909,12 +1922,15 @@ service cloud.firestore {
       allow update: if isSignedIn() && sfTouchOk() && (
         // Opening the group pushes its expiry forward.
         (sgMember() && onlyChanged(['at', 'exp']))
-        // Joining with the current invite code: add yourself and nothing else.
+        // Joining with the current invite code: add yourself and nothing else. Free, whatever the group's gate.
         || (onlyChanged(['memberUids', 'joinCode', 'at', 'exp'])
             && hasJoinCode()
             && addedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)
             && request.resource.data.memberUids.size() <= 50
-            && sfGateOk(resource.data.gate) && notBanned())
+            && notBanned())
+        // The owner names (or un-names) admins, who may hand out keys too.
+        || (request.auth.uid == resource.data.ownerUid && onlyChanged(['adminUids', 'at', 'exp'])
+            && sgAdminsOk(request.resource.data))
         // Leaving (an owner who leaves hands the group to someone still in it).
         || (onlyChanged(['memberUids', 'at', 'exp'])
             && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)
@@ -1961,8 +1977,9 @@ service cloud.firestore {
       // The new key for one member after a rotation, wrapped to their public key (ECDH). Only they can read it.
       match /keyring/{wrapId} {
         allow read: if isSignedIn() && resource.data.to == request.auth.uid;
-        allow create: if isSignedIn()
-          && request.auth.uid in sgDocAfter(gid).memberUids
+        // Only the steward (owner, an admin, or anyone once the owner has gone) writes a wrap; checked on the group as it
+        // is after this write, so a rotation batch works.
+        allow create: if sgStewardOf(sgDocAfter(gid))
           && request.resource.data.keys().hasOnly(['v', 'kid', 'to', 'epk', 'box', 'at', 'exp'])
           && request.resource.data.keys().hasAll(['v', 'kid', 'to', 'epk', 'box', 'at', 'exp'])
           && request.resource.data.v == 2
@@ -1976,8 +1993,9 @@ service cloud.firestore {
           && nearServerTime(request.resource.data.at)
           && sfExp(request.resource.data.exp, 0, sfDays(30));
         allow update: if false;
+        // Its member deletes it after unwrapping it; otherwise only the steward.
         allow delete: if isSignedIn()
-          && (resource.data.to == request.auth.uid || request.auth.uid in sgDoc(gid).memberUids);
+          && (resource.data.to == request.auth.uid || sgStewardOf(sgDoc(gid)));
       }
 
       // Posts, notes, check-ins, cheers, comments, baton log: append-only ciphertext. ch is an opaque channel tag; the
@@ -1986,7 +2004,6 @@ service cloud.firestore {
         allow read: if isSignedIn() && request.auth.uid in sgDoc(gid).memberUids;
         allow create: if isSignedIn() && notBanned()
           && request.auth.uid in sgDoc(gid).memberUids
-          && sfGateOk(sgDoc(gid).gate)
           && itemId.size() <= 64 && itemId.matches('^[A-Za-z0-9_-]+$')
           && request.resource.data.keys().hasOnly(['v', 'kid', 'ch', 'box', 'at', 'exp', 'ah'])
           && request.resource.data.keys().hasAll(['v', 'kid', 'ch', 'box', 'at', 'exp'])
@@ -2030,6 +2047,12 @@ service cloud.firestore {
           && sfExp(request.resource.data.exp, 0, sfDays(400));
         allow delete: if isSignedIn() && request.auth.uid in sgDoc(gid).memberUids;
       }
+
+      // Live rooms of a sealed group: written only by the HolySteps server; members read them to see what's on.
+      match /liveRooms/{roomId} {
+        allow read: if isSignedIn() && request.auth.uid in sgDoc(gid).memberUids;
+        allow write: if false;
+      }
     }
 
     // ---------------- Moving an old group to a sealed one (CONTRACT.md 5) ----------------
@@ -2054,7 +2077,9 @@ service cloud.firestore {
         && request.resource.data.code == sgDocAfter(request.resource.data.to).inviteCode
         && nearServerTime(request.resource.data.at)
         && sfExp(request.resource.data.exp, 0, sfDays(120));
-      // After a key rotation the sealed group has a new invite code; a member brings the pointer up to date.
+      // Every member who opens the group refreshes the pointer (exp, and the code after a key rotation), so it never
+      // expires while the group is used and a church's sealed side never splits in two. If the TTL policy removed it
+      // anyway, a member re-creates it pointing at the same sealed group (create above).
       allow update: if legacyMember()
         && onlyChanged(['code', 'at', 'exp'])
         && request.auth.uid in sgDoc(resource.data.to).memberUids
@@ -2093,6 +2118,10 @@ service cloud.firestore {
       }
       function isCircleMember() {
         return isSignedIn() && request.auth.uid in safetyCircle().memberUids;
+      }
+      function isCircleSteward() {
+        return isCircleMember()
+          && (request.auth.uid == safetyCircle().get('ownerUid', '') || !(safetyCircle().get('ownerUid', '') in safetyCircle().memberUids));
       }
 
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
@@ -2146,7 +2175,8 @@ service cloud.firestore {
       // A new circle key wrapped for one member (rotation after someone leaves). Only they can read it.
       match /keyring/{wrapId} {
         allow read: if isSignedIn() && resource.data.to == request.auth.uid;
-        allow create: if isCircleMember()
+        // Only the circle's owner hands out keys (or any member once the owner has left the circle).
+        allow create: if isCircleSteward()
           && request.resource.data.keys().hasOnly(['v', 'kid', 'to', 'epk', 'box', 'at', 'exp'])
           && request.resource.data.keys().hasAll(['v', 'kid', 'to', 'epk', 'box', 'at', 'exp'])
           && request.resource.data.v == 2
@@ -2159,7 +2189,7 @@ service cloud.firestore {
           && nearServerTime(request.resource.data.at)
           && sfExp(request.resource.data.exp, 0, sfDays(30));
         allow update: if false;
-        allow delete: if isSignedIn() && (resource.data.to == request.auth.uid || isCircleMember());
+        allow delete: if isSignedIn() && (resource.data.to == request.auth.uid || isCircleSteward());
       }
     }
 

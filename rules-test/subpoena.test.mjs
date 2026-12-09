@@ -485,3 +485,130 @@ test("reports on sealed-group items carry the reporter's excerpt and never an au
   await assertSucceeds(setDoc(doc(as(on, "kofi"), "contentReports/r1"), r("")));
   await assertFails(setDoc(doc(as(on, "kofi"), "contentReports/r2"), r("ama")));
 });
+
+// ── Review fixes (Dec 9, REVIEW.md section 5 and 6) ─────────────────────────
+const choose2NoFaith = { fitnessEndsAt: Date.now() + 30 * DAY, cycleEndsAt: Date.now() + 30 * DAY };
+const wrapFor = (to, kid = 0) => ({ v: 2, kid, to, epk: pub(), box: box(), at: now(), exp: exp(20 * DAY) });
+
+test("joining is free: a free member and a Choose-2 member without Faith join a family relay (gate 2) and a circle (gate 1) and take part", async () => {
+  for (const env of [on, off]) {
+    await withPlans(env, "ama");
+    await seed(env, d => setDoc(doc(d, "users/kojo"), choose2NoFaith));
+    for (const gate of [1, 2]) {
+      await env.clearFirestore();
+      await withPlans(env, "ama");
+      await seed(env, d => setDoc(doc(d, "users/kojo"), choose2NoFaith));
+      await seed(env, d => setDoc(doc(d, `sg/${GID}`), group("ama", { gate })));
+      for (const who of ["free", "kojo"]) {
+        const db = as(env, who);
+        await assertSucceeds(updateDoc(doc(db, `sg/${GID}`), { memberUids: arrayUnion(who), joinCode: "SG-ABCDEFGHJK", at: now(), exp: exp(400 * DAY - 3600000) }));
+        await assertSucceeds(setDoc(doc(db, `sg/${GID}/members/${who}`), { v: 2, kid: 0, box: box(), pub: pub(), at: now(), exp: exp(300 * DAY) }));
+        await assertSucceeds(setDoc(doc(db, `sg/${GID}/items/b_${who}`), item({ ch: tag("baton") })));                 // baton log, posts
+        await assertSucceeds(setDoc(doc(db, `sg/${GID}/state/${tag("baton")}`), { v: 2, kid: 0, box: box(), at: now(), exp: exp(30 * DAY) }));
+        await assertSucceeds(updateDoc(doc(db, `sg/${GID}`), { at: now(), exp: exp(300 * DAY) }));                      // opening it
+      }
+    }
+    // Making a paid kind of group still needs the plan (as the old rules); a Choose-2 member without Faith can't make a family relay.
+    await env.clearFirestore();
+    await seed(env, d => setDoc(doc(d, "users/kojo"), choose2NoFaith));
+    await assertFails(setDoc(doc(as(env, "kojo"), `sg/${GID}`), group("kojo", { gate: 2 })));
+    await assertSucceeds(setDoc(doc(as(env, "kojo"), `sg/${GID}`), group("kojo", { gate: 1 })));
+    await env.clearFirestore();
+    await assertFails(setDoc(doc(as(env, "free"), `sg/${GID}`), group("free", { gate: 1 })));
+  }
+});
+
+test("part-way through the move: a free old member joins with the pointer's code, waits with a key-only card, is let in by the owner, then posts", async () => {
+  await withPlans(off, "ama");
+  await seed(off, d => setDoc(doc(d, "familyRelays/f1"), { name: "Family", memberUids: ["ama", "free"], memberNames: ["Ama", "Yaw"],
+    inviteCode: "RELAY-1", createdBy: "ama", createdAt: now() }));
+  const adb = as(off, "ama");
+  const b = writeBatch(adb);
+  b.set(doc(adb, `sg/${GID}`), group("ama", { gate: 2 }));
+  b.set(doc(adb, "sgMove/familyRelays/groups/f1"), { to: GID, code: "SG-ABCDEFGHJK", at: now(), exp: exp(120 * DAY - 3600000) });
+  await assertSucceeds(b.commit());
+  const fdb = as(off, "free");
+  const ptr = await assertSucceeds(getDoc(doc(fdb, "sgMove/familyRelays/groups/f1")));
+  await assertSucceeds(updateDoc(doc(fdb, `sg/${GID}`), { memberUids: arrayUnion("free"), joinCode: ptr.data().code, at: now(), exp: exp(300 * DAY) }));
+  await assertSucceeds(setDoc(doc(fdb, `sg/${GID}/members/free`), { v: 2, pub: pub(), at: now(), exp: exp(300 * DAY) }));
+  await assertSucceeds(setDoc(doc(adb, `sg/${GID}/keyring/0_free`), wrapFor("free")));
+  await assertSucceeds(getDoc(doc(fdb, `sg/${GID}/keyring/0_free`)));
+  await assertSucceeds(deleteDoc(doc(fdb, `sg/${GID}/keyring/0_free`)));                                   // picked up
+  await assertSucceeds(setDoc(doc(fdb, `sg/${GID}/members/free`), { v: 2, kid: 0, box: box(), pub: pub(), at: now(), exp: exp(300 * DAY) }));
+  await assertSucceeds(setDoc(doc(fdb, `sg/${GID}/items/i1`), item({ ch: tag("baton") })));
+  // A free first mover makes the moved group with gate 0 (the old group was paid for when it was made).
+  await off.clearFirestore();
+  await seed(off, d => setDoc(doc(d, "cycleCircles/c9"), { name: "C", memberUids: ["free"], memberNames: ["Yaw"], inviteCode: "CIRCLE-9", moderatorUid: "x", createdAt: now() }));
+  const b2 = writeBatch(fdb);
+  b2.set(doc(fdb, `sg/${GID}`), group("free", { gate: 0 }));
+  b2.set(doc(fdb, "sgMove/cycleCircles/groups/c9"), { to: GID, code: "SG-ABCDEFGHJK", at: now(), exp: exp(119 * DAY) });
+  await assertSucceeds(b2.commit());
+});
+
+test("keyring: only the steward (owner, an admin, or anyone once the owner has gone) writes or deletes wraps", async () => {
+  await sealedGroup(on, "ama", ["ama", "efua", "kofi"]);
+  await seed(on, d => setDoc(doc(d, `sg/${GID}/keyring/0_kofi`), wrapFor("kofi")));
+  // A hostile member can't plant a bogus wrap for someone else, or delete theirs.
+  await assertFails(setDoc(doc(as(on, "efua"), `sg/${GID}/keyring/0_efua`), wrapFor("efua")));
+  await assertFails(setDoc(doc(as(on, "efua"), `sg/${GID}/keyring/0_ama`), wrapFor("ama")));
+  await assertFails(deleteDoc(doc(as(on, "efua"), `sg/${GID}/keyring/0_kofi`)));
+  await assertFails(setDoc(doc(as(on, "stranger"), `sg/${GID}/keyring/0_efua`), wrapFor("efua")));
+  // The owner can; the recipient deletes their own after unwrapping.
+  await assertSucceeds(setDoc(doc(as(on, "ama"), `sg/${GID}/keyring/0_efua`), wrapFor("efua")));
+  await assertSucceeds(deleteDoc(doc(as(on, "kofi"), `sg/${GID}/keyring/0_kofi`)));
+  await assertSucceeds(deleteDoc(doc(as(on, "ama"), `sg/${GID}/keyring/0_efua`)));
+  // The owner names an admin (a member); only the owner can, and only members.
+  await assertFails(updateDoc(doc(as(on, "efua"), `sg/${GID}`), { adminUids: ["efua"] }));
+  await assertFails(updateDoc(doc(as(on, "ama"), `sg/${GID}`), { adminUids: ["mallory"] }));
+  await assertSucceeds(updateDoc(doc(as(on, "ama"), `sg/${GID}`), { adminUids: ["efua"], at: now() }));
+  await assertSucceeds(setDoc(doc(as(on, "efua"), `sg/${GID}/keyring/0_kofi`), wrapFor("kofi")));
+  await assertFails(setDoc(doc(as(on, "kofi"), `sg/${GID}/keyring/0_efua`), wrapFor("efua")));
+  // Once the owner is gone (account deleted on the server), any member is the steward.
+  await seed(on, d => updateDoc(doc(d, `sg/${GID}`), { memberUids: ["efua", "kofi"], adminUids: [] }));
+  await assertSucceeds(setDoc(doc(as(on, "kofi"), `sg/${GID}/keyring/0_efua`), wrapFor("efua")));
+  // A new group can't be made with admins already named.
+  await on.clearFirestore(); await withPlans(on, "ama");
+  await assertFails(setDoc(doc(as(on, "ama"), `sg/${GID}`), group("ama", { adminUids: ["ama"] })));
+});
+
+test("safety circle keyring: only the circle's owner hands out keys", async () => {
+  await seed(on, d => setDoc(doc(d, "safetyCircles/s1"), { memberUids: ["ama", "kofi", "efua"], ownerUid: "ama" }));
+  await assertFails(setDoc(doc(as(on, "kofi"), "safetyCircles/s1/keyring/0_efua"), wrapFor("efua")));
+  await assertSucceeds(setDoc(doc(as(on, "ama"), "safetyCircles/s1/keyring/0_efua"), wrapFor("efua")));
+  await assertFails(deleteDoc(doc(as(on, "kofi"), "safetyCircles/s1/keyring/0_efua")));
+  await assertSucceeds(deleteDoc(doc(as(on, "efua"), "safetyCircles/s1/keyring/0_efua")));
+  await seed(on, d => updateDoc(doc(d, "safetyCircles/s1"), { memberUids: ["kofi", "efua"] }));
+  await assertSucceeds(setDoc(doc(as(on, "kofi"), "safetyCircles/s1/keyring/0_efua"), wrapFor("efua")));
+});
+
+test("church pointer: every member who opens the church refreshes exp (and code), so the sealed side never splits", async () => {
+  await seed(off, d => setDoc(doc(d, "churches/ch1"), { name: "Grace", ownerUid: "ama", adminUids: ["ama"], memberUids: ["ama", "efua", "kofi"],
+    inviteCode: "CHURCH-1", createdAt: now() }));
+  await seed(off, d => setDoc(doc(d, `sg/${GID}`), group("ama", { gate: 0, memberUids: ["ama", "efua"] })));
+  await seed(off, d => setDoc(doc(d, "sgMove/churches/groups/ch1"), { to: GID, code: "SG-ABCDEFGHJK", at: now() - 100 * DAY, exp: exp(20 * DAY) }));
+  const edb = as(off, "efua");
+  await assertSucceeds(updateDoc(doc(edb, "sgMove/churches/groups/ch1"), { code: "SG-ABCDEFGHJK", at: now(), exp: exp(120 * DAY - 3600000) }));
+  await assertFails(updateDoc(doc(edb, "sgMove/churches/groups/ch1"), { at: now(), exp: exp(121 * DAY) }));
+  await assertFails(updateDoc(doc(edb, "sgMove/churches/groups/ch1"), { to: "Zz7Lm2Xc9Vb4Nk8Pz3Rw", at: now() }));
+  await assertFails(updateDoc(doc(as(off, "mallory"), "sgMove/churches/groups/ch1"), { at: now(), exp: exp(100 * DAY) }));
+  // A member still waiting to be let in can't move it (they aren't in the sealed group yet).
+  await assertFails(updateDoc(doc(as(off, "kofi"), "sgMove/churches/groups/ch1"), { at: now(), exp: exp(100 * DAY) }));
+  // After a rotation the pointer follows the new code.
+  await seed(off, d => updateDoc(doc(d, `sg/${GID}`), { inviteCode: "SG-ROTATED234", keyEpoch: 1 }));
+  await assertFails(updateDoc(doc(edb, "sgMove/churches/groups/ch1"), { at: now(), exp: exp(100 * DAY) }));        // stale code
+  await assertSucceeds(updateDoc(doc(edb, "sgMove/churches/groups/ch1"), { code: "SG-ROTATED234", at: now(), exp: exp(100 * DAY) }));
+  // If the TTL policy removed it anyway, a member re-creates it pointing at the same sealed group.
+  await seed(off, d => deleteDoc(doc(d, "sgMove/churches/groups/ch1")));
+  await assertSucceeds(setDoc(doc(edb, "sgMove/churches/groups/ch1"), { to: GID, code: "SG-ROTATED234", at: now(), exp: exp(119 * DAY) }));
+  await assertSucceeds(getDoc(doc(as(off, "kofi"), "sgMove/churches/groups/ch1")));
+});
+
+test("live rooms of a sealed group: members read them, nobody writes them from the app", async () => {
+  await sealedGroup(on, "ama", ["ama", "efua"]);
+  await seed(on, d => setDoc(doc(d, `sg/${GID}/liveRooms/r1`), { status: "live", title: "Live room", hostUid: "ama", startedAt: now() }));
+  await assertSucceeds(getDoc(doc(as(on, "efua"), `sg/${GID}/liveRooms/r1`)));
+  await assertSucceeds(getDocs(collection(as(on, "efua"), `sg/${GID}/liveRooms`)));
+  await assertFails(getDoc(doc(as(on, "stranger"), `sg/${GID}/liveRooms/r1`)));
+  await assertFails(setDoc(doc(as(on, "ama"), `sg/${GID}/liveRooms/r2`), { status: "live", title: "x", hostUid: "ama" }));
+  await assertFails(deleteDoc(doc(as(on, "ama"), `sg/${GID}/liveRooms/r1`)));
+});
