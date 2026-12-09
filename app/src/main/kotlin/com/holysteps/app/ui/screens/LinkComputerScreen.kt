@@ -96,7 +96,7 @@ fun LinkComputerScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                     CareTitle("See your HolySteps on your computer")
                     Spacer(Modifier.height(6.dp))
                     CareBullets(listOf(
-                        "On your computer, open holysteps.org/app, sign in with the same account and choose to link your phone.",
+                        "On your computer, open holysteps.org/app and choose to link your phone.",
                         "Scan the code it shows with this phone.",
                         "Your data goes straight to that browser, encrypted the whole way. It doesn't go through HolySteps' server, and nothing is sent until you tap Send.",
                     ), "✓", LinkTone)

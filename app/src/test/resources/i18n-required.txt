@@ -11210,7 +11210,7 @@ Point your camera at the code on your computer's screen
 Sign in to link a computer
 Your computer only accepts data from the same HolySteps account. Sign in on this phone with the username you use on the computer, then come back here.
 See your HolySteps on your computer
-On your computer, open holysteps.org/app, sign in with the same account and choose to link your phone.
+On your computer, open holysteps.org/app and choose to link your phone.
 Scan the code it shows with this phone.
 Your data goes straight to that browser, encrypted the whole way. It doesn't go through HolySteps' server, and nothing is sent until you tap Send.
 📷  Scan the code
