@@ -2271,8 +2271,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** One choice for her season: sets the life stage and the cycle goal together. */
     fun setSeason(season: Season) {
-        updateLifeStage(season.stage)
-        season.goal?.let { setCycleGoal(it) }
+        viewModelScope.launch {
+            val goal = season.goal ?: if (season == Season.PERIMENOPAUSE) CycleGoal.SYMPTOMS else CycleGoal.WELLNESS
+            // One transaction prevents a frame where (for example) Perimenopause is paired with the old Pregnancy goal.
+            dataStore.edit { prefs ->
+                prefs[PrefKeys.LIFE_STAGE] = season.stage.name
+                prefs[PrefKeys.CYCLE_GOAL] = goal.name
+                if (goal == CycleGoal.PREGNANT && prefs[PrefKeys.PREGNANCY_DUE].isNullOrBlank()) {
+                    prefs[PrefKeys.LAST_PERIOD]?.takeIf { it.length == 10 }?.let {
+                        prefs[PrefKeys.PREGNANCY_DUE] = CycleSigns.dueFromLastPeriod(it)
+                    }
+                } else if (goal != CycleGoal.PREGNANT) {
+                    // The due date represents the current pregnancy, not history. Keeping it after a season change
+                    // makes water, exercise and Home cards silently behave as if she were still pregnant.
+                    prefs.remove(PrefKeys.PREGNANCY_DUE)
+                }
+            }
+            refreshAdaptiveCoachNote(force = true)
+        }
     }
 
     fun updateLifeStage(stage: LifeStage) {

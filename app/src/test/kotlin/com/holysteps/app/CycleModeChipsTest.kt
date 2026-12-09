@@ -29,4 +29,19 @@ class CycleModeChipsTest {
         assertEquals(Season.PERIODS, st(CycleGoal.SYMPTOMS).season())
         assertEquals(Season.PERIMENOPAUSE, st(CycleGoal.SYMPTOMS, LifeStage.PERIMENOPAUSE).season())
     }
+
+    @Test fun pregnancyAndPostpartumNeverDescribeAMenstrualPhase() {
+        fun st(goal: CycleGoal) = AppState(
+            user = UserProfile(
+                gender = UserGender.FEMALE,
+                cycleGoal = goal,
+                lastPeriodStart = "2026-11-01"
+            )
+        )
+
+        assertTrue(st(CycleGoal.PREGNANT).bodyRhythmLabel().startsWith("Pregnancy"))
+        assertEquals("Postpartum recovery", st(CycleGoal.POSTPARTUM).bodyRhythmLabel())
+        assertFalse(st(CycleGoal.PREGNANT).bodyRhythmLabel().contains("phase", ignoreCase = true))
+        assertFalse(st(CycleGoal.POSTPARTUM).bodyRhythmLabel().contains("phase", ignoreCase = true))
+    }
 }

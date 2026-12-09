@@ -223,7 +223,7 @@ fun MindTalksScreen(viewModel: AppViewModel, state: AppState, hub: String, onNav
                 Spacer(Modifier.height(4.dp))
                 Text(
                     (if (hub == "men") "Straight talk on what men go through" else "Honest talk on what women go through") +
-                        ", read by Grace. Every fact comes from a named source.",
+                        ", read by Grace. The talks list their sources; the shorter sessions are general guidance.",
                     color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp
                 )
                 Text("Not medical advice. In a crisis, call your local emergency number or a crisis line where you live.", color = TextSubtle, fontSize = 11.sp)

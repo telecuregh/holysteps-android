@@ -69,9 +69,19 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
     val dayOfWeek = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
     val mensPhase = state.mensPhase
     val postMenopause = state.isPostMenopause()
+    val pregnant = !isMale && state.user.cycleGoal == CycleGoal.PREGNANT
+    val postpartum = !isMale && state.user.cycleGoal == CycleGoal.POSTPARTUM
     val vitality = vitalityFocusFor(dayOfWeek)
-    val phaseEmoji = when { isMale -> mensPhase.emoji; postMenopause -> vitality.emoji; else -> state.cyclePhase.emoji }
-    val phaseLabel = when { isMale -> mensPhase.label; postMenopause -> "${vitality.label} day"; else -> state.cyclePhase.label }
+    // A blank or malformed due date must not crash Home: weekFromDue parses the date strictly.
+    val pregnancyWeek = if (pregnant && state.pregnancyDue.length == 10) runCatching { CycleSigns.weekFromDue(state.pregnancyDue, todayString()) }.getOrNull() else null
+    val phaseEmoji = when { isMale -> mensPhase.emoji; postMenopause -> vitality.emoji; pregnant -> "🤰"; postpartum -> "🍼"; else -> state.cyclePhase.emoji }
+    val phaseLabel = when {
+        isMale -> mensPhase.label
+        postMenopause -> "${vitality.label} day"
+        pregnant -> pregnancyWeek?.let { "Pregnancy week $it" } ?: "Pregnancy"
+        postpartum -> "Postpartum recovery"
+        else -> state.cyclePhase.label
+    }
     val phaseColor = when {
         isMale -> Color(android.graphics.Color.parseColor(mensPhase.colorHex))
         postMenopause -> Color(0xFF14B8A6)
@@ -110,6 +120,8 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             when {
                 isMale -> add(NightStat("Men", phaseLabel, if (state.checkInDoneToday) "checked in today" else "check in tomorrow", null, wellnessRoute))
                 postMenopause -> add(NightStat("Vitality", vitality.label, "today's focus", null, wellnessRoute))
+                pregnant -> add(NightStat("Pregnancy", pregnancyWeek?.let { "Week $it" } ?: "Set due date", "pregnancy-safe plan", pregnancyWeek?.div(40f), wellnessRoute))
+                postpartum -> add(NightStat("Postpartum", "Recovery", if (state.checkInDoneToday) "checked in today" else "a gentle check-in", null, wellnessRoute))
                 state.user.lastPeriodStart.isBlank() -> add(NightStat("Cycle", "Set up", "add your last period", null, wellnessRoute))
                 else -> add(NightStat("Cycle", "Day ${state.currentCycleDay}", phaseLabel,
                     (state.currentCycleDay.toFloat() / state.user.cycleLength.coerceAtLeast(1)).coerceIn(0f, 1f), wellnessRoute))
@@ -161,7 +173,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
     val checkIn = state.todayCheckIn
     val heavyToday = checkIn != null && (checkIn.mood in 1..2 || (faith && checkIn.peace in 1..2))
     val shortNightNow = (wear?.sleep?.minutes ?: Int.MAX_VALUE) < 6 * 60
-    val periodDayNow = !isMale && state.hasCycleData() && state.currentCycleDay in 1..state.user.periodLength
+    val periodDayNow = !isMale && state.hasCycleData() && !state.user.cycleGoal.pausesPredictions && state.currentCycleDay in 1..state.user.periodLength
     val stepsWithToday = state.stepHistory + (today to state.todaySteps)
     val prayKeys = setOf("open:faith", "open:prayer_list")
     val livingSteps = LivingHome.steps(LivingHome.StepsInput(
@@ -187,7 +199,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         prayerStreak = state.prayerStreakDays, walkStreak = state.walkStreakDays,
         stepsYesterday = state.stepHistory[yesterday], stepGoal = state.user.stepGoal,
         leverFindingId = learned?.findings?.firstOrNull { it.lever && LivingHome.patternLine(it.id, faith) != null }?.id,
-        cycleDay = if (!isMale && state.hasCycleData()) state.currentCycleDay else null,
+        cycleDay = if (!isMale && state.hasCycleData() && !state.user.cycleGoal.pausesPredictions) state.currentCycleDay else null,
         cycleLength = state.user.cycleLength, periodLength = state.user.periodLength,
         mensPhase = if (isMale) mensPhase else null,
         doneCount = livingSteps.count { it.done }, stepsToday = state.todaySteps,
