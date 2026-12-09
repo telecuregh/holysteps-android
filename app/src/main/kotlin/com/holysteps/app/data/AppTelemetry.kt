@@ -102,6 +102,12 @@ object AppTelemetry {
         return TelemetryRules.timelineOn(if (p.contains(K_SHARE)) p.getBoolean(K_SHARE, false) else null, FeatureUse.shareChoice(ctx))
     }
 
+    /** True only when the person said no (here or in the old switch); never chosen is not a no. */
+    fun shareExplicitlyOff(ctx: Context): Boolean {
+        val p = sharePrefs(ctx)
+        return if (p.contains(K_SHARE)) !p.getBoolean(K_SHARE, false) else FeatureUse.shareChoice(ctx) == false
+    }
+
     /** When the person last flipped the switch (ms), or null if they never have. */
     fun shareSetAt(ctx: Context): Long? = sharePrefs(ctx).getLong(K_SHARE_AT, 0L).takeIf { it > 0 }
 

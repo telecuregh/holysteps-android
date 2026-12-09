@@ -19,6 +19,13 @@ import kotlin.coroutines.resume
  * install, read once on first launch) and the optional onboarding answer "How did you hear about HolySteps?".
  * Sent once per account to POST https://holysteps.org/api/attribution (signed in), fields platform, source, medium,
  * campaign, content, ref, heardFrom and the raw installReferrer. No health data, no device ids, nothing else.
+ *
+ * Website visitor (Play build only): when the install came through holysteps.org/get, Play's referrer carries the
+ * site's visitor ID ("hsv_<id>", see [ReferrerVisitor]). It is checked strictly, stored once on first launch, and sent
+ * as "visitorId" with the first attribution post after the account is created or signed in, then never again (not
+ * for a second account either). If the person turned "Share app activity with HolySteps" off, it is never sent, and
+ * it is removed from the raw installReferrer too (the server would otherwise find it there). Disclosed in the privacy
+ * policy as account attribution.
  */
 object InstallAttribution {
     private const val URL_ATTRIBUTION = "https://holysteps.org/api/attribution"
@@ -28,6 +35,8 @@ object InstallAttribution {
     private const val K_HEARD = "heard_from"
     private const val K_SENT_UID = "sent_uid"
     private const val K_SENT_HEARD = "sent_heard"
+    private const val K_VISITOR = "visitor_id"
+    private const val K_VISITOR_DONE = "visitor_done"
 
     /** The onboarding choices, as (label, key the server keeps). */
     val HEARD_FROM: List<Pair<String, String>> = listOf(
@@ -77,6 +86,15 @@ object InstallAttribution {
             }
         }
         if (!raw.isNullOrBlank()) p.edit().putString(K_REFERRER, raw.take(1000)).apply()
+        storeVisitorOnce(ctx)
+    }
+
+    /** Keeps the website visitor ID from the stored referrer, once (also for an install that read it before 1.4.390). */
+    private fun storeVisitorOnce(ctx: Context) {
+        val p = prefs(ctx)
+        if (p.contains(K_VISITOR) || !WebPayments.viaPlay) return
+        val referrer = p.getString(K_REFERRER, null) ?: return
+        p.edit().putString(K_VISITOR, ReferrerVisitor.fromReferrer(referrer)).apply()
     }
 
     /** Pure: the tags inside Play's referrer string ("utm_source=share&utm_content=verse&r=AB12..."). */
@@ -94,7 +112,14 @@ object InstallAttribution {
         val heard = p.getString(K_HEARD, "").orEmpty()
         val sentFor = p.getString(K_SENT_UID, "").orEmpty()
         if (sentFor == user.uid && (heard.isEmpty() || p.getBoolean(K_SENT_HEARD, false))) return
-        val referrer = p.getString(K_REFERRER, "").orEmpty()
+        storeVisitorOnce(ctx)
+        val visitor = p.getString(K_VISITOR, "").orEmpty()
+        val visitorDone = p.getBoolean(K_VISITOR_DONE, false)
+        val sharingOff = AppTelemetry.shareExplicitlyOff(ctx)
+        val attach = ReferrerVisitor.mayAttach(WebPayments.viaPlay, visitor, visitorDone, sharingOff)
+        val rawReferrer = p.getString(K_REFERRER, "").orEmpty()
+        // The visitor ID goes only in "visitorId" and only when allowed; never through the raw referrer.
+        val referrer = ReferrerVisitor.withoutVisitor(rawReferrer)
         val tags = parse(referrer)
         val token = runCatching { user.getIdToken(false).await().token }.getOrNull() ?: return
         val body = JSONObject()
@@ -104,6 +129,7 @@ object InstallAttribution {
             .put("ref", (tags["r"] ?: tags["ref"]).orEmpty())
             .put("heardFrom", heard)
             .put("installReferrer", referrer)
+        if (attach) body.put("visitorId", visitor)
         val ok = runCatching {
             val c = URL(URL_ATTRIBUTION).openConnection() as HttpURLConnection
             try {
@@ -114,6 +140,8 @@ object InstallAttribution {
                 c.responseCode in 200..299
             } finally { c.disconnect() }
         }.getOrDefault(false)
-        if (ok) p.edit().putString(K_SENT_UID, user.uid).putBoolean(K_SENT_HEARD, heard.isNotEmpty()).apply()
+        if (ok) p.edit().putString(K_SENT_UID, user.uid).putBoolean(K_SENT_HEARD, heard.isNotEmpty())
+            // Sent, or held back because sharing is off: either way it is settled and never sent later.
+            .putBoolean(K_VISITOR_DONE, visitorDone || visitor.isNotEmpty()).apply()
     }
 }
