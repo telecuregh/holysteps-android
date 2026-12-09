@@ -12191,7 +12191,7 @@ Coach notes, the daily reflection, chats and journal reflections are written by 
 Time may be off
 Until every phone has updated to the current app version (we will then require the update), older app versions still send group posts, names and Walk Safety locations without this encryption; we delete those older copies after the update.
 Some of your circle use an older version, so this alert is also sent in a form HolySteps could read, deleted within 72 hours.
-Safety comes first: if your safety circle has no key yet, or someone in it still uses an older HolySteps, your SOS and live walk are also sent in a form HolySteps could read, so everyone sees who and where. That copy is deleted within 72 hours.
+During the switch-over, an SOS or live walk shared with someone on an older version of the app is also sent in a form HolySteps could read; it is deleted within 72 hours (walks: when sharing ends).
 Someone in your circle
 SOS from someone in your circle
 🆘 SOS from someone in your circle

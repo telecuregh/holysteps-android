@@ -357,22 +357,22 @@ object SafetyText {
  * Safety before privacy (owner decision, Dec 9; REVIEW-2 M3/M4). An SOS and a live walk must always reach everyone in
  * the circle with a name and a place they can see:
  * - When this phone has no circle key yet, or someone in the circle can't open the sealed copy (an older app with no
- *   card, or a card not yet on the current key), the alert and the walk also go out in the older readable shape, with an
- *   expiry ([LEGACY_TTL_MS] at most for alerts; the share-until time for a walk), so the server and the TTL delete them.
+ *   card, or a card not yet on the current key), the alert request also carries `legacy: true` with the name and place,
+ *   and the walk doc the readable fields with `legacy: true`, each with an expiry ([LEGACY_TTL_MS] for alerts; the
+ *   share-until time for a walk), so the server and the TTL delete them.
  *   The person is told in one line ([NOTICE]).
  * - A sealed alert this phone can't open is never dropped: it shows as [UNOPENED_NAME] with its time and [UNOPENED_HELP],
- *   and still alerts loudly. When the readable twin of the same request id is there, the twin shows instead.
+ *   and still alerts loudly. A switch-over alert with readable fields shows those instead.
  */
 object SafetyBridge {
     const val NOTICE = "Some of your circle use an older version, so this alert is also sent in a form HolySteps could read, deleted within 72 hours."
-    const val POLICY = "Safety comes first: if your safety circle has no key yet, or someone in it still uses an older HolySteps, your SOS and live walk are also sent in a form HolySteps could read, so everyone sees who and where. That copy is deleted within 72 hours."
+    /** The server's policy sentence (privacy.html, store answers), word for word. */
+    const val POLICY = "During the switch-over, an SOS or live walk shared with someone on an older version of the app is also sent in a form HolySteps could read; it is deleted within 72 hours (walks: when sharing ends)."
     const val UNOPENED_NAME = "Someone in your circle"
     const val UNOPENED_TITLE = "SOS from someone in your circle"
     const val UNOPENED_HELP = "This phone couldn't open who or where. Open the latest version of HolySteps, or ask them to call you."
     /** The readable copy of an alert lives no longer than a sealed one (server exp = 72 h). */
     const val LEGACY_TTL_MS = 72 * 3_600_000L
-    /** Only these alerts get a readable twin: the SOS and the "I'm safe" that answers it. */
-    val TWIN_KINDS = setOf("SOS", "SAFE")
 
     /** One member's sealed card as this phone sees it: the key epoch its box is on (null: no box, an older app's or none). */
     data class Card(val kid: Int?, val hasBox: Boolean)
@@ -388,13 +388,15 @@ object SafetyBridge {
         return others.any { u -> val c = cards[u]; c == null || !c.hasBox || c.kid == null || c.kid < myKid }
     }
 
-    /** The readable alert an older app understands ({kind, lat, lng}); the server stores it with fromUid and a 72 h exp. */
-    fun legacyAlertBody(kind: String, rid: String, name: String, lat: Double?, lng: Double?, checkin: Boolean): org.json.JSONObject {
-        val o = org.json.JSONObject().put("action", "alert").put("kind", kind).put("rid", rid).put("legacy", true)
-            .put("name", name.trim().take(80).ifBlank { "A friend" })
-        if (lat != null && lng != null && SafetyLogic.validCoords(lat, lng)) o.put("lat", Math.round(lat * 1e5) / 1e5).put("lng", Math.round(lng * 1e5) / 1e5)
-        if (checkin) o.put("checkin", true)
-        return o
+    /**
+     * The switch-over fields on an alert request (server safety.ts, CONTRACT "Server agent answers, REVIEW-2"):
+     * `legacy: true`, the place (rounded to about a meter) and the name (at most 40 characters). With a box the server
+     * stores them beside it on the same doc; without one (no key yet) it is the older readable alert. Either way exp 72 h.
+     */
+    fun addLegacy(body: org.json.JSONObject, name: String, lat: Double?, lng: Double?): org.json.JSONObject {
+        body.put("legacy", true).put("name", name.trim().take(40).ifBlank { "A friend" })
+        if (lat != null && lng != null && SafetyLogic.validCoords(lat, lng)) body.put("lat", Math.round(lat * 1e5) / 1e5).put("lng", Math.round(lng * 1e5) / 1e5)
+        return body
     }
 
     /**
@@ -404,7 +406,7 @@ object SafetyBridge {
      */
     fun bridgedWalkDoc(plain: Map<String, Any>, sealed: Map<String, Any>?, now: Long, shareUntil: Long): Map<String, Any> {
         val until = shareUntil.coerceIn(now + 60_000L, now + 24 * 3_600_000L)
-        return plain + (sealed ?: emptyMap()) + ("exp" to (sealed?.get("exp") ?: com.google.firebase.Timestamp(java.util.Date(until))))
+        return plain + (sealed ?: emptyMap()) + ("legacy" to true) + ("exp" to (sealed?.get("exp") ?: com.google.firebase.Timestamp(java.util.Date(until))))
     }
 
     /** The request id at the end of an alert id (`…_rid`), or null. */

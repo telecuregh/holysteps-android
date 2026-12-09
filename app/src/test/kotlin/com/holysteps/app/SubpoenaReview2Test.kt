@@ -23,8 +23,12 @@ class SubpoenaReview2Test {
 
     @Test fun promiseShowsTheCaveatUntilTheServerSaysFull() {
         val base = PrivacyPromise.BASE
-        assertEquals(listOf(base, PrivacyPromise.CAVEAT), PrivacyPromise.linesFor(olderGroupPosts = false, backupOn = false))
-        assertEquals(listOf(base, PrivacyPromise.CAVEAT), PrivacyPromise.linesFor(olderGroupPosts = false, backupOn = false, full = false))
+        val caveat = listOf(base, PrivacyPromise.CAVEAT, SafetyBridge.POLICY)
+        assertEquals(caveat, PrivacyPromise.linesFor(olderGroupPosts = false, backupOn = false))
+        assertEquals(caveat, PrivacyPromise.linesFor(olderGroupPosts = false, backupOn = false, full = false))
+        // The server's switch-over sentence, word for word, in both languages.
+        assertTrue(SafetyBridge.POLICY.startsWith("During the switch-over, an SOS or live walk shared with someone on an older version"))
+        assertTrue(es().getString(SafetyBridge.POLICY).startsWith("Durante el cambio, un SOS o una caminata en vivo"))
         assertEquals(listOf(base), PrivacyPromise.linesFor(olderGroupPosts = false, backupOn = false, full = true))
         // The website's own words (privacy.html "Our promise").
         assertTrue(PrivacyPromise.CAVEAT.startsWith("Until every phone has updated to the current app version (we will then require the update), older app versions still send group posts"))
@@ -73,29 +77,32 @@ class SubpoenaReview2Test {
         assertFalse(SafetyBridge.needed("me", null, listOf("me"), emptyMap()))                                // nobody to reach
     }
 
-    @Test fun readableAlertCarriesNameAndPlace() {
-        val o = SafetyBridge.legacyAlertBody("SOS", "R".repeat(24), " Ama ", 5.6000049, -0.1900051, checkin = false)
-        assertEquals("alert", o.getString("action")); assertEquals("SOS", o.getString("kind")); assertEquals("R".repeat(24), o.getString("rid"))
-        assertEquals("Ama", o.getString("name")); assertEquals(5.6, o.getDouble("lat"), 1e-9); assertEquals(-0.19001, o.getDouble("lng"), 1e-9)
-        assertFalse(o.has("box")); assertFalse(o.has("kid"))
-        assertFalse(SafetyBridge.legacyAlertBody("SAFE", "R".repeat(24), "Ama", null, null, checkin = true).has("lat"))
-        assertEquals(setOf("SOS", "SAFE"), SafetyBridge.TWIN_KINDS)
+    @Test fun switchOverAlertIsOneRequestWithLegacyFields() {
+        val o = SafetyBridge.addLegacy(org.json.JSONObject().put("action", "alert").put("kind", "SOS").put("rid", "R".repeat(24)).put("kid", 3).put("box", "x"),
+            " " + "A".repeat(60) + " ", 5.6000049, -0.1900051)
+        assertTrue(o.getBoolean("legacy")); assertEquals("A".repeat(40), o.getString("name"))
+        assertEquals(5.6, o.getDouble("lat"), 1e-9); assertEquals(-0.19001, o.getDouble("lng"), 1e-9)
+        assertEquals(3, o.getInt("kid")); assertEquals("x", o.getString("box"))                 // beside the sealed box, one request
+        assertFalse(SafetyBridge.addLegacy(org.json.JSONObject(), "Ama", null, null).has("lat"))
+        assertFalse(SafetyBridge.addLegacy(org.json.JSONObject(), "Ama", 0.0, 0.0).has("lat"))
         assertEquals(72 * 3_600_000L, SafetyBridge.LEGACY_TTL_MS)
-        // The outbox sends the twin under the same request id (the server answers a retry from memory).
         val m = src("data/SafetyManager.kt")
-        assertTrue(m.contains("SafetyBridge.legacyAlertBody(op.kind, op.id,"))
+        assertTrue(m.contains("if (bridge) SafetyBridge.addLegacy(body, _local.value.myName, op.lat, op.lng)"))
+        // A switch-over alert this phone can't open still shows who and where from its readable fields.
+        assertTrue(m.contains("if (isSealed && opened == null && d.getString(\"fromUid\").isNullOrBlank())"))
     }
 
     @Test fun bridgedWalkHasTheReadableFieldsAndAlwaysAnExpiry() {
         val now = 1_000_000_000_000L
         val plain = SafetyLogic.walkDoc("Ama", "WALK", 5.6, -0.19, 8.0, 1.2, 900.0, now, now, now + 2 * 3_600_000L, 0L, false)
         val noKey = SafetyBridge.bridgedWalkDoc(plain, null, now, now + 2 * 3_600_000L)
-        assertEquals(plain.keys + "exp", noKey.keys)
+        assertEquals(plain.keys + setOf("exp", "legacy"), noKey.keys)
+        assertEquals(true, noKey["legacy"])
         assertEquals(now + 2 * 3_600_000L, (noKey["exp"] as com.google.firebase.Timestamp).toDate().time)
         val key = com.holysteps.app.data.SealedCrypto.safetyKey("ABCDEFGHJKLMNPQR", "c1", 3)
         val sealed = SafetyLogic.sealedWalkDoc(plain, key, 3, "safetyCircles/c1/walks/me", now, now + 2 * 3_600_000L)
         val both = SafetyBridge.bridgedWalkDoc(plain, sealed, now, now + 2 * 3_600_000L)
-        assertEquals(plain.keys + setOf("v", "kid", "box", "at", "exp"), both.keys)
+        assertEquals(plain.keys + setOf("v", "kid", "box", "at", "exp", "legacy"), both.keys)
         // A long share is cut to 24 hours, inside the rules' 25.
         val far = SafetyBridge.bridgedWalkDoc(plain, null, now, now + 48 * 3_600_000L)
         assertEquals(now + 24 * 3_600_000L, (far["exp"] as com.google.firebase.Timestamp).toDate().time)
@@ -141,7 +148,7 @@ class SubpoenaReview2Test {
         val active = SafetyLogic.activeAlerts(feed, now)
         assertEquals(1, active.size); assertEquals("SOS", active.values.single().kind)
         val m = src("data/SafetyManager.kt")
-        assertTrue(m.contains("if (isSealed && opened == null) return@mapNotNull SafetyAlert(d.id, \"\", SafetyBridge.UNOPENED_NAME, kind, at, null, null, unopened = true)"))
+        assertTrue(m.contains("return@mapNotNull SafetyAlert(d.id, \"\", SafetyBridge.UNOPENED_NAME, kind, at, null, null, unopened = true)"))
         assertTrue(SafetyBridge.UNOPENED_HELP.contains("latest version of HolySteps") && SafetyBridge.UNOPENED_HELP.contains("call you"))
     }
 }

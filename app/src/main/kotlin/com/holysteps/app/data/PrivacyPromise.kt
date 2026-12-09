@@ -34,7 +34,7 @@ object PrivacyPromise {
 
     /** Pure rule (tested): the lines to show, given what is true on this phone. [full]: the server's flag (fresh). */
     fun linesFor(olderGroupPosts: Boolean, backupOn: Boolean, full: Boolean = false): List<String> =
-        listOfNotNull(BASE, CAVEAT.takeIf { !full }, OLDER_GROUP_POSTS.takeIf { olderGroupPosts }, BACKUP_ON.takeIf { backupOn })
+        listOfNotNull(BASE, CAVEAT.takeIf { !full }, SafetyBridge.POLICY.takeIf { !full }, OLDER_GROUP_POSTS.takeIf { olderGroupPosts }, BACKUP_ON.takeIf { backupOn })
 
     /** Pure (tested): only a JSON answer whose `full` is exactly `true` counts; anything else is the caveat. */
     fun fullFrom(body: String?): Boolean =

@@ -768,19 +768,11 @@ object SafetyManager {
                     body.put("box", SafetyLogic.sealedAlertBox(key!!, "safetyCircles/$cid/alerts", uid().orEmpty(), _local.value.myName, op.lat, op.lng,
                         kind = op.kind, at = nowMs(), rid = op.id))
                 }
-                // Safety before privacy (SafetyBridge): with no key, or someone in the circle who can't open the box, the
-                // SOS (and the "I'm safe" that ends it) also goes in the readable shape an older app shows, under the same
-                // request id; the server deletes it after 72 hours. A retry is answered from the server's memory, so
-                // neither copy is sent twice.
-                val twin = op.kind in SafetyBridge.TWIN_KINDS &&
-                    (!sealed || (if (System.currentTimeMillis() - bridgeCheckedAt < 120_000L) _bridge.value else refreshBridge(cid)))
-                if (twin) {
-                    val plain = call(SafetyBridge.legacyAlertBody(op.kind, op.id, _local.value.myName, op.lat, op.lng, op.checkin))
-                    if (!sealed) return plain
-                    val r = call(body.also { if (op.checkin) it.put("checkin", true) })
-                    // Either copy still waiting for a connection: try both again later (the server drops repeats).
-                    return if (plain is SafetyResult.Offline) SafetyResult.Offline else r
-                }
+                // Safety before privacy (SafetyBridge, CONTRACT "Server agent answers, REVIEW-2"): with no key, or someone in
+                // the circle who can't open the box, the same request also carries `legacy: true` with the name and place
+                // an older app reads. The server keeps them on that one alert doc (beside the box), deleted after 72 hours.
+                val bridge = !sealed || (if (System.currentTimeMillis() - bridgeCheckedAt < 120_000L) _bridge.value else refreshBridge(cid))
+                if (bridge) SafetyBridge.addLegacy(body, _local.value.myName, op.lat, op.lng)
             }
             "due" -> body.put("dueAt", _local.value.dueAt)
             "rename" -> return SafetyResult.Ok()   // names live in the sealed card now
@@ -888,7 +880,9 @@ object SafetyManager {
                     if (SafetyBridge.skip(isSealed, opened != null, d.id, openedRids, plainRids)) return@mapNotNull null
                     // A sealed alert this phone can't open (no key yet, or a key it never got) is never dropped: it shows
                     // as "someone in your circle", with its time, and still rings (REVIEW-2 M4).
-                    if (isSealed && opened == null) return@mapNotNull SafetyAlert(d.id, "", SafetyBridge.UNOPENED_NAME, kind, at, null, null, unopened = true)
+                    // (A switch-over alert carries the readable name and place beside the box: shown from those instead.)
+                    if (isSealed && opened == null && d.getString("fromUid").isNullOrBlank())
+                        return@mapNotNull SafetyAlert(d.id, "", SafetyBridge.UNOPENED_NAME, kind, at, null, null, unopened = true)
                     // A box that isn't this alert (another kind or request id, a request id already shown, sealed more
                     // than 72 h before the server's time) is a replay: drop it. A clock gap alone only marks it.
                     val check = opened?.let { SafetyLogic.checkAlertBox(it, kind, at, d.id, nowMs(), seenAlertRids) }
