@@ -573,7 +573,15 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
                         Text("One-time download · then it plays offline", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                     }
                     playback.breathPhase != null -> BreathPacer(playback)
-                    else -> Caption(playback.caption)
+                    else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Caption(playback.caption)
+                        // A line with no recording is shown to read, and says so: the screen never pretends Grace is speaking.
+                        if (playback.lineUnrecorded && isThis && !playback.audioMissing) {
+                            Spacer(Modifier.height(10.dp))
+                            Text("🔇 Not read aloud yet: audio for this line isn't available", color = Color.White.copy(alpha = 0.75f),
+                                fontSize = 12.sp, textAlign = TextAlign.Center)
+                        }
+                    }
                 }
             }
 
@@ -608,7 +616,8 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                "${playback.narrator}'s recording couldn't be loaded. Check your connection and try again.",
+                                if (playback.audioMissing) "Audio not available yet. ${playback.narrator} is still recording this one, and we've let the team know. Try again later."
+                                else "${playback.narrator}'s recording couldn't be loaded. Check your connection and try again.",
                                 color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center
                             )
                             Spacer(Modifier.height(8.dp))

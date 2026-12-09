@@ -247,11 +247,36 @@ object VoicePacks {
         }
     }
 
+    /** What happened to one line: it played, there is no recording of it, or the recording wouldn't play. */
+    enum class LineResult { PLAYED, NO_RECORDING, FAILED }
+
     /** Plays one recorded line to the end. Returns false if the line isn't in [pack] or won't play. */
-    suspend fun play(pack: Pack?, text: String, volume: Float = 1f, usage: Int = AudioAttributes.USAGE_MEDIA, speed: Float = 1f): Boolean {
+    suspend fun play(pack: Pack?, text: String, volume: Float = 1f, usage: Int = AudioAttributes.USAGE_MEDIA, speed: Float = 1f): Boolean =
+        playLine(pack, text, volume, usage, speed) == LineResult.PLAYED
+
+    /**
+     * Plays one recorded line and says what happened. A recording that fails to play (a decoder hiccup, audio focus
+     * lost mid-prepare) is tried once more before it counts as [LineResult.FAILED], so a passing error doesn't leave
+     * the line silent.
+     */
+    suspend fun playLine(pack: Pack?, text: String, volume: Float = 1f, usage: Int = AudioAttributes.USAGE_MEDIA, speed: Float = 1f): LineResult {
         // A pack refreshed in the background replaces the one the caller holds.
-        val p = pack?.let { loaded["${it.voice}/${it.id}"] ?: it } ?: return false
-        val clip = p.clipFor(text) ?: return false
+        val p = pack?.let { loaded["${it.voice}/${it.id}"] ?: it } ?: return LineResult.NO_RECORDING
+        val clip = p.clipFor(text) ?: return LineResult.NO_RECORDING
+        if (playClip(p, clip, volume, usage, speed)) return LineResult.PLAYED
+        kotlinx.coroutines.delay(250)
+        return if (playClip(p, clip, volume, usage, speed)) LineResult.PLAYED else LineResult.FAILED
+    }
+
+    /**
+     * Pure: the lines of [texts] that [pack] has no recording of (in Spanish a line also counts as recorded when its
+     * translation [alt] is). The player checks this before it starts, so a session whose script changed after Grace
+     * recorded it says so instead of moving the captions in silence.
+     */
+    fun unrecorded(pack: Pack, texts: List<String>, alt: ((String) -> String)? = null): List<String> =
+        texts.filter { t -> pack.clipFor(t) == null && (alt == null || pack.clipFor(alt(t)) == null) }
+
+    private suspend fun playClip(p: Pack, clip: Clip, volume: Float, usage: Int, speed: Float): Boolean {
         return withContext(Dispatchers.Main) {
             val player = MediaPlayer()
             var failed = false
