@@ -128,6 +128,8 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
     fun priceOf(item: WebStore.Item): String = if (playBilling) playPrice(item) ?: "Unavailable" else item.priceText
     fun priceLine(item: WebStore.Item): String =
         if (playBilling && !inPlayCatalog(item)) "Unavailable in Google Play" else priceOf(item) + item.term.per
+    // Complete in Google Play replaces at most one Play plan: anything else keeps renewing, so it isn't an "upgrade" then.
+    val playReplacesAll = !playBilling || viewModel.playCompleteReplacesAll(running.size, appState.sharedPlan != null)
     fun playAvailabilityNote(item: WebStore.Item): String =
         if (inPlayCatalog(item)) playNote(item) else "This option isn't available from Google Play yet."
 
@@ -175,8 +177,8 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 yearlySave = if (term == WebStore.Term.YEAR) savePercent(WebStore.complete(WebStore.Term.MONTH), complete) else null,
                 lines = Plan.entries.map { "${it.emoji} ${user.nameOf(it)}: ${it.taglineFor(faith).lowercase(Locale.US)}" } + COMPLETE_EXTRAS,
                 note = if (playClosed) null else if (maxed && !gift) "You're on Complete — it renews until you cancel."
-                    else if (playBilling) playAvailabilityNote(complete) else buyLine(acct, user.planEnds, complete, now, running),
-                button = when { playClosed -> null; playBilling && (maxed || !inPlayCatalog(complete)) -> null; playBilling -> playLabel(priceOf(complete), ownsAny, toComplete = true); gift -> buyLabel(complete, appState, gift); maxed -> null; ownsAny -> upgradeLabel(complete, appState, toComplete = true); else -> buyLabel(complete, appState, gift) }, enabled = inPlayCatalog(complete) && canBuy(acct, user.planEnds, complete, now, appState),
+                    else if (playBilling) (if (ownsAny && !playReplacesAll && inPlayCatalog(complete)) PLAY_COMPLETE_KEEPS_OTHERS else playAvailabilityNote(complete)) else buyLine(acct, user.planEnds, complete, now, running),
+                button = when { playClosed -> null; playBilling && (maxed || !inPlayCatalog(complete)) -> null; playBilling -> playLabel(priceOf(complete), ownsAny && playReplacesAll, toComplete = true); gift -> buyLabel(complete, appState, gift); maxed -> null; ownsAny -> upgradeLabel(complete, appState, toComplete = true); else -> buyLabel(complete, appState, gift) }, enabled = inPlayCatalog(complete) && canBuy(acct, user.planEnds, complete, now, appState),
                 onBuy = { buy(complete) },
                 modifier = Modifier.padding(horizontal = 20.dp)
             ) {
@@ -601,6 +603,9 @@ private fun playLabel(price: String, ownsAny: Boolean, toComplete: Boolean = fal
     ownsAny -> "Add · $price"
     else -> "Subscribe · $price"
 }
+
+/** Play Billing, Complete for someone whose other plans would not be replaced (so nobody pays twice by surprise). */
+private const val PLAY_COMPLETE_KEEPS_OTHERS = "Complete from Google Play is a new subscription. Your other plans keep renewing until you cancel them where you bought them."
 
 /** Play Billing: the line under a plan's button. */
 private fun playNote(item: WebStore.Item): String =

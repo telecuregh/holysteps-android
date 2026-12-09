@@ -122,6 +122,9 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     /** Play Billing plans this Play account holds now: productId → purchaseToken (from the last check or purchase). */
     @Volatile private var ownedPlans: Map<String, String> = emptyMap()
 
+    /** Play plans held now other than Complete (launchPlanPurchase replaces at most one of them when buying Complete). */
+    fun ownedSinglePlanCount(): Int = ownedPlans.keys.count { it != "plan_complete" }
+
     private val billingClient: BillingClient = BillingClient.newBuilder(appContext)
         .setListener(this)
         .enablePendingPurchases(
