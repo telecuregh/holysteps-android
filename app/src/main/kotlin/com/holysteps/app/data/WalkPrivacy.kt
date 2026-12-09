@@ -22,13 +22,13 @@ import kotlin.math.sqrt
 // ═════════════════════════════════════════════════════════════════════════════
 
 enum class ZoneKind(val label: String, val emoji: String) {
-    HOME("Home", "🏠"), WORK("Work", "💼"), CHURCH("Church", "⛪"), SCHOOL("School", "🏫"), FAMILY("Family", "👪"), OTHER("Other", "📍")
+    HOME("Home", "🏠"), WORK("Work", "💼"), CHURCH("Community", "🏛️"), SCHOOL("School", "🏫"), FAMILY("Family", "👪"), OTHER("Other", "📍")
 }
 
 /** Who the person usually shares walk pictures with. The app never posts anything itself; this sets the reminders. */
 enum class ShareAudience(val label: String, val detail: String) {
     ONLY_ME("Only me", "Pictures stay with you. The app asks before you send one anywhere."),
-    PEOPLE("People I choose", "Family, friends or your church group, in a message you send."),
+    PEOPLE("People I choose", "Family, friends or a group you walk with, in a message you send."),
     PUBLIC("Anyone", "A public post. Route only, with no street map, is the safest look.")
 }
 
