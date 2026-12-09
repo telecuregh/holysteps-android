@@ -43,8 +43,8 @@ android {
         applicationId = "com.holysteps.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 403
-        versionName = "1.4.385"
+        versionCode = 407
+        versionName = "1.4.389"
         // Self-update (the app downloading and installing its own new version) is for the build distributed from
         // holysteps.org. The Google Play build turns it off — see the "play" build type below.
         buildConfigField("boolean", "SELF_UPDATE", "true")
@@ -274,5 +274,12 @@ tasks.matching { it.name.matches(Regex("^(assemble|bundle|package)(Release|Play|
         if (signingSecret("HOLYSTEPS_STORE_PASSWORD") == null || signingSecret("HOLYSTEPS_KEY_PASSWORD") == null) {
             throw GradleException("Add HOLYSTEPS_STORE_PASSWORD and HOLYSTEPS_KEY_PASSWORD to local.properties (see signingConfigs in app/build.gradle.kts).")
         }
+    }
+    // No release reaches a phone without the unit tests passing. Among those tests are the policy guards the app's
+    // promises rest on: NoPhoneVoiceTest fails the build if android.speech.tts reappears, NoHotlineNumbersTest and
+    // BannedTermsTest fail it if a hotline or emergency number returns, and FaithInFitnessOffTest fails it if faith
+    // content leaks into Fitness. Override for a genuine emergency build with -PskipTests.
+    if (!project.hasProperty("skipTests")) {
+        dependsOn("testDebugUnitTest")
     }
 }
