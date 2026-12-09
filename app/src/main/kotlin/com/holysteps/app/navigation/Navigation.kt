@@ -241,7 +241,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         com.holysteps.app.data.FeatureUse.open(e.destination.route, e.arguments)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.holysteps.app.data.Rhythms.recordOpen(appContext, r) } }
     }
-    val explainer = com.holysteps.app.data.Explainers.forRoute(currentEntry?.destination?.route, state.user.contentMode)
+    val explainer = com.holysteps.app.data.Explainers.forRoute(currentEntry?.destination?.route, state.user.contentMode, state.user.fitnessFaith)
     val secureScreen = currentEntry?.destination?.route.let { it != null && (it.startsWith("freedom") || it == "journal" || it == "sermon_notes") }
     DisposableEffect(secureScreen) {
         var c: android.content.Context = appContext

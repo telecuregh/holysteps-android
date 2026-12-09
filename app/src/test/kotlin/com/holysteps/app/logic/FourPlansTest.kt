@@ -284,7 +284,7 @@ class FourPlansTest {
         assertEquals("Fit", Feature.WALK_PLUS.planLabel(true, webStore = false))
         assertEquals("Cycle or Wellness", Feature.TRENDS.planLabel(true, webStore = true))
         assertEquals("Complete", Feature.HABIT_TEMPLATES.planLabel(true, webStore = true))
-        assertEquals("Calm", Plan.FAITH.nameFor(false))
+        assertEquals("Stillness", Plan.FAITH.nameFor(false))
     }
 
     @Test fun trialReminderIsPlanNeutral() {

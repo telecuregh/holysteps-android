@@ -30,7 +30,7 @@ class WeekRecapOfferTest {
         val o = WeekRecapOffer.build(user(), uses, start + 5 * d + 10)!!
         assertEquals(listOf("sleep", "audio", "coach"), o.used.map { it.key })
         assertEquals(3, o.used.first().days)
-        assertEquals("Bible sleep stories", o.used.first().title)
+        assertEquals("Bible bedtime stories", o.used.first().title)
         assertEquals(listOf(Plan.FAITH, Plan.FITNESS), o.plans)
         assertTrue(o.complete)
         // Free things (walks) and anything before the week aren't counted.
@@ -43,7 +43,7 @@ class WeekRecapOfferTest {
         assertFalse(m.complete)
         assertNull(WeekRecapOffer.build(user(), listOf(use(1, "route:walk_session"), use(2, "route:bible_highlights")), start + 5 * d))
         val calm = WeekRecapOffer.build(user(mode = ContentMode.WELLNESS), listOf(use(1, "route:sleep")), start + 5 * d)!!
-        assertEquals("Sleep stories", calm.used.single().title)
+        assertEquals("Bedtime stories", calm.used.single().title)
         assertEquals("On 2 days", WeekRecapOffer.often(2))
         assertEquals("Once", WeekRecapOffer.often(1))
     }

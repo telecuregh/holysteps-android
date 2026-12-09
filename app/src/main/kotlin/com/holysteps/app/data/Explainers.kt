@@ -73,7 +73,7 @@ object Explainers {
         Explainer("challenges", "🎯", "Challenges",
             "Set a personal goal and a pledge to hold yourself to it.",
             "Putting a goal in writing with something at stake makes you more likely to finish.",
-            listOf("Pick a goal (like steps or prayer days) and a pledge amount.", "Track your progress inside the app.", "No real money ever moves. HolySteps does not process or hold payments."),
+            listOf("Pick a goal (like steps or prayer days) and a pledge amount.", "Track your progress inside the app.", PledgeWords.note()),
             "Private to you."),
         Explainer("testimony_wall", "🕊️", "Testimony & Prayer Wall",
             "A public wall where people share what God has done and ask others to pray.",
@@ -125,7 +125,7 @@ object Explainers {
             "Remembering and recording answers builds faith.",
             listOf("Add a request.", "Mark it answered and add a note.", "Pray through your list each day."),
             "Stays on your phone. Today's open requests may be sent to our AI provider if you use the personalized devotional (see Privacy Policy)."),
-        Explainer("chat", "💬", "Faith Companion",
+        Explainer("chat", "💬", "Faith Chat",
             "An AI chat for questions about the Bible, prayer and Christian living.",
             "Get a thoughtful answer at any hour, in your tradition.",
             listOf("Ask a question in your own words.", "Answers are scripture-based and short.", "Free accounts have a daily allowance."),
@@ -154,7 +154,7 @@ object Explainers {
             "People keep habits longer when others are counting on them.",
             listOf("Create a circle (or join with a code), then choose the daily habit.", "Check in each day; some habits check in automatically when you finish them.", "The calendar shows how many of you showed up."),
             "Members see your display name and when you check in. Your streak and the days you missed are shown only to you."),
-        Explainer("sanctuary", "🎧", "Calm Sessions",
+        Explainer("sanctuary", "🎧", "Stillness sessions",
             "Guided audio for rest, focus and stress relief, with calming background sound.",
             "Quiet your mind and reset, especially for sleep or stress.",
             listOf("Pick a session and tap play.", "It keeps playing with the screen off.", "Voice packs download once and then work offline."),
@@ -182,7 +182,7 @@ object Explainers {
         Explainer("challenges", "🎯", "Challenges",
             "Set a personal goal and a pledge to hold yourself to it.",
             "Putting a goal in writing with something at stake makes you more likely to finish.",
-            listOf("Pick a goal (like steps or daily practice) and a pledge amount.", "Track your progress inside the app.", "No real money ever moves. HolySteps does not process or hold payments."),
+            listOf("Pick a goal (like steps or daily practice) and a pledge amount.", "Track your progress inside the app.", PledgeWords.note()),
             "Private to you."),
         Explainer("prayer_list", "📝", "Intentions",
             "A private list of what you're working toward and the ones you've achieved.",
@@ -200,9 +200,27 @@ object Explainers {
     fun allFor(mode: ContentMode): List<Explainer> =
         if (mode.isFaith) all else all.filter { it.id !in FAITH_ONLY }.map { WELLNESS_OVERRIDES[it.id] ?: it }
 
-    /** [route] may be a nav pattern such as "sanctuary/{id}". */
-    fun forRoute(route: String?, mode: ContentMode = ContentMode.FAITH): Explainer? =
-        route?.substringBefore('/')?.let { id -> allFor(mode).firstOrNull { it.id == id } }
+    /** Fitness features whose first-open card follows Faith in Fitness: below Full they get the neutral wording. */
+    private val FITNESS_IDS = setOf("coach", "challenges", "habit_circles")
+
+    /** [route] may be a nav pattern such as "sanctuary/{id}". [fitness] is the person's Faith in Fitness level. */
+    fun forRoute(route: String?, mode: ContentMode = ContentMode.FAITH, fitness: FitnessFaith = FitnessFaith.FULL): Explainer? =
+        route?.substringBefore('/')?.let { id ->
+            val m = if (mode.isFaith && fitness != FitnessFaith.FULL && id in FITNESS_IDS) ContentMode.WELLNESS else mode
+            allFor(m).firstOrNull { it.id == id }
+        }
+}
+
+/**
+ * The money line for pledges, true for this build. The Google Play build has no money challenges at all; the website
+ * and Galaxy builds let a person back a pledge with a card (WebStakes), so "no real money ever moves" would be false there.
+ */
+object PledgeWords {
+    const val PLAY = "A pledge is a promise to yourself: HolySteps never charges or pays it, and there are no prizes."
+    const val CARD = "A pledge alone is never charged. If you choose to back it with your card, Stripe charges the card only if you miss, " +
+        "and that money goes to the cause you picked, never to HolySteps. Nothing is ever paid out."
+
+    fun note(play: Boolean = WebPayments.viaPlay): String = if (play) PLAY else CARD
 }
 
 /** Remembers which explainers were already shown so each pops up once only. */

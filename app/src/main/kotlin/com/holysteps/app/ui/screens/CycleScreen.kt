@@ -915,11 +915,11 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             Spacer(Modifier.height(20.dp))
-            // ── New parents, sharing with your husband, pregnancy loss: behind one entry; privacy stays in view ──
+            // ── New parents, sharing with your partner, pregnancy loss: behind one entry; privacy stays in view ──
             var moreSupport by rememberSaveable { mutableStateOf(false) }
             MoreEntry(
                 title = if (moreSupport) "Show less" else "New parents, sharing and loss",
-                sub = "After a birth, sharing with your husband, and support after a pregnancy loss",
+                sub = "After a birth, sharing with your partner, and support after a pregnancy loss",
                 open = moreSupport,
             ) { moreSupport = !moreSupport }
             Spacer(Modifier.height(16.dp))
@@ -989,7 +989,7 @@ private fun CyclePrivacyCard(viewModel: AppViewModel, state: AppState, onNavigat
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Discreet home-screen icon", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Shows HolySteps as a plain \"Notes\" app on your home screen. It can take a few seconds to change, and you may need to add the new icon to your home screen again. Notifications and Settings still say HolySteps.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                Text("Shows HolySteps as a plain \"Notepad\" app on your home screen. It can take a few seconds to change, and you may need to add the new icon to your home screen again. Notifications and Settings still say HolySteps.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
             }
             Switch(checked = discreet, onCheckedChange = { want -> CycleLock.setDiscreetIcon(context, want); discreet = want })
         }

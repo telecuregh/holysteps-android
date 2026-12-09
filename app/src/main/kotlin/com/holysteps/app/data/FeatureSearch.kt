@@ -56,7 +56,7 @@ object FeatureSearch {
         Item("Coach Chat", "Ask anything", "chat", "💬", keywords = "ai question", faith = false),
         Item("Journal", "Write about your day", "journal", "📓", keywords = "diary reflection write"),
         Item("Audio Sanctuary", "Guided prayer, calm and sleep sessions", "audio", "🎧", keywords = "meditation calm audio guided breathing"),
-        Item("Sleep", "Sleep stories, sounds and your night", "sleep", "🌙", keywords = "bedtime stories snoring cough night rain ocean waves white noise sleep sounds"),
+        Item("Sleep", "Bedtime stories, sounds and your night", "sleep", "🌙", keywords = "bedtime stories snoring cough night rain ocean waves white noise sleep sounds"),
         Item("This week's sermon", "A new sermon every week, free, on the day you pick", "faith", "🎙️", faith = true, keywords = "sermon sermons preaching joel weekly week bible message"),
         Item("Your rhythms", "Your routines, what you use most, and what seems to help you", "rhythms", "📈", keywords = "rhythms routine routines habits habit learned patterns schedule what you do automatic insights"),
         Item("Bible studies", "61 studies read by Grace: baptism, tithing, prayer, grace, worry, marriage and more", "bible_studies", "📖", faith = true, keywords = "bible study studies lesson tithe tithing giving melchizedek baptism salvation prayer grace faith repentance communion church heaven forgiveness worry fear grief marriage"),

@@ -45,7 +45,7 @@ import java.util.Locale
 import kotlin.math.sqrt
 
 // Training analytics on screen (WalkAnalytics.kt does the math): the walk summary's splits, elevation, heart-rate
-// zones, Effort and PR badges, and the statistics screen's goals, training log, Fitness & Freshness, best efforts and
+// zones, Effort and PR badges, and the statistics screen's goals, training log, Build & Recover, best efforts and
 // Year in Steps. Free for everyone. Gold on navy, nothing animates. Steps and time come first; pace only when asked.
 
 private fun meters(unit: DistanceUnit): Double = if (unit == DistanceUnit.MILES) METERS_PER_MILE else 1000.0
@@ -137,7 +137,7 @@ internal fun WalkTrainingSection(state: AppState, record: WalkRecord, route: Lis
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text("Effort adds up how hard and how long you moved. Your daily Effort feeds the Fitness & Freshness trend on the statistics screen.",
+        Text("Effort adds up how hard and how long you moved. Your daily Effort feeds the Build & Recover trend on the statistics screen.",
             color = TextSubtle, fontSize = 11.sp, lineHeight = 16.sp)
     }
 
@@ -234,7 +234,7 @@ private fun ElevationChart(profile: List<Pair<Double, Double>>, modifier: Modifi
 
 // ── Statistics screen ────────────────────────────────────────────────────────
 
-/** The statistics screen's training part: goals, training log, Fitness & Freshness, best efforts, Year in Steps. */
+/** The statistics screen's training part: goals, training log, Build & Recover, best efforts, Year in Steps. */
 @Composable
 internal fun WalkTrainingStats(viewModel: AppViewModel, state: AppState, onOpenWalk: (String) -> Unit) {
     val unit = state.user.distanceUnit
@@ -403,7 +403,7 @@ private fun FitnessFreshnessCard(state: AppState, today: String) {
     }
     val now = series.lastOrNull()
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Fitness & Freshness", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text("Build & Recover", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text("The last 90 days, from each day's walking Effort.", color = TextMuted, fontSize = 11.sp)
         Spacer(Modifier.height(10.dp))
         if (now != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -443,7 +443,7 @@ private fun BestEffortsCard(state: AppState, unit: DistanceUnit, onOpenWalk: (St
     val bests = rememberBests(state)
     if (bests.isEmpty()) return
     GlassCard(Modifier.fillMaxWidth()) {
-        Text("Best efforts", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text("Personal bests", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text("Your personal records. A new one gets a PR badge on its walk.", color = TextMuted, fontSize = 11.sp)
         Spacer(Modifier.height(6.dp))
         bests.forEach { b ->

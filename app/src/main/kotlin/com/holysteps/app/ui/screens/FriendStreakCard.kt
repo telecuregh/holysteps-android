@@ -53,7 +53,7 @@ fun FriendStreakCard(viewModel: AppViewModel, state: AppState) {
     canceling?.let { s ->
         AlertDialog(
             onDismissRequest = { canceling = null },
-            title = { Text(when { s.endedByFriend -> "Remove this streak?"; s.waitingForFriend -> "Delete this invite?"; else -> "End this friend streak?" }) },
+            title = { Text(when { s.endedByFriend -> "Remove this streak?"; s.waitingForFriend -> "Delete this invite?"; else -> "End this Two by Two?" }) },
             text = {
                 Text(when {
                     s.endedByFriend -> "Your friend ended it, so it can't grow any more."
@@ -75,7 +75,7 @@ fun FriendStreakCard(viewModel: AppViewModel, state: AppState) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("🔥", fontSize = 18.sp)
             Spacer(Modifier.width(6.dp))
-            Text("Friend streaks", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Two by Two", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("Free", color = GreenText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         if (streaks.isEmpty()) {
@@ -176,7 +176,7 @@ private fun JoinCodeDialog(onJoin: (String) -> Unit, onDismiss: () -> Unit) {
     var code by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Join a friend streak") },
+        title = { Text("Join a Two by Two") },
         text = {
             Column {
                 Text("Type the code your friend sent you.", fontSize = 13.sp)

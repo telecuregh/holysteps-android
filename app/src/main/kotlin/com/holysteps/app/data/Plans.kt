@@ -45,8 +45,8 @@ enum class PlanTier(
 
     val yearlyMonthlyEquivalent: Double get() = yearlyUsd / 12.0
 
-    /** The plan name as shown in the app. Wellness users see "Calm" where Faith users see "Faith"; every other name is shared. */
-    fun nameFor(faith: Boolean): String = if (!faith && this == FAITH) "Calm" else displayName
+    /** The plan name as shown in the app. Wellness users see "Stillness" where Faith users see "Faith"; every other name is shared. */
+    fun nameFor(faith: Boolean): String = if (!faith && this == FAITH) "Stillness" else displayName
 
     /** The one-line pitch, in the wording for the user's content mode. */
     fun taglineFor(faith: Boolean): String = if (faith) tagline else when (this) {
@@ -60,7 +60,7 @@ enum class PlanTier(
     fun addsFor(faith: Boolean): List<String> = if (faith) adds else when (this) {
         BASIC -> listOf("Premium Walking Journeys for your walks", "Kindness walk map: a good wish for each place you pass")
         PLUS -> listOf("Unlimited coach chat", "Lead up to 3 habit circles", "Host live voice rooms and group walks")
-        FAITH -> listOf("The full Calm Sessions library: every session and soundscape")
+        FAITH -> listOf("The full Stillness library: every session and soundscape")
         FAMILY -> listOf("Partner coaching", "Commitment challenges", "Custom habit circles, and lead up to 5")
         else -> adds
     }
@@ -105,14 +105,14 @@ enum class Plan(
     val monthlyUsd: Double,
     val yearlyUsd: Double
 ) {
-    FAITH("faith", "Faith", "Calm", "🕊️", "Pray, rest and grow in the Word", "Rest, calm and sleep",
-        listOf("Prayer walk map: a short prayer for each place you pass", "Bible sleep stories, night prayers and kids' bedtime stories",
+    FAITH("faith", "Faith", "Stillness", "🕊️", "Pray, rest and grow in the Word", "Rest, calm and sleep",
+        listOf("Prayer walk map: a short prayer for each place you pass", "Bible bedtime stories and night prayers, for you and your kids",
             "The full Audio Sanctuary: every prayer journey and soundscape",
             "Every devotional plan, with each day's full reflection and challenge", "Verse images to share",
             "Every Bible journey for your walks", "Every Scripture memory verse",
             "Every hymn and worship song, and all your own music", "Family Faith Relay"),
-        listOf("Kindness walk map: a good wish for each place you pass", "Sleep stories, wind-downs and kids' bedtime stories",
-            "The full Calm Sessions library: every session and soundscape",
+        listOf("Kindness walk map: a good wish for each place you pass", "Bedtime stories and wind-downs, for you and your kids",
+            "The full Stillness library: every session and soundscape",
             "Every walking journey", "Every guided plan"),
         6.99, 49.99),
     FITNESS("fitness", "Fitness", "Fitness", "👣", "Move with purpose", "Move with purpose",
@@ -333,7 +333,7 @@ fun effectiveRank(isPremium: Boolean, tier: PlanTier?): Int =
 /** No plan counts on a changed copy of the app, or while the phone is overdue to check in with the server (see PlanClock). */
 private val plansClosed: Boolean get() = AppIntegrity.tampered || PlanClock.locked
 
-/** A plan's name as this person sees it: "Calm" for Faith in Wellness mode; every other plan keeps its own name. */
+/** A plan's name as this person sees it: "Stillness" for Faith in Wellness mode; every other plan keeps its own name. */
 fun UserProfile.nameOf(p: Plan): String =
     p.nameFor(contentMode.isFaith)
 

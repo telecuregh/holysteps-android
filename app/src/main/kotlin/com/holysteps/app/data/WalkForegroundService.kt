@@ -81,7 +81,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
     @Volatile private var finishing = false
     private var auto = false
     private var unit = DistanceUnit.MILES
-    private var faithMode = true
+    private var faithMode = false
     private var startWallMs = 0L
     private var startElapsed = 0L
     @Volatile private var lastStepElapsed = 0L
@@ -187,7 +187,8 @@ class WalkForegroundService : Service(), WalkLive.Controller {
             unit = (prefs?.get(PrefKeys.DISTANCE_UNIT))?.let { n -> DistanceUnit.entries.firstOrNull { it.name == n } }
                 ?: defaultDistanceUnit(Locale.getDefault().country)
             // Faith in Fitness: prayers and "Was this a prayer walk?" only at Full; Light and Fitness only get the neutral twins.
-            faithMode = prefs?.fitnessFaith()?.let { it == FitnessFaith.FULL } ?: true
+            // Preferences that can't be read: neutral (never prayers by default).
+            faithMode = prefs?.fitnessFaith()?.let { it == FitnessFaith.FULL } ?: false
             startWallMs = System.currentTimeMillis()
             startElapsed = SystemClock.elapsedRealtime(); waterSent.clear()
             lastStepElapsed = startElapsed

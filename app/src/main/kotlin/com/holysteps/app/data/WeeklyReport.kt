@@ -86,7 +86,7 @@ object WeeklyReport {
             if (parts.isNotEmpty()) sleep += "Sleep sounds, ${nights.size} night${if (nights.size == 1) "" else "s"}: ${parts.joinToString(", ")}."
         }
         val stories = week.count { it in i.storyWakeDays }
-        if (stories > 0) sleep += "${if (i.faith) "Bible sleep stories or night prayers" else "Sleep stories or wind-downs"} on $stories night${if (stories == 1) "" else "s"}."
+        if (stories > 0) sleep += "${if (i.faith) "Bible bedtime stories or night prayers" else "Bedtime stories or wind-downs"} on $stories night${if (stories == 1) "" else "s"}."
         if (sleep.isNotEmpty()) sections += Section("🌙", "Sleep", sleep)
 
         // Mind
@@ -128,7 +128,7 @@ object WeeklyReport {
         val helps = ArrayList<String>()
         compare(month, moved, mood)?.let { (w, wo) -> if (w - wo >= 0.4) helps += "On days you move, your mood averages ${f1(w)} vs ${f1(wo)}." }
         compare(month, i.lightDays, mood)?.let { (w, wo) -> if (w - wo >= 0.4) helps += "Morning light lifts you: mood ${f1(w)} on those days vs ${f1(wo)}." }
-        compare(month, i.storyWakeDays, energy)?.let { (w, wo) -> if (w - wo >= 0.4) helps += "After a ${if (i.faith) "Bible sleep story" else "sleep story"}, your energy the next day averages ${f1(w)} vs ${f1(wo)}." }
+        compare(month, i.storyWakeDays, energy)?.let { (w, wo) -> if (w - wo >= 0.4) helps += "After a ${if (i.faith) "Bible bedtime story" else "sleep story"}, your energy the next day averages ${f1(w)} vs ${f1(wo)}." }
         compare(month, i.lightDays.map { SeasonDates.plusDays(it, 1) }.toSet(), sleepMin)?.let { (w, wo) -> if (w - wo >= 15) helps += "You sleep about ${(w - wo).roundToInt()} minutes longer after mornings with light." }
         val rested = month.filter { (i.sleepByDay[it] ?: 0) >= 420 }.toSet()
         compare(month, rested, energy)?.let { (w, wo) -> if (w - wo >= 0.4) helps += "After 7+ hours of sleep your energy averages ${f1(w)} vs ${f1(wo)}." }

@@ -112,14 +112,14 @@ object UpgradeMoments {
         if (has("body", "wellness")) out += if (afterMenopause) "Your full Vitality plan: menopause care, strength and heart days" else "Every cycle phase insight and your cycle report"
         if (has("stronger", "fitter", "discipline")) out += "Your Adaptive Coach and Camera Form Coach"
         if (has("walk more")) out += "Guided walk plans with warm-up and cool-down"
-        if (has("anxious", "anxiety", "calmer", "peace")) out += if (faith) "Calm check, night prayers and Bible sleep stories" else "Calm check, sleep stories and breathing insights"
-        if (has("sleep")) out += if (faith) "Bible sleep stories and night prayers" else "Sleep stories, wind-downs and sleep insights"
+        if (has("anxious", "anxiety", "calmer", "peace")) out += if (faith) "Calm check, night prayers and Bible bedtime stories" else "Calm check, bedtime stories and breathing insights"
+        if (has("sleep")) out += if (faith) "Bible bedtime stories and night prayers" else "Bedtime stories, wind-downs and sleep insights"
         if (faith && has("family")) out += "Family Faith Relay for your household"
         if (has("accountability", "the man god called")) out += "The men's health plan and weekly whole-person report"
         if (has("habits", "purpose")) out += if (faith) "Unlimited Faith Chat, whenever you need guidance" else "Unlimited coach chat"
         // Fill to 3 with the strongest general benefits.
         val defaults = if (faith) listOf("Unlimited Faith Chat, whenever you need guidance", "Every devotional plan and Bible walking journey", "Your Adaptive Coach and Camera Form Coach")
-        else listOf("Unlimited coach chat", "Your Adaptive Coach and Camera Form Coach", "Sleep stories, wind-downs and sleep insights")
+        else listOf("Unlimited coach chat", "Your Adaptive Coach and Camera Form Coach", "Bedtime stories, wind-downs and sleep insights")
         for (d in defaults) { if (out.size >= 3) break; out += d }
         return out.take(3)
     }

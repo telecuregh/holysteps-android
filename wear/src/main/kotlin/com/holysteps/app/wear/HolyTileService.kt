@@ -14,11 +14,13 @@ import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.ListenableFuture
 
-/** A tile: today's prayers on the watch and the verse of the day. Tap to pray. */
+/** A tile: today's four moments on the watch, with a verse (faith on) or a line of encouragement. Tap to open. */
 class HolyTileService : TileService() {
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
         val done = Prayers.done(this).size
         val next = Prayers.current(this)
+        val faith = WearFaith.faith(this)
+        val lang = WearFaith.lang(this)
         fun text(s: String, size: Float, color: Int) = LayoutElementBuilders.Text.Builder().setText(s).setMaxLines(4)
             .setFontStyle(LayoutElementBuilders.FontStyle.Builder().setSize(androidx.wear.protolayout.DimensionBuilders.sp(size)).setColor(argb(color)).build()).build()
         val click = ModifiersBuilders.Clickable.Builder().setId("pray").setOnClick(
@@ -29,11 +31,11 @@ class HolyTileService : TileService() {
         val column = LayoutElementBuilders.Column.Builder()
             .setWidth(expand())
             .setModifiers(ModifiersBuilders.Modifiers.Builder().setClickable(click).setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(12f)).build()).build())
-            .addContent(text("🙏 $done of 4 prayers", 16f, 0xFFFBBF24.toInt()))
+            .addContent(text(Prayers.Words.progress(faith, done, lang), 16f, 0xFFFBBF24.toInt()))
             .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(6f)).build())
-            .addContent(text(if (next != null) "Next: ${next.name}" else "All done today", 13f, 0xFFFFFFFF.toInt()))
+            .addContent(text(if (next != null) Prayers.Words.next(Prayers.name(next, faith, lang), lang) else Prayers.Words.allDoneShort(lang), 13f, 0xFFFFFFFF.toInt()))
             .addContent(LayoutElementBuilders.Spacer.Builder().setHeight(dp(6f)).build())
-            .addContent(text(Prayers.verseOfDay(), 11f, 0xFFFDE68A.toInt()))
+            .addContent(text(Prayers.lineOfDay(faith, lang), 11f, 0xFFFDE68A.toInt()))
             .build()
         val tile = TileBuilders.Tile.Builder()
             .setResourcesVersion("1")

@@ -142,10 +142,10 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
             )
             val couple = WebStore.COUPLE
             PlanCard(
-                emoji = "💍", title = "Couple", subtitle = "Complete for 2 people",
+                // Couple is Faith + Cycle + Wellness for two (WebStore.COUPLE), not Complete.
+                emoji = "💞", title = "Couple", subtitle = COUPLE_SUBTITLE,
                 price = "${couple.priceText} a year for two",
-                lines = listOf("👑 Complete for both of you: all four plans", "🌸 Cycle for her · 💚 Wellness for him, with partner coaching",
-                    "One code: each of you redeems it on your own phone"),
+                lines = COUPLE_LINES,
                 running = state.sharedPlan?.planId?.startsWith("couple_") == true
             )
             PlanCard(

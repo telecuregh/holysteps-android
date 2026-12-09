@@ -68,5 +68,7 @@ class HolyStepsApp : Application() {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             runCatching { com.holysteps.app.data.ReminderRearm.all(this@HolyStepsApp) }
         }
+        // The watch app follows Faith in Fitness (and the language): it hears the level from here.
+        com.holysteps.app.data.WearSync.start(this, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
     }
 }

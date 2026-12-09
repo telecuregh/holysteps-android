@@ -91,4 +91,23 @@ object FitnessWords {
 
     /** A line said during a walk or a workout: faith only at Full. */
     fun live(level: FitnessFaith, faith: String, neutral: String): String = if (level == FitnessFaith.FULL) faith else neutral
+
+    /** Added to the AI coach note's instructions: below Full the coach is told to leave faith out entirely. */
+    fun coachRule(level: FitnessFaith): String =
+        if (level == FitnessFaith.FULL) "" else "\n- Do not mention God, prayer, faith, church, worship or Scripture, and do not quote the Bible."
+}
+
+/**
+ * The words on a shared walk (summary share, map share card and its message). "Prayer walk" and 🙏 only when the person
+ * is at Faith in Fitness = Full and the walk was a prayer walk; a kindness walk (Light, Fitness only, Wellness mode) also
+ * logs places, and it is always shared as a plain walk.
+ */
+object WalkShareWords {
+    fun isPrayerWalk(level: FitnessFaith, answeredPrayed: Boolean, placesLogged: Boolean): Boolean =
+        level == FitnessFaith.FULL && (answeredPrayed || placesLogged)
+
+    fun kicker(prayerWalk: Boolean): String = if (prayerWalk) "Prayer walk" else "Walk done"
+    fun emoji(prayerWalk: Boolean): String = if (prayerWalk) "🙏" else "👣"
+    fun message(prayerWalk: Boolean, distance: String): String =
+        if (prayerWalk) "I just finished a $distance prayer walk on HolySteps." else "I just walked $distance with HolySteps."
 }

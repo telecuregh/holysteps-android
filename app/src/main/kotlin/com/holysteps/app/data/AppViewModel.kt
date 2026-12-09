@@ -2438,7 +2438,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun markCoachWordRead() {
         val today = todayString()
         viewModelScope.launch {
-            editAndCelebrate("Today's word received", "📖") { prefs ->
+            // Faith in Fitness: the Scripture wording only at Full; the card says "Done" below Full, and so does this.
+            val full = fitnessFaithFull(_state.value)
+            editAndCelebrate(if (full) "Today's word received" else "Today's reflection done", if (full) "📖" else "✅") { prefs ->
                 val first = (prefs[PrefKeys.COACH_WORD_DATE] ?: "") != today
                 prefs[PrefKeys.COACH_WORD_DATE] = today
                 if (first) { prefs.award(5); 5 } else 0
@@ -3333,7 +3335,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ── Calm check ──────────────────────────────────────────────────────────
+    // ── Stillness check ──────────────────────────────────────────────────────────
 
     /** Saves a camera calm check (kept on this phone only, the last [CalmLog.MAX]). */
     fun addCalmReading(r: CalmReading) = viewModelScope.launch {
@@ -4333,7 +4335,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         val gained = Plan.entries.filter { ends[it] > now && ends[it] > saved[it] }
         if (gained.isEmpty()) return
         val until = ends.latest(gained)
-        val text = if (doc.trialUsedAt > savedTrial) "Your free week of everything is on until ${longDate(until)}. 🎉"
+        val text = if (doc.trialUsedAt > savedTrial) "Your welcome week of everything is on until ${longDate(until)}. 🎉"
             else "${plansName(gained)} is on until ${untilText(gained, ends, until)} 🎉"
         _state.update { it.copy(showPaywall = false, webCheckoutMessage = null) }
         android.widget.Toast.makeText(getApplication(), com.holysteps.app.i18n.tr(text), android.widget.Toast.LENGTH_LONG).show()
@@ -4391,7 +4393,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
                     }
                     _state.update { it.copy(trialBusy = false, showPaywall = false, momentOffer = null, planClock = startedAt,
                         user = it.user.copy(planEnds = ends, trialUsedAt = startedAt)) }
-                    android.widget.Toast.makeText(getApplication(), com.holysteps.app.i18n.tr("Your free week of everything is on until ${longDate(r.endsAt)}. 🎉"), android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(getApplication(), com.holysteps.app.i18n.tr("Your welcome week of everything is on until ${longDate(r.endsAt)}. 🎉"), android.widget.Toast.LENGTH_LONG).show()
                 }
                 is WebCheckout.TrialResult.Refused -> {
                     // The server said no for good (the week was used, on this account or this phone): the offer goes away.
@@ -4485,7 +4487,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         else { _state.update { it.copy(momentOffer = null) }; showPaywall(PaywallReason.GENERIC) }
     }
 
-    /** A plan's name as this person sees it ("Calm" for the Faith plan in Wellness mode); 0 = everything ("Maximum"). */
+    /** A plan's name as this person sees it ("Stillness" for the Faith plan in Wellness mode); 0 = everything ("Maximum"). */
     private fun planNameFor(rank: Int): String =
         (PlanTier.fromRank(rank) ?: PlanTier.MAXIMUM).nameFor(_state.value.user.contentMode.isFaith)
 
@@ -5043,7 +5045,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
             FaithTradition.PROTESTANT -> "Their chosen practice is scripture-first. Ground guidance directly in the Bible text (sola scriptura) and use the ACTS prayer model where it helps. Never name, recommend or compare particular churches or church groups; say \"Christians\" or \"many churches\" instead."
             FaithTradition.NON_DENOMINATIONAL -> "They haven't picked a specific practice. Keep guidance broadly Christian, scripture-grounded, without leaning into one church's distinctives unless they ask. Never name, recommend or compare particular churches or church groups; say \"Christians\" or \"many churches\" instead."
         }
-        return """You are the HolySteps Faith Companion — a warm, scripture-grounded AI faith companion built into the HolySteps app. You are an AI, not a person, pastor, counselor or doctor; if asked, say so plainly.
+        return """You are the HolySteps Faith Chat — a warm, scripture-grounded AI faith companion built into the HolySteps app. You are an AI, not a person, pastor, counselor or doctor; if asked, say so plainly.
 $genderCtx
 $stageCtx
 $traditionCtx
@@ -5177,12 +5179,12 @@ Tone: warm, genuine, scripture-grounded, personal — like a friend who actually
             val healthOn = AiDataUse.mayUseHealth(snapshot.aiFeaturesOn, snapshot.aiUseMyData, snapshot.aiHealthContext)
             // Cycle, check-in, sleep, stressors and journal only with "Use my health info in coaching" on (AiHealthContext).
             val signals = AiHealthContext.coachSignals(AiHealthContext.Coach(
-                healthOn = healthOn, faith = user.contentMode.isFaith, deep = deep,
+                healthOn = healthOn, faith = fitnessFaithFull(snapshot), deep = deep,
                 rhythm = snapshot.bodyRhythmLabel(), rhythmTip = snapshot.bodyRhythmTip(),
                 steps = snapshot.todaySteps, stepGoal = user.stepGoal,
                 physical = score.physical, rhythmScore = score.rhythm, overall = score.overall, scoreLabel = score.label,
                 planLine = "${plan.zone.label} — workout \"${plan.routine.title}\" (${plan.routine.minutes} min)${if (fitnessFaithFull(snapshot) && plan.devotional.reference.isNotBlank()) ", scripture ${plan.devotional.reference}" else ""}",
-                checkIn = checkIn?.let { c -> "mood ${c.mood}, energy ${c.energy}, mental clarity ${c.clarity}, ${if (user.contentMode.isFaith) "spiritual peace" else "inner calm"} ${c.peace}" + (if (c.sleep.isNotBlank()) ", sleep ${c.sleep}" else "") },
+                checkIn = checkIn?.let { c -> "mood ${c.mood}, energy ${c.energy}, mental clarity ${c.clarity}, ${if (fitnessFaithFull(snapshot)) "spiritual peace" else "inner calm"} ${c.peace}" + (if (c.sleep.isNotBlank()) ", sleep ${c.sleep}" else "") },
                 sleep = snapshot.sleepQualityToday,
                 stressors = snapshot.namedStressors.takeLast(3).map { it.text },
                 journal = snapshot.journalEntries.firstOrNull { it.dateKey == today }?.text ?: snapshot.journalEntries.maxByOrNull { it.timestampMs }?.text,
@@ -5198,7 +5200,7 @@ $depthRule
 - On a low-score or rest day, frame recovery as strategy, not failure.
 - Never quote journal text back to them verbatim; let it inform tone only.
 - End with one concrete, doable action for today.
-Tone: direct, warm, competent — like a real coach who actually looked at your data, not a push notification.""" + "\n\n" + Experts.accuracy(user.contentMode.isFaith)
+Tone: direct, warm, competent — like a real coach who actually looked at your data, not a push notification.""" + "\n\n" + Experts.accuracy(fitnessFaithFull(snapshot)) + FitnessWords.coachRule(snapshot.fitnessFaith())
 
             try {
                 val result = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = signals.message)), signals.health)
@@ -6675,7 +6677,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
         val s = _state.value
         val uid = s.firebaseUid.ifBlank { notice("Still connecting. Try again in a moment."); return }
         val owned = _habitCircles.value.myCircles.count { it.second.ownerUid == uid && it.second.isFriendStreak }
-        if (owned >= FRIEND_STREAK_MAX) { notice("You can start up to $FRIEND_STREAK_MAX friend streaks."); return }
+        if (owned >= FRIEND_STREAK_MAX) { notice("You can start up to $FRIEND_STREAK_MAX Two by Two streaks."); return }
         val t = FRIEND_STREAK_TEMPLATE
         val circle = HabitCircleDoc(
             name = t.title, templateId = t.id, habit = t.habit, emoji = t.emoji,
@@ -6704,7 +6706,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                 notice(when {
                     s.waitingForFriend && s.mine -> "Invite canceled. That code no longer works."
                     s.endedByFriend -> "Removed."
-                    else -> "Friend streak ended."
+                    else -> "Two by Two ended."
                 })
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
                 notice("Couldn't cancel right now. Check your connection and try again.")
@@ -6769,7 +6771,7 @@ Tone: direct, warm, competent — like a real coach who actually looked at your 
                 }
                 com.holysteps.app.firebase.FirebaseRepository.HabitJoinResult.NotFound -> habitMessage("No circle found for that code. Check the letters and try again.")
                 com.holysteps.app.firebase.FirebaseRepository.HabitJoinResult.Full ->
-                    if (!hasPlan) { habitMessage("Friend streaks are free. Other circles need a plan, or this friend streak already has two people."); showPaywall(PaywallReason.CREATE_GROUP) }
+                    if (!hasPlan) { habitMessage("Two by Two is free. Other circles need a plan, or this Two by Two already has two people."); showPaywall(PaywallReason.CREATE_GROUP) }
                     else habitMessage("That circle is full.")
                 com.holysteps.app.firebase.FirebaseRepository.HabitJoinResult.Failed -> habitMessage("Couldn't join right now. Check your connection.")
             }

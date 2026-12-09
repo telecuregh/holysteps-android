@@ -200,7 +200,7 @@ class WellnessModeTest {
             clean("plan tagline ${t.name}", t.taglineFor(false))
             t.addsFor(false).forEach { clean("plan adds ${t.name}", it) }
         }
-        assertEquals("Calm", PlanTier.FAITH.nameFor(false))
+        assertEquals("Stillness", PlanTier.FAITH.nameFor(false))
         assertEquals(PlanTier.FAITH.displayName, PlanTier.FAITH.nameFor(true))
         // Names are the same in both modes except the one that says Faith.
         for (t in PlanTier.entries.filter { it != PlanTier.FAITH }) assertEquals(t.displayName, t.nameFor(false))

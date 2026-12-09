@@ -173,7 +173,7 @@ private fun PledgeDisclosureBanner() {
         Text("ℹ️", fontSize = 16.sp)
         Spacer(Modifier.width(10.dp))
         Text(
-            "A pledge is a promise to yourself: HolySteps never charges or pays it, and there are no prizes. Only if you choose “Put real money on it” is your card charged, and only if you miss. Nothing is ever paid out.",
+            com.holysteps.app.data.PledgeWords.note(),
             color = TextMuted, fontSize = 11.5.sp, lineHeight = 16.sp
         )
     }
@@ -183,7 +183,8 @@ private fun PledgeDisclosureBanner() {
 private fun ActiveChallengeCard(c: Challenge, onCancel: () -> Unit, onBack: (Long, com.holysteps.app.data.WebStakes.ForfeitTo) -> Unit) {
     var confirmCancel by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
-    val faith = com.holysteps.app.data.LocalContentMode.current.isFaith
+    // Faith in Fitness: a challenge's faith name ("Daily prayer 🙏") only at Full; the neutral twin counts the same days.
+    val faith = com.holysteps.app.data.LocalFitnessFaith.current == com.holysteps.app.data.FitnessFaith.FULL
     val progress = (c.daysHit.toFloat() / c.durationDays.toFloat()).coerceIn(0f, 1f)
     val dollars = c.stakeCents / 100.0
 
@@ -319,7 +320,7 @@ private fun MoneyOption(onPick: () -> Unit) {
 
 @Composable
 private fun PastChallengeCard(c: Challenge, onDelete: () -> Unit) {
-    val faith = com.holysteps.app.data.LocalContentMode.current.isFaith
+    val faith = com.holysteps.app.data.LocalFitnessFaith.current == com.holysteps.app.data.FitnessFaith.FULL
     val (emoji, label, color) = when (c.status) {
         ChallengeStatus.SUCCEEDED -> Triple("🏆", "Pledge kept", GreenLight)
         ChallengeStatus.FAILED -> Triple("💔", "Missed a day", Warning)
@@ -398,7 +399,9 @@ private fun NewChallengeDialog(
 
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Hit every day for $days days to keep your \$$dollars pledge. It's a promise to yourself: no money moves.",
+                    // True for this build: the Play build has no money challenges; elsewhere a card can back the pledge later.
+                    if (com.holysteps.app.data.WebPayments.viaPlay) "Hit every day for $days days to keep your \$$dollars pledge. It's a promise to yourself: no money moves."
+                    else "Hit every day for $days days to keep your \$$dollars pledge. It's a promise to yourself: nothing is charged unless you back it with your card.",
                     color = GoldText, fontSize = 12.sp, lineHeight = 17.sp
                 )
                 Spacer(Modifier.height(8.dp))

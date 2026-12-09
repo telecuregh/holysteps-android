@@ -168,7 +168,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- A plain "Notes" icon for people who don't want a faith or health app showing on their home screen. -->
+        <!-- A plain "Notepad" icon for people who don't want a faith or health app showing on their home screen. -->
         <activity-alias
             android:name=".DiscreetLauncher"
             android:targetActivity=".MainActivity"
@@ -176,7 +176,7 @@
             android:exported="true"
             android:icon="@drawable/ic_discreet"
             android:roundIcon="@drawable/ic_discreet"
-            android:label="Notes">
+            android:label="Notepad">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

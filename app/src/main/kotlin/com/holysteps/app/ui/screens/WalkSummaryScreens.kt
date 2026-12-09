@@ -90,7 +90,8 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
             Chip(plan.title, PurplePrimary)
             Chip(if (record.venue == WalkVenue.OUTDOOR) "Outdoor" else "Indoor", GreenPrimary)
             if (record.auto) Chip("Recorded automatically", HarmonyRingMind)
-            if (prayerAnswers[record.id] == true) Chip("Prayer walk", GoldPrimary)
+            // Faith wording on a walk only at Faith in Fitness = Full.
+            if (prayerAnswers[record.id] == true && fitnessFaithFull(state)) Chip("Prayer walk", GoldPrimary)
             if (record.id in prayerAnswers && record.auto) Text("Undo", color = TextMuted, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                 if (walkPrayer >= 0) viewModel.unmarkPrayerItem(walkPrayer)
                 walkPrayer = -1
@@ -155,23 +156,26 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
         // (trimmed route, numbers from the visible part only); a walk without one shares only the numbers above.
         // Faith in Fitness decides the share card's faith line: on at Full and Light, the neutral line with Fitness only.
         val faithMode = fitnessFaithOn(state)
-        if (record.hasRoute && route.size >= 2) WalkShareButton(record, route, prayerWalk = prayerAnswers[record.id] == true || prayed.isNotEmpty(), faith = faithMode, unit = unit)
+        // "Prayer walk" and 🙏 only at Full: a kindness walk (Light, Fitness only, Wellness) also logs places, and it
+        // is shared as a plain walk ([WalkShareWords]).
+        val prayerWalk = WalkShareWords.isPrayerWalk(state.fitnessFaith(), prayerAnswers[record.id] == true, prayed.isNotEmpty())
+        if (record.hasRoute && route.size >= 2) WalkShareButton(record, route, prayerWalk = prayerWalk, faith = faithMode, unit = unit)
         else com.holysteps.app.ui.ShareMomentButton(share = {
-            val prayerWalk = prayerAnswers[record.id] == true || prayed.isNotEmpty()
             val dist = "${unit.valueText(record.distanceKm, 2)} ${unit.short}"
             com.holysteps.app.ui.MomentShare(
-                kind = "walk", emoji = if (prayerWalk) "🙏" else "👣",
-                kicker = if (prayerWalk) "Prayer walk" else "Walk done",
+                kind = "walk", emoji = WalkShareWords.emoji(prayerWalk),
+                kicker = WalkShareWords.kicker(prayerWalk),
                 headline = dist,
                 detail = "${(record.activeSec / 60).coerceAtLeast(1)} min · ${"%,d".format(record.steps)} steps",
-                line = if (faithMode) "Walking with God, one step at a time." else "One step at a time.",
-                message = if (prayerWalk) "I just finished a $dist prayer walk on HolySteps." else "I just walked $dist with HolySteps."
+                line = FitnessWords.shareLine(state.fitnessFaith()),
+                message = WalkShareWords.message(prayerWalk, dist)
             )
         }, label = "Share this walk")
 
         if (prayed.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            PrayerWalkSummaryCard(prayed, state.user.contentMode.isFaith)
+            // The places list follows Faith in Fitness: "Your prayer walk" only at Full, the kindness walk otherwise.
+            PrayerWalkSummaryCard(prayed, fitnessFaithFull(state))
         }
 
         // Heart rate from the ring or watch (read when the summary opens; nothing is stored)

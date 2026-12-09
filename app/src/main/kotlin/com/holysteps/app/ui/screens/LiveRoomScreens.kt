@@ -505,7 +505,7 @@ private fun LiveLobby(state: AppState, type: LiveGroupType, gid: String, rid: St
                 error != null -> Text(error!!, color = TextMuted, textAlign = TextAlign.Center)
                 i == null -> Text("This room isn't here anymore.", color = TextMuted)
                 i.status == LiveStatus.ENDED || i.status == LiveStatus.CANCELED -> {
-                    Text("🕊️", fontSize = 40.sp); Spacer(Modifier.height(8.dp))
+                    Text("👋", fontSize = 40.sp); Spacer(Modifier.height(8.dp))   // neutral: rooms include walk rooms and Wellness mode
                     Text(if (i.status == LiveStatus.ENDED) "This room has ended." else "This room was cancelled.", color = TextPrimary, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(16.dp)); Button(onClick = onBack) { Text("Back") }
                 }
@@ -638,7 +638,7 @@ private fun LiveRoomBody(state: AppState, ui: LiveRoomManager.Ui, onBack: () -> 
 
                 if (ui.phase == LiveRoomManager.Phase.ENDED) {
                     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("🕊️", fontSize = 44.sp); Spacer(Modifier.height(10.dp))
+                        Text("👋", fontSize = 44.sp); Spacer(Modifier.height(10.dp))
                         Text(ui.endMessage ?: "This room has ended.", color = TextPrimary, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                         ui.endSummary?.let { Spacer(Modifier.height(6.dp)); Text(it, color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center) }
                         Spacer(Modifier.height(18.dp))

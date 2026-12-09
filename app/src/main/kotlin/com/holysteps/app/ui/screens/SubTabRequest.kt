@@ -9,4 +9,6 @@ import androidx.compose.runtime.setValue
 object SubTabRequest {
     var fitness by mutableStateOf<Int?>(null)
     var faith by mutableStateOf<Int?>(null)
+    /** Set by Fitness › Together just before it opens Habit Circles, so the screen follows Faith in Fitness there. */
+    var circlesFromFitness by mutableStateOf(false)
 }

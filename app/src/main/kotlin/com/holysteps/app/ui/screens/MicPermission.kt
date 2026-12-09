@@ -20,8 +20,8 @@ import com.holysteps.app.ui.theme.readable
 /** The explanation shown before Android's microphone prompt for overnight sleep sounds. */
 internal const val SLEEP_MIC_RATIONALE =
     "To log snoring, sleep talking and loud noises overnight, HolySteps listens with the microphone while you sleep. " +
-        "Sound is turned into times and loudness levels on your phone and then discarded: nothing is recorded, uploaded " +
-        "or shared. A notification shows whenever it's listening, and you can stop it from there at any time."
+        "Sound is turned into times and loudness levels on your phone. Nothing is uploaded or shared, and short clips are " +
+        "kept on your phone only if you turn on saving recordings. A notification shows whenever it's listening, and you can stop it from there at any time."
 
 /**
  * Asks for the microphone for overnight listening: explains why first (in our own words), then shows Android's

@@ -7,7 +7,7 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_pray"
+        android:icon="@drawable/ic_steps"
         android:label="HolySteps"
         android:theme="@android:style/Theme.DeviceDefault">
 
@@ -24,12 +24,12 @@
             </intent-filter>
         </activity>
 
-        <!-- Watch-face complication: the next prayer of the day; tap to pray. -->
+        <!-- Watch-face complication: the next of today's four moments (prayers only when the phone's Faith in Fitness is Full). -->
         <service
             android:name=".PrayerComplicationService"
             android:exported="true"
-            android:icon="@drawable/ic_pray"
-            android:label="HolySteps prayer"
+            android:icon="@drawable/ic_steps"
+            android:label="HolySteps"
             android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter>
                 <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
@@ -38,7 +38,7 @@
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="900" />
         </service>
 
-        <!-- Tile: verse of the day and today's prayers. -->
+        <!-- Tile: today's four moments, with a verse only when the phone's Faith in Fitness is Full. -->
         <service
             android:name=".HolyTileService"
             android:exported="true"
@@ -47,7 +47,15 @@
             <intent-filter>
                 <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
             </intent-filter>
-            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/ic_pray" />
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/ic_steps" />
+        </service>
+
+        <!-- Hears the phone's Faith in Fitness level and language over the Wear OS Data Layer (phone: data/WearSync.kt). -->
+        <service android:name=".PhoneSettingsService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/holysteps/settings" />
+            </intent-filter>
         </service>
 
         <receiver android:name=".NudgeReceiver" android:exported="false">

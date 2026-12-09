@@ -204,8 +204,9 @@ internal suspend fun notifyBibleWalkChapter(ctx: Context) {
     val prefs = ctx.holyDataStore.data.first()
     val start = prefs[PrefKeys.BIBLE_WALK_START] ?: ""
     if (start.isBlank()) return
-    // Faith in Fitness set to "Fitness only": walking doesn't send Bible notifications (the walk is still in the Faith tab).
-    if (prefs.fitnessFaith() == FitnessFaith.OFF) return
+    // Faith in Fitness: faith in fitness notifications only at Full, so at Light and "Fitness only" walking doesn't send
+    // Bible notifications (the Bible walk is still in the Faith tab).
+    if (prefs.fitnessFaith() != FitnessFaith.FULL) return
     val today = todayString()
     val inApp = if (prefs[PrefKeys.LAST_STEP_DATE] == today) prefs[PrefKeys.TODAY_STEPS] ?: 0 else 0
     val waiting = parseStepLedger(prefs[PrefKeys.BG_STEP_LEDGER] ?: "")[today] ?: 0

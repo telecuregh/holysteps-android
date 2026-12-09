@@ -91,7 +91,7 @@ fun HomeTiles(isMale: Boolean, onNavigate: (String) -> Unit) {
             HomeTile(Icons.Outlined.DirectionsWalk, "Fitness", "Steps and walks", Modifier.weight(1f)) { onNavigate("walk") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (isMale) HomeTile(Icons.Outlined.FitnessCenter, "Men's health", "Strength and energy", Modifier.weight(1f)) { onNavigate("mens_health") }
+            if (isMale) HomeTile(Icons.Outlined.FitnessCenter, "Men's Wellness", "Strength and energy", Modifier.weight(1f)) { onNavigate("mens_health") }
             else HomeTile(Icons.Outlined.LocalFlorist, "Cycle", "Your rhythm, day by day", Modifier.weight(1f)) { onNavigate("cycle") }
             HomeTile(Icons.Outlined.Bedtime, "Sleep", "Stories and night prayers", Modifier.weight(1f)) { onNavigate("sleep") }
         }
@@ -117,7 +117,7 @@ private fun HomeTile(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
 fun HomeQuickAccess(state: AppState, faith: Boolean, onNavigate: (String) -> Unit) {
     ToolSection("Quick Access", listOfNotNull(
         if (state.aiFeaturesOn) ToolItem(Icons.Default.Forum, HarmonyRingFaith, if (faith) "Faith Chat" else "Coach Chat", "Ask anything") { onNavigate("chat") } else null,
-        ToolItem(Icons.Default.Headphones, HarmonyRingMind, if (faith) "Sanctuary" else "Calm", "Guided sessions") { onNavigate("audio") },
+        ToolItem(Icons.Default.Headphones, HarmonyRingMind, if (faith) "Sanctuary" else "Stillness", "Guided sessions") { onNavigate("audio") },
         ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, if (faith) "Prayer Walk" else "Mindful Walk", "Walk with purpose") { onNavigate(if (faith) "prayer_walk" else "mindful_walk") },
         ToolItem(Icons.Default.Checklist, HarmonyPeachItalic, if (faith) "Prayer List" else "Intentions", "What you're holding") { onNavigate("prayer_list") },
         ToolItem(Icons.Default.Book, HarmonyRingBody, "Journal", "Write it down") { onNavigate("journal") },

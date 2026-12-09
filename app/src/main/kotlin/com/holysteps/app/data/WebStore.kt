@@ -302,3 +302,11 @@ object WebStore {
         java.security.MessageDigest.getInstance("SHA-256").digest("holysteps-trial:$androidId".toByteArray())
             .joinToString("") { "%02x".format(it) }
 }
+
+/** The Couple plan's words on every plans screen: Faith + Cycle + Wellness for two people (what [WebStore.COUPLE] grants). */
+const val COUPLE_SUBTITLE = "Faith, Cycle and Wellness for 2 people"
+val COUPLE_LINES = listOf(
+    "Faith, Cycle and Wellness for both of you",
+    "Partner coaching included",
+    "One code: each of you redeems it on your own phone"
+)
