@@ -378,6 +378,10 @@ test("walk safety bridge: the readable walk for older members is allowed with ex
     await assertSucceeds(getDoc(doc(as(env, "kofi"), "safetyCircles/s1/walks/ama")));
     // With a key: the sealed fields beside it.
     await assertSucceeds(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ v: 2, kid: 3, box: box(200), at: now() })));
+    // The server's marker for a switch-over copy (CONTRACT "Server agent answers, REVIEW-2"): legacy: true only.
+    await assertSucceeds(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ v: 2, kid: 3, box: box(200), at: now(), legacy: true })));
+    await assertSucceeds(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ legacy: true })));
+    await assertFails(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ legacy: "yes" })));
     // Never without exp, never past 25 hours or past the share-until time, never a half sealed part or extra fields.
     await assertFails(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ exp: exp(26 * 3600000), shareUntil: now() + 26 * 3600000 })));
     await assertFails(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ exp: Timestamp.fromMillis(until + 3 * 3600000) })));

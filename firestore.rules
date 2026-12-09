@@ -2105,8 +2105,9 @@ service cloud.firestore {
     // no later than 25 hours ahead and no later than the walk's own share-until time (+ 1 hour of clock slack).
     function safetyWalkBridge(d) {
       return d.keys().hasOnly(['displayName', 'activity', 'lat', 'lng', 'accuracy', 'speedMps', 'distanceM',
-                               'startedAt', 'updatedAt', 'shareUntil', 'dueAt', 'sos', 'exp', 'v', 'kid', 'box', 'at'])
+                               'startedAt', 'updatedAt', 'shareUntil', 'dueAt', 'sos', 'exp', 'v', 'kid', 'box', 'at', 'legacy'])
         && safetyWalkFields(d)
+        && (!('legacy' in d) || d.legacy == true)
         && sfExp(d.exp, 0, 25 * 3600000)
         && d.exp.toMillis() <= d.shareUntil + 3600000
         && (!d.keys().hasAny(['v', 'kid', 'box', 'at'])
