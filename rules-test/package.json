@@ -2,9 +2,9 @@
   "name": "holysteps-rules-test",
   "private": true,
   "type": "module",
-  "description": "Checks firestore.rules on the Firestore emulator: the writes the apps really make (rules.test.mjs), the security audit's attacks (security.test.mjs) and the phase 2 switches (phase2.test.mjs).",
+  "description": "Checks firestore.rules on the Firestore emulator: the writes the apps really make (rules.test.mjs), the security audit's attacks (security.test.mjs) the phase 2 switches (phase2.test.mjs) and the subpoena-free guarantees (subpoena.test.mjs).",
   "scripts": {
-    "test": "firebase emulators:exec --only firestore --project demo-holysteps \"node --test --test-concurrency=1 rules.test.mjs security.test.mjs phase2.test.mjs\""
+    "test": "firebase emulators:exec --only firestore --project demo-holysteps \"node --test --test-concurrency=1 rules.test.mjs security.test.mjs phase2.test.mjs subpoena.test.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
