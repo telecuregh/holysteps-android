@@ -278,7 +278,7 @@ class TrainingCuesTest {
         }
         assertFalse("the daily coach must not build its own speech engine", source("CoachScreens.kt").contains("TextToSpeech("))
         assertTrue(source("ProgramScreens.kt").contains("TrainingCues.programStep("))
-        assertTrue(source("FormCoachScreen.kt").contains("TrainingCues.FormVoice("))
+        assertTrue(source("FormCoachScreen.kt").contains("TrainingCues.PacedVoice("))
     }
 
     @Test fun theVoiceChecksItsLanguageDucksMusicAndTellsWhenItIsMute() {
