@@ -12188,3 +12188,4 @@ This version of HolySteps can't send reports. Update the app to send one.
 Saved on this phone
 Your own comments and notes from before this update are kept here, on your phone. Older comments and notes written by other members may not move over.
 Coach notes, the daily reflection, chats and journal reflections are written by an AI service (one of OpenAI, Google (Gemini), xAI (Grok), and Groq, through HolySteps' server). If you turn this on, these details go with each request so the answers fit your day:
+Time may be off

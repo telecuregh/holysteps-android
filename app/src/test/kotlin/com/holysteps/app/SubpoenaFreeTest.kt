@@ -274,17 +274,50 @@ class SubpoenaFreeTest {
             "safetyCircles/circle1/alerts")!!
         assertEquals("SOS", box.getString("kind")); assertEquals(at, box.getLong("at")); assertEquals("r1", box.getString("rid"))
         assertTrue(SafetyLogic.alertBoxValid(box, "SOS", at + 2_000L, "u1_r1", at + 60_000L))
-        // Relabeled SAFE <-> SOS, re-posted later as a new alert, too old, or under another request id: refused.
+        // Relabeled SAFE <-> SOS, or under another request id: refused.
         assertFalse(SafetyLogic.alertBoxValid(box, "SAFE", at + 2_000L, "u1_r1", at + 60_000L))
         assertFalse(SafetyLogic.alertBoxValid(box, "SOS", at + 3_600_000L, "u1_r9", at + 3_600_000L))
-        assertFalse(SafetyLogic.alertBoxValid(box, "SOS", at + 3_600_000L, "u1_r1", at + 3_600_000L))
-        assertFalse(SafetyLogic.alertBoxValid(box, "SOS", at, "u1_r1", at + 73 * 3_600_000L))
         assertFalse(SafetyLogic.alertBoxValid(box, "SOS", at + 1_000L, "u1_r2", at + 60_000L))
         // An older app's box (no kind/at inside) only while the alert itself is within its 72 hours.
         val legacy = JSONObject().put("from", "u1").put("name", "Ana")
-        assertTrue(SafetyLogic.alertBoxValid(legacy, "SOS", at, "auto", at + 60_000L))
+        assertEquals(SafetyLogic.AlertCheck.UNVERIFIED, SafetyLogic.checkAlertBox(legacy, "SOS", at, "auto", at + 60_000L))
         assertFalse(SafetyLogic.alertBoxValid(legacy, "SOS", at, "auto", at + 73 * 3_600_000L))
-        assertTrue(src("data/SafetyManager.kt").contains("SafetyLogic.alertBoxValid(opened, kind, at, d.id, nowMs())"))
+        assertTrue(src("data/SafetyManager.kt").contains("SafetyLogic.checkAlertBox(it, kind, at, d.id, nowMs(), seenAlertRids)"))
+        assertTrue(src("data/SafetyManager.kt").contains("val since = nowMs() - SafetyLogic.ALERT_FEED_MS"))
+    }
+
+    /**
+     * The sender's phone clock can be hours off; the box's sealed time is judged only against the server's alert time,
+     * and a clock gap alone never hides an SOS (CONTRACT 2.6 requests, "SOS clock gap").
+     */
+    @Test fun sosIsNeverHiddenByAClockGap() {
+        val k = SealedCrypto.safetyKey("ABCDEFGHJKLMNPQR", "circle1", 0)
+        val server = 1_800_000_000_000L
+        val hour = 3_600_000L
+        fun sealed(at: Long, kind: String = "SOS", rid: String = "r1") = SealedCrypto.open(k,
+            SafetyLogic.sealedAlertBox(k, "safetyCircles/circle1/alerts", "u1", "Ana", 40.7, -74.0, kind, at, rid), "safetyCircles/circle1/alerts")!!
+        // The receiver's own clock plays no part in the time check: try it far ahead and far behind too.
+        for (now in listOf(server + 60_000L, server + 50 * hour, server - 30 * hour)) {
+            // Sender's clock 2 hours behind, 2 hours ahead, 11 hours off: shown, in step.
+            assertEquals(SafetyLogic.AlertCheck.OK, SafetyLogic.checkAlertBox(sealed(server - 2 * hour), "SOS", server, "p_r1", now))
+            assertEquals(SafetyLogic.AlertCheck.OK, SafetyLogic.checkAlertBox(sealed(server + 2 * hour), "SOS", server, "p_r1", now))
+            assertEquals(SafetyLogic.AlertCheck.OK, SafetyLogic.checkAlertBox(sealed(server - 11 * hour), "SOS", server, "p_r1", now))
+            assertEquals(SafetyLogic.AlertCheck.OK, SafetyLogic.checkAlertBox(sealed(server + 11 * hour), "SOS", server, "p_r1", now))
+            // A bigger gap still shows, marked "Time may be off".
+            assertEquals(SafetyLogic.AlertCheck.TIME_OFF, SafetyLogic.checkAlertBox(sealed(server - 30 * hour), "SOS", server, "p_r1", now))
+            assertEquals(SafetyLogic.AlertCheck.TIME_OFF, SafetyLogic.checkAlertBox(sealed(server + 5 * 24 * hour), "SOS", server, "p_r1", now))
+        }
+        // Replays: sealed more than 72 h before the server's time, or a request id already shown under another alert.
+        assertEquals(SafetyLogic.AlertCheck.REJECT, SafetyLogic.checkAlertBox(sealed(server - 73 * hour), "SOS", server, "p_r1", server))
+        val seen = mapOf("r1" to "q_r1")
+        assertEquals(SafetyLogic.AlertCheck.REJECT, SafetyLogic.checkAlertBox(sealed(server - 2 * hour), "SOS", server, "p_r1", server, seen))
+        assertEquals("the same alert seen again is still shown", SafetyLogic.AlertCheck.OK,
+            SafetyLogic.checkAlertBox(sealed(server - 2 * hour), "SOS", server, "q_r1", server, seen))
+        // Kind mismatch (a SAFE relabeled as an SOS, and back), and a request id that isn't the alert id's: refused.
+        assertEquals(SafetyLogic.AlertCheck.REJECT, SafetyLogic.checkAlertBox(sealed(server, kind = "SAFE"), "SOS", server, "p_r1", server))
+        assertEquals(SafetyLogic.AlertCheck.REJECT, SafetyLogic.checkAlertBox(sealed(server), "SAFE", server, "p_r1", server))
+        assertEquals(SafetyLogic.AlertCheck.REJECT, SafetyLogic.checkAlertBox(sealed(server), "SOS", server, "p_r2", server))
+        assertTrue(src("ui/screens/SafetyScreens.kt").contains("if (a.timeOff)"))
     }
 
     @Test fun supportKeyIsPinnedAndFailsClosed() {

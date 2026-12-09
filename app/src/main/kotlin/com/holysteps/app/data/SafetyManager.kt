@@ -800,25 +800,34 @@ object SafetyManager {
         awaitClose { reg.remove() }
     }
 
+    /** Request ids of sealed alerts already shown, and the alert id each first came in (one request id shows once). */
+    private val seenAlertRids = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private fun alertsFlow(circleId: String): Flow<List<SafetyAlert>> = callbackFlow {
-        val since = System.currentTimeMillis() - SafetyLogic.ALERT_FEED_MS
+        // The server-corrected clock: a phone clock running ahead must not push real alerts out of the window.
+        val since = nowMs() - SafetyLogic.ALERT_FEED_MS
         val reg: ListenerRegistration = db.collection("safetyCircles").document(circleId).collection("alerts")
             .whereGreaterThan("at", since).orderBy("at", Query.Direction.DESCENDING).limit(30)
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "alerts listener", err); trySend(emptyList()); return@addSnapshotListener }
-                trySend(snap?.documents?.mapNotNull { d ->
+                // Oldest first, so the first alert with a request id keeps it and a later copy is the replay.
+                trySend(snap?.documents?.sortedBy { it.getLong("at") ?: 0L }?.mapNotNull { d ->
                     val kind = d.getString("kind") ?: return@mapNotNull null
                     val at = d.getLong("at") ?: return@mapNotNull null
                     // Sealed alerts (1.4.392): who and where are inside the box.
                     val opened = d.getLong("kid")?.toInt()?.let { k -> keyFor(circleId, k)?.let { SealedCrypto.open(it, d.getString("box"), "safetyCircles/$circleId/alerts") } }
-                    // A box that doesn't match this alert (another kind, another time, too old) is a replay: drop it.
-                    if (opened != null && !SafetyLogic.alertBoxValid(opened, kind, at, d.id, nowMs())) return@mapNotNull null
+                    // A box that isn't this alert (another kind or request id, a request id already shown, sealed more
+                    // than 72 h before the server's time) is a replay: drop it. A clock gap alone only marks it.
+                    val check = opened?.let { SafetyLogic.checkAlertBox(it, kind, at, d.id, nowMs(), seenAlertRids) }
+                    if (check == SafetyLogic.AlertCheck.REJECT) return@mapNotNull null
+                    opened?.optString("rid")?.takeIf { it.isNotEmpty() }?.let { seenAlertRids.putIfAbsent(it, d.id) }
                     val box = opened
                     val from = box?.optString("from")?.takeIf { it.isNotBlank() } ?: d.getString("fromUid") ?: ""
                     if (from.isBlank() && box == null && d.getString("fromUid") == null) return@mapNotNull null
                     SafetyAlert(d.id, from, box?.optString("name")?.takeIf { it.isNotBlank() } ?: d.getString("name") ?: "Someone", kind, at,
-                        box?.takeIf { it.has("lat") }?.optDouble("lat") ?: d.getDouble("lat"), box?.takeIf { it.has("lng") }?.optDouble("lng") ?: d.getDouble("lng"))
-                } ?: emptyList())
+                        box?.takeIf { it.has("lat") }?.optDouble("lat") ?: d.getDouble("lat"), box?.takeIf { it.has("lng") }?.optDouble("lng") ?: d.getDouble("lng"),
+                        timeOff = check == SafetyLogic.AlertCheck.TIME_OFF)
+                }?.sortedByDescending { it.at } ?: emptyList())
             }
         awaitClose { reg.remove() }
     }

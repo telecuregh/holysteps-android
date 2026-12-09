@@ -489,6 +489,7 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
                 Text(if (a.kind == "SOS") "🆘 ${a.name} pressed SOS" else "⏰ ${a.name} didn't check in", color = SosRed, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                 Spacer(Modifier.height(4.dp))
                 SBody(SafetyLogic.agoText(now - a.at) + if (lat != null) ". Their last known location is below." else ". No location was shared.", TextSecondary)
+                if (a.timeOff) SBody("Time may be off", TextMuted, 12)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (lat != null && lng != null) Button(onClick = { ctx.openMap(lat, lng, a.name) }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = SosRed)) { Text("Open map") }
@@ -712,7 +713,8 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
                     STitle("Recent alerts")
                     ui.alerts.take(8).forEach { a ->
                         val what = when (a.kind) { "SOS" -> "pressed SOS"; "SAFE" -> "says they're safe"; "OVERDUE" -> "didn't check in"; "CHECKIN" -> "checked in and is okay"; else -> a.kind.lowercase() }
-                        Text("${a.name} $what · ${SafetyLogic.agoText(now - a.at)}", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 3.dp))
+                        Text("${a.name} $what · ${SafetyLogic.agoText(now - a.at)}", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp, bottom = if (a.timeOff) 0.dp else 3.dp))
+                        if (a.timeOff) Text("Time may be off", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp))
                     }
                 }
                 Spacer(Modifier.height(12.dp))

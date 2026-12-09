@@ -48,7 +48,9 @@ data class SafetyWalk(
 )
 
 /** SOS, SAFE (the SOS was cancelled) and OVERDUE (a safe-walk timer ran out) are kept in the circle's feed. */
-data class SafetyAlert(val id: String, val fromUid: String, val name: String, val kind: String, val at: Long, val lat: Double?, val lng: Double?)
+data class SafetyAlert(val id: String, val fromUid: String, val name: String, val kind: String, val at: Long, val lat: Double?, val lng: Double?,
+                       /** The sender's clock looked far off (or the box had no time): shown with "Time may be off". */
+                       val timeOff: Boolean = false)
 
 enum class ShareFreshness { LIVE, STALE, ENDED }
 
@@ -204,26 +206,48 @@ object SafetyLogic {
         return SealedCrypto.seal(key, o, context)
     }
 
-    /** How far apart the box's own time and the server's alert time may be (the phone's clock, a slow network). */
-    const val ALERT_SKEW_MS = 10 * 60_000L
-    /** Alerts live 72 hours (server exp); a box older than that is refused even if the alert looks new. */
+    /**
+     * How far the box's own time may be from the server's alert time and still count as fully in step. The box's time
+     * comes from the sender's phone, whose clock can be hours off (a wrong time zone, a clock set by hand), so this is
+     * wide. A bigger gap still never hides an alert: it shows, marked "Time may be off" ([AlertCheck.TIME_OFF]).
+     */
+    const val ALERT_SKEW_MS = 12 * 3_600_000L
+    /** Alerts live 72 hours (server exp); a box sealed more than that before the server's alert time is a replay. */
     const val ALERT_TTL_MS = 72 * 3_600_000L
 
+    /** What a receiver does with an opened alert box (see [checkAlertBox]). */
+    enum class AlertCheck { OK, TIME_OFF, UNVERIFIED, REJECT }
+
     /**
-     * Whether an opened alert box belongs to the alert it came in: same kind, sealed within [ALERT_SKEW_MS] of the alert's
-     * time, not older than the alert's lifetime, and (when the alert id carries it) the same request id. A box from an
-     * app version that didn't bind these (no "kind"/"at") is accepted only while the alert itself is within its lifetime.
+     * Whether an opened alert box belongs to the alert it came in. Only the server's alert time ([alertAt]) is used to
+     * judge the box's sealed time, never this phone's clock, and a clock gap on its own never hides an alert (an SOS must
+     * not vanish because two phones disagree about the time). Rejected only when it is clearly not this alert:
+     * - another kind than the alert's (a SAFE relabeled as an SOS), or no request id / a request id other than the
+     *   alert id's `_rid` suffix;
+     * - a replay: the request id was already seen on another alert ([seenRids]: rid → the alert id it first came in), or
+     *   the box was sealed more than [ALERT_TTL_MS] before the server's alert time.
+     * A gap over [ALERT_SKEW_MS] either way (or no sealed time) shows the alert as [AlertCheck.TIME_OFF]. A box from an
+     * app version that didn't bind these (no kind/at/rid) is [AlertCheck.UNVERIFIED] while the alert itself is within
+     * its lifetime ([now] is the server-corrected clock, used only for that).
      */
-    fun alertBoxValid(box: org.json.JSONObject, alertKind: String, alertAt: Long, alertId: String, now: Long): Boolean {
-        if (now - alertAt > ALERT_TTL_MS) return false
-        if (!box.has("kind") && !box.has("at")) return true
-        if (box.optString("kind") != alertKind) return false
-        val at = box.optLong("at", -1L)
-        if (at <= 0L || kotlin.math.abs(at - alertAt) > ALERT_SKEW_MS || now - at > ALERT_TTL_MS) return false
+    fun checkAlertBox(box: org.json.JSONObject, alertKind: String, alertAt: Long, alertId: String, now: Long,
+                      seenRids: Map<String, String> = emptyMap()): AlertCheck {
+        if (!box.has("kind") && !box.has("at") && !box.has("rid")) return if (now - alertAt > ALERT_TTL_MS) AlertCheck.REJECT else AlertCheck.UNVERIFIED
+        if (box.optString("kind") != alertKind) return AlertCheck.REJECT
         val rid = box.optString("rid")
-        if (rid.isNotEmpty() && alertId.contains('_') && !alertId.endsWith("_$rid")) return false
-        return true
+        if (rid.isEmpty()) return AlertCheck.REJECT
+        if (alertId.contains('_') && !alertId.endsWith("_$rid")) return AlertCheck.REJECT
+        seenRids[rid]?.let { if (it != alertId) return AlertCheck.REJECT }
+        val at = box.optLong("at", -1L)
+        if (at <= 0L) return AlertCheck.TIME_OFF
+        if (alertAt - at > ALERT_TTL_MS) return AlertCheck.REJECT
+        return if (kotlin.math.abs(at - alertAt) > ALERT_SKEW_MS) AlertCheck.TIME_OFF else AlertCheck.OK
     }
+
+    /** [checkAlertBox] as a yes/no: whether the alert is shown at all. */
+    fun alertBoxValid(box: org.json.JSONObject, alertKind: String, alertAt: Long, alertId: String, now: Long,
+                      seenRids: Map<String, String> = emptyMap()): Boolean =
+        checkAlertBox(box, alertKind, alertAt, alertId, now, seenRids) != AlertCheck.REJECT
 
     /**
      * A sealed invite: the 8-character code, the circle key after it (16 characters), and its epoch when not 0 ("-3").
