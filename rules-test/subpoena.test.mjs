@@ -367,6 +367,31 @@ test("walk safety: a live walk is sealed (no place, name or speed in plaintext) 
   await assertFails(setDoc(doc(as(off, "ama"), "safetyCircles/s1/walks/ama"), plainWalk()));
 });
 
+test("walk safety bridge: the readable walk for older members is allowed with exp <= 25 h, even with the switch off", async () => {
+  for (const env of [on, off]) {
+    await seed(env, d => setDoc(doc(d, "safetyCircles/s1"), { memberUids: ["ama", "kofi"], ownerUid: "ama" }));
+    const db = as(env, "ama");
+    const until = now() + 2 * 3600000;
+    const bridged = (extra = {}) => ({ ...plainWalk(), shareUntil: until, exp: Timestamp.fromMillis(until), ...extra });
+    // No circle key yet: the readable walk alone, with exp.
+    await assertSucceeds(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged()));
+    await assertSucceeds(getDoc(doc(as(env, "kofi"), "safetyCircles/s1/walks/ama")));
+    // With a key: the sealed fields beside it.
+    await assertSucceeds(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ v: 2, kid: 3, box: box(200), at: now() })));
+    // Never without exp, never past 25 hours or past the share-until time, never a half sealed part or extra fields.
+    await assertFails(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ exp: exp(26 * 3600000), shareUntil: now() + 26 * 3600000 })));
+    await assertFails(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ exp: Timestamp.fromMillis(until + 3 * 3600000) })));
+    await assertFails(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ exp: until })));            // a number is no TTL
+    await assertFails(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ v: 2, kid: 0 })));
+    await assertFails(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ v: 2, kid: 0, box: "plain words, not a sealed box at all!!", at: now() })));
+    await assertFails(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ ip: "203.0.113.7" })));
+    await assertFails(setDoc(doc(db, "safetyCircles/s1/walks/ama"), bridged({ lat: 95 })));
+    // Only the walker, and only while in the circle.
+    await assertFails(setDoc(doc(as(env, "kofi"), "safetyCircles/s1/walks/ama"), bridged()));
+    await assertFails(setDoc(doc(as(env, "eve"), "safetyCircles/s1/walks/eve"), bridged()));
+  }
+});
+
 // ── Prayer Wall: no author uid, author token ────────────────────────────────
 const wallPost = (t, extra = {}) => ({ v: 2, ah: hashOf(t), authorName: "", anonymous: true, type: "PRAYER_REQUEST", text: "Please pray for my mother",
   createdAt: now(), exp: exp(90 * DAY), prayingCount: 0, commentCount: 0, lastCommentId: "", answered: false, answeredNote: "", flagged: false, ev: 0, ...extra });

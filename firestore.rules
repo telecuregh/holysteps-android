@@ -2097,7 +2097,24 @@ service cloud.firestore {
     function safetyWalkClean(d) {
       return d.keys().hasOnly(['displayName', 'activity', 'lat', 'lng', 'accuracy', 'speedMps', 'distanceM',
                                'startedAt', 'updatedAt', 'shareUntil', 'dueAt', 'sos'])
-        && d.displayName is string && d.displayName.size() > 0 && d.displayName.size() <= 80
+        && safetyWalkFields(d);
+    }
+    // Safety before privacy (owner decision, Dec 9; REVIEW-2 M3; CONTRACT 2.6 "Readable bridge"): a new app whose circle
+    // has no key yet, or has a member on an older app, also writes the readable walk an older app shows, next to the
+    // sealed fields when it has a key. Allowed whatever sfLegacyWrites() says, but only with `exp` (the TTL deletes it)
+    // no later than 25 hours ahead and no later than the walk's own share-until time (+ 1 hour of clock slack).
+    function safetyWalkBridge(d) {
+      return d.keys().hasOnly(['displayName', 'activity', 'lat', 'lng', 'accuracy', 'speedMps', 'distanceM',
+                               'startedAt', 'updatedAt', 'shareUntil', 'dueAt', 'sos', 'exp', 'v', 'kid', 'box', 'at'])
+        && safetyWalkFields(d)
+        && sfExp(d.exp, 0, 25 * 3600000)
+        && d.exp.toMillis() <= d.shareUntil + 3600000
+        && (!d.keys().hasAny(['v', 'kid', 'box', 'at'])
+            || (d.keys().hasAll(['v', 'kid', 'box', 'at']) && d.v == 2 && sfKid(d.kid) && sfBox(d.box, 4000)
+                && nearServerTime(d.at)));
+    }
+    function safetyWalkFields(d) {
+      return d.displayName is string && d.displayName.size() > 0 && d.displayName.size() <= 80
         && d.activity is string && d.activity.size() <= 16
         && d.lat is number && d.lat >= -90 && d.lat <= 90
         && d.lng is number && d.lng >= -180 && d.lng <= 180
@@ -2131,6 +2148,9 @@ service cloud.firestore {
         allow read: if isCircleMember();
         allow write: if false;
       }
+      // Alerts are written only by the server (Admin SDK): sealed {v,kind,kid,box,at,exp}, or the readable shape
+      // {fromUid,name,kind,at,exp,lat?,lng?} that new apps also send for older members (CONTRACT 2.6 "Readable bridge");
+      // every alert carries exp = at + 72 h, so the TTL policy deletes it.
       match /alerts/{alertId} {
         allow read: if isCircleMember();
         allow write: if false;
@@ -2155,6 +2175,8 @@ service cloud.firestore {
           && sfExp(request.resource.data.exp, 0, 25 * 3600000);
         // Old apps: the plaintext walk, only while sfLegacyWrites is on.
         allow create, update: if sfLegacyWrites() && isSelf(walkUid) && isCircleMember() && safetyWalkClean(request.resource.data);
+        // New apps, readable bridge for older members (safety first): always allowed, always with exp.
+        allow create, update: if isSelf(walkUid) && isCircleMember() && safetyWalkBridge(request.resource.data);
         allow delete: if isSelf(walkUid);
       }
       // A member's sealed card (name inside) and P-256 public key for key rotation.
