@@ -50,6 +50,16 @@ class GraceAudioHealthTest {
         }
     }
 
+    /** The owner's Dec 9 format: 15 minutes, opening "Today's Bible study", closing with the same line every time. */
+    @Test fun studiesAreFifteenMinutesWithTheSameOpeningAndClose() {
+        studies.forEach { s ->
+            assertEquals(s.journey.id, 15, s.minutes)
+            val says = narrationItems(s.journey.segments).filterIsInstance<NarrationItem.Say>().map { it.text }
+            assertTrue(s.journey.id, says.first().startsWith("Today's Bible study"))
+            assertEquals(s.journey.id, "This is the end of today's Bible study.", says.last())
+        }
+    }
+
     /** Writes build/bible-studies-manifest.json: every study's lines and keys, for checking a recording run. */
     @Test fun exportBibleStudiesManifest() {
         val packs = JSONObject()
