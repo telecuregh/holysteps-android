@@ -42,6 +42,9 @@ object AiProxy {
         }.toString()
     }
 
+    /** A 400 means the server refused this app's request format: say so instead of "trouble connecting". */
+    const val OUTDATED = "Chat couldn't send this from this version of the app. Please update HolySteps."
+
     /** Returns the reply, or null when the server can't help right now (not set up, busy, offline) so the caller can fall back. */
     suspend fun chat(system: String, history: List<ChatMessage>, birthYear: Int = 0): String? {
         val body = body(system, history, birthYear, com.holysteps.app.i18n.I18n.aiInstruction()) ?: return null
@@ -54,6 +57,7 @@ object AiProxy {
             when (code) {
                 200 -> return try { JSONObject(text).optString("reply").trim().ifBlank { null } } catch (_: Exception) { null }
                 401 -> { cachedPass = null; continue }   // stale pass or sign-in token: refresh once and retry
+                400 -> throw Unavailable(OUTDATED)   // the server refused this app's request format
                 403 -> throw Unavailable(serverError(text).ifBlank { AiAge.UNDER_18 })
                 429 -> throw RateLimited(serverError(text).ifBlank { "You're going a little fast. Try again in a minute." })
                 502, 503 -> throw Unavailable(serverError(text).ifBlank { "The service didn't answer. Try again in a moment." })
