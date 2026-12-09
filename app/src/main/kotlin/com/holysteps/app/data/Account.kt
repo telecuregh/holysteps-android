@@ -7,7 +7,6 @@ import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
-import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -222,14 +221,22 @@ object Account {
                 c
             }
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, password) }
+            // Firebase's client-side anonymous linking can be blocked by "verify before changing email" even though
+            // this is a synthetic username address that receives no mail. HolySteps' server performs this one trusted
+            // transition with the Admin SDK, preserving the uid and therefore every plan, group and consent.
+            val createBody = JSONObject().put("username", username).put("password", d.signInPassword)
+            val created = Vault.request("POST", "/account/create", mapOf("Content-Type" to "application/json"), createBody.toString().toByteArray(Charsets.UTF_8))
+            if (!created.ok) return@withContext fail(when (created.code) {
+                409 -> "That username is taken. Try another."
+                else -> serverProblem(created)
+            })
             try {
-                user.linkWithCredential(EmailAuthProvider.getCredential(AccountRules.email(username), d.signInPassword)).await()
-                user.getIdToken(true).await()                 // the next requests carry the account's name
+                val signedIn = auth.signInWithEmailAndPassword(AccountRules.email(username), d.signInPassword).await().user
+                    ?: return@withContext fail("The account was created, but sign-in didn't finish. Try signing in again.")
+                if (signedIn.uid != user.uid) return@withContext fail("Couldn't keep this phone's account data. Contact support before trying again.")
+                signedIn.getIdToken(true).await()             // the next requests carry the account's name
             } catch (e: Exception) {
-                return@withContext fail(when (e) {
-                    is FirebaseAuthUserCollisionException -> "That username is taken. Try another."
-                    else -> friendly(e)
-                })
+                return@withContext fail(friendly(e))
             }
             remember(ctx, username, code, AccountRules.sealCode(d, username, code))
             uploadPending(ctx)                                // offline or failed: retried by sync()

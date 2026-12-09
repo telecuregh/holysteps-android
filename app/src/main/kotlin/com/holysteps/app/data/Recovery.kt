@@ -259,10 +259,32 @@ object Recovery {
         return Result.success(Unit)
     }
 
-    /** Backup is being turned off: drop the server's copy too, quietly (best effort). */
+    /**
+     * Backup is being turned off: drop the server's copy too, quietly (best effort).
+     *
+     * Only sends the recovery code when escrow is actually on. Without escrow the server holds no sealed copy to
+     * delete, and the privacy policy promises that unless you turn on HolySteps recovery we never receive the code —
+     * so sending it here to prove a deletion that has nothing to delete would make that promise false for people who
+     * only ever added a recovery email.
+     */
     internal suspend fun forget(ctx: Context, code: String) {
-        readEmail(prefs(ctx), K_EMAIL)?.let { email -> runCatching { disableOn(email, Vault.normalizeRecoveryCode(code) ?: code) } }
+        if (escrowOn(ctx)) {
+            readEmail(prefs(ctx), K_EMAIL)?.let { email -> runCatching { disableOn(email, Vault.normalizeRecoveryCode(code) ?: code) } }
+        }
         clearKeepingGiven(prefs(ctx))
+    }
+
+    /**
+     * Stop HolySteps keeping a sealed copy of the recovery code, while keeping the recovery email for getting back
+     * into the account. Proof is the signed-in account that enrolled it, so the code never leaves the phone.
+     * (/recovery/escrow/delete has always accepted uid proof; nothing called it before.)
+     */
+    suspend fun deleteEscrowOnly(ctx: Context): Boolean {
+        val email = readEmail(prefs(ctx), K_EMAIL) ?: return false
+        val r = runCatching { call("POST", "/recovery/escrow/delete", JSONObject().put("email", email)) }.getOrNull()
+        val ok = r != null && r.ok
+        if (ok) prefs(ctx).edit().putBoolean(K_ESCROW, false).apply()
+        return ok
     }
 
     /**
@@ -272,6 +294,9 @@ object Recovery {
      */
     internal suspend fun rotate(ctx: Context, oldCode: String, newCode: String) {
         val p = prefs(ctx)
+        // Only when escrow is on. With it off there is no sealed copy to move, and sending the codes anyway would
+        // break the promise that we never receive them unless the person turned HolySteps recovery on.
+        if (!escrowOn(ctx)) return
         val email = readEmail(p, K_EMAIL) ?: return
         val from = Vault.normalizeRecoveryCode(oldCode) ?: oldCode
         val to = Vault.normalizeRecoveryCode(newCode) ?: newCode

@@ -242,7 +242,11 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.holysteps.app.data.Rhythms.recordOpen(appContext, r) } }
     }
     val explainer = com.holysteps.app.data.Explainers.forRoute(currentEntry?.destination?.route, state.user.contentMode, state.user.fitnessFaith)
-    val secureScreen = currentEntry?.destination?.route.let { it != null && (it.startsWith("freedom") || it == "journal" || it == "sermon_notes") }
+    val secureScreen = currentEntry?.destination?.route.let { it != null && (it.startsWith("freedom") || it == "journal" || it == "sermon_notes"
+        // The backup and account screens show the 24-character recovery code and the sign-in details in plain
+        // text; link_computer shows the pairing QR. None of them were blocked from screenshots or the recents
+        // thumbnail before.
+        || it == "backup" || it == "account" || it == "link_computer" || it == "bring_data" || it == "np_safety") }
     DisposableEffect(secureScreen) {
         var c: android.content.Context = appContext
         while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext

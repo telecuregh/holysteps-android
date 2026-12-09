@@ -3382,7 +3382,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** True when [pin] is the parent's PIN. */
     suspend fun checkKidsPin(pin: String): Boolean {
         val p = dataStore.data.first()
-        val h = p[PrefKeys.KIDS_PIN_HASH] ?: return true
+        // Fail closed. With no PIN set there is nothing to check against, so leaving kids mode must be refused rather
+        // than allowed: the UI already hides the entry point (KidsScreens enables it only when kidsPinSet), and a
+        // check that returns true on a missing secret would let any input through if that guard ever moved.
+        val h = p[PrefKeys.KIDS_PIN_HASH] ?: return false
         return Kids.hashPin(pin, p[PrefKeys.KIDS_PIN_SALT] ?: "") == h
     }
 

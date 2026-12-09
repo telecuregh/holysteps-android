@@ -213,7 +213,12 @@ object Rhythms {
     data class Label(val title: String, val emoji: String, val route: String)
 
     /** Screens that are about the app itself, not something the person does: never a routine or a favorite. */
-    private val NOT_ROUTINES = setOf("open:rhythms", "open:app_update", "open:pricing", "open:plans")
+    // "freedom" and the cycle screens are left out on purpose: a Rhythms reminder puts its label straight into a
+    // notification title, and "\ud83d\udee1 Freedom" on a lock screen tells anyone holding the phone that the person is
+    // working through an addiction. The app hides that word everywhere else; a routine suggestion must not undo it.
+    private val NOT_ROUTINES = setOf("open:rhythms", "open:app_update", "open:pricing", "open:plans",
+        "open:freedom", "open:cycle", "open:cycle_log", "open:skin_journal", "open:symptom_severity",
+        "open:preg_tools", "open:cycle_headaches", "open:np_safety", "open:men_mood", "open:men_care")
 
     /** An accepted reminder: everything the alarm needs, so it works with the app closed. */
     data class Reminder(val id: String, val key: String, val minute: Int, val pattern: RhythmsLogic.Pattern, val title: String, val emoji: String, val route: String,
@@ -503,6 +508,16 @@ object Rhythms {
             .setSmallIcon(com.holysteps.app.R.drawable.ic_notification)
             .setContentTitle(title).setContentText(text)
             .setContentIntent(open).setAutoCancel(true)
+            // Belt and braces alongside NOT_ROUTINES: whatever the label turns out to be, the lock screen shows only a
+            // neutral line. Same pattern as WomenCare and Reminders.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(ctx, ReminderChannels.RHYTHMS)
+                    .setSmallIcon(com.holysteps.app.R.drawable.ic_notification)
+                    .setContentTitle(com.holysteps.app.i18n.tr("HolySteps reminder"))
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .build()
+            )
             .addAction(0, com.holysteps.app.i18n.tr("Stop this reminder"), stop)
         try { NotificationManagerCompat.from(ctx).notify(2200 + Math.floorMod(r.id.hashCode(), 90), b.build()) } catch (_: SecurityException) { }
     }

@@ -75,6 +75,10 @@ object Backup {
         "steps_owner", "other_account_days", "restored_steps",
         // New-parent mood self-checks: the New parents screen promises they never leave this phone, backups included.
         "postpartum_checks",
+        // Kids Profiles: a child's first name and age, plus the parent PIN. Kids.kt tells the parent "Everything stays
+        // on this phone", and the privacy policy says Kids Profiles collect nothing about the child beyond what the
+        // adult enters on their own phone. Both are only true if these never go into a backup the server holds.
+        "kids_profiles", "kids_pin_hash", "kids_pin_salt",
     )
 
     /**
@@ -91,7 +95,13 @@ object Backup {
 
     /** Cycle, pregnancy and loss files: mood and pregnancy tests, pregnancy tools, birth control and period products,
      *  fertility choices, a pregnancy loss, and a partner's shared cycle code. */
-    val CYCLE_FILES = setOf("cycle_log", "preg_tools", "women_care", "fertility_prefs", "loss_prefs", "her_cycle")
+    // symptom_scores is the daily severity log people keep for PCOS, endometriosis and PMDD, and headache_tracker
+    // records headaches against real period starts — both are cycle records in everything but name, and the privacy
+    // policy already lists "daily symptom-severity ratings" as cycle data. They belong behind the second key with the
+    // rest, not in the part an escrowed recovery code can open. (headache_log was already in CYCLE_MAIN_KEYS; the
+    // richer headache_tracker file had been left out.)
+    val CYCLE_FILES = setOf("cycle_log", "preg_tools", "women_care", "fertility_prefs", "loss_prefs", "her_cycle",
+        "symptom_scores", "headache_tracker")
 
     /**
      * True when cycle, pregnancy and loss records must stay out of the backup: she let HolySteps keep a sealed copy of her

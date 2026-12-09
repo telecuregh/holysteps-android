@@ -127,6 +127,42 @@ object SafetyNotifier {
         try { NotificationManagerCompat.from(ctx).notify(CHECKIN_ID, b.build()) } catch (_: SecurityException) { }
     }
 
+    private const val SECURITY_ID = 4991
+
+    /**
+     * An account-security notice from the server: someone asked for this account's recovery code, or someone tried to
+     * use its recovery email. Shown here so the message is not lost when the app happens to be open — the FCM SDK
+     * draws its own notification only while the app is in the background, and these are the messages that matter most.
+     *
+     * The title and body come from the server (securityNotice.ts) and deliberately name nobody, because whoever is
+     * holding the phone may not be the person who made the request. Nothing is added to them here.
+     */
+    fun showSecurityNotice(ctx: Context, title: String?, body: String?) {
+        if (!canPost(ctx)) return
+        if (title.isNullOrBlank() && body.isNullOrBlank()) return
+        createChannels(ctx)
+        val heading = title ?: com.holysteps.app.i18n.tr("HolySteps account")
+        val b = NotificationCompat.Builder(ctx, CH_URGENT)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(heading)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setContentIntent(openApp(ctx, "account", SECURITY_ID))
+            // The detail stays off the lock screen: it says someone is trying to reach this account's backup, which
+            // is not something to show to whoever picks the phone up. The heading alone is enough to prompt opening it.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(ctx, CH_URGENT)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(com.holysteps.app.i18n.tr("HolySteps account"))
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .build()
+            )
+        body?.let { b.setContentText(it).setStyle(NotificationCompat.BigTextStyle().bigText(it)) }
+        try { NotificationManagerCompat.from(ctx).notify(SECURITY_ID, b.build()) } catch (_: SecurityException) { }
+    }
+
     fun cancelCheckIn(ctx: Context) { runCatching { NotificationManagerCompat.from(ctx).cancel(CHECKIN_ID) } }
 
     fun syncForegroundInfo(ctx: Context): ForegroundInfo {
@@ -154,6 +190,11 @@ class HolyStepsMessagingService : FirebaseMessagingService() {
             "safety" -> SafetyNotifier.showAlert(applicationContext, d)
             "room" -> com.holysteps.app.live.LiveNotifier.show(applicationContext, d)
             "duel" -> DuelAlerts.show(applicationContext, d)
+            // Account-security notices (someone asked for your recovery code, someone tried to use your recovery
+            // email). The server sends a notification block, which the SDK draws by itself only while the app is in
+            // the background — with the app open this handler is the only chance to show it, and these are exactly the
+            // messages that must not be missed.
+            else -> message.notification?.let { SafetyNotifier.showSecurityNotice(applicationContext, it.title, it.body) }
         }
     }
 }
