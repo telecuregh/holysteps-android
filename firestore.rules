@@ -67,6 +67,21 @@ service cloud.firestore {
     // Live safety walks are listed only while they are live (the app asks for shareUntil > now).
     function p2SafetyLiveOnly() { return false; }     // PHASE2:SAFETY_LIVE_ONLY
 
+    // ---------------- Teen Mode (Phase 1 "solo", Dec 9 2026) ----------------
+    // Contract: /home/claude/audit/teen/TEEN-CONTRACT.md. users/{uid}.ageBand ("teen" | "adult") is written only by the
+    // server (it is not in the client-writable key list below). A teen-band account can't write any community collection
+    // (every create/update there starts with notTeen()); it can still read, report and delete. No band = an account from
+    // before Teen Mode, made under the 18+ gate: adult.
+    // TEEN:BAND_REQUIRED (off now): turn on once both apps set the band at onboarding and the console's "Mark accounts
+    // from before Teen Mode as adult" has run; then every community write needs ageBand == "adult".
+    function tmBandRequired() { return false; }       // TEEN:BAND_REQUIRED
+    function myBand() {
+      let p = /databases/$(database)/documents/users/$(request.auth.uid);
+      return !exists(p) ? '' : get(p).data.get('ageBand', '');
+    }
+    function isTeen() { return request.auth != null && myBand() == 'teen'; }
+    function notTeen() { return request.auth == null || (tmBandRequired() ? myBand() == 'adult' : myBand() != 'teen'); }
+
     // ---------------- Subpoena-free switch (owner decision, Dec 9 2026) ----------------
     // The data contract is /home/claude/audit/subpoena/CONTRACT.md. New app versions write only the sealed (v2) shapes:
     // sg/{gid} groups, sealed walks, v2 Prayer Wall posts with an author hash. Older apps still write the old shapes
@@ -367,7 +382,9 @@ service cloud.firestore {
         && lic.redemptionCount < lic.maxRedemptions
         && !(uid in lic.redeemedByUids)
         // A key issued to one specific account (admin console "Access key + QR") works for nobody else.
-        && lic.get('intendedUid', '') in ['', uid];
+        && lic.get('intendedUid', '') in ['', uid]
+        // Teen Mode: a teen takes Family, Church/season-pack and gift seats, never a Couple seat.
+        && !(isTeen() && string(lic.get('planId', '')).matches('^couple.*'));
     }
 
     // True if this write to /users/{uid} is exactly "redeem license code X":
@@ -532,6 +549,9 @@ service cloud.firestore {
         && (!('adultConfirmed' in d) || d.adultConfirmed is bool)
         // The person chose to take part in weekly leagues (D4). Written by the opt-in screen; false when they leave.
         && (!('leagueOptIn' in d) || d.leagueOptIn is bool)
+        // Teen Mode: a teen account has no name, no adult claim and no league opt-in (the band itself is server-only).
+        && (d.get('ageBand', '') != 'teen'
+            || (d.get('adultConfirmed', false) != true && d.get('leagueOptIn', false) != true && d.get('displayName', '') == ''))
         && profileTotalsAllowed(d);
     }
     // S15: the account keeps no step total or prayer streak (no screen or server reads them; leagues and groups keep
@@ -603,12 +623,12 @@ service cloud.firestore {
       allow get: if isSignedIn();
       allow list: if false;
       // A new profile starts at the starting rating once ratings move only with duels (p2RatedDuels).
-      allow create: if isSelf(uid) && publicProfileClean(request.resource.data)
-        && (!p2RatedDuels() || request.resource.data.duelRating == 1000);
-      allow update: if isSelf(uid) && publicProfileClean(request.resource.data)
+      allow create: if notTeen() && (isSelf(uid) && publicProfileClean(request.resource.data)
+        && (!p2RatedDuels() || request.resource.data.duelRating == 1000));
+      allow update: if notTeen() && (isSelf(uid) && publicProfileClean(request.resource.data)
         && math.abs(request.resource.data.duelRating - resource.data.duelRating) <= 30
         && (request.resource.data.duelRating == resource.data.duelRating
-            || (notFlagged() && (!p2RatedDuels() || ratingSettled(uid))));
+            || (notFlagged() && (!p2RatedDuels() || ratingSettled(uid)))));
       allow delete: if false;
     }
 
@@ -669,19 +689,19 @@ service cloud.firestore {
       allow get: if isSignedIn();
       allow list: if false;
       // New apps (CONTRACT.md 2.2): the v2 shape, no creator, an expiry (TTL on exp). Works with the switch off.
-      allow create: if isSignedIn()
+      allow create: if notTeen() && (isSignedIn()
         && inviteV2Shape(request.resource.data)
         && sfExp(request.resource.data.exp, 0, sfDays(30))
         && code.size() <= 40 && code.matches('^[A-Za-z0-9-]+$')
-        && inviteTargetOk(code, request.resource.data);
+        && inviteTargetOk(code, request.resource.data));
       // Refresh: only exp moves forward (≤ 30 days from now), by whoever holds the target, while it still uses this code.
-      allow update: if isSignedIn()
+      allow update: if notTeen() && (isSignedIn()
         && inviteV2Shape(resource.data)
         && onlyChanged(['exp'])
         && sfExp(request.resource.data.exp, 0, sfDays(30))
-        && inviteTargetOk(code, resource.data);
+        && inviteTargetOk(code, resource.data));
       // Old apps: the old shape, which names its creator. Only while sfLegacyWrites is on.
-      allow create: if sfLegacyWrites() && isSignedIn()
+      allow create: if notTeen() && (sfLegacyWrites() && isSignedIn()
         && request.resource.data.keys().hasOnly(['type', 'targetId', 'createdBy', 'createdAt'])
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.type in ['faithLeague', 'familyRelay', 'partnerLink', 'cycleCircle', 'habitCircle', 'accountabilityPair', 'readingGroup', 'church']
@@ -689,7 +709,7 @@ service cloud.firestore {
         // A plain document id: both apps put it in a path, so no slashes or dots that could point somewhere else.
         && request.resource.data.targetId.matches('^[A-Za-z0-9_-]+$')
         && request.resource.data.createdAt is number
-        && code.size() <= 40 && code.matches('^[A-Za-z0-9-]+$');
+        && code.size() <= 40 && code.matches('^[A-Za-z0-9-]+$'));
       allow delete: if false;
     }
 
@@ -813,30 +833,30 @@ service cloud.firestore {
       allow list: if isSignedIn() && request.query.limit <= 20 && isThisWeek(resource.data.weekStart) && leagueOptedIn();
       // A league is made for the week that is running now (this Monday, as the maker's own time zone sees it), with
       // exactly the four fields both apps write.
-      allow create: if isSignedIn() && leagueOptedIn()
+      allow create: if notTeen() && (isSignedIn() && leagueOptedIn()
         && request.resource.data.keys().hasOnly(['tier', 'weekStart', 'memberUids', 'createdAt'])
         && request.resource.data.memberUids == [request.auth.uid]
         && request.resource.data.get('tier', 5) is int && request.resource.data.get('tier', 5) >= 1 && request.resource.data.get('tier', 5) <= 10
         && request.resource.data.get('createdAt', 0) is number
         && isDay(request.resource.data.weekStart)
-        && msSince(request.resource.data.weekStart) > -54000000 && daysSince(request.resource.data.weekStart) <= 7;
+        && msSince(request.resource.data.weekStart) > -54000000 && daysSince(request.resource.data.weekStart) <= 7);
       // Joining adds only yourself (arrayUnion of your own uid), and a league stays near its size of 20; the small
       // margin lets two people who saw the last open seat at the same moment both get in. Leaving takes only yourself
       // off (the opt-in screen does this for people who were put in a league before leagues were opt-in).
-      allow update: if isSignedIn() && (
+      allow update: if notTeen() && (isSignedIn() && (
         ((joinedSelf() || rejoinedNoChange()) && request.resource.data.memberUids.size() <= 25 && leagueOptedIn())
         || (onlyChanged(['memberUids']) && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids))
-      );
+      ));
       allow delete: if false;
 
       // A member writes only their own row, with numbers that fit the days of this week gone by.
       match /members/{uid} {
         allow read: if isSignedIn()
           && request.auth.uid in get(/databases/$(database)/documents/leagues/$(leagueId)).data.memberUids;
-        allow create, update: if isSelf(uid) && leagueOptedIn()
+        allow create, update: if notTeen() && (isSelf(uid) && leagueOptedIn()
           && request.auth.uid in get(/databases/$(database)/documents/leagues/$(leagueId)).data.memberUids
           && leagueMemberClean(request.resource.data)
-          && leagueRowFits(leagueId, request.resource.data);
+          && leagueRowFits(leagueId, request.resource.data));
         allow delete: if isSelf(uid);
       }
     }
@@ -846,7 +866,7 @@ service cloud.firestore {
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
       // Exactly what the apps write when a group is started (Android FaithLeagueDoc, iOS FaithGroups.create): the
       // mission fields come blank, since a mission is set afterwards by its own rule (which checks its start date).
-      allow create: if sfLegacyWrites() && (isSignedIn() && hasAnyPlan()
+      allow create: if notTeen() && (sfLegacyWrites() && (isSignedIn() && hasAnyPlan()
         && request.resource.data.keys().hasOnly(['name', 'type', 'memberUids', 'inviteCode', 'createdBy', 'weekStart',
              'mvpUid', 'createdAt', 'missionName', 'missionKm', 'missionWhy', 'missionStart'])
         && request.resource.data.memberUids == [request.auth.uid]
@@ -862,8 +882,8 @@ service cloud.firestore {
         && request.resource.data.get('missionName', '') == ''
         && request.resource.data.get('missionKm', 0) == 0 && request.resource.data.get('missionKm', 0) is int
         && request.resource.data.get('missionWhy', '') == ''
-        && request.resource.data.get('missionStart', '') == '');
-      allow update: if sfLegacyWrites() && (isSignedIn() && (
+        && request.resource.data.get('missionStart', '') == ''));
+      allow update: if notTeen() && (sfLegacyWrites() && (isSignedIn() && (
         (request.auth.uid in resource.data.memberUids && onlyChanged(['weekStart', 'mvpUid']))
         || joinedSelfByCode(100) || rejoinedNoChange()
         || (onlyChanged(['memberUids']) && ownerRemovedOne(resource.data.createdBy))
@@ -879,30 +899,30 @@ service cloud.firestore {
               && (request.resource.data.missionStart == ''
                     || request.resource.data.missionStart == resource.data.get('missionStart', '')
                     || startsAboutNow(request.resource.data.missionStart)))
-      ));
+      )));
       allow delete: if false;
 
       // Each member's steps toward the current mission: their own document only, for the mission now running.
       match /missionSteps/{uid} {
         allow read: if isSignedIn()
           && request.auth.uid in get(/databases/$(database)/documents/faithLeagues/$(groupId)).data.memberUids;
-        allow create, update: if sfLegacyWrites() && (isSelf(uid)
+        allow create, update: if notTeen() && (sfLegacyWrites() && (isSelf(uid)
           && request.auth.uid in get(/databases/$(database)/documents/faithLeagues/$(groupId)).data.memberUids
           && missionStepClean(request.resource.data)
           && request.resource.data.start != ''
           && request.resource.data.start == get(/databases/$(database)/documents/faithLeagues/$(groupId)).data.get('missionStart', '')
           // Steps since the mission began can only be what the days since then allow (see "Step integrity").
           && stepsFit(request.resource.data.steps, request.resource.data.start, 100000,
-               groupId + ':' + request.resource.data.start + ':' + string(request.resource.data.steps)));
+               groupId + ':' + request.resource.data.start + ':' + string(request.resource.data.steps))));
         allow delete: if isSelf(uid);
       }
 
       match /weeklyStats/{uid} {
         allow read: if isSignedIn()
           && request.auth.uid in get(/databases/$(database)/documents/faithLeagues/$(groupId)).data.memberUids;
-        allow create, update: if sfLegacyWrites() && (isSelf(uid)
+        allow create, update: if notTeen() && (sfLegacyWrites() && (isSelf(uid)
           && request.auth.uid in get(/databases/$(database)/documents/faithLeagues/$(groupId)).data.memberUids
-          && faithStatClean(request.resource.data) && notFlagged());
+          && faithStatClean(request.resource.data) && notFlagged()));
         allow delete: if isSelf(uid);
       }
 
@@ -937,7 +957,7 @@ service cloud.firestore {
           && d.get('v', 0) is int && d.get('v', 0) >= 0 && d.get('v', 0) <= 1000;
       }
       // Duels are free for everyone (Nov 30 2026): anyone signed in may look for one, except a banned account.
-      allow create, update: if isSelf(uid) && notBanned() && duelQueueClean(request.resource.data);
+      allow create, update: if notTeen() && (isSelf(uid) && notBanned() && duelQueueClean(request.resource.data));
       allow delete: if isSelf(uid);
     }
 
@@ -1032,7 +1052,7 @@ service cloud.firestore {
       // progress from reopening after the app restarted.
       allow list: if isSignedIn()
         && (resource.data.player1Uid == request.auth.uid || resource.data.player2Uid == request.auth.uid);
-      allow create: if isSignedIn() && notBanned()   // free for everyone, like the queue
+      allow create: if notTeen() && (isSignedIn() && notBanned()   // free for everyone, like the queue
         && request.auth.uid in [request.resource.data.player1Uid, request.resource.data.player2Uid]
         && request.resource.data.player1Uid != request.resource.data.player2Uid
         && request.resource.data.keys().hasOnly(['player1Uid', 'player1Name', 'player2Uid', 'player2Name', 'status',
@@ -1046,8 +1066,8 @@ service cloud.firestore {
         && request.resource.data.winnerUid == ''
         && request.resource.data.get('createdAt', 0) is number
         && publicName(request.resource.data.player1Name, 100) && publicName(request.resource.data.player2Name, 100)
-        && duelConsented(request.resource.data);
-      allow update: if isSignedIn()
+        && duelConsented(request.resource.data));
+      allow update: if notTeen() && (isSignedIn()
         && request.auth.uid in [resource.data.player1Uid, resource.data.player2Uid]
         && (duelUpdateOk(duelId, resource.data, request.resource.data)
             // Either player may end an active duel early (the other left or never answered). It names who ended it,
@@ -1055,12 +1075,12 @@ service cloud.firestore {
             || (resource.data.status == 'ACTIVE'
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedBy'])
                 && request.resource.data.status == 'ABANDONED'
-                && request.resource.data.endedBy == request.auth.uid));
+                && request.resource.data.endedBy == request.auth.uid)));
       allow delete: if false;
 
       match /rounds/{roundId} {
         allow read: if isSignedIn() && duelPlayer(duelId);
-        allow create: if isSignedIn() && duelPlayer(duelId)
+        allow create: if notTeen() && (isSignedIn() && duelPlayer(duelId)
           && request.resource.data.keys().hasOnly(['verseId', 'blankedWords', 'player1AnswerMs', 'player1Correct', 'player2AnswerMs', 'player2Correct',
                'kind', 'prompt', 'options'])
           && request.resource.data.blankedWords is list && request.resource.data.blankedWords.size() <= 30
@@ -1073,8 +1093,8 @@ service cloud.firestore {
           && request.resource.data.get('kind', '') in ['', 'where', 'finish', 'quiz', 'books']
           && request.resource.data.get('prompt', '') is string && request.resource.data.get('prompt', '').size() <= 300
           && request.resource.data.get('options', []) is list && request.resource.data.get('options', []).size() <= 6
-          && request.resource.data.player1Correct == -1 && request.resource.data.player2Correct == -1;
-        allow update: if isSignedIn()
+          && request.resource.data.player1Correct == -1 && request.resource.data.player2Correct == -1);
+        allow update: if notTeen() && (isSignedIn()
           && ((request.auth.uid == get(/databases/$(database)/documents/duels/$(duelId)).data.player1Uid
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['player1AnswerMs', 'player1Correct'])
                 && resource.data.player1Correct == -1
@@ -1084,7 +1104,7 @@ service cloud.firestore {
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['player2AnswerMs', 'player2Correct'])
                 && resource.data.player2Correct == -1
                 && request.resource.data.player2AnswerMs is number
-                && request.resource.data.player2Correct >= 0 && request.resource.data.player2Correct <= resource.data.blankedWords.size()));
+                && request.resource.data.player2Correct >= 0 && request.resource.data.player2Correct <= resource.data.blankedWords.size())));
         allow delete: if false;
       }
 
@@ -1093,7 +1113,7 @@ service cloud.firestore {
       // be counted twice. A winner's rating can only go up, a loser's only down, by at most one duel's worth.
       match /settled/{playerUid} {
         allow read: if isSelf(playerUid);
-        allow create: if isSelf(playerUid)
+        allow create: if notTeen() && (isSelf(playerUid)
           && get(/databases/$(database)/documents/duels/$(duelId)).data.status == 'COMPLETED'
           && playerUid in [get(/databases/$(database)/documents/duels/$(duelId)).data.player1Uid,
                            get(/databases/$(database)/documents/duels/$(duelId)).data.player2Uid]
@@ -1102,7 +1122,7 @@ service cloud.firestore {
           && request.resource.data.at is number
           && (get(/databases/$(database)/documents/duels/$(duelId)).data.winnerUid == ''
               || (get(/databases/$(database)/documents/duels/$(duelId)).data.winnerUid == playerUid
-                    ? request.resource.data.delta >= 0 : request.resource.data.delta <= 0));
+                    ? request.resource.data.delta >= 0 : request.resource.data.delta <= 0)));
         allow update, delete: if false;
       }
     }
@@ -1112,7 +1132,7 @@ service cloud.firestore {
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
       // Exactly what the apps write when a relay is started (Android FamilyRelayDoc, which also stores its
       // currentHolderUid getter; iOS FamilyRelay.create): the starter alone, holding the baton, with no streak yet.
-      allow create: if sfLegacyWrites() && (isSignedIn() && hasFaithPlan()
+      allow create: if notTeen() && (sfLegacyWrites() && (isSignedIn() && hasFaithPlan()
         && request.resource.data.keys().hasOnly(['name', 'memberUids', 'memberNames', 'inviteCode', 'createdBy',
              'currentHolderIndex', 'currentHolderUid', 'streakDays', 'lastBatonPassAt', 'lastBatonPassDate', 'createdAt'])
         && request.resource.data.memberUids == [request.auth.uid]
@@ -1129,9 +1149,9 @@ service cloud.firestore {
         && request.resource.data.get('streakDays', 0) == 0 && request.resource.data.get('streakDays', 0) is int
         && request.resource.data.get('lastBatonPassAt', 0) is number
         && request.resource.data.get('lastBatonPassDate', '') is string && request.resource.data.get('lastBatonPassDate', '').size() <= 10
-        && request.resource.data.createdAt is number);
+        && request.resource.data.createdAt is number));
       // Members pass the baton and keep the streak; they can't change who is in the relay or anything else.
-      allow update: if sfLegacyWrites() && (isSignedIn() && (
+      allow update: if notTeen() && (sfLegacyWrites() && (isSignedIn() && (
         (request.auth.uid in resource.data.memberUids
           && onlyChanged(['currentHolderIndex', 'streakDays', 'lastBatonPassAt', 'lastBatonPassDate'])
           && request.resource.data.get('currentHolderIndex', 0) is int
@@ -1153,13 +1173,13 @@ service cloud.firestore {
               && request.resource.data.get('currentHolderIndex', 0) is int
               && request.resource.data.get('currentHolderIndex', 0) >= 0
               && request.resource.data.get('currentHolderIndex', 0) < request.resource.data.memberUids.size())
-      ));
+      )));
       allow delete: if false;
 
       match /batonLog/{logId} {
         allow read: if isSignedIn()
           && request.auth.uid in get(/databases/$(database)/documents/familyRelays/$(familyId)).data.memberUids;
-        allow create: if sfLegacyWrites() && (isSignedIn()
+        allow create: if notTeen() && (sfLegacyWrites() && (isSignedIn()
           && request.auth.uid in get(/databases/$(database)/documents/familyRelays/$(familyId)).data.memberUids
           && request.resource.data.uid == request.auth.uid
           // The fields of one entry (BatonLogEntryDoc), each small; passedAt is the server's time.
@@ -1168,7 +1188,7 @@ service cloud.firestore {
           && request.resource.data.get('stepsContributed', 0) is int
           && request.resource.data.get('stepsContributed', 0) >= 0 && request.resource.data.get('stepsContributed', 0) <= 1000000
           && request.resource.data.get('faithComplete', false) is bool
-          && nearServerTime(request.resource.data.get('passedAt', 0)));
+          && nearServerTime(request.resource.data.get('passedAt', 0))));
         allow update, delete: if false;
       }
 
@@ -1194,7 +1214,7 @@ service cloud.firestore {
       }
       allow read: if isSignedIn()
         && request.auth.uid in [resource.data.ownerUid, resource.data.partnerUid];
-      allow create: if isSignedIn() && hasAnyPlan()
+      allow create: if notTeen() && (isSignedIn() && hasAnyPlan()
         && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'partnerUid', 'partnerName', 'status', 'inviteCode', 'createdAt', 'updatedAt'])
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.partnerUid == ''
@@ -1206,8 +1226,8 @@ service cloud.firestore {
         && request.resource.data.inviteCode is string
         && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
         && request.resource.data.createdAt is number
-        && request.resource.data.updatedAt is number;
-      allow update: if isSignedIn() && (
+        && request.resource.data.updatedAt is number);
+      allow update: if notTeen() && (isSignedIn() && (
         // She pauses, resumes or ends it; it can only be active once someone has accepted.
         (request.auth.uid == resource.data.ownerUid
           && onlyChanged(['status', 'updatedAt'])
@@ -1227,19 +1247,19 @@ service cloud.firestore {
         || (request.auth.uid in [resource.data.ownerUid, resource.data.partnerUid]
             && onlyChanged(['ownerName', 'partnerName', 'updatedAt'])
             && request.resource.data.get('ownerName', '') == '' && request.resource.data.get('partnerName', '') == '')
-      );
+      ));
       allow delete: if false;
 
       // Each person's sealed card (their name), sealed with the pair key (PairCrypto).
       match /cards/{cardUid} {
         allow read: if isSignedIn() && request.auth.uid in [link().ownerUid, link().partnerUid];
-        allow create, update: if isSelf(cardUid) && request.auth.uid in [link().ownerUid, link().partnerUid]
+        allow create, update: if notTeen() && (isSelf(cardUid) && request.auth.uid in [link().ownerUid, link().partnerUid]
           && request.resource.data.keys().hasOnly(['v', 'kid', 'box', 'at'])
           && request.resource.data.keys().hasAll(['v', 'kid', 'box', 'at'])
           && request.resource.data.v == 2
           && sfKid(request.resource.data.kid)
           && sfBox(request.resource.data.box, 2000)
-          && nearServerTime(request.resource.data.at);
+          && nearServerTime(request.resource.data.at));
         allow delete: if isSelf(cardUid);
       }
 
@@ -1247,7 +1267,7 @@ service cloud.firestore {
         // Her own tips are always hers to read; the partner sees them only while the link is active.
         allow read: if isSignedIn()
           && (request.auth.uid == link().ownerUid || (request.auth.uid == link().partnerUid && linkActive()));
-        allow create, update: if isSignedIn()
+        allow create, update: if notTeen() && (isSignedIn()
           && request.auth.uid == link().ownerUid
           && linkActive()
           // End-to-end encrypted on her phone (PairCrypto): only the sealed box and the time are stored, never the
@@ -1255,7 +1275,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['box', 'generatedAt', 'exp'])
           && request.resource.data.box is string && request.resource.data.box.size() > 0 && request.resource.data.box.size() <= 4000
           && request.resource.data.generatedAt is number
-          && (!('exp' in request.resource.data) || sfExp(request.resource.data.exp, 0, sfDays(30)));
+          && (!('exp' in request.resource.data) || sfExp(request.resource.data.exp, 0, sfDays(30))));
         // Either of the two may delete a tip once it has been read (new apps also set exp for the TTL policy).
         allow delete: if isSignedIn() && request.auth.uid in [link().ownerUid, link().partnerUid];
       }
@@ -1263,7 +1283,7 @@ service cloud.firestore {
 
     match /cycleCircles/{circleId} {
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
-      allow create: if sfLegacyWrites() && (isSignedIn() && hasAnyPlan()
+      allow create: if notTeen() && (sfLegacyWrites() && (isSignedIn() && hasAnyPlan()
         && request.resource.data.keys().hasOnly(['name', 'memberUids', 'memberNames', 'inviteCode', 'moderatorUid', 'createdAt'])
         && request.resource.data.memberUids == [request.auth.uid]
         && request.resource.data.moderatorUid == request.auth.uid
@@ -1272,8 +1292,8 @@ service cloud.firestore {
         && (request.resource.data.get('memberNames', []).size() == 0
             || (request.resource.data.memberNames[0] is string && request.resource.data.memberNames[0].size() <= 100))
         && request.resource.data.get('inviteCode', '') is string && request.resource.data.get('inviteCode', '').size() <= 64
-        && request.resource.data.get('createdAt', 0) is number);
-      allow update: if sfLegacyWrites() && (isSignedIn() && (
+        && request.resource.data.get('createdAt', 0) is number));
+      allow update: if notTeen() && (sfLegacyWrites() && (isSignedIn() && (
         (request.auth.uid in resource.data.memberUids && onlyChanged(['name'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 120)
         || joinedWithName(12) || rejoinedNoChange()
@@ -1281,7 +1301,7 @@ service cloud.firestore {
         || ownerNewCode(resource.data.moderatorUid)
         // A member (not the moderator) leaves the circle.
         || (request.auth.uid != resource.data.moderatorUid && onlyChanged(['memberUids', 'memberNames']) && leftWithName())
-      ));
+      )));
       allow delete: if false;
 
       // Named posts carry authorUid and authorName. Anonymous posts carry only a per-circle random pseudonym (never the
@@ -1297,7 +1317,7 @@ service cloud.firestore {
       match /posts/{postId} {
         allow read: if isSignedIn()
           && request.auth.uid in circleDoc().memberUids;
-        allow create: if sfLegacyWrites() && (isSignedIn() && hasAnyPlan()
+        allow create: if notTeen() && (sfLegacyWrites() && (isSignedIn() && hasAnyPlan()
           && request.auth.uid in circleDoc().memberUids
           && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 600
           && request.resource.data.createdAt is number
@@ -1311,17 +1331,17 @@ service cloud.firestore {
             || (request.resource.data.keys().hasOnly(['pseudonym', 'text', 'createdAt', 'flagged', 'hidden'])
               && request.resource.data.pseudonym is string && request.resource.data.pseudonym.matches('^[A-Za-z0-9_-]{8,64}$')
               && getAfter(/databases/$(database)/documents/cycleCircles/$(circleId)/postOwners/$(postId)).data.uid == request.auth.uid)
-          ));
+          )));
         // The moderator may hide or show a post and set or clear its flag. Its author may only hide it or flag it, never
         // show a post again or clear a flag, so a post the moderator hid stays hidden.
-        allow update: if sfLegacyWrites() && (isSignedIn()
+        allow update: if notTeen() && (sfLegacyWrites() && (isSignedIn()
           && onlyChanged(['flagged', 'hidden'])
           && request.resource.data.flagged is bool && request.resource.data.hidden is bool
           && (request.auth.uid == circleDoc().moderatorUid
               || ((request.auth.uid == resource.data.get('authorUid', '') || ownsAnonPost(postId))
                   && (request.resource.data.hidden == true || request.resource.data.hidden == resource.data.get('hidden', false))
                   && (request.resource.data.flagged == true || request.resource.data.flagged == resource.data.get('flagged', false))
-                  && !(resource.data.get('hidden', false) == true && request.resource.data.hidden == false))));
+                  && !(resource.data.get('hidden', false) == true && request.resource.data.hidden == false)))));
         allow delete: if isSignedIn()
           && (request.auth.uid == resource.data.get('authorUid', '')
               || ownsAnonPost(postId)
@@ -1329,13 +1349,13 @@ service cloud.firestore {
       }
 
       match /postOwners/{postId} {
-        allow create: if sfLegacyWrites() && (isSignedIn()
+        allow create: if notTeen() && (sfLegacyWrites() && (isSignedIn()
           && request.resource.data.keys().hasOnly(['uid'])
           && request.resource.data.uid == request.auth.uid
           && request.auth.uid in circleDoc().memberUids
           // Only for a post created in this same batch, and only an anonymous one: nobody can claim an existing post.
           && !exists(/databases/$(database)/documents/cycleCircles/$(circleId)/posts/$(postId))
-          && getAfter(/databases/$(database)/documents/cycleCircles/$(circleId)/posts/$(postId)).data.keys().hasOnly(['pseudonym', 'text', 'createdAt', 'flagged', 'hidden']));
+          && getAfter(/databases/$(database)/documents/cycleCircles/$(circleId)/posts/$(postId)).data.keys().hasOnly(['pseudonym', 'text', 'createdAt', 'flagged', 'hidden'])));
         allow read, delete: if isSignedIn() && resource.data.uid == request.auth.uid;
         allow update: if sfLegacyWrites() && (false);
       }
@@ -1372,7 +1392,7 @@ service cloud.firestore {
       function isFriendStreak(data) {
         return data.templateId == 'friend_streak';
       }
-      allow create: if sfLegacyWrites() && (isSignedIn()
+      allow create: if notTeen() && (sfLegacyWrites() && (isSignedIn()
         && (hasAnyPlan() || (isFriendStreak(request.resource.data) && request.resource.data.proof == 'PRAY_OR_READ'))
         && request.resource.data.keys().hasOnly(['name', 'templateId', 'habit', 'emoji', 'proof', 'days',
              'startDate', 'memberUids', 'inviteCode', 'ownerUid', 'createdAt'])
@@ -1387,8 +1407,8 @@ service cloud.firestore {
         && request.resource.data.get('inviteCode', '') is string && request.resource.data.get('inviteCode', '').size() <= 40
         && request.resource.data.get('createdAt', 0) is number
         && request.resource.data.days is int && request.resource.data.days >= 0 && request.resource.data.days <= 365
-        && request.resource.data.proof in ['MANUAL', 'STEP_GOAL', 'PRAYER', 'WORKOUT', 'SCRIPTURE', 'CHECKIN', 'SANCTUARY', 'PRAY_AND_MOVE', 'PRAY_OR_READ']);
-      allow update: if sfLegacyWrites() && (isSignedIn() && (
+        && request.resource.data.proof in ['MANUAL', 'STEP_GOAL', 'PRAYER', 'WORKOUT', 'SCRIPTURE', 'CHECKIN', 'SANCTUARY', 'PRAY_AND_MOVE', 'PRAY_OR_READ']));
+      allow update: if notTeen() && (sfLegacyWrites() && (isSignedIn() && (
         (request.auth.uid == resource.data.ownerUid && onlyChanged(['name']) && validHabitText('name', 240))
         || (!isFriendStreak(resource.data) && joinedSelfByCode(20))
         || (isFriendStreak(resource.data) && joinedSelfByCodeAnyPlan(2))
@@ -1397,16 +1417,16 @@ service cloud.firestore {
         || ownerNewCode(resource.data.ownerUid)
         || (onlyChanged(['memberUids'])
             && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids))
-      ));
+      )));
       allow delete: if false;
 
       match /members/{memberUid} {
         allow read: if isHabitMember();
-        allow create, update: if sfLegacyWrites() && (isSelf(memberUid) && isHabitMember()
+        allow create, update: if notTeen() && (sfLegacyWrites() && (isSelf(memberUid) && isHabitMember()
           && request.resource.data.keys().hasOnly(['displayName', 'joinedAt', 'figure'])
           && validHabitText('displayName', 160)
           && request.resource.data.get('joinedAt', 0) is number
-          && request.resource.data.get('figure', 0) is int && request.resource.data.get('figure', 0) >= 0 && request.resource.data.get('figure', 0) <= 100);
+          && request.resource.data.get('figure', 0) is int && request.resource.data.get('figure', 0) >= 0 && request.resource.data.get('figure', 0) <= 100));
         allow delete: if isSelf(memberUid)
           || (isSignedIn() && request.auth.uid == get(/databases/$(database)/documents/habitCircles/$(circleId)).data.ownerUid);
       }
@@ -1415,17 +1435,17 @@ service cloud.firestore {
       // everyone's; each writes only their own.
       match /progress/{memberUid} {
         allow read: if isHabitMember();
-        allow create, update: if sfLegacyWrites() && (isSelf(memberUid) && isHabitMember()
+        allow create, update: if notTeen() && (sfLegacyWrites() && (isSelf(memberUid) && isHabitMember()
           && request.resource.data.keys().hasOnly(['date', 'percent', 'updatedAt'])
           && request.resource.data.date is string && request.resource.data.date.size() == 10
           && request.resource.data.percent is int && request.resource.data.percent >= 0 && request.resource.data.percent <= 100
-          && request.resource.data.updatedAt is number);
+          && request.resource.data.updatedAt is number));
         allow delete: if isSelf(memberUid);
       }
 
       match /checkins/{checkinId} {
         allow read: if isHabitMember();
-        allow create: if sfLegacyWrites() && (isHabitMember() && (hasAnyPlan() || isFriendStreak(habitCircle()))
+        allow create: if notTeen() && (sfLegacyWrites() && (isHabitMember() && (hasAnyPlan() || isFriendStreak(habitCircle()))
           && request.resource.data.keys().hasOnly(['uid', 'name', 'date', 'verified', 'note', 'createdAt'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.date is string && request.resource.data.date.size() == 10
@@ -1433,14 +1453,14 @@ service cloud.firestore {
           && request.resource.data.verified is bool
           && request.resource.data.note is string && request.resource.data.note.size() <= 600
           && request.resource.data.name is string && request.resource.data.name.size() <= 160
-          && request.resource.data.get('createdAt', 0) is number);
+          && request.resource.data.get('createdAt', 0) is number));
         allow update: if sfLegacyWrites() && (false);
         allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
       }
 
       match /cheers/{cheerId} {
         allow read: if isHabitMember();
-        allow create, update: if sfLegacyWrites() && (isHabitMember()
+        allow create, update: if notTeen() && (sfLegacyWrites() && (isHabitMember()
           && request.resource.data.keys().hasOnly(['fromUid', 'fromName', 'toUid', 'emoji', 'date', 'createdAt'])
           && request.resource.data.fromUid == request.auth.uid
           && request.resource.data.toUid != request.auth.uid
@@ -1448,7 +1468,7 @@ service cloud.firestore {
           && cheerId == request.resource.data.date + '_' + request.auth.uid + '_' + request.resource.data.toUid
           && request.resource.data.emoji is string && request.resource.data.emoji.size() <= 16
           && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 160
-          && request.resource.data.get('createdAt', 0) is number);
+          && request.resource.data.get('createdAt', 0) is number));
         allow delete: if isSignedIn() && resource.data.fromUid == request.auth.uid;
       }
 
@@ -1477,7 +1497,7 @@ service cloud.firestore {
       }
 
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
-      allow create: if sfLegacyWrites() && (isSignedIn() && notBanned() && hasAnyPlan()
+      allow create: if notTeen() && (sfLegacyWrites() && (isSignedIn() && notBanned() && hasAnyPlan()
         && request.resource.data.keys().hasOnly(['name', 'planId', 'startDate', 'memberUids', 'inviteCode', 'ownerUid', 'createdAt'])
         && request.resource.data.memberUids == [request.auth.uid]
         && request.resource.data.ownerUid == request.auth.uid
@@ -1485,40 +1505,40 @@ service cloud.firestore {
         && readingText('planId', 40)
         && request.resource.data.startDate is string && request.resource.data.startDate.size() == 10
         && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
-        && request.resource.data.createdAt is number);
-      allow update: if sfLegacyWrites() && (isSignedIn() && (
+        && request.resource.data.createdAt is number));
+      allow update: if notTeen() && (sfLegacyWrites() && (isSignedIn() && (
         (request.auth.uid == resource.data.ownerUid && onlyChanged(['name']) && readingText('name', 240))
         || joinedSelfByCode(50) || rejoinedNoChange()
         || (onlyChanged(['memberUids']) && ownerRemovedOne(resource.data.ownerUid))
         || ownerNewCode(resource.data.ownerUid)
         || (onlyChanged(['memberUids'])
             && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids))
-      ));
+      )));
       allow delete: if false;
 
       match /members/{memberUid} {
         allow read: if isReader();
-        allow create, update: if sfLegacyWrites() && (isSelf(memberUid) && isReader()
+        allow create, update: if notTeen() && (sfLegacyWrites() && (isSelf(memberUid) && isReader()
           && request.resource.data.keys().hasOnly(['displayName', 'joinedAt', 'done', 'updatedAt'])
           && readingText('displayName', 160)
           && request.resource.data.joinedAt is number
           && request.resource.data.updatedAt is number
           && request.resource.data.done is list && request.resource.data.done.size() <= 400
           // Day numbers (1-400), so the whole list is small.
-          && request.resource.data.done.join(',').size() <= 2000);
+          && request.resource.data.done.join(',').size() <= 2000));
         allow delete: if isSelf(memberUid)
           || (isSignedIn() && request.auth.uid == get(/databases/$(database)/documents/readingGroups/$(groupId)).data.ownerUid);
       }
 
       match /notes/{noteId} {
         allow read: if isReader();
-        allow create: if sfLegacyWrites() && (isReader() && notBanned() && hasAnyPlan()
+        allow create: if notTeen() && (sfLegacyWrites() && (isReader() && notBanned() && hasAnyPlan()
           && request.resource.data.keys().hasOnly(['uid', 'name', 'day', 'text', 'createdAt'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.day is int && request.resource.data.day >= 1 && request.resource.data.day <= 400
           && readingText('text', 2000)
           && request.resource.data.name is string && request.resource.data.name.size() <= 160
-          && request.resource.data.createdAt is number);
+          && request.resource.data.createdAt is number));
         allow update: if sfLegacyWrites() && (false);
         allow delete: if isSignedIn()
           && (resource.data.uid == request.auth.uid || request.auth.uid == readingGroup().ownerUid);
@@ -1583,15 +1603,15 @@ service cloud.firestore {
       }
 
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
-      allow create: if isSignedIn() && notBanned() && churchPlanBuyer()
+      allow create: if notTeen() && (isSignedIn() && notBanned() && churchPlanBuyer()
         && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'adminUids', 'memberUids', 'inviteCode', 'createdAt'])
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.adminUids == [request.auth.uid]
         && request.resource.data.memberUids == [request.auth.uid]
         && churchText('name', 240)
         && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
-        && request.resource.data.createdAt is number;
-      allow update: if isSignedIn() && (
+        && request.resource.data.createdAt is number);
+      allow update: if notTeen() && (isSignedIn() && (
         (request.auth.uid == resource.data.ownerUid && onlyChanged(['name']) && churchText('name', 240))
         || (request.auth.uid == resource.data.ownerUid && onlyChanged(['adminUids'])
             && request.resource.data.adminUids is list
@@ -1624,7 +1644,7 @@ service cloud.firestore {
         // A leader starts or ends the church step challenge.
         || (leaderOfThis() && onlyChanged(['challenge'])
             && (!('challenge' in request.resource.data) || challengeClean(request.resource.data.challenge)))
-      );
+      ));
       allow delete: if isSignedIn() && request.auth.uid == resource.data.ownerUid;
 
       function leaderOfThis() {
@@ -1644,13 +1664,13 @@ service cloud.firestore {
       }
       match /private/{docId} {
         allow read: if docId == 'plan' && (isChurchLeader() || (isSignedIn() && request.auth.uid == church().ownerUid));
-        allow create, update: if docId == 'plan' && isChurchLeader()
+        allow create, update: if notTeen() && (docId == 'plan' && isChurchLeader()
           && request.resource.data.keys().hasOnly(['planCode'])
           && request.resource.data.planCode is string
           && (request.resource.data.planCode == ''
               || (request.resource.data.planCode.size() <= 32
                   && exists(/databases/$(database)/documents/licenses/$(request.resource.data.planCode))
-                  && churchCodeFits(get(/databases/$(database)/documents/licenses/$(request.resource.data.planCode)).data)));
+                  && churchCodeFits(get(/databases/$(database)/documents/licenses/$(request.resource.data.planCode)).data))));
         allow delete: if false;
       }
       function challengeClean(c) {
@@ -1710,7 +1730,7 @@ service cloud.firestore {
                   || (key == church().get('challenge', {}).get('startDate', '') && stepsFit(challengeSteps, key, 100000, payload)));
         }
         allow read: if isChurchMember();
-        allow create, update: if isSelf(memberUid) && isChurchMember() && memberClean() && memberStepsFit();
+        allow create, update: if notTeen() && (isSelf(memberUid) && isChurchMember() && memberClean() && memberStepsFit());
         allow delete: if isSelf(memberUid)
           || (isSignedIn() && request.auth.uid == get(/databases/$(database)/documents/churches/$(churchId)).data.ownerUid);
       }
@@ -1720,19 +1740,19 @@ service cloud.firestore {
       // that they reached out.
       match /care/{memberUid} {
         allow read: if isSelf(memberUid) || isChurchLeader();
-        allow create: if sfLegacyWrites() && (isSelf(memberUid) && isChurchMember()
+        allow create: if notTeen() && (sfLegacyWrites() && (isSelf(memberUid) && isChurchMember()
           && request.resource.data.keys().hasOnly(['optIn', 'name', 'lastActive'])
           && request.resource.data.optIn is bool
           && request.resource.data.name is string && request.resource.data.name.size() <= 160
-          && request.resource.data.lastActive is string && request.resource.data.lastActive.size() == 10);
-        allow update: if sfLegacyWrites() && ((isSelf(memberUid) && isChurchMember()
+          && request.resource.data.lastActive is string && request.resource.data.lastActive.size() == 10));
+        allow update: if notTeen() && (sfLegacyWrites() && ((isSelf(memberUid) && isChurchMember()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['optIn', 'name', 'lastActive'])
             && request.resource.data.optIn is bool
             && request.resource.data.name is string && request.resource.data.name.size() <= 160
             && request.resource.data.lastActive is string && request.resource.data.lastActive.size() == 10)
           || (isChurchLeader() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkedAt', 'checkedBy'])
             && request.resource.data.checkedAt is string && request.resource.data.checkedAt.size() == 10
-            && request.resource.data.checkedBy == request.auth.uid));
+            && request.resource.data.checkedBy == request.auth.uid)));
         allow delete: if isSelf(memberUid) || isChurchLeader();
       }
 
@@ -1751,13 +1771,13 @@ service cloud.firestore {
         }
         allow read: if isChurchLeader()
           || (isSignedIn() && (request.auth.uid == resource.data.aUid || request.auth.uid == resource.data.bUid));
-        allow create: if sfLegacyWrites() && (isChurchLeader() && notBanned() && buddyClean()
-          && request.resource.data.createdBy == request.auth.uid && request.resource.data.callWeeks == 0);
-        allow update: if sfLegacyWrites() && (isSignedIn() && isChurchMember()
+        allow create: if notTeen() && (sfLegacyWrites() && (isChurchLeader() && notBanned() && buddyClean()
+          && request.resource.data.createdBy == request.auth.uid && request.resource.data.callWeeks == 0));
+        allow update: if notTeen() && (sfLegacyWrites() && (isSignedIn() && isChurchMember()
           && (request.auth.uid == resource.data.aUid || request.auth.uid == resource.data.bUid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['callWeeks', 'lastCall'])
           && request.resource.data.callWeeks is int && request.resource.data.callWeeks >= resource.data.callWeeks
-          && request.resource.data.lastCall is string && request.resource.data.lastCall.size() == 10);
+          && request.resource.data.lastCall is string && request.resource.data.lastCall.size() == 10));
         allow delete: if isChurchLeader();
       }
 
@@ -1765,45 +1785,45 @@ service cloud.firestore {
       // A walk adds exactly one; nothing about who walked is stored.
       match /prayerSquares/{square} {
         allow read: if isChurchMember();
-        allow create: if isChurchMember() && notBanned() && square.matches('^[0-9]{1,2}_[0-9]{1,2}$')
+        allow create: if notTeen() && (isChurchMember() && notBanned() && square.matches('^[0-9]{1,2}_[0-9]{1,2}$')
           && request.resource.data.keys().hasOnly(['walks', 'lastDay'])
           && request.resource.data.walks == 1
-          && request.resource.data.lastDay is string && request.resource.data.lastDay.size() == 10;
-        allow update: if isChurchMember() && notBanned()
+          && request.resource.data.lastDay is string && request.resource.data.lastDay.size() == 10);
+        allow update: if notTeen() && (isChurchMember() && notBanned()
           && request.resource.data.keys().hasOnly(['walks', 'lastDay'])
           && request.resource.data.walks == resource.data.walks + 1
-          && request.resource.data.lastDay is string && request.resource.data.lastDay.size() == 10;
+          && request.resource.data.lastDay is string && request.resource.data.lastDay.size() == 10);
         allow delete: if isChurchLeader();
       }
 
       match /sermons/{sermonId} {
         allow read: if isChurchMember();
-        allow create: if isChurchLeader() && notBanned() && sermonClean()
-          && request.resource.data.createdBy == request.auth.uid;
-        allow update: if isChurchLeader() && notBanned() && sermonClean()
+        allow create: if notTeen() && (isChurchLeader() && notBanned() && sermonClean()
+          && request.resource.data.createdBy == request.auth.uid);
+        allow update: if notTeen() && (isChurchLeader() && notBanned() && sermonClean()
           && request.resource.data.createdBy == resource.data.createdBy
-          && request.resource.data.createdAt == resource.data.createdAt;
+          && request.resource.data.createdAt == resource.data.createdAt);
         allow delete: if isChurchLeader();
 
         // A worship reaction, one per member (their own doc): a short emoji the congregation taps on a sermon.
         match /reactions/{reactorUid} {
           allow read: if isChurchMember();
-          allow create, update: if sfLegacyWrites() && (isSelf(reactorUid) && isChurchMember() && notBanned()
+          allow create, update: if notTeen() && (sfLegacyWrites() && (isSelf(reactorUid) && isChurchMember() && notBanned()
             && request.resource.data.keys().hasOnly(['emoji', 'at'])
             && request.resource.data.emoji is string && request.resource.data.emoji.size() <= 8
-            && request.resource.data.at is number);
+            && request.resource.data.at is number));
           allow delete: if isSelf(reactorUid) || isChurchLeader();
         }
         // A comment on a sermon. Any member may add their own; the author or a leader may remove it. Flags go to
         // contentReports (the same moderation pipeline the Prayer Wall uses), so nothing extra is stored here.
         match /comments/{commentId} {
           allow read: if isChurchMember();
-          allow create: if sfLegacyWrites() && (isChurchMember() && notBanned()
+          allow create: if notTeen() && (sfLegacyWrites() && (isChurchMember() && notBanned()
             && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'at'])
             && request.resource.data.uid == request.auth.uid
             && request.resource.data.name is string && request.resource.data.name.size() <= 60
             && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
-            && request.resource.data.at is number);
+            && request.resource.data.at is number));
           allow delete: if isChurchLeader() || request.auth.uid == resource.data.uid;
         }
       }
@@ -1825,37 +1845,37 @@ service cloud.firestore {
       }
 
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
-      allow create: if isSignedIn()
+      allow create: if notTeen() && (isSignedIn()
         && request.resource.data.keys().hasOnly(['memberUids', 'ownerUid', 'inviteCode', 'createdAt'])
         && request.resource.data.memberUids == [request.auth.uid]
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.inviteCode is string && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 24
-        && request.resource.data.createdAt is number;
+        && request.resource.data.createdAt is number);
       // Joining: add yourself while there is room. With the pair's current code (joinCode, as every other group
       // takes it) the join is always fine; without one only until p2PairJoinCode (audit P7: today's apps send none).
-      allow update: if isSignedIn() && (
+      allow update: if notTeen() && (isSignedIn() && (
         (addedSelfOnly(resource.data.memberUids, request.resource.data.memberUids)
           && request.resource.data.memberUids.size() <= 2
           && ((onlyChanged(['memberUids', 'joinCode']) && hasJoinCode())
               || (!p2PairJoinCode() && onlyChanged(['memberUids']))))
         || (onlyChanged(['memberUids']) && removedSelfOnly(resource.data.memberUids, request.resource.data.memberUids))
-      );
+      ));
       allow delete: if isSignedIn() && resource.data.memberUids == [request.auth.uid];
 
       match /shares/{memberUid} {
         allow read: if isPairMember();
-        allow create, update: if isSelf(memberUid) && isPairMember()
+        allow create, update: if notTeen() && (isSelf(memberUid) && isPairMember()
           // End-to-end encrypted (PairCrypto): the name, streak and check-ins live inside the sealed box.
           && request.resource.data.keys().hasOnly(['box', 'updatedAt', 'exp'])
           && (!('exp' in request.resource.data) || sfExp(request.resource.data.exp, 0, sfDays(400)))
           && request.resource.data.box is string && request.resource.data.box.size() > 0 && request.resource.data.box.size() <= 2000
-          && request.resource.data.updatedAt is number;
+          && request.resource.data.updatedAt is number);
         allow delete: if isSelf(memberUid);
       }
 
       match /messages/{messageId} {
         allow read: if isPairMember();
-        allow create: if isPairMember()
+        allow create: if notTeen() && (isPairMember()
           // End-to-end encrypted (PairCrypto): the kind of message and its words are inside the sealed box. The id
           // is sender + an opaque tag for the kind + the hour, so each kind can still be sent once an hour.
           && request.resource.data.keys().hasOnly(['fromUid', 'box', 'createdAt', 'exp'])
@@ -1864,7 +1884,7 @@ service cloud.firestore {
           && request.resource.data.box is string && request.resource.data.box.size() > 0 && request.resource.data.box.size() <= 2000
           && request.resource.data.createdAt is number
           && math.abs(request.resource.data.createdAt - request.time.toMillis()) <= 1800000
-          && messageId.matches(request.auth.uid + '_[0-9a-f]{12}_' + string(int(math.floor(request.resource.data.createdAt / 3600000))));
+          && messageId.matches(request.auth.uid + '_[0-9a-f]{12}_' + string(int(math.floor(request.resource.data.createdAt / 3600000)))));
         allow update: if false;
         allow delete: if isPairMember();
       }
@@ -1904,7 +1924,7 @@ service cloud.firestore {
         return sgMember() && (request.auth.uid == resource.data.ownerUid || !(resource.data.ownerUid in resource.data.memberUids));
       }
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberUids;
-      allow create: if isSignedIn() && notBanned()
+      allow create: if notTeen() && (isSignedIn() && notBanned()
         && gid.matches('^[A-Za-z0-9]{20}$')
         && request.resource.data.keys().hasOnly(['v', 'memberUids', 'ownerUid', 'inviteCode', 'gate', 'keyEpoch', 'meta', 'at', 'exp', 'adminUids'])
         && request.resource.data.keys().hasAll(['v', 'memberUids', 'ownerUid', 'inviteCode', 'gate', 'keyEpoch', 'meta', 'at', 'exp'])
@@ -1918,8 +1938,8 @@ service cloud.firestore {
         && request.resource.data.keyEpoch == 0
         && sgMeta(request.resource.data.meta, 0)
         && nearServerTime(request.resource.data.at)
-        && sfExp(request.resource.data.exp, 0, sfDays(400));
-      allow update: if isSignedIn() && sfTouchOk() && (
+        && sfExp(request.resource.data.exp, 0, sfDays(400)));
+      allow update: if notTeen() && (isSignedIn() && sfTouchOk() && (
         // Opening the group pushes its expiry forward.
         (sgMember() && onlyChanged(['at', 'exp']))
         // Joining with the current invite code: add yourself and nothing else. Free, whatever the group's gate.
@@ -1951,7 +1971,7 @@ service cloud.firestore {
             && request.resource.data.inviteCode is string
             && request.resource.data.inviteCode.size() >= 8 && request.resource.data.inviteCode.size() <= 40
             && request.resource.data.inviteCode != resource.data.inviteCode)
-      );
+      ));
       // The last one out deletes the group.
       allow delete: if isSignedIn() && resource.data.memberUids == [request.auth.uid];
 
@@ -1959,7 +1979,7 @@ service cloud.firestore {
       // who has no key yet (just moved over from an old group) writes pub alone and waits for a keyring entry.
       match /members/{memberUid} {
         allow read: if isSignedIn() && request.auth.uid in sgDoc(gid).memberUids;
-        allow create, update: if isSelf(memberUid)
+        allow create, update: if notTeen() && (isSelf(memberUid)
           && request.auth.uid in sgDocAfter(gid).memberUids
           && request.resource.data.keys().hasOnly(['v', 'kid', 'box', 'pub', 'at', 'exp'])
           && request.resource.data.keys().hasAll(['v', 'pub', 'at', 'exp'])
@@ -1968,7 +1988,7 @@ service cloud.firestore {
           && (!('box' in request.resource.data)
               || (sfKid(request.resource.data.get('kid', -1)) && sfBox(request.resource.data.box, 2000)))
           && nearServerTime(request.resource.data.at)
-          && sfExp(request.resource.data.exp, 0, sfDays(400));
+          && sfExp(request.resource.data.exp, 0, sfDays(400)));
         allow delete: if isSelf(memberUid)
           || (isSignedIn() && request.auth.uid in sgDoc(gid).memberUids && !(memberUid in sgDoc(gid).memberUids))
           || (isSignedIn() && request.auth.uid == sgDoc(gid).ownerUid);
@@ -1979,7 +1999,7 @@ service cloud.firestore {
         allow read: if isSignedIn() && resource.data.to == request.auth.uid;
         // Only the steward (owner, an admin, or anyone once the owner has gone) writes a wrap; checked on the group as it
         // is after this write, so a rotation batch works.
-        allow create: if sgStewardOf(sgDocAfter(gid))
+        allow create: if notTeen() && (sgStewardOf(sgDocAfter(gid))
           && request.resource.data.keys().hasOnly(['v', 'kid', 'to', 'epk', 'box', 'at', 'exp'])
           && request.resource.data.keys().hasAll(['v', 'kid', 'to', 'epk', 'box', 'at', 'exp'])
           && request.resource.data.v == 2
@@ -1991,7 +2011,7 @@ service cloud.firestore {
           && sfPub(request.resource.data.epk)
           && sfBox(request.resource.data.box, 400)
           && nearServerTime(request.resource.data.at)
-          && sfExp(request.resource.data.exp, 0, sfDays(30));
+          && sfExp(request.resource.data.exp, 0, sfDays(30)));
         allow update: if false;
         // Its member deletes it after unwrapping it; otherwise only the steward.
         allow delete: if isSignedIn()
@@ -2002,7 +2022,7 @@ service cloud.firestore {
       // author is named only inside the box. ah (optional) lets the author delete it with their token (proofs).
       match /items/{itemId} {
         allow read: if isSignedIn() && request.auth.uid in sgDoc(gid).memberUids;
-        allow create: if isSignedIn() && notBanned()
+        allow create: if notTeen() && (isSignedIn() && notBanned()
           && request.auth.uid in sgDoc(gid).memberUids
           && itemId.size() <= 64 && itemId.matches('^[A-Za-z0-9_-]+$')
           && request.resource.data.keys().hasOnly(['v', 'kid', 'ch', 'box', 'at', 'exp', 'ah'])
@@ -2013,7 +2033,7 @@ service cloud.firestore {
           && sfBox(request.resource.data.box, 8000)
           && (!('ah' in request.resource.data) || sfAh(request.resource.data.ah))
           && nearServerTime(request.resource.data.at)
-          && sfExp(request.resource.data.exp, 0, sfDays(400));
+          && sfExp(request.resource.data.exp, 0, sfDays(400)));
         allow update: if false;
         allow delete: if isSignedIn() && (
           request.auth.uid == sgDoc(gid).ownerUid
@@ -2025,17 +2045,17 @@ service cloud.firestore {
       // The author's token, written in the same batch that deletes the item. Nobody reads it.
       match /proofs/{itemId} {
         allow read, update, delete: if false;
-        allow create: if isSignedIn()
+        allow create: if notTeen() && (isSignedIn()
           && request.resource.data.keys().hasOnly(['t'])
           && exists(/databases/$(database)/documents/sg/$(gid)/items/$(itemId))
           && sfTokenOk(request.resource.data.t, get(/databases/$(database)/documents/sg/$(gid)/items/$(itemId)).data.get('ah', ''))
-          && !existsAfter(/databases/$(database)/documents/sg/$(gid)/items/$(itemId));
+          && !existsAfter(/databases/$(database)/documents/sg/$(gid)/items/$(itemId)));
       }
 
       // Overwrite-in-place state (weekly stats, progress, baton, care, buddies, reactions), one doc per opaque tag.
       match /state/{sid} {
         allow read: if isSignedIn() && request.auth.uid in sgDoc(gid).memberUids;
-        allow create, update: if isSignedIn() && notBanned()
+        allow create, update: if notTeen() && (isSignedIn() && notBanned()
           && request.auth.uid in sgDoc(gid).memberUids
           && sfTag(sid)
           && request.resource.data.keys().hasOnly(['v', 'kid', 'box', 'at', 'exp'])
@@ -2044,7 +2064,7 @@ service cloud.firestore {
           && request.resource.data.kid == sgDoc(gid).keyEpoch
           && sfBox(request.resource.data.box, 4000)
           && nearServerTime(request.resource.data.at)
-          && sfExp(request.resource.data.exp, 0, sfDays(400));
+          && sfExp(request.resource.data.exp, 0, sfDays(400)));
         allow delete: if isSignedIn() && request.auth.uid in sgDoc(gid).memberUids;
       }
 
@@ -2069,23 +2089,23 @@ service cloud.firestore {
       }
       allow get: if legacyMember();
       allow list: if false;
-      allow create: if legacyMember()
+      allow create: if notTeen() && (legacyMember()
         && request.resource.data.keys().hasOnly(['to', 'code', 'at', 'exp'])
         && request.resource.data.keys().hasAll(['to', 'code', 'at', 'exp'])
         && request.resource.data.to is string && request.resource.data.to.matches('^[A-Za-z0-9]{20}$')
         && request.auth.uid in sgDocAfter(request.resource.data.to).memberUids
         && request.resource.data.code == sgDocAfter(request.resource.data.to).inviteCode
         && nearServerTime(request.resource.data.at)
-        && sfExp(request.resource.data.exp, 0, sfDays(120));
+        && sfExp(request.resource.data.exp, 0, sfDays(120)));
       // Every member who opens the group refreshes the pointer (exp, and the code after a key rotation), so it never
       // expires while the group is used and a church's sealed side never splits in two. If the TTL policy removed it
       // anyway, a member re-creates it pointing at the same sealed group (create above).
-      allow update: if legacyMember()
+      allow update: if notTeen() && (legacyMember()
         && onlyChanged(['code', 'at', 'exp'])
         && request.auth.uid in sgDoc(resource.data.to).memberUids
         && request.resource.data.code == sgDocAfter(resource.data.to).inviteCode
         && nearServerTime(request.resource.data.at)
-        && sfExp(request.resource.data.exp, 0, sfDays(120));
+        && sfExp(request.resource.data.exp, 0, sfDays(120)));
       allow delete: if false;
     }
 
@@ -2166,24 +2186,24 @@ service cloud.firestore {
               || (resource.data.get('v', 1) != 2 && resource.data.shareUntil > request.time.toMillis() - 900000));
         // New apps (CONTRACT.md 2.6): everything about the walk, the place included, is sealed with the circle's key.
         // exp is the share-until time, so a phone that crashed mid-walk is cleaned up by the TTL policy.
-        allow create, update: if isSelf(walkUid) && isCircleMember()
+        allow create, update: if notTeen() && (isSelf(walkUid) && isCircleMember()
           && request.resource.data.keys().hasOnly(['v', 'kid', 'box', 'at', 'exp'])
           && request.resource.data.keys().hasAll(['v', 'kid', 'box', 'at', 'exp'])
           && request.resource.data.v == 2
           && sfKid(request.resource.data.kid)
           && sfBox(request.resource.data.box, 4000)
           && nearServerTime(request.resource.data.at)
-          && sfExp(request.resource.data.exp, 0, 25 * 3600000);
+          && sfExp(request.resource.data.exp, 0, 25 * 3600000));
         // Old apps: the plaintext walk, only while sfLegacyWrites is on.
-        allow create, update: if sfLegacyWrites() && isSelf(walkUid) && isCircleMember() && safetyWalkClean(request.resource.data);
+        allow create, update: if notTeen() && (sfLegacyWrites() && isSelf(walkUid) && isCircleMember() && safetyWalkClean(request.resource.data));
         // New apps, readable bridge for older members (safety first): always allowed, always with exp.
-        allow create, update: if isSelf(walkUid) && isCircleMember() && safetyWalkBridge(request.resource.data);
+        allow create, update: if notTeen() && (isSelf(walkUid) && isCircleMember() && safetyWalkBridge(request.resource.data));
         allow delete: if isSelf(walkUid);
       }
       // A member's sealed card (name inside) and P-256 public key for key rotation.
       match /cards/{memberUid} {
         allow read: if isCircleMember();
-        allow create, update: if isSelf(memberUid) && isCircleMember()
+        allow create, update: if notTeen() && (isSelf(memberUid) && isCircleMember()
           && request.resource.data.keys().hasOnly(['v', 'kid', 'box', 'pub', 'at', 'exp'])
           && request.resource.data.keys().hasAll(['v', 'pub', 'at', 'exp'])
           && request.resource.data.v == 2
@@ -2191,7 +2211,7 @@ service cloud.firestore {
           && (!('box' in request.resource.data)
               || (sfKid(request.resource.data.get('kid', -1)) && sfBox(request.resource.data.box, 2000)))
           && nearServerTime(request.resource.data.at)
-          && sfExp(request.resource.data.exp, 0, sfDays(400));
+          && sfExp(request.resource.data.exp, 0, sfDays(400)));
         allow delete: if isSelf(memberUid)
           || (isCircleMember() && !(memberUid in safetyCircle().memberUids));
       }
@@ -2199,7 +2219,7 @@ service cloud.firestore {
       match /keyring/{wrapId} {
         allow read: if isSignedIn() && resource.data.to == request.auth.uid;
         // Only the circle's owner hands out keys (or any member once the owner has left the circle).
-        allow create: if isCircleSteward()
+        allow create: if notTeen() && (isCircleSteward()
           && request.resource.data.keys().hasOnly(['v', 'kid', 'to', 'epk', 'box', 'at', 'exp'])
           && request.resource.data.keys().hasAll(['v', 'kid', 'to', 'epk', 'box', 'at', 'exp'])
           && request.resource.data.v == 2
@@ -2210,7 +2230,7 @@ service cloud.firestore {
           && sfPub(request.resource.data.epk)
           && sfBox(request.resource.data.box, 400)
           && nearServerTime(request.resource.data.at)
-          && sfExp(request.resource.data.exp, 0, sfDays(30));
+          && sfExp(request.resource.data.exp, 0, sfDays(30)));
         allow update: if false;
         allow delete: if isSignedIn() && (resource.data.to == request.auth.uid || isCircleSteward());
       }
@@ -2219,12 +2239,12 @@ service cloud.firestore {
     // Where this phone receives push alerts. Only its owner can read or change it; the server reads it with the Admin SDK.
     match /safetyDevices/{uid} {
       allow read: if isSelf(uid);
-      allow create, update: if isSelf(uid)
+      allow create, update: if notTeen() && (isSelf(uid)
         && request.resource.data.keys().hasOnly(['token', 'updatedAt', 'appVersion'])
         && request.resource.data.token is string
         && request.resource.data.token.size() > 20 && request.resource.data.token.size() <= 4096
         && request.resource.data.updatedAt is number
-        && request.resource.data.appVersion is string && request.resource.data.appVersion.size() <= 32;
+        && request.resource.data.appVersion is string && request.resource.data.appVersion.size() <= 32);
       allow delete: if isSelf(uid);
     }
     // safetyInvites and safetyDue are server-only: no rule matches them, so every client read and write is refused.
@@ -2306,12 +2326,12 @@ service cloud.firestore {
 
     match /testimonyOwners/{postId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
-      allow create: if sfLegacyWrites() && (isSignedIn()
+      allow create: if notTeen() && (sfLegacyWrites() && (isSignedIn()
         && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.createdAt is number
         && !exists(wallPost(postId))
-        && existsAfter(wallPost(postId)));
+        && existsAfter(wallPost(postId))));
       allow update: if sfLegacyWrites() && (false);
       allow delete: if isSignedIn() && resource.data.uid == request.auth.uid
         && (!existsAfter(wallPost(postId)) || sfAh(getAfter(wallPost(postId)).data.get('ah', '')));
@@ -2319,12 +2339,12 @@ service cloud.firestore {
 
     match /commentOwners/{commentId} {
       allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
-      allow create: if sfLegacyWrites() && (isSignedIn()
+      allow create: if notTeen() && (sfLegacyWrites() && (isSignedIn()
         && request.resource.data.keys().hasOnly(['uid', 'postId'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.postId is string && request.resource.data.postId.size() <= 128
         && !exists(/databases/$(database)/documents/testimonies/$(request.resource.data.postId)/comments/$(commentId))
-        && existsAfter(/databases/$(database)/documents/testimonies/$(request.resource.data.postId)/comments/$(commentId)));
+        && existsAfter(/databases/$(database)/documents/testimonies/$(request.resource.data.postId)/comments/$(commentId))));
       allow update: if sfLegacyWrites() && (false);
       allow delete: if isSignedIn() && resource.data.uid == request.auth.uid
         && (!existsAfter(/databases/$(database)/documents/testimonies/$(resource.data.postId)/comments/$(commentId))
@@ -2333,10 +2353,10 @@ service cloud.firestore {
 
     match /testimonyPraying/{uid}/posts/{postId} {
       allow read: if isSelf(uid);
-      allow create: if sfLegacyWrites() && isSelf(uid) && hasAnyPlan()
+      allow create: if notTeen() && (sfLegacyWrites() && isSelf(uid) && hasAnyPlan()
         && request.resource.data.keys().hasOnly(['createdAt'])
         && request.resource.data.createdAt is number
-        && wallCountAfter(postId, 'prayingCount') == wallCount(postId, 'prayingCount') + 1;
+        && wallCountAfter(postId, 'prayingCount') == wallCount(postId, 'prayingCount') + 1);
       allow update: if false;
       // Always deletable by its owner: new apps copy the list to the phone and delete it here (count unchanged).
       allow delete: if isSelf(uid);
@@ -2347,23 +2367,23 @@ service cloud.firestore {
     // reads these; they name no one, and the purge job clears them.
     match /wallAuth/{postId}/p/{op} {
       allow read, update, delete: if false;
-      allow create: if isSignedIn()
+      allow create: if notTeen() && (isSignedIn()
         && request.resource.data.keys().hasOnly(['t'])
         && exists(wallPost(postId))
         && get(wallPost(postId)).data.get('v', 1) == 2
         && sfTokenOk(request.resource.data.t, get(wallPost(postId)).data.get('ah', ''))
         && ((op == 'd' && !existsAfter(wallPost(postId)))
             || (op != 'd' && existsAfter(wallPost(postId)) && op == string(getAfter(wallPost(postId)).data.get('ev', 0))
-                && getAfter(wallPost(postId)).data.get('ev', 0) == get(wallPost(postId)).data.get('ev', 0) + 1));
+                && getAfter(wallPost(postId)).data.get('ev', 0) == get(wallPost(postId)).data.get('ev', 0) + 1)));
     }
     match /wallAuth/{postId}/c/{commentId} {
       allow read, update, delete: if false;
-      allow create: if isSignedIn()
+      allow create: if notTeen() && (isSignedIn()
         && request.resource.data.keys().hasOnly(['t'])
         && exists(/databases/$(database)/documents/testimonies/$(postId)/comments/$(commentId))
         && sfTokenOk(request.resource.data.t,
              get(/databases/$(database)/documents/testimonies/$(postId)/comments/$(commentId)).data.get('ah', ''))
-        && !existsAfter(/databases/$(database)/documents/testimonies/$(postId)/comments/$(commentId));
+        && !existsAfter(/databases/$(database)/documents/testimonies/$(postId)/comments/$(commentId)));
     }
 
     match /testimonies/{postId} {
@@ -2371,7 +2391,7 @@ service cloud.firestore {
       allow list: if wallReader() && request.query.limit <= 100;
       // New apps (CONTRACT.md 2.5): no owner record anywhere. ah is the hash of a token only the author's phone holds;
       // exp is when the TTL policy deletes the post.
-      allow create: if wallReader() && hasAnyPlan() && notBanned()
+      allow create: if notTeen() && (wallReader() && hasAnyPlan() && notBanned()
         && request.resource.data.keys().hasOnly(['v', 'ah', 'authorName', 'anonymous', 'type', 'text', 'createdAt', 'exp', 'prayingCount',
              'commentCount', 'lastCommentId', 'answered', 'answeredNote', 'flagged', 'ev'])
         && request.resource.data.keys().hasAll(['v', 'ah', 'anonymous', 'type', 'text', 'createdAt', 'exp', 'prayingCount',
@@ -2393,9 +2413,9 @@ service cloud.firestore {
         && request.resource.data.prayingCount == 0
         && request.resource.data.commentCount == 0
         && request.resource.data.lastCommentId == ''
-        && request.resource.data.answered == false;
+        && request.resource.data.answered == false);
       // Old apps (owner record in testimonyOwners), only while sfLegacyWrites is on.
-      allow create: if sfLegacyWrites() && wallReader() && hasAnyPlan()
+      allow create: if notTeen() && (sfLegacyWrites() && wallReader() && hasAnyPlan()
         && request.resource.data.keys().hasOnly(['authorKey', 'authorName', 'anonymous', 'type', 'text', 'createdAt', 'prayingCount',
              'commentCount', 'lastCommentId', 'reportCount', 'flagged', 'answered', 'answeredNote'])
         && wallKeyOk(request.resource.data.authorKey)
@@ -2416,8 +2436,8 @@ service cloud.firestore {
         && request.resource.data.reportCount == 0
         && request.resource.data.lastCommentId == ''
         && request.resource.data.answered == false
-        && notBanned();
-      allow update: if isSignedIn() && (
+        && notBanned());
+      allow update: if notTeen() && (isSignedIn() && (
         // v2 author: mark it answered, proving the token in wallAuth/{postId}/p/{ev} in the same batch.
         (resource.data.get('v', 1) == 2 && sfAh(resource.data.get('ah', ''))
           && onlyChanged(['answered', 'answeredNote', 'ev'])
@@ -2473,7 +2493,7 @@ service cloud.firestore {
               || (request.resource.data.commentCount == resource.data.get('commentCount', 0) - 1
                  && exists(/databases/$(database)/documents/testimonies/$(postId)/comments/$(request.resource.data.lastCommentId))
                  && !existsAfter(/databases/$(database)/documents/testimonies/$(postId)/comments/$(request.resource.data.lastCommentId)))))
-      );
+      ));
       allow delete: if isSignedIn() && (
         ownsTestimony(postId)
         || (resource.data.get('v', 1) == 2
@@ -2483,11 +2503,11 @@ service cloud.firestore {
       // Who reported is private: nobody reads these from the app; the admin console sees them.
       match /reports/{reporterUid} {
         allow read: if false;
-        allow create: if sfLegacyWrites() && isSignedIn() && reporterUid == request.auth.uid
+        allow create: if notTeen() && (sfLegacyWrites() && isSignedIn() && reporterUid == request.auth.uid
           && get(wallPost(postId)).data.get('v', 1) != 2
           && request.resource.data.keys().hasOnly(['createdAt'])
           && request.resource.data.createdAt is number
-          && !ownsTestimony(postId);
+          && !ownsTestimony(postId));
         allow update, delete: if false;
       }
 
@@ -2495,7 +2515,7 @@ service cloud.firestore {
         allow get: if wallReader();
         allow list: if wallReader() && request.query.limit <= 200;
         // New apps: author hash instead of commentOwners; exp no later than a day after the post's own.
-        allow create: if wallReader() && hasAnyPlan() && notBanned()
+        allow create: if notTeen() && (wallReader() && hasAnyPlan() && notBanned()
           && request.resource.data.keys().hasOnly(['v', 'ah', 'authorName', 'anonymous', 'text', 'createdAt', 'flagged', 'exp'])
           && request.resource.data.keys().hasAll(['v', 'ah', 'anonymous', 'text', 'createdAt', 'exp'])
           && request.resource.data.v == 2
@@ -2511,8 +2531,8 @@ service cloud.firestore {
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 300
-          && wallCountAfter(postId, 'commentCount') == wallCount(postId, 'commentCount') + 1;
-        allow create: if sfLegacyWrites() && wallReader() && hasAnyPlan()
+          && wallCountAfter(postId, 'commentCount') == wallCount(postId, 'commentCount') + 1);
+        allow create: if notTeen() && (sfLegacyWrites() && wallReader() && hasAnyPlan()
           && request.resource.data.keys().hasOnly(['authorKey', 'authorName', 'anonymous', 'text', 'createdAt', 'flagged'])
           // flagged: crisis words (the app's shared list); it only lists the comment in the admin moderation queue.
           && request.resource.data.get('flagged', false) is bool
@@ -2527,15 +2547,15 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 300
           && wallCountAfter(postId, 'commentCount') == wallCount(postId, 'commentCount') + 1
-          && notBanned();
+          && notBanned());
         // Adopting an old comment: its owner swaps the commentOwners record for an author hash (same batch).
-        allow update: if isSignedIn() && ownsWallComment(postId, commentId)
+        allow update: if notTeen() && (isSignedIn() && ownsWallComment(postId, commentId)
           && onlyChanged(['v', 'ah', 'exp', 'authorKey', 'authorUid'])
           && request.resource.data.v == 2
           && sfAh(request.resource.data.ah)
           && sfExp(request.resource.data.exp, 0, sfDays(401))
           && !('authorKey' in request.resource.data) && !('authorUid' in request.resource.data)
-          && !existsAfter(/databases/$(database)/documents/commentOwners/$(commentId));
+          && !existsAfter(/databases/$(database)/documents/commentOwners/$(commentId)));
         allow delete: if isSignedIn()
           && (ownsWallComment(postId, commentId) || ownsTestimony(postId)
               || (resource.data.get('v', 1) == 2
