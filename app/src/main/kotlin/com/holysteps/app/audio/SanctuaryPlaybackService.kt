@@ -14,7 +14,6 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.holysteps.app.MainActivity
@@ -62,16 +61,17 @@ class SanctuaryPlaybackService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
+        // The media session first, so even the first notification carries lock-screen controls.
+        buttons = MediaButtons(this, "HolyStepsSanctuary",
+            onPlay = { SanctuaryEngine.resume() }, onPause = { SanctuaryEngine.pause() }, onStop = { SanctuaryEngine.stop() })
         goForeground(SanctuaryEngine.state.value)
         ContextCompat.registerReceiver(
             this, noisyReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED
         )
         receiverRegistered = true
-        buttons = MediaButtons(this, "HolyStepsSanctuary",
-            onPlay = { SanctuaryEngine.resume() }, onPause = { SanctuaryEngine.pause() }, onStop = { SanctuaryEngine.stop() })
         scope.launch {
             SanctuaryEngine.state
-                .map { Triple(it.active, it.playing, it.title + "|" + it.ambientOnly + "|" + it.finished) }
+                .map { Triple(it.active, it.playing, it.title + "|" + it.ambientOnly + "|" + it.finished + "|" + it.soundscape) }
                 .distinctUntilChanged()
                 .collect {
                     val s = SanctuaryEngine.state.value
@@ -79,7 +79,7 @@ class SanctuaryPlaybackService : Service() {
                         stopSelfCleanly()
                     } else {
                         notificationManager().notify(NOTIFICATION_ID, buildNotification(s))
-                        buttons?.update(s.title.ifBlank { "Audio session" }, "HolySteps", s.playing)
+                        buttons?.update(SanctuaryNotice.title(s), "HolySteps", s.playing)
                         holdWakeLock(s.playing)
                     }
                 }
@@ -152,6 +152,10 @@ class SanctuaryPlaybackService : Service() {
         }
     }
 
+    /**
+     * A media notification (lock-screen controls through the media session): what is playing, Pause/Play and Stop.
+     * It can't be swiped away while a session is loaded, so there is always a way to stop the sound.
+     */
     private fun buildNotification(s: SanctuaryEngine.PlaybackState): Notification {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val open = PendingIntent.getActivity(
@@ -163,28 +167,38 @@ class SanctuaryPlaybackService : Service() {
         )
         val toggle = PendingIntent.getService(this, 1, Intent(this, SanctuaryPlaybackService::class.java).setAction(ACTION_TOGGLE), flags)
         val stop = PendingIntent.getService(this, 2, Intent(this, SanctuaryPlaybackService::class.java).setAction(ACTION_STOP), flags)
-        val status = when {
-            s.ambientOnly -> "Ambience playing · sleep well"
-            s.finished -> "Complete"
-            s.playing -> "Playing"
-            else -> "Paused"
-        }
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(com.holysteps.app.i18n.tr(s.title.ifBlank { "Audio session" }))
-            .setContentText(com.holysteps.app.i18n.tr(status))
+        @Suppress("DEPRECATION")
+        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)
+        fun action(icon: Int, title: String, pi: PendingIntent) =
+            Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, icon), com.holysteps.app.i18n.tr(title), pi).build()
+        b.setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(com.holysteps.app.i18n.tr(SanctuaryNotice.title(s)))
+            .setContentText(com.holysteps.app.i18n.tr(SanctuaryNotice.status(s)))
             .setContentIntent(open)
-            .setOngoing(s.playing)
-            .setSilent(true)
+            .setDeleteIntent(stop)
+            .setOngoing(s.active)
             .setOnlyAlertOnce(true)
-            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(
-                if (s.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                com.holysteps.app.i18n.tr(if (s.playing) "Pause" else "Play"), toggle
-            )
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, com.holysteps.app.i18n.tr("Stop"), stop)
-            .build()
+            .setShowWhen(false)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .addAction(action(if (s.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (s.playing) "Pause" else "Play", toggle))
+            .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stop))
+            .setStyle(Notification.MediaStyle().also { st -> buttons?.token?.let { st.setMediaSession(it) } }.setShowActionsInCompactView(0, 1))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        return b.build()
+    }
+}
+
+/** The words on the Sanctuary's notification and lock screen. Pure, for tests. */
+object SanctuaryNotice {
+    fun title(s: SanctuaryEngine.PlaybackState): String =
+        if (s.ambientOnly) s.soundscape.label else s.title.ifBlank { "Audio session" }
+
+    fun status(s: SanctuaryEngine.PlaybackState): String = when {
+        s.ambientOnly && s.playing -> "Ambience playing · tap Stop to end it"
+        s.finished -> "Complete"
+        s.playing && s.soundscape != com.holysteps.app.data.Soundscape.NONE -> "Playing · " + s.soundscape.label
+        s.playing -> "Playing"
+        else -> "Paused"
     }
 }

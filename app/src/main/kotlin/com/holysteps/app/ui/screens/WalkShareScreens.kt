@@ -11,6 +11,8 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.compose.foundation.Image
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -56,15 +58,20 @@ import java.util.Locale
 // ═════════════════════════════════════════════════════════════════════════════
 
 enum class WalkShareStyle(val label: String, val detail: String) {
+    MAP("Map", "Your route on a quiet map with no street names"),
     ROUTE("Route only", "The line of your walk, no streets or names"),
-    MAP("Map", "Your route on the street map"),
     STICKER("Sticker", "See-through route and numbers for stories"),
     STATS("Stats only", "Just the numbers, no route");
 
-    /** Offered in the share sheet. "Map" (a street map with street names) is hidden until a label-free map exists. */
-    val offered: Boolean get() = this != MAP
+    /** Offered in the share sheet. The map is label-free ([LabelFreeStyle]): no street, place or business names. */
+    val offered: Boolean get() = true
     /** Draws the route itself (so a private zone matters). */
     val showsRoute: Boolean get() = this != STATS
+
+    companion object {
+        /** The style a share opens with: the label-free map with the route. */
+        val DEFAULT = MAP
+    }
 }
 
 /** This walk as others see it, worked out with the stored settings and this walk's secret. Null until the secret is loaded. */
@@ -90,17 +97,50 @@ private fun lengthText(m: Int, unit: DistanceUnit): String =
 
 /** The "Share this walk" button on a walk with a GPS route: opens the share sheet. */
 @Composable
-fun WalkShareButton(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Boolean, faith: Boolean, unit: DistanceUnit) {
+fun WalkShareButton(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Boolean, faith: Boolean, unit: DistanceUnit, placesPrayed: Int = 0) {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
-        Text("↗ " + tr("Share this walk"), color = GoldText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    ShareCardButton { open = true }
+    if (open) WalkShareSheet(record, route, prayerWalk, faith, unit, placesPrayed = placesPrayed, onClose = { open = false })
+}
+
+/** The gold "Share card" button on a finished walk (summary screens). */
+@Composable
+fun ShareCardButton(busy: Boolean = false, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, enabled = !busy,
+        modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
+    ) {
+        androidx.compose.material3.Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp), tint = HarmonyOnGold)
+        Spacer(Modifier.width(8.dp))
+        Text(if (busy) "Getting the picture ready…" else "Share card", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = HarmonyOnGold)
     }
-    if (open) WalkShareSheet(record, route, prayerWalk, faith, unit, onClose = { open = false })
+}
+
+/**
+ * "Share card" for a walk with no GPS route (a timed Prayer Walk, an indoor walk): the same branded card with the
+ * HolySteps emblem where the map would be. Made on the phone and handed to the share sheet; nothing is uploaded.
+ */
+@Composable
+fun WalkStatsShareButton(picture: () -> WalkSharePicture) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    ShareCardButton(busy) {
+        val p = picture()
+        busy = true
+        scope.launch {
+            val bmp = withContext(Dispatchers.Default) { runCatching { WalkShareCard.render(ctx, p, tileWaitMs = 0) }.getOrNull() }
+            val file = bmp?.let { withContext(Dispatchers.IO) { runCatching { VerseImage.writePng(ctx, it) }.getOrNull() } }
+            if (file != null) MomentShareCard.share(ctx, p.moment(), file)
+            busy = false
+        }
+    }
 }
 
 @SuppressLint("ProduceStateDoesNotAssignValue")
 @Composable
-fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Boolean, faith: Boolean, unit: DistanceUnit, onClose: () -> Unit) {
+fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Boolean, faith: Boolean, unit: DistanceUnit, placesPrayed: Int = 0, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { MapPrivacyStore.load(ctx) }
@@ -128,8 +168,8 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
     val effSecret = secret?.copy(startTrimM = startTrim, endTrimM = endTrim)
     val trimmed = remember(route, settings, effSecret) { effSecret?.let { WalkPrivacy.trim(route, settings, it) } }
     val mapAllowed = trimmed != null && !trimmed.tooShort && !settings.hideMap
-    var style by remember { mutableStateOf(WalkShareStyle.ROUTE) }
-    val effStyle = if (!mapAllowed) WalkShareStyle.STATS else style.takeIf { it.offered } ?: WalkShareStyle.ROUTE
+    var style by remember { mutableStateOf(WalkShareStyle.DEFAULT) }
+    val effStyle = if (!mapAllowed) WalkShareStyle.STATS else style.takeIf { it.offered } ?: WalkShareStyle.DEFAULT
     val stats = remember(trimmed, mapAllowed, hidePace, unit) {
         when {
             trimmed == null -> null
@@ -137,16 +177,20 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
             else -> WalkPrivacy.coarseStats(record, unit)
         }
     }
-    val picture = remember(record.id, effStyle, trimmed, stats, hideTime, faith, prayerWalk) {
+    val picture = remember(record.id, effStyle, trimmed, stats, hideTime, faith, prayerWalk, placesPrayed) {
         if (trimmed == null || stats == null) null
-        else WalkSharePicture(effStyle, if (effStyle == WalkShareStyle.STATS) emptyList() else trimmed.pieces, stats, prayerWalk, faith,
-            dateLine = SimpleDateFormat(if (hideTime) "EEE, MMM d" else "EEE, MMM d · h:mm a", Locale.US).format(java.util.Date(
-                // The visible part starts after the hidden stretch, so a shown time is moved on by that much.
-                record.startMs + if (hideTime || trimmed.fullM <= 0) 0L else (record.activeSec * 1000L * (trimmed.hiddenStartM / trimmed.fullM)).toLong()
-            )))
+        else {
+            val day = java.util.Calendar.getInstance().apply { timeInMillis = record.startMs }.get(java.util.Calendar.DAY_OF_YEAR)
+            val (prayerLine, verse) = WalkSharePicture.faithExtras(prayerWalk, faith, placesPrayed, stats.minutes, day)
+            WalkSharePicture(effStyle, if (effStyle == WalkShareStyle.STATS) emptyList() else trimmed.pieces, stats, prayerWalk, faith,
+                dateLine = SimpleDateFormat(if (hideTime) "EEE, MMM d" else "EEE, MMM d · h:mm a", Locale.US).format(java.util.Date(
+                    // The visible part starts after the hidden stretch, so a shown time is moved on by that much.
+                    record.startMs + if (hideTime || trimmed.fullM <= 0) 0L else (record.activeSec * 1000L * (trimmed.hiddenStartM / trimmed.fullM)).toLong()
+                )), prayerLine = prayerLine, verse = verse)
+        }
     }
     val preview by produceState<Bitmap?>(null, picture) {
-        value = picture?.let { p -> withContext(Dispatchers.Default) { runCatching { WalkShareCard.render(ctx, p, tileWaitMs = 4_000) }.getOrNull() } }
+        value = picture?.let { p -> withContext(Dispatchers.Default) { runCatching { WalkShareCard.render(ctx, p, tileWaitMs = 7_000) }.getOrNull() } }
     }
 
     fun doShare() {
@@ -156,7 +200,7 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
             // This walk's own trims are kept with it, so sharing it again later looks exactly the same.
             MapPrivacyStore.setWalkTrims(ctx, record.id, startTrim.takeIf { it != defaultTrim }, endTrim.takeIf { it != defaultTrim })
             if (firstShare) MapPrivacyStore.update(ctx) { it.copy(explained = true) }
-            val bmp = preview ?: withContext(Dispatchers.Default) { runCatching { WalkShareCard.render(ctx, p, tileWaitMs = 4_000) }.getOrNull() }
+            val bmp = preview ?: withContext(Dispatchers.Default) { runCatching { WalkShareCard.render(ctx, p, tileWaitMs = 7_000) }.getOrNull() }
             val file = bmp?.let { withContext(Dispatchers.IO) { runCatching { VerseImage.writePng(ctx, it) }.getOrNull() } }
             if (file != null) MomentShareCard.share(ctx, p.moment(), file)
             busy = false
@@ -241,7 +285,7 @@ fun WalkShareSheet(record: WalkRecord, route: List<RoutePoint>, prayerWalk: Bool
                     .border(1.dp, if (sel) HarmonyGoldEdge else NeutralOverlay(0.08f), RoundedCornerShape(12.dp))
                     .clickable(enabled = enabled) { style = st }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(st.label + if (st == WalkShareStyle.ROUTE) " · " + tr("recommended") else "", color = if (enabled) TextPrimary else TextSubtle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(tr(st.label) + if (st == WalkShareStyle.DEFAULT) " · " + tr("recommended") else "", color = if (enabled) TextPrimary else TextSubtle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text(st.detail, color = TextMuted, fontSize = 12.sp)
                     }
                     if (sel) Text("✓", color = GoldText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -530,7 +574,11 @@ data class WalkSharePicture(
     val stats: SharedWalkStats,
     val prayerWalk: Boolean,
     val faith: Boolean,
-    val dateLine: String
+    val dateLine: String,
+    /** "Prayed for 3 places" / "22 minutes in prayer": Prayer Walks with faith on only (null otherwise). */
+    val prayerLine: String? = null,
+    /** A verse for a Prayer Walk (text, reference), faith on only. */
+    val verse: Pair<String, String>? = null,
 ) {
     val kicker: String get() = WalkShareWords.kicker(prayerWalk)
     /** Faith line only in faith mode (as on the walk summary). */
@@ -543,71 +591,167 @@ data class WalkSharePicture(
         kind = "walk_map", emoji = WalkShareWords.emoji(prayerWalk), kicker = kicker, headline = distance, detail = detail, line = line,
         message = WalkShareWords.message(prayerWalk, distance)
     )
+
+    companion object {
+        /**
+         * A card for a walk with no route: exact numbers (nothing about a place is on it). [km] null estimates the
+         * distance from the steps. Pace only when the person shows pace.
+         */
+        fun noRoute(
+            sec: Int, steps: Int, km: Double?, unit: DistanceUnit, showPace: Boolean, prayerWalk: Boolean, faith: Boolean,
+            startMs: Long, placesPrayed: Int = 0,
+        ): WalkSharePicture {
+            val dist = km ?: (steps.coerceAtLeast(0) * STEP_LENGTH_KM)
+            val tenths = kotlin.math.floor(unit.fromKm(dist) * 10 + 1e-9).toInt().coerceAtLeast(0)
+            val pace = if (showPace) WalkCardFormat.paceSec(sec, dist, unit) else null
+            val stats = SharedWalkStats(tenths, sec / 60, steps.coerceAtLeast(0), pace, coarse = false, unit = unit, seconds = sec.coerceAtLeast(0))
+            val day = java.util.Calendar.getInstance().apply { timeInMillis = startMs }.get(java.util.Calendar.DAY_OF_YEAR)
+            val (line, verse) = faithExtras(prayerWalk, faith, placesPrayed, sec / 60, day)
+            return WalkSharePicture(WalkShareStyle.STATS, emptyList(), stats, prayerWalk, faith,
+                SimpleDateFormat("EEE, MMM d · h:mm a", Locale.US).format(java.util.Date(startMs)), line, verse)
+        }
+
+        /** Faith content on the card follows Faith in Fitness: with it Off there is no prayer line and no verse. */
+        fun faithExtras(prayerWalk: Boolean, faith: Boolean, placesPrayed: Int, prayerMinutes: Int, dayOfYear: Int): Pair<String?, Pair<String, String>?> =
+            if (!faith || !prayerWalk) null to null
+            else WalkCardFormat.prayerLine(placesPrayed, prayerMinutes) to WalkCardFormat.verseFor(dayOfYear)
+    }
 }
 
-/** Draws the share picture on the phone. PNG output carries no location metadata (Android writes none for PNG). */
+/**
+ * Draws the share picture on the phone (HolySteps night navy with the gold accent, the logo, no sparkle icons). The
+ * default is the route on a label-free map ([WalkCardMap]). PNG output carries no location metadata (Android writes
+ * none for PNG), and the picture is made here and handed to the share sheet: nothing is uploaded.
+ */
 object WalkShareCard {
     private const val TOP = 0xFF0B1530.toInt()
     private const val BOTTOM = 0xFF1E2F5C.toInt()
     private const val GOLD = 0xFFDEBE82.toInt()
     private const val INK = 0xFFF4ECDD.toInt()
+    private fun ink(alpha: Int) = (INK and 0x00FFFFFF) or (alpha shl 24)
+    private fun gold(alpha: Int) = (GOLD and 0x00FFFFFF) or (alpha shl 24)
 
-    private fun paint(size: Float, color: Int, bold: Boolean = false, serif: Boolean = false, spacing: Float = 0f) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create(if (serif) Typeface.SERIF else Typeface.SANS_SERIF, if (bold) Typeface.BOLD else Typeface.NORMAL)
+    private fun paint(size: Float, color: Int, bold: Boolean = false, serif: Boolean = false, spacing: Float = 0f, italic: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val st = when { bold && italic -> Typeface.BOLD_ITALIC; bold -> Typeface.BOLD; italic -> Typeface.ITALIC; else -> Typeface.NORMAL }
+        typeface = Typeface.create(if (serif) Typeface.SERIF else Typeface.SANS_SERIF, st)
         textSize = size; this.color = color; letterSpacing = spacing; textAlign = Paint.Align.CENTER
     }
 
     suspend fun render(ctx: Context, p: WalkSharePicture, tileWaitMs: Long): Bitmap = when (p.style) {
-        WalkShareStyle.STATS -> MomentShareCard.render(p.moment(), CardFormat.STORY)
         WalkShareStyle.STICKER -> sticker(p)
-        WalkShareStyle.ROUTE, WalkShareStyle.MAP -> card(ctx, p, tileWaitMs)
+        else -> card(ctx, p, tileWaitMs)
+    }
+
+    /** Text that shrinks to fit [maxW]. */
+    private fun fitText(c: android.graphics.Canvas, text: String, x: Float, y: Float, maxW: Float, p: Paint) {
+        val w = p.measureText(text)
+        if (w > maxW) p.textSize *= maxW / w
+        c.drawText(text, x, y, p)
+    }
+
+    private fun drawLogo(ctx: Context, c: android.graphics.Canvas, dst: RectF) {
+        val logo = runCatching { android.graphics.BitmapFactory.decodeResource(ctx.resources, com.holysteps.app.R.mipmap.ic_launcher_round) }.getOrNull()
+        if (logo != null) { c.drawBitmap(logo, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)); logo.recycle() }
+        else c.drawOval(dst, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GOLD })
     }
 
     private suspend fun card(ctx: Context, p: WalkSharePicture, tileWaitMs: Long): Bitmap {
-        val w = 1080; val h = 1920
+        val w = 1080; val h = 1920; val m = 72f
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = LinearGradient(0f, 0f, 0f, h.toFloat(), TOP, BOTTOM, Shader.TileMode.CLAMP) })
-        c.drawText(tr(p.kicker).uppercase(), w / 2f, 150f, paint(30f, GOLD, bold = true, spacing = 0.3f))
-        c.drawText(p.dateLine, w / 2f, 205f, paint(30f, (INK and 0x00FFFFFF) or (190 shl 24)))
+        c.drawCircle(w * 0.5f, h * 1.02f, w * 0.75f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.RadialGradient(w * 0.5f, h * 1.02f, w * 0.75f, gold(46), gold(0), Shader.TileMode.CLAMP)
+        })
 
-        val box = RectF(70f, 250f, 1010f, 1250f)
-        val clip = Path().apply { addRoundRect(box, 36f, 36f, Path.Direction.CW) }
+        // Header: logo and wordmark on the left, the kind of walk in a gold pill on the right, the date under.
+        drawLogo(ctx, c, RectF(m, 72f, m + 92f, 164f))
+        val word = paint(34f, INK, bold = true, spacing = 0.22f).apply { textAlign = Paint.Align.LEFT }
+        c.drawText("HOLYSTEPS", m + 116f, 116f, word)
+        c.drawText(p.dateLine, m + 116f, 156f, paint(26f, ink(185)).apply { textAlign = Paint.Align.LEFT })
+        val kick = tr(p.kicker).uppercase()
+        val kp = paint(24f, GOLD, bold = true, spacing = 0.22f)
+        val kw = kp.measureText(kick) + 48f
+        val pill = RectF(w - m - kw, 92f, w - m, 144f)
+        c.drawRoundRect(pill, 26f, 26f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold(30) })
+        c.drawRoundRect(pill, 26f, 26f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = gold(150) })
+        c.drawText(kick, pill.centerX(), pill.centerY() + 9f, kp)
+
+        // The map (or, with no route to show, the HolySteps emblem).
+        val box = RectF(60f, 214f, 1020f, 1100f)
+        val clip = Path().apply { addRoundRect(box, 44f, 44f, Path.Direction.CW) }
         c.save(); c.clipPath(clip)
-        if (p.style == WalkShareStyle.MAP) {
-            drawMap(ctx, c, box, p.pieces, tileWaitMs)
-        } else {
-            c.drawRect(box, Paint().apply { color = 0x22FFFFFF })
-            drawRoute(c, box, p.pieces, 0xCC0B1530.toInt(), GOLD, 22f, 12f)
+        when {
+            p.style == WalkShareStyle.STATS || p.pieces.flatten().size < 2 -> emblem(ctx, c, box)
+            p.style == WalkShareStyle.MAP -> drawMap(ctx, c, box, p.pieces, tileWaitMs)
+            else -> {
+                c.drawRect(box, Paint().apply { color = LabelFreeStyle.LAND })
+                drawRoute(c, box, p.pieces)
+            }
         }
         c.restore()
-        c.drawRoundRect(box, 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = (GOLD and 0x00FFFFFF) or (90 shl 24) })
+        c.drawRoundRect(box, 44f, 44f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = gold(110) })
+        if (p.style.showsRoute && p.pieces.flatten().size >= 2) c.drawText(tr("Start and end hidden for privacy"), w / 2f, box.bottom + 40f, paint(23f, ink(140)))
 
-        // Numbers
+        // The distance, large, in the person's unit.
+        val num = p.stats.distanceText
+        val unitText = " " + p.stats.unit.short
+        val np = paint(168f, INK, bold = true, serif = true).apply { textAlign = Paint.Align.LEFT }
+        val up = paint(60f, GOLD, bold = true).apply { textAlign = Paint.Align.LEFT }
+        val total = np.measureText(num) + up.measureText(unitText)
+        val x0 = (w - total) / 2f
+        c.drawText(num, x0, 1300f, np)
+        c.drawText(unitText, x0 + np.measureText(num), 1300f, up)
+
+        // Time, steps and pace.
         val cols = buildList {
-            add(p.stats.distanceText to p.stats.unit.short)
-            add("${p.stats.minutes}" to "min")
-            add("%,d".format(p.stats.steps) to "steps")
-            p.stats.paceText?.let { add(it to "/" + p.stats.unit.short) }
+            add((if (p.stats.coarse) WalkCardFormat.durationWords(p.stats.seconds) + "+" else WalkCardFormat.duration(p.stats.seconds)) to tr("Time").uppercase())
+            add(WalkCardFormat.steps(p.stats.steps) + (if (p.stats.coarse) "+" else "") to tr("Steps").uppercase())
+            p.stats.paceText?.let { add(it to (tr("Pace") + " /" + p.stats.unit.short).uppercase()) }
         }
-        val colW = (w - 140f) / cols.size
-        cols.forEachIndexed { i, (v, u) ->
-            val x = 70f + colW * i + colW / 2
-            c.drawText(tr(v), x, 1380f, paint(if (cols.size > 3) 64f else 76f, INK, bold = true, serif = true))
-            c.drawText(tr(u), x, 1430f, paint(30f, (INK and 0x00FFFFFF) or (200 shl 24)))
+        val colW = (w - 2 * m) / cols.size
+        cols.forEachIndexed { i, (v, label) ->
+            val x = m + colW * i + colW / 2
+            fitText(c, v, x, 1420f, colW - 24f, paint(62f, INK, bold = true))
+            c.drawText(label, x, 1464f, paint(23f, gold(220), bold = true, spacing = 0.18f))
+            if (i > 0) c.drawLine(m + colW * i, 1368f, m + colW * i, 1470f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = gold(60); strokeWidth = 2f })
         }
-        c.drawText(tr(p.line), w / 2f, 1520f, paint(36f, GOLD, serif = true))
-        c.drawText(tr("Start and end hidden for privacy"), w / 2f, 1570f, paint(24f, (INK and 0x00FFFFFF) or (150 shl 24)))
 
-        // Footer: QR and the short link (no place, no route).
-        val qr = 200f; val margin = 90f; val footTop = h - margin - qr
-        ShareStamp.drawQr(c, com.holysteps.app.data.AppLinks.shareUrl("walk_map"), w - margin - qr, footTop, qr)
-        val left = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 28f; color = (INK and 0x00FFFFFF) or (200 shl 24) }
-        c.drawText(tr("Get HolySteps free:"), margin, footTop + qr * 0.42f, left)
-        // No referral code on walk pictures (one stable code would tie a person's walks together).
-        c.drawText(ShareStamp.shortLinkFor(""), margin, footTop + qr * 0.62f, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 30f; color = GOLD; typeface = Typeface.DEFAULT_BOLD })
-        c.drawText("HOLYSTEPS", margin, footTop + qr * 0.95f, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 26f; color = (INK and 0x00FFFFFF) or (170 shl 24); typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.25f })
+        // Faith (Faith in Fitness on, Prayer Walks): prayer and a verse. Otherwise the card's quiet line.
+        var y = 1548f
+        val prayer = p.prayerLine
+        val verse = p.verse
+        if (prayer != null) { fitText(c, tr(prayer), w / 2f, y, w - 2 * m, paint(38f, GOLD, serif = true, bold = true)); y += 52f }
+        if (verse != null) {
+            val tp = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC); textSize = 31f; color = ink(225)
+            }
+            val text = "\u201C" + tr(verse.first) + "\u201D"
+            val lay = android.text.StaticLayout.Builder.obtain(text, 0, text.length, tp, (w - 2 * m - 40).toInt())
+                .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, 1.1f).setIncludePad(false).setMaxLines(3).build()
+            c.save(); c.translate(m + 20f, y - 26f); lay.draw(c); c.restore()
+            y += lay.height + 14f
+            c.drawText(tr(verse.second), w / 2f, y + 6f, paint(25f, GOLD, bold = true, spacing = 0.1f))
+        } else if (prayer == null) {
+            c.drawText(tr(p.line), w / 2f, y + 10f, paint(36f, GOLD, serif = true))
+        }
+
+        // Footer: the short link and a QR code (no place, no route, no referral code on walk pictures).
+        val qr = 140f; val footTop = h - 56f - qr
+        ShareStamp.drawQr(c, com.holysteps.app.data.AppLinks.shareUrl("walk_map"), w - m - qr, footTop, qr)
+        val left = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 26f; color = ink(200) }
+        c.drawText(tr("Get HolySteps free:"), m, footTop + qr * 0.45f, left)
+        c.drawText(ShareStamp.shortLinkFor(""), m, footTop + qr * 0.72f, Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 30f; color = GOLD; typeface = Typeface.DEFAULT_BOLD })
         return bmp
+    }
+
+    /** No route on the picture: a quiet panel with the HolySteps emblem and soft gold rings. */
+    private fun emblem(ctx: Context, c: android.graphics.Canvas, box: RectF) {
+        c.drawRect(box, Paint().apply { color = LabelFreeStyle.LAND })
+        val cx = box.centerX(); val cy = box.centerY()
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f }
+        listOf(380f to 26, 300f to 40, 220f to 60).forEach { (r, a) -> ring.color = gold(a); c.drawCircle(cx, cy, r, ring) }
+        drawLogo(ctx, c, RectF(cx - 150f, cy - 150f, cx + 150f, cy + 150f))
     }
 
     /** A see-through picture: the route and the numbers, with a soft shadow so it reads on any photo. */
@@ -663,29 +807,29 @@ object WalkShareCard {
         drawPieces(c, pieces, proj, casing, ink, casingW, lineW)
     }
 
+    /** The card's route: a soft gold glow, a navy casing and the gold line (ends fade, no start or finish dots). */
+    private fun drawGoldRoute(c: android.graphics.Canvas, pieces: List<List<RoutePoint>>, proj: (RoutePoint) -> Pair<Float, Float>) {
+        drawPieces(c, pieces, proj, gold(48), 0x00000000, 38f, 0f)
+        drawPieces(c, pieces, proj, 0xE60B1530.toInt(), GOLD, 24f, 12f)
+    }
+
+    private fun drawRoute(c: android.graphics.Canvas, box: RectF, pieces: List<List<RoutePoint>>) {
+        val proj = fit(pieces, box, 90f) ?: return
+        drawGoldRoute(c, pieces, proj)
+    }
+
+    /** The route on the label-free map: ground from vector tiles, no words except the attribution. */
     private suspend fun drawMap(ctx: Context, c: android.graphics.Canvas, box: RectF, pieces: List<List<RoutePoint>>, tileWaitMs: Long) {
-        val pts = pieces.flatten()
-        val b = RouteBounds.of(pts) ?: return
-        val tilePx = 512.0
-        val bw = box.width().toDouble(); val bh = box.height().toDouble()
-        val z = MapMath.fitZoom(b.minLat, b.maxLat, b.minLon, b.maxLon, bw, bh, 80.0, tilePx, maxZoom = 17)
-        val placed = MapMath.tilesFor(b.centerLat, b.centerLon, z, bw, bh, tilePx)
-        val tiles = tilesForShare(ctx, placed.map { it.tile }.distinct(), tileWaitMs)
-        c.drawRect(box, Paint().apply { color = 0xFFE5E7EB.toInt() })
-        val dst = RectF()
-        for (pl in placed) {
-            val t = tiles[pl.tile] ?: continue
-            dst.set((box.left + pl.left).toFloat(), (box.top + pl.top).toFloat(), (box.left + pl.left + tilePx).toFloat(), (box.top + pl.top + tilePx).toFloat())
-            c.drawBitmap(t, null, dst, Paint(Paint.FILTER_BITMAP_FLAG))
+        val b = RouteBounds.of(pieces.flatten()) ?: return
+        val (view, tileZoom) = LabelFreeMap.plan(b, box.width().toDouble(), box.height().toDouble(), 110.0)
+        val drawn = com.holysteps.app.ui.WalkCardMap.draw(ctx, c, box, view, tileZoom, tileWaitMs)
+        val proj = { p: RoutePoint -> (box.left + view.x(p.lon)).toFloat() to (box.top + view.y(p.lat)).toFloat() }
+        drawGoldRoute(c, pieces, proj)
+        if (drawn) {
+            val attr = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 19f; color = ink(190); textAlign = Paint.Align.RIGHT }
+            val tw = attr.measureText(LabelFreeMap.ATTRIBUTION)
+            c.drawRoundRect(RectF(box.right - tw - 40f, box.bottom - 46f, box.right - 14f, box.bottom - 14f), 14f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x990B1530.toInt() })
+            c.drawText(LabelFreeMap.ATTRIBUTION, box.right - 27f, box.bottom - 23f, attr)
         }
-        val proj = { p: RoutePoint ->
-            val (x, y) = MapMath.project(p.lat, p.lon, b.centerLat, b.centerLon, z, bw, bh, tilePx)
-            (box.left + x).toFloat() to (box.top + y).toFloat()
-        }
-        drawPieces(c, pieces, proj, 0xFFFFFFFF.toInt(), 0xFF7C3AED.toInt(), 20f, 11f)
-        val attr = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 22f; color = 0xFF374151.toInt(); textAlign = Paint.Align.RIGHT }
-        val tw = attr.measureText(MapTiles.ATTRIBUTION)
-        c.drawRect(box.right - tw - 24f, box.bottom - 40f, box.right, box.bottom, Paint().apply { color = 0xBFFFFFFF.toInt() })
-        c.drawText(MapTiles.ATTRIBUTION, box.right - 12f, box.bottom - 12f, attr)
     }
 }

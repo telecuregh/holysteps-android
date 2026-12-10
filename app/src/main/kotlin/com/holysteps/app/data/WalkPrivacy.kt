@@ -101,7 +101,9 @@ data class SharedWalkStats(
     val steps: Int,
     val paceSecPerUnit: Int?,
     val coarse: Boolean,
-    val unit: DistanceUnit
+    val unit: DistanceUnit,
+    /** The time shown on the card (the visible part's share of the walk, or rounded down to 5 minutes when coarse). */
+    val seconds: Int = minutes * 60
 ) {
     val distanceText: String get() = if (coarse && distanceTenths < 5) "Under 0.5" else "${distanceTenths / 10}.${distanceTenths % 10}"
     val paceText: String? get() = paceSecPerUnit?.let { String.format(java.util.Locale.US, "%d:%02d", it / 60, it % 60) }
@@ -374,7 +376,7 @@ object WalkPrivacy {
         val steps = (floor(record.steps * ratio / 10).toInt() * 10).coerceAtLeast(0)
         val units = unit.fromKm(visKm)
         val pace = if (hidePace || units < 0.05 || sec < 60) null else (sec / units).toInt().takeIf { it in 120..3600 }
-        return SharedWalkStats(tenths, minutes, steps, pace, coarse = false, unit = unit)
+        return SharedWalkStats(tenths, minutes, steps, pace, coarse = false, unit = unit, seconds = floor(sec).toInt())
     }
 
     /** Numbers for a card with no map at all: the whole walk, rounded down coarsely (half a unit, 500 steps, 5 minutes), no pace. */

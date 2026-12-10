@@ -499,6 +499,18 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
     val style = figureStyleFor(state.user.gender, state.user.lifeStage)
     var showSettings by remember { mutableStateOf(false) }
 
+    // Leaving the player with this session paused ends it, so nothing waits half-loaded with no screen showing it
+    // (a playing session keeps going, with the Now playing bar, the notification and lock-screen controls).
+    DisposableEffect(journey.id) {
+        onDispose {
+            var c: android.content.Context = context
+            while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+            val rotating = (c as? android.app.Activity)?.isChangingConfigurations == true
+            val s = SanctuaryEngine.state.value
+            if (!rotating && s.active && !s.playing && s.journeyId == journey.id) SanctuaryEngine.stop()
+        }
+    }
+
     val sleepy = journey.moment == SanctuaryMoment.SLEEP || journey.moment == SanctuaryMoment.KIDS
     // Bedtime and kids' stories are always read by their own narrator (Grace, who recorded them), a sermon by its
     // preacher and a declaration by Grace; every other journey uses the narrator the listener picked.

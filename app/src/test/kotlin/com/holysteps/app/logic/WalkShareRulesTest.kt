@@ -7,7 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.hypot
 
-/** Home-safe share pictures: faded ends instead of start/finish dots, no "Map" style, no referral code on walks. */
+/** Home-safe share pictures: faded ends instead of start/finish dots, the label-free map as the default, no referral code on walks. */
 class WalkShareRulesTest {
     private fun close(a: Pair<Float, Float>, b: Pair<Float, Float>) = hypot(a.first - b.first, a.second - b.second) < 0.01f
 
@@ -55,12 +55,12 @@ class WalkShareRulesTest {
         assertEquals("holysteps.org/get", ShareStamp.shortLinkFor(""))
     }
 
-    @Test fun theLabeledMapStyleIsHiddenAndRouteOnlyComesFirst() {
+    @Test fun theLabelFreeMapIsOfferedAndIsTheDefault() {
         val offered = WalkShareStyle.entries.filter { it.offered }
-        assertFalse(WalkShareStyle.MAP in offered)
-        assertEquals(WalkShareStyle.ROUTE, offered.first())
-        assertEquals(listOf(WalkShareStyle.ROUTE, WalkShareStyle.STICKER, WalkShareStyle.STATS), offered)
+        // The map came back once it had no labels at all (LabelFreeMapTest): it is first and the default.
+        assertEquals(WalkShareStyle.MAP, WalkShareStyle.DEFAULT)
+        assertEquals(listOf(WalkShareStyle.MAP, WalkShareStyle.ROUTE, WalkShareStyle.STICKER, WalkShareStyle.STATS), offered)
         assertFalse(WalkShareStyle.STATS.showsRoute)
-        assertTrue(WalkShareStyle.ROUTE.showsRoute && WalkShareStyle.STICKER.showsRoute)
+        assertTrue(WalkShareStyle.MAP.showsRoute && WalkShareStyle.ROUTE.showsRoute && WalkShareStyle.STICKER.showsRoute)
     }
 }

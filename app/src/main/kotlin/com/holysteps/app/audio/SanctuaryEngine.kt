@@ -392,15 +392,18 @@ object SanctuaryEngine {
     fun pause() {
         val s = _state.value
         if (!s.active || !s.playing) return
+        // Paused means silent: the ambience is stopped, not muted, so nothing (a duck, a volume change) can bring
+        // it back while the session shows as paused. Resume starts it again.
+        resumeOnFocusGain = false
         recorded?.let { mp ->
             runCatching { mp.pause() }
             tickJob?.cancel(); afterglowJob?.cancel()
-            synth.setVolume(0f)
+            synth.stop()
             _state.update { it.copy(playing = false) }
             return
         }
         playJob?.cancel(); tickJob?.cancel(); afterglowJob?.cancel()
-        synth.setVolume(0f)
+        synth.stop()
         _state.update { it.copy(playing = false) }
     }
 
@@ -733,16 +736,19 @@ object SanctuaryEngine {
     // ── Audio focus ───────────────────────────────────────────────────────────
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        when (change) {
-            AudioManager.AUDIOFOCUS_LOSS -> { resumeOnFocusGain = false; pause() }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                if (_state.value.playing) { resumeOnFocusGain = true; pause() }
+        val s = _state.value
+        when (AmbiencePolicy.onFocusChange(change, s.active && s.playing, resumeOnFocusGain)) {
+            // Another player took over: a narrated session pauses (resume any time); leftover ambience just ends.
+            AmbiencePolicy.FocusAction.STOP -> {
+                resumeOnFocusGain = false
+                if (s.ambientOnly) stop() else pause()
             }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> synth.setVolume(_state.value.volume * 0.3f)
-            AudioManager.AUDIOFOCUS_GAIN -> {
-                if (resumeOnFocusGain) { resumeOnFocusGain = false; resume() }
-                else if (_state.value.playing) synth.setVolume(_state.value.volume)
-            }
+            AmbiencePolicy.FocusAction.PAUSE_FOR_NOW -> { pause(); resumeOnFocusGain = true }
+            // Only ever while playing: a paused session stays silent (its ambience is stopped, see [pause]).
+            AmbiencePolicy.FocusAction.DUCK -> synth.setVolume(s.volume * AmbiencePolicy.DUCK_LEVEL)
+            AmbiencePolicy.FocusAction.RESTORE -> synth.setVolume(s.volume)
+            AmbiencePolicy.FocusAction.RESUME -> { resumeOnFocusGain = false; resume() }
+            AmbiencePolicy.FocusAction.NONE -> {}
         }
     }
 

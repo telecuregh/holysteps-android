@@ -229,7 +229,9 @@ fun JourneysScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
 // ══════════════════════════════════════════════════════════════════════════════
 
 @Composable
-fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Unit, prayerMode: Boolean = true, mindful: Boolean = false) {
+fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Unit, prayerMode: Boolean = true, mindful: Boolean = false,
+                     /** Opens the GPS walk (same prompts, with a route), for a share card with the map. */
+                     onRouteWalk: (() -> Unit)? = null) {
     val context = LocalContext.current
     val prompts = if (mindful) MINDFUL_WALK_PROMPTS else if (prayerMode) PRAYER_WALK_PROMPTS else WALK_COACH_PROMPTS
     // The walk's clock is real elapsed time (it keeps counting with the screen off and the CPU asleep), not a
@@ -307,6 +309,18 @@ fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Uni
                     Text("Nice work. Regular walks improve heart health, mood and sleep.", color = TextPrimary, fontSize = 15.sp, lineHeight = 22.sp)
                 }
             }
+            Spacer(Modifier.height(20.dp))
+            // A card to send: time, steps (distance estimated from them, as no route was recorded) and, with Faith in
+            // Fitness on, the prayer minutes and a verse.
+            val unit = state.user.distanceUnit
+            val endedAt = remember { System.currentTimeMillis() }
+            WalkStatsShareButton {
+                WalkSharePicture.noRoute(
+                    sec = seconds, steps = stepsDisplay, km = null, unit = unit, showPace = false,
+                    prayerWalk = !mindful && WalkShareWords.isPrayerWalk(state.fitnessFaith(), answeredPrayed = prayerMode, placesLogged = false),
+                    faith = fitnessFaithOn(state), startMs = endedAt - elapsedMs
+                )
+            }
             Spacer(Modifier.weight(1f))
             Button(
                 onClick = onDone,
@@ -346,6 +360,11 @@ fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Uni
                     else "Press start and go. A new coaching tip appears every 3 minutes.",
                     color = TextPrimary, fontSize = 18.sp, lineHeight = 27.sp, textAlign = TextAlign.Center
                 )
+            }
+        }
+        if (!started && onRouteWalk != null) {
+            TextButton(onClick = onRouteWalk, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                Text("Walking outside? Record your route for a map card →", color = GoldText, fontSize = 13.sp, textAlign = TextAlign.Center)
             }
         }
         if (started) {

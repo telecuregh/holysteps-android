@@ -296,7 +296,11 @@ private class SoundVoice(val layer: SoundLayer, private val sr: Double) {
     }
 }
 
-/** Places each sound left or right and near or far (equal-power stereo), with the wind slowly circling. */
+/**
+ * Places each sound left or right and near or far (equal-power stereo), with the wind slowly circling. Plays only
+ * while its screen is open and the app is in front (it stops when the screen is left or the app goes to the
+ * background), takes audio focus, ducks under a voice prompt and stops when other audio starts.
+ */
 object SpatialSanctuaryEngine {
     private const val SR = 44_100
     private val voices = SoundLayer.entries.associateWith { SoundVoice(it, SR.toDouble()) }
@@ -304,18 +308,65 @@ object SpatialSanctuaryEngine {
         SoundLayer.CRICKETS to 0f, SoundLayer.BELLS to 0.4f, SoundLayer.CHOIR to 0.3f)
     var playing by mutableStateOf(false)
         private set
-    @Volatile private var run = false
-    private var thread: Thread? = null
+    /** Each start gets its own number; an older audio thread still winding down sees it isn't current and ends. */
+    @Volatile private var generation = 0
+    @Volatile private var master = 1f
+    @Volatile private var pausedByFocus = false
+    private var app: Context? = null
+    private var focus: android.media.AudioFocusRequest? = null
 
     fun setLevel(l: SoundLayer, v: Float) { mix[l] = v; voices[l]?.gain = v * 0.9f }
 
-    fun toggle() = if (playing) stop() else start()
+    fun toggle(ctx: Context) = if (playing) stop() else start(ctx)
 
-    fun start() {
-        if (run) return
+    private val focusListener = android.media.AudioManager.OnAudioFocusChangeListener { change ->
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        main.post {
+            when (com.holysteps.app.audio.AmbiencePolicy.onFocusChange(change, playing && !pausedByFocus, pausedByFocus)) {
+                com.holysteps.app.audio.AmbiencePolicy.FocusAction.STOP -> stop()
+                com.holysteps.app.audio.AmbiencePolicy.FocusAction.PAUSE_FOR_NOW -> { pausedByFocus = true; master = 0f }
+                com.holysteps.app.audio.AmbiencePolicy.FocusAction.DUCK -> master = com.holysteps.app.audio.AmbiencePolicy.DUCK_LEVEL
+                com.holysteps.app.audio.AmbiencePolicy.FocusAction.RESTORE -> master = 1f
+                com.holysteps.app.audio.AmbiencePolicy.FocusAction.RESUME -> { pausedByFocus = false; master = 1f }
+                com.holysteps.app.audio.AmbiencePolicy.FocusAction.NONE -> {}
+            }
+        }
+    }
+
+    private fun requestFocus(ctx: Context) {
+        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                val req = focus ?: android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setOnAudioFocusChangeListener(focusListener).setWillPauseWhenDucked(false).build().also { focus = it }
+                am.requestAudioFocus(req)
+            } else {
+                @Suppress("DEPRECATION") am.requestAudioFocus(focusListener, android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.AUDIOFOCUS_GAIN)
+            }
+        }
+    }
+
+    private fun abandonFocus() {
+        val am = app?.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) focus?.let { am.abandonAudioFocusRequest(it) }
+            else @Suppress("DEPRECATION") am.abandonAudioFocus(focusListener)
+        }
+    }
+
+    fun start(ctx: Context) {
+        if (playing) return
+        app = ctx.applicationContext
+        // One player at a time: music, a Sanctuary session and sleep sounds stop first.
+        com.holysteps.app.audio.MusicPlayer.stop()
+        if (com.holysteps.app.audio.SanctuaryEngine.state.value.active) com.holysteps.app.audio.SanctuaryEngine.stop()
+        requestFocus(ctx.applicationContext)
         SoundLayer.entries.forEach { voices[it]?.gain = (mix[it] ?: 0f) * 0.9f }
-        run = true; playing = true
-        thread = Thread({
+        master = 1f; pausedByFocus = false
+        playing = true
+        val gen = ++generation
+        Thread({
             val min = AudioTrack.getMinBufferSize(SR, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
             val track = AudioTrack.Builder()
                 .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
@@ -328,7 +379,8 @@ object SpatialSanctuaryEngine {
             val vs = Array(layers.size) { voices.getValue(layers[it]) }
             val gl = FloatArray(layers.size); val gr = FloatArray(layers.size)
             var t = 0.0
-            while (run) {
+            var level = 0f
+            while (generation == gen) {
                 // Equal-power pan per sound, worked out once a buffer; the wind slowly circles the listener.
                 for (k in layers.indices) {
                     val pan = if (layers[k] == SoundLayer.WIND) cos(t * 2 * PI * 0.006).toFloat() else layers[k].pan
@@ -336,30 +388,43 @@ object SpatialSanctuaryEngine {
                     gl[k] = cos(ang).toFloat() / layers[k].distance; gr[k] = sin(ang).toFloat() / layers[k].distance
                 }
                 for (i in 0 until frames) {
+                    level += (master - level) * 0.0008f     // ducks and restores glide instead of clicking
                     var l = 0f; var r = 0f
                     for (k in vs.indices) { val x = vs[k].next(); l += x * gl[k]; r += x * gr[k] }
-                    buf[2 * i] = (l.coerceIn(-1f, 1f) * 32767).toInt().toShort()
-                    buf[2 * i + 1] = (r.coerceIn(-1f, 1f) * 32767).toInt().toShort()
+                    buf[2 * i] = (l * level).coerceIn(-1f, 1f).times(32767).toInt().toShort()
+                    buf[2 * i + 1] = (r * level).coerceIn(-1f, 1f).times(32767).toInt().toShort()
                 }
                 t += frames.toDouble() / SR
                 track.write(buf, 0, buf.size)
             }
-            runCatching { track.stop(); track.release() }
+            runCatching { track.pause(); track.flush(); track.stop(); track.release() }
         }, "spatial-sanctuary").apply { priority = Thread.MAX_PRIORITY; start() }
     }
 
-    fun stop() { run = false; playing = false; thread = null }
+    fun stop() {
+        generation++
+        playing = false
+        pausedByFocus = false
+        abandonFocus()
+    }
 }
 
 @Composable
 fun SpatialSanctuaryScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) {
     val paid = state.user.canUse(Feature.SANCTUARY_FULL)
-    DisposableEffect(Unit) { onDispose { SpatialSanctuaryEngine.stop() } }
+    val ctx = LocalContext.current
+    // Stops when the screen is left, and when the app goes to the background (nothing on screen would show it).
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) SpatialSanctuaryEngine.stop() }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs); SpatialSanctuaryEngine.stop() }
+    }
     DetailScreen("🕊️ FAITH", "Spatial Sanctuary",
         "A quiet place to pray, all around you. Best with headphones: rain above, a creek to one side, wind that moves and a far-off chapel bell.",
         PurplePrimary, onBack) {
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Button(onClick = { SpatialSanctuaryEngine.toggle() }, enabled = paid || SpatialSanctuaryEngine.playing,
+            Button(onClick = { SpatialSanctuaryEngine.toggle(ctx) }, enabled = paid || SpatialSanctuaryEngine.playing,
                 modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)) {
                 Text(if (SpatialSanctuaryEngine.playing) "⏸ Pause" else if (paid) "▶ Enter the sanctuary" else "▶ Enter the sanctuary  " + Feature.SANCTUARY_FULL.lockLabel(), fontWeight = FontWeight.Bold, fontSize = 16.sp)

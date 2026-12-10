@@ -369,8 +369,10 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 } }
                 composable(Screen.PrayerList.route)  { SkyGlass { PrayerListScreen(viewModel = vm, state = state) } }
                 composable(Screen.Verses.route)      { SkyGlass { VerseMemoryScreen(viewModel = vm, state = state) } }
-                composable(Screen.PrayerWalk.route)  { SkyGlass { PrayerWalkScreen(viewModel = vm, state = state, onDone = { navController.popBackStack() }) } }
-                composable(Screen.MindfulWalk.route) { SkyGlass { PrayerWalkScreen(viewModel = vm, state = state, onDone = { navController.popBackStack() }, prayerMode = false, mindful = true) } }
+                composable(Screen.PrayerWalk.route)  { SkyGlass { PrayerWalkScreen(viewModel = vm, state = state, onDone = { navController.popBackStack() },
+                    onRouteWalk = { navController.navigate("walk_live?venue=outdoor&prayer=1") { popUpTo(Screen.PrayerWalk.route) { inclusive = true } } }) } }
+                composable(Screen.MindfulWalk.route) { SkyGlass { PrayerWalkScreen(viewModel = vm, state = state, onDone = { navController.popBackStack() }, prayerMode = false, mindful = true,
+                    onRouteWalk = { navController.navigate("walk_live?venue=outdoor") { popUpTo(Screen.MindfulWalk.route) { inclusive = true } } }) } }
                 composable(Screen.WalkSession.route) {
                     SkyGlass { WalkLiveScreen(vm, state, autoStart = false,
                         onFinished = { id -> navController.navigate("walk_summary/$id") { popUpTo(Screen.WalkSession.route) { inclusive = true } } },

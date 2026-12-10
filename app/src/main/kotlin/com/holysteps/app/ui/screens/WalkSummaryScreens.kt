@@ -159,18 +159,14 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
         // "Prayer walk" and 🙏 only at Full: a kindness walk (Light, Fitness only, Wellness) also logs places, and it
         // is shared as a plain walk ([WalkShareWords]).
         val prayerWalk = WalkShareWords.isPrayerWalk(state.fitnessFaith(), prayerAnswers[record.id] == true, prayed.isNotEmpty())
-        if (record.hasRoute && route.size >= 2) WalkShareButton(record, route, prayerWalk = prayerWalk, faith = faithMode, unit = unit)
-        else com.holysteps.app.ui.ShareMomentButton(share = {
-            val dist = "${unit.valueText(record.distanceKm, 2)} ${unit.short}"
-            com.holysteps.app.ui.MomentShare(
-                kind = "walk", emoji = WalkShareWords.emoji(prayerWalk),
-                kicker = WalkShareWords.kicker(prayerWalk),
-                headline = dist,
-                detail = "${(record.activeSec / 60).coerceAtLeast(1)} min · ${"%,d".format(record.steps)} steps",
-                line = FitnessWords.shareLine(state.fitnessFaith()),
-                message = WalkShareWords.message(prayerWalk, dist)
+        Spacer(Modifier.height(12.dp))
+        if (record.hasRoute && route.size >= 2) WalkShareButton(record, route, prayerWalk = prayerWalk, faith = faithMode, unit = unit, placesPrayed = prayed.size)
+        else WalkStatsShareButton {
+            WalkSharePicture.noRoute(
+                sec = record.activeSec, steps = record.steps, km = record.distanceKm, unit = unit, showPace = state.walkShowPace,
+                prayerWalk = prayerWalk, faith = faithMode, startMs = record.startMs, placesPrayed = prayed.size
             )
-        }, label = "Share this walk")
+        }
 
         if (prayed.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
