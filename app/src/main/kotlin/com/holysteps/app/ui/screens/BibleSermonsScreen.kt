@@ -31,7 +31,8 @@ fun BibleSermonsScreen(paid: Boolean, onNavigate: (String) -> Unit, onBack: () -
     val today = com.holysteps.app.data.todayEpochDay()
     // Only the books released so far are shown, newest first: one new book each week, never the ones still to come.
     val released = com.holysteps.app.data.SermonWeekLogic.booksReleased(today, sermonDay, BibleSermons.BOOKS.size)
-    val books = remember(released) { BibleSermons.BOOKS.take(released).reversed() }
+    val books = remember(released) { BibleSermons.BOOKS.take(released).reversed()
+        .filter { !com.holysteps.app.data.TeenMode.isTeen || com.holysteps.app.data.TeenProfile.allowsSession(it.id) } }
     val daysToNext = com.holysteps.app.data.SermonWeekLogic.daysUntil(today, sermonDay).let { if (it == 0) 7 else it }
     var locked by remember { mutableStateOf<SanctuaryJourney?>(null) }
 

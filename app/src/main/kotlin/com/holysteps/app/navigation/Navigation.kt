@@ -298,7 +298,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.holysteps.app.data.Rhythms.recordOpen(appContext, r) } }
     }
     val explainer = com.holysteps.app.data.Explainers.forRoute(currentEntry?.destination?.route, state.user.contentMode, state.user.fitnessFaith)
-    val secureScreen = currentEntry?.destination?.route.let { it != null && (it.startsWith("freedom") || it == "journal" || it == "sermon_notes"
+    val secureScreen = currentEntry?.destination?.route.let { it != null && (it.startsWith("freedom") || it == "teen_freedom" || it == "journal" || it == "sermon_notes"
         // The backup and account screens show the 24-character recovery code and the sign-in details in plain
         // text; link_computer shows the pairing QR. None of them were blocked from screenshots or the recents
         // thumbnail before.
@@ -357,7 +357,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable("teen_cycle") { SkyGlass { com.holysteps.app.ui.screens.TeenCycleScreen(onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("teen_body") { SkyGlass { com.holysteps.app.ui.screens.TeenBodyScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("teen_pack/{id}") { entry -> SkyGlass { com.holysteps.app.ui.screens.TeenPackScreen(state, entry.arguments?.getString("id").orEmpty(), onNavigate = go, onBack = { navController.popBackStack() }) } }
-                composable("teen_item/{pack}/{id}") { entry -> SkyGlass { com.holysteps.app.ui.screens.TeenItemScreen(state, entry.arguments?.getString("pack").orEmpty(), entry.arguments?.getString("id").orEmpty(), onBack = { navController.popBackStack() }) } }
+                composable("teen_item/{pack}/{id}") { entry -> SkyGlass { com.holysteps.app.ui.screens.TeenItemScreen(state, entry.arguments?.getString("pack").orEmpty(), entry.arguments?.getString("id").orEmpty(), onBack = { navController.popBackStack() }, onNavigate = go) } }
                 composable("teen_youth?code={code}", arguments = listOf(androidx.navigation.navArgument("code") { type = androidx.navigation.NavType.StringType; defaultValue = "" })) { entry ->
                     SkyGlass { com.holysteps.app.ui.screens.TeenYouthScreen(entry.arguments?.getString("code").orEmpty(), onNavigate = go, onBack = { navController.popBackStack() }) }
                 }
@@ -365,6 +365,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable("teen_phone_fast") { SkyGlass { com.holysteps.app.ui.screens.TeenPhoneFastScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("teen_seasons") { SkyGlass { com.holysteps.app.ui.screens.TeenSeasonsScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("teen_plans") { SkyGlass { com.holysteps.app.ui.screens.TeenPlansScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("teen_freedom") { SkyGlass { com.holysteps.app.ui.screens.TeenFreedomScreen(onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("teen_family") { SkyGlass { com.holysteps.app.ui.screens.TeenFamilyScreen(onBack = { navController.popBackStack() }) } }
                 composable(Screen.Walk.route)        { SkyGlass { WalkScreen(viewModel = vm, state = state, onNavigate = go) } }
                 composable(Screen.Faith.route)       { PreviewGlass {

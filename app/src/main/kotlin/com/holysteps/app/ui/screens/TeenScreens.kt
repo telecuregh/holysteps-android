@@ -301,7 +301,7 @@ fun TeenHomeScreen(state: AppState, onNavigate: (String) -> Unit) {
         }
         if (female) TeenCard("My Cycle", "Log your period and how you feel. Stays on this phone.", "🌸", onClick = { onNavigate("teen_cycle") })
         TeenCard("Teen Body & Mind", "Puberty, your first period, body image, school stress, sleep and friendships.", "💛", onClick = { onNavigate("teen_body") })
-        TeenCard(if (faith) "Walk & Pray" else "Walk challenge", "7 days, 15–30 minutes a day.", "👣", onClick = { onNavigate("teen_walk_pray") })
+        TeenCard(if (faith) "Walk & Pray" else "Walk challenge", "14 days, 15–30 minutes a day.", "👣", onClick = { onNavigate("teen_walk_pray") })
         TeenCard("Seasons", "Back to school, finals, game day, tryouts.", "📅", onClick = { onNavigate("teen_seasons") })
         TeenCard("Phone Fast", "A break from scrolling, with a plan for each day.", "📵", onClick = { onNavigate("teen_phone_fast") })
         TeenCard("Exam Week Calm", "Breathing, sleep and study breaks.", "📚", onClick = { onNavigate("teen_pack/${TeenContent.Packs.EXAM}") })
@@ -444,7 +444,7 @@ private fun sectionLabel(key: String) = when (key) {
 }
 
 @Composable
-fun TeenItemScreen(state: AppState, packId: String, itemId: String, onBack: () -> Unit) {
+fun TeenItemScreen(state: AppState, packId: String, itemId: String, onBack: () -> Unit, onNavigate: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val pack = remember(packId) { TeenContent.pack(ctx, packId) }
     val e = pack?.entries?.firstOrNull { it.id == itemId }
@@ -454,7 +454,17 @@ fun TeenItemScreen(state: AppState, packId: String, itemId: String, onBack: () -
         if (e.awaitingReview) Text("Awaiting medical review", color = HarmonyAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
         if (e.verses.isNotEmpty()) Text(e.verses.joinToString(" · "), color = PurpleText, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
         if (e.extra.isNotBlank()) TeenCard(e.extra, emoji = "🎯")
-        e.body.split(Regex("\n\\s*\n")).filter { it.isNotBlank() }.forEach { para ->
+        // Grace reads the narrated packs (her pack "j_<item id>", like the Bible studies); not recorded yet: the player
+        // says "Audio not available yet".
+        if (e.narrated) TeenButton("▶  Listen with Grace") {
+            com.holysteps.app.data.SanctuaryExternal.register(com.holysteps.app.data.TeenNarration.journey(e))
+            onNavigate("sanctuary/${e.id}")
+        }
+        // Daily prompts: with Faith in Fitness Off, the walk only (no verse, no prayer).
+        val faithOn = state.user.contentMode.isFaith && state.user.fitnessFaith != FitnessFaith.OFF
+        val text = if (e.prompts.isEmpty()) e.body
+            else (if (faithOn) e.prompts else TeenContent.walkOnly(e.prompts)).joinToString("\n\n") { p -> if (p.label.isNotBlank()) "${p.label}: ${p.text}" else p.text }
+        text.split(Regex("\n\\s*\n")).filter { it.isNotBlank() }.forEach { para ->
             Text(para.trim(), color = TextPrimary, fontSize = 16.sp, lineHeight = 25.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 7.dp))
         }
         if (e.takeaways.isNotEmpty()) TeenCard("Takeaways") { Bullets(e.takeaways) }
@@ -521,7 +531,7 @@ fun TeenWalkPrayScreen(state: AppState, onNavigate: (String) -> Unit, onBack: ()
     val days = pack?.entries.orEmpty()
     val next = days.firstOrNull { it.id !in done } ?: days.lastOrNull()
     DetailScreen("👣 WALK & PRAY", if (faith) "Walk & Pray" else "Walk challenge",
-        if (faith) "7 days. Walk 15 to 30 minutes and pray for one thing each day." else "7 days. Walk 15 to 30 minutes each day.", PurplePrimary, onBack) {
+        if (faith) "14 days. Walk 15 to 30 minutes and pray for one thing each day." else "14 days. Walk 15 to 30 minutes each day.", PurplePrimary, onBack) {
         if (next != null) {
             TeenCard("Day ${next.day}" + (if (faith) ": ${next.title}" else ""), (if (faith) next.body.split("\n\n").firstOrNull() else null) ?: next.extra.ifBlank { null }, "🚶")
             TeenButton("Start today's walk") {
@@ -643,5 +653,44 @@ fun TeenFamilyScreen(onBack: () -> Unit) {
         }
         msg?.let { Text(it, color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp)) }
         if (TeenFlags.PARENT_COMPANION) TeenCard("Parent Companion", "Coming later: your parent sees your Teen Mode settings and plan, never your cycle, journal or prayers.", "🤝")
+    }
+}
+
+// ── 13. Freedom for teens (§4A): gentle, private, no partner, no hotline numbers ──
+
+@Composable
+fun TeenFreedomScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val es = com.holysteps.app.i18n.I18n.spanish
+    var tick by remember { mutableStateOf(0) }
+    val chosen = remember(tick) { TeenFreedom.chosen(ctx) }
+    val today = LocalDate.now().toString()
+    val steadyToday = remember(tick) { TeenFreedom.steadyToday(ctx, today) }
+    val steady = remember(tick) { TeenFreedom.steadyDays(ctx) }
+    DetailScreen("🛡️ " + TeenFreedom.title(es).uppercase(), TeenFreedom.title(es), TeenFreedom.about(es), PurplePrimary, onBack) {
+        if (chosen == null) {
+            Text(TeenFreedom.pick(es), color = TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
+            TeenFreedom.Kind.entries.forEach { k ->
+                TeenCard(TeenFreedom.label(k, es), onClick = { TeenFreedom.choose(ctx, k); tick++ })
+            }
+        } else {
+            val g = TeenFreedom.guide(chosen, es)
+            TeenCard(g.label, g.intro, "🛡️")
+            TeenCard(if (es) "Cuando cueste" else "When it's hard") { Bullets(g.tryNow) }
+            TeenCard(g.verseRef, "\"${g.verse}\"", "📖")
+            TeenCard(if (es) "Una oración" else "A prayer", g.prayer, "🙏")
+            if (g.note.isNotBlank()) TeenCard(g.note, emoji = "💬")
+            if (steadyToday) TeenCard(TeenFreedom.steadyCount(steady, es), emoji = "✅")
+            else TeenButton(TeenFreedom.steady(es)) { TeenFreedom.markSteady(ctx, today); tick++ }
+            TeenCard(if (es) "Para respirar" else "Breathe through it", if (es) "Un minuto de respiración lenta." else "A minute of slow breathing.", "🫁",
+                onClick = { onNavigate("breath_pace") })
+            TextButton(onClick = { TeenFreedom.choose(ctx, null); tick++ }, modifier = Modifier.padding(horizontal = 12.dp)) {
+                Text(if (es) "Elegir otra cosa" else "Choose something else", color = PurpleText)
+            }
+        }
+        TeenCard(TeenFreedom.talk(es) + " " + TeenFreedom.danger(es), emoji = "💬")
+        TextButton(onClick = { TeenFreedom.erase(ctx); tick++ }, modifier = Modifier.padding(horizontal = 12.dp)) {
+            Text(if (es) "Borrar lo que Libertad guarda en este celular" else "Erase what Freedom keeps on this phone", color = TextMuted, fontSize = 13.sp)
+        }
     }
 }

@@ -60,6 +60,7 @@ class HolyStepsApp : Application() {
         com.holysteps.app.data.BodyBasics.init(this)
         com.holysteps.app.data.BloodPressure.init(this)
         com.holysteps.app.data.BibleStudies.init(this)
+        com.holysteps.app.data.TeenNarration.init(this)   // Grace's teen packs open by id ("sanctuary/teen_dev_01")
         com.holysteps.app.data.NewParentCare.init(this)
         com.holysteps.app.data.MorningStretch.createChannel(this)
         com.holysteps.app.data.ScriptureWidget.init(this)

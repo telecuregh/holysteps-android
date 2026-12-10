@@ -158,6 +158,12 @@ object VoicePacks {
         return obtain(context, fallback, packId, latest, onProgress).pack
     }
 
+    /** Packs the voice index doesn't list in the last voice asked for (not recorded yet): the player says "Audio not available yet". */
+    private val unrecordedPacks: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** True when the server's voice index was reached and has no recording of [packId] yet. */
+    fun notRecordedYet(packId: String): Boolean = packId in unrecordedPacks
+
     /** What [obtain] found: the pack, or null; [notOnServer] when the voice index is known and doesn't list it. */
     private class Obtained(val pack: Pack?, val notOnServer: Boolean)
 
@@ -197,7 +203,9 @@ object VoicePacks {
                 if (pack == null && index != null && (entry == null || packId !in com.holysteps.app.data.paidJourneyPackIds()))
                     com.holysteps.app.data.FeatureUse.problem(if (entry == null) "voice_missing" else "pack_failed", "$voice/$packId")
                 pack?.also { install(key, dir, packId, it) }
-                Obtained(pack, pack == null && index != null && entry == null)
+                val notListed = pack == null && index != null && entry == null
+                if (notListed) unrecordedPacks += packId else if (pack != null) unrecordedPacks -= packId
+                Obtained(pack, notListed)
             }
         }
     }

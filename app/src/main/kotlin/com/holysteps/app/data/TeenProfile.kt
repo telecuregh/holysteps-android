@@ -51,7 +51,8 @@ object TeenProfile {
         "numbers" to Area.KCAL_WEIGHT, "about_you" to Area.KCAL_WEIGHT,
         // 12/16/24-hour food fasts (a teen gets Phone Fast and faith fasts for teens).
         "fasting" to Area.LONG_FASTS,
-        // Freedom's adult journeys (alcohol, gambling, drugs) and partner sharing. A teen version is Phase 2.
+        // Freedom's adult journeys (alcohol, gambling, drugs), partner sharing and the site blocker (it reports to a
+        // partner). A teen opens the gentle teen Freedom instead ("teen_freedom", §4A).
         "freedom" to Area.HABITS_ADULT, "freedom_urge" to Area.HABITS_ADULT, "freedom_setup" to Area.HABITS_ADULT,
         "freedom_slip" to Area.HABITS_ADULT, "freedom_settings" to Area.HABITS_ADULT, "freedom_plan" to Area.HABITS_ADULT,
         "freedom_insights" to Area.HABITS_ADULT, "freedom_block" to Area.HABITS_ADULT,
@@ -76,7 +77,7 @@ object TeenProfile {
         "season", "bible_studies", "ancient",
         // Teen Mode's own screens.
         "teen_mode", "teen_cycle", "teen_body", "teen_pack", "teen_item", "teen_youth", "teen_walk_pray", "teen_phone_fast",
-        "teen_seasons", "teen_plans", "teen_family", "teen_hub",
+        "teen_seasons", "teen_plans", "teen_family", "teen_hub", "teen_freedom",
     )
 
     /** The first part of a route: "sanctuary/{id}" and "walk_live?go={go}" give "sanctuary" and "walk_live". */
@@ -111,6 +112,8 @@ object TeenProfile {
         "mens_health", "men_care", "women_care", "mind", "mind_talks", "mind_tracks", "mind_track", "men_mood", "calm_check",
         "blood_pressure", "numbers", "about_you", "body", "health_helper" -> "teen_body"
         "fasting" -> "teen_phone_fast"
+        "freedom", "freedom_urge", "freedom_setup", "freedom_slip", "freedom_settings", "freedom_plan", "freedom_insights",
+        "freedom_block" -> "teen_freedom"
         "pricing" -> "teen_plans"
         "join" -> "teen_youth"
         "coach", "adaptive_coach" -> "walk"
@@ -128,6 +131,7 @@ object TeenProfile {
     fun allowsSession(id: String?): Boolean {
         val j = id?.trim().orEmpty()
         if (j.isEmpty()) return true
+        if (TeenNarration.isTeenId(j)) return true
         if (j.startsWith("np_") || isFreedomJourney(j)) return false
         if (runCatching { MindLibrary.byId(j) != null }.getOrDefault(false)) return false
         val journey = runCatching { sanctuaryJourneyById(j) }.getOrNull()

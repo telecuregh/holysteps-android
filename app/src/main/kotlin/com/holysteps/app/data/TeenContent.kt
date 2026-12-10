@@ -53,7 +53,16 @@ object TeenContent {
         /** Walk & Pray: the day's walk ("15 minutes"); Phone Fast: the day's challenge. */
         val extra: String = "",
         val takeaways: List<String> = emptyList(),
+        /** Daily prompts (Walk & Pray, Phone Fast): kind is "start", "verse", "middle", "end", "text" or "prayer". */
+        val prompts: List<Prompt> = emptyList(),
+        /** A narrated script Grace reads (narrated_script_v2): it plays from her pack "j_<id>" (TeenNarration). */
+        val narrated: Boolean = false,
+        /** The language of this item's text ("en", or "es" where the Spanish file has it). */
+        val lang: String = "en",
     )
+
+    /** One prompt of a day: [label] is set on the "Instead prayer". */
+    data class Prompt(val kind: String, val text: String, val label: String = "")
 
     data class Pack(
         val id: String,
@@ -78,17 +87,18 @@ object TeenContent {
             "narrated_script_v2" -> o.optJSONArray("studies").objects().map { e ->
                 Entry(e.optString("id"), e.optString("title"), e.optString("subtitle"), e.optInt("day", 0), e.optBoolean("free", true),
                     e.optString("plan").takeIf { it.isNotBlank() && it != "null" }, e.optInt("minutes", 0), e.optJSONArray("verses").strings(),
-                    e.optString("script"), e.optString("group"), awaitingReview = rev(e))
+                    e.optString("script"), e.optString("group"), awaitingReview = rev(e), narrated = e.optString("script").isNotBlank())
             }
             "cards_v1" -> o.optJSONArray("cards").objects().map { e ->
                 Entry(e.optString("id"), e.optString("title"), free = true, body = e.optString("body"), section = e.optString("section"),
                     forWho = e.optString("for", "all"), sources = e.optJSONArray("sources").strings(), awaitingReview = rev(e))
             }
             "daily_prompts_v1" -> o.optJSONArray("days").objects().map { e ->
+                val prompts = prompts(e.optJSONArray("prompts"))
                 Entry(e.optString("id"), e.optString("title"), e.optString("theme"), e.optInt("day", 0), e.optBoolean("free", true),
                     e.optString("plan").takeIf { it.isNotBlank() && it != "null" }, verses = listOfNotNull(e.optString("verse").takeIf { it.isNotBlank() }),
-                    body = e.optJSONArray("prompts").strings().joinToString("\n\n"), awaitingReview = rev(e),
-                    extra = e.optString("walk").ifBlank { e.optString("challenge") })
+                    body = prompts.joinToString("\n\n") { it.text }, awaitingReview = rev(e),
+                    extra = e.optString("walk").ifBlank { e.optString("challenge") }, prompts = prompts)
             }
             "sermon_topics_v1" -> o.optJSONArray("topics").objects().map { e ->
                 Entry(e.optString("id"), e.optString("title"), free = true, verses = e.optJSONArray("key_verses").strings(),
@@ -97,10 +107,22 @@ object TeenContent {
                     takeaways = e.optJSONArray("takeaways").strings(), awaitingReview = rev(e))
             }
             else -> emptyList()
-        }.filter { it.id.isNotBlank() && it.title.isNotBlank() }
+        }.filter { it.id.isNotBlank() && it.title.isNotBlank() }.map { it.copy(lang = o.optString("lang", "en").ifBlank { "en" }) }
         Pack(o.optString("pack"), o.optString("title"), o.optString("about"), format,
             o.optString("plan_when_locked").takeIf { it.isNotBlank() && it != "null" }, review, o.optJSONArray("sections").strings(), entries)
     }.getOrNull()
+
+    /** A day's prompts: objects `{kind, text, label?}` (the bundled files), or plain strings (kind "text"). */
+    private fun prompts(a: JSONArray?): List<Prompt> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { i ->
+        val o = a.optJSONObject(i)
+        if (o != null) Prompt(o.optString("kind", "text"), o.optString("text"), o.optString("label")).takeIf { it.text.isNotBlank() }
+        else a.optString(i).takeIf { it.isNotBlank() }?.let { Prompt("text", it) }
+    }
+
+    /**
+     * Pure: a day's prompts with Faith in Fitness Off: the walk only, with no verse and no prayer (content README §3).
+     */
+    fun walkOnly(prompts: List<Prompt>): List<Prompt> = prompts.filter { it.kind != "verse" && it.kind != "prayer" }
 
     private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 

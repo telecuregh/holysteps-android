@@ -973,7 +973,7 @@ val SANCTUARY_JOURNEYS: List<SanctuaryJourney> by lazy {
 
 fun sanctuaryJourneyById(id: String): SanctuaryJourney? =
     SanctuaryExternal.get(id) ?: SANCTUARY_JOURNEYS.firstOrNull { it.id == id } ?: Declarations.byId(id) ?: Sermons.byId(id) ?: FacingSermons.byId(id)?.let { Sermons.resolve(it) } ?: HopeStories.byId(id)?.let { Sermons.resolve(it) } ?: BibleSermons.byId(id)?.let { Sermons.resolve(it) } ?: WELLNESS_SESSIONS.firstOrNull { it.id == id }
-        ?: SleepLibrary.CALM_ALL.firstOrNull { it.id == id } ?: MindLibrary.byId(id)?.journey ?: BibleStudies.byId(id) ?: breathJourneyFromId(id)
+        ?: SleepLibrary.CALM_ALL.firstOrNull { it.id == id } ?: MindLibrary.byId(id)?.journey ?: BibleStudies.byId(id) ?: TeenNarration.byId(id) ?: breathJourneyFromId(id)
 
 /** Rebuilds an on-the-fly breathing session from its id ("breath_box_5"). */
 fun breathJourneyFromId(id: String): SanctuaryJourney? {

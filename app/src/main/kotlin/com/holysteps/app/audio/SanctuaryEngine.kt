@@ -380,7 +380,8 @@ object SanctuaryEngine {
             if (pack == null) {
                 playJob?.cancel(); tickJob?.cancel()
                 synth.setVolume(0f)
-                _state.update { it.copy(preparing = false, prepareProgress = 1f, playing = false, narrator = narrator.name, narratorFallback = true, audioMissing = false) }
+                // Not recorded yet (the server's list doesn't have it, e.g. a new teen pack): "Audio not available yet", not "check your connection".
+                _state.update { it.copy(preparing = false, prepareProgress = 1f, playing = false, narrator = narrator.name, narratorFallback = true, audioMissing = VoicePacks.notRecordedYet(packId)) }
                 return@launch
             }
             _state.update {

@@ -80,6 +80,8 @@ fun SermonTopicsScreen(paid: Boolean, onNavigate: (String) -> Unit, onBack: () -
     val ctx = LocalContext.current
     val topics = remember {
         TOPICS.mapNotNull { t -> com.holysteps.app.data.sanctuaryJourneyById("sermon_${t.sermonId}")?.let { t to it } }
+            // Teen Mode: adult topics (marriage, divorce, singleness…) aren't listed at all.
+            .filter { (t, j) -> !com.holysteps.app.data.TeenMode.isTeen || (com.holysteps.app.data.TeenProfile.allowsSession(j.id) && !com.holysteps.app.data.TeenProfile.adultText("${t.name} ${t.feels}")) }
     }
     var chosen by remember { mutableStateOf<Pair<SermonTopic, SanctuaryJourney>?>(null) }
     fun open(url: String) = try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
@@ -144,7 +146,7 @@ fun SermonTopicsScreen(paid: Boolean, onNavigate: (String) -> Unit, onBack: () -
             Text("More for hard seasons", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 4.dp))
         }
-        items(com.holysteps.app.data.BibleSermons.SEASONS, key = { it.id }) { s ->
+        items(com.holysteps.app.data.BibleSermons.SEASONS.filter { !com.holysteps.app.data.TeenMode.isTeen || com.holysteps.app.data.TeenProfile.allowsSession(it.id) }, key = { it.id }) { s ->
             Row(
                 Modifier.padding(horizontal = 20.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
                     .background(BgSurface).clickable { onNavigate(if (paid) "sanctuary/${s.id}" else "pricing") }

@@ -30,7 +30,8 @@ import com.holysteps.app.ui.theme.*
 fun BibleStudiesScreen(state: AppState, onBack: () -> Unit, onNavigate: (String) -> Unit, onPaywall: () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { BibleStudies.init(context) }
-    val all = BibleStudies.ALL
+    // Teen Mode: studies on adult subjects (marriage, singleness and the like) aren't listed (teen-13plus.md §4A).
+    val all = BibleStudies.ALL.let { list -> if (com.holysteps.app.data.TeenMode.isTeen) list.filter { com.holysteps.app.data.TeenProfile.allowsSession(it.journey.id) } else list }
     val full = state.user.canUse(Feature.SANCTUARY_FULL)
     var group by rememberSaveable { mutableStateOf(BibleStudies.GROUPS.first()) }
     fun open(j: SanctuaryJourney) { if (j.premium && !full) onPaywall() else onNavigate("sanctuary/${j.id}") }

@@ -37,6 +37,8 @@ object ScreenKeys {
         "mens_health",
         // Teen Mode's My Cycle, Teen Body & Mind and its content packs (puberty, body image, sleep).
         "teen_cycle", "teen_body", "teen_pack", "teen_item",
+        // Freedom for teens (habits and addiction), masked like the adult Freedom.
+        "teen_freedom",
     )
     private val HEALTH_PREFIXES = listOf(
         "cycle", "freedom", "preg", "np_", "baby", "menopause", "postpartum", "mind_", "mood", "symptom", "medic",

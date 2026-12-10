@@ -96,7 +96,8 @@ fun ProgramsScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> 
                 }
             }
         }
-        items(Programs.forGender(state.user.gender), key = { it.id }) { p ->
+        // Teen Mode: the postpartum and midlife programs aren't listed.
+        items(Programs.forGender(state.user.gender).filter { !com.holysteps.app.data.TeenMode.isTeen || com.holysteps.app.data.TeenProfile.allowsProgram(it.id) }, key = { it.id }) { p ->
             val done = Programs.doneDays(p, state.programDone)
             GlassCard(Modifier.padding(horizontal = 20.dp).clickable { onNavigate("program/${p.id}") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
