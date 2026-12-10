@@ -142,14 +142,14 @@ internal suspend fun postFaithReminder(ctx: Context): ReminderTime {
     else if (faith) when {
         prayedToday ->
             "You showed up today, $name 🙌" to "\"${verse.text}\" — ${verse.reference}"
-        streak >= 2 && daysBetween(lastPrayer, today) == 1 ->
+        streak >= 2 && daysBetween(lastPrayer, today) == 1 && !TeenMode.isTeen ->
             "Keep your $streak-day streak alive 🔥" to "A short prayer keeps it going. \"${verse.text}\""
         else ->
             "Good to see you, $name 🙏" to "Today's verse: \"${verse.text}\" — ${verse.reference}"
     } else when {
         prayedToday ->
             "You showed up today, $name 🙌" to "\"$thought\""
-        streak >= 2 && daysBetween(lastPrayer, today) == 1 ->
+        streak >= 2 && daysBetween(lastPrayer, today) == 1 && !TeenMode.isTeen ->
             "Keep your $streak-day streak alive 🔥" to "One small daily practice keeps it going. \"$thought\""
         else ->
             "Good to see you, $name 👋" to "Today's reflection: \"$thought\""
@@ -174,7 +174,7 @@ internal suspend fun postFaithReminder(ctx: Context): ReminderTime {
             .setContentIntent(pi)
             .setAutoCancel(true)
             .build()
-        try { NotificationManagerCompat.from(ctx).notify(1001, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, 1001, n, com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) } catch (_: SecurityException) { }
     }
     return reminder
 }
@@ -231,7 +231,7 @@ internal suspend fun postPeriodNotice(ctx: Context) {
         .setAutoCancel(true)
         .build()
     try {
-        NotificationManagerCompat.from(ctx).notify(1012, n)
+        com.holysteps.app.data.TeenNotify.post(ctx, 1012, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT)
         ctx.holyDataStore.edit { it[PrefKeys.PERIOD_NOTICE] = key }
     } catch (_: SecurityException) { }
 }
@@ -270,7 +270,7 @@ internal suspend fun postMigraineHeadsUp(ctx: Context) {
         .setAutoCancel(true)
         .build()
     try {
-        NotificationManagerCompat.from(ctx).notify(1011, n)
+        com.holysteps.app.data.TeenNotify.post(ctx, 1011, n, com.holysteps.app.data.TeenProfile.NoteKind.REMINDER)
         ctx.holyDataStore.edit { it[PrefKeys.MM_HEADSUP_DATE] = today }
     } catch (_: SecurityException) { }
 }
@@ -457,6 +457,6 @@ internal object BodyDose {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .addAction(0, com.holysteps.app.i18n.tr("Taken"), taken)
             .build()
-        try { NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, NOTIFICATION_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) } catch (_: SecurityException) { }
     }
 }

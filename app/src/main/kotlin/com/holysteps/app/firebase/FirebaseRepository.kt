@@ -175,6 +175,9 @@ class FirebaseRepository {
      *  and banned/adminGrantedPremium (owned by the admin console) are left
      *  completely untouched no matter what [doc] contains. */
     suspend fun upsertPublicProfile(uid: String, doc: PublicUserDoc, clearOldTotals: Boolean = false) {
+        // Teen Mode (Phase 1): no profile, no name, nothing discoverable. The teen's users doc holds only what the server
+        // writes (age band, plans); publicProfiles is never written (TEEN-CONTRACT §1.1).
+        if (com.holysteps.app.data.TeenMode.isTeen) return
         db.collection("users").document(uid).set(
             ProfileFields.privateProfile(doc.displayName, doc.duelRating, doc.lastActiveAt, doc.appVersion, doc.adultConfirmed) +
                 // Step totals and the prayer streak are no longer kept on the account (S15; nothing reads them): the

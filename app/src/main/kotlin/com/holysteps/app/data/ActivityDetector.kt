@@ -131,7 +131,7 @@ object ActivityDetector {
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .build()
-        runCatching { NotificationManagerCompat.from(ctx).notify(WalkForegroundService.SUGGEST_NOTIFICATION_ID, n) }
+        runCatching { com.holysteps.app.data.TeenNotify.post(ctx, WalkForegroundService.SUGGEST_NOTIFICATION_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) }
         ctx.holyDataStore.edit {
             it[PrefKeys.AUTO_SUGGEST_LAST_MS] = nowWall
             it[PrefKeys.AUTO_SUGGEST_COUNT] = bumpSuggestions(it[PrefKeys.AUTO_SUGGEST_COUNT] ?: "", today)

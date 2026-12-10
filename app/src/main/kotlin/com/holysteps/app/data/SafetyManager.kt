@@ -435,6 +435,8 @@ object SafetyManager {
     /** Starts sharing the walk that is being recorded. [dueMinutes] > 0 also starts the safe-walk timer. */
     fun startSharing(hours: Int, dueMinutes: Int, tellCircle: Boolean = _local.value.tellOnStart) {
         val l = _local.value
+        // Teen Mode (Phase 1): no location leaves the phone (the server refuses it too, 403 teen_restricted).
+        if (TeenMode.isTeen) return
         if (!l.inCircle || l.sharing) return
         val now = System.currentTimeMillis()
         val due = if (dueMinutes > 0) now + dueMinutes * 60_000L else 0L

@@ -109,12 +109,28 @@ object FeatureSearch {
     )
 
     /** Everything searchable for this person (their content mode and gender). */
-    fun catalog(faith: Boolean, female: Boolean): List<Item> {
+    fun catalog(faith: Boolean, female: Boolean, teen: Boolean = TeenMode.isTeen): List<Item> {
         val sessions = ((if (faith) SANCTUARY_JOURNEYS else WELLNESS_SESSIONS) + SleepLibrary.CALM_ALL).distinctBy { it.id }.map {
             Item(it.title, it.subtitle, "sanctuary/${it.id}", "🎧", Kind.SESSION, it.moment.label)
         }
-        return (FEATURES + sessions).filter { (it.faith == null || it.faith == faith) && (it.female == null || it.female == female) }
+        val all = (FEATURES + (if (teen) TEEN_FEATURES else emptyList()) + sessions)
+            .filter { (it.faith == null || it.faith == faith) && (it.female == null || it.female == female) }
+        // Teen Mode: nothing that leads to a hidden screen or an adult session is found by search (TeenProfile).
+        return if (teen) all.filter { TeenProfile.searchable(it.route, it.title) } else all
     }
+
+    /** Teen Mode's own screens, found by search only in Teen Mode. */
+    private val TEEN_FEATURES = listOf(
+        Item("My Cycle", "Your period and how you feel, on this phone only", "teen_cycle", "🌸", keywords = "period cycle first period cramps pms", female = true),
+        Item("Teen Body & Mind", "Puberty, your first period, body image, stress and sleep", "teen_body", "💛", keywords = "puberty body image stress sleep friends"),
+        Item("Grace for Teens", "A short devotional for each day", "teen_pack/grace_for_teens", "🕊", keywords = "devotional daily grace teen", faith = true),
+        Item("Walk & Pray", "7 days of walking and praying", "teen_walk_pray", "👣", keywords = "walk pray challenge"),
+        Item("Phone Fast", "A break from scrolling", "teen_phone_fast", "📵", keywords = "phone fast scrolling social media screen time"),
+        Item("Seasons", "School and sports seasons", "teen_seasons", "📅", keywords = "school finals exams game tryouts sports"),
+        Item("Youth group code", "Join your group's plan", "teen_youth", "🔑", keywords = "youth group code leader"),
+        Item("Teen Mode", "What's in Teen Mode and how it stays private", "teen_mode", "🛡", Kind.SETTING, "teen privacy"),
+        Item("Plans", "Through Google Play, with a parent's OK", "teen_plans", "💳", Kind.SETTING, "plan price subscription family seat"),
+    )
 
     /**
      * Ranks items for [query]: every word of the query must appear (title, subtitle or keywords); titles that

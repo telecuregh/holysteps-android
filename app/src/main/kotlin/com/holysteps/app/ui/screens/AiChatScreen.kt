@@ -48,6 +48,10 @@ fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) 
     val aiYear = remember(state.user.birthYear) { viewModel.aiBirthYear() }
     if (aiYear == 0) { AiAgeQuestion(onSave = { viewModel.setAiBirthYear(it) }); return }
     if (!com.holysteps.app.data.AiAge.adult(aiYear)) { AiUnder18(); return }
+    // No memory between chats (teen legal package §4.2; the 2027 companion-chatbot laws): each time chat opens it starts
+    // empty. Going to a verse and back keeps this chat (the flag survives in the back stack); nothing is saved.
+    var started by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!started) { started = true; if (!state.chatLoading) viewModel.clearChatHistory() } }
     val listState = rememberLazyListState()
     var inputText by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }

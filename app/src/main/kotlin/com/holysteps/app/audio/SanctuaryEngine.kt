@@ -151,7 +151,8 @@ object SanctuaryEngine {
         })
         // A recorded sermon or kids' story (added in the console): play the file, not a narrated script. Same
         // soundscape, sleep timer and screen-off playback as any other journey.
-        if (journey.recordedUrl != null) {
+        // In a child's space only a recording already on the phone plays (KidsMode); otherwise Grace's saved pack reads it.
+        if (journey.recordedUrl != null && com.holysteps.app.data.KidsMode.mayPlay(journey.recordedUrl)) {
             playRecorded(context, journey, soundscape, volume, afterglowMinutes, startAt)
             return
         }
@@ -251,7 +252,7 @@ object SanctuaryEngine {
                 true
             }
             // A sermon recorded more than once plays its takes in turn, one per listen (a resumed listen keeps its take).
-            val takes = journey.recordedTakes.ifEmpty { listOfNotNull(journey.recordedUrl) }
+            val takes = journey.recordedTakes.ifEmpty { listOfNotNull(journey.recordedUrl) }.filter { com.holysteps.app.data.KidsMode.mayPlay(it) }.ifEmpty { listOfNotNull(journey.recordedUrl) }
             val turn = context.applicationContext.getSharedPreferences("sermon_takes", Context.MODE_PRIVATE)
             val n = turn.getInt(journey.id, 0)
             val pick = if (takes.size < 2) 0 else if (startAt > 0) (n - 1).mod(takes.size) else n % takes.size

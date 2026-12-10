@@ -396,6 +396,13 @@ object Account {
      * Signs out and removes everything HolySteps keeps on this phone (it's all in the account's backup). Android
      * clears the app's data and closes it, the same as "Clear storage" in Settings, so nothing is left behind.
      */
+    /** Teen Mode has no account (TeenMode.signOutForTeenMode): forget the account on this phone, keep everything else. */
+    fun forgetForTeenMode(ctx: Context) {
+        prefs(ctx).edit().remove(K_USER).remove(K_PENDING).remove(K_CODE_FP).remove(K_EXISTING).apply()
+        memoryPending = null
+        refresh(ctx)
+    }
+
     fun signOutAndErase(ctx: Context) {
         runCatching { auth.signOut() }
         val am = ctx.getSystemService(android.app.ActivityManager::class.java)

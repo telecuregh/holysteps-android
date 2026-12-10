@@ -35,6 +35,10 @@ object AppLinks {
     }.getOrDefault("")
 
     fun route(scheme: String?, host: String?, path: String?, query: String? = null, fragment: String? = null): String? = when {
+        // A youth-group code (https://holysteps.org/join#y=YG-XXXX-XXXX; TEEN-CONTRACT §2.5): content only, the redeem
+        // screen asks first. The code is in the fragment, which no server ever sees.
+        youthCode(fragment) != null && ((scheme.equals("https", ignoreCase = true) && host.equals(InviteLinks.HOST, ignoreCase = true) && (path == "/join" || path == "/join/")) ||
+            (scheme.equals(SCHEME, ignoreCase = true) && host.equals("join", ignoreCase = true))) -> "teen_youth?code=" + youthCode(fragment)
         scheme.equals(SCHEME, ignoreCase = true) && host.equals("open", ignoreCase = true) && path == "/pricing" -> "pricing"
         // Invites: https://holysteps.org/join#c=… (QR codes and shared links; the code after "#" never reaches a server),
         // the older …/join?c=…, or holysteps://join?c=… (the invite page's "Open in HolySteps" button). Only a
@@ -45,4 +49,8 @@ object AppLinks {
             InviteLinks.fromParts(query, fragment)?.let { InviteLinks.route(it) }
         else -> null
     }
+
+    /** Pure: the youth code in a link's fragment ("y=YG-AB12-CD34"), normalized, or null. */
+    fun youthCode(fragment: String?): String? = fragment.orEmpty().split('&').firstOrNull { it.startsWith("y=") }
+        ?.removePrefix("y=")?.let { TeenLocal.normalizeYouthCode(runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it)) }
 }

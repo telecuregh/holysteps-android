@@ -277,7 +277,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
         val now = SystemClock.elapsedRealtime()
         val wasAuto = auto
         val prayed = prayerSession?.finish().orEmpty()
-        prayerSession = null; latestPrayer = null
+        prayerSession = null; latestPrayer = null; walkPrayLine = null
         val rec = a.finish(now, System.currentTimeMillis(), "w$startWallMs").copy(prayers = prayed.size)
         val route = a.lastRoute
         acc = null
@@ -306,7 +306,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
         finishing = true
         tickJob?.cancel(); stopLocation(); acc = null
         silenceCoach()
-        prayerSession?.finish(); prayerSession = null; latestPrayer = null
+        prayerSession?.finish(); prayerSession = null; latestPrayer = null; walkPrayLine = null
         SafetyManager.onWalkEnded()
         WalkLive.publish(LiveWalk())
         begun = false; finishing = false; stillHintAt = 0L
@@ -470,6 +470,18 @@ class WalkForegroundService : Service(), WalkLive.Controller {
         }
         // The newest prayer stays in the notification for a few minutes, above the walk's numbers.
         val prayer = latestPrayer?.takeIf { live != null && SystemClock.elapsedRealtime() - latestPrayerAt < PRAYER_SHOWN_MS }
+            ?: walkPrayLine?.takeIf { live != null }?.let { line ->
+                return NotificationCompat.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(com.holysteps.app.i18n.tr("Walk & Pray"))
+                    .setContentText(com.holysteps.app.i18n.tr(text))
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(com.holysteps.app.i18n.tr(line) + "\n\n" + com.holysteps.app.i18n.tr(text)))
+                    .setContentIntent(open).setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
+                    .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+                    .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                    .addAction(android.R.drawable.ic_menu_close_clear_cancel, com.holysteps.app.i18n.tr("Finish"), stop)
+                    .build()
+            }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(com.holysteps.app.i18n.tr(if (prayer != null) "${prayer.kind.emoji} ${prayer.title}" else title))
@@ -529,10 +541,16 @@ class WalkForegroundService : Service(), WalkLive.Controller {
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .build()
-        runCatching { NotificationManagerCompat.from(this).notify(SAVED_NOTIFICATION_ID, n) }
+        runCatching { com.holysteps.app.data.TeenNotify.post(this, SAVED_NOTIFICATION_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) }
     }
 
     companion object {
+        /**
+         * Walk & Pray (Teen Mode): the day's theme and prayer, shown in the ongoing notification during the walk (the
+         * Android twin of the iPhone's Live Activity). Text only: no map, no place and no health numbers. Cleared when
+         * the walk ends.
+         */
+        @Volatile var walkPrayLine: String? = null
         const val ACTION_STOP = "com.holysteps.app.WALK_STOP"
         const val ACTION_RECORD = "com.holysteps.app.WALK_RECORD"
         const val EXTRA_VENUE = "venue"

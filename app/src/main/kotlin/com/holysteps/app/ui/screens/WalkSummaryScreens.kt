@@ -143,7 +143,7 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (state.walkShowPace) WalkTile("avg pace", formatPace(record.avgKmh, unit), paceUnitLabel(unit), Modifier.weight(1f))
-            WalkTile("calories", "${record.kcal}", "kcal", Modifier.weight(1f))
+            if (!com.holysteps.app.data.TeenMode.isTeen) WalkTile("calories", "${record.kcal}", "kcal", Modifier.weight(1f))
             WalkTile("active minutes", "${record.activeMinutes}", "min", Modifier.weight(1f))
         }
         Spacer(Modifier.height(6.dp))
@@ -360,7 +360,7 @@ fun WalkStatsScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             WalkTile("recorded walks", "${stats.walks}", "", Modifier.weight(1f))
             WalkTile("distance", unit.valueText(stats.distanceKm, if (stats.distanceKm < 1.0) 2 else 1), unit.short, Modifier.weight(1f))
-            WalkTile("calories", "%,d".format(stats.kcal), "kcal", Modifier.weight(1f))
+            if (!com.holysteps.app.data.TeenMode.isTeen) WalkTile("calories", "%,d".format(stats.kcal), "kcal", Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
 

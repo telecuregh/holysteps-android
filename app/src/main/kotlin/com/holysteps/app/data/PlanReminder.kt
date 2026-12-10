@@ -101,7 +101,7 @@ object PlanReminder {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        try { NotificationManagerCompat.from(ctx).notify(NOTIFY_ID, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, NOTIFY_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 }
 

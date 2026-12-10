@@ -264,7 +264,7 @@ object ListenPlanner {
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(title)
             .setContentText(text)
             .setContentIntent(open).setAutoCancel(true).build()
-        try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, id, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 }
 
@@ -394,7 +394,7 @@ object BreathAdvisor {
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(tr("Time for a breath break"))
             .setContentText("${tr(a.pattern.label)} · ${a.minutes} min")
             .setContentIntent(open).setAutoCancel(true).build()
-        try { NotificationManagerCompat.from(ctx).notify(1710, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, 1710, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
         p.edit().putString("sent", today.toString()).apply()
     }
 }

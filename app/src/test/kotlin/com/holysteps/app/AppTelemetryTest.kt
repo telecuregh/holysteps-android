@@ -46,7 +46,7 @@ class AppTelemetryTest {
             "home" to "home", "faith" to "faith", "walk" to "fitness", "profile" to "profile", "audio" to "listen",
             "bible?book={book}&ch={ch}" to "bible_reader", "bible_studies" to "bible_studies", "devotional" to "devotionals",
             "prayer_list" to "prayer_list", "verses" to "verse_memory", "duels" to "duels", "bible_quiz" to "quiz",
-            "music_hymns" to "hymns", "music" to "music", "sleep" to "sleep", "kids" to "kids", "true_stories" to "true_stories",
+            "music_hymns" to "hymns", "music" to "music", "sleep" to "sleep", "kids" to "other", "true_stories" to "true_stories",
             "walk_live?go={go}&venue={venue}&plan={plan}&prayer={prayer}" to "walk", "coach_routine/{id}" to "workout",
             "form_coach" to "form_coach", "programs" to "programs", "challenges" to "challenges", "leagues" to "leagues",
             "rewards" to "rewards", "habit_circles" to "circles", "testimony_wall" to "testimonies", "church/{id}" to "church",
@@ -90,8 +90,9 @@ class AppTelemetryTest {
             if (healthWords.containsMatchIn(r)) assertEquals("$r must be masked", "health", key)
         }
         healthRoutes.forEach { assertTrue("$it is a real route", it in routes) }
-        // Every route has a key of its own except these few, which are "other" on purpose.
-        assertEquals(setOf("journal", "how_it_works", "wake_alarm", "morning_light", "habits", "year_review"),
+        // Every route has a key of its own except these few, which are "other" on purpose (Kids profiles are never
+        // named: COPPA, teen legal package §4.1).
+        assertEquals(setOf("journal", "how_it_works", "wake_alarm", "morning_light", "habits", "year_review", "kids", "kids_mode/{id}"),
             routes.filter { ScreenKeys.keyFor(it) == "other" }.toSet())
     }
 

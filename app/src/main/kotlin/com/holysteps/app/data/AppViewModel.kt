@@ -672,12 +672,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var tell = false
             runCatching {
                 dataStore.edit { p ->
-                    if (p[PrefKeys.AI_DEFAULTS_SORTED] == true) return@edit
-                    if (p[PrefKeys.AI_FEATURES] == null && AiDataUse.usedBefore(p[PrefKeys.CHAT_HISTORY], p[PrefKeys.WELLNESS_CHAT_HISTORY], p[PrefKeys.COACH_NOTE_DATE])) {
-                        p[PrefKeys.AI_FEATURES] = true
-                        tell = p[PrefKeys.AI_USE_MY_DATA] == null
+                    if (p[PrefKeys.AI_DEFAULTS_SORTED] != true) {
+                        if (p[PrefKeys.AI_FEATURES] == null && AiDataUse.usedBefore(p[PrefKeys.CHAT_HISTORY], p[PrefKeys.WELLNESS_CHAT_HISTORY], p[PrefKeys.COACH_NOTE_DATE])) {
+                            p[PrefKeys.AI_FEATURES] = true
+                            tell = p[PrefKeys.AI_USE_MY_DATA] == null
+                        }
+                        p[PrefKeys.AI_DEFAULTS_SORTED] = true
                     }
-                    p[PrefKeys.AI_DEFAULTS_SORTED] = true
+                    // No memory between chats (teen legal package §4.2): a conversation saved by an older version is
+                    // deleted once the AI choice above no longer depends on it. Nothing is saved from now on.
+                    if (p.contains(PrefKeys.CHAT_HISTORY)) p.remove(PrefKeys.CHAT_HISTORY)
+                    if (p.contains(PrefKeys.WELLNESS_CHAT_HISTORY)) p.remove(PrefKeys.WELLNESS_CHAT_HISTORY)
                 }
             }
             if (tell) notice(AiDataUse.KEPT_ON_NOTICE)
@@ -1166,8 +1171,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
                 // Faith chat
                 val freeQueries = prefs[PrefKeys.FREE_AI_QUERIES] ?: 3
-                val chatJson    = prefs[prefs.chatKey()] ?: "[]"
-                val chatHistory = parseChatHistory(chatJson)
 
                 // Devotional
                 val devPlanId   = prefs[PrefKeys.DEVOTIONAL_PLAN_ID] ?: if (gender == UserGender.MALE) "men_strength_30" else "women_strength_30"
@@ -1276,7 +1279,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         bibleReadToday = bibleReadToday,
                         cyclePrediction = prediction,
                         freeAiQueriesLeft = freeQueries,
-                        chatHistory = if (it.chatLoading) it.chatHistory else chatHistory,
+                        chatHistory = it.chatHistory, // only this chat, in memory (ChatMemory)
                         activeDevotionalPlanId = devPlanId,
                         devotionalDay = devDay,
                         devotionalReadToday = devToday,
@@ -1386,7 +1389,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         walkShowPace = prefs[PrefKeys.WALK_SHOW_PACE] ?: false,
                         sanctuaryVoice = prefs[PrefKeys.SANCTUARY_VOICE] ?: "",
                         // Off until the person turns it on; someone who already used AI keeps it on (AiDataUse.usedBefore).
-                        aiFeaturesOn = prefs[PrefKeys.AI_FEATURES] ?: AiDataUse.usedBefore(prefs[PrefKeys.CHAT_HISTORY], prefs[PrefKeys.WELLNESS_CHAT_HISTORY], prefs[PrefKeys.COACH_NOTE_DATE]),
+                        // Teen Mode: no AI anywhere (chat, coach notes, journal reflections); the server refuses it too.
+                        aiFeaturesOn = !TeenMode.isTeen && (prefs[PrefKeys.AI_FEATURES] ?: AiDataUse.usedBefore(prefs[PrefKeys.CHAT_HISTORY], prefs[PrefKeys.WELLNESS_CHAT_HISTORY], prefs[PrefKeys.COACH_NOTE_DATE])),
                         aiHealthContext = prefs[PrefKeys.AI_HEALTH_CONTEXT] ?: false,
                         aiUseMyData = prefs[PrefKeys.AI_USE_MY_DATA] ?: false,
                         hiddenPeople = HiddenPeople.parse(prefs[PrefKeys.HIDDEN_PEOPLE]),
@@ -3188,7 +3192,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ══════════════════════════════════════════════════════════════════════════
 
     /** Turns every AI feature on or off. Off replaces today's AI-written notes with the ones written on the phone. */
-    fun setAiFeatures(on: Boolean) = viewModelScope.launch {
+    fun setAiFeatures(on0: Boolean) = viewModelScope.launch {
+        val on = on0 && !TeenMode.isTeen
         dataStore.edit { it[PrefKeys.AI_FEATURES] = on }
         _state.update { it.copy(aiFeaturesOn = on) }
         if (!on) {
@@ -3259,9 +3264,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val reply = callAI(systemPrompt, updatedHistory.filterNot { it.id.startsWith(LOCAL_NOTE_PREFIX) }, if (useMyData) lastChatHealth else null)
                 val assistantMsg = ChatMessage(id = UUID.randomUUID().toString(), role = "assistant", content = reply)
                 val finalHistory = updatedHistory + assistantMsg
-                val toSave = finalHistory.takeLast(20)
+                // No memory between chats: the conversation is never written to the phone (ChatMemory).
                 dataStore.edit { prefs ->
-                    prefs[prefs.chatKey()] = serializeChatHistory(toSave)
                     if (!crisis && !current.user.canUse(Feature.AI_UNLIMITED)) {
                         val remaining = (prefs[PrefKeys.FREE_AI_QUERIES] ?: 3) - 1
                         prefs[PrefKeys.FREE_AI_QUERIES] = remaining.coerceAtLeast(0)
@@ -3291,8 +3295,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearChatHistory() = viewModelScope.launch {
-        dataStore.edit { prefs -> prefs[prefs.chatKey()] = "[]" }
-        _state.update { it.copy(chatHistory = emptyList()) }
+        _state.update { it.copy(chatHistory = emptyList(), chatLoading = false) }
     }
 
     // ══════════════════════════════════════════════════════════════════════════

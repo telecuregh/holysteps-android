@@ -64,13 +64,14 @@ enum class WalkShareStyle(val label: String, val detail: String) {
     STATS("Stats only", "Just the numbers, no route");
 
     /** Offered in the share sheet. The map is label-free ([LabelFreeStyle]): no street, place or business names. */
-    val offered: Boolean get() = true
+    /** Teen Mode: only "Stats only" (no map, no route, no place of any kind; TEEN features F4). */
+    val offered: Boolean get() = !com.holysteps.app.data.TeenMode.isTeen || this == STATS
     /** Draws the route itself (so a private zone matters). */
     val showsRoute: Boolean get() = this != STATS
 
     companion object {
         /** The style a share opens with: the label-free map with the route. */
-        val DEFAULT = MAP
+        val DEFAULT: WalkShareStyle get() = if (com.holysteps.app.data.TeenMode.isTeen) STATS else MAP
     }
 }
 
@@ -637,10 +638,18 @@ object WalkShareCard {
         textSize = size; this.color = color; letterSpacing = spacing; textAlign = Paint.Align.CENTER
     }
 
-    suspend fun render(ctx: Context, p: WalkSharePicture, tileWaitMs: Long): Bitmap = when (p.style) {
-        WalkShareStyle.STICKER -> sticker(p)
-        else -> card(ctx, p, tileWaitMs)
+    suspend fun render(ctx: Context, p0: WalkSharePicture, tileWaitMs: Long): Bitmap {
+        // Teen Mode: never a map, a route or a start time on the picture; the logo card with steps, minutes and distance.
+        val p = if (com.holysteps.app.data.TeenMode.isTeen) teenSafe(p0) else p0
+        return when (p.style) {
+            WalkShareStyle.STICKER -> sticker(p)
+            else -> card(ctx, p, tileWaitMs)
+        }
     }
+
+    /** Pure: the teen version of a picture (no route, no time of day; the day only). */
+    fun teenSafe(p: WalkSharePicture): WalkSharePicture =
+        p.copy(style = WalkShareStyle.STATS, pieces = emptyList(), dateLine = p.dateLine.substringBefore(" · "))
 
     /** Text that shrinks to fit [maxW]. */
     private fun fitText(c: android.graphics.Canvas, text: String, x: Float, y: Float, maxW: Float, p: Paint) {

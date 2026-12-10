@@ -279,7 +279,7 @@ object FreedomReminder {
             .setContentIntent(pi)
             .setAutoCancel(true)
             .build()
-        try { NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, NOTIFICATION_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) } catch (_: SecurityException) { }
     }
 }
 

@@ -188,6 +188,8 @@ dependencies {
     implementation("com.google.android.play:app-update-ktx:2.1.0")
     // In-app review card after a good moment (ReviewPrompt), and the Play Install Referrer for attribution.
     implementation("com.google.android.play:review:2.0.2")
+    // Play Age Signals (Teen Mode age gate, AgeSignals.kt): the store's age range where Play shares it.
+    implementation("com.google.android.play:age-signals:0.0.6")
     implementation("com.android.installreferrer:installreferrer:2.2")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.android.material:material:1.12.0")

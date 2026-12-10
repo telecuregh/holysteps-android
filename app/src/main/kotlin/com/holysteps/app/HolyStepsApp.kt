@@ -29,6 +29,7 @@ class HolyStepsApp : Application() {
     private fun startApp() {
         com.holysteps.app.security.AppCheckSetup.install(this)   // Firebase App Check (monitor mode), before any Firebase call
         com.holysteps.app.i18n.I18n.init(this)
+        com.holysteps.app.data.TeenMode.init(this)   // Teen Mode's age band (notifications, widget and screens read it)
         com.holysteps.app.data.FeatureUse.init(this)   // what gets used and what breaks (only while the console allows it)
         com.holysteps.app.data.AppTelemetry.init(this) // this install's hello and screen timeline (see the Privacy Policy)
         com.holysteps.app.data.AppIntegrity.check(this)

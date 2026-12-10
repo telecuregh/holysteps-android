@@ -30,6 +30,7 @@ import com.holysteps.app.data.*
 import com.holysteps.app.ui.components.GlassCard
 import com.holysteps.app.ui.theme.*
 import kotlinx.coroutines.launch
+import com.holysteps.app.audio.narratorVoice
 
 private val KidSky = Color(0xFF38BDF8)
 private val KidSun = Color(0xFFFDE047)
@@ -66,6 +67,7 @@ fun KidsProfilesScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
                 }
             }
         }
+        item { KidsStoriesReady(state) }
         items(state.kidsProfiles, key = { it.id }) { k ->
             Row(
                 Modifier.padding(horizontal = 20.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -152,7 +154,9 @@ fun KidsModeScreen(viewModel: AppViewModel, state: AppState, kidId: String, onNa
     var pinError by remember { mutableStateOf<String?>(null) }
     var openStory by remember { mutableStateOf<Kids.Story?>(null) }
     BackHandler { askPin = true }
-    if (kid == null) { LaunchedEffect(Unit) { onExit() }; return }
+    if (kid == null) { LaunchedEffect(Unit) { com.holysteps.app.data.KidsMode.active = false; onExit() }; return }
+    // A child's space sends nothing and streams nothing (KidsMode), until the parent's PIN closes it.
+    LaunchedEffect(Unit) { com.holysteps.app.data.KidsMode.active = true }
     val faith = state.user.contentMode.isFaith
     val verse = remember { Kids.verseOfWeek(System.currentTimeMillis() / 86_400_000L) }
     val bedtime = remember(faith) { SleepLibrary.list(SleepKind.KIDS, faith) }
@@ -205,7 +209,7 @@ fun KidsModeScreen(viewModel: AppViewModel, state: AppState, kidId: String, onNa
             confirmButton = { TextButton(onClick = { openStory = null }) { Text("The end! 🌟", color = if (PremiumDark) TextPrimary else KidSun) } })
     }
     if (askPin) PinDialog(title = "Parent PIN", error = pinError, onPin = { pin ->
-        scope.launch { if (viewModel.checkKidsPin(pin)) { askPin = false; onExit() } else pinError = "That PIN isn't right." }
+        scope.launch { if (viewModel.checkKidsPin(pin)) { askPin = false; com.holysteps.app.data.KidsMode.active = false; onExit() } else pinError = "That PIN isn't right." }
     }, onDismiss = { askPin = false; pinError = null })
 }
 
@@ -223,5 +227,39 @@ private fun KidTile(title: String, sub: String, emoji: String, onClick: () -> Un
     ) {
         androidx.compose.material3.Text(emoji, fontSize = 30.sp); Spacer(Modifier.width(12.dp))
         Column { Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp); Text(sub, color = TextMuted, fontSize = 13.sp) }
+    }
+}
+
+
+/**
+ * A child's space streams nothing (KidsMode), so the bedtime stories are saved on the phone here, on the grown-up side,
+ * before a child opens their space. Each one is downloaded once and then plays offline.
+ */
+@Composable
+private fun KidsStoriesReady(state: AppState) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val faith = state.user.contentMode.isFaith
+    val stories = remember(faith) { SleepLibrary.list(SleepKind.KIDS, faith).filter { !it.premium || state.user.canUse(Feature.SANCTUARY_FULL) } }
+    val voice = state.narratorVoice()
+    var busy by remember { mutableStateOf(false) }
+    var ready by remember(voice, stories.size) { mutableStateOf(stories.count { com.holysteps.app.audio.VoicePacks.isDownloaded(context, voice, com.holysteps.app.audio.VoicePacks.journeyPackId(it.id)) }) }
+    Row(
+        Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(NeutralOverlay(0.04f))
+            .clickable(enabled = !busy && ready < stories.size) {
+                busy = true
+                scope.launch {
+                    for (j in stories) runCatching { com.holysteps.app.audio.VoicePacks.ensure(context, voice, com.holysteps.app.audio.VoicePacks.journeyPackId(j.id)) }
+                    ready = stories.count { com.holysteps.app.audio.VoicePacks.isDownloaded(context, voice, com.holysteps.app.audio.VoicePacks.journeyPackId(it.id)) }
+                    busy = false
+                }
+            }.padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("⬇️", fontSize = 20.sp); Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(if (busy) "Getting bedtime stories ready…" else "Get bedtime stories ready", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text("$ready of ${stories.size} saved on this phone. Kids mode plays only saved stories and sends nothing.", color = TextMuted, fontSize = 12.sp)
+        }
     }
 }

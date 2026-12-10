@@ -162,6 +162,6 @@ object SelfCareReminders {
             val drank = PendingIntent.getBroadcast(ctx, 3111, Intent(ctx, ReminderReceiver::class.java).setAction(ACTION_DRANK), flags)
             b.addAction(0, com.holysteps.app.i18n.tr("I drank one"), drank)
         }
-        try { NotificationManagerCompat.from(ctx).notify(k.notificationId, b.build()) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, k.notificationId, b.build(), com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) } catch (_: SecurityException) { }
     }
 }

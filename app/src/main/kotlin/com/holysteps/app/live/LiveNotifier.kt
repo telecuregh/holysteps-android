@@ -85,7 +85,7 @@ object LiveNotifier {
             )
             .setTimeoutAfter(if (kind == "LIVE") 3 * 3600_000L else 2 * 3600_000L)
             .build()
-        try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, id, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 
     /** Clears a room's alert once the person has opened it. */

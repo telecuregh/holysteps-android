@@ -44,6 +44,9 @@ object FeatureUse {
     private val lock = Any()
     @Volatile private var app: Context? = null
     @Volatile private var flagOn = false
+    /** Nothing is counted or sent while a child's space is open (KidsMode) or in Teen Mode (teen-13plus.md §5.2: for
+     *  teens only anonymous crash reports, no usage events or live view). */
+    private val quiet: Boolean get() = KidsMode.active || TeenMode.isTeen
     private val counts = LinkedHashMap<String, Int>()
     private val problems = ArrayList<Pair<String, String>>()
     /** People who share: (screen, time) not yet sent. */
@@ -113,6 +116,8 @@ object FeatureUse {
      */
     fun open(route: String?, args: Bundle?) {
         val r = route?.takeIf { it.isNotBlank() } ?: return
+        // A child's space is never counted (KidsMode): the route itself is dropped, before the flag is even set.
+        if (r.startsWith("kids_mode")) return
         if (ScreenKeys.isHealthBase(ScreenKeys.base(r))) { use(ScreenKeys.HEALTH); return }
         use(r.substringBefore('?').substringBefore('/'))
     }
@@ -120,7 +125,7 @@ object FeatureUse {
     /** One use of a feature that isn't a screen of its own (listening to a sermon, a hymn, a Bible chapter). */
     fun use(key: String) {
         val c = app ?: return
-        if (!flagOn) return
+        if (!flagOn || quiet) return
         val k = key.lowercase().replace(Regex("[^a-z0-9_]"), "_").take(40).ifBlank { return }
         val now = System.currentTimeMillis()
         val sharing = shareChoice(c) == true
@@ -144,7 +149,7 @@ object FeatureUse {
     /** The app came to the front: "opened the app" on the timeline, and the live view hears from it every ~2 minutes. */
     fun appForeground() {
         val c = app ?: return
-        if (!flagOn) return
+        if (!flagOn || quiet) return
         if (shareChoice(c) == true) { synchronized(lock) { note("app_open", System.currentTimeMillis()) }; save(c) }
         heartbeat?.cancel()
         heartbeat = scope.launch {
@@ -172,7 +177,7 @@ object FeatureUse {
         val k = current.ifBlank { "home" }
         val now = System.currentTimeMillis()
         val due = if (heartbeatTick) now - lastPingAt >= HEARTBEAT_MS - 5_000 else (k != lastPingKey && now - lastPingAt >= 15_000)
-        if (!flagOn || !due) return
+        if (!flagOn || !due || quiet) return
         lastPingAt = now; lastPingKey = k
         scope.launch { post(URL_LIVE, JSONObject().put("s", session).put("k", k).put("p", "android"), null) }
     }
@@ -205,7 +210,7 @@ object FeatureUse {
      */
     fun problem(kind: String, detail: String = "") {
         val c = app ?: return
-        if (!flagOn) return
+        if (!flagOn || quiet) return
         synchronized(lock) {
             if (problems.size >= MAX_PROBLEMS) return
             val item = kind to detail.take(160)
@@ -218,7 +223,7 @@ object FeatureUse {
     /** Sends what's waiting: at most every 30 minutes, sooner when a problem is waiting. Called as the app goes to the background. */
     fun flush() {
         val c = app ?: return
-        if (!flagOn) return
+        if (!flagOn || quiet) return
         val p = prefs(c)
         val now = System.currentTimeMillis()
         val sharing = shareChoice(c) == true

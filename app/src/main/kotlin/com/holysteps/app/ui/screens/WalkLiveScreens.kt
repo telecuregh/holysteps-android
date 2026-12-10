@@ -509,7 +509,7 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
             WalkTile("distance", unit.valueText(live.distanceM / 1000.0, 2), unit.short, Modifier.weight(1f))
             WalkTile("pace", formatPace(live.speedKmh, unit), paceUnitLabel(unit), Modifier.weight(1f))
             WalkTile("steps", "%,d".format(live.steps), "", Modifier.weight(1f))
-            WalkTile("calories", "${live.kcal}", "kcal", Modifier.weight(1f))
+            if (!com.holysteps.app.data.TeenMode.isTeen) WalkTile("calories", "${live.kcal}", "kcal", Modifier.weight(1f))
         }
         if (live.venue == WalkVenue.INDOOR || live.gps == GpsState.NOT_USED) {
             Spacer(Modifier.height(6.dp))

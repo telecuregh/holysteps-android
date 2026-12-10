@@ -56,6 +56,6 @@ object BabyFeedReminder {
             .setContentText(com.holysteps.app.i18n.tr("It's been ${BabyLog.minutes(System.currentTimeMillis() - last)} since $name's last feed started."))
             .setContentIntent(open).setAutoCancel(true)
             .build()
-        try { NotificationManagerCompat.from(app).notify(NOTIFICATION_ID, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(app, NOTIFICATION_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 }

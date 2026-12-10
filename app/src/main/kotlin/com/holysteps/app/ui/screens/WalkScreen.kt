@@ -195,7 +195,8 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                     modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    StatCard(Icons.Outlined.LocalFireDepartment, "$calories", "kcal", Modifier.weight(1f))
+                    // Teen Mode shows no calories (teen-13plus.md §4A): minutes, steps and distance only.
+                    if (!com.holysteps.app.data.TeenMode.isTeen) StatCard(Icons.Outlined.LocalFireDepartment, "$calories", "kcal", Modifier.weight(1f))
                     StatCard(Icons.Outlined.Place, state.user.distanceUnit.valueText(distanceKm, 2), state.user.distanceUnit.short, Modifier.weight(1f))
                     StatCard(Icons.Outlined.Timer, estimateMinutes(state.todaySteps), "walking", Modifier.weight(1f))
                 }

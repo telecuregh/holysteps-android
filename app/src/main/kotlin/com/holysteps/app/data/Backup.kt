@@ -283,6 +283,8 @@ object Backup {
      * [LOCK_WAIT_MS]); an upload that hangs gives up after [UPLOAD_WAIT_MS], so it always ends with an answer.
      */
     suspend fun backUpNow(ctx: Context, force: Boolean = true): Result<Unit> {
+        // Teen Mode: nothing of a teen's (cycle, journal, health) is backed up to HolySteps (TEEN-CONTRACT §3.2).
+        if (TeenMode.isTeen) return Result.failure(IllegalStateException("Backup isn't part of Teen Mode."))
         kotlinx.coroutines.withTimeoutOrNull(LOCK_WAIT_MS) { lock.lock() }
             ?: return Result.failure(IllegalStateException("A backup is already running. It finishes by itself."))
         try {

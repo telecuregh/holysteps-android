@@ -244,7 +244,7 @@ object BloodPressure {
             .setContentTitle(tr(if (morning) "Morning blood pressure" else "Evening blood pressure"))
             .setContentText(tr(if (morning) "Before medicine and coffee: sit 5 minutes, then take 2 readings 1 minute apart." else "Sit quietly 5 minutes, then take 2 readings 1 minute apart."))
             .setContentIntent(open).setAutoCancel(true).build()
-        try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, id, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 }
 

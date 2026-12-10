@@ -126,6 +126,6 @@ object SermonWeek {
             .setContentText(com.holysteps.app.i18n.tr(sermon.title) + " · " + sermon.minutesLabel)
             .setContentIntent(open).setAutoCancel(true)
             .build()
-        try { NotificationManagerCompat.from(app).notify(NOTIFICATION_ID, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(app, NOTIFICATION_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 }

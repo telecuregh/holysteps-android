@@ -519,6 +519,6 @@ object Rhythms {
                     .build()
             )
             .addAction(0, com.holysteps.app.i18n.tr("Stop this reminder"), stop)
-        try { NotificationManagerCompat.from(ctx).notify(2200 + Math.floorMod(r.id.hashCode(), 90), b.build()) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, 2200 + Math.floorMod(r.id.hashCode(), 90), b.build(), com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 }

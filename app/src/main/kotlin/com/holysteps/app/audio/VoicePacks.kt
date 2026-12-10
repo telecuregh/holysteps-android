@@ -171,6 +171,11 @@ object VoicePacks {
             withContext(Dispatchers.IO) {
                 val dir = File(appContext.filesDir, "voice/$voice").apply { mkdirs() }
                 val current = loaded[key] ?: localPack(dir, voice, packId)
+                // A child's space streams nothing (KidsMode): only a recording already on the phone plays.
+                if (com.holysteps.app.data.KidsMode.active) {
+                    current?.let { loaded[key] = it }
+                    return@withContext Obtained(current, false)
+                }
                 if (!latest && current != null) {
                     loaded[key] = current
                     revalidateLater(appContext, voice, packId)

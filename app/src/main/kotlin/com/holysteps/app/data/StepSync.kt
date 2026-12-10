@@ -236,5 +236,5 @@ internal suspend fun notifyBibleWalkChapter(ctx: Context) {
         .setContentIntent(pi)
         .setAutoCancel(true)
         .build()
-    try { androidx.core.app.NotificationManagerCompat.from(ctx).notify(1017, n) } catch (_: SecurityException) { }
+    try { com.holysteps.app.data.TeenNotify.post(ctx, 1017, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
 }

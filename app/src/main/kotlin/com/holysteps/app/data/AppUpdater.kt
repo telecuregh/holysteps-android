@@ -131,7 +131,7 @@ object AppUpdater {
             .setContentText(com.holysteps.app.i18n.tr("HolySteps %s is ready. Tap to update.").replace("%s", info.versionName))
             .setContentIntent(open).setAutoCancel(true).build()
         try {
-            NotificationManagerCompat.from(app).notify(NOTIFICATION_ID, n)
+            com.holysteps.app.data.TeenNotify.post(app, NOTIFICATION_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.REMINDER)
             prefs.edit().putInt(KEY_NOTIFIED, info.versionCode).apply()
         } catch (_: SecurityException) { }
     }

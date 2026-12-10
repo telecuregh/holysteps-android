@@ -626,7 +626,11 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         if (profileTab == 0) {
         SectionHeader("Account")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            run {
+            // Teen Mode: no account and no HolySteps backup (Phase 1). What Teen Mode is, and plans with a parent's OK.
+            if (com.holysteps.app.data.TeenMode.isTeen) {
+                SettingsItem("🛡", "Teen Mode", "What's in Teen Mode, and how we keep it private", PurplePrimary, onClick = { onNavigate("teen_mode") })
+                SettingsItem("💳", "Plans", "Through Google Play, with a parent's OK, or a Family plan seat", PurplePrimary, onClick = { onNavigate("teen_plans") })
+            } else run {
                 val acct by com.holysteps.app.data.Account.status.collectAsState()
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 LaunchedEffect(Unit) { com.holysteps.app.data.Account.refresh(ctx) }
@@ -637,7 +641,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                         else -> "Sign in to bring your data to any phone, still private"
                     }, PurplePrimary, onClick = { onNavigate("account") })
             }
-            SettingsItem("🔒", "Backup & restore", "An encrypted backup only your recovery code can open, for a new phone", PurplePrimary, onClick = { onNavigate("backup") })
+            if (!com.holysteps.app.data.TeenMode.isTeen) SettingsItem("🔒", "Backup & restore", "An encrypted backup only your recovery code can open, for a new phone", PurplePrimary, onClick = { onNavigate("backup") })
             SettingsItem("💻", "Link a computer", "See your HolySteps in your computer's browser. Your data goes straight there, not through our server", PurplePrimary, onClick = { onNavigate("link_computer") })
             SettingsItem("📦", "Bring your data", "Coming from another app? Bring your periods, journal, baby log or streak with you", PurplePrimary, onClick = { onNavigate("bring_data") })
             run {

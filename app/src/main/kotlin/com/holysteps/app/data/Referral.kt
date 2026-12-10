@@ -65,6 +65,8 @@ object Referral {
 
     /** Applies a friend's code to this (new) account. */
     suspend fun redeem(typed: String): Redeemed = withContext(Dispatchers.IO) {
+        // No referral rewards in Teen Mode (teen-13plus.md §4A; the server refuses them too).
+        if (TeenMode.isTeen) return@withContext Redeemed(false, message = "Friend codes aren't part of Teen Mode.")
         val clean = cleanCode(typed)
         if (clean.length < 4) return@withContext Redeemed(false, message = "That code isn't valid.")
         val token = idToken() ?: return@withContext Redeemed(false, message = "Sign in to use a friend's code.")

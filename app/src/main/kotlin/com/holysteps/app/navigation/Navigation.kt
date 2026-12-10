@@ -96,6 +96,9 @@ sealed class Screen(val route: String, val label: String) {
     object HowItWorks      : Screen("how_it_works", "How HolySteps works")
     object LiveRoom        : Screen("live_room?ct={ct}&cid={cid}&rid={rid}", "Live room")
     object HealthConnect   : Screen("health_connect", "Rings & watches")
+    // Teen Mode's fourth tab: My Cycle for girls, Teen Body & Mind for boys.
+    object TeenCycle       : Screen("teen_cycle", "My Cycle")
+    object TeenBody        : Screen("teen_body", "Body & Mind")
 }
 
 private fun NavHostController.navigateTab(route: String) {
@@ -118,6 +121,37 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         return
     }
 
+    // Teen Mode (ages 13–17): the neutral age gate, at first launch and once for people who had the app before. The
+    // store's signal first (Play Age Signals), the date picker only when Play has no age to share. Only the band is kept.
+    val gateCtx0 = androidx.compose.ui.platform.LocalContext.current
+    val ageBand by com.holysteps.app.data.TeenMode.band.collectAsState()
+    var ageGateOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ageBand == null) }
+    if (ageGateOpen || com.holysteps.app.data.TeenMode.under13Blocked(gateCtx0)) {
+        val activity = gateCtx0 as? android.app.Activity
+        SkyGlass { com.holysteps.app.ui.screens.AgeGateScreen(onAdult = { ageGateOpen = false }, onTeen = { ageGateOpen = false },
+            onClose = { activity?.finishAffinity() }) }
+        return
+    }
+    val isTeen = ageBand == com.holysteps.app.data.AgeBand.TEEN
+    LaunchedEffect(ageBand) { com.holysteps.app.data.TeenMode.syncBand(gateCtx0) }
+    // A teen's store signal is checked again on each launch (no prompt): a parent can decline Teen Mode in Family Link.
+    var teenLocked by remember { mutableStateOf(false) }
+    LaunchedEffect(isTeen) {
+        if (!isTeen) return@LaunchedEffect
+        val r = com.holysteps.app.data.AgeSignals.check(gateCtx0, null)
+        if (r is com.holysteps.app.data.AgeSignals.Result.Range) {
+            com.holysteps.app.data.TeenMode.signalSaysMinor = (r.upper ?: 18) < 18
+            com.holysteps.app.data.TeenMode.parentDeclined = r.declined
+            teenLocked = r.declined
+        }
+    }
+    if (isTeen && teenLocked) {
+        SkyGlass { com.holysteps.app.ui.screens.AgeGateScreen(onAdult = {}, onTeen = {}, onClose = { (gateCtx0 as? android.app.Activity)?.finishAffinity() }) }
+        return
+    }
+    val teenSignOut by com.holysteps.app.data.TeenMode.needsSignOut.collectAsState()
+    if (isTeen && teenSignOut) com.holysteps.app.ui.screens.TeenSignOutDialog()
+
     if (state.legalAcceptedVersion != com.holysteps.app.data.LegalText.VERSION) {
         val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
         LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("onboarding") }
@@ -127,7 +161,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
 
     val gateContext = androidx.compose.ui.platform.LocalContext.current
     val accountOnPhone = remember { com.holysteps.app.data.Account.username(gateContext) != null }
-    if (com.holysteps.app.data.FirstRunGate.showWelcome(state.hasCompletedOnboarding, state.hasSeenAccountPrompt, accountOnPhone, reopened = state.accountPromptTab.isNotEmpty())) {
+    if (!isTeen && com.holysteps.app.data.FirstRunGate.showWelcome(state.hasCompletedOnboarding, state.hasSeenAccountPrompt, accountOnPhone, reopened = state.accountPromptTab.isNotEmpty())) {
         LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("signin") }
         SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(startTab = state.accountPromptTab.ifEmpty { "create" }, onDone = { vm.dismissAccountPrompt() }) }
         return
@@ -136,8 +170,8 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     // A one-time, skippable "Back up your data" step: encrypted backup with the recovery code kept on the phone and in
     // Block Store by default. A recovery email (and server escrow of the code) is optional.
     // A week after "Not now", while backup is still off, the step comes back once (never blocks: "Not now" again goes on).
-    var needsEmail by remember { mutableStateOf(com.holysteps.app.data.Recovery.needsEmailStep(gateContext) ||
-        com.holysteps.app.ui.screens.BackupOnboarding.reminderDue(gateContext).also { if (it) com.holysteps.app.ui.screens.BackupOnboarding.reminded(gateContext) }) }
+    var needsEmail by remember { mutableStateOf(!isTeen && (com.holysteps.app.data.Recovery.needsEmailStep(gateContext) ||
+        com.holysteps.app.ui.screens.BackupOnboarding.reminderDue(gateContext).also { if (it) com.holysteps.app.ui.screens.BackupOnboarding.reminded(gateContext) })) }
     if (needsEmail) {
         LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("onboarding") }
         SkyGlass { com.holysteps.app.ui.screens.RecoveryEmailGate(onDone = { needsEmail = false }) }
@@ -150,11 +184,21 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     if (escrowFarewell) com.holysteps.app.ui.screens.EscrowFarewellDialog(onDone = { escrowFarewell = false })
 
     val navController = rememberNavController()
+    val teenFemale = state.user.gender != UserGender.MALE
     val habitsContext = androidx.compose.ui.platform.LocalContext.current
     val faithForTelemetry by rememberUpdatedState(state.user.contentMode.isFaith)
     DisposableEffect(navController) {
         com.holysteps.app.data.Habits.init(habitsContext)
-        val l = androidx.navigation.NavController.OnDestinationChangedListener { _, dest, args ->
+        val l = androidx.navigation.NavController.OnDestinationChangedListener { ctl, dest, args ->
+            // Teen Mode: a hidden screen reached any way at all (a tap, a link, a notification, a screen's own navigate)
+            // is left at once for its teen version (TeenProfile). Nothing of it is counted.
+            if (com.holysteps.app.data.TeenMode.isTeen && com.holysteps.app.data.TeenProfile.blocks(dest.route) { args?.getString(it) }) {
+                val to = com.holysteps.app.data.TeenProfile.replacement(dest.route, teenFemale)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    runCatching { ctl.popBackStack(); ctl.navigate(to) { launchSingleTop = true } }
+                }
+                return@OnDestinationChangedListener
+            }
             com.holysteps.app.data.Habits.noteRoute(dest.route)
             // App monitoring: the screen's allowlist key (health screens only ever as "health"), if sharing is on.
             com.holysteps.app.data.AppTelemetry.screen(dest.route, faithForTelemetry) { args?.getString(it) }
@@ -214,16 +258,21 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     // Men see their health tab, women past menopause see Vitality, everyone else sees Cycle.
     val wellnessLabel = when { isMale -> "Men"; postMenopause -> "Vitality"; else -> "Cycle" }
 
+    // Teen Mode: My Cycle (girls) or Teen Body & Mind (boys) in place of the adult health tab.
+    val teenTab: Screen = if (isMale) Screen.TeenBody else Screen.TeenCycle
     val bottomItems = listOf(
         Triple(Screen.Home,    Icons.Default.Home,              "Home"),
         Triple(Screen.Faith,   if (faithMode) CrossIcon else Icons.Outlined.SelfImprovement, if (faithMode) "Faith" else "Mind"),
         Triple(Screen.Walk,    Icons.Outlined.DirectionsRun,    "Fitness"),
-        Triple(wellnessScreen, wellnessIcon,                    wellnessLabel),
+        if (isTeen) Triple(teenTab, if (isMale) Icons.Outlined.FavoriteBorder else Icons.Outlined.Autorenew, if (isMale) "Body & Mind" else "My Cycle")
+        else Triple(wellnessScreen, wellnessIcon,                    wellnessLabel),
         Triple(Screen.Profile, Icons.Outlined.PersonOutline,    "Profile"),
     )
 
     val go: (String) -> Unit = { raw ->
-        val route = if (raw == Screen.Cycle.route && postMenopause) Screen.Vitality.route else raw
+        val route0 = if (raw == Screen.Cycle.route && postMenopause) Screen.Vitality.route else raw
+        // Teen Mode: a hidden screen opens its teen version instead (taps, deep links, search, notifications).
+        val route = if (isTeen && com.holysteps.app.data.TeenProfile.blocks(route0)) com.holysteps.app.data.TeenProfile.replacement(route0, !isMale) else route0
         if (bottomItems.any { it.first.route == route }) navController.navigateTab(route)
         else navController.navigate(route) { launchSingleTop = true }
     }
@@ -299,7 +348,24 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
             ) {
                 composable(Screen.Onboarding.route)  { SkyGlass { OnboardingScreen(viewModel = vm) } }
-                composable(Screen.Home.route)        { PreviewGlass { HomeScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable(Screen.Home.route)        { PreviewGlass {
+                    if (isTeen) com.holysteps.app.ui.screens.TeenHomeScreen(state, onNavigate = go)
+                    else HomeScreen(viewModel = vm, state = state, onNavigate = go)
+                } }
+                // Teen Mode's own screens (TeenScreens.kt).
+                composable("teen_mode") { SkyGlass { com.holysteps.app.ui.screens.TeenModeScreen(onBack = { navController.popBackStack() }) } }
+                composable("teen_cycle") { SkyGlass { com.holysteps.app.ui.screens.TeenCycleScreen(onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("teen_body") { SkyGlass { com.holysteps.app.ui.screens.TeenBodyScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("teen_pack/{id}") { entry -> SkyGlass { com.holysteps.app.ui.screens.TeenPackScreen(state, entry.arguments?.getString("id").orEmpty(), onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("teen_item/{pack}/{id}") { entry -> SkyGlass { com.holysteps.app.ui.screens.TeenItemScreen(state, entry.arguments?.getString("pack").orEmpty(), entry.arguments?.getString("id").orEmpty(), onBack = { navController.popBackStack() }) } }
+                composable("teen_youth?code={code}", arguments = listOf(androidx.navigation.navArgument("code") { type = androidx.navigation.NavType.StringType; defaultValue = "" })) { entry ->
+                    SkyGlass { com.holysteps.app.ui.screens.TeenYouthScreen(entry.arguments?.getString("code").orEmpty(), onNavigate = go, onBack = { navController.popBackStack() }) }
+                }
+                composable("teen_walk_pray") { SkyGlass { com.holysteps.app.ui.screens.TeenWalkPrayScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("teen_phone_fast") { SkyGlass { com.holysteps.app.ui.screens.TeenPhoneFastScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("teen_seasons") { SkyGlass { com.holysteps.app.ui.screens.TeenSeasonsScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("teen_plans") { SkyGlass { com.holysteps.app.ui.screens.TeenPlansScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("teen_family") { SkyGlass { com.holysteps.app.ui.screens.TeenFamilyScreen(onBack = { navController.popBackStack() }) } }
                 composable(Screen.Walk.route)        { SkyGlass { WalkScreen(viewModel = vm, state = state, onNavigate = go) } }
                 composable(Screen.Faith.route)       { PreviewGlass {
                     if (!state.user.contentMode.isFaith) MindScreen(
@@ -653,7 +719,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
 
             val liveUi by com.holysteps.app.live.LiveRoomManager.ui.collectAsState()
             val onLiveScreen = currentEntry?.destination?.route?.startsWith("live_room") == true
-            val showLiveBar = liveUi.inRoom && !onLiveScreen && state.hasCompletedOnboarding
+            val showLiveBar = liveUi.inRoom && !isTeen && !onLiveScreen && state.hasCompletedOnboarding
             if (showLiveBar) {
                 PremiumGlass {
                     LiveMiniBar(
@@ -667,7 +733,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             // (LeagueConsent). Their place stays meanwhile, shown as their nickname; the Leagues screen keeps asking.
             val leaguesUi by vm.leagues.collectAsState()
             var keepPromptDone by remember { mutableStateOf(!com.holysteps.app.data.LeagueConsent.keepPromptDue(appContext)) }
-            if (leaguesUi.askKeep && state.hasCompletedOnboarding && !keepPromptDone) {
+            if (leaguesUi.askKeep && !isTeen && state.hasCompletedOnboarding && !keepPromptDone) {
                 val close = { keepPromptDone = true; com.holysteps.app.data.LeagueConsent.markKeepPrompted(appContext) }
                 AlertDialog(
                     onDismissRequest = { close() },
@@ -699,7 +765,11 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 PremiumGlass { ExplainerSheet(it, onDismiss = { explainerOpen = null }) }
             }
 
-            if (state.showPaywall) {
+            if (state.showPaywall && isTeen) {
+                // Teen Mode: Google Play only (Family Link asks a parent), never website prices or checkout.
+                androidx.activity.compose.BackHandler { vm.dismissPaywall() }
+                PremiumGlass { com.holysteps.app.ui.screens.TeenPlansScreen(vm, state, onNavigate = { vm.dismissPaywall(); go(it) }, onBack = { vm.dismissPaywall() }) }
+            } else if (state.showPaywall) {
                 LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("paywall") }
                 // The phone's Back button closes the plans sheet instead of leaving it stuck on screen.
                 androidx.activity.compose.BackHandler { vm.dismissPaywall() }
@@ -713,7 +783,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             }
 
             val momentNow = state.momentOffer
-            if (momentNow != null && !state.showPaywall && state.hasCompletedOnboarding &&
+            if (momentNow != null && !isTeen && !state.showPaywall && state.hasCompletedOnboarding &&
                 bottomItems.any { it.first.route == currentEntry?.destination?.route }) {
                 androidx.activity.compose.BackHandler { vm.dismissMoment() }
                 PremiumGlass { MomentOfferSheet(momentNow, state, onAccept = { vm.acceptMoment() }, onDismiss = { vm.dismissMoment() }) }
@@ -731,7 +801,8 @@ fun HolyStepsNavHost(vm: AppViewModel) {
 
             if (state.hasCompletedOnboarding) PremiumGlass { SafetyOverlayHost(state) }
 
-            if (state.showStreakShieldStore) {
+            // No paid streak repair in Teen Mode: grace days are automatic and free.
+            if (state.showStreakShieldStore && !isTeen) {
                 PremiumGlass {
                     StreakShieldStoreSheet(
                         currentBalance = state.streakShieldBalance,

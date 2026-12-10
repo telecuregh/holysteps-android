@@ -76,13 +76,17 @@ fun OnboardingScreen(viewModel: AppViewModel) {
     var reminder by remember { mutableStateOf(ReminderTime.MORNING) }
 
     val isFemale = selectedGender == UserGender.FEMALE
-    val postMenopause = isFemale && lifeStage == LifeStage.POSTMENOPAUSE
-    val flow = remember(isFemale, postMenopause) {
-        OnboardingStep.values().filter { it != OnboardingStep.CYCLE || (isFemale && !postMenopause) }
+    // Teen Mode: no life-stage or cycle-goal questions (teens are always cycling; My Cycle asks nothing up front), no
+    // sign-in or restore buttons (Phase 1 teens have no account).
+    val teen by com.holysteps.app.data.TeenMode.band.collectAsState()
+    val isTeen = teen == com.holysteps.app.data.AgeBand.TEEN
+    val postMenopause = isFemale && lifeStage == LifeStage.POSTMENOPAUSE && !isTeen
+    val flow = remember(isFemale, postMenopause, isTeen) {
+        OnboardingStep.values().filter { it != OnboardingStep.CYCLE || (isFemale && !postMenopause && !isTeen) }
     }
     fun next() { val i = flow.indexOf(step); if (i in 0 until flow.size - 1) step = flow[i + 1] }
     // Back on the first step returns to the welcome screen (create an account or sign in) instead of leaving the app.
-    fun back() { FirstRunGate.previousStep(flow, step)?.let { step = it } ?: viewModel.reopenAccountPrompt(signIn = false) }
+    fun back() { FirstRunGate.previousStep(flow, step)?.let { step = it } ?: run { if (!isTeen) viewModel.reopenAccountPrompt(signIn = false) } }
     androidx.activity.compose.BackHandler { back() }
 
     Box(
@@ -105,7 +109,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             .background(Brush.horizontalGradient(listOf(HarmonyRingFaith, HarmonyPeachItalic, HarmonyRingBody))))
                     }
                 } else Spacer(Modifier.weight(1f))
-                TextButton(onClick = { viewModel.reopenAccountPrompt(signIn = true) }) {
+                if (!isTeen) TextButton(onClick = { viewModel.reopenAccountPrompt(signIn = true) }) {
                     Text("Sign in", color = TextMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -138,7 +142,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                         if (faith) "We'll personalize your devotionals, wellness tracking and prayer content just for you."
                         else "We'll personalize your fitness, wellness tracking and coaching just for you.",
                         "Continue",
-                        buttonEnabled = selectedGender != null && (selectedGender != UserGender.FEMALE || lifeStage != null),
+                        buttonEnabled = selectedGender != null && (selectedGender != UserGender.FEMALE || lifeStage != null || isTeen),
                         onButton = { next() }
                     ) {
                         GenderCards(faith = faith, selected = selectedGender, onSelect = { selectedGender = it })
@@ -147,7 +151,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             color = TextSubtle, fontSize = 12.sp, textAlign = TextAlign.Center)
                         SetupHeading("What's your name?", if (faith) "We'll use it to greet you each day. Optional." else "We'll use it to greet you each day. Optional.")
                         NameField(name = name, onNameChange = { name = it })
-                        if (isFemale) {
+                        if (isFemale && !isTeen) {
                             SetupHeading("Which season are you in?", "Your plan changes with it, and you can update it anytime in Profile.")
                             LifeStageOptions(selected = lifeStage, onSelect = { lifeStage = it })
                         }
@@ -409,9 +413,10 @@ private fun WelcomeStep(faith: Boolean, canContinue: Boolean, onNext: () -> Unit
             extra()
             Spacer(Modifier.height(12.dp))
             // A new phone: bring an encrypted backup back with the recovery code instead of starting over.
-            TextButton(onClick = { restoring = true }) { Text("New phone? Restore your backup", color = HarmonyAccent, fontSize = 14.sp) }
+            val teenHere = com.holysteps.app.data.TeenMode.isTeen
+            if (!teenHere) TextButton(onClick = { restoring = true }) { Text("New phone? Restore your backup", color = HarmonyAccent, fontSize = 14.sp) }
             // Have a HolySteps account: sign in and bring everything back (optional; the app works fully without one).
-            TextButton(onClick = { signingIn = true }) { Text("Have an account? Sign in", color = HarmonyAccent, fontSize = 14.sp) }
+            if (!teenHere) TextButton(onClick = { signingIn = true }) { Text("Have an account? Sign in", color = HarmonyAccent, fontSize = 14.sp) }
             Spacer(Modifier.height(8.dp))
         }
         Button(

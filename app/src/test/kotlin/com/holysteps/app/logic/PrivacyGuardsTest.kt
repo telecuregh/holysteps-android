@@ -92,7 +92,8 @@ class PrivacyGuardsTest {
         val s = AppState()
         assertFalse(s.aiFeaturesOn); assertFalse(s.aiUseMyData); assertFalse(s.aiHealthContext)
         // Off for new people; someone who already used AI keeps it on (owner rule), with "Use my data" off.
-        assertTrue(src("data/AppViewModel.kt").contains("aiFeaturesOn = prefs[PrefKeys.AI_FEATURES] ?: AiDataUse.usedBefore("))
+        // Teen Mode turns AI off whatever was chosen before.
+        assertTrue(src("data/AppViewModel.kt").contains("aiFeaturesOn = !TeenMode.isTeen && (prefs[PrefKeys.AI_FEATURES] ?: AiDataUse.usedBefore("))
         assertFalse("a new install has no AI history", AiDataUse.usedBefore(null, null, null))
         assertFalse(AiDataUse.usedBefore("[]", " [] ", ""))
         assertTrue(AiDataUse.usedBefore("[{\"role\":\"user\"}]", null, null))

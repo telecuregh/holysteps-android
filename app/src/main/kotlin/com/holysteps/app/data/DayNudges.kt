@@ -165,7 +165,7 @@ object DayNudges {
         val n = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(com.holysteps.app.i18n.tr(title)).setContentText(com.holysteps.app.i18n.tr(body))
             .setContentIntent(open).setAutoCancel(true).setTimeoutAfter(3 * 3_600_000L).build()
-        try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, id, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 }
 

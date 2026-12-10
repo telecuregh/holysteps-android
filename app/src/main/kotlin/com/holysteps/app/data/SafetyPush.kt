@@ -99,7 +99,7 @@ object SafetyNotifier {
             val pi = PendingIntent.getActivity(ctx, id + 1000, geo, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             b.addAction(0, com.holysteps.app.i18n.tr("Open map"), pi)
         }
-        try { NotificationManagerCompat.from(ctx).notify(id, b.build()) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, id, b.build(), com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) } catch (_: SecurityException) { }
     }
 
     /** "Are you okay?" Its action answers from the lock screen. */
@@ -124,7 +124,7 @@ object SafetyNotifier {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         if (!stopped) b.addAction(0, com.holysteps.app.i18n.tr("I'm okay (+${SafetyLogic.EXTEND_MINUTES} min)"), ok)
-        try { NotificationManagerCompat.from(ctx).notify(CHECKIN_ID, b.build()) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, CHECKIN_ID, b.build(), com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) } catch (_: SecurityException) { }
     }
 
     private const val SECURITY_ID = 4991
@@ -160,7 +160,7 @@ object SafetyNotifier {
                     .build()
             )
         body?.let { b.setContentText(it).setStyle(NotificationCompat.BigTextStyle().bigText(it)) }
-        try { NotificationManagerCompat.from(ctx).notify(SECURITY_ID, b.build()) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, SECURITY_ID, b.build(), com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) } catch (_: SecurityException) { }
     }
 
     fun cancelCheckIn(ctx: Context) { runCatching { NotificationManagerCompat.from(ctx).cancel(CHECKIN_ID) } }
