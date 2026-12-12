@@ -64,6 +64,8 @@ object TeenProfile {
         "kids" to Area.KIDS_PROFILES, "kids_mode" to Area.KIDS_PROFILES,
         // No registered account in Phase 1, and nothing of a teen's is backed up to HolySteps.
         "account" to Area.ACCOUNT, "backup" to Area.CLOUD_BACKUP,
+        // Step-milestone study cards (death, dementia, disease and depression figures): teens get their own milestones.
+        "step_milestone" to Area.ADULT_HEALTH_HUBS,
     )
 
     /** Every route a teen may open (checked against the app's routes by TeenProfileTest). */
@@ -120,7 +122,7 @@ object TeenProfile {
         "freedom_block" -> "teen_freedom"
         "pricing" -> "teen_plans"
         "join" -> "teen_youth"
-        "coach", "adaptive_coach" -> "walk"
+        "coach", "adaptive_coach", "step_milestone" -> "walk"
         else -> "teen_mode"
     }
 

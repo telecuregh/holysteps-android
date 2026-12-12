@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 object SubTabRequest {
     var fitness by mutableStateOf<Int?>(null)
     var faith by mutableStateOf<Int?>(null)
+    /** Profile's sub-tab (0 Plan & account, 1 You, 2 App, 3 Help): "Turn off milestones" opens App. */
+    var profile by mutableStateOf<Int?>(null)
     /** Set by Fitness › Together just before it opens Habit Circles, so the screen follows Faith in Fitness there. */
     var circlesFromFitness by mutableStateOf(false)
 }

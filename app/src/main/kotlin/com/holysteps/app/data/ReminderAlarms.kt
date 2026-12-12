@@ -72,6 +72,9 @@ object ReminderIds {
     const val BREATH = 1710
     const val BP_MORNING = 1801
     const val BP_EVENING = 1802
+    const val STEP_MILESTONE = 1520       // one a day at most (StepMilestoneNotify)
+    const val MEAL_WALK = 1521            // the optional walk-after-meals tip (MealWalk)
+    const val STEP_MILESTONE_WEEKLY = 1522 // the weekly average, Sunday evening (StepMilestoneNotify)
     /** Medicines: 8000 + (id hash & 0x3ff), so 8000..9023, clear of everything else. */
     const val MED_BASE = 8000
     const val MED_SPAN = 0x400
@@ -87,7 +90,7 @@ object ReminderIds {
     /** The fixed notification ids, for the clash test. */
     val FIXED_NOTIFICATIONS = listOf(FAITH_DAILY, MIGRAINE, PERIOD_NOTICE, BODY_DOSE, PLAN_ENDING, WAKE_ALARM, HABIT_NUDGE,
         SUNDAY_REFLECTION, HEALTH_HELPER_BASE, HEALTH_HELPER_BASE + 1, HEALTH_HELPER_BASE + 2, LISTEN_BASE, LISTEN_BASE + 1,
-        LISTEN_BASE + 2, BREATH, BP_MORNING, BP_EVENING)
+        LISTEN_BASE + 2, BREATH, BP_MORNING, BP_EVENING, STEP_MILESTONE, MEAL_WALK, STEP_MILESTONE_WEEKLY)
     val FIXED_REQUESTS = listOf(REQ_FAITH, REQ_FREEDOM, REQ_DOSE, REQ_DOSE_TAKEN, REQ_CYCLE_NOTICE)
 
     /** A unique address per alarm ("holysteps://med/<id>/<minute>"), so two alarms never share a PendingIntent. */
@@ -134,6 +137,7 @@ internal object JobAlarm {
                 DayNudges.fire(ctx, intent.getStringExtra("kind") ?: if (name == "nudge_steps") "steps" else "streak")
                 DayNudges.schedule(ctx, later(2))
             }
+            name.startsWith(MealWalk.JOB_PREFIX) -> { MealWalk.fire(ctx); MealWalk.schedule(ctx, later(2)) }
             name == "sunday_reflection" -> { SundayReflection.fire(ctx); SundayReflection.schedule(ctx, later(5)) }
             name == "breath_break" -> { BreathAdvisor.fire(ctx); BreathAdvisor.schedule(ctx, later(5)) }
             name.startsWith("listen_") -> {

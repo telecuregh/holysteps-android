@@ -15089,3 +15089,60 @@ Your period dates, flow, symptoms, signs, headaches and pregnancy details are ke
 Your period dates, flow, symptoms, signs, headaches and pregnancy details are kept on this phone. HolySteps doesn't upload them. A backup file you save yourself includes them, locked with your recovery code.
 Your period dates, flow, symptoms, signs, headaches and pregnancy details are kept on this phone. Because HolySteps keeps a sealed copy of your recovery code, your backup puts them in a separate part locked with a second key. That key is made on this phone and kept only here and in your Google account's Block Store. HolySteps never gets it, so HolySteps can't open them, even with your recovery code. On a new phone they come back only if that key comes over with your Google account. Android's backup carries them only inside your locked backup file.
 Your period dates, flow, symptoms, signs, headaches and pregnancy details are kept on this phone. HolySteps doesn't upload them. Because HolySteps keeps a sealed copy of your recovery code, a backup file you save puts them in a separate part locked with a second key that stays on this phone and in your Google account's Block Store. HolySteps never gets that key.
+{0} steps today
+A 2023 study of 226,000 people found heart-related deaths start falling from about 2,300 steps a day, and each extra 500 steps was linked to 7% fewer.
+That's about where studies start to see a lower risk of death from any cause. Each extra 1,000 steps was linked to 15% lower risk.
+In studies of nearly 100,000 adults, each extra 1,000 steps a day was linked to 9% lower risk of depression.
+In a study of 78,000 adults, about 3,800 steps a day was linked to 25% lower dementia risk.
+In a study of women averaging 72 years old, about 4,400 steps a day was linked to 41% lower death rates than about 2,700.
+Studies of adults found those walking 5,000 or more a day reported fewer symptoms of depression.
+A 2025 review of 57 studies found people walking about 7,000 a day had a 47% lower risk of early death than people walking 2,000.
+Across 33 studies, adults walking 7,000 or more a day had a lower risk of depression over time.
+A 2025 review of 57 studies linked about 7,000 a day to 38% lower dementia risk and 28% fewer falls, compared with 2,000.
+The range where studies of people your age saw the benefit to lifespan level off.
+In a study of 78,000 adults, about 9,800 steps a day was linked to half the risk of dementia.
+Great start!
+Nice walking!
+Strong day!
+What a walk!
+You averaged over 8,200 steps a day this week
+In a study of 6,000+ adults tracked for about 4 years, walking more than 8,200 a day was linked to lower risk of obesity, sleep apnea, acid reflux and major depression.
+Good walk. In Stanford experiments, people came up with more creative ideas while walking than sitting, on average about 60% more.
+Walking in nature was found to lower anxiety and rumination (going over the same worries) compared with walking in the city.
+A short walk after eating, even 2 to 5 minutes, was shown to lower blood sugar and insulin compared with sitting.
+Walk after meals
+What the research found
+Read the study
+These come from studies of large groups. They show a link, not a promise for you. Talk to your doctor about your own health.
+Compared with people walking about 2,000 steps a day, people walking about 7,000 had:
+Trials also show walking itself can ease symptoms of depression and anxiety.
+47% lower risk of early death
+38% lower risk of dementia
+28% fewer falls
+25% lower risk of heart disease
+22% fewer depression symptoms
+47% lower risk of heart-related death
+37% lower risk of cancer death
+People who spent 30 minutes a day walking briskly (about 112 steps a minute) had 62% lower dementia risk than people who strolled (about 30 steps a minute).
+In studies of adults, the benefit to lifespan leveled off at about 6,000–8,000 steps a day for people 60 or older, and 8,000–10,000 for younger people.
+In studies of people your age, the benefit to lifespan leveled off at about 8,000–10,000 steps a day.
+In studies of people your age, the benefit to lifespan leveled off at about 6,000–8,000 steps a day.
+Over 8,200 steps a day
+6,000–8,000 if 60 or older, 8,000–10,000 if younger
+Step milestones
+From studies of large groups. Tap a row to see the research.
+Milestones for today. Every step counts.
+Turn off milestones
+Over 8,200 a day this week
+Where the benefit leveled off: 6,000–8,000 if 60 or older, 8,000–10,000 if younger
+Where the benefit leveled off for your age: {0}
+Add your birth year in Profile to see your own range
+Reached today
+Not reached yet today
+Reached today at {0}
+On · at most one a day, with the research behind it
+On · a short walk tip at the times you pick
+After breakfast
+After lunch
+After dinner
+One note a day at most when you reach a step milestone, with the research behind it

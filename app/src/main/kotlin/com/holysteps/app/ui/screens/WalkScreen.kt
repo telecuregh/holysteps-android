@@ -263,6 +263,10 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                 }
             }
 
+            Spacer(Modifier.height(14.dp))
+            // Step milestones with the research behind them (teens: their own, with no health figures).
+            StepMilestoneLadder(state, onNavigate, Modifier.padding(horizontal = 20.dp))
+
             Spacer(Modifier.height(8.dp))
             // Insights from her own last week and nights (only with enough data; worked out on this phone).
             FitnessInsights(state, onNavigate)

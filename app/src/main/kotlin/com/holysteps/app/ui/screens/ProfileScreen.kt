@@ -61,6 +61,7 @@ import com.holysteps.app.ui.theme.*
 fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
     // Settings in four tabs, so the screen isn't one long list: Plan & account, You, App, Help.
     var profileTab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(SubTabRequest.profile) { SubTabRequest.profile?.let { profileTab = it; SubTabRequest.profile = null } }
     val scrollState = rememberScrollState()
     val isMale = state.user.gender == UserGender.MALE
     val name = state.user.name.ifBlank { if (!state.user.contentMode.isFaith) "Friend" else if (isMale) "Brother" else "Sister" }
@@ -95,6 +96,9 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         if (!ok) android.widget.Toast.makeText(profileContext, com.holysteps.app.i18n.tr("Sleep sounds stay off without the microphone."), android.widget.Toast.LENGTH_SHORT).show()
     }
     val dayNudgesOn by com.holysteps.app.data.DayNudges.enabled.collectAsState()
+    val stepMilestonesOn by com.holysteps.app.data.StepMilestoneNotify.enabled.collectAsState()
+    val mealWalk by com.holysteps.app.data.MealWalk.settings.collectAsState()
+    var showMealWalk by remember { mutableStateOf(false) }
     val sundayOn by com.holysteps.app.data.SundayReflection.enabled.collectAsState()
     // Re-read Android's permission each time the screen comes back (after the person visits Settings).
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -910,6 +914,13 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             SettingsItem("👣", "Step & streak nudges",
                 if (dayNudgesOn) "On · at most one of each a day, never on rest days" else "Off",
                 PurplePrimary, onClick = { com.holysteps.app.data.DayNudges.setEnabled(profileContext, !dayNudgesOn) })
+            SettingsItem("🏅", "Step milestones",
+                if (stepMilestonesOn) "On · at most one a day, with the research behind it" else "Off",
+                PurplePrimary, onClick = { com.holysteps.app.data.StepMilestoneNotify.setEnabled(profileContext, !stepMilestonesOn) })
+            SettingsItem("🍽️", "Walk after meals",
+                if (mealWalk.enabled && mealWalk.activeMinutes().isNotEmpty()) "On · a short walk tip at the times you pick" else "Off",
+                PurplePrimary, onClick = { showMealWalk = true })
+            if (showMealWalk) MealWalkDialog(onDismiss = { showMealWalk = false })
             SettingsItem("📊", "Sunday reflection",
                 if (sundayOn) "On · your week in one line, Sunday evening" else "Off",
                 PurplePrimary, onClick = { com.holysteps.app.data.SundayReflection.setEnabled(profileContext, !sundayOn) })

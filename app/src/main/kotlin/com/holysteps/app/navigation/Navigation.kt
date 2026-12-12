@@ -254,6 +254,15 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             streak = state.prayerStreakDays, prayedToday = state.prayerDone.any { it }, faith = state.user.contentMode.isFaith))
     }
 
+    // Step milestones: today's count as the app sees it (one notification a day at most; see StepMilestoneNotify).
+    LaunchedEffect(state.todaySteps, state.user.birthYear, state.user.gender, state.hasCompletedOnboarding) {
+        if (!state.hasCompletedOnboarding) return@LaunchedEffect
+        runCatching {
+            val week = com.holysteps.app.data.StepMilestoneNotify.weekFromStore(habitsContext, state.todaySteps)
+            com.holysteps.app.data.StepMilestoneNotify.check(habitsContext, state.todaySteps, state.milestonePerson(), week)
+        }
+    }
+
     LaunchedEffect(state.memorizedVerses) { com.holysteps.app.data.VerseReview.init(habitsContext); com.holysteps.app.data.VerseReview.syncWith(state.memorizedVerses) }
     LaunchedEffect(com.holysteps.app.data.todayString(), state.checkIns.size, state.hasCompletedOnboarding) {
         if (!state.hasCompletedOnboarding) return@LaunchedEffect
@@ -575,6 +584,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                     SkyGlass { com.holysteps.app.ui.screens.KidsModeScreen(vm, state, entry.arguments?.getString("id") ?: "", onNavigate = go, onExit = { navController.popBackStack() }) }
                 }
                 composable("bible_highlights") { SkyGlass { com.holysteps.app.ui.screens.BibleHighlightsScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("step_milestone/{id}") { entry -> SkyGlass { com.holysteps.app.ui.screens.StepMilestoneCardScreen(entry.arguments?.getString("id") ?: "", state, onBack = { navController.popBackStack() }) } }
                 composable("weekly_report") { SkyGlass { com.holysteps.app.ui.screens.WeeklyReportScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("skin_journal") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.SkinJournalScreen(vm, state, onBack = { navController.popBackStack() }) } } }
                 composable("wake_alarm") { SkyGlass { com.holysteps.app.ui.screens.WakeAlarmScreen(state, onBack = { navController.popBackStack() }) } }

@@ -134,6 +134,12 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
             Spacer(Modifier.height(12.dp))
         }
 
+        // An outdoor walk: the nature-walk tip (Bratman 2015). On screen only, never a push.
+        if (record.venue == WalkVenue.OUTDOOR) {
+            NatureWalkTip()
+            Spacer(Modifier.height(12.dp))
+        }
+
         // Steps and time first; pace only for those who turned "Show pace" on (walkers can feel judged by pace).
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             WalkTile("time", formatClock(record.activeSec), "", Modifier.weight(1f))

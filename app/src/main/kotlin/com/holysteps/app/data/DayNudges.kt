@@ -126,6 +126,12 @@ object DayNudges {
         val today = LocalDate.now().toString()
         if (!p.getBoolean("enabled", true) || p.getString("sent_$kind", null) == today) return
         val s = parse(p.getString("snap", null)) ?: return
+        // A step milestone at the same moment wins: check it first, and hold this nudge back if one is (or just was) shown.
+        if (kind == "steps") runCatching { StepMilestoneNotify.checkFromStore(ctx) }
+        if (StepMilestoneNotify.sameMoment(System.currentTimeMillis(), StepMilestoneNotify.lastPostedMs(ctx))) {
+            p.edit().putString("sent_$kind", today).apply()
+            return
+        }
         when (kind) {
             "steps" -> {
                 if (s.day != today) return                   // the app hasn't seen today yet: we don't know the plan
@@ -153,8 +159,21 @@ object DayNudges {
         p.edit().putString("sent_$kind", today).apply()
     }
 
+    /**
+     * A step milestone was just shown ([StepMilestoneNotify]): a step or streak nudge posted at the same moment is
+     * taken down, so the two never show together (the milestone wins).
+     */
+    fun yieldTo(ctx: Context, milestoneMs: Long) {
+        val p = prefs(ctx)
+        for ((id, key) in listOf(ID_STEPS to "posted_steps", ID_STREAK to "posted_streak")) {
+            val at = p.getLong(key, 0L).takeIf { it > 0 }
+            if (StepMilestoneNotify.sameMoment(at, milestoneMs)) runCatching { NotificationManagerCompat.from(ctx).cancel(id) }
+        }
+    }
+
     private fun post(ctx: Context, id: Int, title: String, body: String, route: String) {
         if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
+        prefs(ctx).edit().putLong(if (id == ID_STEPS) "posted_steps" else "posted_streak", System.currentTimeMillis()).apply()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, com.holysteps.app.i18n.tr("Step and streak nudges"), NotificationManager.IMPORTANCE_DEFAULT)
                 .apply { description = "One step catch-up and one streak reminder a day at most" })

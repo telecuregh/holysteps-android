@@ -63,6 +63,8 @@ class HolyStepsApp : Application() {
         com.holysteps.app.data.NightSession.init(this)
         com.holysteps.app.data.PhoneSleep.init(this)
         com.holysteps.app.data.DayNudges.init(this)
+        com.holysteps.app.data.StepMilestoneNotify.init(this)
+        com.holysteps.app.data.MealWalk.init(this)
         com.holysteps.app.data.VerseReview.init(this)
         com.holysteps.app.data.CareSignals.init(this)
         com.holysteps.app.data.SundayReflection.init(this)

@@ -360,6 +360,7 @@ object ReminderRearm {
         step { SermonWeek.schedule(app) }
         step { ScriptureWidget.rearm(app) }
         step { DayNudges.init(app); DayNudges.schedule(app) }
+        step { MealWalk.init(app); MealWalk.schedule(app) }
         step { SundayReflection.init(app); SundayReflection.schedule(app) }
         step { ListenPlanner.init(app); ListenPlanner.scheduleAll(app) }
         step { DeclarationPlanner.init(app); DeclarationPlanner.scheduleAll(app) }

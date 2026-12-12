@@ -179,6 +179,8 @@ class StepSyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         recordStepsToLedger(ctx, total, todayString())
         // Walking through the Bible: a chapter the walking just opened gets a notification, even with the app closed.
         runCatching { notifyBibleWalkChapter(ctx) }
+        // Step milestones (one a day at most), from the phone's own count.
+        runCatching { StepMilestoneNotify.checkFromStore(ctx) }
         // Tell the server what this phone saw and, once a day, prove it is the real app on a real phone. First, so the
         // totals sent next carry the allowance and the signing key the server just gave.
         runCatching { com.holysteps.app.security.TrustReporter.report(ctx) }

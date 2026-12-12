@@ -540,6 +540,12 @@ class WalkForegroundService : Service(), WalkLive.Controller {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .apply {
+                // A walk of 1,000+ steps in one go: the creativity line (Oppezzo 2014), once a week at most, teens too.
+                com.holysteps.app.data.StepMilestoneNotify.creativityLine(this@WalkForegroundService, r.steps)?.let { line ->
+                    setStyle(NotificationCompat.BigTextStyle().bigText(com.holysteps.app.i18n.tr("${formatMinutes(r.activeSec)} · ${unit.distanceText(r.distanceKm, 2)} · ${r.kcal} kcal. Tap to ${if (r.auto && faithMode) "say" else "see it"}.") + "\n\n" + line))
+                }
+            }
             .build()
         runCatching { com.holysteps.app.data.TeenNotify.post(this, SAVED_NOTIFICATION_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) }
     }
