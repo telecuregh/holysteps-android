@@ -375,4 +375,231 @@ class WalkCoachTest {
         assertTrue(coachLine(null, PaceBand.MODERATE).contains("active minutes"))
         assertTrue(coachLine(main, null).isNotBlank())
     }
+
+    // ── Standing still pauses the walk by itself ─────────────────────────────
+
+    /** Stands in one place for [seconds]: no footsteps, GPS wandering about with a reported speed of 0–3 km/h. */
+    private fun Sim.stand(seconds: Int) {
+        repeat(seconds) { i ->
+            t += 1000
+            val off = (i % 5 - 2) * 0.00001                       // up to about 2 m either side
+            val kmh = (i % 4).toDouble()                          // 0, 1, 2, 3 km/h of drift
+            acc.onFix(GpsFix(lat + off, lon + off, 8f, (kmh / 3.6).toFloat(), t))
+            acc.tick(t)
+        }
+    }
+
+    @Test fun standingOutdoorsWithGpsDriftStopsTheClockAndCalories() {
+        val s = outdoor()
+        s.stand(60)
+        val l = s.snap()
+        assertTrue("activeSec ${l.activeSec}", l.activeSec <= WalkAccumulator.FEET_STOPPED_MS / 1000)
+        assertEquals(0, l.kcal)
+        assertTrue(l.autoPaused)
+        assertFalse(l.paused)
+        assertNull(l.band)
+        assertEquals(Movement.STILL, l.movement)
+        assertTrue("stillSec ${l.stillSec}", l.stillSec >= 52)
+        assertTrue(l.coach.startsWith("Not moving"))
+        assertTrue("distance ${l.distanceM}", l.distanceM < 3.0)
+        val r = s.acc.finish(s.t, 1L, "still")
+        assertEquals(0, r.kcal)
+        assertTrue(r.bandSec.all { it == 0 })
+        assertEquals(0, r.movingSec)
+    }
+
+    @Test fun gpsSpeedWithoutFootstepsIsNeverWalking() {
+        val s = outdoor()
+        // A steady 3 km/h from the GPS (drift or a slow slide) with no footsteps at all: not a walk.
+        repeat(30) { s.t += 1000; s.lat += 0.83 / 111_320.0; s.acc.onFix(GpsFix(s.lat, s.lon, 8f, 0.83f, s.t)); s.acc.tick(s.t) }
+        val l = s.snap()
+        assertNull(l.band)
+        assertEquals(0, l.kcal)
+        assertTrue(l.activeSec <= 8)
+        assertNotEquals(Movement.WALKING, l.movement)
+    }
+
+    @Test fun standingAfterWalkingPausesAfterTheGraceAndAddsNoCalories() {
+        val s = outdoor()
+        s.go(60, 1.5, 105)
+        val walked = s.snap()
+        assertEquals(60, walked.activeSec)
+        assertFalse(walked.autoPaused)
+        s.stand(60)
+        val stood = s.snap()
+        assertTrue("grew ${stood.activeSec - walked.activeSec}", stood.activeSec - walked.activeSec <= 8)
+        assertTrue(stood.autoPaused)
+        // Calories may only grow during the few seconds of grace (the feet were moving moments ago).
+        val graceKcal = stood.kcal - walked.kcal
+        assertTrue("kcal while standing $graceKcal", graceKcal <= 1)
+        val kcalAtPause = stood.kcal
+        s.stand(60)
+        assertEquals(kcalAtPause, s.snap().kcal)
+        assertEquals(stood.activeSec, s.snap().activeSec)
+    }
+
+    @Test fun standingIndoorsStopsTheClockToo() {
+        val acc = WalkAccumulator(WalkVenue.INDOOR, FREE_WALK, WalkBody(), 0L, 0L)
+        var t = 0L
+        acc.onSteps(1000, t)                                    // the first reading: only where counting starts
+        repeat(60) { t += 1000; acc.onSteps(1000, t); acc.tick(t) }
+        val l = acc.snapshot(t)
+        assertTrue("activeSec ${l.activeSec}", l.activeSec <= 8)
+        assertEquals(0, l.kcal)
+        assertTrue(l.autoPaused)
+        assertNull(l.band)
+        assertEquals(0, l.steps)
+    }
+
+    @Test fun walkingAtCadence100CountsTimeAndActiveCalories() {
+        val acc = WalkAccumulator(WalkVenue.INDOOR, FREE_WALK, WalkBody(weightKg = 70), 0L, 0L)
+        var t = 0L; var f = 0.0
+        repeat(600) { t += 1000; f += 100 / 60.0; acc.onSteps(1000 + f.toLong(), t); acc.tick(t) }
+        val l = acc.snapshot(t)
+        assertEquals(600, l.activeSec)
+        assertFalse(l.autoPaused)
+        assertEquals(PaceBand.MODERATE, l.band)
+        // Ten minutes on a treadmill at the speed 100 steps a minute works out to, less the 1 MET of rest.
+        val kmh = WalkBody(weightKg = 70).kmhAt(100)
+        val expected = WalkEnergy.activeKcal(WalkEnergy.walkingMet(kmh, treadmill = true), 70.0, 600.0)
+        assertEquals(expected, l.kcal.toDouble(), 2.0)
+        assertTrue(l.kcal < WalkEnergy.kcal(WalkEnergy.walkingMet(kmh, treadmill = true), 70.0, 600.0))
+    }
+
+    @Test fun walkingAgainAfterStandingCarriesOnByItself() {
+        val s = outdoor()
+        s.go(60, 1.5, 105)
+        s.stand(60)
+        val stood = s.snap()
+        assertTrue(stood.autoPaused)
+        s.go(60, 1.5, 105)
+        val l = s.snap()
+        assertFalse(l.autoPaused)
+        assertFalse(l.paused)
+        assertNotNull(l.band)
+        // Back on the clock within a couple of seconds of the first footsteps.
+        assertTrue("resumed ${l.activeSec - stood.activeSec}", l.activeSec - stood.activeSec >= 56)
+        assertTrue(l.kcal > stood.kcal)
+        assertEquals(Movement.WALKING, l.movement)
+    }
+
+    @Test fun shiftingFromFootToFootDoesNotRestartTheClock() {
+        val s = outdoor()
+        s.go(30, 1.5, 105)
+        s.stand(30)
+        val a = s.snap()
+        // One stray step while standing.
+        s.go(1, 0.0, 60)
+        s.stand(20)
+        val b = s.snap()
+        assertTrue(b.autoPaused)
+        assertTrue("grew ${b.activeSec - a.activeSec}", b.activeSec - a.activeSec <= 1)
+        assertEquals(a.kcal, b.kcal)
+    }
+
+    @Test fun manualPauseStillWorksAndIsNotTheSelfPause() {
+        val s = outdoor()
+        s.go(30, 1.5, 105)
+        s.acc.pause(s.t)
+        val a = s.snap()
+        assertTrue(a.paused)
+        assertFalse(a.autoPaused)
+        assertEquals("Paused", a.coach)
+        s.go(60, 1.5, 105)                                         // walking while paused counts for nothing
+        assertEquals(a.activeSec, s.snap().activeSec)
+        assertEquals(a.kcal, s.snap().kcal)
+        s.acc.resume(s.t)
+        s.go(30, 1.5, 105)
+        assertEquals(60, s.snap().activeSec)
+    }
+
+    @Test fun aVehicleIsStillAVehicleNotStanding() {
+        val s = outdoor()
+        s.go(40, 1.5, 105)
+        s.go(40, 20.0, 0)                                          // riding at 72 km/h, no footsteps
+        val l = s.snap()
+        assertEquals(Movement.VEHICLE, l.movement)
+        assertFalse(l.autoPaused)
+        assertTrue(l.vehicleSec > 15)
+        assertTrue(l.coach.contains("vehicle"))
+    }
+
+    @Test fun activeCaloriesLeaveOutRest() {
+        assertEquals(WalkEnergy.kcal(2.8, 70.0, 3600.0), WalkEnergy.activeKcal(3.8, 70.0, 3600.0), 1e-9)
+        assertEquals(0.0, WalkEnergy.activeKcal(1.0, 70.0, 3600.0), 0.0)
+        assertEquals(0.0, WalkEnergy.activeKcal(0.5, 70.0, 3600.0), 0.0)
+    }
+
+    @Test fun movingTimeAndTotalTimeWithSelfPausedStanding() {
+        val bands = listOf(0, 0, 600, 0, 0)
+        // A new walk: 600 s on the clock, all of it at a pace, and 120 s standing off the clock.
+        val r = WalkRecord("a", 0L, 1L, WalkVenue.OUTDOOR, "free", 600, 120, 800, 1000, bands, 4.8, null, null, null, 30, true, "")
+        assertEquals(600, r.movingSec)
+        assertEquals(720, r.totalSec)
+        // An older walk, where standing was counted on the clock.
+        val old = WalkRecord("b", 0L, 1L, WalkVenue.OUTDOOR, "free", 720, 120, 800, 1000, bands, 4.8, null, null, null, 30, true, "")
+        assertEquals(600, old.movingSec)
+        assertEquals(720, old.totalSec)
+    }
+
+    // ── No footsteps to read (no step counter, or Physical activity not allowed) ──
+
+    private fun noStepsOutdoor() = Sim(WalkAccumulator(WalkVenue.OUTDOOR, FREE_WALK, WalkBody(), 1_700_000_000_000L, 1_000L).also { it.stepSensor = false })
+
+    @Test fun withoutFootstepsOutdoorsWalkingByGpsStillCounts() {
+        val s = noStepsOutdoor()
+        s.go(120, 1.4, 0)                                          // 5 km/h by GPS, no step readings
+        val l = s.snap()
+        assertTrue(l.noSteps)
+        assertTrue("activeSec ${l.activeSec}", l.activeSec >= 100)
+        assertFalse(l.autoPaused)
+        assertNotNull(l.band)
+        assertTrue(l.kcal > 0)
+        assertTrue("distance ${l.distanceM}", l.distanceM > 120.0)
+    }
+
+    @Test fun withoutFootstepsOutdoorsGpsDriftBelowTheFloorIsStanding() {
+        val s = noStepsOutdoor()
+        s.go(60, 1.4, 0)
+        val walked = s.snap()
+        s.stand(60)                                                // drift of 0–3 km/h, about 1.5 in the middle
+        val l = s.snap()
+        assertTrue(l.autoPaused)
+        assertTrue("grew ${l.activeSec - walked.activeSec}", l.activeSec - walked.activeSec <= 12)
+        val k = l.kcal
+        s.stand(60)
+        assertEquals(k, s.snap().kcal)
+        assertEquals(l.activeSec, s.snap().activeSec)
+    }
+
+    @Test fun withoutFootstepsIndoorsTheClockRunsAtTheSlowestWalk() {
+        val acc = WalkAccumulator(WalkVenue.INDOOR, FREE_WALK, WalkBody(weightKg = 70), 0L, 0L)
+        acc.stepSensor = false
+        var t = 0L
+        repeat(600) { t += 1000; acc.tick(t) }
+        val l = acc.snapshot(t)
+        assertTrue(l.noSteps)
+        assertEquals(600, l.activeSec)
+        assertFalse(l.autoPaused)
+        assertEquals(WalkEnergy.activeKcal(WalkEnergy.STROLL_MET, 70.0, 600.0), l.kcal.toDouble(), 1.0)
+        val r = acc.finish(t, 1L, "nosteps")
+        assertEquals(600, r.movingSec)
+        assertEquals(600, r.bandSec[PaceBand.STROLL.ordinal])
+    }
+
+    @Test fun withoutFootstepsOrLocationOutdoorsTheClockStillRuns() {
+        val acc = WalkAccumulator(WalkVenue.OUTDOOR, FREE_WALK, WalkBody(), 0L, 0L)
+        acc.stepSensor = false
+        acc.gpsAvailable = false
+        var t = 0L
+        repeat(120) { t += 1000; acc.tick(t) }
+        assertEquals(120, acc.snapshot(t).activeSec)
+        assertTrue(acc.snapshot(t).kcal > 0)
+    }
+
+    @Test fun withAStepCounterTheFallbackNoteIsNotShown() {
+        val s = outdoor()
+        s.go(10, 1.4, 100)
+        assertFalse(s.snap().noSteps)
+    }
 }

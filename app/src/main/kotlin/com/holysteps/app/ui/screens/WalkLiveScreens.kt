@@ -502,6 +502,7 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
         Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val b = live.band
             if (live.paused) Chip("Paused", Color(0xFF94A3B8))
+            else if (live.autoPaused) Chip("Paused · not moving", standingColor())
             else if (b != null) Chip(b.label, paceColor(b.ordinal))
             else Chip("Standing", standingColor())
             if (live.movement == Movement.RUNNING) Chip("Running", HarmonyGoldButton)
@@ -517,6 +518,10 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
         if (live.venue == WalkVenue.INDOOR || live.gps == GpsState.NOT_USED) {
             Spacer(Modifier.height(6.dp))
             Text("Distance is estimated from your steps and stride.", color = TextSubtle, fontSize = 11.sp)
+        }
+        if (live.noSteps) {
+            Spacer(Modifier.height(6.dp))
+            Text("Turn on Physical activity for HolySteps so it can tell when you stop.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
         }
 
         if (live.venue == WalkVenue.OUTDOOR && !com.holysteps.app.data.TeenMode.isTeen) {

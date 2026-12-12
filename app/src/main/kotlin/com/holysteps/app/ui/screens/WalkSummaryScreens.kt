@@ -155,7 +155,7 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
         Spacer(Modifier.height(6.dp))
         Text(
             (if (record.venue == WalkVenue.INDOOR || !record.hasRoute) "Distance estimated from steps and stride. " else "") +
-                "Calories are the total for the walk, including what your body burns at rest.",
+                "Active calories, counted while you move.",
             color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp
         )
         // Share the walk as a picture with the short link. A walk with a route opens the privacy-safe share sheet
@@ -201,7 +201,7 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
             Spacer(Modifier.height(10.dp))
             BandBar(record.bandSec, record.stillSec)
             Spacer(Modifier.height(10.dp))
-            val total = (record.activeSec).coerceAtLeast(1)
+            val total = record.totalSec.coerceAtLeast(1)
             PaceBand.entries.forEachIndexed { i, b ->
                 val s = record.bandSec.getOrElse(i) { 0 }
                 if (s > 0) Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -60,8 +60,8 @@ fun walkCheck(r: WalkRecord, unit: DistanceUnit): List<CheckLine> {
     if (r.venue == WalkVenue.OUTDOOR && !r.hasRoute) {
         out += CheckLine("📍", "No route", "Distance is estimated from your steps. Allow location for a measured distance and a map.", CheckTone.TIP)
     }
-    if (r.activeSec > 0 && r.stillSec * 100 / r.activeSec >= 20) {
-        out += CheckLine("⏸️", "Stopped for ${formatMinutes(r.stillSec)}", "That is ${r.stillSec * 100 / r.activeSec}% of the walk (traffic lights, phone calls, or stops to look around).", CheckTone.OK)
+    if (r.totalSec > 0 && r.stillSec * 100 / r.totalSec >= 20) {
+        out += CheckLine("⏸️", "Stopped for ${formatMinutes(r.stillSec)}", "That is ${r.stillSec * 100 / r.totalSec}% of the walk (traffic lights, phone calls, or stops to look around).", CheckTone.OK)
     }
     if (r.runSec >= 60) out += CheckLine("🏃", "You ran for ${formatMinutes(r.runSec)}", "Running is vigorous activity, which health guidelines count double.", CheckTone.OK)
     if (r.vehicleSec >= 60) out += CheckLine("🚗", "${formatMinutes(r.vehicleSec)} in a vehicle", "The phone noticed it and left that time and distance out of your walk.", CheckTone.OK)

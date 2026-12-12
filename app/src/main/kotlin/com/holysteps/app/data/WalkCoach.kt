@@ -19,8 +19,13 @@ import kotlin.math.sqrt
 //  - Intensity. Moderate starts at 3 METs and vigorous at 6, the lines the health guidelines draw. On the ground that
 //    is 4.0 km/h (2.5 mph) and about 7.0 km/h; by step rate it is 100 and 130 steps a minute (the CADENCE-Adults
 //    studies; the same two numbers Google Fit goes by). "Brisk" starts at 5.6 km/h (3.5 mph) or 120 steps a minute.
-//  - Calories. The MET value for the speed actually walked or run, from the 2024 Adult Compendium of Physical
-//    Activities, times body weight and time. An estimate: it knows nothing of age, sex, fitness, hills or heart rate.
+//  - Calories. Active calories, the way phone health apps count "active energy": the MET value for the speed actually
+//    walked or run (2024 Adult Compendium of Physical Activities) less the 1 MET the body burns at rest anyway, times
+//    body weight and time, and only while the walker is moving on foot. An estimate: it knows nothing of age, sex,
+//    fitness, hills or heart rate.
+//  - Standing still. No new footsteps for 8 seconds (and not in a vehicle) pauses the walk by itself: the clock stops and
+//    no calories are added until the feet move again. GPS speed on its own, with no footsteps, is never walking: a
+//    standing phone's position drifts.
 //  - Step length. Steps get longer as the pace picks up, so distance worked out from steps follows the step rate, and
 //    the walker's own step length is learned from their GPS walks, the way a watch calibrates itself.
 //  - "Active minutes" are minutes at moderate pace or above with vigorous minutes counted twice, which is how the
@@ -79,8 +84,14 @@ private fun between(table: Array<Pair<Double, Double>>, x: Double): Double {
  * of them is read off the line joining them, so a small change of pace never makes the calories jump.
  */
 object WalkEnergy {
-    /** Standing between steps: "standing, fidgeting" in the Compendium (07041). */
+    /** Standing between steps: "standing, fidgeting" in the Compendium (07041). Effort only: a walk's calories add nothing for standing. */
     const val STILL_MET = 1.5
+
+    /** Resting energy, 1 MET, which active calories leave out. */
+    const val REST_MET = 1.0
+
+    /** The slowest walking the Compendium lists: strolling, under 2.0 mph (17151). Used when no footsteps can be read. */
+    const val STROLL_MET = 2.3
 
     /**
      * Calories for all-day steps, for each kilogram of body weight and each kilometer: the Compendium's values divided
@@ -153,6 +164,9 @@ object WalkEnergy {
 
     /** Calories for [seconds] at [met] for someone weighing [kg]. */
     fun kcal(met: Double, kg: Double, seconds: Double): Double = met * kg * seconds / 3600.0
+
+    /** Active calories for [seconds] at [met]: what the movement costs above resting, (MET − 1) × kg × hours. */
+    fun activeKcal(met: Double, kg: Double, seconds: Double): Double = kcal((met - REST_MET).coerceAtLeast(0.0), kg, seconds)
 
     /** Calories for a day's [steps], from the distance they cover and body weight. */
     fun stepsKcal(steps: Int, body: WalkBody): Int =
@@ -491,7 +505,11 @@ data class LiveWalk(
     val movement: Movement = Movement.STILL,
     val vehicleSec: Int = 0,
     /** Started by the phone noticing movement, not by a tap. */
-    val auto: Boolean = false
+    val auto: Boolean = false,
+    /** Paused by itself: no new footsteps for a few seconds (not the Pause button, which is [paused]). */
+    val autoPaused: Boolean = false,
+    /** No footsteps can be read (no step counter, or Physical activity not allowed): stopping is judged by GPS alone. */
+    val noSteps: Boolean = false
 ) {
     val last: RoutePoint? get() = route.lastOrNull()
 }
@@ -523,7 +541,10 @@ class WalkAccumulator(
         const val CADENCE_WINDOW_MS = 30_000L
         /** The step sensor reports as steps happen; this long with none means the feet have stopped. */
         const val STALE_STEP_MS = 12_000L
-        /** No step for this long and GPS movement stops counting as distance (standing around while the GPS wanders). */
+        /**
+         * No new footstep for this long and the walker is standing: GPS movement stops counting as distance (the GPS
+         * wanders), and the walk pauses itself (no clock, no calories) until the feet move again.
+         */
         const val FEET_STOPPED_MS = 8_000L
         const val MIN_CADENCE_WINDOW_MS = 8_000L
         const val MAX_TICK_GAP_MS = 30_000L
@@ -537,6 +558,13 @@ class WalkAccumulator(
         /** Below this speed (and with almost no steps) the walker is standing, not walking. */
         const val STILL_KMH = 1.0
         const val STILL_CADENCE = 20
+        /**
+         * Footsteps in the last [FEET_STOPPED_MS] that take a self-paused walk off pause: 3 in 8 seconds is a step rate of
+         * at least [STILL_CADENCE], so shifting from one foot to the other doesn't restart the clock.
+         */
+        const val RESUME_STEPS = 3
+        /** Without footsteps to go by, outdoors: moving only at this GPS speed or more (over the speed window), above drift. */
+        const val NO_STEPS_MOVING_KMH = 2.5
         /** A walk has to give GPS and the step counter this much to compare before it says anything about step length. */
         const val LEARN_MIN_M = 500.0
         const val LEARN_MIN_STEPS = 500
@@ -554,6 +582,12 @@ class WalkAccumulator(
 
     private var lastTickMs = startTMs
     private var paused = false
+    /** The walk is paused by itself because the feet have stopped (see [FEET_STOPPED_MS]). */
+    private var notMoving = false
+    /** When the walk started or was last resumed: the clock runs for [FEET_STOPPED_MS] from here before any step. */
+    private var clockRefMs = startTMs
+    /** Time spent paused by itself, not counted on the walk's clock (it goes to [stillSec]). */
+    private var idleMs = 0L
     private var segment = 0
     private var activeMs = 0L
 
@@ -585,6 +619,10 @@ class WalkAccumulator(
     private var steps = 0
     private val stepSamples = ArrayDeque<Pair<Long, Long>>()
     private var lastStepMs = -1L
+    /** When the step count last went up (a real footstep, not just a reading); -1 before the first. */
+    private var footMs = -1L
+    /** Recent footsteps (when, how many), for [RESUME_STEPS]. */
+    private val feet = ArrayDeque<Pair<Long, Int>>()
     /** Meters worked out from steps, for every stretch GPS did not measure (indoors: the whole walk). */
     private var stepDistM = 0.0
     /** The part of [stepDistM] added since GPS last had a usable position; 0 while GPS is keeping up. */
@@ -677,8 +715,9 @@ class WalkAccumulator(
             distSamples.addLast(f.tMs to distanceM)
             return
         }
-        // Footsteps have stopped: whatever the GPS says now is drift, not walking. Follow the position, add nothing.
-        if (lastStepMs >= 0 && f.tMs - lastStepMs > FEET_STOPPED_MS) {
+        // No footsteps (they have stopped, or none yet): whatever the GPS says now is drift, not walking. Follow the
+        // position, add nothing.
+        if (!feetOn(f.tMs) || notMoving) {
             lastFix = f
             distSamples.addLast(f.tMs to distanceM)
             return
@@ -697,7 +736,7 @@ class WalkAccumulator(
         // For speed, the meters not yet counted are included, so the reading doesn't jump each time some are. (Only
         // while footsteps vouch for the movement: on a phone with no step sensor a standing walker's GPS wobble would
         // read as a slow walk.)
-        distSamples.addLast(f.tMs to (if (counted || lastStepMs < 0) distanceM else distanceM + d))
+        distSamples.addLast(f.tMs to (if (counted || !stepSensor) distanceM else distanceM + d))
         while (distSamples.size > 2 && f.tMs - distSamples.first().first > SPEED_WINDOW_MS * 2) distSamples.removeFirst()
     }
 
@@ -711,6 +750,19 @@ class WalkAccumulator(
         if (vehicleHint && !wasVehicle) { lastFix = null; distSamples.clear(); fixSpeeds.clear() }
         if (!vehicleHint && wasVehicle) { segment++; lastFix = null; distSamples.clear(); fixSpeeds.clear() }
     }
+
+    /**
+     * False when no footsteps can be read (no step counter, or Physical activity not allowed). Then outdoors the walker
+     * counts as moving only at [NO_STEPS_MOVING_KMH] or more by GPS, and indoors the clock runs as it always did, at the
+     * slowest walking pace. With a step counter, footsteps decide.
+     */
+    @Volatile var stepSensor: Boolean = true
+
+    /** Neither footsteps nor GPS to go by (indoors, or outdoors without location): the clock runs, at the slowest walk. */
+    private fun clockOnly(): Boolean = !stepSensor && (venue == WalkVenue.INDOOR || !gpsAvailable)
+
+    /** Real footsteps in the last [FEET_STOPPED_MS] (always true without a step counter, where GPS has to do). */
+    private fun feetOn(tMs: Long): Boolean = !stepSensor || (footMs >= 0 && tMs - footMs <= FEET_STOPPED_MS)
 
     /** GPS is measuring the walk right now: outdoors, with a usable position in the last few seconds. */
     private fun gpsCovers(tMs: Long): Boolean =
@@ -729,6 +781,9 @@ class WalkAccumulator(
         if (prev < 0 || total <= prev) return
         val added = (total - prev).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         steps += added
+        footMs = tMs
+        feet.addLast(tMs to added)
+        while (feet.isNotEmpty() && tMs - feet.first().first > FEET_STOPPED_MS) feet.removeFirst()
         // Where GPS is not measuring (indoors, before the first position, in a building or a tunnel) the steps are the
         // distance: each one as long as a step is at the rate the feet are landing.
         if (inVehicleGps || vehicleHint || gpsCovers(tMs)) return
@@ -747,6 +802,8 @@ class WalkAccumulator(
         if (!paused) return
         paused = false
         lastTickMs = tMs
+        clockRefMs = tMs                  // the clock runs from here, as at the start, until the feet say otherwise
+        notMoving = false
         lastFix = null                    // the walker may have moved while paused: don't count the jump
         distSamples.clear()
         fixSpeeds.clear()
@@ -772,28 +829,54 @@ class WalkAccumulator(
             vehicleSec += (gap / 1000).toInt()
             movement = Movement.VEHICLE
             currentBand = null
+            notMoving = false
             blockStartMs = -1L
+            return
+        }
+        // GPS speed with no footsteps behind it is drift, not walking (a vehicle is still a vehicle).
+        val classified = classifyMovement(speed, cad).let { if (it != Movement.VEHICLE && !feetOn(tMs)) Movement.STILL else it }
+        // Standing: no new footstep for a few seconds (from the start or a resume, the clock gets that long to see the
+        // first), and not riding. The walk pauses itself: no clock, no calories, no pace. It carries on by itself once
+        // the feet are walking again ([RESUME_STEPS] in the last few seconds).
+        notMoving = classified != Movement.VEHICLE && if (stepSensor) {
+            if (notMoving) feet.filter { tMs - it.first <= FEET_STOPPED_MS }.sumOf { it.second } < RESUME_STEPS
+            else tMs - max(clockRefMs, footMs) > FEET_STOPPED_MS
+        } else !clockOnly() && (speedKmhAt(tMs, cautious = true) ?: 0.0) < NO_STEPS_MOVING_KMH
+        if (notMoving) {
+            movement = Movement.STILL
+            currentBand = null
+            blockStartMs = -1L
+            val idleBefore = (idleMs / 1000).toInt()
+            idleMs += gap
+            stillSec += (idleMs / 1000).toInt() - idleBefore
             return
         }
         val before = (activeMs / 1000).toInt()
         activeMs += gap
         val secs = (activeMs / 1000).toInt() - before
-        movement = classifyMovement(speed, cad)
+        movement = classified
         if (movement == Movement.RUNNING) runSec += secs
         // Faster than anyone walks, at a walker's step rate: wheels or a ride are doing the work (a bike, a scooter, the
-        // first seconds in a car), so the effort is judged by the feet alone.
+        // first seconds in a car), so the effort is judged by the feet alone. And GPS speed with no footsteps behind it
+        // is drift, not walking.
         val measured = speed?.takeUnless { movement == Movement.WALKING && cad != null && it > MAX_WALK_KMH }
+            ?.takeIf { feetOn(tMs) }
         // The speed that effort is judged by: GPS when it is measuring, otherwise the speed the step rate works out to.
         val kmh = measured ?: cad?.takeIf { it >= STILL_CADENCE }?.let { body.kmhAt(it) }
         // Running from 4 mph up is vigorous whatever band its speed falls in, so it lands in the top one. (A jog slower
         // than that is judged by its speed, like a walk.)
         val vigorousRun = movement == Movement.RUNNING && (kmh == null || kmh >= WalkEnergy.RUN_MIN_KMH)
         val band = bandFor(measured, cad)?.let { if (vigorousRun) PaceBand.POWER else it }
+            ?: PaceBand.STROLL.takeIf { clockOnly() }   // nothing to measure: the slowest walk
         currentBand = band
-        // Calories: what that speed costs, for this person's weight, for the time since the last tick.
-        val met = if (band == null) WalkEnergy.STILL_MET
-        else WalkEnergy.met(kmh ?: band.minKmh, running = movement == Movement.RUNNING, treadmill = venue == WalkVenue.INDOOR)
-        kcal += WalkEnergy.kcal(met, body.kg, gap / 1000.0)
+        // Active calories: what that speed costs above resting, for this person's weight, for the time since the last
+        // tick. Nothing without a pace band (no footsteps to show for it).
+        if (clockOnly()) {
+            kcal += WalkEnergy.activeKcal(WalkEnergy.STROLL_MET, body.kg, gap / 1000.0)
+        } else if (band != null) {
+            val met = WalkEnergy.met(kmh ?: band.minKmh, running = movement == Movement.RUNNING, treadmill = venue == WalkVenue.INDOOR)
+            kcal += WalkEnergy.activeKcal(met, body.kg, gap / 1000.0)
+        }
         learn(tMs, onFoot = measured != null)
         if (secs > 0) {
             val cursor = plan.cursorAt(before)       // the phase the walker was in when these seconds began
@@ -810,6 +893,7 @@ class WalkAccumulator(
         }
     }
 
+    /** [speedKmh] is GPS speed only where footsteps back it up (or the phone has no step counter). */
     private fun bandFor(speedKmh: Double?, cadence: Int?): PaceBand? {
         if (venue == WalkVenue.OUTDOOR && speedKmh != null) {
             if (speedKmh < STILL_KMH && (cadence ?: 0) < STILL_CADENCE) return null
@@ -867,7 +951,7 @@ class WalkAccumulator(
      * of those is used whenever it tells the same story as the distance. When it doesn't (a phone that reports no
      * speed, or a stuck one), the distance decides.
      */
-    private fun speedKmhAt(tMs: Long): Double? {
+    private fun speedKmhAt(tMs: Long, cautious: Boolean = false): Double? {
         if (venue != WalkVenue.OUTDOOR) return null
         if (lastGoodFixMs < 0 || tMs - lastGoodFixMs > STALE_FIX_MS) return null
         val newest = distSamples.lastOrNull() ?: return null
@@ -881,6 +965,9 @@ class WalkAccumulator(
             return reported ?: if (fs != null && fs >= 0f) fs * 3.6 else null
         }
         if (reported == null) return byDistance
+        // Cautious (no footsteps to vouch for the movement): the lower of the two, so a wandering position on a phone
+        // that stands still, whose own speed reads near zero, isn't taken for walking.
+        if (cautious) return minOf(reported, byDistance)
         return if (abs(reported - byDistance) <= max(1.5, 0.35 * byDistance)) reported else byDistance
     }
 
@@ -918,7 +1005,8 @@ class WalkAccumulator(
 
     @Synchronized fun snapshot(tMs: Long): LiveWalk {
         val elapsed = (activeMs / 1000).toInt()
-        val speed = if (paused) null else speedKmhAt(tMs)
+        val idle = !paused && notMoving
+        val speed = if (paused || idle) null else speedKmhAt(tMs)
         val cad = if (paused) null else cadenceAt(tMs)
         val cursor = plan.cursorAt(elapsed)
         // No measured speed (indoors, or GPS has lost its position): the speed the step rate works out to.
@@ -926,17 +1014,19 @@ class WalkAccumulator(
         return LiveWalk(
             started = true, paused = paused, venue = venue, plan = plan,
             activeSec = elapsed, distanceM = displayDistanceM(), steps = steps,
-            speedKmh = speed ?: indoorKmh, cadence = cad, band = if (paused) null else currentBand,
+            speedKmh = if (idle) null else speed ?: indoorKmh, cadence = cad, band = if (paused) null else currentBand,
             cursor = cursor, route = route.toList(), gps = gpsState(tMs),
             accuracyM = lastAccuracy,
             coach = when {
                 paused -> "Paused"
+                idle -> "Not moving. The walk clock and calories carry on when you walk again."
                 movement == Movement.VEHICLE -> "You seem to be in a vehicle. Your walk is on hold and will carry on when you're on foot."
                 movement == Movement.RUNNING && currentBand == PaceBand.POWER -> "Running. Each minute counts as two active minutes."
                 else -> coachLine(cursor.phase, currentBand)
             },
             kcal = kcal.roundToInt(), bandSec = bandSec.toList(), stillSec = stillSec,
-            movement = if (paused) Movement.STILL else movement, vehicleSec = vehicleSec, auto = auto
+            movement = if (paused) Movement.STILL else movement, vehicleSec = vehicleSec, auto = auto,
+            autoPaused = idle, noSteps = !stepSensor
         )
     }
 
@@ -945,7 +1035,7 @@ class WalkAccumulator(
         tickLocked(tMs)
         val elapsed = (activeMs / 1000).toInt()
         val dist = displayDistanceM()
-        val moving = (elapsed - stillSec).coerceAtLeast(0)
+        val moving = bandSec.sum().coerceAtMost(elapsed)
         val avgKmh = if (moving > 0) dist / moving * 3.6 else 0.0
         val cursor = plan.cursorAt(elapsed)
         val warmNeeded = plan.hasWarmUp
@@ -999,7 +1089,14 @@ data class WalkRecord(
     /** The walker's comfortable-pace step length as this walk's GPS measured it, in millimeters; 0 when it couldn't. */
     val stepMm: Int = 0
 ) {
-    val movingSec: Int get() = (activeSec - stillSec).coerceAtLeast(0)
+    /**
+     * Seconds actually walking: the time at a pace. (Every second on the walk's clock goes to a pace band or to
+     * [stillSec]; since walks pause themselves when the feet stop, [stillSec] also holds time off the clock, so it is
+     * not simply taken away from [activeSec].) Records with no pace breakdown fall back to the clock less standing.
+     */
+    val movingSec: Int get() = bandSec.sum().takeIf { it > 0 }?.coerceAtMost(activeSec) ?: (activeSec - stillSec).coerceAtLeast(0)
+    /** The whole walk, standing included: every second went to a pace band or to standing. */
+    val totalSec: Int get() = max(activeSec, bandSec.sum() + stillSec)
     val distanceKm: Double get() = distanceM / 1000.0
     /** Seconds at moderate intensity (the Moderate and Brisk bands). */
     val moderateSec: Int get() = PaceBand.entries.filter { it.counts && !it.vigorous }.sumOf { bandSec.getOrElse(it.ordinal) { 0 } }

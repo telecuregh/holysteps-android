@@ -23999,5 +23999,10 @@
 "After breakfast": "Después del desayuno",
 "After lunch": "Después del almuerzo",
 "After dinner": "Después de la cena",
-"One note a day at most when you reach a step milestone, with the research behind it": "Una nota al día como máximo cuando alcanzas un hito de pasos, con la investigación que lo respalda"
+"One note a day at most when you reach a step milestone, with the research behind it": "Una nota al día como máximo cuando alcanzas un hito de pasos, con la investigación que lo respalda",
+"Active calories, counted while you move.": "Calorías activas, contadas mientras te mueves.",
+"Paused · not moving": "En pausa · sin moverte",
+"Turn on Physical activity for HolySteps so it can tell when you stop.": "Activa Actividad física para HolySteps para que sepa cuándo te detienes.",
+"Not moving. The walk clock and calories carry on when you walk again.": "Sin moverte. El reloj de la caminata y las calorías siguen cuando vuelvas a caminar.",
+"Distance estimated from steps and stride. Active calories, counted while you move.": "Distancia estimada a partir de los pasos y la zancada. Calorías activas, contadas mientras te mueves."
 }

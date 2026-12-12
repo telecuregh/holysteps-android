@@ -193,6 +193,12 @@ class WalkForegroundService : Service(), WalkLive.Controller {
             startElapsed = SystemClock.elapsedRealtime(); waterSent.clear()
             lastStepElapsed = startElapsed
             val a = WalkAccumulator(venue, plan, body, startWallMs, startElapsed, auto)
+            // With a step counter it may read, footsteps decide whether the walker is moving (GPS alone drifts while
+            // standing). Without one, or without Physical activity, the walk falls back to GPS speed (or, indoors, the clock).
+            a.stepSensor = runCatching {
+                (getSystemService(Context.SENSOR_SERVICE) as? SensorManager)?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null &&
+                    WalkRecorder.hasActivityPermission(applicationContext)
+            }.getOrDefault(true)
             a.gpsAvailable = wantLocation && startLocation()
             planVoice = TrainingCues.WalkPlanVoice()
             prayerAloud = prayer && a.gpsAvailable && (prefs?.get(PrefKeys.PRAYER_ALOUD) ?: false)
@@ -464,6 +470,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
         val title = if (live?.auto == true) "HolySteps · walk detected" else "HolySteps"
         val text = when {
             live != null && live.paused -> "Walk paused"
+            live != null && live.autoPaused -> "Paused · not moving"
             live != null -> "${formatClock(live.activeSec)} · ${unit.distanceText(live.distanceM / 1000.0, 2)} · %,d steps".format(live.steps)
             sessionSteps > 0 -> "Recording your walk · %,d steps".format(sessionSteps)
             else -> "Recording your walk"
@@ -500,7 +507,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
                 if (Build.VERSION.SDK_INT >= 36) {
                     val extras = Bundle()
                     extras.putBoolean("android.requestPromotedOngoing", true)
-                    if (live != null && !live.paused) extras.putString("android.shortCriticalText", chipClock(live.activeSec))
+                    if (live != null && !live.paused && !live.autoPaused) extras.putString("android.shortCriticalText", chipClock(live.activeSec))
                     addExtras(extras)
                 }
             }

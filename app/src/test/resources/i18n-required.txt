@@ -15146,3 +15146,8 @@ After breakfast
 After lunch
 After dinner
 One note a day at most when you reach a step milestone, with the research behind it
+Active calories, counted while you move.
+Distance estimated from steps and stride. Active calories, counted while you move.
+Paused · not moving
+Not moving. The walk clock and calories carry on when you walk again.
+Turn on Physical activity for HolySteps so it can tell when you stop.
