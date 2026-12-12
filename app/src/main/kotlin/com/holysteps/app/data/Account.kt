@@ -211,11 +211,9 @@ object Account {
             if (!user.isAnonymous) return@withContext fail("This phone is already signed in to an account.")
 
             // Backup first: the account is how a new phone finds it.
-            val code = Backup.recoveryCode(ctx)?.let { existing ->
-                // A code kept only for backup files: the account needs the daily cloud backup, so turn it on.
-                if (!Backup.cloudOn(ctx)) Backup.turnOn(ctx, existing).onFailure { return@withContext fail(it.message ?: "Backup failed. Try again.") }
-                existing
-            } ?: run {
+            // Own backup: the account needs the recovery code (to seal it for a new phone), not a server backup, so an
+            // existing code is used as it is and the person's own backup switch is left as they set it.
+            val code = Backup.recoveryCode(ctx) ?: run {
                 val c = newCode?.let { Vault.normalizeRecoveryCode(it) } ?: return@withContext fail("Turn on backup first.")
                 Backup.turnOn(ctx, c).onFailure { return@withContext fail(it.message ?: "Backup failed. Try again.") }
                 c
@@ -386,11 +384,18 @@ object Account {
         }
     }
 
-    /** One last backup before signing out. The screen asks before going on without it. */
-    suspend fun finalBackup(ctx: Context): Result<Unit> =
-        if (Backup.recoveryCode(ctx) == null) Result.success(Unit)
-        else if (!ConnectivityObserver.isOnlineNow(ctx)) fail(OFFLINE)
-        else Backup.backUpNow(ctx)
+    /**
+     * One last backup before signing out. Signing out erases this phone, and the backup file on it with it, so the
+     * backup must also have reached the person's own folder. The screen asks before going on without it.
+     */
+    suspend fun finalBackup(ctx: Context): Result<Unit> {
+        if (Backup.recoveryCode(ctx) == null) return Result.success(Unit)
+        Backup.backUpNow(ctx).onFailure { return Result.failure(it) }
+        OwnBackup.refresh(ctx)
+        return if (OwnBackup.status.value.folderState == OwnBackup.FolderState.OK) Result.success(Unit) else fail(NO_FOLDER_COPY)
+    }
+
+    const val NO_FOLDER_COPY = "Your backup is only on this phone, and signing out erases it. Choose a folder for a copy in Backup & restore first."
 
     /**
      * Signs out and removes everything HolySteps keeps on this phone (it's all in the account's backup). Android

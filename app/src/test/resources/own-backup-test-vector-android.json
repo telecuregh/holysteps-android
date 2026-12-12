@@ -1,0 +1,16 @@
+{
+  "id": "android-1",
+  "platform": "android",
+  "recoveryCode": "041061050R3GG28A1C60T3GF",
+  "recoveryCodeGrouped": "0410-6105-0R3G-G28A-1C60-T3GF",
+  "lookup": "bb8feeb28b9a6a2dc971f12ba79c06af",
+  "header": "HSB1 android 1765468800\n",
+  "createdAtSeconds": 1765468800,
+  "sealContext": "holysteps-backup-v1:bb8feeb28b9a6a2dc971f12ba79c06af",
+  "compression": "gzip",
+  "plaintextJson": "{\"v\":1,\"createdAt\":1765468800000,\"app\":\"test-vector\",\"main\":{\"step_goal\":[\"i\",8000],\"user_name\":[\"s\",\"Test\"]},\"shared\":{},\"baby\":{},\"walks\":{}}",
+  "plaintextSha256": "28a8c1f39d897a2f93130ddc03a60884c0200b03fbba038c0e00a447fa53d099",
+  "fileBase64": "SFNCMSBhbmRyb2lkIDE3NjU0Njg4MDAKSFNWAQABAgMEBQYHCAkKCzozXDBTI5pi2EFoBLNCiep/XTOdwVZDlUe6WXbvk0zUFIwj6d5tPTEVw+Jz5lwInebjA8ag9BFot8wkEWK5kd4/gO4dNVBdxbCy0wLih4jbATyO3Fvzg2gRtrFm8QvD5MINVx+HAVq+fUsj+u+iBuabFEh9PPO5uam8FyJRUXQL09wDc9qRLU4QX+ABoZ2YSS4DrqKYWdU=",
+  "note": "Made independently of the app (Python cryptography): PBKDF2-HMAC-SHA256(code, 'HolySteps backup v1', 120000, 64 bytes); key=[0:32], lookup=hex[32:48]; sealed = 'HSV'\\x01 || nonce(12) || AES-256-GCM(gzip(json), aad=sealContext). File = header || sealed.",
+  "backupAuth": "0be760e5ef3b54fc37392284ee582c4700414843efb13022fc676626499d15cc"
+}

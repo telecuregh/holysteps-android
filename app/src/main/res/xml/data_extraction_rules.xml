@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing from this app is copied to cloud backup or to another phone by Android's transfer tools:
-     it holds faith, health and wellness data that should only ever live on this device. -->
+<!-- Android 12 and later. Only ONE file of this app may go to the person's Google account backup or to a new phone:
+     their own backup file, already sealed on the phone with their recovery code (OWN-BACKUP-CONTRACT §2).
+     Everything else (faith, health and wellness data, keys, settings) stays out: with an include list, nothing else
+     is copied. Cloud backup only where the backup is end-to-end encrypted. -->
 <data-extraction-rules>
-    <cloud-backup>
-        <exclude domain="root" />
-        <exclude domain="file" />
-        <exclude domain="database" />
-        <exclude domain="sharedpref" />
-        <exclude domain="external" />
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="file" path="own-backup/HolySteps-backup.hsb" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="root" />
-        <exclude domain="file" />
-        <exclude domain="database" />
-        <exclude domain="sharedpref" />
-        <exclude domain="external" />
+        <include domain="file" path="own-backup/HolySteps-backup.hsb" />
     </device-transfer>
 </data-extraction-rules>

@@ -169,6 +169,12 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     }
 
     val gateContext = androidx.compose.ui.platform.LocalContext.current
+    // Own backup (OWN-BACKUP-CONTRACT §4): Android's restore brought this person's backup file to this new phone.
+    var ownRestoreOffer by remember { mutableStateOf(com.holysteps.app.data.OwnBackup.systemRestored(gateContext)) }
+    if (ownRestoreOffer) {
+        SkyGlass { com.holysteps.app.ui.screens.SystemRestoreOffer(onDone = { ownRestoreOffer = false }) }
+        return
+    }
     val accountOnPhone = remember { com.holysteps.app.data.Account.username(gateContext) != null }
     if (!isTeen && com.holysteps.app.data.FirstRunGate.showWelcome(state.hasCompletedOnboarding, state.hasSeenAccountPrompt, accountOnPhone, reopened = state.accountPromptTab.isNotEmpty())) {
         LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("signin") }
@@ -192,6 +198,11 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     var escrowFarewell by remember { mutableStateOf(com.holysteps.app.data.Recovery.needsEscrowFarewell(gateContext)) }
     LaunchedEffect(Unit) { com.holysteps.app.data.Recovery.retryEscrowDelete(gateContext) }
     if (escrowFarewell) com.holysteps.app.ui.screens.EscrowFarewellDialog(onDone = { escrowFarewell = false })
+    // Own backup (§3): a one-time sheet for people who used HolySteps before this update. Not in UI test runs,
+    // and never in front of a child. Never in Teen Mode (no backup in Teen Mode).
+    var ownSheet by remember(state.hasCompletedOnboarding) { mutableStateOf(!isTeen && !escrowFarewell && com.holysteps.app.data.KidsMode.savedKid(gateContext) == null &&
+        com.holysteps.app.data.OwnBackup.needsUpdateSheet(gateContext, state.hasCompletedOnboarding)) }
+    if (ownSheet && !escrowFarewell) com.holysteps.app.ui.screens.OwnBackupUpdateSheet(onDone = { ownSheet = false })
 
     val navController = rememberNavController()
     val teenFemale = state.user.gender != UserGender.MALE

@@ -49,9 +49,6 @@ fun BackupScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) { Backup.refresh(context); PlanClaim.refresh(context) }
     val status by Backup.status.collectAsState()
     val claim by PlanClaim.status.collectAsState()
-    var newCode by remember { mutableStateOf<String?>(null) }
-    var showCode by remember { mutableStateOf<String?>(null) }
-    var confirmOff by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     // Saving a backup file: the code it's locked with, then the system's "save file" picker.
@@ -72,53 +69,13 @@ fun BackupScreen(onBack: () -> Unit) {
         })
     }
 
-    newCode?.let { code ->
-        NewCodeDialog(code, onCancel = { newCode = null }, onSaved = {
-            newCode = null
-            scope.launch { message = Backup.turnOn(context, code).fold({ "Backed up. HolySteps keeps your backup up to date every hour." }, { it.message ?: "Backup failed." }) }
-        })
-    }
-    showCode?.let { code -> CodeDialog(code, onDismiss = { showCode = null }) }
-    if (confirmOff) AlertDialog(onDismissRequest = { confirmOff = false },
-        title = { Text("Turn off backup?") },
-        text = { Text("Your backup is deleted from our server. Everything stays on this phone. If you added a recovery email, HolySteps deletes its sealed copy of your recovery code too.") },
-        confirmButton = { TextButton(onClick = { confirmOff = false; scope.launch { message = Backup.turnOff(context).fold({ "Backup is off and deleted." }, { it.message ?: "Couldn't turn it off. Try again." }) } }) { Text("Turn off", color = Red) } },
-        dismissButton = { TextButton(onClick = { confirmOff = false }) { Text("Cancel") } })
     if (restoring) RestoreDialog(onDismiss = { restoring = false })
 
     Column(Modifier.fillMaxSize().background(BgDark)) {
         CareHeader("🔒 BACKUP", "Backup & restore", Green, onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
-            CareCard(tint = Green) {
-                CareTitle(if (status.on) "Backup is on" else "Keep everything safe if you change phones")
-                Spacer(Modifier.height(6.dp))
-                if (status.on) {
-                    Text(
-                        when {
-                            status.running -> "Backing up…"
-                            status.lastAt > 0 -> "Last backup: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(status.lastAt))}"
-                            else -> "Not backed up yet."
-                        }, color = TextPrimary, fontSize = 14.sp)
-                    if (status.error.isNotBlank()) Text(status.error, color = Red, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CarePill("Back up now", Green, Modifier.weight(1f), filled = true) { if (!status.running) scope.launch { message = Backup.backUpNow(context).fold({ "Backed up." }, { it.message ?: "Backup failed." }) } }
-                        CarePill("Show my code", Green, Modifier.weight(1f)) { showCode = Backup.recoveryCode(context) }
-                    }
-                } else {
-                    CareBullets(listOf(
-                        "Your settings, streaks, journals, prayers, Bible highlights, walks, medicines, health logs (cycle, blood pressure, headaches, temperature), Body & energy and the baby tracker, backed up every hour.",
-                        "Locked on this phone with a recovery code that only you have. We can't open it — unless you tick the box to let HolySteps keep a sealed copy of your code, which is what lets us help you restore.",
-                        "On a new phone, enter the code and your backup comes back. If HolySteps keeps a copy of your code, your cycle and pregnancy records also need the second key from your device keychain.",
-                    ), "✓", Green)
-                    Spacer(Modifier.height(10.dp))
-                    CarePill("Turn on backup", Green, Modifier.fillMaxWidth(), filled = true) {
-                        val existing = Backup.recoveryCode(context)
-                        if (existing != null) scope.launch { message = Backup.turnOn(context, existing).fold({ "Backup is on." }, { it.message ?: "Backup failed." }) }
-                        else newCode = Vault.newRecoveryCode()
-                    }
-                }
-            }
+            // Own backup (OWN-BACKUP-CONTRACT): the switch, "Back up now", the folder and "Restore from a file".
+            OwnBackupSection(onMessage = { message = it })
             if (message.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Text(message, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp))
@@ -156,23 +113,22 @@ fun BackupScreen(onBack: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
             CareCard {
-                CareTitle("New phone?")
-                Text("Restore a backup with your recovery code. It replaces what's on this phone now.", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
-                Spacer(Modifier.height(8.dp))
-                CarePill("Restore from a backup", Green, Modifier.fillMaxWidth()) { restoring = true }
-            }
-            Spacer(Modifier.height(12.dp))
-            CareCard {
-                CareTitle("Backup file")
-                Text("Save everything as one locked file you keep yourself: in Google Drive, in your email or on a computer. Restore it on any phone with your recovery code, even without an internet backup.",
+                CareTitle("Save a copy somewhere else")
+                Text("Save your backup file once more wherever you like: in your email, on a computer or on a USB drive. It opens on any phone with your recovery code.",
                     color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(8.dp))
-                CarePill("Save a backup file", Green, Modifier.fillMaxWidth(), filled = true) {
+                CarePill("Save a backup file", Green, Modifier.fillMaxWidth()) {
                     val code = Backup.recoveryCode(context)
                     if (code != null) { fileCode = code; saveFile.launch(Backup.fileName()) } else newFileCode = Vault.newRecoveryCode()
                 }
-                Text(if (Backup.recoveryCode(context) != null) "Locked with your recovery code — the same one your backup uses." else "You'll get a recovery code to write down first.",
-                    color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            CareCard {
+                CareTitle("Had an online backup before?")
+                Text("Older versions kept your backup on HolySteps' server. Until it's deleted, you can still restore it with your recovery code.",
+                    color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
+                Spacer(Modifier.height(8.dp))
+                CarePill("Restore with my recovery code", Green, Modifier.fillMaxWidth()) { restoring = true }
             }
             Spacer(Modifier.height(12.dp))
             CareCard {
@@ -185,20 +141,8 @@ fun BackupScreen(onBack: () -> Unit) {
                     "New-parent mood checks and safety plan, which never leave this phone.",
                 ), "•", TextMuted)
             }
-            val account by com.holysteps.app.data.Account.status.collectAsState()
-            LaunchedEffect(Unit) { com.holysteps.app.data.Account.refresh(context) }
-            if (status.on && account.username != null) {
-                Spacer(Modifier.height(12.dp))
-                // The account finds its data through this backup, so it stays on while the phone has an account.
-                Text("Backup stays on while you have a HolySteps account, because that's how your account brings your data to a new phone. To stop it, delete your account.",
-                    color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 24.dp))
-            } else if (status.on) {
-                Spacer(Modifier.height(12.dp))
-                Text("Turn off backup and delete it", color = Red, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 24.dp).clip(RoundedCornerShape(6.dp)).clickable { confirmOff = true }.padding(4.dp))
-            }
             Spacer(Modifier.height(12.dp))
-            Text("If you lose your recovery code and haven't added a recovery email, nobody can open your backup, not even us. Keep it somewhere safe, like a password manager or on paper.",
+            Text("If you lose your recovery code, nobody can open your backup, not even us. Keep it somewhere safe, like a password manager or on paper.",
                 color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 24.dp))
         }
     }
@@ -258,7 +202,8 @@ private fun copy(context: Context, text: String) {
 
 /** Entering a recovery code, checking the backup, replacing this phone's data and restarting. Used on the backup screen and in onboarding. */
 @Composable
-fun RestoreDialog(onDismiss: () -> Unit, presetCode: String? = null, presetEmail: String? = null) {
+fun RestoreDialog(onDismiss: () -> Unit, presetCode: String? = null, presetEmail: String? = null, pickFileFirst: Boolean = false,
+                  presetFile: java.io.File? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
@@ -268,7 +213,11 @@ fun RestoreDialog(onDismiss: () -> Unit, presetCode: String? = null, presetEmail
     var done by remember { mutableStateOf(false) }
     // A backup file chosen with the system's file picker, or null for the online backup.
     var fileUri by remember { mutableStateOf<android.net.Uri?>(null) }
-    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) { fileUri = uri; error = "" } }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { fileUri = uri; error = "" } else if (pickFileFirst && fileUri == null) onDismiss()
+    }
+    // "Restore from a file": the file picker opens first.
+    LaunchedEffect(pickFileFirst) { if (pickFileFirst && fileUri == null) runCatching { pickFile.launch(arrayOf("*/*")) } }
 
     // Opened with the code already known (the recovery email proved it owns this backup): look it up straight away.
     // Opened with only the email: start at "get your recovery code by email", with the code sent to it already.
@@ -335,7 +284,8 @@ fun RestoreDialog(onDismiss: () -> Unit, presetCode: String? = null, presetEmail
                             if (busy) return@CarePill
                             busy = true
                             scope.launch {
-                                runCatching { Backup.restore(context, ok.snapshot, normalized, keepBackingUp = fileUri == null) }
+                                // Own backup: whatever it came from, this phone keeps backing up with the same code.
+                                runCatching { Backup.restore(context, ok.snapshot, normalized, keepBackingUp = true) }
                                     .onSuccess {
                                         // The email that proved it owns this backup stays its recovery email here.
                                         // (A code got through "by email" here is already marked by Recovery.redeem.)
@@ -348,7 +298,7 @@ fun RestoreDialog(onDismiss: () -> Unit, presetCode: String? = null, presetEmail
                     }
                 }
                 else -> {
-                    Text(if (fileUri != null) "Backup file chosen. Enter the 24-character recovery code it was saved with."
+                    Text(if (fileUri != null || presetFile != null) "Backup file chosen. Enter the 24-character recovery code it was saved with."
                         else "Enter the 24-character recovery code you saved when you turned on backup.", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(code, { code = it.take(60) }, singleLine = true, label = { Text("Recovery code") },
@@ -365,7 +315,11 @@ fun RestoreDialog(onDismiss: () -> Unit, presetCode: String? = null, presetEmail
                             busy = true; error = ""
                             scope.launch {
                                 val uri = fileUri
-                                when (val r = if (uri != null) Backup.readFile(context, uri, normalized) else Backup.fetch(normalized)) {
+                                when (val r = when {
+                                    uri != null -> Backup.readFile(context, uri, normalized)
+                                    presetFile != null -> Backup.readFile(presetFile, normalized)
+                                    else -> Backup.fetch(normalized)
+                                }) {
                                     is Backup.Fetched.Ok -> found = r to normalized
                                     is Backup.Fetched.Failed -> error = r.message
                                 }

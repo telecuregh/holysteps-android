@@ -778,7 +778,8 @@ private fun ReadyStep(
         }
         if (readyShowsPlansCard(teen)) {
             Spacer(Modifier.height(10.dp))
-            BackupOptIn()
+            // Sign-up (OWN-BACKUP-CONTRACT §3): "Back up automatically to this phone and my cloud", on by default.
+            SignupBackupSwitch()
         }
         }
     }
@@ -818,43 +819,8 @@ internal fun readyRows(
     add(ReadyRow("🧭", "Daily coach", if (faith) "A workout, a word and a moment of calm — tuned to how you feel each day" else "A workout, a reflection and a moment of calm — tuned to how you feel each day"))
 }
 
-/** Teen Mode shows no plans card (no website prices) and no backup offer in setup (a teen's data isn't backed up). */
+/** Teen Mode shows no plans card (no website prices) and no backup switch in setup (a teen's data isn't backed up). */
 internal fun readyShowsPlansCard(teen: Boolean): Boolean = !teen
-
-/** Setup's opt-in for the encrypted backup: off unless the person turns it on here or later in Profile. */
-@Composable
-private fun BackupOptIn() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var on by remember { mutableStateOf(com.holysteps.app.data.Backup.recoveryCode(context) != null) }
-    var newCode by remember { mutableStateOf<String?>(null) }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(GreenPrimary.copy(alpha = if (on) 0.24f else 0.10f))
-            .border(1.dp, GreenPrimary.copy(alpha = if (on) 0.9f else 0.4f), RoundedCornerShape(14.dp))
-            .clickable(enabled = !on) { newCode = com.holysteps.app.data.Vault.newRecoveryCode() }
-            .padding(14.dp)
-    ) {
-        Text(
-            if (on) "Backup is on. Your data is saved every day and comes back on a new phone with your recovery code."
-            else "Lost or new phone? Tap to keep a locked backup on our server so your data can come back.",
-            color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
-        )
-        if (!on) {
-            Spacer(Modifier.height(4.dp))
-            Text("Optional. It is locked with a code only you have, so we can't read it. You can turn it on or off any time in Profile.",
-                color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
-        }
-    }
-    newCode?.let { code ->
-        NewCodeDialog(code, onCancel = { newCode = null }, onSaved = {
-            newCode = null
-            on = true
-            // The first upload may wait for sign-in; the daily backup picks it up either way.
-            scope.launch { com.holysteps.app.data.Backup.turnOn(context, code) }
-        })
-    }
-}
 
 @Composable
 private fun LifeStageOptions(selected: LifeStage?, onSelect: (LifeStage) -> Unit) {

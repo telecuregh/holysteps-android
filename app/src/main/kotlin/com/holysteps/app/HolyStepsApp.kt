@@ -37,6 +37,16 @@ class HolyStepsApp : Application() {
         com.holysteps.app.data.AppIntegrity.check(this)
         // Backup runs by itself every hour while it's on (a phone on the old daily schedule moves to hourly here).
         if (com.holysteps.app.data.Backup.cloudOn(this)) com.holysteps.app.data.Backup.schedule(this)
+        // The plan-recovery record: owed calls and the weekly refresh (never in Teen Mode, never blocking).
+        com.holysteps.app.data.PlanRecord.ensure(this)
+        // Teen Mode: no own backup either; the backup file is removed so Android's backup carries nothing of a teen's.
+        if (com.holysteps.app.data.TeenMode.isTeen) runCatching { com.holysteps.app.data.OwnBackup.removeForTeenMode(this) }
+        // Own backup: also written when the app goes to the background (nothing is written when nothing changed).
+        runCatching {
+            androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e ->
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) com.holysteps.app.data.OwnBackup.onBackground(this)
+            })
+        }
         FreedomStore.init(this)
         com.holysteps.app.data.PregnancyLoss.init(this)
         PartnerSync.init(this)

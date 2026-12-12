@@ -15,7 +15,6 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -25,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -35,8 +35,13 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Encrypted backup: everything HolySteps keeps on the phone, sealed on the phone with a key made from the person's
- * recovery code, saved on our server as unreadable bytes, and brought back on a new phone with the same code.
- * Without the code nobody, including us, can open it. Freedom is included only if the person turns that on.
+ * recovery code, and brought back on a new phone with the same code. Without the code nobody, including us, can open
+ * it. Freedom is included only if the person turns that on.
+ *
+ * Own backup (OWN-BACKUP-CONTRACT, Dec 11 2026): the sealed backup is written to the person's own places only, this
+ * phone's backup file (which Android's backup carries to their Google account) and a folder they choose (OwnBackup,
+ * OwnBackupFile). This version never uploads a backup to HolySteps' server; it only reads an older one there to
+ * restore it, and deletes it once the person's own backup is in place.
  *
  * Not included: things tied to this phone or this account (step counter baselines, plans and purchases, leagues),
  * skin journal photos and your own music files. Plans come back separately after a restore: see PlanClaim.
@@ -115,12 +120,13 @@ object Backup {
      */
     fun cyclePrivacyLine(cloudOn: Boolean, escrow: Boolean): Pair<String, String> {
         val what = "Your period dates, flow, symptoms, signs, headaches and pregnancy details are kept on this phone."
-        val android = "Android's backups and phone transfers leave them out."
+        // Own backup: Android's backup and phone transfer carry only the backup file, which is sealed with the code.
+        val android = "Android's backup carries them only inside your locked backup file."
         return when {
             escrow && cloudOn -> "On this phone and in a separately locked backup" to "$what Because HolySteps keeps a sealed copy of your recovery code, your backup puts them in a separate part locked with a second key. That key is made on this phone and kept only here and in your Google account's Block Store. HolySteps never gets it, so HolySteps can't open them, even with your recovery code. On a new phone they come back only if that key comes over with your Google account. $android"
-            escrow -> "On this phone only" to "$what HolySteps doesn't upload them. Because HolySteps keeps a sealed copy of your recovery code, a backup file you save puts them in a separate part locked with a second key that stays on this phone and in your Google account's Block Store. HolySteps never gets that key. $android"
-            cloudOn -> "On this phone and in your encrypted backup" to "$what Your HolySteps backup includes them, locked on this phone with your recovery code before it's uploaded, so HolySteps can't read them. $android"
-            else -> "On this phone only" to "$what HolySteps doesn't upload them. A backup file you save yourself includes them, locked with your recovery code. $android"
+            escrow -> "On this phone only" to "$what HolySteps doesn't upload them. Because HolySteps keeps a sealed copy of your recovery code, a backup file you save puts them in a separate part locked with a second key that stays on this phone and in your Google account's Block Store. HolySteps never gets that key."
+            cloudOn -> "On this phone and in your encrypted backup" to "$what Your backup file includes them, locked on this phone with your recovery code, so HolySteps can't read them. HolySteps doesn't upload them. $android"
+            else -> "On this phone only" to "$what HolySteps doesn't upload them. A backup file you save yourself includes them, locked with your recovery code."
         }
     }
 
@@ -217,6 +223,7 @@ object Backup {
         val wrapped = Vault.wrap(code) ?: return@withContext Result.failure(IllegalStateException("This phone couldn't store the code securely."))
         val old = recoveryCode(ctx)
         prefs(ctx).edit().putString(K_CODE, wrapped).putBoolean(K_CLOUD, true).remove(K_ERROR).remove(K_HASH).apply()
+        PlanRecord.ensure(ctx, force = true)   // the plan-recovery record for this code (never blocks)
         schedule(ctx)
         if (old != null && old != code) runCatching { Recovery.rotate(ctx, old, code) }
         // The default safe place for the code: Block Store on the phone (moves to a new Android phone), not our server.
@@ -245,6 +252,7 @@ object Backup {
             val e = prefs(ctx).edit().putString(K_CODE, w)
             if (!prefs(ctx).contains(K_CLOUD)) e.putBoolean(K_CLOUD, false)
             e.apply()
+            PlanRecord.ensure(ctx, force = true)
         }
         refresh(ctx)
     }
@@ -269,12 +277,40 @@ object Backup {
         Result.success(Unit)
     }
 
-    /** Every hour while backup is on (UPDATE: a phone that had the old daily schedule moves to hourly). */
+    /**
+     * The switch "Back up automatically to this phone and my cloud" (OWN-BACKUP-CONTRACT §3). On: makes a recovery
+     * code if there's none yet (kept on this phone and in Block Store), then backs up now and every hour. Off: stops
+     * backing up by itself; the code, the backup file and "Back up now" stay.
+     */
+    suspend fun setAutomatic(ctx: Context, on: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        val app = ctx.applicationContext
+        if (on && TeenMode.isTeen) return@withContext Result.failure(IllegalStateException("Backup isn't part of Teen Mode."))
+        if (!on) {
+            prefs(app).edit().putBoolean(K_CLOUD, false).apply()
+            runCatching { WorkManager.getInstance(app).cancelUniqueWork(WORK) }
+            refresh(app)
+            return@withContext Result.success(Unit)
+        }
+        val code = recoveryCode(app) ?: Vault.newRecoveryCode().let { Vault.normalizeRecoveryCode(it) ?: it }
+        val wrapped = Vault.wrap(code) ?: return@withContext Result.failure(IllegalStateException("This phone couldn't store the code securely."))
+        prefs(app).edit().putString(K_CODE, wrapped).putBoolean(K_CLOUD, true).remove(K_ERROR).remove(K_HASH).apply()
+        runCatching { BlockStoreBackup.save(app, code) }
+        PlanRecord.ensure(app, force = true)
+        schedule(app)
+        refresh(app)
+        work.launch { runCatching { backUpNow(app) } }
+        Result.success(Unit)
+    }
+
+    /**
+     * Every hour while backup is on (UPDATE: a phone that had an older schedule moves to this one). No network needed:
+     * the backup is written on this phone and to the person's own folder.
+     */
     fun schedule(ctx: Context) {
         runCatching {
             WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE,
                 PeriodicWorkRequestBuilder<BackupWorker>(EVERY_MINUTES, TimeUnit.MINUTES)
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
+                    .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
                     .build())
         }
     }
@@ -282,12 +318,13 @@ object Backup {
     // ── Backing up ──────────────────────────────────────────────────────────
 
     /**
-     * Backs up now. [force] false (the hourly run): nothing is uploaded when nothing changed since the last backup,
+     * Backs up now, to this phone's backup file and the person's chosen folder (OwnBackup), never to HolySteps' server.
+     * [force] false (the hourly and background runs): nothing is written when nothing changed since the last backup,
      * which still counts as backed up. Two backups never run at once: a second one waits for the first (up to
-     * [LOCK_WAIT_MS]); an upload that hangs gives up after [UPLOAD_WAIT_MS], so it always ends with an answer.
+     * [LOCK_WAIT_MS]).
      */
     suspend fun backUpNow(ctx: Context, force: Boolean = true): Result<Unit> {
-        // Teen Mode: nothing of a teen's (cycle, journal, health) is backed up to HolySteps (TEEN-CONTRACT §3.2).
+        // Teen Mode: no backup at all, not even the person's own (TEEN-CONTRACT §3.2; owner decision Dec 11 2026).
         if (TeenMode.isTeen) return Result.failure(IllegalStateException("Backup isn't part of Teen Mode."))
         kotlinx.coroutines.withTimeoutOrNull(LOCK_WAIT_MS) { lock.lock() }
             ?: return Result.failure(IllegalStateException("A backup is already running. It finishes by itself."))
@@ -300,18 +337,15 @@ object Backup {
                     val snap = snapshot(ctx)
                     val hash = contentHash(snap)
                     val p0 = prefs(ctx)
-                    if (!force && hash == p0.getString(K_HASH, null) && now - p0.getLong(K_LAST, 0L) < 24 * 3_600_000L) return@runCatching hash
+                    if (!force && hash == p0.getString(K_HASH, null) && now - p0.getLong(K_LAST, 0L) < 24 * 3_600_000L &&
+                        OwnBackup.privateFile(ctx).isFile) return@runCatching hash
                     val k = Vault.backupKeys(code)
                     val plain = forUpload(snap).toString().toByteArray(Charsets.UTF_8)
-                    val sealed = Vault.seal(k.key, Vault.gzip(plain), "holysteps-backup-v1:${k.lookup}")
-                    val upload = work.async { Vault.request("PUT", "/backup/${k.lookup}", mapOf("X-Backup-Auth" to k.secret), sealed) }
-                    val r = kotlinx.coroutines.withTimeoutOrNull(UPLOAD_WAIT_MS) { upload.await() }
-                        ?: run { upload.cancel(); error("Couldn't reach HolySteps. Check your connection and try again.") }
-                    if (!r.ok) error(r.error())
+                    OwnBackup.save(ctx, k, OwnBackupFile.make(k, plain, now / 1000))
                     hash
                 }
                 val p = prefs(ctx).edit()
-                if (result.isSuccess) p.putLong(K_LAST, now).putString(K_HASH, result.getOrNull()).remove(K_ERROR)
+                if (result.isSuccess) { p.putLong(K_LAST, now).putString(K_HASH, result.getOrNull()).remove(K_ERROR); PlanRecord.ensure(ctx) }
                 else p.putString(K_ERROR, result.exceptionOrNull()?.message ?: "Backup failed.")
                 p.apply()
                 _status.value = _status.value.copy(running = false)
@@ -330,16 +364,23 @@ object Backup {
         return java.security.MessageDigest.getInstance("SHA-256").digest(copy.toString().toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
     }
 
-    /** Everything to back up, as JSON. */
-    suspend fun snapshot(ctx: Context): JSONObject {
+    /** The person's own records that stay out of backups but belong in "Download my data" (never the Kids PIN). */
+    private val EXPORT_EXTRA_KEYS = setOf("postpartum_checks", "kids_profiles")
+
+    /**
+     * Everything to back up, as JSON. [forExport]: for "Download my data" (MyDataExport), built on the phone and never
+     * sent anywhere by HolySteps: the cycle records stay in, Freedom is included, and so are the person's own records
+     * that a backup leaves out.
+     */
+    suspend fun snapshot(ctx: Context, forExport: Boolean = false): JSONObject {
         val app = ctx.applicationContext
         val root = JSONObject().put("v", FORMAT).put("createdAt", System.currentTimeMillis()).put("app", com.holysteps.app.BuildConfig.VERSION_NAME)
         val main = app.holyDataStore.data.first()
         // Cycle, pregnancy and loss records leave the main backup whenever our server holds a copy of the code that opens
         // it; they go in a section sealed with a key HolySteps never gets (CycleBackupKey), or nowhere if there's no key.
-        val leaveCycleOut = cycleLeftOut(app)
+        val leaveCycleOut = !forExport && cycleLeftOut(app)
         if (leaveCycleOut) root.put("cycleLeftOut", true)
-        root.put("main", encode(main, skipKeys(leaveCycleOut)))
+        root.put("main", encode(main, if (forExport) skipKeys(false) - EXPORT_EXTRA_KEYS else skipKeys(leaveCycleOut)))
         val cycleShared = JSONObject()
         // Signed with the account's key when this phone holds one, so the steps count in groups again after a restore
         // (GroupSteps). Without it they come back for the person's own history only.
@@ -360,7 +401,7 @@ object Backup {
                 root.put(CYCLE_TAG, CycleBackupKey.tag(key, section))   // for "nothing changed" only; never uploaded (forUpload)
             }
         }
-        if (prefs(ctx).getBoolean(K_FREEDOM, false)) {
+        if (forExport || prefs(ctx).getBoolean(K_FREEDOM, false)) {
             FreedomStore.init(app)
             root.put("freedom", FreedomStore.readNow(app).toJson())
         }
@@ -376,51 +417,76 @@ object Backup {
     }
 
     // ── Backup files ────────────────────────────────────────────────────────
-    // The same backup, saved as a file the person keeps wherever they like (Drive, email, a computer) and restores
-    // from without our server. Sealed with the same recovery code: the file alone opens nothing.
+    // The same backup as one file the person keeps wherever they like (Drive, email, a computer) and restores from
+    // without our server: HolySteps-backup.hsb (OwnBackupFile), sealed with the same recovery code.
 
-    private val FILE_MAGIC = "HOLYSTEPS-BACKUP-1\n".toByteArray(Charsets.US_ASCII)
+    private val OLD_FILE_MAGIC = "HOLYSTEPS-BACKUP-1\n".toByteArray(Charsets.US_ASCII)   // files saved before own backup
     private const val FILE_MAX_BYTES = 64 * 1024 * 1024
 
-    /** Suggested name for a backup file, e.g. HolySteps-backup-2026-11-14.hsbackup. */
-    fun fileName(): String = "HolySteps-backup-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) + ".hsbackup"
+    /** The backup file's name, the same on Android and iPhone. */
+    fun fileName(): String = OwnBackupFile.NAME
 
-    /** Writes an encrypted backup file to [uri] (from the system's "save file" picker), locked with [code]. */
+    /** Writes a backup file to [uri] (from the system's "save file" picker), locked with [code]. */
     suspend fun exportFile(ctx: Context, uri: android.net.Uri, code: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val k = Vault.backupKeys(code)
             val plain = forUpload(snapshot(ctx)).toString().toByteArray(Charsets.UTF_8)
-            val sealed = Vault.seal(k.key, Vault.gzip(plain), "holysteps-backup-file-v1")
+            val bytes = OwnBackupFile.make(k, plain, System.currentTimeMillis() / 1000)
             val out = ctx.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't open that file to write.")
-            out.use { it.write(FILE_MAGIC); it.write(sealed) }
+            out.use { it.write(bytes) }
             Unit
         }
     }
 
     /** Opens a backup file chosen with the system's file picker (doesn't change anything on the phone yet). */
     suspend fun readFile(ctx: Context, uri: android.net.Uri, code: String): Fetched = withContext(Dispatchers.IO) {
-        val bytes = runCatching {
-            ctx.contentResolver.openInputStream(uri)?.use { inp ->
-                val buf = java.io.ByteArrayOutputStream()
-                val chunk = ByteArray(64 * 1024)
-                while (true) {
-                    val n = inp.read(chunk); if (n < 0) break
-                    buf.write(chunk, 0, n)
-                    if (buf.size() > FILE_MAX_BYTES) error("too big")
-                }
-                buf.toByteArray()
-            }
-        }.getOrNull() ?: return@withContext Fetched.Failed("That file couldn't be read.")
-        if (bytes.size <= FILE_MAGIC.size || !bytes.copyOfRange(0, FILE_MAGIC.size).contentEquals(FILE_MAGIC))
-            return@withContext Fetched.Failed("That isn't a HolySteps backup file.")
-        val k = Vault.backupKeys(code)
-        val plain = Vault.open(k.key, bytes.copyOfRange(FILE_MAGIC.size, bytes.size), "holysteps-backup-file-v1")?.let { Vault.gunzip(it) }
-            ?: return@withContext Fetched.Failed("That backup file couldn't be opened with this code.")
-        val json = runCatching { JSONObject(String(plain, Charsets.UTF_8)) }.getOrNull()
-            ?: return@withContext Fetched.Failed("That backup file is damaged.")
-        if (json.optInt("v") > FORMAT) return@withContext Fetched.Failed("That backup was made by a newer HolySteps. Update the app and try again.")
-        Fetched.Ok(json, json.optLong("createdAt"))
+        val bytes = runCatching { ctx.contentResolver.openInputStream(uri)?.use { readCapped(it) } }.getOrNull()
+            ?: return@withContext Fetched.Failed("That file couldn't be read.")
+        openFileBytes(bytes, code)
     }
+
+    /** Opens a backup file on this phone (the one Android's restore brought over). */
+    suspend fun readFile(file: File, code: String): Fetched = withContext(Dispatchers.IO) {
+        val bytes = runCatching { file.inputStream().use { readCapped(it) } }.getOrNull() ?: return@withContext Fetched.Failed("That file couldn't be read.")
+        openFileBytes(bytes, code)
+    }
+
+    private fun readCapped(inp: java.io.InputStream): ByteArray {
+        val buf = java.io.ByteArrayOutputStream()
+        val chunk = ByteArray(64 * 1024)
+        while (true) {
+            val n = inp.read(chunk); if (n < 0) break
+            buf.write(chunk, 0, n)
+            if (buf.size() > FILE_MAX_BYTES) error("too big")
+        }
+        return buf.toByteArray()
+    }
+
+    /** A `.hsb` file from either phone, or a backup file saved by an older version. Pure apart from the key work. */
+    internal fun openFileBytes(bytes: ByteArray, code: String): Fetched {
+        val k = Vault.backupKeys(code)
+        val plain: ByteArray = if (OwnBackupFile.parse(bytes) != null) {
+            when (val o = OwnBackupFile.open(k, bytes)) {
+                is OwnBackupFile.Opened.Ok -> o.json
+                else -> return Fetched.Failed("That backup file couldn't be opened with this code.")
+            }
+        } else if (bytes.size > OLD_FILE_MAGIC.size && bytes.copyOfRange(0, OLD_FILE_MAGIC.size).contentEquals(OLD_FILE_MAGIC)) {
+            Vault.open(k.key, bytes.copyOfRange(OLD_FILE_MAGIC.size, bytes.size), "holysteps-backup-file-v1")?.let { Vault.gunzip(it) }
+                ?: return Fetched.Failed("That backup file couldn't be opened with this code.")
+        } else return Fetched.Failed("That isn't a HolySteps backup file.")
+        return parsePlain(plain)
+    }
+
+    /** The opened JSON, checked: an Android backup this version can read. */
+    internal fun parsePlain(plain: ByteArray): Fetched {
+        val json = runCatching { JSONObject(String(plain, Charsets.UTF_8)) }.getOrNull() ?: return Fetched.Failed("That backup file is damaged.")
+        if (json.optInt("v") > FORMAT) return Fetched.Failed("That backup was made by a newer HolySteps. Update the app and try again.")
+        if (!json.has("main") && json.has("defaults")) return Fetched.Failed(FROM_IPHONE)
+        return Fetched.Ok(json, json.optLong("createdAt"))
+    }
+
+    /** An iPhone backup opens here (same file, same code: the code is checked), but its contents are laid out for iPhone. */
+    const val FROM_IPHONE = "This backup is from an iPhone. Restore it on an iPhone."
 
     // ── Restoring ───────────────────────────────────────────────────────────
 
@@ -508,6 +574,8 @@ object Backup {
             schedule(app)
         }
         refresh(app)
+        OwnBackup.restoreOfferSeen(app)   // a backup file Android brought over is now restored: not offered again
+        PlanRecord.ensure(app, force = true)   // this code's plan-recovery record, from this phone's account now
         // Reminders, the wake-up alarm and the widget are armed again from what was restored, and finished before this
         // returns: the app restarts right after, which would cut a broadcast's work short. (The next start arms them again.)
         runCatching { ReminderRearm.all(app) }

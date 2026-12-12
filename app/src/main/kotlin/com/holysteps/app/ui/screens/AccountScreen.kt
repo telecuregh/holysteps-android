@@ -377,11 +377,11 @@ private fun AdoptStep(code: String, onDone: (() -> Unit)? = null) {
         val o = outcome
         when {
             o == null -> {
-                Text("Backing up this phone to your account…", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Backing up this phone…", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text("You can keep using HolySteps: it finishes by itself.", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp,
                     modifier = Modifier.padding(top = 4.dp))
             }
-            o.isSuccess -> Text("This phone is backed up to your account. HolySteps backs it up by itself every hour.",
+            o.isSuccess -> Text("Backup is on. HolySteps saves it on this phone and in your own cloud every hour.",
                 color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
             else -> {
                 ErrorText(o.exceptionOrNull()?.message ?: "Backup failed. Try again.")
@@ -553,12 +553,12 @@ private fun SignOutDialog(onDismiss: () -> Unit) {
         title = { Text("Sign out of this phone?") },
         text = {
             Column {
-                Text("HolySteps backs up one last time, then removes your data from this phone and closes. Sign in again on any phone to bring it all back.",
+                Text("HolySteps saves your backup file one last time, then removes your data from this phone and closes. To bring it back on any phone, restore that file with your recovery code.",
                     color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
                 backupFailed?.let {
                     Spacer(Modifier.height(8.dp))
                     Text("The last backup didn't go through: $it", color = Red, fontSize = 12.sp, lineHeight = 16.sp)
-                    Text("If you sign out anyway, changes since your last backup will be lost.", color = Red, fontSize = 12.sp, lineHeight = 16.sp)
+                    Text("If you sign out anyway, anything that isn't in a backup file you keep will be lost.", color = Red, fontSize = 12.sp, lineHeight = 16.sp)
                 }
             }
         },

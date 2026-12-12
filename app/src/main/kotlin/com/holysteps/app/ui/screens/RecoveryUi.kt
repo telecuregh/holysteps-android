@@ -111,21 +111,30 @@ fun RecoveryEmailGate(onDone: () -> Unit) {
         if (restoring) RestoreDialog(onDismiss = { restoring = false })
         Spacer(Modifier.height(10.dp))
         RLink("Already have a backup? Restore it", RGreen) { restoring = true }
+        // Sign-up (OWN-BACKUP-CONTRACT §3): the switch, on by default; Continue applies it.
+        var autoOn by remember { mutableStateOf(com.holysteps.app.data.OwnBackup.signupChoice(context) ?: true) }
         Spacer(Modifier.height(12.dp))
-        CarePill(if (busy) "Turning on…" else "Turn on encrypted backup", RGreen, Modifier.fillMaxWidth(), filled = !busy) {
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(OwnBackupText.SWITCH, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+            Switch(checked = autoOn, onCheckedChange = { autoOn = it })
+        }
+        Spacer(Modifier.height(12.dp))
+        CarePill(if (busy) "Turning on…" else OwnBackupText.CONTINUE, RGreen, Modifier.fillMaxWidth(), filled = !busy) {
             if (busy) return@CarePill
+            com.holysteps.app.data.OwnBackup.setSignupChoice(context, autoOn)
+            if (!autoOn) {
+                scope.launch { Backup.setAutomatic(context, false) }
+                Recovery.markStepSeen(context); BackupOnboarding.later(context); onDone(); return@CarePill
+            }
             busy = true; error = ""
             scope.launch {
-                Recovery.ensureBackup(context).fold(
+                Backup.setAutomatic(context, true).fold(
                     { shownCode = Backup.recoveryCode(context)?.let { com.holysteps.app.data.Vault.grouped(com.holysteps.app.data.Vault.normalizeRecoveryCode(it) ?: it) }
                         if (shownCode == null) { Recovery.markStepSeen(context); BackupOnboarding.done(context); onDone() } },
                     { error = it.message ?: "Backup couldn't be turned on. Try again." })
                 busy = false
             }
         }
-        Spacer(Modifier.height(8.dp))
-        // Never blocks: "Not now" goes on, and a gentle reminder comes once, a week later.
-        CarePill("Not now", RGreen, Modifier.fillMaxWidth()) { if (!busy) { Recovery.markStepSeen(context); BackupOnboarding.later(context); onDone() } }
         if (error.isNotBlank()) Text(error, color = RRed, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }

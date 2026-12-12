@@ -24,7 +24,7 @@ object PrivacyPromise {
     const val OLDER_GROUP_POSTS = "Posts and names you shared in groups before this update are still on our server unencrypted. We delete them once everyone has had time to update."
     /** The website's qualifier (privacy.html "Our promise"), shown until the server's flag says `full`. */
     const val CAVEAT = "Until every phone has updated to the current app version (we will then require the update), older app versions still send group posts, names and Walk Safety locations without this encryption; we delete those older copies after the update."
-    const val BACKUP_ON = "Your backup is on: an encrypted copy of your data is kept on our server, and only your recovery code opens it."
+    const val BACKUP_ON = "Your backup is on: an encrypted copy of your data is saved on this phone and in your own cloud, never on our server, and only your recovery code opens it."
 
     /**
      * The first privacy words a new person reads (the backup step in setup): a short, warm summary, with [READ_MORE]

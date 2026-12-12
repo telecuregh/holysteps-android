@@ -15034,3 +15034,58 @@ Your optional Calm Check received a clear pulse signal.
 Your optional Calm Check suggests your body looks a little stirred up.
 Your optional Calm Check suggests your body looks fairly calm.
 Your optional Calm Check suggests your body looks settled and rested.
+Back up automatically to this phone and my cloud
+Your backup is locked with your recovery code and saved on this phone, in your Google account's backup, and in a folder you choose. HolySteps' server doesn't keep it.
+Your backup is yours now
+HolySteps no longer keeps backups on its server. Your backup is saved on this phone and in your own cloud instead, locked with your recovery code.
+Choose a folder for a copy
+Change folder
+Choose folder again
+HolySteps can't reach your backup folder anymore.
+The last copy to your folder didn't go through. HolySteps tries again with the next backup.
+No folder yet. A folder in Google Drive or on a computer keeps a copy even if you lose this phone.
+Your Google account's phone backup already keeps a copy in your cloud. You can also pick a folder from a cloud app that offers folders.
+That folder can't take files. Pick another folder, for example one from a cloud app that offers folders, or one on this phone.
+Your Google account's phone backup
+Android backs up your backup file to your Google account on the phone's own schedule, usually once a day while it's charging and on Wi-Fi. HolySteps can't see whether it's on for this phone.
+Check the phone's backup settings
+Couldn't open the backup settings. Look for Backup in your phone's Settings app.
+Restore from a file
+Welcome back
+Your HolySteps backup came over to this phone with your Google account. Restore it to bring back your data.
+Start fresh
+A readable copy (spreadsheets and JSON), made on this phone. HolySteps doesn't receive it.
+Your folder
+Last copy: {0}
+Pick your HolySteps-backup.hsb file and enter your recovery code. It replaces what's on this phone now.
+You need it to open your backup on a new phone.
+Locked with a recovery code only you have. You can change this any time in Profile.
+Getting your data ready…
+Couldn't make the file. Try again.
+Save to a file
+Saved.
+Couldn't save the file.
+Save or send your data
+Spreadsheets and JSON of what HolySteps keeps on this phone
+On this phone and in your own cloud, locked with your recovery code
+Save a copy somewhere else
+Save your backup file once more wherever you like: in your email, on a computer or on a USB drive. It opens on any phone with your recovery code.
+Had an online backup before?
+Older versions kept your backup on HolySteps' server. Until it's deleted, you can still restore it with your recovery code.
+Restore with my recovery code
+This backup is from an iPhone. Restore it on an iPhone.
+Backup is off.
+Turning on…
+Backup is on. HolySteps saves it on this phone and in your own cloud every hour.
+HolySteps saves your backup file one last time, then removes your data from this phone and closes. To bring it back on any phone, restore that file with your recovery code.
+If you sign out anyway, anything that isn't in a backup file you keep will be lost.
+Your backup is only on this phone, and signing out erases it. Choose a folder for a copy in Backup & restore first.
+Your backup is on: an encrypted copy of your data is saved on this phone and in your own cloud, never on our server, and only your recovery code opens it.
+Android's backup carries them only inside your locked backup file.
+This phone couldn't store the code securely.
+Couldn't make the backup folder on this phone.
+Couldn't save the backup on this phone.
+Your period dates, flow, symptoms, signs, headaches and pregnancy details are kept on this phone. Your backup file includes them, locked on this phone with your recovery code, so HolySteps can't read them. HolySteps doesn't upload them. Android's backup carries them only inside your locked backup file.
+Your period dates, flow, symptoms, signs, headaches and pregnancy details are kept on this phone. HolySteps doesn't upload them. A backup file you save yourself includes them, locked with your recovery code.
+Your period dates, flow, symptoms, signs, headaches and pregnancy details are kept on this phone. Because HolySteps keeps a sealed copy of your recovery code, your backup puts them in a separate part locked with a second key. That key is made on this phone and kept only here and in your Google account's Block Store. HolySteps never gets it, so HolySteps can't open them, even with your recovery code. On a new phone they come back only if that key comes over with your Google account. Android's backup carries them only inside your locked backup file.
+Your period dates, flow, symptoms, signs, headaches and pregnancy details are kept on this phone. HolySteps doesn't upload them. Because HolySteps keeps a sealed copy of your recovery code, a backup file you save puts them in a separate part locked with a second key that stays on this phone and in your Google account's Block Store. HolySteps never gets that key.

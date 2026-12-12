@@ -657,7 +657,8 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                         else -> "Sign in to bring your data to any phone, still private"
                     }, PurplePrimary, onClick = { onNavigate("account") })
             }
-            if (!com.holysteps.app.data.TeenMode.isTeen) SettingsItem("🔒", "Backup & restore", "An encrypted backup only your recovery code can open, for a new phone", PurplePrimary, onClick = { onNavigate("backup") })
+            if (!com.holysteps.app.data.TeenMode.isTeen) SettingsItem("🔒", "Backup & restore", "On this phone and in your own cloud, locked with your recovery code", PurplePrimary, onClick = { onNavigate("backup") })
+
             SettingsItem("💻", "Link a computer", "See your HolySteps in your computer's browser. Your data goes straight there, not through our server", PurplePrimary, onClick = { onNavigate("link_computer") })
             SettingsItem("📦", "Bring your data", "Coming from another app? Bring your periods, journal, baby log or streak with you", PurplePrimary, onClick = { onNavigate("bring_data") })
             run {
@@ -989,6 +990,10 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             // The privacy promise (owner wording, 1.4.392): true for this version, which keeps health on the phone and
             // seals group posts, names and Walk Safety so only members can read them.
             Text(com.holysteps.app.data.PrivacyPromise.text(androidx.compose.ui.platform.LocalContext.current), color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+            // Download my data (OWN-BACKUP-CONTRACT §6): a readable zip made on this phone, saved or shared where they choose.
+            var showDownload by rememberSaveable { mutableStateOf(false) }
+            SettingsItem("📥", OwnBackupText.DOWNLOAD, "Spreadsheets and JSON of what HolySteps keeps on this phone", PurplePrimary, onClick = { showDownload = true })
+            if (showDownload) DownloadMyDataDialog(onDismiss = { showDownload = false })
             SettingsItem("📈", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
             SettingsItem("🗺️", "Map privacy", "Hide the start, end and private places on walks you share", PurplePrimary, onClick = { onNavigate("map_privacy") })
             SettingsItem(
@@ -1608,3 +1613,4 @@ private fun VoicePaceToggle() {
         }
     }
 }
+
