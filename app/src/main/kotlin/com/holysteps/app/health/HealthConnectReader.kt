@@ -320,11 +320,14 @@ internal object HealthConnectReader {
         val t = IntArray(2)
         fun label(pkg: String) = HealthLogic.sourceLabel(pkg)
 
+        val stepSources = linkedSetOf<String>()
         val wearable = if (perm(StepsRecord::class) in granted) part(t, "steps") {
-            wearableStepsByDay(c, zone, today, nowI, appSteps, machineWindows, sources)
+            wearableStepsByDay(c, zone, today, nowI, appSteps, machineWindows, stepSources)
         } else null
+        sources += stepSources
         val stepsByDay = wearable?.checked
         val stepsToday = wearable?.todayShown
+        val phoneStepsToday = appSteps[today.format(DateTimeFormatter.ISO_LOCAL_DATE)]?.toLong()
 
         // Other apps that wrote steps today: named on the screen, so nobody wonders why their steps aren't counted.
         val ignored = if (perm(StepsRecord::class) in granted) part(IntArray(2), "other step apps") {
@@ -387,6 +390,7 @@ internal object HealthConnectReader {
         if (t[0] > 0 && t[1] == t[0]) throw IllegalStateException("Health Connect refused every read")
         return HealthSnapshot(
             at = now,
+            phoneStepsToday = phoneStepsToday,
             stepsToday = stepsToday,
             stepsByDay = stepsByDay.orEmpty(),
             sleep = sleep,
@@ -398,6 +402,7 @@ internal object HealthConnectReader {
             avgHrToday = avgHr?.toInt(),
             workouts = workouts.orEmpty(),
             sources = sources.filter { it != "another app" || sources.size == 1 }.distinct(),
+            stepSources = stepSources.toList(),
             sleepByDay = sleepByDay,
             restingHrByDay = restingByDay,
             stepSourcesIgnored = ignored.orEmpty()

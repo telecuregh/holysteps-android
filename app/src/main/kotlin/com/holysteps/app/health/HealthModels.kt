@@ -29,6 +29,8 @@ data class WorkoutSummary(val type: Int, val label: String, val emoji: String, v
 /** What Health Connect said at [at]. Every field is optional: a person may share only some kinds of data. */
 data class HealthSnapshot(
     val at: Long,
+    /** Today's steps measured by HolySteps from the phone, kept so the screen can explain which count was used. */
+    val phoneStepsToday: Long? = null,
     /** Today's steps from the ring or watch apps, for showing. Steps are only ever added from [stepsByDay]. */
     val stepsToday: Long? = null,
     /**
@@ -46,6 +48,8 @@ data class HealthSnapshot(
     val workouts: List<WorkoutSummary> = emptyList(),
     /** Apps the data came from, by name ("Oura", "Samsung Health"). */
     val sources: List<String> = emptyList(),
+    /** Ring/watch/band apps that supplied today's wearable step count. */
+    val stepSources: List<String> = emptyList(),
     /** Minutes asleep each night of the last 30, keyed by the day you woke up (yyyy-MM-dd), for Trends. */
     val sleepByDay: Map<String, Int> = emptyMap(),
     /** The day's resting heart rate for the last 30 days (yyyy-MM-dd to bpm), for Trends. */
@@ -57,6 +61,9 @@ data class HealthSnapshot(
         get() = stepsToday == null && stepsByDay.isEmpty() && sleep == null && restingHr == null && hrvMs == null &&
             spo2 == null && avgHrToday == null && workouts.isEmpty()
 }
+
+/** A user-facing receipt for the one step total HolySteps uses. */
+data class StepReceipt(val total: Long?, val title: String, val detail: String)
 
 enum class Readiness { STEADY, TAKE_IT_EASY, UNKNOWN }
 
@@ -145,6 +152,25 @@ object HealthLogic {
         if (w <= 0 || w > MAX_DAILY_STEPS) return 0
         return (w - appToday).coerceAtLeast(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
+
+    /** Explains the same higher-count rule used by [stepsToAdd], without implying that two device totals were added. */
+    fun stepReceipt(phoneToday: Long?, wearableToday: Long?, wearableSources: List<String> = emptyList(), useWearable: Boolean = true): StepReceipt {
+        val phone = phoneToday?.takeIf { it in 0..MAX_DAILY_STEPS }
+        val availableWearable = wearableToday?.takeIf { it in 1..MAX_DAILY_STEPS }
+        val wearable = availableWearable.takeIf { useWearable }
+        val source = wearableSources.joinToString(", ").ifBlank { "your ring or watch" }
+        return when {
+            !useWearable && phone != null && availableWearable != null -> StepReceipt(phone, "Phone count used", "Your phone measured ${formatNumber(phone)} steps. $source measured ${formatNumber(availableWearable)}, but wearable steps are turned off, so that count was not used.")
+            phone == null && wearable == null -> StepReceipt(null, "No measured steps yet", "HolySteps has not received a trusted step count today.")
+            wearable == null -> StepReceipt(phone, "Phone count used", "Your phone measured ${formatNumber(phone!!)} steps. No wearable count was added.")
+            phone == null -> StepReceipt(wearable, "Wearable count used", "$source measured ${formatNumber(wearable)} steps.")
+            wearable > phone -> StepReceipt(wearable, "Wearable count used", "$source measured ${formatNumber(wearable)} steps; your phone measured ${formatNumber(phone)}. HolySteps used the higher count and did not add them together.")
+            phone > wearable -> StepReceipt(phone, "Phone count used", "Your phone measured ${formatNumber(phone)} steps; $source measured ${formatNumber(wearable)}. HolySteps used the higher count and did not add them together.")
+            else -> StepReceipt(phone, "Counts agree", "Your phone and $source both reported ${formatNumber(phone)} steps. HolySteps counted that total once.")
+        }
+    }
+
+    private fun formatNumber(n: Long): String = String.format(Locale.US, "%,d", n)
 
     /** The same for earlier days this week, so a walk with only the watch still counts. Today is left to [stepsToAdd]. */
     fun pastStepsToAdd(appHistory: Map<String, Int>, wearableByDay: Map<String, Long>, today: String): Map<String, Int> =

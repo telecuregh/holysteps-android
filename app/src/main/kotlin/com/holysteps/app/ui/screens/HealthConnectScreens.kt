@@ -133,6 +133,11 @@ private fun ConnectedBody(ui: HealthSync.Ui, onSync: (force: Boolean) -> Unit, i
     }
     ui.error?.let { Spacer(Modifier.height(6.dp)); Text(it, color = Warning, fontSize = 12.sp) }
 
+    ui.snapshot?.let {
+        Spacer(Modifier.height(10.dp))
+        HealthDataReceipt(it, ui.useSteps)
+    }
+
     // Reading while HolySteps is closed: group goals stay current with the ring or watch.
     if (!ui.background && HealthSync.backgroundDeclared(ctx)) {
         Spacer(Modifier.height(10.dp))
@@ -211,6 +216,27 @@ private fun ToggleRow(title: String, sub: String, on: Boolean, onChange: (Boolea
     }
 }
 
+/** A plain-language audit trail: what was measured, what was selected, and what was not combined. */
+@Composable
+private fun HealthDataReceipt(s: HealthSnapshot, useWearable: Boolean) {
+    val receipt = HealthLogic.stepReceipt(s.phoneStepsToday, s.stepsToday, s.stepSources, useWearable)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface).padding(14.dp)) {
+        Text("How today's data was chosen", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Spacer(Modifier.height(10.dp))
+        Text("MEASURED", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 1.1.sp)
+        Text(receipt.title, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Text(receipt.detail, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        s.sleep?.let {
+            Spacer(Modifier.height(9.dp))
+            Text("Sleep: ${HealthLogic.formatMinutes(it.minutes)} from ${it.source.ifBlank { "your connected health app" }}. HolySteps uses the main overnight session; it does not add a nap or a second app's copy on top.",
+                color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Measured = read from a device · Reported by you = something you entered · Estimated = a suggestion, never a measurement.",
+            color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp)
+    }
+}
+
 /** Sleep, heart and step numbers from the wearable, with the walk suggestion. Without [insights], only the steps. */
 @Composable
 fun WearableNumbers(s: HealthSnapshot, insights: Boolean = true, onUnlock: () -> Unit = {}) {
@@ -220,7 +246,7 @@ fun WearableNumbers(s: HealthSnapshot, insights: Boolean = true, onUnlock: () ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(BgSurface).padding(12.dp)) {
                 Text("👣", fontSize = 18.sp)
                 Text("%,d".format(Locale.US, it), color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("steps today (wearable)", color = TextMuted, fontSize = 11.sp)
+                Text("wearable's measured steps", color = TextMuted, fontSize = 11.sp)
             }
             Spacer(Modifier.height(10.dp))
         }
@@ -253,7 +279,7 @@ fun WearableNumbers(s: HealthSnapshot, insights: Boolean = true, onUnlock: () ->
         s.restingHr?.let { add(Triple("❤️", "$it bpm", "resting" + (s.restingHrBaseline?.let { b -> " · usual $b" } ?: ""))) }
         s.hrvMs?.let { add(Triple("〰️", "$it ms", "HRV" + (s.hrvBaseline?.let { b -> " · usual $b" } ?: ""))) }
         s.spo2?.let { add(Triple("🫁", "%.0f%%".format(Locale.US, it), "blood oxygen")) }
-        s.stepsToday?.let { add(Triple("👣", "%,d".format(Locale.US, it), "steps today (wearable)")) }
+        s.stepsToday?.let { add(Triple("👣", "%,d".format(Locale.US, it), "wearable's measured steps")) }
         s.avgHrToday?.let { add(Triple("💓", "$it bpm", "average heart rate today")) }
     }
     tiles.chunked(2).forEach { row ->

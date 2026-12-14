@@ -47,7 +47,7 @@ import com.holysteps.app.ui.theme.*
 // The parts of the iPhone's Home (HomeView.swift) that Android's Today tab didn't have, so both apps open on the
 // same things: today's rings, the four big tiles, Quick Access, the week strip and the help footer.
 
-/** "Today's harmony": steps, prayers, and the cycle day (women) or last night's sleep (men, or no cycle yet). */
+/** Today's facts: steps, whether they prayed/practised, and cycle or sleep context. */
 @Composable
 fun HomeHarmonyRings(state: AppState, isMale: Boolean, onNavigate: (String) -> Unit) {
     val goal = state.user.stepGoal.coerceAtLeast(1)
@@ -60,13 +60,13 @@ fun HomeHarmonyRings(state: AppState, isMale: Boolean, onNavigate: (String) -> U
     val hasCycle = !isMale && state.user.lastPeriodStart.isNotBlank() && !state.user.cycleGoal.pausesPredictions
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(), warm = true) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Text("TODAY'S HARMONY", color = HarmonyPeachItalic, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+            Text("TODAY, IN PLAIN WORDS", color = HarmonyPeachItalic, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 // One accent: every ring is gold. A ring with nothing yet shows what to do, never a zero.
                 val faithMode = state.user.contentMode.isFaith
                 HomeRing("Steps", if (state.todaySteps > 0) "%,d".format(state.todaySteps) else "Walk", GoldPrimary, state.todaySteps.toFloat() / goal) { onNavigate("walk") }
-                HomeRing(if (faithMode) "Prayer" else "Practice", if (prayers > 0) "$prayers/4" else if (faithMode) "Pray" else "Begin", GoldPrimary, prayers / 4f) { onNavigate("faith") }
+                HomeRing(if (faithMode) "Prayer" else "Practice", if (prayers > 0) (if (faithMode) "Prayed" else "Done") else "Not yet", GoldPrimary, if (prayers > 0) 1f else 0f) { onNavigate("faith") }
                 when {
                     pregnant -> HomeRing("Pregnancy", pregnancyWeek?.let { "Week $it" } ?: "Set up", GoldPrimary,
                         (pregnancyWeek ?: 0) / 40f) { onNavigate("cycle") }

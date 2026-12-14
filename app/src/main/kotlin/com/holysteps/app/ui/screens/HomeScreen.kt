@@ -134,7 +134,6 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
 
     val level = levelFor(state.user.lifetimePoints, state.user.contentMode)
     val nextLevel = nextLevelFor(state.user.lifetimePoints, state.user.contentMode)
-    val dailyScore = remember(state) { computeDailyScore(state) }
     val effectiveStepGoal = (if (stepTarget > 0) stepTarget else state.user.stepGoal).coerceAtLeast(1)
     val stepProgress = (state.todaySteps.toFloat() / effectiveStepGoal).coerceIn(0f, 1f)
     val faithProgress = (state.prayerDone.count { it } / 4f).coerceIn(0f, 1f)

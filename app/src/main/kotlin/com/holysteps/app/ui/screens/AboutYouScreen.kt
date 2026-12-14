@@ -29,7 +29,6 @@ fun AboutYouScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
     val isMale = state.user.gender == UserGender.MALE
     val isFemale = state.user.gender == UserGender.FEMALE
     val postMeno = state.isPostMenopause()
-    val score = remember(state) { computeDailyScore(state) }
     val checkIn = state.todayCheckIn
     val picture by produceState<Pair<List<WholeYou.Finding>, List<String>>?>(null,
         state.checkIns, state.stepHistory, state.activeDays, state.journalEntries, state.walkRecords, state.coachLog,
@@ -75,19 +74,15 @@ fun AboutYouScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
 
         SectionHeader("Your day so far")
         GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(score.label, color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    Text(score.focus, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${score.overall}", color = GoldText, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-                    Text("prayer · steps · check-in", color = TextMuted, fontSize = 11.sp)
-                }
-            }
+            TruthLabel("MEASURED")
+            Text(if (state.todaySteps > 0) "HolySteps counted ${"%,d".format(state.todaySteps)} steps today." else "No steps have been measured yet today.",
+                color = TextPrimary, fontSize = 15.sp, lineHeight = 21.sp)
             Spacer(Modifier.height(14.dp))
+            TruthLabel("REPORTED BY YOU")
+            Text(if (state.prayerDone.any { it }) (if (faith) "You recorded prayer today." else "You completed a practice today.")
+                else (if (faith) "No prayer has been recorded yet today." else "No practice has been recorded yet today."),
+                color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp)
+            Spacer(Modifier.height(8.dp))
             if (checkIn != null) {
                 Text(feelingSentence(checkIn, faith), color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp)
                 if (checkIn.symptoms.isNotEmpty()) {
@@ -153,6 +148,12 @@ fun AboutYouScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
             if (isFemale && !postMeno) ToolItem(Icons.Default.Insights, HarmonyRingCycle, "Cycle insights", "Predictions and your patterns") { onNavigate("cycle") } else null,
         ))
     }
+}
+
+@Composable
+private fun TruthLabel(text: String) {
+    Text(text, color = GoldText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.1.sp)
+    Spacer(Modifier.height(5.dp))
 }
 
 private fun feelingSentence(c: DailyCheckIn, faith: Boolean): String {

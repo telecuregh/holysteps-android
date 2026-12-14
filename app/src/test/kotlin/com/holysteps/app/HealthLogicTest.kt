@@ -35,6 +35,25 @@ class HealthLogicTest {
         assertEquals(HealthLogic.MAX_DAILY_STEPS.toInt(), HealthLogic.stepsToAdd(0, HealthLogic.MAX_DAILY_STEPS))
     }
 
+    @Test fun stepReceiptExplainsOneTotalWithoutAddingDevices() {
+        val wearable = HealthLogic.stepReceipt(5_000, 8_000, listOf("Oura"))
+        assertEquals(8_000L, wearable.total)
+        assertEquals("Wearable count used", wearable.title)
+        assertTrue(wearable.detail.contains("did not add them together"))
+
+        val phone = HealthLogic.stepReceipt(9_000, 7_000, listOf("Galaxy Watch"))
+        assertEquals(9_000L, phone.total)
+        assertEquals("Phone count used", phone.title)
+
+        val equal = HealthLogic.stepReceipt(6_000, 6_000, listOf("Fitbit"))
+        assertEquals("Counts agree", equal.title)
+        assertTrue(equal.detail.contains("counted that total once"))
+
+        val disabled = HealthLogic.stepReceipt(5_000, 8_000, listOf("Oura"), useWearable = false)
+        assertEquals(5_000L, disabled.total)
+        assertTrue(disabled.detail.contains("wearable steps are turned off"))
+    }
+
     @Test fun pastStepsOnlyForEarlierDaysAndOnlyWhenHigher() {
         val app = mapOf("2026-11-08" to 4_000, "2026-11-09" to 9_000)
         val wear = mapOf(
@@ -146,11 +165,11 @@ class HealthLogicTest {
 
     @Test fun snapshotRoundTrip() {
         val full = HealthSnapshot(
-            at = now, stepsToday = 7_321, stepsByDay = mapOf("2026-11-10" to 9_100L, "2026-11-11" to 7_321L),
+            at = now, phoneStepsToday = 6_950, stepsToday = 7_321, stepsByDay = mapOf("2026-11-10" to 9_100L, "2026-11-11" to 7_321L),
             sleep = SleepSummary(now - 8 * h, now - h, 400, 70, 90, 240, 20, "Oura"), restingHr = 57, restingHrBaseline = 59,
             hrvMs = 52, hrvBaseline = 49, spo2 = 97.5, avgHrToday = 74,
             workouts = listOf(WorkoutSummary(56, "Run", "🏃", now - 3 * h, 28, "Garmin Connect"), WorkoutSummary(83, "Yoga", "🧘", now - 30 * h, 40, "Fitbit")),
-            sources = listOf("Oura", "Garmin Connect")
+            sources = listOf("Oura", "Garmin Connect"), stepSources = listOf("Oura")
         )
         assertEquals(full, HealthSync.decode(HealthSync.encode(full)))
         val bare = HealthSnapshot(at = now)

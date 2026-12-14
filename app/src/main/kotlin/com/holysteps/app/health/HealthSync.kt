@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 
 /**
  * The connection to Health Connect, for the whole app: whether it's there, what the person shared, the latest
@@ -186,7 +187,14 @@ object HealthSync {
         // steps in it were worked out before that verdict.
         val machineWindows = com.holysteps.app.data.StepGuard.machineWindows(ctx)
         val sameVerdicts = prefs(ctx).getInt("guard_windows", 0) == machineWindows.hashCode()
-        if (!force && u.snapshot != null && sameVerdicts && now - u.lastSyncAt < MIN_GAP_MS) return@withLock u.snapshot
+        if (!force && u.snapshot != null && sameVerdicts && now - u.lastSyncAt < MIN_GAP_MS) {
+            // A background read has no phone count. Attach the current on-phone count without re-reading Health
+            // Connect, so the receipt always explains the same total the app is actually showing.
+            val phoneNow = appSteps[LocalDate.now().toString()]?.toLong()
+            val current = if (phoneNow != null && u.snapshot.phoneStepsToday != phoneNow) u.snapshot.copy(phoneStepsToday = phoneNow) else u.snapshot
+            if (current !== u.snapshot) _ui.update { it.copy(snapshot = current) }
+            return@withLock current
+        }
         _ui.update { it.copy(syncing = true, error = null) }
         try {
             val s = HealthConnectReader.read(ctx, u.granted, now, appSteps, machineWindows)
@@ -262,6 +270,7 @@ object HealthSync {
     internal fun encode(s: HealthSnapshot): String = JSONObject().apply {
         put("at", s.at)
         put("sv", STEPS_CHECKED)
+        s.phoneStepsToday?.let { put("phoneStepsToday", it) }
         s.stepsToday?.let { put("stepsToday", it) }
         put("stepsByDay", JSONObject().also { o -> s.stepsByDay.forEach { (k, v) -> o.put(k, v) } })
         s.sleep?.let { z -> put("sleep", JSONObject().put("s", z.startMs).put("e", z.endMs).put("m", z.minutes).put("d", z.deepMin).put("r", z.remMin).put("l", z.lightMin).put("a", z.awakeMin).put("src", z.source)) }
@@ -270,6 +279,7 @@ object HealthSync {
         s.spo2?.let { put("spo2", it) }; s.avgHrToday?.let { put("hr", it) }
         put("workouts", JSONArray().also { a -> s.workouts.forEach { w -> a.put(JSONObject().put("t", w.type).put("n", w.label).put("e", w.emoji).put("s", w.startMs).put("m", w.minutes).put("src", w.source)) } })
         put("sources", JSONArray(s.sources))
+        put("stepSources", JSONArray(s.stepSources))
         put("sleepByDay", JSONObject().also { o -> s.sleepByDay.forEach { (k, v) -> o.put(k, v) } })
         put("rhrByDay", JSONObject().also { o -> s.restingHrByDay.forEach { (k, v) -> o.put(k, v) } })
         if (s.stepSourcesIgnored.isNotEmpty()) put("stepsIgnored", JSONArray(s.stepSourcesIgnored))
@@ -284,11 +294,13 @@ object HealthSync {
         val sl = j.optJSONObject("sleep")?.let { z -> SleepSummary(z.getLong("s"), z.getLong("e"), z.getInt("m"), z.optInt("d"), z.optInt("r"), z.optInt("l"), z.optInt("a"), z.optString("src")) }
         val w = j.optJSONArray("workouts")?.let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let { o -> WorkoutSummary(o.getInt("t"), o.getString("n"), o.getString("e"), o.getLong("s"), o.getInt("m"), o.optString("src")) } } }.orEmpty()
         val src = j.optJSONArray("sources")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+        val stepSrc = j.optJSONArray("stepSources")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
         fun intMap(k: String) = j.optJSONObject(k)?.let { o -> o.keys().asSequence().associateWith { o.getInt(it) } }.orEmpty()
         HealthSnapshot(
-            at = j.getLong("at"), stepsToday = if (stepsOk && j.has("stepsToday")) j.getLong("stepsToday") else null, stepsByDay = byDay, sleep = sl,
+            at = j.getLong("at"), phoneStepsToday = if (j.has("phoneStepsToday")) j.getLong("phoneStepsToday") else null,
+            stepsToday = if (stepsOk && j.has("stepsToday")) j.getLong("stepsToday") else null, stepsByDay = byDay, sleep = sl,
             restingHr = optInt("rhr"), restingHrBaseline = optInt("rhrB"), hrvMs = optInt("hrv"), hrvBaseline = optInt("hrvB"),
-            spo2 = if (j.has("spo2")) j.getDouble("spo2") else null, avgHrToday = optInt("hr"), workouts = w, sources = src,
+            spo2 = if (j.has("spo2")) j.getDouble("spo2") else null, avgHrToday = optInt("hr"), workouts = w, sources = src, stepSources = stepSrc,
             sleepByDay = intMap("sleepByDay"), restingHrByDay = intMap("rhrByDay"),
             stepSourcesIgnored = j.optJSONArray("stepsIgnored")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
         )
