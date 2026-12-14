@@ -55,7 +55,8 @@ fun HomeHarmonyRings(state: AppState, isMale: Boolean, onNavigate: (String) -> U
     val sleepMin = state.wearForInsights()?.sleep?.minutes?.takeIf { it > 0 }
     val pregnant = !isMale && state.user.cycleGoal == CycleGoal.PREGNANT
     val postpartum = !isMale && state.user.cycleGoal == CycleGoal.POSTPARTUM
-    val pregnancyWeek = if (pregnant) CycleSigns.weekFromDue(state.pregnancyDue, todayString()) else null
+    // A blank or malformed due date must not crash Home: weekFromDue parses the date strictly.
+    val pregnancyWeek = if (pregnant && state.pregnancyDue.length == 10) runCatching { CycleSigns.weekFromDue(state.pregnancyDue, todayString()) }.getOrNull() else null
     val hasCycle = !isMale && state.user.lastPeriodStart.isNotBlank() && !state.user.cycleGoal.pausesPredictions
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(), warm = true) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -98,8 +99,8 @@ fun HomeTiles(isMale: Boolean, onNavigate: (String) -> Unit) {
             HomeTile(Icons.Outlined.DirectionsWalk, "Fitness", "Steps and walks", Modifier.weight(1f)) { onNavigate("walk") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (isMale) HomeTile(Icons.Outlined.FitnessCenter, "Men's Health", "Strength and energy", Modifier.weight(1f)) { onNavigate("mens_health") }
-            else HomeTile(Icons.Outlined.LocalFlorist, "Women's Health", "Your season, health and rhythm", Modifier.weight(1f)) { onNavigate("cycle") }
+            if (isMale) HomeTile(Icons.Outlined.FitnessCenter, "Men's Wellness", "Strength and energy", Modifier.weight(1f)) { onNavigate("mens_health") }
+            else HomeTile(Icons.Outlined.LocalFlorist, "Cycle", "Your rhythm, day by day", Modifier.weight(1f)) { onNavigate("cycle") }
             HomeTile(Icons.Outlined.Bedtime, "Sleep", "Stories and night prayers", Modifier.weight(1f)) { onNavigate("sleep") }
         }
     }
@@ -124,7 +125,7 @@ private fun HomeTile(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
 fun HomeQuickAccess(state: AppState, faith: Boolean, onNavigate: (String) -> Unit) {
     ToolSection("Quick Access", listOfNotNull(
         if (state.aiFeaturesOn) ToolItem(Icons.Default.Forum, HarmonyRingFaith, if (faith) "Faith Chat" else "Coach Chat", "Ask anything") { onNavigate("chat") } else null,
-        ToolItem(Icons.Default.Headphones, HarmonyRingMind, if (faith) "Sanctuary" else "Calm", "Guided sessions") { onNavigate("audio") },
+        ToolItem(Icons.Default.Headphones, HarmonyRingMind, if (faith) "Sanctuary" else "Stillness", "Guided sessions") { onNavigate("audio") },
         ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, if (faith) "Prayer Walk" else "Mindful Walk", "Walk with purpose") { onNavigate(if (faith) "prayer_walk" else "mindful_walk") },
         ToolItem(Icons.Default.Checklist, HarmonyPeachItalic, if (faith) "Prayer List" else "Intentions", "What you're holding") { onNavigate("prayer_list") },
         ToolItem(Icons.Default.Book, HarmonyRingBody, "Journal", "Write it down") { onNavigate("journal") },

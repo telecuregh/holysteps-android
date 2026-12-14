@@ -38,25 +38,29 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 
 /**
- * Breathing prayer on the wrist. The watch pulses softly as you breathe in (growing), stays still on a hold and fades as you
+ * Breathing on the wrist (a breathing prayer only when the phone's Faith in Fitness is Full). The watch pulses softly as you breathe in (growing), stays still on a hold and fades as you
  * breathe out, so the eyes can stay closed. With the heart-rate permission it shows your heart rate at the start and the end,
  * so you can see the slow breathing settle it. Heart rate is read for the session only and is not stored or sent anywhere.
  */
 class BreatheActivity : ComponentActivity() {
 
-    private data class Pattern(val label: String, val inhale: Int, val hold: Int, val exhale: Int, val holdAfter: Int)
+    private data class Pattern(val label: Prayers.Line, val inhale: Int, val hold: Int, val exhale: Int, val holdAfter: Int)
 
     private val patterns = listOf(
-        Pattern("Calming breath", 4, 0, 6, 0),   // in 4, out 6: a longer breath out slows the heart
-        Pattern("Box breathing", 4, 4, 4, 4),
-        Pattern("4-7-8 for sleep", 4, 7, 8, 0),
-        Pattern("Paced, 6 a minute", 5, 0, 5, 0)
+        Pattern(WearExtras.CALMING, 4, 0, 6, 0),   // in 4, out 6: a longer breath out slows the heart
+        Pattern(WearExtras.BOX, 4, 4, 4, 4),
+        Pattern(WearExtras.SLEEP_478, 4, 7, 8, 0),
+        Pattern(WearExtras.PACED, 5, 0, 5, 0)
     )
+    private var faith = false
+    private var lang = "en"
 
     private var hrCallback: MeasureCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        faith = WearFaith.faith(this)
+        lang = WearFaith.lang(this)
         setContent {
             MaterialTheme {
                 var pattern by remember { mutableStateOf<Pattern?>(null) }
@@ -81,32 +85,32 @@ class BreatheActivity : ComponentActivity() {
                     finished -> Column(
                         Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                     ) {
-                        Text("Amen 🙏", fontSize = 18.sp, color = Color(0xFFFBBF24))
+                        Text(WearExtras.finished(faith, lang), fontSize = 18.sp, color = Color(0xFFFBBF24))
                         val a = hrStart; val b = hrEnd ?: hrNow
                         if (a != null && b != null) {
                             Spacer(Modifier.height(6.dp))
-                            Text("Heart rate $a → $b", fontSize = 14.sp, textAlign = TextAlign.Center)
+                            Text(WearExtras.heartRate(a, b, lang), fontSize = 14.sp, textAlign = TextAlign.Center)
                         }
                         Spacer(Modifier.height(10.dp))
-                        Button(onClick = { finish() }, colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFFFBBF24))) { Text("Done", color = Color.Black) }
+                        Button(onClick = { finish() }, colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFFFBBF24))) { Text(WearExtras.DONE.of(lang), color = Color.Black) }
                     }
                     p == null -> Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 26.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Breathe", fontSize = 15.sp, color = Color(0xFFFBBF24))
-                        Text("Two minutes. Close your eyes and feel each breath.", fontSize = 11.sp, textAlign = TextAlign.Center, color = Color.LightGray)
+                        Text(WearExtras.BREATHE.of(lang), fontSize = 15.sp, color = Color(0xFFFBBF24))
+                        Text(WearExtras.BREATHE_INTRO.of(lang), fontSize = 11.sp, textAlign = TextAlign.Center, color = Color.LightGray)
                         Spacer(Modifier.height(8.dp))
                         patterns.forEach { pt ->
                             Button(
                                 onClick = { pattern = pt; hrStart = null; hrNow = null; hrEnd = null },
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                            ) { Text(pt.label, fontSize = 13.sp) }
+                            ) { Text(pt.label.of(lang), fontSize = 13.sp) }
                         }
                         if (!allowed) {
                             Spacer(Modifier.height(6.dp))
                             Button(onClick = { ask.launch(Manifest.permission.BODY_SENSORS) }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Show my heart rate", fontSize = 12.sp)
+                                Text(WearExtras.SHOW_HEART.of(lang), fontSize = 12.sp)
                             }
                         }
                     }
@@ -120,11 +124,12 @@ class BreatheActivity : ComponentActivity() {
     private fun BreathSession(p: Pattern, bpm: Int?, onDone: () -> Unit) {
         val ctx = this
         val phases = listOf(
-            Triple("Breathe in", p.inhale, 1), Triple("Hold", p.hold, 0), Triple("Breathe out", p.exhale, -1), Triple("Hold", p.holdAfter, 0)
+            Triple(WearExtras.BREATHE_IN.of(lang), p.inhale, 1), Triple(WearExtras.HOLD.of(lang), p.hold, 0),
+            Triple(WearExtras.BREATHE_OUT.of(lang), p.exhale, -1), Triple(WearExtras.HOLD.of(lang), p.holdAfter, 0)
         ).filter { it.second > 0 }
         val cycleSeconds = phases.sumOf { it.second }
         val cycles = (120 / cycleSeconds).coerceAtLeast(3)
-        var label by remember { mutableStateOf("Get ready") }
+        var label by remember { mutableStateOf(WearExtras.GET_READY.of(lang)) }
         var scale by remember { mutableFloatStateOf(0.45f) }
         var left by remember { mutableIntStateOf(0) }
         var round by remember { mutableIntStateOf(1) }
@@ -165,7 +170,7 @@ class BreatheActivity : ComponentActivity() {
                 Text(label, fontSize = 15.sp, color = Color.Black)
                 if (left > 0) Text("$left", fontSize = 22.sp, color = Color.Black)
             }
-            Text("Round $round of $cycles", fontSize = 10.sp, color = Color.LightGray, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
+            Text(WearExtras.round(round, cycles, lang), fontSize = 10.sp, color = Color.LightGray, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
             if (bpm != null) Text("♥ $bpm", fontSize = 11.sp, color = Color(0xFFFCA5A5), modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
         }
     }

@@ -49,7 +49,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** One finished Scripture Duel, as the player who shares it saw it. The other player's name is never on the card. */
-data class DuelShare(val myScore: Int, val theirScore: Int, val tied: Boolean, val rating: Int, val ratingDelta: Int, val name: String)
+data class DuelShare(
+    val myScore: Int, val theirScore: Int = 0, val tied: Boolean = false, val rating: Int = 0, val ratingDelta: Int = 0, val name: String = "",
+    /** Set for a shareable challenge (DUEL-CHALLENGE-CONTRACT 6.6): no rating badge, "#2 of 7", and the challenge link in the share text. */
+    val challenge: ChallengeCard? = null,
+)
+
+/** A played challenge on the share card: the player's standing and the sentence (with the link) that goes with the picture. */
+data class ChallengeCard(val rank: Int, val players: Int, val text: String)
 
 /**
  * The picture a duel winner (or either player after a tie) can share. It uses the Navy Glass look of the shared verse
@@ -116,7 +123,8 @@ object DuelWinCard {
         val linkText = ShareStamp.shortLink()
         val linkRoom = right - markW - 24f - left
         if (link.measureText(linkText) > linkRoom) link.textSize *= linkRoom / link.measureText(linkText)
-        c.drawText(linkText, left, base, link)
+        // A challenge's link goes in the share text, not in the picture.
+        if (d.challenge == null) c.drawText(linkText, left, base, link)
         c.drawText("HOLYSTEPS", right - markW, base, mark)
 
         // Everything else fits between the top of the card and the footer, getting a little smaller if a language runs long.
@@ -148,17 +156,24 @@ object DuelWinCard {
         if (c != null) trophy(c, cx, y, trophyH)
         y += trophyH + 52f * g
 
-        var head = tr(if (d.tied) "We tied a Scripture Duel" else "I won a Scripture Duel")
+        val ch = d.challenge
+        var head = tr(if (ch != null) "I played a Scripture Duel challenge" else if (d.tied) "We tied a Scripture Duel" else "I won a Scripture Duel")
         // On the tall card the headline breaks over two lines; keep its last two words together ("Scripture Duel").
         if (tall && head.contains(' ')) head = head.substringBeforeLast(' ') + " " + head.substringAfterLast(' ')
         text(centered(head, paint(f.serifBold, 76f * ts, INK), (width * (if (tall) 0.86f else 1f)).toInt()))
         y += 26f * g
-        text(centered("${d.myScore} – ${d.theirScore}", paint(f.serifBold, 140f * ts, GOLD), width))
+        text(centered(if (ch != null) "${d.myScore}" else "${d.myScore} – ${d.theirScore}", paint(f.serifBold, 140f * ts, GOLD), width))
         y += 6f * g
-        text(centered(tr("final score"), paint(f.medium, 28f * ts, alpha(INK, 160)), width))
+        text(centered(if (ch != null && ch.rank > 0) com.holysteps.app.i18n.tr("#{0} of {1}").replace("{0}", ch.rank.toString()).replace("{1}", ch.players.toString()) else tr("final score"),
+            paint(f.medium, 28f * ts, alpha(INK, 160)), width))
         y += 36f * g
-        y += badge(c, d, f, showName, ts, cx, y, width.toFloat())
-        y += 62f * g
+        if (ch != null) {
+            // No rating badge on a challenge: the name only, and only when the player chose to show it.
+            if (showName && d.name.isNotBlank()) { y += nameBadge(c, d, f, ts, cx, y, width.toFloat()); y += 62f * g } else y += 10f * g
+        } else {
+            y += badge(c, d, f, showName, ts, cx, y, width.toFloat())
+            y += 62f * g
+        }
         if (c != null) rule(c, left, right, y)
         y += 2f + 40f * g
 
@@ -172,8 +187,25 @@ object DuelWinCard {
 
         text(centered(tr("Think you know the Bible better?"), paint(f.medium, 36f * ts, INK), width))
         y += 14f * g
-        text(centered(tr("Challenge me on HolySteps"), paint(f.bold, 40f * ts, GOLD), width))
+        text(centered(tr(if (ch != null) "Join with the link" else "Challenge me on HolySteps"), paint(f.bold, 40f * ts, GOLD), width))
         return y - y0
+    }
+
+    /** The rounded badge with only the player's name (a challenge card shows no rating). Returns its height. */
+    private fun nameBadge(c: Canvas?, d: DuelShare, f: Faces, s: Float, cx: Float, y: Float, maxW: Float): Float {
+        val namePaint = paint(f.bold, 31f * s, INK)
+        val padX = 38f * s
+        val hgt = 68f * s
+        val name = TextUtils.ellipsize(d.name.trim(), namePaint, (maxW - 2 * padX).coerceAtLeast(60f * s), TextUtils.TruncateAt.END).toString()
+        val w = namePaint.measureText(name)
+        if (c != null) {
+            val r = RectF(cx - w / 2f - padX, y, cx + w / 2f + padX, y + hgt)
+            c.drawRoundRect(r, hgt / 2f, hgt / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = alpha(GOLD, 28) })
+            c.drawRoundRect(r, hgt / 2f, hgt / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = alpha(GOLD, 110) })
+            val fm = namePaint.fontMetrics
+            c.drawText(name, cx - w / 2f, y + hgt / 2f - (fm.ascent + fm.descent) / 2f, namePaint)
+        }
+        return hgt
     }
 
     /** The rounded badge: "Name · Duel rating 1212 ▲ 12". The name is left out when hidden or blank. Returns its height. */
@@ -247,13 +279,13 @@ object DuelWinCard {
     fun shareFile(ctx: Context, d: DuelShare, f: File): Boolean = runCatching {
         val tr = { t: String -> com.holysteps.app.i18n.tr(t) }
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
-        val line = tr(if (d.tied) "We tied a Scripture Duel" else "I won a Scripture Duel") + (if (d.tied) " 🤝 " else " 🏆 ") +
-            tr("Think you know the Bible better?") + " " + tr("Challenge me on HolySteps") + ": " + com.holysteps.app.data.AppLinks.shareUrl("duel")
+        val line = d.challenge?.text ?: (tr(if (d.tied) "We tied a Scripture Duel" else "I won a Scripture Duel") + (if (d.tied) " 🤝 " else " 🏆 ") +
+            tr("Think you know the Bible better?") + " " + tr("Challenge me on HolySteps") + ": " + com.holysteps.app.data.AppLinks.shareUrl("duel"))
         val send = Intent(Intent.ACTION_SEND).setType("image/png")
             .putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_TEXT, line)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        ctx.startActivity(Intent.createChooser(send, tr(if (d.tied) "Share the tie" else "Share my win")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        ctx.startActivity(Intent.createChooser(send, tr(if (d.challenge != null) "Share my result" else if (d.tied) "Share the tie" else "Share my win")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess
 }
 
@@ -263,7 +295,8 @@ fun DuelShareDialog(share: DuelShare, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var format by remember { mutableStateOf(CardFormat.STORY) }
-    var showName by remember { mutableStateOf(true) }
+    // A challenge card hides the name until the player turns it on.
+    var showName by remember { mutableStateOf(share.challenge == null) }
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(format, showName, share) {
@@ -272,7 +305,7 @@ fun DuelShareDialog(share: DuelShare, onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = SolidSurface,
-        title = { Text(if (share.tied) "Share the tie" else "Share my win", color = TextPrimary) },
+        title = { Text(if (share.challenge != null) "Share my result" else if (share.tied) "Share the tie" else "Share my win", color = TextPrimary) },
         text = {
             Column {
                 Box(Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(format.width / format.height.toFloat(), matchHeightConstraintsFirst = true)

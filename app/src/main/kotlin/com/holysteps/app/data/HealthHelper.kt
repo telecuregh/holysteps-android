@@ -459,7 +459,7 @@ object HealthHelper {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         actions.forEach { (label, pi) -> b.addAction(0, com.holysteps.app.i18n.tr(label), pi) }
-        try { NotificationManagerCompat.from(ctx).notify(id, b.build()) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, id, b.build(), com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) } catch (_: SecurityException) { }
     }
 }
 

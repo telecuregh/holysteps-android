@@ -1,6 +1,7 @@
 package com.holysteps.app.ui.screens
 
 import com.holysteps.app.ui.components.lockedLook
+import androidx.compose.ui.semantics.contentDescription
 import com.holysteps.app.ui.premium.Text
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -30,6 +31,7 @@ import com.holysteps.app.data.*
 import com.holysteps.app.ui.components.GlassCard
 import com.holysteps.app.ui.theme.*
 import kotlinx.coroutines.launch
+import com.holysteps.app.audio.narratorVoice
 
 private val KidSky = Color(0xFF38BDF8)
 private val KidSun = Color(0xFFFDE047)
@@ -66,6 +68,7 @@ fun KidsProfilesScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
                 }
             }
         }
+        item { KidsStoriesReady(state) }
         items(state.kidsProfiles, key = { it.id }) { k ->
             Row(
                 Modifier.padding(horizontal = 20.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -78,7 +81,7 @@ fun KidsProfilesScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
                     Text(k.name, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text("Age ${k.age} · tap to open their space", color = TextMuted, fontSize = 12.sp)
                 }
-                Text("✕", color = TextMuted, fontSize = 16.sp, modifier = Modifier.clip(CircleShape).clickable { confirmRemove = k }.padding(8.dp))
+                Text("✕", color = TextMuted, fontSize = 16.sp, modifier = Modifier.clip(CircleShape).clickable { confirmRemove = k }.padding(8.dp).semantics { contentDescription = com.holysteps.app.i18n.tr("Remove") })
             }
         }
         item {
@@ -88,7 +91,30 @@ fun KidsProfilesScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
         }
     }
     if (adding) AddKidDialog(onAdd = { n, a, e -> viewModel.addKid(n, a, e); adding = false }, onDismiss = { adding = false })
-    if (pinDialog) PinDialog(title = if (state.kidsPinSet) "New parent PIN" else "Set a parent PIN", onPin = { viewModel.setKidsPin(it); pinDialog = false }, onDismiss = { pinDialog = false })
+    if (pinDialog) {
+        val pinScope = rememberCoroutineScope()
+        var pinChangeError by remember { mutableStateOf<String?>(null) }
+        // "Forgot the PIN?": after the phone's screen lock, a new PIN without the old one.
+        var unlocked by remember { mutableStateOf(false) }
+        val pinCtx = androidx.compose.ui.platform.LocalContext.current
+        val canForgot = Kids.offerForgotPin(state.kidsPinSet, remember { CycleLock.deviceSecure(pinCtx) })
+        val unlock = rememberScreenLockPrompt(Kids.FORGOT_PROMPT_TITLE, Kids.FORGOT_PROMPT_SUBTITLE,
+            onSuccess = { viewModel.kidsScreenLockConfirmed(); unlocked = true; pinChangeError = null },
+            onFail = { msg -> pinChangeError = msg.ifBlank { null } })
+        if (unlocked) SetPinDialog(askCurrent = false, error = pinChangeError, title = Kids.NEW_PIN_TITLE, body = Kids.NEW_PIN_BODY,
+            onSave = { _, new -> pinScope.launch {
+                val r = viewModel.resetKidsPinAfterScreenLock(new)
+                if (r == Kids.PinChange.OK) { pinDialog = false; unlocked = false; pinChangeError = null } else pinChangeError = Kids.pinChangeMessage(r)
+            } },
+            onDismiss = { pinDialog = false; unlocked = false; pinChangeError = null })
+        else SetPinDialog(askCurrent = state.kidsPinSet, error = pinChangeError,
+            onSave = { current, new -> pinScope.launch {
+                val r = viewModel.changeKidsPin(current, new)
+                if (r == Kids.PinChange.OK) { pinDialog = false; pinChangeError = null } else pinChangeError = Kids.pinChangeMessage(r)
+            } },
+            onDismiss = { pinDialog = false; pinChangeError = null },
+            onForgot = if (canForgot) unlock else null)
+    }
     confirmRemove?.let { k ->
         AlertDialog(onDismissRequest = { confirmRemove = null }, containerColor = SolidSurface,
             title = { Text("Remove ${k.name}'s profile?", color = TextPrimary) },
@@ -126,7 +152,7 @@ private fun AddKidDialog(onAdd: (String, Int, String) -> Unit, onDismiss: () -> 
 }
 
 @Composable
-private fun PinDialog(title: String, onPin: (String) -> Unit, onDismiss: () -> Unit, error: String? = null) {
+private fun PinDialog(title: String, onPin: (String) -> Unit, onDismiss: () -> Unit, error: String? = null, onForgot: (() -> Unit)? = null) {
     var pin by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = SolidSurface,
@@ -136,10 +162,40 @@ private fun PinDialog(title: String, onPin: (String) -> Unit, onDismiss: () -> U
                 OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(4) }, label = { Text("4 digits") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
                 error?.let { Text(it, color = Color(0xFFFCA5A5), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
+                onForgot?.let { ForgotPinLink(it) }
             }
         },
         confirmButton = { TextButton(onClick = { onPin(pin) }, enabled = Kids.validPin(pin)) { Text("OK") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+/** Set the parent PIN, or change it: a change asks for the current PIN first. Wrong length or a wrong PIN says so. */
+@Composable
+private fun SetPinDialog(askCurrent: Boolean, error: String?, onSave: (String, String) -> Unit, onDismiss: () -> Unit,
+                         onForgot: (() -> Unit)? = null, title: String? = null, body: String? = null, dismissLabel: String = "Cancel") {
+    var current by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = SolidSurface,
+        title = { Text(title ?: if (askCurrent) "Change parent PIN" else "Set a parent PIN", color = TextPrimary) },
+        text = {
+            Column {
+                body?.let { Text(it, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(bottom = 8.dp)) }
+                if (askCurrent) {
+                    OutlinedTextField(current, { current = it.filter(Char::isDigit).take(4) }, label = { Text("Current PIN") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                    onForgot?.let { ForgotPinLink(it) }
+                    Spacer(Modifier.height(8.dp))
+                }
+                OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(4) }, label = { Text(if (askCurrent) "New PIN" else "4 digits") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                error?.let { Text(it, color = Color(0xFFFCA5A5), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
+            }
+        },
+        // Always tappable, so a short PIN gets told why instead of a grayed-out button.
+        confirmButton = { TextButton(onClick = { onSave(current, pin) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(dismissLabel) } }
     )
 }
 
@@ -152,7 +208,10 @@ fun KidsModeScreen(viewModel: AppViewModel, state: AppState, kidId: String, onNa
     var pinError by remember { mutableStateOf<String?>(null) }
     var openStory by remember { mutableStateOf<Kids.Story?>(null) }
     BackHandler { askPin = true }
-    if (kid == null) { LaunchedEffect(Unit) { onExit() }; return }
+    val kidsCtx = androidx.compose.ui.platform.LocalContext.current
+    if (kid == null) { LaunchedEffect(Unit) { com.holysteps.app.data.KidsMode.leave(kidsCtx); onExit() }; return }
+    // A child's space sends nothing and streams nothing (KidsMode), until the parent's PIN closes it.
+    LaunchedEffect(kidId) { com.holysteps.app.data.KidsMode.enter(kidsCtx, kidId) }
     val faith = state.user.contentMode.isFaith
     val verse = remember { Kids.verseOfWeek(System.currentTimeMillis() / 86_400_000L) }
     val bedtime = remember(faith) { SleepLibrary.list(SleepKind.KIDS, faith) }
@@ -204,9 +263,35 @@ fun KidsModeScreen(viewModel: AppViewModel, state: AppState, kidId: String, onNa
             text = { Column { Text(s.summary, color = TextPrimary, fontSize = 18.sp, lineHeight = 26.sp); Text(s.ref, color = if (PremiumDark) TextMuted else KidSun, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) } },
             confirmButton = { TextButton(onClick = { openStory = null }) { Text("The end! 🌟", color = if (PremiumDark) TextPrimary else KidSun) } })
     }
+    // "Forgot the PIN?": the phone's own screen lock opens kids mode, then the parent sets a new PIN (or keeps the old).
+    val canForgot = Kids.offerForgotPin(state.kidsPinSet, remember { CycleLock.deviceSecure(kidsCtx) })
+    var newPinAfterUnlock by remember { mutableStateOf(false) }
+    var newPinError by remember { mutableStateOf<String?>(null) }
+    val unlock = rememberScreenLockPrompt(Kids.FORGOT_PROMPT_TITLE, Kids.FORGOT_PROMPT_SUBTITLE,
+        onSuccess = { viewModel.kidsScreenLockConfirmed(); askPin = false; pinError = null; newPinAfterUnlock = true },
+        onFail = { msg -> pinError = msg.ifBlank { null } })
     if (askPin) PinDialog(title = "Parent PIN", error = pinError, onPin = { pin ->
-        scope.launch { if (viewModel.checkKidsPin(pin)) { askPin = false; onExit() } else pinError = "That PIN isn't right." }
-    }, onDismiss = { askPin = false; pinError = null })
+        scope.launch { if (viewModel.checkKidsPin(pin)) { askPin = false; com.holysteps.app.data.KidsMode.leave(kidsCtx); onExit() } else pinError = "That PIN isn't right." }
+    }, onDismiss = { askPin = false; pinError = null }, onForgot = if (canForgot) unlock else null)
+    if (newPinAfterUnlock) {
+        fun leave() { newPinAfterUnlock = false; newPinError = null; com.holysteps.app.data.KidsMode.leave(kidsCtx); onExit() }
+        SetPinDialog(askCurrent = false, error = newPinError, title = Kids.NEW_PIN_TITLE, body = Kids.NEW_PIN_BODY,
+            onSave = { _, new -> scope.launch {
+                val r = viewModel.resetKidsPinAfterScreenLock(new)
+                if (r == Kids.PinChange.OK) leave() else newPinError = Kids.pinChangeMessage(r)
+            } },
+            // Not now: kids mode still closes (the screen lock proved a parent); the old PIN stays.
+            onDismiss = { leave() }, dismissLabel = "Not now")
+    }
+}
+
+/** "Forgot the PIN? Unlock with this phone's screen lock." Shown only when the phone has a secure screen lock. */
+@Composable
+private fun ForgotPinLink(onClick: () -> Unit) {
+    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+        modifier = Modifier.padding(top = 4.dp).defaultMinSize(minHeight = 48.dp)) {
+        Text(Kids.FORGOT_PIN, color = PurpleText, fontSize = 13.sp, lineHeight = 17.sp)
+    }
 }
 
 @Composable
@@ -223,5 +308,39 @@ private fun KidTile(title: String, sub: String, emoji: String, onClick: () -> Un
     ) {
         androidx.compose.material3.Text(emoji, fontSize = 30.sp); Spacer(Modifier.width(12.dp))
         Column { Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp); Text(sub, color = TextMuted, fontSize = 13.sp) }
+    }
+}
+
+
+/**
+ * A child's space streams nothing (KidsMode), so the bedtime stories are saved on the phone here, on the grown-up side,
+ * before a child opens their space. Each one is downloaded once and then plays offline.
+ */
+@Composable
+private fun KidsStoriesReady(state: AppState) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val faith = state.user.contentMode.isFaith
+    val stories = remember(faith) { SleepLibrary.list(SleepKind.KIDS, faith).filter { !it.premium || state.user.canUse(Feature.SANCTUARY_FULL) } }
+    val voice = state.narratorVoice()
+    var busy by remember { mutableStateOf(false) }
+    var ready by remember(voice, stories.size) { mutableStateOf(stories.count { com.holysteps.app.audio.VoicePacks.isDownloaded(context, voice, com.holysteps.app.audio.VoicePacks.journeyPackId(it.id)) }) }
+    Row(
+        Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(NeutralOverlay(0.04f))
+            .clickable(enabled = !busy && ready < stories.size) {
+                busy = true
+                scope.launch {
+                    for (j in stories) runCatching { com.holysteps.app.audio.VoicePacks.ensure(context, voice, com.holysteps.app.audio.VoicePacks.journeyPackId(j.id)) }
+                    ready = stories.count { com.holysteps.app.audio.VoicePacks.isDownloaded(context, voice, com.holysteps.app.audio.VoicePacks.journeyPackId(it.id)) }
+                    busy = false
+                }
+            }.padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("⬇️", fontSize = 20.sp); Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(if (busy) "Getting bedtime stories ready…" else "Get bedtime stories ready", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text("$ready of ${stories.size} saved on this phone. Kids mode plays only saved stories and sends nothing.", color = TextMuted, fontSize = 12.sp)
+        }
     }
 }

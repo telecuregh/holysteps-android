@@ -33,6 +33,8 @@ data class Program(
 ) {
     val dayCount get() = weeks.sumOf { it.days.size }
     fun titleFor(faith: Boolean) = if (faith) title else wellnessTitle
+    /** Praying hands only with faith on (Faith in Fitness = Full in Fitness); the neutral twin shows steps. */
+    fun emojiFor(faith: Boolean) = if (faith || emoji != "🙏") emoji else "👣"
     fun blurbFor(faith: Boolean) = if (faith) blurb else wellnessBlurb
     fun week(day: Int) = weeks[((day - 1) / 7).coerceIn(0, weeks.size - 1)]
     fun dayInfo(day: Int): ProgramDay = week(day).days[((day - 1) % 7).coerceIn(0, 6)]

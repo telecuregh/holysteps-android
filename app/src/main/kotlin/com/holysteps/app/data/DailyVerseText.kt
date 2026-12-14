@@ -3,15 +3,14 @@ package com.holysteps.app.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.Calendar
-import java.util.zip.GZIPInputStream
 
 /**
  * The verse of the day in the Bible translation the user reads (Profile, Bible). [DAILY_VERSES] holds the King James
- * text; when the user has picked another translation and it is already on the phone, today's verse is read from that
- * file instead. Nothing is downloaded for this: until the Bible is on the phone (or if the verse can't be found safely)
- * the KJV line is shown, and the Spanish app shows it from es.json (all 365 verses have Reina-Valera 1909 lines there).
+ * text; when the user has picked another translation and it is already on the phone (downloaded, or bundled like the
+ * Reina-Valera 1909), today's verse is read from it instead. Nothing is downloaded for this: until the Bible is on the
+ * phone (or if the verse can't be found safely) the KJV line is shown, and the Spanish app shows it from es.json (all
+ * 365 verses have Reina-Valera 1909 lines there).
  *
  * Bibles number some chapters differently (the Psalms in the Douay-Rheims and Synodal, Malachi 4 in many European
  * Bibles), so a verse is taken only when its chapter has as many verses as in the KJV: the same number, the same verse.
@@ -33,24 +32,20 @@ object DailyVerseText {
         return if (text.isBlank() || ref.isBlank()) kjv else DailyVerse(text, ref)
     }
 
-    /** Today's verse in [translationId]: from the downloaded Bible when there is one, otherwise [kjv]. Never downloads. */
+    /** Today's verse in [translationId]: from the Bible on the phone (downloaded or bundled), otherwise [kjv]. Never downloads. */
     suspend fun resolve(ctx: Context, translationId: String, kjv: DailyVerse): DailyVerse {
         cached(ctx, translationId, kjv)?.let { return it }
+        // The Bible on the phone: downloaded, or bundled with the app (the Reina-Valera 1909 always is).
+        val onPhone = withContext(Dispatchers.IO) { Bible.onPhone(ctx, translationId) }
         val found = withContext(Dispatchers.IO) {
             runCatching {
-                val dir = File(ctx.filesDir, "bible")
-                val file = dir.listFiles()?.filter { it.name.startsWith("${translationId.lowercase()}.") && it.name.endsWith(".json.gz") }
-                    ?.maxByOrNull { it.lastModified() } ?: return@runCatching null
-                val text = Bible.parse(GZIPInputStream(file.inputStream()).bufferedReader().use { it.readText() })
+                val text = onPhone ?: return@runCatching null
                 val known = Bible.KNOWN.firstOrNull { it.id == translationId }
                 pick(text, known?.name ?: text.name, known?.lang ?: "en", kjv)
             }.getOrNull()
         }
         // Remember only a real answer, or that the Bible is on the phone but has no safe match; a missing file is asked again.
-        val onPhone = withContext(Dispatchers.IO) {
-            File(ctx.filesDir, "bible").listFiles()?.any { it.name.startsWith("${translationId.lowercase()}.") && it.name.endsWith(".json.gz") } == true
-        }
-        if (found != null || onPhone) ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (found != null || onPhone != null) ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("key", key(translationId, kjv)).putString("text", found?.text ?: "").putString("ref", found?.reference ?: "").apply()
         return found ?: kjv
     }

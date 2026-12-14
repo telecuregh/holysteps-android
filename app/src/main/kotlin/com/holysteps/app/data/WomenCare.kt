@@ -430,6 +430,6 @@ object WomenAlarms {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
             .setContentIntent(open).setAutoCancel(true)
         act?.let { b.addAction(it) }
-        try { NotificationManagerCompat.from(ctx).notify(id, b.build()) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, id, b.build(), com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) } catch (_: SecurityException) { }
     }
 }

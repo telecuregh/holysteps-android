@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "description": "Production localization evidence. A locale/domain may be complete only after files exist and an AI localization specialist records reproducible coverage, terminology, back-translation and semantic-QA evidence.",
+  "requiredDomainRecord": {
+    "status": "complete",
+    "specialist": { "type": "ai", "model": "required", "runId": "required", "completedAt": "ISO-8601 required" },
+    "coverage": { "expected": "> 0", "translated": "must equal expected", "missing": 0 },
+    "placeholders": { "checked": "> 0", "mismatches": 0 },
+    "terminology": { "checked": "> 0", "violations": 0, "glossaryFile": "required tracked glossary path" },
+    "semanticQa": {
+      "method": "back-translation or bidirectional-semantic",
+      "sampleSize": "> 0",
+      "minimumScore": "numeric threshold",
+      "achievedMinimum": "must be >= minimumScore",
+      "failures": 0
+    },
+    "sourceIdenticalAllowlist": "locale-level exact-string list; each entry requires specialist justification in evidence",
+    "files": ["one or more production files"],
+    "evidenceFiles": ["one or more machine-readable QA reports"]
+  },
+  "locales": {}
+}

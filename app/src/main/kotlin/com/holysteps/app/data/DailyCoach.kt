@@ -13,7 +13,7 @@ import java.util.Calendar
 //   • today's check-in (energy, sleep, symptoms) overrides the calendar — how
 //     someone actually feels always beats what the phase "should" feel like.
 // Pure functions only: everything here is deterministic and unit-tested, so the
-// plan and coach note work offline and remain on the phone.
+// plan works offline and without AI. The AI coach note then explains it.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 enum class EnergyZone(val label: String, val emoji: String, val colorHex: String, val rank: Int, val headline: String) {
@@ -1055,7 +1055,7 @@ fun coachInputFrom(state: AppState, now: Calendar = Calendar.getInstance()): Coa
         daySeed = todayEpochDay(),
         workedOutToday = state.coachLog.any { it.date == today },
         yesterdayKind = state.coachLog.lastOrNull { it.date == yesterday }?.kind,
-        faith = state.user.contentMode.isFaith,
+        faith = fitnessFaithFull(state),   // the coach plan lives in Fitness: Faith in Fitness decides its word
         wear = state.wearForInsights(),
         sabbath = DayPlan.isSabbath(today, state.user.sabbathDay),
         sleepRated = state.sleepQualityToday,

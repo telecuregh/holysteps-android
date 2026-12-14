@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -519,7 +520,9 @@ fun SkyGlass(content: @Composable () -> Unit) {
                 if (pearl) it.copy(outline = Color(0xFF7D7466), surfaceContainerHighest = Color(0xFFD9D2C4)) else it
             }) {
                 val inset = LocalBarInset.current
-                Box(Modifier.fillMaxSize().padding(bottom = inset)) {
+                // The tab bar's height is already taken off: tell inset-aware children (imePadding) so the keyboard
+                // lifts the page by only what it covers beyond the bar, not keyboard + bar (which squeezed chat's input).
+                Box(Modifier.fillMaxSize().padding(bottom = inset).consumeWindowInsets(androidx.compose.foundation.layout.PaddingValues(bottom = inset))) {
                     CompositionLocalProvider(LocalBarInset provides 0.dp) { kept() }
                 }
             }
@@ -532,7 +535,7 @@ val LocalBarInset = staticCompositionLocalOf { 0.dp }
 @Composable
 fun BarSafe(content: @Composable () -> Unit) {
     val inset = LocalBarInset.current
-    Box(Modifier.fillMaxSize().background(LocalHolyStepsColors.current.bgDark).padding(bottom = inset)) {
+    Box(Modifier.fillMaxSize().background(LocalHolyStepsColors.current.bgDark).padding(bottom = inset).consumeWindowInsets(androidx.compose.foundation.layout.PaddingValues(bottom = inset))) {
         CompositionLocalProvider(LocalBarInset provides 0.dp) { content() }
     }
 }

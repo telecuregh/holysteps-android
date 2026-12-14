@@ -80,7 +80,6 @@ object MissionBackgroundSync {
         val byDay = readByDay(ctx).toMutableMap()
         if (todayFloor > (byDay[today] ?: 0)) byDay[today] = todayFloor
         val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
         for (m in missions) {
             val counted = stepsSince(m.start, byDay, today)
             // Never more than the rules take for the days since the mission began, and signed when this phone holds a
@@ -89,10 +88,9 @@ object MissionBackgroundSync {
             try {
                 val sent = StepTrust.send(ctx) { signed ->
                     val steps = StepTrust.clip(ctx, counted, m.start, StepTrust.MISSION_DAYS, signed)
-                    val row = mapOf("displayName" to m.name.take(100), "steps" to steps, "start" to m.start, "shared" to true)
-                    val sig = if (signed) StepTrust.sign(ctx, StepTrust.missionPayload(m.groupId, m.start, steps)) else null
-                    db.collection("faithLeagues").document(m.groupId).collection("missionSteps").document(uid)
-                        .set(if (sig == null) row else row + ("sig" to sig)).await()
+                    // Sealed in the group (1.4.392): the name and steps go inside the box, never in plaintext.
+                    com.holysteps.app.firebase.FirebaseRepository().upsertMissionSteps(m.groupId, uid,
+                        MissionStepDoc(displayName = m.name.take(100), steps = steps.toLong(), start = m.start, shared = true))
                     steps
                 }
                 p.edit().putLong(K_SENT + m.groupId, sent).apply()

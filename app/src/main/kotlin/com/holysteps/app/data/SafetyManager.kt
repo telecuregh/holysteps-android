@@ -96,7 +96,11 @@ sealed class SosFlow {
  * is being shared, runs the safe-walk timer, raises an SOS, and keeps the push address current.
  *
  * Who is in a circle is changed only by the HolySteps server (see safety.ts); this talks to it for that, and writes to
- * Firestore only the person's own live-walk document and push address (see the safety rules in firestore.rules).
+ * Firestore only the person's own live-walk document, sealed card and push address (see the safety rules).
+ *
+ * Subpoena-free (1.4.392, CONTRACT.md 2.6): the circle has a key made on the phone that started it, shared in the
+ * invite (CODE-SECRET, or the link's #k=). Names, the live walk (place, speed, distance) and an SOS's location are sealed
+ * with it, so the server only relays ciphertext and "wake up" pushes; it never learns a name or where anyone is.
  */
 object SafetyManager {
     private const val TAG = "SafetyManager"
@@ -122,6 +126,125 @@ object SafetyManager {
     private var sosJob: Job? = null
 
     fun uid(): String? = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
+
+    // ── The circle key (sealed walks, names and SOS) ─────────────────────────
+
+    private fun keyId(cid: String) = "safety_$cid"
+    /** The newest key epoch this phone holds for [cid], or null. */
+    private fun myKid(cid: String): Int? { val a = appContext ?: return null; return (MAX_KID downTo 0).firstOrNull { SealedKeys.secret(a, keyId(cid), it) != null } }
+    private const val MAX_KID = 200
+    private fun keyFor(cid: String, kid: Int): ByteArray? = appContext?.let { a -> SealedKeys.secret(a, keyId(cid), kid)?.let { SealedCrypto.safetyKey(it, cid, kid) } }
+    private fun sealedExp(ms: Long) = com.google.firebase.Timestamp(java.util.Date(ms))
+    private fun nowMs() = runCatching { PlanClock.now() }.getOrDefault(System.currentTimeMillis())
+
+    /** What to share: the server's code with this phone's circle key after it. */
+    fun shareableInvite(code: String): String {
+        val cid = _local.value.circleId
+        val kid = myKid(cid) ?: return code
+        val secret = appContext?.let { SealedKeys.secret(it, keyId(cid), kid) } ?: return code
+        return "${code.uppercase()}-$secret" + (if (kid > 0) "-$kid" else "")
+    }
+
+    /** This member's sealed card (name) and public key, so others can read the name and hand over a new key. */
+    private suspend fun writeMyCard(cid: String) {
+        val app = appContext ?: return
+        val me = uid() ?: return
+        val kp = SealedKeys.myKeyPair(app)
+        val kid = myKid(cid)
+        val path = "safetyCircles/$cid/cards/$me"
+        val fields = mutableMapOf<String, Any>("v" to 2, "pub" to kp.pub, "at" to nowMs(), "exp" to sealedExp(nowMs() + 399L * 86_400_000L))
+        val k = kid?.let { keyFor(cid, it) }
+        if (kid != null && k != null) { fields["kid"] = kid; fields["box"] = SealedCrypto.seal(k, JSONObject().put("name", _local.value.myName.trim().take(80)), path) }
+        runCatching { db.collection("safetyCircles").document(cid).collection("cards").document(me).set(fields).await() }
+    }
+
+    /**
+     * Keys: picks up a key wrapped for this phone; the owner makes the circle's first key for a circle that has none
+     * (made before 1.4.392); and the circle's owner (or anyone, once the owner has left) wraps it for members whose card
+     * has no sealed part yet. Only that steward may write keyring entries (firestore.rules).
+     */
+    private suspend fun syncKeys(cid: String, ownerUid: String) {
+        val app = appContext ?: return
+        val me = uid() ?: return
+        val kp = SealedKeys.myKeyPair(app)
+        val circle = db.collection("safetyCircles").document(cid)
+        runCatching {
+            for (d in circle.collection("keyring").whereEqualTo("to", me).get().await().documents) {
+                val kid = (d.getLong("kid") ?: continue).toInt()
+                SealedCrypto.unwrap(kp.priv, d.getString("epk").orEmpty(), d.getString("box").orEmpty(), cid, kid, me, "safetyCircles/$cid/keyring/${d.id}")
+                    ?.let { SealedKeys.put(app, keyId(cid), kid, it); runCatching { d.reference.delete().await() } }
+            }
+        }
+        // The owner with no key (a circle from before 1.4.392, or a reinstall without the HolySteps backup) makes one at a
+        // NEW key number, above every number on the members' cards: reusing one they already hold would fork the key
+        // (REVIEW-2 M4), and the wrap below goes to every member because their cards are all on older numbers.
+        if (myKid(cid) == null && me == ownerUid) {
+            val seen = runCatching { circle.collection("cards").get().await().documents.mapNotNull { it.getLong("kid")?.toInt() } }.getOrNull()
+            // Can't read the cards right now: no key yet (the readable bridge keeps the SOS and walk visible meanwhile).
+            if (seen != null) SealedKeys.put(app, keyId(cid), SafetyLogic.freshKid(seen), PairCrypto.newSecret())
+        }
+        writeMyCard(cid)
+        val kid = myKid(cid) ?: run { refreshBridge(cid); return }
+        val secret = SealedKeys.secret(app, keyId(cid), kid) ?: return
+        runCatching {
+            val members = (circle.get().await().get("memberUids") as? List<*>)?.map { it.toString() }.orEmpty()
+            if (!com.holysteps.app.firebase.SealedGroups.stewardRule(me, members, ownerUid, emptyList())) return@runCatching
+            for (c in circle.collection("cards").get().await().documents) {
+                val u = c.id
+                if (u == me || u !in members) continue
+                val pub = c.getString("pub").orEmpty()
+                if (pub.length != 88 || ((c.getLong("kid") ?: -1L).toInt() >= kid && c.getString("box") != null)) continue
+                val id = "${kid}_$u"
+                val ref = circle.collection("keyring").document(id)
+                if (runCatching { ref.get().await().exists() }.getOrDefault(true)) continue
+                val w = SealedCrypto.wrap(secret, pub, cid, kid, u, "safetyCircles/$cid/keyring/$id") ?: continue
+                ref.set(mapOf("v" to 2, "kid" to kid, "to" to u, "epk" to w.first, "box" to w.second, "at" to nowMs(), "exp" to sealedExp(nowMs() + 29L * 86_400_000L))).await()
+            }
+        }
+        refreshBridge(cid)
+    }
+
+    /** After the owner removes someone: a new key, wrapped to everyone still in the circle. */
+    private suspend fun rotateKey(cid: String) {
+        val app = appContext ?: return
+        val me = uid() ?: return
+        val seen = runCatching { db.collection("safetyCircles").document(cid).collection("cards").get().await().documents.mapNotNull { it.getLong("kid")?.toInt() } }.getOrDefault(emptyList())
+        val kid = SafetyLogic.freshKid(seen + listOfNotNull(myKid(cid)))
+        val secret = PairCrypto.newSecret()
+        SealedKeys.put(app, keyId(cid), kid, secret)
+        if (me.isEmpty()) return
+        // syncKeys wraps the new key for every member whose card is on an older one.
+        syncKeys(cid, _local.value.ownerUid)
+    }
+
+    // ── Readable bridge for older apps (SafetyBridge, REVIEW-2 M3) ──────────
+
+    private val _bridge = MutableStateFlow(false)
+    /** True while an SOS or walk also goes out readable (no key here, or someone in the circle can't open it). */
+    val legacyBridge: StateFlow<Boolean> = _bridge.asStateFlow()
+    @Volatile private var bridgeCheckedAt = 0L
+    @Volatile private var bridgeTriedAt = 0L
+
+    /** Looks again at who in the circle can open the sealed copy. Unknown (offline) keeps the last answer. */
+    private suspend fun refreshBridge(cid: String): Boolean {
+        val me = uid() ?: return _bridge.value
+        if (cid.isBlank()) { _bridge.value = false; return false }
+        val circle = db.collection("safetyCircles").document(cid)
+        val r = withTimeoutOrNull(4_000) {
+            runCatching {
+                val members = (circle.get().await().get("memberUids") as? List<*>)?.map { it.toString() }.orEmpty()
+                val cards = circle.collection("cards").get().await().documents.associate { d ->
+                    d.id to SafetyBridge.Card(d.getLong("kid")?.toInt(), !d.getString("box").isNullOrEmpty())
+                }
+                SafetyBridge.needed(me, myKid(cid), members, cards)
+            }.getOrNull()
+        }
+        // Never heard back and never known: assume someone may need the readable copy (safety first).
+        val v = r ?: if (bridgeCheckedAt == 0L) true else _bridge.value
+        if (r != null) bridgeCheckedAt = System.currentTimeMillis()
+        _bridge.value = v
+        return v
+    }
 
     // ── Start-up ─────────────────────────────────────────────────────────────
 
@@ -222,6 +345,7 @@ object SafetyManager {
                 val owner = d.getString("ownerUid") ?: ""
                 if (_local.value.circleId != id || _local.value.ownerUid != owner) update { it.copy(circleId = id, ownerUid = owner) }
                 registerPushToken()
+                syncKeys(id, owner)
             }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "refreshMembership", e) }
     }
@@ -237,20 +361,37 @@ object SafetyManager {
         unregisterPush()
     }
 
-    private fun withName(body: JSONObject): JSONObject = body.also { b -> _local.value.myName.trim().takeIf { it.isNotBlank() }?.let { b.put("name", it) } }
+    /** Since 1.4.392 the name never goes to the server: it is in this member's sealed card. */
+    private fun withName(body: JSONObject): JSONObject = body
 
     suspend fun createCircle(): SafetyResult {
         val r = call(withName(req("create")))
-        if (r is SafetyResult.Ok) joinedCircleLocally(r.fields["circleId"]?.toString() ?: return r, uid() ?: "")
+        if (r is SafetyResult.Ok) {
+            val id = r.fields["circleId"]?.toString() ?: return r
+            // The circle's key is made here, on the phone that started it.
+            appContext?.let { SealedKeys.put(it, keyId(id), 0, PairCrypto.newSecret()) }
+            joinedCircleLocally(id, uid() ?: "")
+            writeMyCard(id)
+        }
         return r
     }
 
-    suspend fun invite(): SafetyResult = call(req("invite"))
+    /** A one-time code from the server; "code" in the answer comes back as CODE-SECRET, ready to share. */
+    suspend fun invite(): SafetyResult {
+        val r = call(req("invite"))
+        if (r is SafetyResult.Ok) {
+            val code = r.fields["code"]?.toString() ?: return r
+            return SafetyResult.Ok(r.fields + ("code" to shareableInvite(code)))
+        }
+        return r
+    }
 
-    suspend fun join(code: String): SafetyResult {
+    /** [secret]: the circle key from the invite (null with an old invite: the key then comes from a member's phone). */
+    suspend fun join(code: String, secret: String? = null, kid: Int = 0): SafetyResult {
         val r = call(withName(req("join").put("code", code)))
         if (r is SafetyResult.Ok) {
             val id = r.fields["circleId"]?.toString() ?: return r
+            if (secret != null) appContext?.let { SealedKeys.put(it, keyId(id), kid, secret) }
             joinedCircleLocally(id, "")
             refreshMembership()
         }
@@ -264,7 +405,11 @@ object SafetyManager {
         return r
     }
 
-    suspend fun remove(uid: String): SafetyResult = call(req("remove").put("uid", uid))
+    suspend fun remove(uid: String): SafetyResult {
+        val r = call(req("remove").put("uid", uid))
+        if (r is SafetyResult.Ok) _local.value.circleId.takeIf { it.isNotBlank() }?.let { runCatching { rotateKey(it) } }
+        return r
+    }
 
     // ── Live walk ────────────────────────────────────────────────────────────
 
@@ -283,17 +428,21 @@ object SafetyManager {
         if (n.isBlank() || n == _local.value.myName) return
         val had = _local.value.myName.isNotBlank()
         update { it.copy(myName = n) }
-        if (had && _local.value.inCircle) send("rename")
+        // The new name goes in this member's sealed card; the server never holds it.
+        if (had && _local.value.inCircle) scope.launch { writeMyCard(_local.value.circleId) }
     }
 
     /** Starts sharing the walk that is being recorded. [dueMinutes] > 0 also starts the safe-walk timer. */
     fun startSharing(hours: Int, dueMinutes: Int, tellCircle: Boolean = _local.value.tellOnStart) {
         val l = _local.value
+        // Teen Mode (Phase 1): no location leaves the phone (the server refuses it too, 403 teen_restricted).
+        if (TeenMode.isTeen) return
         if (!l.inCircle || l.sharing) return
         val now = System.currentTimeMillis()
         val due = if (dueMinutes > 0) now + dueMinutes * 60_000L else 0L
         update { it.copy(sharing = true, shareStartedAt = now, shareUntil = now + SafetyLogic.clampShareHours(hours) * 3_600_000L, dueAt = due, checkInPrompt = false) }
         lastPublished = null
+        scope.launch { refreshBridge(l.circleId); publishFromWalk(force = true) }
         publishFromWalk(force = true)
         if (due > 0) { send("due"); scheduleCheckIn() }
         if (tellCircle) send("alert", kind = "START")
@@ -346,10 +495,23 @@ object SafetyManager {
         if (!l.inCircle || !SafetyLogic.validCoords(lat, lng)) return
         lastPublished = SafetyLogic.PublishedFix(lat, lng, now)
         val w = WalkLive.live.value
-        val doc = SafetyLogic.walkDoc(
+        // Times on the server's clock (QA2): the rules refuse an `updatedAt` more than 5 minutes ahead of theirs, and the
+        // circle reads "live" and "due back in" against server-anchored time.
+        val skew = SafetyLogic.serverSkewMs()
+        val until = SafetyLogic.toServerTime(l.shareUntil, skew)
+        val plain = SafetyLogic.walkDoc(
             l.myName, "WALK", lat, lng, accuracyM, speedMps, w.distanceM,
-            l.shareStartedAt.takeIf { it > 0 } ?: now, now, l.shareUntil, l.dueAt, l.sosActive
+            SafetyLogic.toServerTime(l.shareStartedAt.takeIf { it > 0 } ?: now, skew), SafetyLogic.toServerTime(now, skew), until,
+            SafetyLogic.toServerTime(l.dueAt, skew), l.sosActive
         )
+        // Sealed with the circle key. With no key yet, or someone in the circle who can't open it (an older app), the
+        // readable fields go along too, with exp = the share-until time (SafetyBridge): the walk always reaches everyone.
+        if (System.currentTimeMillis() - bridgeTriedAt > 5 * 60_000L) { bridgeTriedAt = System.currentTimeMillis(); scope.launch { refreshBridge(l.circleId) } }
+        val kid = myKid(l.circleId)
+        if (kid == null) { scope.launch { syncKeys(l.circleId, l.ownerUid) }; _bridge.value = true }
+        val key = kid?.let { keyFor(l.circleId, it) }
+        val sealed = if (kid != null && key != null) SafetyLogic.sealedWalkDoc(plain, key, kid, "safetyCircles/${l.circleId}/walks/$me", nowMs(), until) else null
+        val doc = if (sealed == null || _bridge.value) SafetyBridge.bridgedWalkDoc(plain, sealed, nowMs(), until) else sealed
         // No waiting for the server's answer: offline, the write is queued by Firestore and goes out when the phone is back online.
         walksRef(l.circleId, me).set(doc).addOnFailureListener { e ->
             Log.w(TAG, "publish failed", e)
@@ -603,10 +765,25 @@ object SafetyManager {
         when (op.action) {
             "alert" -> {
                 body.put("kind", op.kind).put("rid", op.id)
-                if (op.lat != null && op.lng != null) body.put("lat", op.lat).put("lng", op.lng)
+                // Who and where go sealed with the circle key; the server relays the box and pushes "open the app".
+                val cid = _local.value.circleId
+                val kid = myKid(cid)
+                val key = kid?.let { keyFor(cid, it) }
+                val sealed = cid.isNotBlank() && kid != null && key != null
+                if (sealed) {
+                    body.put("circleId", cid).put("kid", kid)
+                    body.put("box", SafetyLogic.sealedAlertBox(key!!, "safetyCircles/$cid/alerts", uid().orEmpty(), _local.value.myName, op.lat, op.lng,
+                        kind = op.kind, at = nowMs(), rid = op.id))
+                }
+                // Safety before privacy (SafetyBridge, CONTRACT "Server agent answers, REVIEW-2"): with no key, or someone in
+                // the circle who can't open the box, the same request also carries `legacy: true` with the name and place
+                // an older app reads. The server keeps them on that one alert doc (beside the box), deleted after 72 hours.
+                val bridge = !sealed || (if (System.currentTimeMillis() - bridgeCheckedAt < 120_000L) _bridge.value else refreshBridge(cid))
+                if (bridge) SafetyBridge.addLegacy(body, _local.value.myName, op.lat, op.lng)
             }
-            "due" -> body.put("dueAt", _local.value.dueAt)
-            "rename" -> body.put("name", _local.value.myName.trim().ifBlank { return SafetyResult.Ok() })
+            // The server runs the timer on its own clock: send the deadline on that clock (QA2, SafetyLogic.toServerTime).
+            "due" -> body.put("dueAt", SafetyLogic.toServerTime(_local.value.dueAt, SafetyLogic.serverSkewMs()))
+            "rename" -> return SafetyResult.Ok()   // names live in the sealed card now
         }
         if (op.checkin) body.put("checkin", true)
         return call(body)
@@ -634,13 +811,25 @@ object SafetyManager {
         awaitClose { reg.remove() }
     }
 
+    /** Names from the sealed cards; the server's members list gives who is in and since when (an older one, a name too). */
     private fun membersFlow(circleId: String): Flow<List<SafetyMember>> = callbackFlow {
+        var server: List<SafetyMember> = emptyList()
+        var names: Map<String, String> = emptyMap()
+        fun emit() = trySend(server.map { m -> m.copy(name = names[m.uid]?.takeIf { it.isNotBlank() } ?: m.name) }.sortedBy { it.joinedAt })
         val reg = db.collection("safetyCircles").document(circleId).collection("members").addSnapshotListener { snap, err ->
             if (err != null) { Log.w(TAG, "members listener", err); trySend(emptyList()); return@addSnapshotListener }
-            trySend(snap?.documents?.map { SafetyMember(it.id, it.getString("displayName") ?: "A friend", it.getLong("joinedAt") ?: 0L) }
-                ?.sortedBy { it.joinedAt } ?: emptyList())
+            server = snap?.documents?.map { SafetyMember(it.id, it.getString("displayName") ?: "A friend", it.getLong("joinedAt") ?: 0L) } ?: emptyList()
+            emit()
         }
-        awaitClose { reg.remove() }
+        val reg2 = db.collection("safetyCircles").document(circleId).collection("cards").addSnapshotListener { snap, err ->
+            if (err != null) return@addSnapshotListener
+            names = snap?.documents?.associate { d ->
+                val kid = (d.getLong("kid") ?: -1L).toInt()
+                d.id to (if (kid >= 0) keyFor(circleId, kid)?.let { SealedCrypto.open(it, d.getString("box"), "safetyCircles/$circleId/cards/${d.id}")?.optString("name") } else null).orEmpty()
+            } ?: emptyMap()
+            emit()
+        }
+        awaitClose { reg.remove(); reg2.remove() }
     }
 
     private fun walksFlow(circleId: String): Flow<Map<String, SafetyWalk>> = callbackFlow {
@@ -648,6 +837,13 @@ object SafetyManager {
             if (err != null) { Log.w(TAG, "walks listener", err); trySend(emptyMap()); return@addSnapshotListener }
             val out = HashMap<String, SafetyWalk>()
             for (d in snap?.documents ?: emptyList()) {
+                if ((d.getLong("v") ?: 1L) == 2L) {
+                    val o = d.getLong("kid")?.toInt()?.let { kid -> keyFor(circleId, kid)?.let { SealedCrypto.open(it, d.getString("box"), "safetyCircles/$circleId/walks/${d.id}") } }
+                    val w = o?.let { SafetyLogic.walkFromSealed(d.id, it) }
+                    if (w != null) { out[d.id] = w; continue }
+                    // Not openable here: the readable copy beside it (SafetyBridge), if the sender sent one, is used below.
+                    if (d.getDouble("lat") == null) continue
+                }
                 val lat = d.getDouble("lat") ?: continue
                 val lng = d.getDouble("lng") ?: continue
                 if (!SafetyLogic.validCoords(lat, lng)) continue
@@ -663,16 +859,50 @@ object SafetyManager {
         awaitClose { reg.remove() }
     }
 
+    private val GENERIC_NAMES = setOf("Someone in your circle", "Someone", "A friend", "Member", "")
+
+    /** Request ids of sealed alerts already shown, and the alert id each first came in (one request id shows once). */
+    private val seenAlertRids = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private fun alertsFlow(circleId: String): Flow<List<SafetyAlert>> = callbackFlow {
-        val since = System.currentTimeMillis() - SafetyLogic.ALERT_FEED_MS
+        // The server-corrected clock: a phone clock running ahead must not push real alerts out of the window.
+        val since = nowMs() - SafetyLogic.ALERT_FEED_MS
         val reg: ListenerRegistration = db.collection("safetyCircles").document(circleId).collection("alerts")
             .whereGreaterThan("at", since).orderBy("at", Query.Direction.DESCENDING).limit(30)
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.w(TAG, "alerts listener", err); trySend(emptyList()); return@addSnapshotListener }
-                trySend(snap?.documents?.mapNotNull { d ->
-                    SafetyAlert(d.id, d.getString("fromUid") ?: return@mapNotNull null, d.getString("name") ?: "Someone",
-                        d.getString("kind") ?: return@mapNotNull null, d.getLong("at") ?: return@mapNotNull null, d.getDouble("lat"), d.getDouble("lng"))
-                } ?: emptyList())
+                val docs = snap?.documents.orEmpty()
+                fun openOf(d: com.google.firebase.firestore.DocumentSnapshot) =
+                    d.getLong("kid")?.toInt()?.let { k -> keyFor(circleId, k)?.let { SealedCrypto.open(it, d.getString("box"), "safetyCircles/$circleId/alerts") } }
+                val openedById = docs.associate { it.id to openOf(it) }
+                // Twins (SafetyBridge): the sealed copy and the readable one of the same request id show once.
+                val openedRids = openedById.values.mapNotNull { it?.optString("rid")?.takeIf { r -> r.isNotEmpty() } }.toSet()
+                val plainRids = docs.filter { it.getString("box") == null && it.getString("fromUid") != null }.mapNotNull { SafetyBridge.ridOf(it.id) }.toSet()
+                // Oldest first, so the first alert with a request id keeps it and a later copy is the replay.
+                trySend(docs.sortedBy { it.getLong("at") ?: 0L }.mapNotNull { d ->
+                    val kind = d.getString("kind") ?: return@mapNotNull null
+                    val at = d.getLong("at") ?: return@mapNotNull null
+                    // Sealed alerts (1.4.392): who and where are inside the box.
+                    val opened = openedById[d.id]
+                    val isSealed = d.getString("box") != null
+                    if (SafetyBridge.skip(isSealed, opened != null, d.id, openedRids, plainRids)) return@mapNotNull null
+                    // A sealed alert this phone can't open (no key yet, or a key it never got) is never dropped: it shows
+                    // as "someone in your circle", with its time, and still rings (REVIEW-2 M4).
+                    // (A switch-over alert carries the readable name and place beside the box: shown from those instead.)
+                    if (isSealed && opened == null && d.getString("fromUid").isNullOrBlank())
+                        return@mapNotNull SafetyAlert(d.id, "", SafetyBridge.UNOPENED_NAME, kind, at, null, null, unopened = true)
+                    // A box that isn't this alert (another kind or request id, a request id already shown, sealed more
+                    // than 72 h before the server's time) is a replay: drop it. A clock gap alone only marks it.
+                    val check = opened?.let { SafetyLogic.checkAlertBox(it, kind, at, d.id, nowMs(), seenAlertRids) }
+                    if (check == SafetyLogic.AlertCheck.REJECT) return@mapNotNull null
+                    opened?.optString("rid")?.takeIf { it.isNotEmpty() }?.let { seenAlertRids.putIfAbsent(it, d.id) }
+                    val box = opened
+                    val from = box?.optString("from")?.takeIf { it.isNotBlank() } ?: d.getString("fromUid") ?: ""
+                    if (from.isBlank() && box == null && d.getString("fromUid") == null) return@mapNotNull null
+                    SafetyAlert(d.id, from, box?.optString("name")?.takeIf { it.isNotBlank() } ?: d.getString("name") ?: "Someone", kind, at,
+                        box?.takeIf { it.has("lat") }?.optDouble("lat") ?: d.getDouble("lat"), box?.takeIf { it.has("lng") }?.optDouble("lng") ?: d.getDouble("lng"),
+                        timeOff = check == SafetyLogic.AlertCheck.TIME_OFF)
+                }.sortedByDescending { it.at })
             }
         awaitClose { reg.remove() }
     }
@@ -686,7 +916,11 @@ object SafetyManager {
                 snap.error.isNotEmpty() -> flowOf(SafetyUi(loaded = true, error = snap.error))
                 c == null -> flowOf(SafetyUi(loaded = true))
                 // Each part reports something even when it fails, so one bad listener can't hold the whole screen.
-                else -> combine(membersFlow(c.id), walksFlow(c.id), alertsFlow(c.id)) { m, w, a -> SafetyUi(true, c, m, w, a) }
+                else -> combine(membersFlow(c.id), walksFlow(c.id), alertsFlow(c.id)) { m, w, a ->
+                    // A readable alert from a new app carries only the server's generic name: use the sealed card's.
+                    val names = m.associate { it.uid to it.name }
+                    SafetyUi(true, c, m, w, a.map { x -> names[x.fromUid]?.takeIf { n -> x.fromUid.isNotBlank() && n.isNotBlank() && n != "A friend" && x.name in GENERIC_NAMES }?.let { n -> x.copy(name = n) } ?: x })
+                }
             }
         }.onStart { emit(SafetyUi(loaded = false)) }
     }

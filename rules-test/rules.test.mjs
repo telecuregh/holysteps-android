@@ -2,7 +2,7 @@ import { test, before, after, beforeEach } from "node:test";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
-import { doc, setDoc, addDoc, updateDoc, getDoc, getDocs, collection, query, where, arrayUnion, deleteDoc, writeBatch, increment, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, addDoc, updateDoc, getDoc, getDocs, collection, query, where, orderBy, limit, arrayUnion, arrayRemove, deleteField, deleteDoc, writeBatch, increment, serverTimestamp } from "firebase/firestore";
 
 let env;
 before(async () => {
@@ -27,6 +27,15 @@ const OPEN = Date.now() < Date.UTC(2026, 11, 15) ? 35000 : 15000;
 const sign = (key, payload) => createHash("sha256").update(`${key}:${payload}`).digest("hex");
 const trust = (uid, t) => seed(d => setDoc(doc(d, `trust/${uid}`), t));
 const soon = () => Date.now() + 7 * 86_400_000;
+
+// Both apps start a duel only after two searchers named each other in duelQueue (pairedUid) and both tapped Start;
+// the smaller id then creates it as player 1 (AppViewModel.startDuelSearch / Duels.swift search).
+const queueEntry = (uid, pairedUid, extra = {}) => ({ uid, displayName: uid[0].toUpperCase() + uid.slice(1), rating: 1000, queuedAt: now(),
+  duelId: "", matchedUid: "", pairedUid, ready: true, mode: "", v: 2, ...extra });
+const matched = (a, b) => seed(async d => {
+  await setDoc(doc(d, `duelQueue/${a}`), queueEntry(a, b));
+  await setDoc(doc(d, `duelQueue/${b}`), queueEntry(b, a));
+});
 
 // ── Family relay (the app's own writes) ─────────────────────────────────────
 const relay = (uid) => ({ name: "Mensah family", memberUids: [uid], memberNames: ["Ama"], inviteCode: "RELAY-ABCD", createdBy: uid,
@@ -268,14 +277,8 @@ test("weekly leagues: create, join, post your steps", async () => {
   await assertSucceeds(setDoc(doc(db("ama"), "leagues/w1"), { tier: 5, weekStart: monday(), memberUids: ["ama"], createdAt: now() }));
   await assertSucceeds(updateDoc(doc(db("kofi"), "leagues/w1"), { memberUids: arrayUnion("kofi") }));
   await assertSucceeds(setDoc(doc(db("kofi"), "leagues/w1/members/kofi"), { displayName: "Kofi", steps: 12000, workouts: 1, joinedAt: now() }));
-  await assertSucceeds(getDocs(collection(db("ama"), "leagues/w1/members")));
-  await assertSucceeds(getDocs(collection(db("kofi"), "leagues/w1/members")));
-  await assertFails(getDocs(collection(db("yaw"), "leagues/w1/members")));
   await assertFails(setDoc(doc(db("kofi"), "leagues/w1/members/kofi"), { displayName: "Kofi", steps: 12000, workouts: 1, joinedAt: now(), score: 99 }));
   await assertFails(setDoc(doc(db("kofi"), "leagues/w1/members/ama"), { displayName: "Ama", steps: 1, workouts: 0, joinedAt: now() }));
-  await assertSucceeds(deleteDoc(doc(db("kofi"), "leagues/w1/members/kofi")));
-  await assertSucceeds(updateDoc(doc(db("kofi"), "leagues/w1"), { memberUids: ["ama"] }));
-  await assertFails(updateDoc(doc(db("kofi"), "leagues/w1"), { memberUids: [] }));
 });
 
 test("weekly leagues: a row holds only what the days of this week allow, and a finished week is closed", async () => {
@@ -461,6 +464,7 @@ test("a blocked account can still read and belong, but adds no steps, faith stat
 });
 
 test("duels: start, play a round, finish", async () => {
+  await matched("ama", "kofi");
   const a = db("ama");
   await assertSucceeds(setDoc(doc(a, "duels/d1"), { player1Uid: "ama", player1Name: "Ama", player2Uid: "kofi", player2Name: "Kofi", status: "ACTIVE",
     currentRound: 0, player1Score: 0, player2Score: 0, winnerUid: "", createdAt: now() }));
@@ -479,6 +483,7 @@ test("duels: start, play a round, finish", async () => {
 });
 
 test("duels: a player can't self-inflate their score beyond what the round actually earned", async () => {
+  await matched("ama", "kofi");
   const a = db("ama");
   await assertSucceeds(setDoc(doc(a, "duels/d4"), { player1Uid: "ama", player1Name: "Ama", player2Uid: "kofi", player2Name: "Kofi", status: "ACTIVE",
     currentRound: 0, player1Score: 0, player2Score: 0, winnerUid: "", createdAt: now() }));
@@ -501,6 +506,7 @@ test("duels: a player can't self-inflate their score beyond what the round actua
 });
 
 test("duel kinds: a 5-round quiz duel, choice rounds, and the points a round may add", async () => {
+  await matched("ama", "kofi");
   const a = db("ama");
   const quiz = { player1Uid: "ama", player1Name: "Ama", player2Uid: "kofi", player2Name: "Kofi", status: "ACTIVE",
     currentRound: 0, player1Score: 0, player2Score: 0, winnerUid: "", createdAt: now(), mode: "quiz", rounds: 5 };
@@ -532,12 +538,16 @@ test("duel kinds: a 5-round quiz duel, choice rounds, and the points a round may
 test("duels are free: anyone can look for one and start one, but not a banned account", async () => {
   const duel = (p1) => ({ player1Uid: p1, player1Name: "Esi", player2Uid: "kofi", player2Name: "Kofi", status: "ACTIVE",
     currentRound: 0, player1Score: 0, player2Score: 0, winnerUid: "", createdAt: now() });
-  await assertSucceeds(setDoc(doc(db("esi"), "duelQueue/esi"), { uid: "esi", displayName: "Esi", rating: 1000, joinedAt: now() }));   // no plan
+  await assertSucceeds(setDoc(doc(db("esi"), "duelQueue/esi"), { uid: "esi", displayName: "Esi", rating: 1000, queuedAt: now() }));   // no plan
+  await assertSucceeds(setDoc(doc(db("kofi"), "duelQueue/kofi"), queueEntry("kofi", "esi")));      // Kofi picked Esi back
   await assertSucceeds(setDoc(doc(db("esi"), "duels/d2"), duel("esi")));
   await assertSucceeds(deleteDoc(doc(db("esi"), "duelQueue/esi")));
   await assertFails(setDoc(doc(db("esi"), "duelQueue/kofi"), { uid: "kofi" }));                                               // someone else's place
-  await seed(d => setDoc(doc(d, "users/bad"), { displayName: "Bad", banned: true }));
-  await assertFails(setDoc(doc(db("bad"), "duelQueue/bad"), { uid: "bad", displayName: "Bad", rating: 1000, joinedAt: now() }));
+  await seed(async d => {
+    await setDoc(doc(d, "users/bad"), { displayName: "Bad", banned: true });
+    await setDoc(doc(d, "duelQueue/kofi"), queueEntry("kofi", "bad"));      // even when matched, a banned account can't start one
+  });
+  await assertFails(setDoc(doc(db("bad"), "duelQueue/bad"), { uid: "bad", displayName: "Bad", rating: 1000, queuedAt: now() }));
   await assertFails(setDoc(doc(db("bad"), "duels/d3"), duel("bad")));
 });
 
@@ -1063,4 +1073,149 @@ test("partner link create: the apps' shape goes through and can be accepted; ext
   await assertFails(setDoc(doc(her, "partnerLinks/x8"), linkCreate("her", { createdAt: "now" })));
   await assertFails(setDoc(doc(her, "partnerLinks/x9"), linkCreate("her", { updatedAt: true })));
   await assertFails(setDoc(doc(her, "partnerLinks/x10"), linkCreate("her", { status: "ACTIVE" })));
+});
+
+// ── Security audit fixes (Dec 8 2026): the apps' own reads and writes still go through ───────────────────────────
+// Each test below is a request one of the shipped apps makes (Android 1.4.384/1.4.385, iOS d7cc108), in the same
+// shape, against the tightened rules. security.test.mjs has the attacks; phase2.test.mjs the stricter switches.
+
+// An account whose token says it signed in [days] ago (the rules count report weight from it).
+const aged = (uid, days, claims = {}) =>
+  env.authenticatedContext(uid, { auth_time: Math.floor(Date.now() / 1000) - days * 86400, ...claims }).firestore();
+
+test("profile sync: Android's write as today; iOS's write (with adultConfirmed) once it leaves out step totals", async () => {
+  // Android upsertPublicProfile: merge of six fields, then publicProfiles.
+  await assertSucceeds(setDoc(doc(db("ama"), "users/ama"), { displayName: "Ama", prayerStreak: 12, weeklySteps: 54321, duelRating: 1000,
+    lastActiveAt: now(), appVersion: "1.4.385" }, { merge: true }));
+  await assertSucceeds(setDoc(doc(db("ama"), "publicProfiles/ama"), { displayName: "Ama", duelRating: 1000 }, { merge: true }));
+  // iOS ProfileSync writes adultConfirmed, which the rules used to refuse (so iOS profiles never synced).
+  const ios = { displayName: "Esi", lastActiveAt: now(), appVersion: "iOS 1.0.106", adultConfirmed: true };
+  await assertSucceeds(setDoc(doc(db("esi"), "users/esi"), { ...ios, prayerStreak: 0, weeklySteps: 0 }, { merge: true }));
+  await assertSucceeds(setDoc(doc(db("esi"), "users/esi"), ios, { merge: true }));
+  await assertSucceeds(setDoc(doc(db("esi"), "publicProfiles/esi"), { displayName: "Esi", duelRating: 1000 }, { merge: true }));
+  // S15: an iPhone keeps no HealthKit step total or prayer streak on the account (ProfileSync must leave them out).
+  await assertFails(setDoc(doc(db("esi"), "users/esi"), { ...ios, weeklySteps: 8000 }, { merge: true }));
+  await assertFails(setDoc(doc(db("esi"), "users/esi"), { ...ios, prayerStreak: 4 }, { merge: true }));
+  // The opt-in screen's own field, and the age tap, are plain true/false.
+  await assertSucceeds(updateDoc(doc(db("ama"), "users/ama"), { leagueOptIn: true }));
+  await assertFails(updateDoc(doc(db("ama"), "users/ama"), { leagueOptIn: "yes" }));
+  await assertFails(updateDoc(doc(db("ama"), "users/ama"), { adultConfirmed: 1 }));
+  // The new apps can drop the totals Android stored before (S15).
+  await assertSucceeds(updateDoc(doc(db("ama"), "users/ama"), { weeklySteps: deleteField(), prayerStreak: deleteField() }));
+});
+
+test("weekly leagues: find this week's league, join it, read your own league, leave it", async () => {
+  await seed(async d => {
+    await setDoc(doc(d, "leagues/L1"), { tier: 5, weekStart: monday(), memberUids: ["ama", "kofi"], createdAt: now() });
+    await setDoc(doc(d, "leagues/L1/members/ama"), { displayName: "Ama", steps: 9000, workouts: 2, joinedAt: now() });
+    await setDoc(doc(d, "leagues/L1/members/kofi"), { displayName: "Kofi", steps: 7000, workouts: 1, joinedAt: now() });
+  });
+  // Android findOrCreateLeague and iOS Leagues.swift (Firestore.query sorts descending by default): tier + this Monday,
+  // newest first, 15 (served by the tier/weekStart/createdAt index in firestore.indexes.json).
+  await assertSucceeds(getDocs(query(collection(db("yaw"), "leagues"), where("tier", "==", 5), where("weekStart", "==", monday()),
+    orderBy("createdAt", "desc"), limit(15))));
+  await assertSucceeds(updateDoc(doc(db("yaw"), "leagues/L1"), { memberUids: arrayUnion("yaw") }));
+  await assertSucceeds(getDocs(collection(db("yaw"), "leagues/L1/members")));                        // Android listener
+  await assertSucceeds(getDocs(query(collection(db("yaw"), "leagues/L1/members"), limit(30))));      // iOS query
+  await assertSucceeds(getDoc(doc(db("yaw"), "leagues/L1")));
+  await assertSucceeds(setDoc(doc(db("yaw"), "leagues/L1/members/yaw"), { displayName: "Walker 4821", steps: 3000, workouts: 1, joinedAt: now() }));
+  // Leaving (the opt-in screen takes people out of leagues they were put in): your own uid and row only.
+  await assertSucceeds(deleteDoc(doc(db("kofi"), "leagues/L1/members/kofi")));
+  await assertSucceeds(updateDoc(doc(db("kofi"), "leagues/L1"), { memberUids: arrayRemove("kofi") }));
+  await assertFails(getDocs(collection(db("kofi"), "leagues/L1/members")));                          // gone means gone
+  await assertFails(updateDoc(doc(db("yaw"), "leagues/L1"), { memberUids: arrayRemove("ama") }));    // not someone else
+});
+
+test("duels: the apps' queue searches and reads still work", async () => {
+  await seed(async d => {
+    await setDoc(doc(d, "duelQueue/kofi"), queueEntry("kofi", ""));
+    await setDoc(doc(d, "duelQueue/ama"), queueEntry("ama", ""));
+  });
+  // Android readDuelQueue: queuedAt > now - 20 s, 50. iOS: the same, 50 and 20.
+  await assertSucceeds(getDocs(query(collection(db("ama"), "duelQueue"), where("queuedAt", ">", now() - 20_000), limit(50))));
+  await assertSucceeds(getDocs(query(collection(db("ama"), "duelQueue"), where("queuedAt", ">", now() - 20_000), limit(20))));
+  await assertSucceeds(getDoc(doc(db("ama"), "duelQueue/ama")));
+  // Pairing, Start, then the smaller id starts the duel; the other reads it by id.
+  await assertSucceeds(setDoc(doc(db("ama"), "duelQueue/ama"), queueEntry("ama", "kofi")));
+  await assertSucceeds(setDoc(doc(db("kofi"), "duelQueue/kofi"), queueEntry("kofi", "ama")));
+  await assertSucceeds(setDoc(doc(db("ama"), "duels/m1"), { player1Uid: "ama", player1Name: "Ama", player2Uid: "kofi", player2Name: "Kofi",
+    status: "ACTIVE", currentRound: 0, player1Score: 0, player2Score: 0, winnerUid: "", createdAt: now(), endedBy: "", mode: "quiz", rounds: 5 }));
+  await assertSucceeds(getDoc(doc(db("kofi"), "duels/m1")));
+  await assertSucceeds(getDocs(query(collection(db("kofi"), "duels"), where("player2Uid", "==", "kofi"), where("status", "==", "ACTIVE"), limit(20))));
+  // An older phone's matching (an unpaired searcher seen moments ago) still starts a duel until p2DuelStrict.
+  await seed(d => setDoc(doc(d, "duelQueue/efua"), queueEntry("efua", "", { ready: false })));
+  await assertSucceeds(setDoc(doc(db("yaw"), "duels/m2"), { player1Uid: "yaw", player1Name: "Yaw", player2Uid: "efua", player2Name: "Efua",
+    status: "ACTIVE", currentRound: 0, player1Score: 0, player2Score: 0, winnerUid: "", createdAt: now() }));
+});
+
+test("prayer wall: the apps' feed, comments and own-records queries still work", async () => {
+  await seed(async d => {
+    await setDoc(doc(d, "testimonies/t1"), testimony("ama"));
+    await setDoc(doc(d, "testimonies/t1/comments/c1"), { authorKey: "anonkey-cc", authorName: "Kofi", anonymous: false, text: "Amen", createdAt: now(), flagged: false });
+    await setDoc(doc(d, "testimonyOwners/t1"), { uid: "ama", createdAt: now() });
+  });
+  const free = db("free-reader");                                    // reading is free, for anyone signed in
+  await assertSucceeds(getDocs(query(collection(free, "testimonies"), orderBy("createdAt", "desc"), limit(100))));   // both apps
+  await assertSucceeds(getDoc(doc(free, "testimonies/t1")));
+  await assertSucceeds(getDocs(query(collection(free, "testimonies/t1/comments"), orderBy("createdAt"), limit(200))));   // both apps
+  await assertSucceeds(getDocs(query(collection(db("ama"), "testimonyOwners"), where("uid", "==", "ama"), limit(500))));
+  await assertSucceeds(getDocs(query(collection(db("ama"), "testimonyPraying/ama/posts"), limit(500))));
+});
+
+test("prayer wall reports: an older account with a plan counts; anyone's report still reaches the team", async () => {
+  await seed(async d => {
+    await setDoc(doc(d, "testimonies/t1"), testimony("ama"));
+    await setDoc(doc(d, "testimonyOwners/t1"), { uid: "ama", createdAt: now() });
+    await setDoc(doc(d, "users/kofi"), { isPremium: true, premiumExpiresAt: 0 });
+    await setDoc(doc(d, "users/esi"), { isPremium: true, premiumExpiresAt: 0 });
+  });
+  const reportBatch = (fs, uid, counts = true) => { const b = writeBatch(fs);
+    b.set(doc(fs, `testimonies/t1/reports/${uid}`), { createdAt: now() });
+    if (counts) b.update(doc(fs, "testimonies/t1"), { reportCount: increment(1) });
+    return b.commit(); };
+  await assertSucceeds(reportBatch(aged("kofi", 4), "kofi"));                         // Android reportTestimony / iOS report()
+  // A free account (or one under three days old): the count is refused; the apps then keep the private record only
+  // (iOS falls back to it; Android's catch drops it) and the report itself goes to the team.
+  await assertFails(reportBatch(aged("yaw", 30), "yaw"));
+  await assertSucceeds(reportBatch(aged("yaw", 30), "yaw", false));
+  await assertFails(reportBatch(aged("esi", 1), "esi"));
+  await assertSucceeds(addDoc(collection(aged("yaw", 30), "contentReports"), report("yaw", { refPath: "testimonies/t1", authorUid: "" })));
+});
+
+test("church plan: a leader links the church's own code (store, admin-made, or one a leader switched on first)", async () => {
+  await seed(async d => {
+    await setDoc(doc(d, "churches/c1"), church("pastor", { memberUids: ["pastor", "ama"], adminUids: ["pastor", "ama"] }));
+    await setDoc(doc(d, "licenses/STORECHURCH1"), { planId: "church25_yearly", maxRedemptions: 25, redemptionCount: 1, redeemedByUids: ["someone"], revoked: false, expiresAt: 0 });
+    await setDoc(doc(d, "licenses/COMPCHURCH1"), { planLabel: "Church · 25 people", maxRedemptions: 25, redemptionCount: 0, redeemedByUids: [], revoked: false, expiresAt: 0 });
+    await setDoc(doc(d, "licenses/OLDGROUP1"), { maxRedemptions: 10, redemptionCount: 1, redeemedByUids: ["ama"], revoked: false, expiresAt: 0 });
+  });
+  const link = (uid, code) => { const fs = db(uid); const b = writeBatch(fs);      // FirebaseRepository.linkChurchPlan
+    b.set(doc(fs, "churches/c1/private/plan"), { planCode: code });
+    b.update(doc(fs, "churches/c1"), { planLinked: code !== "", planCode: deleteField() });
+    return b.commit(); };
+  await assertSucceeds(link("pastor", "STORECHURCH1"));
+  await assertSucceeds(link("ama", "COMPCHURCH1"));
+  await assertSucceeds(link("pastor", "OLDGROUP1"));
+  await assertSucceeds(link("pastor", ""));
+});
+
+test("accountability pair: today's join (no code) still works, and so does a join with the code", async () => {
+  await seed(async d => {
+    await setDoc(doc(d, "accountabilityPairs/p1"), { memberUids: ["ama"], ownerUid: "ama", inviteCode: "PAIR-ABCDEFGHJK", createdAt: now() });
+    await setDoc(doc(d, "accountabilityPairs/p2"), { memberUids: ["ama"], ownerUid: "ama", inviteCode: "PAIR-KLMNPQRSTU", createdAt: now() });
+  });
+  await assertSucceeds(updateDoc(doc(db("kofi"), "accountabilityPairs/p1"), { memberUids: arrayUnion("kofi") }));
+  await assertSucceeds(updateDoc(doc(db("yaw"), "accountabilityPairs/p2"), { memberUids: arrayUnion("yaw"), joinCode: "PAIR-KLMNPQRSTU" }));
+  await assertSucceeds(updateDoc(doc(db("kofi"), "accountabilityPairs/p1"), { memberUids: ["ama"] }));            // iOS leave
+});
+
+test("walk safety: the apps' walk list (Android listener, iOS query) still works", async () => {
+  await seed(async d => {
+    await setDoc(doc(d, "safetyCircles/s1"), { memberUids: ["ama", "kofi"], ownerUid: "ama", createdAt: now() });
+    await setDoc(doc(d, "safetyCircles/s1/walks/ama"), walk());
+  });
+  await assertSucceeds(getDocs(collection(db("kofi"), "safetyCircles/s1/walks")));
+  await assertSucceeds(getDocs(query(collection(db("kofi"), "safetyCircles/s1/walks"), limit(12))));
+  await assertSucceeds(getDocs(query(collection(db("kofi"), "safetyCircles/s1/members"), limit(12))));
+  await assertSucceeds(setDoc(doc(db("kofi"), "safetyCircles/s1/walks/kofi"), walk({ displayName: "Kofi", shareUntil: now() + 8 * 3600000 })));
 });

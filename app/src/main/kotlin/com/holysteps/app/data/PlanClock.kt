@@ -59,6 +59,9 @@ object PlanClock {
         return advance(saved, wall, e, boot)
     }
 
+    /** True once this run has the server's time (not only the phone's clock or a saved value carried forward). */
+    val anchored: Boolean get() = anchorMs > 0L
+
     /** True while plans stay closed until the phone reaches the server. */
     val locked: Boolean get() = started && anchorMs == 0L && overdue(saved, now())
 

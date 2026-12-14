@@ -258,7 +258,14 @@ data class LeagueUiState(
     val tier: Int = DEFAULT_LEAGUE_TIER,
     val weekStart: String = "",
     val standings: List<LeagueStanding> = emptyList(),
-    val lastResult: String = ""   // "Promoted to Silver!" shown once after a rollover, then cleared
+    val lastResult: String = "",   // "Promoted to Silver!" shown once after a rollover, then cleared
+    /** The person chose to join (LeagueConsent); leagues are opt-in. */
+    val joined: Boolean = false,
+    /** An earlier player who hasn't answered "Keep competing in leagues?" yet: in their league, shown as the nickname. */
+    val askKeep: Boolean = false,
+    /** Their name shows instead of [nickname]. */
+    val showName: Boolean = false,
+    val nickname: String = ""
 )
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -375,7 +382,8 @@ data class DuelQueueDoc(
      *  While searching for any other kind, duelId holds "~" + the kind, so older apps (which only match entries
      *  with a blank duelId) never pick them. */
     val mode: String = "",
-    /** 2 on apps that know the duel kinds and the bigger verse list (DuelContent.VERSION); 0 on older ones. */
+    /** DuelContent.VERSION: 3 on Android apps with the duel verse list, 2 on iPhone (which has it) and on older Android
+     *  apps (which don't), 0 on apps before the duel kinds. */
     val v: Int = 0
 )
 

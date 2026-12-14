@@ -110,8 +110,15 @@ object ListenPlanner {
         return fresh[Math.floorMod(seed, fresh.size.toLong()).toInt()]
     }
 
-    private fun pool(moment: SanctuaryMoment, faith: Boolean, premiumOk: Boolean): List<SanctuaryJourney> {
-        val all = sessionsFor(if (faith) ContentMode.FAITH else ContentMode.WELLNESS).filter { it.moment == moment && it.id !in sleepIds }
+    private fun pool(moment: SanctuaryMoment, faith: Boolean, premiumOk: Boolean, teen: Boolean = TeenMode.isTeen): List<SanctuaryJourney> =
+        poolOf(sessionsFor(if (faith) ContentMode.FAITH else ContentMode.WELLNESS), moment, premiumOk, teen)
+
+    /**
+     * Pure: the sessions a part of the day picks from. In Teen Mode only sessions a teen may open: an adult one would
+     * arrive as "your morning prayer is ready" and then open the "What's in Teen Mode?" page instead.
+     */
+    internal fun poolOf(sessions: List<SanctuaryJourney>, moment: SanctuaryMoment, premiumOk: Boolean, teen: Boolean): List<SanctuaryJourney> {
+        val all = sessions.filter { it.moment == moment && it.id !in sleepIds && (!teen || TeenProfile.allowsSession(it.id)) }
         return if (premiumOk) all else all.filter { !it.premium }.ifEmpty { all }
     }
 
@@ -121,7 +128,7 @@ object ListenPlanner {
         val faith = p.getBoolean("faith", true); val premiumOk = p.getBoolean("premiumOk", false)
         val saved = p.getString("pick_${slot.name}", null)?.split("|")
         if (saved != null && saved.size == 2 && saved[0] == today.toString()) {
-            sanctuaryJourneyById(saved[1])?.takeIf { it.moment == slot.moment && (premiumOk || !it.premium) }?.let { return it }
+            sanctuaryJourneyById(saved[1])?.takeIf { it.moment == slot.moment && (premiumOk || !it.premium) && (!TeenMode.isTeen || TeenProfile.allowsSession(it.id)) }?.let { return it }
         }
         val j = choose(pool(slot.moment, faith, premiumOk), recent(ctx), today.toEpochDay()) ?: return null
         p.edit().putString("pick_${slot.name}", "$today|${j.id}").apply()
@@ -264,7 +271,7 @@ object ListenPlanner {
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(title)
             .setContentText(text)
             .setContentIntent(open).setAutoCancel(true).build()
-        try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, id, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 }
 
@@ -394,7 +401,7 @@ object BreathAdvisor {
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(tr("Time for a breath break"))
             .setContentText("${tr(a.pattern.label)} · ${a.minutes} min")
             .setContentIntent(open).setAutoCancel(true).build()
-        try { NotificationManagerCompat.from(ctx).notify(1710, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, 1710, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
         p.edit().putString("sent", today.toString()).apply()
     }
 }

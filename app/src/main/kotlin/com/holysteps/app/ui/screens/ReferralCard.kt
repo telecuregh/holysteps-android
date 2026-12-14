@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
  * the program is off, the account isn't signed in, or the server can't be reached.
  */
 @Composable
-internal fun ReferralCard(signedIn: Boolean, modifier: Modifier = Modifier) {
+internal fun ReferralCard(signedIn: Boolean, modifier: Modifier = Modifier, onOpenFamily: (() -> Unit)? = null) {
     if (!signedIn) return
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -76,7 +76,9 @@ internal fun ReferralCard(signedIn: Boolean, modifier: Modifier = Modifier) {
         Button(
             onClick = {
                 runCatching {
-                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, i.shareText)
+                    // With My Faith Family on, the shared link is the family link carrying the same referral ref, so the
+                    // reward works exactly as before (TREE-CONTRACT §8.1); a fresh family token for each share.
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Referral.familyShareText(i, com.holysteps.app.data.FaithFamily.mint("family")))
                     ctx.startActivity(Intent.createChooser(send, tr("Share my link")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             },
@@ -93,9 +95,10 @@ internal fun ReferralCard(signedIn: Boolean, modifier: Modifier = Modifier) {
             }
         }
         if (showQr) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrCodeImage(i.link, sizeDp = 180.dp) }
+            val qrLink = remember { Referral.familyLink(i, com.holysteps.app.data.FaithFamily.mint("family")) }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { QrCodeImage(qrLink, sizeDp = 180.dp) }
             Spacer(Modifier.height(4.dp))
-            Text(i.link.removePrefix("https://").substringBefore("&"), color = TextMuted, fontSize = 12.sp,
+            Text(qrLink.removePrefix("https://").substringBefore("&").substringBefore("#"), color = TextMuted, fontSize = 12.sp,
                 modifier = Modifier.align(Alignment.CenterHorizontally))
         }
         if (entering) {
@@ -125,6 +128,11 @@ internal fun ReferralCard(signedIn: Boolean, modifier: Modifier = Modifier) {
                 ) { Text(if (busy) "Checking…" else "Apply", color = GoldText, fontWeight = FontWeight.Bold) }
             }
             result?.let { Text(it, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
+        }
+        if (onOpenFamily != null && com.holysteps.app.data.FaithFamily.active()) {
+            TextButton(onClick = onOpenFamily, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                Text("See your faith family", color = GoldText, fontSize = 13.sp)
+            }
         }
     }
 }

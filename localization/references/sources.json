@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "policy": "Reference metadata only. No external corpus text is vendored. A source may feed production terminology only when allowedUse is true and every attribution/share-alike obligation is satisfied.",
+  "sources": [
+    {
+      "id": "unicode-cldr-49",
+      "name": "Unicode Common Locale Data Repository",
+      "url": "https://cldr.unicode.org/index/downloads",
+      "licenseUrl": "https://www.unicode.org/copyright.html",
+      "license": "Unicode License v3 for Unicode data files",
+      "allowedUse": true,
+      "use": ["locale identifiers", "date formats", "number formats", "currency formats", "measurement units", "plural rules"],
+      "locales": ["de", "es-419", "es-ES", "pt-BR", "fr", "fil", "it"],
+      "ingestion": "Use through Android/Java ICU or a pinned CLDR data file; retain Unicode notices. Do not scrape rendered charts."
+    },
+    {
+      "id": "iate",
+      "name": "Interactive Terminology for Europe",
+      "url": "https://iate.europa.eu/download-iate",
+      "licenseUrl": "https://iate.europa.eu/download-iate",
+      "license": "Export-specific IATE conditions of use; verify at download time",
+      "allowedUse": false,
+      "use": ["legal", "privacy", "health terminology candidate discovery"],
+      "locales": ["de", "es-ES", "fr", "it", "pt-BR"],
+      "fallback": {"es-419": "es-ES candidates require regional review", "fil": "not covered"},
+      "ingestion": "Reference/search only until a registered export records its exact conditions, export date and term reliability. Never treat IATE as coverage for Filipino or Latin-American regional usage."
+    },
+    {
+      "id": "who-health-workforce-terminology-2023",
+      "name": "WHO Health workforce terminology: multilingual",
+      "url": "https://www.who.int/publications/m/item/health-workforce-terminology",
+      "licenseUrl": "https://www.who.int/about/policies/publishing/copyright",
+      "license": "CC BY-NC-SA 3.0 IGO",
+      "allowedUse": false,
+      "use": ["health terminology reference"],
+      "locales": ["es-419", "es-ES", "fr"],
+      "fallback": {"de": "English reference only", "pt-BR": "English reference only", "fil": "English reference only", "it": "English reference only"},
+      "ingestion": "Reference only for this commercial application. Do not copy, adapt or translate WHO text without a compatible permission. Never imply WHO endorsement."
+    },
+    {
+      "id": "who-style-guidance",
+      "name": "WHO understandable communication guidance",
+      "url": "https://www.who.int/about/communications/understandable/audiences-language",
+      "licenseUrl": "https://www.who.int/about/policies/publishing/copyright",
+      "license": "WHO website terms; no bulk ingestion",
+      "allowedUse": false,
+      "use": ["plain-language QA principle"],
+      "locales": ["de", "es-419", "es-ES", "pt-BR", "fr", "fil", "it"],
+      "ingestion": "Link and use as a review principle only; do not copy prose into the app."
+    },
+    {
+      "id": "opus-catalog",
+      "name": "OPUS corpus catalog",
+      "url": "https://opus.nlpl.eu/corpora",
+      "licenseUrl": "https://opus.nlpl.eu/corpora",
+      "license": "Varies by individual corpus",
+      "allowedUse": false,
+      "use": ["candidate corpus discovery"],
+      "locales": ["de", "es-419", "es-ES", "pt-BR", "fr", "fil", "it"],
+      "ingestion": "No OPUS corpus is approved merely because it appears in OPUS. Add a separate source record with its exact upstream license before downloading a bounded terminology subset. Exclude subtitles, web crawls and unclear copyrighted corpora."
+    },
+    {
+      "id": "holysteps-public-domain-scripture",
+      "name": "HolySteps licensed and public-domain Bible manifest",
+      "url": "app/src/main/kotlin/com/holysteps/app/data/Bible.kt",
+      "licenseUrl": "app/src/main/kotlin/com/holysteps/app/data/Bible.kt",
+      "license": "Per-translation attribution recorded in Bible.kt; otherwise public domain",
+      "allowedUse": true,
+      "use": ["faith terminology", "Bible names", "Scripture references"],
+      "locales": ["de", "es-419", "es-ES", "pt-BR", "fr", "fil"],
+      "fallback": {"it": "No Italian Bible is currently licensed in Bible.kt; keep English references until a licensed source is added"},
+      "ingestion": "Use only translations explicitly listed in Bible.kt and preserve each attribution. Do not introduce modern copyrighted Bible wording."
+    }
+  ]
+}

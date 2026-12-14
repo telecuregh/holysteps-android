@@ -72,7 +72,8 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
     val pregnant = !isMale && state.user.cycleGoal == CycleGoal.PREGNANT
     val postpartum = !isMale && state.user.cycleGoal == CycleGoal.POSTPARTUM
     val vitality = vitalityFocusFor(dayOfWeek)
-    val pregnancyWeek = if (pregnant) CycleSigns.weekFromDue(state.pregnancyDue, todayString()) else null
+    // A blank or malformed due date must not crash Home: weekFromDue parses the date strictly.
+    val pregnancyWeek = if (pregnant && state.pregnancyDue.length == 10) runCatching { CycleSigns.weekFromDue(state.pregnancyDue, todayString()) }.getOrNull() else null
     val phaseEmoji = when { isMale -> mensPhase.emoji; postMenopause -> vitality.emoji; pregnant -> "🤰"; postpartum -> "🍼"; else -> state.cyclePhase.emoji }
     val phaseLabel = when {
         isMale -> mensPhase.label
@@ -220,7 +221,8 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             (if (isMale) state.checkInDoneToday else (state.symptomsToday.isNotEmpty() || state.journaledToday)))
         val waiting = buildList {
             if (!state.prayerDone.any { it }) add(Triple(if (faith) "Pray" else "Practice", if (faith) "Start with a short prayer" else "Start with a morning intention", "faith"))
-            if (faith && !state.devotionalReadToday) add(Triple("Devotional", "Day ${state.devotionalDay} of your plan", "devotional"))
+            if (faith && !state.devotionalReadToday && !devotionalPlanFinished(state.devotionalDay, activeDevotionalPlan(state.activeDevotionalPlanId, state.user.gender).days.size))
+                add(Triple("Devotional", "Day ${state.devotionalDay} of your plan", "devotional"))
             if (!faith && !state.journaledToday) add(Triple("Journal", "A minute with today's prompt", "journal"))
             if (stepTarget > 0 && state.todaySteps < stepTarget) add(Triple("Walk",
                 if (state.todaySteps > 0) "%,d of %,d steps".format(state.todaySteps, stepTarget) else "Your first walk starts here", "walk"))
@@ -429,6 +431,12 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         val restingHr = state.health?.restingHr
         val journey = journeyById(state.activeJourneyId)
         Spacer(Modifier.height(8.dp))
+            val holyStep = remember(livingSteps, nowHour, heavyToday, shortNightNow, bodyRest) {
+                chooseHolyStep(livingSteps, nowHour, heavyToday || shortNightNow || bodyRest)
+            }
+            HolyStepCard(holyStep, faith) { route ->
+                if (route == "checkin") viewModel.openCheckIn() else onNavigate(route)
+            }
             // Home follows the day (HomeOrder): what fits this part of the day comes first, and as the day moves on the
             // cards move with it. A new person's first week always leads; the week and the help footer always end it.
             // At most three smart cards, the most useful first (HomeRanking); the feelings question always shows.
@@ -439,7 +447,12 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             val cards = remember(homeUses, listenPlans, declarationPlans, state.user, state.journalEntries.size) { HomeRanking.pick(homeCtx, state, homeUses) }
             if (HomeRanking.Card.WEEK_RECAP in cards) WeekRecapCard(state, homeUses, onSeePlans = { viewModel.showPaywall() })
             if (HomeRanking.Card.FIRST_WEEK in cards) FirstWeekCard(state, wellnessRoute, onNavigate)
-            OutcomeJourneyHomeCard(onNavigate)
+            OutcomeJourneyHomeCard(faith, onNavigate)
+            // Dec 15 to Jan 31: "Your Year with God" is ready (the same window as iPhone; never in a child's space).
+            if (YearReview.showOnHome(todayString(), com.holysteps.app.data.KidsMode.active)) {
+                YearReviewHomeCard(state) { onNavigate("year_review") }
+                Spacer(Modifier.height(8.dp))
+            }
             val homeHour = forcedHour?.toInt() ?: java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(clock), java.time.ZoneId.systemDefault()).hour
             val stepsSection: @Composable () -> Unit = {
                 val todayWhy = todayPlan.reasons.drop(1).firstOrNull { !it.startsWith("Check in") } ?: todayPlan.reasons.firstOrNull().orEmpty()
@@ -546,7 +559,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                             takeItEasy = com.holysteps.app.health.HealthLogic.readiness(wear).first == com.holysteps.app.health.Readiness.TAKE_IT_EASY,
                             flareOrPain = state.bodyToday(today)?.let { it.flare || it.pain >= 4 } == true,
                             periodDay = periodDayNow, sabbath = sabbath,
-                            winYesterday = perfectYesterday || state.prayerStreakDays in LivingHome.MILESTONES || state.walkStreakDays in LivingHome.MILESTONES,
+                            winYesterday = perfectYesterday || state.prayerStreakDays in LivingHome.MILESTONES,   // not walking-streak milestones (P2)
                         )
                         val v = if (need != null && faith) LivingHome.verseFor(need, todayEpochDay().toLong()) else null
                         LivingHomeStore.keepVerse(livingCtx, today, need, v?.reference.orEmpty())
@@ -699,7 +712,7 @@ private fun getMensInsight(phase: MensPhase, faith: Boolean = true): String = wh
 
 private fun getCycleInsight(state: AppState): String {
     val faith = state.user.contentMode.isFaith
-    if (state.user.lastPeriodStart.isBlank()) return "Log your last period in the Women tab to unlock your phase, predictions and daily tips."
+    if (state.user.lastPeriodStart.isBlank()) return "Log your last period in the Cycle tab to unlock your phase, predictions and daily tips."
     return when (state.cyclePhase) {
         CyclePhase.MENSTRUAL  -> if (faith) "Rest and restore today. Gentle walks and prayer will carry you through." else "Rest and restore today. Gentle walks and calm breathing will carry you through."
         CyclePhase.FOLLICULAR -> "Your energy is rising — a great time to set new goals and push your steps higher."
@@ -1060,7 +1073,7 @@ private fun CareCards(state: AppState, onNavigate: (String) -> Unit) {
 
 /** The HolySteps mark beside the name on Home: two S-shaped flames, pink→violet→blue and pink→green. */
 @Composable
-private fun HolyStepsMark(modifier: Modifier = Modifier) {
+internal fun HolyStepsMark(modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val w = size.width; val h = size.height
         fun flame(dx: Float, dy: Float) = androidx.compose.ui.graphics.Path().apply {
@@ -1169,7 +1182,8 @@ private fun NightTogetherPanel(stats: List<NightStat>, onNavigate: (String) -> U
 /** "Genesis 1 is ready to read": shows only while a chapter opened by Walk through the Bible is waiting to be read. */
 @Composable
 private fun BibleWalkReadyCard(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit) {
-    if (!state.user.contentMode.isFaith || state.bibleWalkStart.isBlank()) return
+    // Faith in Fitness "Fitness only": walking doesn't surface Bible chapters on Home (they wait in the Faith tab).
+    if (!state.user.contentMode.isFaith || state.bibleWalkStart.isBlank() || state.fitnessFaith() == FitnessFaith.OFF) return
     val p = remember(state.bibleWalkStart, state.bibleWalkBank, state.bibleWalkBankedTo, state.bibleWalkRead, state.todaySteps, state.stepHistory) {
         viewModel.bibleWalkProgress(state)
     }

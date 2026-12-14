@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -211,7 +212,7 @@ fun GoldGlass(content: @Composable () -> Unit) {
         ) {
             MaterialTheme(colorScheme = goldScheme(MaterialTheme.colorScheme).let { (if (navy) Color(0xFF14161C) else Color(0xFF1C1812)).let { c -> it.copy(surfaceContainerLowest = c, surfaceContainerLow = c, surfaceContainer = c, surfaceContainerHigh = c, surfaceContainerHighest = c) } }) {
                 val inset = LocalBarInset.current
-                Box(Modifier.fillMaxSize().padding(bottom = inset)) {
+                Box(Modifier.fillMaxSize().padding(bottom = inset).consumeWindowInsets(androidx.compose.foundation.layout.PaddingValues(bottom = inset))) {
                     CompositionLocalProvider(LocalBarInset provides 0.dp) { content() }
                 }
             }

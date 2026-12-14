@@ -30,41 +30,47 @@ class AiSafetyTest {
 
     private val secrets = listOf("Luteal", "cycle day", "perimenopause", "JOURNAL-SECRET", "PRAYER-SECRET", "STRESSOR-SECRET", "SLEEP-SECRET", "mood 2", "body-rhythm", "rhythm:")
 
-    @Test fun dailyPromptNeverContainsAppOrHealthContext() {
+    @Test fun dailyPromptHasNoHealthContextWhenOff() {
         for (faith in listOf(true, false)) {
-            for (healthOn in listOf(false, true)) {
-                val p = daily(healthOn, faith)
-                secrets.forEach { assertFalse("'$it' leaked (faith=$faith): $p", p.message.contains(it)) }
-                assertEquals(null, p.health)
-                assertFalse(p.message.contains("4200"))
-            }
+            val p = daily(false, faith)
+            secrets.forEach { assertFalse("'$it' leaked (faith=$faith): $p", p.message.contains(it)) }
+            assertEquals(null, p.health)
+            assertTrue(p.message.contains("4200"))
         }
     }
 
-    @Test fun coachAndJournalNeverContainAppOrHealthContext() {
-        for (healthOn in listOf(false, true)) {
-            val p = coach(healthOn)
-            secrets.forEach { assertFalse("'$it' leaked: $p", p.message.contains(it)) }
-            assertEquals(null, p.health)
-        }
+    @Test fun dailyHealthOnlyInHealthFieldWhenOn() {
+        val p = daily(true, true)
+        secrets.forEach { assertFalse("'$it' in the message: ${p.message}", p.message.contains(it)) }
+        listOf("Luteal", "cycle day 23", "perimenopause", "JOURNAL-SECRET", "PRAYER-SECRET").forEach { assertTrue("missing '$it'", p.health!!.contains(it)) }
+        assertTrue(p.health!!.length <= 1500)
+    }
+
+    @Test fun coachPromptBothWays() {
+        val off = coach(false)
+        secrets.forEach { assertFalse("'$it' leaked: $off", off.message.contains(it)) }
+        assertEquals(null, off.health)
+        val on = coach(true)
+        secrets.forEach { assertFalse("'$it' in the message", on.message.contains(it)) }
+        listOf("Luteal", "mood 2", "SLEEP-SECRET", "STRESSOR-SECRET", "JOURNAL-SECRET").forEach { assertTrue("missing '$it'", on.health!!.contains(it)) }
+        assertFalse(AiHealthContext.coachDepthRule(false, true).contains("stressors"))
         val j = AiHealthContext.journalPrompt(journal)
-        assertFalse(j.message.contains("JOURNAL-SECRET")); assertEquals(null, j.health)
+        assertFalse(j.message.contains("JOURNAL-SECRET")); assertTrue(j.health!!.contains("JOURNAL-SECRET"))
     }
 
     @Test fun chatContextAndLifeStageBothWays() {
         assertEquals(null, AiHealthContext.healthText(false, listOf("x")))
         assertTrue(AiHealthContext.contextHealthLines(false, rhythm, listOf("p"), "low sleep", "poor", listOf(stressor), "Ring: HRV 40").isEmpty())
-        assertTrue(AiHealthContext.contextHealthLines(true, rhythm, listOf("p"), "low sleep", "poor", listOf(stressor), "Ring: HRV 40").isEmpty())
-        for (ls in LifeStage.values()) {
-            assertEquals("", AiHealthContext.lifeStageClause(ls, false))
-            assertEquals("", AiHealthContext.lifeStageClause(ls, true))
-        }
+        val on = AiHealthContext.contextHealthLines(true, rhythm, listOf("p"), "low sleep", "poor", listOf(stressor), "Ring: HRV 40").joinToString("\n")
+        listOf("Luteal", "STRESSOR-SECRET", "Ring: HRV 40", "poor").forEach { assertTrue(on.contains(it)) }
+        for (ls in LifeStage.values()) assertEquals("", AiHealthContext.lifeStageClause(ls, false))
+        assertTrue(AiHealthContext.lifeStageClause(LifeStage.PERIMENOPAUSE, true).contains("perimenopause"))
     }
 
     @Test fun journalGoesToAiOnlyWithBothSwitches() {
         assertFalse(AiHealthContext.journalMayUseAi(aiOn = true, healthOn = false))
         assertFalse(AiHealthContext.journalMayUseAi(aiOn = false, healthOn = true))
-        assertFalse(AiHealthContext.journalMayUseAi(aiOn = true, healthOn = true))
+        assertTrue(AiHealthContext.journalMayUseAi(aiOn = true, healthOn = true))
     }
 
     @Test fun promptsSayAiAndNeverLicensed() {

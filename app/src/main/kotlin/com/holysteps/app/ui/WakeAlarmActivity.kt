@@ -106,8 +106,8 @@ private fun WakeScreen(r: com.holysteps.app.audio.WakeRinging?, onSnooze: () -> 
         Modifier.fillMaxSize().background(sky).padding(horizontal = 28.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(SimpleDateFormat("h:mm", Locale.US).format(now), color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Light)
-        Text(SimpleDateFormat("EEEE, MMMM d", Locale.US).format(now), color = Color(0xFFFDE68A), fontSize = 16.sp)
+        Text(com.holysteps.app.i18n.I18n.time(now), color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Light)
+        Text(com.holysteps.app.i18n.I18n.date(now, java.text.DateFormat.FULL), color = Color(0xFFFDE68A), fontSize = 16.sp)
         Spacer(Modifier.height(10.dp))
         r?.let { Text("${it.style.emoji}  ${it.style.label}", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         Spacer(Modifier.height(24.dp))

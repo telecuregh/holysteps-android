@@ -139,7 +139,7 @@ fun menopauseSymptomCare(symptom: String, faith: Boolean = true): String? = when
     "Night sweats" in symptom ->
         "Keep the bedroom cool, use breathable sheets, and have a change of nightclothes ready. Skipping alcohol in the evening often helps."
     "Poor sleep" in symptom ->
-        "Same wake time every day, daylight early, caffeine before noon only, and a cool dark room. Try the Night Sweats Sleep Reset in ${if (faith) "Sanctuary" else "Calm Sessions"} tonight."
+        "Same wake time every day, daylight early, caffeine before noon only, and a cool dark room. Try the Night Sweats Sleep Reset in ${if (faith) "Sanctuary" else "Stillness sessions"} tonight."
     "Joint aches" in symptom ->
         "Gentle movement usually helps more than rest — try today's mobility or a warm shower first. See your doctor if a joint is swollen, red, or hot."
     "Brain fog" in symptom ->

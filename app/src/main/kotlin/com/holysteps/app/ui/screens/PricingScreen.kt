@@ -34,7 +34,7 @@ import java.util.Locale
  */
 @Composable
 fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) {
-    // The Play release must show the live Google Play catalog, not website prices or website-only plans.
+    // The Play release shows the live Google Play catalog (Play's own prices), not website prices or website-only plans.
     if (WebPayments.viaPlay) {
         WebPlansPaywall(viewModel, state, PaywallReason.GENERIC, onBack)
         return
@@ -45,7 +45,7 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
     val running = user.runningPlans(now)
     var showRedeem by remember { mutableStateOf(false) }
     if (showRedeem) RedeemCodeDialog(viewModel, state, onDismiss = { showRedeem = false })
-    val onSite = true
+    val onSite = true   // the Play build returned above; web and Galaxy builds pay on holysteps.org
 
     Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()).padding(bottom = 60.dp)) {
         Column(
@@ -83,6 +83,8 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 Text("${if (sp.seats == 2) "💞" else "👨‍👩‍👧"} ${sp.title} · ${sp.seatsUsed} of ${sp.seats} places used", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
                 if (sp.placesLeft > 0) Text("Share your code: ${sp.code}", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
             }
+            val freeWeekEnd = com.holysteps.app.data.FreeWeek.runningEnd(user, now)
+            if (freeWeekEnd > 0L) { FreeWeekBadge(freeWeekEnd); Spacer(Modifier.height(6.dp)) }
             when {
                 running.isNotEmpty() -> running.filter { !(user.planIsForOthers(it) && running.size < Plan.entries.size) }.sortedBy { it.ordinal }.forEach { p ->
                     val end = user.planEnds[p]
@@ -134,15 +136,6 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 Spacer(Modifier.height(4.dp))
                 (everyPlanPerks(faith) + "${WebPayments.MONTHLY_PLAN_SHIELDS} Streak Shields every month").forEach { PricingLine("✓", it) }
             }
-            val two30 = WebStore.chooseTwo(WebStore.Term.MONTH)
-            val two1 = WebStore.chooseTwo(WebStore.Term.YEAR)
-            PlanCard(
-                emoji = "✌️", title = "Choose 2", subtitle = "Any two plans, one subscription",
-                price = "${two30.priceText} for 30 days · ${two1.priceText} for a year",
-                lines = listOf("Pick the two areas you use", "Change from one plan without overlapping billing", "Both plans appear together on Home"),
-                running = running.size == 2,
-                highlight = running.size == 1
-            )
             val c30 = WebStore.complete(WebStore.Term.MONTH)
             val c1 = WebStore.complete(WebStore.Term.YEAR)
             val c2 = WebStore.complete(WebStore.Term.TWO_YEARS)
@@ -155,10 +148,10 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
             )
             val couple = WebStore.COUPLE
             PlanCard(
-                emoji = "💍", title = "Couple", subtitle = "Complete for 2 people",
+                // Couple is Faith + Cycle + Wellness for two (WebStore.COUPLE), not Complete.
+                emoji = "💞", title = "Couple", subtitle = COUPLE_SUBTITLE,
                 price = "${couple.priceText} a year for two",
-                lines = listOf("👑 Complete for both of you: all four plans", "🌸 Women's Health for her · 💚 Men's Health for him, with partner coaching",
-                    "One code: each of you redeems it on your own phone"),
+                lines = COUPLE_LINES,
                 running = state.sharedPlan?.planId?.startsWith("couple_") == true
             )
             PlanCard(
@@ -205,16 +198,25 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
     }
 }
 
-/** What stays free, in the words for the user's mode. Checked against Feature: none of these is behind a plan. */
+/**
+ * What stays free, in the words for the user's mode. Checked against Feature: none of these is behind a plan. The
+ * website's "Free for everyone" list is the same words (FREE_FEATURES and FREE_FEATURES_CALM in the server's
+ * planInfo.ts); the one-sentence summary is [com.holysteps.app.data.FreeForever].
+ */
 internal fun freeFeatures(faith: Boolean): List<Pair<String, String>> = buildList {
     add("👣" to "Steps, walks and goal streaks, with free walking journeys")
+    add("📊" to "Walk statistics by week, month and year")
+    add("🗺️" to "Map sharing that hides your home")
+    add("⌚" to "Steps from your ring or watch")
     if (faith) {
+        add("🙌" to "The Faith in Fitness setting")
         add("📖" to "The whole Bible in every translation, with text size, cross-references, commentary, highlights and notes")
         add("🎧" to "Listen to any chapter of the Bible, the best-loved read by our narrators, Grace and Michael")
-        add("🙏" to "The daily devotional, guided prayer, your prayer list, the verse of the day and prayer streaks")
+        add("🙏" to "The daily devotional's Scripture and prayer, guided prayer, your prayer list, the verse of the day and prayer streaks")
         add("🎤" to "A free recorded sermon every week")
+        add("🧱" to "Reading the prayer wall")
         add("⚔️" to "Scripture Duels: head-to-head verse recall with anyone")
-        add("🎵" to "A hymn and a worship song to play (every song is in the Faith plan)")
+        add("🎵" to "One hymn, one worship song and one song of your own (every song is in the Faith plan)")
         add("⏰" to "The wake-up alarm, with a prayer, a verse or a word of motivation")
         add("🏠" to "The home screen widget, with a verse for your morning, afternoon and evening")
     } else {
@@ -222,15 +224,17 @@ internal fun freeFeatures(faith: Boolean): List<Pair<String, String>> = buildLis
         add("⏰" to "The wake-up alarm, with a word of motivation")
         add("🏠" to "The home screen widget, with a reflection for your morning, afternoon and evening")
     }
-    add("📓" to "Journal and daily check-ins")
-    add("🌸" to "Period tracking (the deeper cycle insights are in the Women's Health plan)")
+    add("📓" to "Journal and daily check-ins, showing your last 7 days")
+    add("🌸" to "Period tracking (the deeper cycle insights are in the Cycle plan)")
     add("⏰" to "Period product and birth control reminders, with missed-pill help and heavy-bleeding warning signs")
     add("🛡️" to "Men's checkups, vaccines and monthly self-checks for your age")
+    add("👶" to "Baby safety guidance")
     add("🧠" to "A private mood check-in, with crisis help one tap away")
     add("💞" to "Support your partner's cycle: share a private, locked code")
     add("🛡️" to "A safety circle with SOS")
     add("🕊️" to "Freedom support")
     add("💪" to "Comeback streaks: win back a long streak you lost")
+    add("📤" to "Your data export")
     add("💬" to "3 ${if (faith) "Faith Chat" else "Coach chat"} questions to start, and more for reward points")
 }
 

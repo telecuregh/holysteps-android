@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 // ═════════════════════════════════════════════════════════════════════════════
 // What the numbers mean: the check on a single walk, the totals over a week/month/year, and the insights drawn from
 // them. Everything here is plain arithmetic on the person's own recorded walks, so it works offline and is free.
-// The paid walk check also runs here on the phone; no walk summary is sent to an AI provider.
+// (The paid "AI walk check" sends a short summary of one walk to the coach for a written note; see walkAiPrompt.)
 // ═════════════════════════════════════════════════════════════════════════════
 
 const val WEEKLY_ACTIVE_TARGET_MIN = 150
@@ -68,7 +68,7 @@ fun walkCheck(r: WalkRecord, unit: DistanceUnit): List<CheckLine> {
     return out.sortedBy { it.tone.ordinal }.take(6)
 }
 
-/** Legacy formatter retained for compatibility tests. Production walk feedback stays on the phone. */
+/** The short factual summary sent to the coach for a written note. No name, no location, no route. */
 fun walkAiPrompt(r: WalkRecord, unit: DistanceUnit): String {
     val bands = PaceBand.entries.mapIndexedNotNull { i, b -> r.bandSec.getOrNull(i)?.takeIf { it >= 30 }?.let { "${b.label} ${it / 60}m${it % 60}s" } }
     return buildString {

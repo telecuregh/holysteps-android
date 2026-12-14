@@ -93,6 +93,7 @@
     </queries>
 
     <application
+        android:localeConfig="@xml/locales_config"
         android:name=".HolyStepsApp"
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -146,6 +147,35 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="holysteps" android:host="link" />
             </intent-filter>
+            <!-- Scripture Duel challenges: https://holysteps.org/duel#d=CODE or holysteps://duel#d=CODE (the "Open in
+                 HolySteps" button on the page). The code is in the fragment, so no server sees it; only the challenge
+                 screen opens, and nothing posts until the person taps Play. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="holysteps.org" android:path="/duel" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="holysteps" android:host="duel" />
+            </intent-filter>
+            <!-- My Faith Family invites: https://holysteps.org/family#t=TOKEN or holysteps://family#t=TOKEN. The token is
+                 in the fragment, so no server sees it; the app only asks "Did this person bring you to HolySteps?". -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="holysteps.org" android:path="/family" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="holysteps" android:host="family" />
+            </intent-filter>
         </activity>
 
         <!-- Health Connect's "privacy policy" link for HolySteps: Android 13 and earlier use the first, 14+ the alias. -->
@@ -168,7 +198,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- A plain "Notes" icon for people who don't want a faith or health app showing on their home screen. -->
+        <!-- A plain "Notepad" icon for people who don't want a faith or health app showing on their home screen. -->
         <activity-alias
             android:name=".DiscreetLauncher"
             android:targetActivity=".MainActivity"
@@ -176,7 +206,7 @@
             android:exported="true"
             android:icon="@drawable/ic_discreet"
             android:roundIcon="@drawable/ic_discreet"
-            android:label="Notes">
+            android:label="Notepad">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

@@ -146,7 +146,7 @@ fun CycleCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
                 if (doc != null && circles.selectedCircleId.isNotBlank()) {
                     item(key = "live_${circles.selectedCircleId}") {
                         LiveRoomsCard(
-                            group = com.holysteps.app.live.LiveGroup(com.holysteps.app.live.LiveGroupType.CYCLE, circles.selectedCircleId, doc.name.ifBlank { "your circle" }, doc.moderatorUid),
+                            group = com.holysteps.app.live.LiveGroup.sealed(com.holysteps.app.live.LiveGroupType.CYCLE, circles.selectedCircleId, doc.name.ifBlank { "your circle" }, doc.moderatorUid, movedFrom = com.holysteps.app.data.SealedKeys.str(androidx.compose.ui.platform.LocalContext.current, "movedFrom:${circles.selectedCircleId}")),
                             state = state,
                             onOpenRoom = { viewModel.openRoute("live_room") },
                             onUpgrade = { viewModel.showPaywall(PaywallReason.LIVE_ROOMS) },
@@ -238,7 +238,7 @@ fun CycleCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
             hideName = if (post.authorName == "A member" || post.authorUid.isBlank()) null else who,
             onDismiss = { reporting = null },
             onSend = { reason, details, hide, done ->
-                viewModel.fileReport(com.holysteps.app.data.ReportKind.CIRCLE_POST, reason, "cycleCircles/$circleId/posts/$postId", post.authorUid, post.text, details) { problem ->
+                viewModel.fileReport(com.holysteps.app.data.ReportKind.SG_ITEM, reason, "sg/$circleId/items/$postId", post.authorUid, post.text, details) { problem ->
                     if (problem == null && hide) viewModel.hidePerson(post.authorUid, who)
                     done(problem)
                 }

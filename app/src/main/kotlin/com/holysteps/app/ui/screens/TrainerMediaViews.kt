@@ -1,6 +1,8 @@
 package com.holysteps.app.ui.screens
 
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clipToBounds
 import com.holysteps.app.ui.premium.Text
 import android.content.Context
@@ -198,6 +200,8 @@ fun TrainerCard(clip: TrainerClip, modifier: Modifier = Modifier) {
                     color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
                 )
                 if (clip.credit.isNotEmpty()) Text(clip.credit, color = TextMuted, fontSize = 11.sp)
+                // The trainers are AI-generated; say so wherever one is shown (no "real trainer" claims).
+                Text("AI-generated trainer", color = TextMuted, fontSize = 11.sp)
             }
         }
     }
@@ -263,7 +267,7 @@ fun TrainerVideoDialog(clip: TrainerClip, onDismiss: () -> Unit) {
                     if (clip.trainer.isNotEmpty()) Text(clip.trainer, color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
                 }
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).clickable(onClick = onDismiss),
+                    Modifier.size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)).clickable(onClick = onDismiss).semantics { contentDescription = com.holysteps.app.i18n.tr("Close") },
                     contentAlignment = Alignment.Center
                 ) { Text("✕", color = Color.White, fontSize = 18.sp) }
             }

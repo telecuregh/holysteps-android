@@ -43,8 +43,8 @@ android {
         applicationId = "com.holysteps.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 406
-        versionName = "1.4.388"
+        versionCode = 430
+        versionName = "1.4.409"
         // Self-update (the app downloading and installing its own new version) is for the build distributed from
         // holysteps.org. The Google Play build turns it off — see the "play" build type below.
         buildConfigField("boolean", "SELF_UPDATE", "true")
@@ -62,6 +62,15 @@ android {
         buildConfigField("String", "SIGNING_SHA256", "\"${releaseCertSha256()}\"")
         buildConfigField("String", "PLAY_SIGNING_SHA256", "\"${localProps.getProperty("PLAY_SIGNING_SHA256", "").filter { it.isLetterOrDigit() || it == ':' || it == ',' }}\"")
 
+        // No AI keys in any build: chat goes only through HolySteps' server (AiProxy), which holds the keys.
+
+        // "Share with support" is sealed only to this support key (its kid = first 16 hex of SHA-256 of the public key;
+        // OWNER-STEPS step 2 prints it). The production key's kid is built in (the same key iOS pins; it is public), so
+        // every build can send reports. SUPPORT_KEY_KID in local.properties or the environment is an optional override
+        // (a test key). A key that doesn't match the pinned one: the app sends no report (fails closed), so a swapped
+        // key on the server can't redirect reports.
+        val supportKid = (signingSecret("SUPPORT_KEY_KID") ?: "").lowercase().filter { it in "0123456789abcdef" }.take(16)
+        buildConfigField("String", "SUPPORT_KEY_KID", "\"${if (supportKid.length == 16) supportKid else "81850204404eec87"}\"")
     }
 
     signingConfigs {
@@ -168,6 +177,8 @@ dependencies {
     // call Firestore/Auth's Task-based APIs as plain suspend functions.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("com.google.android.gms:play-services-location:21.0.1")
+    // Wear OS Data Layer: tells the watch app the Faith in Fitness level and language (data/WearSync.kt).
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
     // Block Store: keeps the backup recovery code on the phone and moves it to a new phone (the default, no server copy).
     implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
     // Play Integrity API — enterprise-grade device attestation (LocationIntegrityChecker, Play build).
@@ -177,6 +188,8 @@ dependencies {
     implementation("com.google.android.play:app-update-ktx:2.1.0")
     // In-app review card after a good moment (ReviewPrompt), and the Play Install Referrer for attribution.
     implementation("com.google.android.play:review:2.0.2")
+    // Play Age Signals (Teen Mode age gate, AgeSignals.kt): the store's age range where Play shares it.
+    implementation("com.google.android.play:age-signals:0.0.6")
     implementation("com.android.installreferrer:installreferrer:2.2")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.android.material:material:1.12.0")
@@ -219,6 +232,10 @@ dependencies {
     // exceptions before MainActivity/AppViewModel ever run — including a
     // crash this early in app startup.
     implementation("com.google.firebase:firebase-crashlytics")
+    // Firebase App Check (monitor mode; not enforced yet): proves requests come from the real app on a real phone.
+    // Play Integrity in store builds; the debug provider only in debug builds (loaded by name, see AppCheckSetup).
+    implementation("com.google.firebase:firebase-appcheck-playintegrity")
+    debugImplementation("com.google.firebase:firebase-appcheck-debug")
 
     // Live Rooms: voice rooms inside the app's groups, through our own LiveKit server (open source, Apache-2.0).
     // Audio only; the screen-share service it ships with is removed in AndroidManifest.xml.
@@ -254,10 +271,9 @@ tasks.matching { it.name.matches(Regex("^(assemble|bundle|package)(Release|Play|
         }
     }
     // No release reaches a phone without the unit tests passing. Among those tests are the policy guards the app's
-    // promises rest on: NoPhoneVoiceTest fails the build if android.speech.tts reappears, and NoHotlineNumbersTest
-    // fails it if any crisis hotline or emergency number returns to a script or string. Before this line, the whole
-    // suite was advisory — and it had in fact stopped compiling, unnoticed, for the length of a release series.
-    // Override for a genuine emergency build with -PskipTests.
+    // promises rest on: NoPhoneVoiceTest fails the build if android.speech.tts reappears, NoHotlineNumbersTest and
+    // BannedTermsTest fail it if a hotline or emergency number returns, and FaithInFitnessOffTest fails it if faith
+    // content leaks into Fitness. Override for a genuine emergency build with -PskipTests.
     if (!project.hasProperty("skipTests")) {
         dependsOn("testDebugUnitTest")
     }

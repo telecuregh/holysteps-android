@@ -160,7 +160,7 @@ fun PaywallScreen(
             // Google Play only allows a link out to the website's checkout under its US external-links program, so the
             // Play build doesn't offer one: Play installs buy through Play, or redeem a code.
             Text(
-                text = "Restore Purchase", color = PurpleText, fontSize = 13.sp,
+                text = "Restore purchases", color = PurpleText, fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.CenterHorizontally).clickable { viewModel.restorePurchases() }.padding(vertical = 4.dp)
             )
             }
@@ -185,8 +185,13 @@ fun PaywallScreen(
                 text = (if (webStore)
                     "Plans are billed by card on holysteps.org (secure checkout by Stripe) and renew automatically until you cancel. Cancel anytime at holysteps.org/manage — your plan stays active to the end of the period you've paid for. "
                 else
-                    "Prices come from Google Play and renew until cancelled. You can change plan or cancel any time in Google Play. ") +
-                    "Free forever: Freedom support, steps, the guided coach${if (appState.user.contentMode.isFaith) ", the whole Bible to read and listen to, and the weekly sermon" else ""}.",
+                    "Prices come from Google Play and renew until cancelled. You can change plan or cancel any time in Google Play. "),
+                color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 17.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+            )
+            // The same free-forever words as the plans sheet and holysteps.org.
+            Text(
+                com.holysteps.app.data.FreeForever.sentence(appState.user.contentMode.isFaith),
                 color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 17.sp,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
             )

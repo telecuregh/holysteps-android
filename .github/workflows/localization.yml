@@ -1,0 +1,67 @@
+name: Continue localization
+
+on:
+  workflow_dispatch:
+  schedule:
+    # After midnight Pacific in both standard and daylight-saving time.
+    - cron: "15 8 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: holysteps-localization
+  cancel-in-progress: false
+
+jobs:
+  localize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      HF_HOME: ${{ github.workspace }}/build/i18n-models
+      I18N_GENERATION_PROVIDER: marian
+      I18N_REVIEW_PROVIDER: m2m100
+      I18N_GENERATION_BATCHES_PER_RUN: "100"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: tools/requirements-i18n.txt
+
+      - name: Install pinned offline translation runtime
+        run: python -m pip install -r tools/requirements-i18n.txt
+
+      - name: Restore localization checkpoint
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/i18n-work
+            build/i18n-models
+          key: localization-${{ github.run_id }}
+          restore-keys: |
+            localization-
+
+      - name: Resume generation, review, and certification
+        run: python3 tools/i18n_daily.py
+
+      - name: Save localization checkpoint
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/i18n-work
+            build/i18n-models
+          key: localization-${{ github.run_id }}
+
+      - name: Publish checkpoint artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: localization-${{ github.run_number }}
+          path: build/i18n-work
+          if-no-files-found: error
+          retention-days: 30

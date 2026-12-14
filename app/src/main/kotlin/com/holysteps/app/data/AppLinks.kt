@@ -19,7 +19,8 @@ object AppLinks {
      * sharer's ref code, so installs from shares can be counted (POST /api/attribution after install).
      */
     fun shareUrl(content: String): String {
-        val ref = refCode()
+        // Walk shares carry no ref code: one stable code would tie a person's walks together (WalkShareRules).
+        val ref = if (WalkShareRules.carriesRef(content)) refCode() else ""
         return "$GET_URL?utm_source=share&utm_content=" + android.net.Uri.encode(content) + if (ref.isNotEmpty()) "&r=$ref" else ""
     }
 
@@ -33,14 +34,51 @@ object AppLinks {
             .joinToString("") { "%02x".format(it) }.take(10).uppercase(java.util.Locale.US)
     }.getOrDefault("")
 
-    fun route(scheme: String?, host: String?, path: String?, query: String? = null): String? = when {
+    fun route(scheme: String?, host: String?, path: String?, query: String? = null, fragment: String? = null): String? = when {
+        // A youth-group code (https://holysteps.org/join#y=YG-XXXX-XXXX; TEEN-CONTRACT §2.5): content only, the redeem
+        // screen asks first. The code is in the fragment, which no server ever sees.
+        youthCode(fragment) != null && ((scheme.equals("https", ignoreCase = true) && host.equals(InviteLinks.HOST, ignoreCase = true) && (path == "/join" || path == "/join/")) ||
+            (scheme.equals(SCHEME, ignoreCase = true) && host.equals("join", ignoreCase = true))) -> "teen_youth?code=" + youthCode(fragment)
+        // A Scripture Duel challenge (https://holysteps.org/duel#d=CODE or holysteps://duel#d=CODE): the code is in the
+        // fragment, which no server ever sees. Only the challenge screen opens; nothing posts until Play is tapped.
+        ((scheme.equals("https", ignoreCase = true) && host.equals(InviteLinks.HOST, ignoreCase = true) && (path == "/duel" || path == "/duel/")) ||
+            (scheme.equals(SCHEME, ignoreCase = true) && host.equals("duel", ignoreCase = true) && (path.isNullOrEmpty() || path == "/"))) ->
+            DuelChallenge.fromFragment(fragment)?.let { "duel_challenge?code=" + it.code }
         scheme.equals(SCHEME, ignoreCase = true) && host.equals("open", ignoreCase = true) && path == "/pricing" -> "pricing"
-        // Invites: https://holysteps.org/join?c=… (QR codes and shared links) or holysteps://join?c=… (the
-        // invite page's "Open in HolySteps" button). Only a well-formed code reaches the join screen, which asks first.
+        // My Faith Family (https://holysteps.org/family#t=TOKEN or holysteps://family#t=TOKEN): opens the screen; the token
+        // itself is handed over by [familyToken] and only ever asks "Did this person bring you to HolySteps?".
+        isFamily(scheme, host, path) -> "faith_family"
+        // Invites: https://holysteps.org/join#c=… (QR codes and shared links; the code after "#" never reaches a server),
+        // the older …/join?c=…, or holysteps://join?c=… (the invite page's "Open in HolySteps" button). Only a
+        // well-formed code reaches the join screen, which asks first.
         scheme.equals("https", ignoreCase = true) && host.equals(InviteLinks.HOST, ignoreCase = true) && (path == "/join" || path == "/join/") ->
-            query?.let { InviteLinks.fromQuery(it) }?.let { InviteLinks.route(it) }
+            InviteLinks.fromParts(query, fragment)?.let { InviteLinks.route(it) }
         scheme.equals(SCHEME, ignoreCase = true) && host.equals("join", ignoreCase = true) && (path.isNullOrEmpty() || path == "/") ->
-            query?.let { InviteLinks.fromQuery(it) }?.let { InviteLinks.route(it) }
+            InviteLinks.fromParts(query, fragment)?.let { InviteLinks.route(it) }
         else -> null
     }
+
+    private fun isFamily(scheme: String?, host: String?, path: String?): Boolean =
+        (scheme.equals("https", ignoreCase = true) && host.equals(InviteLinks.HOST, ignoreCase = true) && (path == "/family" || path == "/family/")) ||
+            (scheme.equals(SCHEME, ignoreCase = true) && host.equals("family", ignoreCase = true) && (path.isNullOrEmpty() || path == "/"))
+
+    private fun isJoinOrDuel(scheme: String?, host: String?, path: String?): Boolean =
+        (scheme.equals("https", ignoreCase = true) && host.equals(InviteLinks.HOST, ignoreCase = true) &&
+            (path == "/join" || path == "/join/" || path == "/duel" || path == "/duel/")) ||
+            (scheme.equals(SCHEME, ignoreCase = true) && (host.equals("join", ignoreCase = true) || host.equals("duel", ignoreCase = true)) &&
+                (path.isNullOrEmpty() || path == "/"))
+
+    /**
+     * Pure: the Faith Family token a link carries (TREE-CONTRACT §3.1), or null: `t` on /family, `ft` on /join and /duel.
+     * The link's own route (join, duel) is unchanged; the token is offered after that flow.
+     */
+    fun familyToken(scheme: String?, host: String?, path: String?, fragment: String?): String? = when {
+        isFamily(scheme, host, path) -> FaithFamily.tokenInFragment(fragment, "t")
+        isJoinOrDuel(scheme, host, path) -> FaithFamily.tokenInFragment(fragment, "ft")
+        else -> null
+    }
+
+    /** Pure: the youth code in a link's fragment ("y=YG-AB12-CD34"), normalized, or null. */
+    fun youthCode(fragment: String?): String? = fragment.orEmpty().split('&').firstOrNull { it.startsWith("y=") }
+        ?.removePrefix("y=")?.let { TeenLocal.normalizeYouthCode(runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it)) }
 }

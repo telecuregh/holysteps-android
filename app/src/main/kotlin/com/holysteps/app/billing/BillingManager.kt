@@ -122,6 +122,9 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     /** Play Billing plans this Play account holds now: productId → purchaseToken (from the last check or purchase). */
     @Volatile private var ownedPlans: Map<String, String> = emptyMap()
 
+    /** Play plans held now other than Complete (launchPlanPurchase replaces at most one of them when buying Complete). */
+    fun ownedSinglePlanCount(): Int = ownedPlans.keys.count { it != "plan_complete" }
+
     private val billingClient: BillingClient = BillingClient.newBuilder(appContext)
         .setListener(this)
         .enablePendingPurchases(
@@ -283,7 +286,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     fun formattedPlanPrice(item: com.holysteps.app.data.WebStore.Item): String? = planOffer(item)?.let { recurringPrice(it.second) }
 
     /**
-     * Opens Play's purchase sheet for [item]. [accountId] is PlayPlans.obfuscatedAccountId
+     * Opens Play's purchase sheet for [item] (Play Billing outside the US). [accountId] is PlayPlans.obfuscatedAccountId
      * of the signed-in account. Moving from monthly to yearly on the same plan, or from one plan up to Complete, replaces
      * the old subscription (the unused time is credited), so nobody pays twice.
      */
@@ -296,9 +299,8 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         }
         val (pd, offer) = found
         val owned = ownedPlans
-        // The catalog is one level at a time: One Plan → Choose 2 → Complete. Replacing the existing product avoids
-        // accidental overlapping subscriptions when a person changes a single plan or moves to/from Choose 2.
-        val oldToken = owned[pd.productId] ?: owned.entries.firstOrNull()?.value
+        val oldToken = owned[pd.productId]
+            ?: if (pd.productId == "plan_complete") owned.entries.firstOrNull { it.key != "plan_complete" }?.value else null
         val builder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(
                 BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(pd).setOfferToken(offer.offerToken).build()

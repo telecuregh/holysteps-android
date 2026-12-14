@@ -60,23 +60,24 @@ class PrayerWalkTest {
     }
 
     @Test fun aPlaceLongPassedWhileWaitingIsLetGo() {
-        // Both in reach at the start: the hospital comes first; the park is behind you long before the gap ends.
+        // Both in reach at the start: the shelter comes first; the park is behind you long before the gap ends.
+        // (Hospitals, clinics and care homes are never prayer prompts any more: PlaceKind.HEALTH_CARE, S6.)
         val e = engine(
-            point("h", PlaceKind.HOSPITAL, "Mercy Hospital", dn = 10.0, de = 0.0),
+            point("h", PlaceKind.SHELTER, "Mercy Shelter", dn = 10.0, de = 0.0),
             point("p", PlaceKind.PARK, "Pocket Park", dn = 40.0, de = 20.0)
         )
         val (m, _) = walkEast(e, 0.0, 300.0, mps = 2.0)
-        assertEquals(listOf("Mercy Hospital"), m.map { it.name })
+        assertEquals(listOf("Mercy Shelter"), m.map { it.name })
     }
 
     @Test fun theMostImportantPlaceComesFirst() {
         val e = engine(
             point("m", PlaceKind.MARKET, "Corner Market", dn = 5.0, de = 0.0),
-            point("h", PlaceKind.HOSPITAL, "General Hospital", dn = -5.0, de = 0.0)
+            point("h", PlaceKind.SHELTER, "Harbor Shelter", dn = -5.0, de = 0.0)
         )
         val out = ArrayList<PrayerWalkEngine.Moment>()
         for (t in 0..80) e.onFix(lat0, lon0, 5f, 0f, t * 1000L)?.let { out += it }       // standing at the corner
-        assertEquals(listOf(PlaceKind.HOSPITAL, PlaceKind.MARKET), out.map { it.kind })
+        assertEquals(listOf(PlaceKind.SHELTER, PlaceKind.MARKET), out.map { it.kind })
         assertEquals(0L, out[0].atMs)
         assertEquals(PrayerWalkEngine.MIN_GAP_MS, out[1].atMs)
     }

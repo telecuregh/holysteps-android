@@ -47,6 +47,52 @@ object Kids {
 
     fun validPin(pin: String) = Regex("""\d{4}""").matches(pin)
 
+    /** What a PIN change says, or null when it may go ahead. With a PIN set, the current one must match first. */
+    enum class PinChange { OK, WRONG_LENGTH, WRONG_CURRENT, NEEDS_SCREEN_LOCK }
+
+    const val PIN_WRONG_LENGTH = "A PIN is 4 digits."
+    const val PIN_WRONG_CURRENT = "That PIN isn't right."
+    const val PIN_NEEDS_SCREEN_LOCK = "Unlock with this phone's screen lock first."
+
+    // ── "Forgot the PIN?" ─────────────────────────────────────────────────────
+    // A forgotten PIN used to lock the family's whole HolySteps in kids mode (it reopens there on every launch). The
+    // phone's own screen lock (fingerprint, face, PIN or pattern, through Android's BiometricPrompt) proves a parent
+    // instead; nothing leaves the phone. Then the parent sets a new PIN without the old one.
+
+    const val FORGOT_PIN = "Forgot the PIN? Unlock with this phone's screen lock."
+    const val FORGOT_PROMPT_TITLE = "Unlock with your screen lock"
+    const val FORGOT_PROMPT_SUBTITLE = "Use this phone's fingerprint, face or screen lock to set a new parent PIN"
+    const val NEW_PIN_TITLE = "Set a new parent PIN"
+    const val NEW_PIN_BODY = "You unlocked with this phone's screen lock. Choose a new 4-digit PIN for kids mode."
+
+    /** How long after the screen lock is confirmed a new PIN may be saved without the old one. */
+    const val SCREEN_LOCK_WINDOW_MS = 2 * 60_000L
+
+    /** "Forgot the PIN?" is offered only with a PIN set and a secure screen lock on the phone: the lock is the proof. */
+    fun offerForgotPin(pinSet: Boolean, deviceSecure: Boolean): Boolean = pinSet && deviceSecure
+
+    /** Pure: may the PIN become [newPin] without the old one? Only within [SCREEN_LOCK_WINDOW_MS] of the screen lock. */
+    fun pinReset(screenLockAtMs: Long, nowMs: Long, newPin: String): PinChange = when {
+        screenLockAtMs <= 0L || nowMs < screenLockAtMs || nowMs - screenLockAtMs > SCREEN_LOCK_WINDOW_MS -> PinChange.NEEDS_SCREEN_LOCK
+        !validPin(newPin) -> PinChange.WRONG_LENGTH
+        else -> PinChange.OK
+    }
+
+    /** Pure: may the parent PIN become [newPin]? [currentMatches] is the check of the PIN typed as the current one. */
+    fun pinChange(pinSet: Boolean, currentTyped: String, currentMatches: Boolean, newPin: String): PinChange = when {
+        pinSet && !validPin(currentTyped) -> PinChange.WRONG_LENGTH
+        pinSet && !currentMatches -> PinChange.WRONG_CURRENT
+        !validPin(newPin) -> PinChange.WRONG_LENGTH
+        else -> PinChange.OK
+    }
+
+    fun pinChangeMessage(r: PinChange): String? = when (r) {
+        PinChange.OK -> null
+        PinChange.WRONG_LENGTH -> PIN_WRONG_LENGTH
+        PinChange.WRONG_CURRENT -> PIN_WRONG_CURRENT
+        PinChange.NEEDS_SCREEN_LOCK -> PIN_NEEDS_SCREEN_LOCK
+    }
+
     data class Prayer(val title: String, val text: String, val young: Boolean)
 
     val PRAYERS = listOf(

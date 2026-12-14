@@ -3,8 +3,6 @@ package com.holysteps.app.data
 import android.content.Context
 import com.holysteps.app.i18n.I18n
 import com.holysteps.app.i18n.tr
-import org.json.JSONArray
-import org.json.JSONObject
 
 // ════════════════════════════════════════════════════════════════════════════
 // The kinds of Scripture Duel. All are played live, head to head, with the same matchmaking and the same Firestore
@@ -36,8 +34,13 @@ data class DuelVerse(val id: String, val ref: String, val esRef: String, val en:
 object DuelContent {
     /** Seconds to answer a choice round. */
     const val SECONDS = 15
-    /** Written in the queue: apps that know the duel kinds and the bigger verse list. */
-    const val VERSION = 2
+    /**
+     * Written in the queue: apps that know the duel kinds and the bigger verse list. iPhone writes 2 and has the list.
+     * Android apps before this one also wrote 2 but had no verse list (duel_verses.json was never bundled), so they
+     * couldn't show a verse round: Android now writes 3, and makes verse rounds only for a 3 or more (an iPhone still
+     * makes them for this app, which can now show them).
+     */
+    const val VERSION = 3
     val CHOICE_KINDS = listOf("where", "finish", "quiz", "books")
 
     val BOOKS = listOf(
@@ -59,21 +62,25 @@ object DuelContent {
     @Volatile private var versesCache: List<DuelVerse>? = null
     @Volatile private var quizEsCache: Map<String, List<String>>? = null
 
-    fun verses(ctx: Context): List<DuelVerse> = versesCache ?: runCatching {
-        val a = JSONArray(ctx.assets.open("duel_verses.json").bufferedReader().use { it.readText() })
-        List(a.length()) { i ->
-            val o = a.getJSONObject(i)
-            DuelVerse(o.getString("id"), o.getString("ref"), o.optString("esRef"), o.getString("en"), o.optString("es"))
-        }
-    }.getOrDefault(emptyList()).also { if (it.isNotEmpty()) versesCache = it }
+    /**
+     * The duel verses: the 178 of the bundled duel_pool_v1.json (the same ids and text as iPhone's duel_verses.json,
+     * which Android never had; without them every "Where is it found?" and "Finish the verse" round became a quiz
+     * question, and a verse round an iPhone made showed an empty card).
+     */
+    fun verses(ctx: Context): List<DuelVerse> = versesCache
+        ?: DuelPoolAsset.get(ctx)?.let { versesFrom(it) }.orEmpty().also { if (it.isNotEmpty()) versesCache = it }
 
     fun verse(ctx: Context, id: String): DuelVerse? = verses(ctx).firstOrNull { it.id == id }
 
-    /** The Spanish of each quiz question: English question → [question, answer, wrong 1, wrong 2, wrong 3]. */
-    private fun quizSpanish(ctx: Context): Map<String, List<String>> = quizEsCache ?: runCatching {
-        val o = JSONObject(ctx.assets.open("quiz_es.json").bufferedReader().use { it.readText() })
-        o.keys().asSequence().associateWith { k -> o.getJSONArray(k).let { a -> List(a.length()) { a.getString(it) } } }
-    }.getOrDefault(emptyMap()).also { if (it.isNotEmpty()) quizEsCache = it }
+    /** Pure: the duel verses of a pool. */
+    internal fun versesFrom(pool: DcPool): List<DuelVerse> = pool.verses.map { DuelVerse(it.id, it.ref, it.esRef, it.en, it.es) }
+
+    /** Pure: the Spanish of each quiz question of a pool: English question → [question, answer, wrong 1, wrong 2, wrong 3]. */
+    internal fun quizSpanishFrom(pool: DcPool): Map<String, List<String>> = pool.quiz.filter { it.es.size == 5 }.associate { it.q to it.es }
+
+    /** The Spanish of each quiz question (from the bundled pool, as iPhone's quiz_es.json). */
+    private fun quizSpanish(ctx: Context): Map<String, List<String>> = quizEsCache
+        ?: DuelPoolAsset.get(ctx)?.let { quizSpanishFrom(it) }.orEmpty().also { if (it.isNotEmpty()) quizEsCache = it }
 
     /** A quiz question, or one of its answers, in the player's language (the duel keeps the English). */
     fun quizText(ctx: Context, question: String, english: String): String {
@@ -133,8 +140,11 @@ object DuelContent {
 
     /** The rounds of a new duel. [bigPool]: both players' apps know the bigger verse list (otherwise Fill the Gap
      *  keeps to the 21 verses every app has). */
-    fun buildRounds(ctx: Context, mode: DuelMode, bigPool: Boolean): List<DuelRoundDoc> {
-        val pool = verses(ctx)
+    fun buildRounds(ctx: Context, mode: DuelMode, bigPool: Boolean): List<DuelRoundDoc> = roundsFrom(verses(ctx), mode, bigPool)
+
+    /** Pure: [buildRounds] from the verse list. Verse rounds ("where", "finish") only when both phones have the list
+     *  ([bigPool]); otherwise those rounds are quiz questions, which every app can show. */
+    internal fun roundsFrom(pool: List<DuelVerse>, mode: DuelMode, bigPool: Boolean): List<DuelRoundDoc> {
         if (mode == DuelMode.BLANKS) {
             val src = if (bigPool && pool.size >= 20) pool.map { it.id to it.en }
                 else MEMORY_VERSES.filter { !it.premium }.map { it.id to it.text }
@@ -148,7 +158,7 @@ object DuelContent {
         val usedQuiz = mutableSetOf<Int>()
         return kinds.map { k ->
             when {
-                (k == "where" || k == "finish") && pool.size < 8 -> quizRound(usedQuiz)
+                (k == "where" || k == "finish") && (!bigPool || pool.size < 8) -> quizRound(usedQuiz)
                 k == "where" -> whereRound(pool, usedVerses)
                 k == "finish" -> finishRound(pool, usedVerses)
                 k == "quiz" -> quizRound(usedQuiz)

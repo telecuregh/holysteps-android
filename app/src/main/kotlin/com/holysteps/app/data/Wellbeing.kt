@@ -235,6 +235,24 @@ fun instantInsight(today: DailyCheckIn, history: List<DailyCheckIn>): String {
     }
 }
 
+/**
+ * A yyyy-MM-dd day as "Dec 10, 2026": read and written in one time zone, so the day shown is the day saved on every phone
+ * (reading it at UTC midnight and writing it in the phone's zone showed the day before across the Americas).
+ */
+fun prettyYmd(ymd: String, pattern: String = "MMM d, yyyy"): String = runCatching {
+    val utc = java.util.TimeZone.getTimeZone("UTC")
+    val parse = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { timeZone = utc; isLenient = false }
+    java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply { timeZone = utc }.format(parse.parse(ymd)!!)
+}.getOrDefault(ymd)
+
+/**
+ * A yyyy-MM-dd day as the Material date picker's millis (that day's UTC midnight), so the picker highlights that day on
+ * every phone. Passing "now" instead highlights tomorrow from about 7 pm in the US (it is already tomorrow in UTC).
+ */
+fun pickerMillis(ymd: String): Long? = runCatching {
+    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC"); isLenient = false }.parse(ymd)?.time
+}.getOrNull()
+
 /** yyyy-MM-dd shifted by [days] (negative = earlier). Pure calendar math in UTC, so DST never skews it. */
 fun shiftDate(ymd: String, days: Int): String = try {
     val p = ymd.split("-").map { it.toInt() }

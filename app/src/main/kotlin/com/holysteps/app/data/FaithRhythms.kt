@@ -160,7 +160,7 @@ object SundayReflection {
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(com.holysteps.app.i18n.tr("Your week"))
             .setContentText(com.holysteps.app.i18n.tr(line)).setStyle(NotificationCompat.BigTextStyle().bigText(com.holysteps.app.i18n.tr(line)))
             .setContentIntent(open).setAutoCancel(true).build()
-        try { NotificationManagerCompat.from(ctx).notify(NOTIFY_ID, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, NOTIFY_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
         p.edit().putString("sent", today).apply()
     }
 }

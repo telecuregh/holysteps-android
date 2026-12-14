@@ -32,6 +32,9 @@ class MediaButtons(
         }
     }.getOrNull()
 
+    /** For a media-style notification, so the lock screen shows the controls. */
+    val token: MediaSession.Token? get() = session?.sessionToken
+
     private var last: Pair<String, Boolean>? = null
 
     /** Shows what's playing to the buttons' owners (car screens, watches) and which buttons work right now. */

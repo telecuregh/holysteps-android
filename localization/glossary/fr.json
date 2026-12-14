@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "locale": "fr",
+  "terms": {
+    "faith.prayer": "prière", "faith.devotional": "temps de dévotion", "faith.scripture": "Écriture sainte", "faith.faith_family": "Famille de foi",
+    "health.cycle": "cycle menstruel", "health.period": "règles", "health.fertility_estimate": "estimation de la fertilité", "health.wellness": "bien-être",
+    "privacy.encrypted_backup": "sauvegarde chiffrée", "privacy.recovery_key": "clé de récupération", "privacy.delete_permanently": "supprimer définitivement", "privacy.consent": "consentement",
+    "safety.emergency_services": "services d’urgence locaux", "safety.crisis_line": "ligne d’écoute en cas de crise", "safety.not_medical_advice": "ne constitue pas un avis médical", "safety.are_you_safe": "Êtes-vous en sécurité en ce moment ?"
+  },
+  "shortLabels": {
+    "AI":"IA", "Hi":"Bonjour", "Fri":"ven.", "Log":"Journal", "Mon":"lun.", "Set":"Définir", "Sky":"Ciel", "Thu":"jeu.", "Wet":"Mouillée", "you":"vous",
+    "Back":"Retour", "Both":"Les deux", "Done":"Terminé", "Elev":"Déniv.", "Full":"Complet", "Goal":"Objectif", "Hold":"Retenez", "Hope":"Espérance", "Lent":"Carême", "Luke":"Luc",
+    "Mute":"Couper le micro", "Rows":"Tirages", "Runs":"Court", "Skip":"Passer", "Stay":"Rester", " Off.":" Désactivé.", "Awful":"Très mauvais", "Bored":"Ennui", "Feeds":"Repas", "Goals":"Objectifs",
+    "Heavy":"Intense", "Lower":"Plus faible", "March":"Mars", "Muted":"Micro coupé", "Sound":"Son", "Still":"Immobile", "goals":"objectifs", "steps":"pas", " (You)":" (Vous)", " (you)":" (vous)",
+    "1 John":"1 Jean", "2 John":"2 Jean", "2 naps":"2 siestes", "3 John":"3 Jean", "3 naps":"3 siestes", "Answer":"Réponse", "Bottom":"Diastolique", "Easter":"Pâques", "End it":"Terminer", "Got it":"Compris", "Haggai":"Aggée",
+    "Indoor":"Intérieur", "Latest":"Derniers", "Length":"Longueur", "Meadow":"Prairie", "Pacing":"Rythme", "Redeem":"Échanger", "Rejoin":"Rejoindre", "Resume":"Reprendre", "Revoke":"Révoquer", "Rooted":"Enraciné",
+    "Sat up":"S’est assis", "Seeker":"En recherche", "Set up":"Configurer", "Severe":"Sévère", "Silver":"Argent", "Skip ⏭":"Passer ⏭", "Splits":"Intervalles", "Steady":"Stable", "Tender":"Sensible", "Unhide":"Afficher", "Unmute":"Rétablir le micro",
+    "a leek":"un poireau", "} left":"} restant", "‹ Back":"‹ Retour", "✅ Done":"✅ Terminé", "✓ Done":"✓ Terminé", "😶 Numb":"😶 Insensible", "1 Peter":"1 Pierre", "2 Peter":"2 Pierre", "Builder":"Bâtisseur", "Come up":"Remontez", "Delete?":"Supprimer ?",
+    "Ezekiel":"Ézéchiel", "Feature":"Fonctionnalité", "Journey":"Parcours", "Lighter":"Plus clair", "Moving…":"Déplacement…", "Not set":"Non défini", "Nourish":"Nourrir", "Ongoing":"En cours", "Outdoor":"Extérieur", "Pattern":"Schéma", "Ribbit,":"Coâ,", "Scan QR":"Scanner le QR code", "Slipped":"Rechute",
+    "The Way":"Le Chemin", "Warm-up":"Échauffement", "Worship":"Adoration", "a peach":"une pêche", "step up":"montée sur marche", ", up {0}":", en hausse de {0}", "Ambience":"Ambiance", "Be still":"Tenez-vous tranquille",
+    "Bloating":"Ballonnements", "Cravings":"Fringales", "Erasing…":"Effacement…", "Faithful":"Fidèle", "GI upset":"Troubles digestifs", "Goal {0}":"Objectif {0}", "Hear Him":"Écoutez-le", "Inchworm":"Chenille", "Insights":"Analyses", "Lie back":"Allongez-vous", "Loading…":"Chargement…", "Log · +5":"Noter · +5", "Luminous":"Lumineux",
+    "No route":"Aucun itinéraire", "On stage":"Sur scène", "Outdoors":"Plein air", "Preacher":"Prédicateur", "Rephidim":"Rephidim", "Schedule":"Programmer", "Sending…":"Envoi…", "Shepherd":"Berger", "Sign out":"Se déconnecter", "Strength":"Force", "Swelling":"Gonflement", "Thriving":"En plein essor",
+    "a turnip":"un navet", "avg pace":"allure moy.", "per year":"par an", "} logged":"} enregistrés", "▶ Resume":"▶ Reprendre", "🏠 Indoor":"🏠 Intérieur", "🥗 Refill":"🥗 Se ravitailler", "🥶 Chills":"🥶 Frissons", "Checking…":"Vérification…",
+    "Free walk":"Marche libre", "Goal name":"Nom de l’objectif", "Location:":"Lieu :", "Not quite":"Pas tout à fait", "Overcomer":"Victorieux", "Readiness":"État de préparation", "Redeemed!":"Récompense obtenue !", "Replenish":"Se ressourcer", "Reset Day":"Journée de récupération", "Scribbles":"Gribouille", "Scripture":"Écriture sainte", "Shortcuts":"Raccourcis",
+    "Sorrowful":"Douloureux", "Steady 30":"Régulier 30", "Stillness":"Quiétude", "Timer off":"Minuteur désactivé", "Unsettled":"Agité", "Wearables":"Appareils connectés", "goal days":"jours d’objectif", "walk pray":"marcher prier", "{0} steps":"{0} pas",
+    "🌳 Outdoor":"🌳 Extérieur", "🎯 Focused":"🎯 Concentré", "😵‍💫 Dizzy":"😵‍💫 Vertiges", "🥗 Nourish":"🥗 Se nourrir", ", down {0}":", en baisse de {0}", "Backed up.":"Sauvegardé.", "Build Mode":"Mode Renforcement", "Calf raise":"Élévation des mollets", "Calm Check":"Bilan calme", "Checked in":"Enregistré", "Colossians":"Colossiens", "Ease up on":"Réduisez", "End streak":"Mettre fin à la série", "Faith Chat":"Dialogue de foi",
+    "Gentle Day":"Journée douce", "Gentle day":"Journée douce", "Going well":"Tout va bien", "Keep going":"Continuez", "Length {0}":"Longueur {0}", "Memorize →":"Mémoriser →", "Mild signs":"Signes légers", "Next tip →":"Conseil suivant →", "Pass it on":"Passez le relais",
+    "Rebuilding":"Se reconstruire", "Save Entry":"Enregistrer la note", "Sober Mind":"Esprit sobre", "Started it":"À l’origine", "Voice cues":"Repères vocaux", "Walk check":"Bilan de marche", "Wind-downs":"Détentes", "Zone: Home":"Zone : Maison", "Zone: Work":"Zone : Travail", "an avocado":"un avocat",
+    "checked in":"enregistré", "hip circle":"cercle de hanches", "not logged":"non enregistré", "side plank":"planche latérale", "🌊 Bloating":"🌊 Ballonnements", "🍫 Cravings":"🍫 Fringales", "🧭 JOURNEYS":"🧭 PARCOURS", " (just now)":" (à l’instant)", "AI features":"Fonctionnalités d’IA",
+    "Backing up…":"Sauvegarde…", "Be watchful":"Soyez vigilant", "Diaper: {0}":"Couche : {0}", "Done · save":"Terminé · enregistrer", "Fading out…":"Fondu progressif…", "Free indeed":"Vraiment libre", "He Is Risen":"Il est ressuscité", "Held strong":"A tenu bon", "Hip circles":"Cercles de hanches",
+    "Lasting {0}":"Durée : {0}", "Pacing mode":"Mode de gestion du rythme", "Palm Sunday":"Dimanche des Rameaux", "Pledge kept":"Engagement tenu", "Redeem {0}?":"Échanger {0} ?", "Safety sync":"Synchronisation de sécurité", "Signing in…":"Connexion…",
+    "Trainer {0}":"Entraîneur {0}", "Walk paused":"Marche en pause", "Walk streak":"Série de marches", "days logged":"jours enregistrés"
+  }
+}

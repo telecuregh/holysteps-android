@@ -12,7 +12,11 @@ enum class ReportKind(val id: String) {
     COMMENT("testimonyComment"),
     READING_NOTE("readingNote"),
     SERMON("sermon"),
-    CIRCLE_POST("circlePost")
+    CIRCLE_POST("circlePost"),
+    /** A post, note or check-in in a sealed group: the reporter sends the words they read (the team can't read the group). */
+    SG_ITEM("sgItem"),
+    /** A player's name on a Scripture Duel challenge: the reporter sends the name they read (it is sealed on the server). */
+    DC_NAME("dcName")
 }
 
 enum class ReportReason(val id: String, val label: String) {
@@ -33,7 +37,7 @@ object ContentReports {
     const val MAX_PATH = 300
 
     // The same shapes firestore.rules accepts: a wall post, one of its comments, a reading-group note, a sermon.
-    private val PATH = Regex("^(testimonies/[^/]{1,128}(/comments/[^/]{1,128})?|readingGroups/[^/]{1,128}/notes/[^/]{1,128}|churches/[^/]{1,128}/sermons/[^/]{1,128}|cycleCircles/[^/]{1,128}/posts/[^/]{1,128})$")
+    private val PATH = Regex("^(testimonies/[^/]{1,128}(/comments/[^/]{1,128})?|readingGroups/[^/]{1,128}/notes/[^/]{1,128}|churches/[^/]{1,128}/sermons/[^/]{1,128}|cycleCircles/[^/]{1,128}/posts/[^/]{1,128}|sg/[A-Za-z0-9]{20}/items/[A-Za-z0-9_-]{1,64}|dc/[0-9a-f]{20}/results/[0-9a-f]{24})$")
     private val CONTROL = Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]")
 
     /** AI reports point at nothing; every other kind points at the one document it's about. */
@@ -54,12 +58,13 @@ object ContentReports {
         if (reporterUid.isBlank() || !validPath(kind, refPath)) return null
         val author = authorUid.trim().take(128)
         if (author.isNotEmpty() && author == reporterUid) return null
+        // Subpoena-free (1.4.392): a report never names the author's account; the team sees only what was reported.
         return mapOf(
             "reporterUid" to reporterUid,
             "kind" to kind.id,
             "reason" to reason.id,
             "refPath" to refPath,
-            "authorUid" to author,
+            "authorUid" to "",
             "excerpt" to clean(excerpt, MAX_EXCERPT),
             "details" to clean(details, MAX_DETAILS),
             "status" to "open"

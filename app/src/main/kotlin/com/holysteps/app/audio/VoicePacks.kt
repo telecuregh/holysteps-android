@@ -158,6 +158,37 @@ object VoicePacks {
         return obtain(context, fallback, packId, latest, onProgress).pack
     }
 
+    /** The voices the player tries for [voice0]'s recording of [packId], in order: [ensure]'s voice (Grace's Spanish
+     *  voice in Spanish, then her English one), then Grace and Michael (SanctuaryEngine.loadNarrator). */
+    internal fun voicesTried(voice0: String, packId: String): List<String> {
+        val v = effectiveVoice(voice0, packId)
+        return listOfNotNull(v, if (v == SPANISH_NARRATOR) ENGLISH_FALLBACK else null, "af_heart", "am_michael").distinct()
+    }
+
+    /** Pure: [packId] is in the voice index ([index]: voice to its pack ids) under one of [voices]. */
+    internal fun listedUnder(index: Map<String, Set<String>>, voices: List<String>, packId: String): Boolean =
+        voices.any { index[it]?.contains(packId) == true }
+
+    /**
+     * True when [packId] can play for [voice0]: a recording is on the phone, or the voice index (fetched, or the copy
+     * saved on the phone) lists one. False when it isn't recorded yet, and when that can't be known (offline with no
+     * saved index, the server down): a "Listen" button is then left out and the text is read on screen instead.
+     */
+    suspend fun recorded(context: Context, voice0: String, packId: String): Boolean = withContext(Dispatchers.IO) {
+        val app = context.applicationContext
+        val voices = voicesTried(voice0, packId)
+        if (voices.any { v -> loaded.containsKey("$v/$packId") || localPair(File(app.filesDir, "voice/$v"), packId) != null }) return@withContext true
+        if (com.holysteps.app.data.KidsMode.active) return@withContext false
+        val idx = runCatching { loadIndex(app) }.getOrNull() ?: return@withContext false
+        listedUnder(idx.mapValues { it.value.keys }, voices, packId)
+    }
+
+    /** Packs the voice index doesn't list in the last voice asked for (not recorded yet): the player says "Audio not available yet". */
+    private val unrecordedPacks: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** True when the server's voice index was reached and has no recording of [packId] yet. */
+    fun notRecordedYet(packId: String): Boolean = packId in unrecordedPacks
+
     /** What [obtain] found: the pack, or null; [notOnServer] when the voice index is known and doesn't list it. */
     private class Obtained(val pack: Pack?, val notOnServer: Boolean)
 
@@ -171,6 +202,11 @@ object VoicePacks {
             withContext(Dispatchers.IO) {
                 val dir = File(appContext.filesDir, "voice/$voice").apply { mkdirs() }
                 val current = loaded[key] ?: localPack(dir, voice, packId)
+                // A child's space streams nothing (KidsMode): only a recording already on the phone plays.
+                if (com.holysteps.app.data.KidsMode.active) {
+                    current?.let { loaded[key] = it }
+                    return@withContext Obtained(current, false)
+                }
                 if (!latest && current != null) {
                     loaded[key] = current
                     revalidateLater(appContext, voice, packId)
@@ -192,7 +228,9 @@ object VoicePacks {
                 if (pack == null && index != null && (entry == null || packId !in com.holysteps.app.data.paidJourneyPackIds()))
                     com.holysteps.app.data.FeatureUse.problem(if (entry == null) "voice_missing" else "pack_failed", "$voice/$packId")
                 pack?.also { install(key, dir, packId, it) }
-                Obtained(pack, pack == null && index != null && entry == null)
+                val notListed = pack == null && index != null && entry == null
+                if (notListed) unrecordedPacks += packId else if (pack != null) unrecordedPacks -= packId
+                Obtained(pack, notListed)
             }
         }
     }
@@ -211,14 +249,23 @@ object VoicePacks {
             ?.forEach { runCatching { it.delete() } }
     }
 
-    /** Packs of [voice] not yet on the phone: (count, bytes), or null when the server can't be reached. */
-    suspend fun pendingDownload(context: Context, voice0: String): Pair<Int, Long>? = withContext(Dispatchers.IO) {
+    /**
+     * Packs of [voice] not yet on the phone: (count, bytes), or null when the server can't be reached. Without
+     * [includePaid] the paid sessions' packs aren't counted: [downloadAll] doesn't fetch them, so the row could never
+     * reach "Every session is saved".
+     */
+    suspend fun pendingDownload(context: Context, voice0: String, includePaid: Boolean = true): Pair<Int, Long>? = withContext(Dispatchers.IO) {
         val voice = effectiveVoice(voice0, "")
         val packs = runCatching { loadIndex(context) }.getOrNull()?.get(voice) ?: return@withContext null
         val dir = File(context.filesDir, "voice/$voice")
-        val missing = packs.values.filter { e -> !File(dir, e.file).let { it.exists() && it.length() == e.bytes } }
-        missing.size to missing.sumOf { it.bytes }
+        val paid = if (includePaid) emptySet() else com.holysteps.app.data.paidJourneyPackIds()
+        val missing = missingPacks(packs.mapValues { (_, e) -> e.file to e.bytes }, paid) { name, bytes -> File(dir, name).let { it.exists() && it.length() == bytes } }
+        missing.size to missing.sumOf { it.second }
     }
+
+    /** Pure: the (file, bytes) of the packs in [packs] (id to file and size) that aren't on the phone, paid ones left out. */
+    internal fun missingPacks(packs: Map<String, Pair<String, Long>>, paid: Set<String>, onPhone: (String, Long) -> Boolean): List<Pair<String, Long>> =
+        packs.filterKeys { it !in paid }.values.filter { (name, bytes) -> !onPhone(name, bytes) }
 
     /** Downloads every session, the breathing tools and the coach for [voice] (for offline use). */
     suspend fun downloadAll(context: Context, voice: String, includePaid: Boolean = true, onProgress: (Float) -> Unit): Boolean {
@@ -247,11 +294,36 @@ object VoicePacks {
         }
     }
 
+    /** What happened to one line: it played, there is no recording of it, or the recording wouldn't play. */
+    enum class LineResult { PLAYED, NO_RECORDING, FAILED }
+
     /** Plays one recorded line to the end. Returns false if the line isn't in [pack] or won't play. */
-    suspend fun play(pack: Pack?, text: String, volume: Float = 1f, usage: Int = AudioAttributes.USAGE_MEDIA, speed: Float = 1f): Boolean {
+    suspend fun play(pack: Pack?, text: String, volume: Float = 1f, usage: Int = AudioAttributes.USAGE_MEDIA, speed: Float = 1f): Boolean =
+        playLine(pack, text, volume, usage, speed) == LineResult.PLAYED
+
+    /**
+     * Plays one recorded line and says what happened. A recording that fails to play (a decoder hiccup, audio focus
+     * lost mid-prepare) is tried once more before it counts as [LineResult.FAILED], so a passing error doesn't leave
+     * the line silent.
+     */
+    suspend fun playLine(pack: Pack?, text: String, volume: Float = 1f, usage: Int = AudioAttributes.USAGE_MEDIA, speed: Float = 1f): LineResult {
         // A pack refreshed in the background replaces the one the caller holds.
-        val p = pack?.let { loaded["${it.voice}/${it.id}"] ?: it } ?: return false
-        val clip = p.clipFor(text) ?: return false
+        val p = pack?.let { loaded["${it.voice}/${it.id}"] ?: it } ?: return LineResult.NO_RECORDING
+        val clip = p.clipFor(text) ?: return LineResult.NO_RECORDING
+        if (playClip(p, clip, volume, usage, speed)) return LineResult.PLAYED
+        kotlinx.coroutines.delay(250)
+        return if (playClip(p, clip, volume, usage, speed)) LineResult.PLAYED else LineResult.FAILED
+    }
+
+    /**
+     * Pure: the lines of [texts] that [pack] has no recording of (in Spanish a line also counts as recorded when its
+     * translation [alt] is). The player checks this before it starts, so a session whose script changed after Grace
+     * recorded it says so instead of moving the captions in silence.
+     */
+    fun unrecorded(pack: Pack, texts: List<String>, alt: ((String) -> String)? = null): List<String> =
+        texts.filter { t -> pack.clipFor(t) == null && (alt == null || pack.clipFor(alt(t)) == null) }
+
+    private suspend fun playClip(p: Pack, clip: Clip, volume: Float, usage: Int, speed: Float): Boolean {
         return withContext(Dispatchers.Main) {
             val player = MediaPlayer()
             var failed = false

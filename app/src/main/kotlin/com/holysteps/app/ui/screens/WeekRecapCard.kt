@@ -50,8 +50,6 @@ internal fun WeekRecapCard(state: AppState, uses: List<Habits.Use>, onSeePlans: 
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text("Your 7-day Complete Preview ends automatically. There is no charge.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
-        Spacer(Modifier.height(6.dp))
         Text(
             when {
                 offer.complete -> com.holysteps.app.i18n.tr("Complete keeps all of it: {0}.")

@@ -56,8 +56,9 @@ import java.util.Locale
 fun TestimonyWallScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit, onNavigate: (String) -> Unit = {}) {
     val wall by viewModel.testimonyWall.collectAsState()
     val crisisHold by viewModel.communityCrisis.collectAsState()
-    var showCompose by remember { mutableStateOf(false) }
-    var showAnswer by remember { mutableStateOf(false) }
+    // Saved across rotation and process death, so a half-written post is never lost.
+    var showCompose by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showAnswer by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val question = remember { DailyQuestion.today() }
     val myUid = state.firebaseUid
 
@@ -413,9 +414,9 @@ private fun MarkAnsweredDialog(onConfirm: (String) -> Unit, onDismiss: () -> Uni
 
 @Composable
 private fun ComposeTestimonyDialog(onPost: (TestimonyType, String, Boolean) -> Unit, onDismiss: () -> Unit) {
-    var type by remember { mutableStateOf(TestimonyType.TESTIMONY) }
-    var text by remember { mutableStateOf("") }
-    var anonymous by remember { mutableStateOf(false) }
+    var type by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(TestimonyType.TESTIMONY) }
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var anonymous by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -496,7 +497,7 @@ private fun TestimonyCommentsDialog(
     onBlock: (TestimonyCommentDoc) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var draft by remember { mutableStateOf("") }
+    var draft by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().heightIn(max = 480.dp)
@@ -569,8 +570,8 @@ private fun TestimonyCommentsDialog(
 
 @Composable
 private fun AnswerQuestionDialog(question: String, onPost: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf("") }
-    var anonymous by remember { mutableStateOf(false) }
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var anonymous by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(18.dp)) {
             Text("💬 Today's question", color = GoldText, fontWeight = FontWeight.Bold, fontSize = 12.sp)

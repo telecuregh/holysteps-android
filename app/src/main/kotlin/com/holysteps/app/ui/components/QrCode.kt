@@ -102,7 +102,9 @@ fun InviteCodeRow(code: String, modifier: Modifier = Modifier, label: String = "
                     Text("Scan to join", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("Any phone camera works: it opens HolySteps, or shows how to get it.", color = TextMuted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
-                    QrCodeImage(content = com.holysteps.app.data.InviteLinks.url(code, kind), sizeDp = 220.dp)
+                    // A fresh Faith Family token each time the QR is shown (none for teens, or invites that never carry one).
+                    val ft = remember { com.holysteps.app.data.FaithFamily.mint(com.holysteps.app.data.InviteLinks.viaFor(code, kind)) }
+                    QrCodeImage(content = com.holysteps.app.data.InviteLinks.url(code, kind, ft), sizeDp = 220.dp)
                     Spacer(Modifier.height(12.dp))
                     Text(code, color = TextMuted, fontSize = 13.sp)
                     if (showShare) ShareInviteButton(code, kind)
@@ -261,7 +263,8 @@ fun ShowQrButton(code: String, label: String = "Show QR", kind: String? = null) 
             Text("Scan to join", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("Any phone camera works: it opens HolySteps, or shows how to get it.", color = TextMuted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(16.dp))
-            QrCodeImage(content = com.holysteps.app.data.InviteLinks.url(code, kind), sizeDp = 220.dp)
+            val ft = remember { com.holysteps.app.data.FaithFamily.mint(com.holysteps.app.data.InviteLinks.viaFor(code, kind)) }
+            QrCodeImage(content = com.holysteps.app.data.InviteLinks.url(code, kind, ft), sizeDp = 220.dp)
             Spacer(Modifier.height(12.dp))
             Text(code, color = TextMuted, fontSize = 13.sp)
             ShareInviteButton(code, kind)
@@ -292,28 +295,46 @@ fun inviteShareText(code: String, kind: String? = null): String =
  * they have. Callers pass their own wording; anything missing (link, code, store link) is added.
  */
 object InviteShare {
-    fun text(message: String, code: String, kind: String? = null): String {
-        val link = com.holysteps.app.data.InviteLinks.url(code, kind)
+    fun text(message: String, code: String, kind: String? = null, ft: String = ""): String {
+        val base = com.holysteps.app.data.InviteLinks.url(code, kind)
+        val link = com.holysteps.app.data.InviteLinks.url(code, kind, ft)
         val store = com.holysteps.app.data.AppLinks.shareUrl("invite_" + (kind ?: "code"))
+        // The caller's own words may hold the plain link: it becomes the one with this share's Faith Family token.
+        val msg = if (link != base) message.replace(base, link) else message
         return buildString {
-            append(message.trim())
-            if (!message.contains(link)) append("\n\n").append(com.holysteps.app.i18n.tr("Tap to join:")).append(" ").append(link)
-            if (!message.contains(code)) append("\n").append(com.holysteps.app.i18n.tr("Invite code:")).append(" ").append(code)
-            if (!message.contains(store)) append("\n\n").append(com.holysteps.app.i18n.tr("Don't have HolySteps yet? Get it here:")).append(" ").append(store)
+            append(msg.trim())
+            if (!msg.contains(link)) append("\n\n").append(com.holysteps.app.i18n.tr("Tap to join:")).append(" ").append(link)
+            if (!msg.contains(code)) append("\n").append(com.holysteps.app.i18n.tr("Invite code:")).append(" ").append(code)
+            if (!msg.contains(store)) append("\n\n").append(com.holysteps.app.i18n.tr("Don't have HolySteps yet? Get it here:")).append(" ").append(store)
         }
     }
 
     /** The QR code on a white card with the code under it, written where the share sheet can read it. Null if it can't be made. */
-    private fun cardUri(ctx: android.content.Context, code: String, kind: String?): android.net.Uri? = runCatching {
-        val qr = generateQrBitmap(com.holysteps.app.data.InviteLinks.url(code, kind), 640) ?: return null
+    private fun cardUri(
+        ctx: android.content.Context,
+        code: String,
+        kind: String?,
+        ft: String = "",
+        cardTitle: String = "Join me on HolySteps",
+        cardSubtitle: String = ""
+    ): android.net.Uri? = runCatching {
+        val qr = generateQrBitmap(com.holysteps.app.data.InviteLinks.url(code, kind, ft), 640) ?: return null
         val w = 760; val h = 960
         val card = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(card)
         c.drawColor(android.graphics.Color.WHITE)
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textAlign = android.graphics.Paint.Align.CENTER }
-        p.color = android.graphics.Color.parseColor("#4C1D95"); p.textSize = 46f; p.typeface = android.graphics.Typeface.DEFAULT_BOLD
-        c.drawText("Join me on HolySteps", w / 2f, 84f, p)
-        c.drawBitmap(qr, null, android.graphics.Rect(60, 120, 700, 760), null)
+        fun drawFitted(text: String, y: Float, maxSize: Float, minSize: Float, color: Int, bold: Boolean) {
+            p.color = color
+            p.textSize = maxSize
+            p.typeface = if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+            while (p.textSize > minSize && p.measureText(text) > w - 80f) p.textSize -= 2f
+            c.drawText(text, w / 2f, y, p)
+        }
+        drawFitted(cardTitle, 70f, 46f, 28f, android.graphics.Color.parseColor("#4C1D95"), bold = true)
+        val hasSubtitle = cardSubtitle.isNotBlank()
+        if (hasSubtitle) drawFitted(cardSubtitle, 116f, 28f, 20f, android.graphics.Color.DKGRAY, bold = false)
+        c.drawBitmap(qr, null, android.graphics.Rect(60, if (hasSubtitle) 142 else 120, 700, 760), null)
         p.color = android.graphics.Color.BLACK; p.textSize = 54f; p.typeface = android.graphics.Typeface.MONOSPACE
         c.drawText(code.take(24), w / 2f, 836f, p)
         p.color = android.graphics.Color.DKGRAY; p.textSize = 30f; p.typeface = android.graphics.Typeface.DEFAULT
@@ -326,9 +347,19 @@ object InviteShare {
         androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
     }.getOrNull()
 
-    fun send(ctx: android.content.Context, title: String, message: String, code: String, kind: String? = null) {
-        val uri = cardUri(ctx, code, kind)
-        val send = android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_TEXT, text(message, code, kind))
+    fun send(
+        ctx: android.content.Context,
+        title: String,
+        message: String,
+        code: String,
+        kind: String? = null,
+        cardTitle: String = "Join me on HolySteps",
+        cardSubtitle: String = ""
+    ) {
+        // One fresh Faith Family token per share sheet (TREE-CONTRACT §3.1); "" for teens and invites that carry none.
+        val ft = com.holysteps.app.data.FaithFamily.mint(com.holysteps.app.data.InviteLinks.viaFor(code, kind))
+        val uri = cardUri(ctx, code, kind, ft, cardTitle, cardSubtitle)
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_TEXT, text(message, code, kind, ft))
         if (uri != null) send.setType("image/png").putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         else send.setType("text/plain")
         runCatching { ctx.startActivity(android.content.Intent.createChooser(send, com.holysteps.app.i18n.tr(title)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }

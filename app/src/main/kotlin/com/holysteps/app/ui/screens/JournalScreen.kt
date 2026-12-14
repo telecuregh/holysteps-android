@@ -38,12 +38,14 @@ import java.util.*
 
 @Composable
 fun JournalScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
-    var showNewEntry by remember { mutableStateOf(false) }
+    // Saved across rotation, a theme or font change and process death, so a half-written entry is never lost.
+    var showNewEntry by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var selectedEntry by remember { mutableStateOf<JournalEntry?>(null) }
     // An entry with crisis words: the local crisis card first; its text goes to the AI only on "Send to AI anyway".
-    var crisisText by remember { mutableStateOf<String?>(null) }
+    var crisisText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     crisisText?.let { t ->
-        val aiPossible = com.holysteps.app.data.AiHealthContext.journalMayUseAi(state.aiFeaturesOn, state.aiHealthContext)
+        val aiPossible = com.holysteps.app.data.AiHealthContext.journalMayUseAi(state.aiFeaturesOn,
+            com.holysteps.app.data.AiDataUse.mayUseHealth(state.aiFeaturesOn, state.aiUseMyData, state.aiHealthContext))
         androidx.compose.ui.window.Dialog(onDismissRequest = { crisisText = null }) {
             Column(Modifier.clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(16.dp)) {
                 com.holysteps.app.ui.components.CrisisCard(onSafetyPlan = { crisisText = null; showNewEntry = false; onNavigate(com.holysteps.app.data.CrisisWords.SAFETY_PLAN_ROUTE) })
@@ -57,6 +59,11 @@ fun JournalScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                 TextButton(onClick = { crisisText = null }, modifier = Modifier.fillMaxWidth()) { Text("Keep writing", color = TextMuted) }
             }
         }
+    }
+
+    // The phone's Back closes the open entry or the writing page first, instead of leaving the journal (and the draft).
+    androidx.activity.compose.BackHandler(enabled = showNewEntry || selectedEntry != null) {
+        if (showNewEntry) showNewEntry = false else selectedEntry = null
     }
 
     when {
@@ -247,7 +254,7 @@ private fun NewJournalEntryView(
     onSave: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    var text by remember { mutableStateOf("") }
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val wordCount = text.trim().split("\\s+".toRegex()).count { it.isNotBlank() }
     val faith = LocalContentMode.current.isFaith
     val prompts = if (faith) JOURNAL_PROMPTS else WELLNESS_JOURNAL_PROMPTS

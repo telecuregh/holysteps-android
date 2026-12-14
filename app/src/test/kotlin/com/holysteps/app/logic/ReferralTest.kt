@@ -39,12 +39,13 @@ class ReferralTest {
     private fun src(path: String): String =
         (File("src/main/kotlin/com/holysteps/app/$path").takeIf { it.exists() } ?: File("app/src/main/kotlin/com/holysteps/app/$path")).readText()
 
-    @Test fun theCompletePreviewIsTransparent() {
-        val first = src("ui/screens/FirstWeekCard.kt")
-        assertTrue(first.contains("7-day Complete Preview"))
-        assertTrue(first.contains("No card, no charge"))
-        assertTrue(first.contains("ends automatically"))
-        assertTrue(src("ui/screens/WeekRecapCard.kt").contains("There is no charge"))
+    @Test fun theFirstWeekIsNeverAnnounced() {
+        listOf("ui/screens/FirstWeekCard.kt", "ui/screens/WeekRecapCard.kt", "data/WeekRecapOffer.kt").forEach { f ->
+            val shown = Regex("\"([^\"\\\\]|\\\\.)*\"").findAll(src(f)).joinToString("\n") { it.value }.lowercase()
+            assertFalse("$f says trial", shown.contains("trial"))
+            assertFalse("$f says free week", shown.contains("free week"))
+            assertFalse("$f counts down", shown.contains("ends soon") || shown.contains("days left"))
+        }
         // The duel picture works for iPhone too.
         assertFalse(src("ui/DuelWinCard.kt").contains("Free on Google Play"))
     }

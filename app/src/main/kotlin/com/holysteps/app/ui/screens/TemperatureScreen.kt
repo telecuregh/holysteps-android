@@ -1,6 +1,8 @@
 package com.holysteps.app.ui.screens
 
 import com.holysteps.app.ui.premium.Text
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.annotation.RequiresApi
@@ -115,7 +117,7 @@ fun TemperatureScreen(state: AppState, viewModel: AppViewModel, onBack: () -> Un
                                     color = TextMuted, fontSize = 11.sp)
                             }
                             if (e.source == "manual") Text("✕", color = TextMuted, fontSize = 14.sp,
-                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { TempLog.delete(ctx, e.ms) }.padding(8.dp))
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { TempLog.delete(ctx, e.ms) }.padding(8.dp).semantics { contentDescription = com.holysteps.app.i18n.tr("Delete") })
                         }
                     }
                 }

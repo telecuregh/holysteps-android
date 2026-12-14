@@ -114,7 +114,7 @@ fun FamilyRelayScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Un
                     )
                     Spacer(Modifier.height(12.dp))
                     LiveRoomsCard(
-                        group = com.holysteps.app.live.LiveGroup(com.holysteps.app.live.LiveGroupType.FAMILY, relay.familyId, doc.name.ifBlank { "your family" }, doc.createdBy),
+                        group = com.holysteps.app.live.LiveGroup.sealed(com.holysteps.app.live.LiveGroupType.FAMILY, relay.familyId, doc.name.ifBlank { "your family" }, doc.createdBy, movedFrom = com.holysteps.app.data.SealedKeys.str(androidx.compose.ui.platform.LocalContext.current, "movedFrom:${relay.familyId}")),
                         state = state,
                         onOpenRoom = { viewModel.openRoute("live_room") },
                         onUpgrade = { viewModel.showPaywall(PaywallReason.LIVE_ROOMS) }

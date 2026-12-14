@@ -193,4 +193,17 @@ internal object TrustDays {
         byDay.filter { (d, n) -> d <= today && n > 0 && Regex("\\d{4}-\\d{2}-\\d{2}").matches(d) }
             .entries.sortedByDescending { it.key }.take(days)
             .associate { (d, n) -> d to (n to minOf(n, verified[d] ?: 0)) }
+
+    /**
+     * Subpoena-free (1.4.392): the trust report no longer carries a day-by-day step history. The phone works out the
+     * one number the server's rule needs (trustCore.ts unverifiedDaily): over the last seven finished days, the average
+     * steps a day that no recorded GPS walk backs up, rounded to the nearest 1,000. Null with under five finished days,
+     * as on the server. No dates and no daily totals leave the phone.
+     */
+    fun unverifiedDaily(summary: Map<String, Pair<Int, Int>>, today: String): Int? {
+        val done = summary.filterKeys { it < today }.entries.sortedByDescending { it.key }.take(7)
+        if (done.size < 5) return null
+        val avg = done.sumOf { (_, v) -> (v.first - v.second).coerceAtLeast(0).toLong() } / done.size
+        return (((avg + 500) / 1000) * 1000).toInt()
+    }
 }

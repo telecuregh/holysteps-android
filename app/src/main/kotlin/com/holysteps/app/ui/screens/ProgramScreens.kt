@@ -43,12 +43,13 @@ private fun progBibleRoute(book: String, ch: Int) = "bible?book=${Uri.encode(boo
 
 /** Small card that opens the programs list; shown on the Faith and Walk screens. */
 @Composable
-fun ProgramsEntryCard(state: AppState, onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
-    val faith = state.user.contentMode.isFaith
+fun ProgramsEntryCard(state: AppState, onNavigate: (String) -> Unit, modifier: Modifier = Modifier, inFitness: Boolean = false) {
+    // On the Fitness tab, Faith in Fitness decides; on the Faith tab, the whole-app mode does.
+    val faith = if (inFitness) fitnessFaithFull(state) else state.user.contentMode.isFaith
     val active = Programs.ALL.firstOrNull { p -> Programs.doneDays(p, state.programDone) in 1 until p.dayCount }
     GlassCard(modifier.padding(horizontal = 20.dp).fillMaxWidth().clickable { onNavigate(if (active != null) "program/${active.id}" else "programs") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(active?.emoji ?: "🏋️", fontSize = 28.sp)
+            Text(active?.emojiFor(faith) ?: "🏋️", fontSize = 28.sp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 if (active != null) {
@@ -67,7 +68,7 @@ fun ProgramsEntryCard(state: AppState, onNavigate: (String) -> Unit, modifier: M
 
 @Composable
 fun ProgramsScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> Unit) {
-    val faith = state.user.contentMode.isFaith
+    val faith = fitnessFaithFull(state)   // workouts: Faith in Fitness decides (Full shows the passage and prayer)
     LazyColumn(Modifier.fillMaxSize().background(BgDark), contentPadding = PaddingValues(bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 8.dp)) {
@@ -95,7 +96,8 @@ fun ProgramsScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> 
                 }
             }
         }
-        items(Programs.forGender(state.user.gender), key = { it.id }) { p ->
+        // Teen Mode: the postpartum and midlife programs aren't listed.
+        items(Programs.forGender(state.user.gender).filter { !com.holysteps.app.data.TeenMode.isTeen || com.holysteps.app.data.TeenProfile.allowsProgram(it.id) }, key = { it.id }) { p ->
             val done = Programs.doneDays(p, state.programDone)
             GlassCard(Modifier.padding(horizontal = 20.dp).clickable { onNavigate("program/${p.id}") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -104,7 +106,7 @@ fun ProgramsScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> 
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("${p.emoji} ${com.holysteps.app.i18n.tr(p.titleFor(faith))}", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("${p.emojiFor(faith)} ${com.holysteps.app.i18n.tr(p.titleFor(faith))}", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text("${p.dayCount} days · ${p.minutes}", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -124,7 +126,7 @@ fun ProgramsScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> 
 @Composable
 fun ProgramScreen(viewModel: AppViewModel, state: AppState, programId: String, onNavigate: (String) -> Unit, onBack: () -> Unit) {
     val p = Programs.byId(programId) ?: run { LaunchedEffect(Unit) { onBack() }; return }
-    val faith = state.user.contentMode.isFaith
+    val faith = fitnessFaithFull(state)   // workouts: Faith in Fitness decides
     val next = Programs.nextDay(p, state.programDone)
     val finished = next > p.dayCount
     var open by remember(programId) { mutableStateOf(next.coerceAtMost(p.dayCount)) }
@@ -150,7 +152,7 @@ fun ProgramScreen(viewModel: AppViewModel, state: AppState, programId: String, o
                     glow = HarmonyRingBody,
                     warm = true
                 ) {
-                    Text("${p.emoji} ${com.holysteps.app.i18n.tr(p.titleFor(faith))}", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Light)
+                    Text("${p.emojiFor(faith)} ${com.holysteps.app.i18n.tr(p.titleFor(faith))}", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Light)
                     Spacer(Modifier.height(4.dp))
                     Text(p.blurbFor(faith), color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
                     Spacer(Modifier.height(10.dp))
@@ -223,7 +225,7 @@ fun ProgramScreen(viewModel: AppViewModel, state: AppState, programId: String, o
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
                     ) {
-                        Text(if (day > Programs.FREE_DAYS && !(state.user.hasPaid(Feature.DEVOTIONAL_PLANS) || state.user.canUse(Feature.WALK_PLUS))) "🔒 Start day $day · ${if (state.user.contentMode.isFaith) "Faith" else "Fitness"} plan" else "Start day $day",
+                        Text(if (day > Programs.FREE_DAYS && !(state.user.hasPaid(Feature.DEVOTIONAL_PLANS) || state.user.canUse(Feature.WALK_PLUS))) "🔒 Start day $day · ${if (faith) "Faith" else "Fitness"} plan" else "Start day $day",
                             color = HarmonyOnGold, fontWeight = FontWeight.Bold)
                     }
                 }

@@ -99,6 +99,7 @@ object MusicPlayer {
         // hymn, sung, worship, lib (HolySteps songs saved on the phone) or file (the person's own music)
         com.holysteps.app.data.FeatureUse.use("listen_music_" + (items.getOrNull(startIndex) ?: items[0]).id.substringBefore(':'))
         SanctuaryEngine.stop()
+        com.holysteps.app.ui.screens.SpatialSanctuaryEngine.stop()
         releasePlayer()
         queue = items
         val start = startIndex.coerceIn(items.indices)

@@ -75,6 +75,10 @@ object Backup {
         "steps_owner", "other_account_days", "restored_steps",
         // New-parent mood self-checks: the New parents screen promises they never leave this phone, backups included.
         "postpartum_checks",
+        // Kids Profiles: a child's first name and age, plus the parent PIN. Kids.kt tells the parent "Everything stays
+        // on this phone", and the privacy policy says Kids Profiles collect nothing about the child beyond what the
+        // adult enters on their own phone. Both are only true if these never go into a backup the server holds.
+        "kids_profiles", "kids_pin_hash", "kids_pin_salt",
     )
 
     /**
@@ -91,7 +95,13 @@ object Backup {
 
     /** Cycle, pregnancy and loss files: mood and pregnancy tests, pregnancy tools, birth control and period products,
      *  fertility choices, a pregnancy loss, and a partner's shared cycle code. */
-    val CYCLE_FILES = setOf("cycle_log", "preg_tools", "women_care", "fertility_prefs", "loss_prefs", "her_cycle")
+    // symptom_scores is the daily severity log people keep for PCOS, endometriosis and PMDD, and headache_tracker
+    // records headaches against real period starts — both are cycle records in everything but name, and the privacy
+    // policy already lists "daily symptom-severity ratings" as cycle data. They belong behind the second key with the
+    // rest, not in the part an escrowed recovery code can open. (headache_log was already in CYCLE_MAIN_KEYS; the
+    // richer headache_tracker file had been left out.)
+    val CYCLE_FILES = setOf("cycle_log", "preg_tools", "women_care", "fertility_prefs", "loss_prefs", "her_cycle",
+        "symptom_scores", "headache_tracker")
 
     /**
      * True when cycle, pregnancy and loss records must stay out of the backup: she let HolySteps keep a sealed copy of her
@@ -155,12 +165,23 @@ object Backup {
         "body_basics",
         // Partner coaching pairing secrets (PairKeys), so a restored phone can still read and write the shared tips.
         PairKeys.FILE,
+        // Scripture Duel challenges this phone made or played (author and player tokens), so a restore keeps them.
+        DuelChallengeStore.FILE,
+        // My Faith Family: the tree, its invite tokens and the slot secret (TREE-CONTRACT §3.12). Left out of HolySteps Link.
+        FaithFamily.FILE,
+        // Sealed-group and safety-circle keys, this phone's key pair, author tokens and the Prayer Wall praying list
+        // (subpoena-free, 1.4.392): only ever in the encrypted backup.
+        SealedKeys.FILE,
         // The person's own logs and the choices they made, so a restore brings everything back. Values sealed with this
         // phone's key ("hse1:") go in opened (see snapshot) and are sealed again on their next save.
         "blood_pressure", "headache_tracker", "temp_log", "men_care", "women_care", "fertility_prefs", "loss_prefs", "her_cycle",
         "rhythms", "sermon_reflection", "spirit_stress", "engagement", "listen_planner", "declaration_planner", "breath_advisor", "breath_haptics", AppTelemetry.SHARE_PREFS,
         "cycle_lock", "training_voice", "voice_pace", "form_coach", "home_shortcuts", "right_now", "first_week",
-        "habit_circle_help", "live_rooms", "sermon_takes",
+        "habit_circle_help", "live_rooms", "sermon_takes", LeagueConsent.PREFS,
+        // Your own sermon comments and reading notes from before 1.4.392, kept on the phone (LegacyArchive).
+        LegacyArchive.PREFS,
+        // Walking-streak badges and step pledges earned before patent design-around P2 (kept for good).
+        LegacyStreakBadges.PREFS,
         // Left out on purpose: what belongs to this phone or this install (step_guard, step_trust, trust_report, route_seal,
         // push_registry, hs_update, play_updates, update_check, hs_home, health_connect, site_block_watch, content_keys,
         // plan_overrides, feature_use, env_log, my_music, sermon_audio, duel_alerts' topic sign-up), to the account on the
@@ -266,6 +287,8 @@ object Backup {
      * [LOCK_WAIT_MS]); an upload that hangs gives up after [UPLOAD_WAIT_MS], so it always ends with an answer.
      */
     suspend fun backUpNow(ctx: Context, force: Boolean = true): Result<Unit> {
+        // Teen Mode: nothing of a teen's (cycle, journal, health) is backed up to HolySteps (TEEN-CONTRACT §3.2).
+        if (TeenMode.isTeen) return Result.failure(IllegalStateException("Backup isn't part of Teen Mode."))
         kotlinx.coroutines.withTimeoutOrNull(LOCK_WAIT_MS) { lock.lock() }
             ?: return Result.failure(IllegalStateException("A backup is already running. It finishes by itself."))
         try {
@@ -347,6 +370,8 @@ object Backup {
                 if (total + f.length() <= MAX_WALK_BYTES) runCatching { LocalCrypto.open(f.readBytes()) }.getOrNull()?.let { plain -> total += f.length().toInt(); walks.put(f.name, android.util.Base64.encodeToString(plain, android.util.Base64.NO_WRAP)) }
             }
         root.put("walks", walks)
+        // Map privacy: the private zones and each walk's stored random trim, so a restored phone shares walks the same way.
+        MapPrivacyStore.backupText(app)?.let { root.put("mapPrivacy", it) }
         return root
     }
 
@@ -446,6 +471,8 @@ object Backup {
                 parseStepLedger(p[PrefKeys.BG_STEP_LEDGER] ?: "")))
         }
         BabyStore.restoreRaw(app) { p -> decodeInto(p, snapshot.optJSONObject("baby"), emptySet()) }
+        // A backup from before patent design-around P2 has no badge note: take it again from the restored data.
+        if (snapshot.optJSONObject("shared")?.has(LegacyStreakBadges.PREFS) != true) runCatching { LegacyStreakBadges.forgetAfterOlderRestore(app) }
         snapshot.optJSONObject("shared")?.let { shared ->
             for (name in SHARED_FILES) {
                 val obj = shared.optJSONObject(name) ?: continue
@@ -471,6 +498,7 @@ object Backup {
                 runCatching { File(dir, name).writeBytes(LocalCrypto.seal(LocalCrypto.open(android.util.Base64.decode(walks.optString(name), android.util.Base64.NO_WRAP)))) }
             }
         }
+        snapshot.optString("mapPrivacy").takeIf { it.isNotBlank() }?.let { runCatching { MapPrivacyStore.restoreText(app, it) } }
         // Keep backing up to the same place, now from this phone.
         if (keepBackingUp) {
             val old = recoveryCode(app)

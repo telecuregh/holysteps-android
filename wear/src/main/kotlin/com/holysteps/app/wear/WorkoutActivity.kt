@@ -33,62 +33,69 @@ import kotlinx.coroutines.delay
  */
 class WorkoutActivity : ComponentActivity() {
 
-    private data class Step(val name: String, val seconds: Int, val cue: String, val rest: Boolean = false)
-    private data class Routine(val title: String, val summary: String, val steps: List<Step>)
+    private data class Step(val name: Prayers.Line, val seconds: Int, val cue: Prayers.Line, val rest: Boolean = false)
+    private data class Routine(val title: Prayers.Line, val summary: Prayers.Line, val steps: List<Step>)
 
-    private fun rest(s: Int = 20) = Step("Rest", s, "Breathe. Shake it out. Next one's coming.", rest = true)
+    private fun rest(s: Int = 20) = Step(WearExtras.REST, s, WearExtras.REST_CUE, rest = true)
 
-    private val routines = listOf(
+    /** Faith in Fitness Full on the phone: the closing breath thanks God; otherwise a neutral line. */
+    private var faith = false
+    private var lang = "en"
+
+    private val routines get() = listOf(
         Routine(
-            "Quick strength", "About 7 minutes. No equipment, low impact.",
+            WearExtras.QUICK_STRENGTH, WearExtras.QUICK_STRENGTH_SUM,
             listOf(
-                Step("March in place", 45, "Drive your knees up and swing your arms. Warm, not winded."),
-                Step("Squats", 40, "Sit back like into a chair, chest tall, easy pace."), rest(),
-                Step("Push-ups", 40, "Knees down is perfectly fine. Keep one straight line from head to knees."), rest(),
-                Step("Glute bridge", 40, "Lie back, feet flat, lift your hips and squeeze. Lower slowly."), rest(),
-                Step("Plank", 30, "Forearms down, one straight line. Knees down if you need to."), rest(),
-                Step("Forward fold", 40, "Soft knees. Let your head hang heavy."),
-                Step("Three deep breaths", 25, "In through the nose, long slow exhale. Thank God for this body.")
+                Step(WearExtras.MARCH, 45, WearExtras.MARCH_CUE),
+                Step(WearExtras.SQUATS, 40, WearExtras.SQUATS_CUE), rest(),
+                Step(WearExtras.PUSHUPS, 40, WearExtras.PUSHUPS_CUE), rest(),
+                Step(WearExtras.BRIDGE, 40, WearExtras.BRIDGE_CUE), rest(),
+                Step(WearExtras.PLANK, 30, WearExtras.PLANK_CUE), rest(),
+                Step(WearExtras.FOLD, 40, WearExtras.FOLD_CUE),
+                Step(WearExtras.BREATHS, 25, WearExtras.breathsCue(faith))
             )
         ),
         Routine(
-            "Easy stretch", "About 4 minutes. Slow and gentle.",
+            WearExtras.EASY_STRETCH, WearExtras.EASY_STRETCH_SUM,
             listOf(
-                Step("Slow walk in place", 45, "Let your breathing settle."),
-                Step("Forward fold", 40, "Soft knees. Let your head hang heavy."),
-                Step("Stretch, left", 35, "Lunge, left hand down, right arm reaches to the sky. Open through your chest."),
-                Step("Stretch, right", 35, "Switch sides."),
-                Step("Three deep breaths", 25, "In through the nose, long slow exhale. Thank God for this body.")
+                Step(WearExtras.SLOW_WALK, 45, WearExtras.SLOW_WALK_CUE),
+                Step(WearExtras.FOLD, 40, WearExtras.FOLD_CUE),
+                Step(WearExtras.STRETCH_LEFT, 35, WearExtras.STRETCH_LEFT_CUE),
+                Step(WearExtras.STRETCH_RIGHT, 35, WearExtras.STRETCH_RIGHT_CUE),
+                Step(WearExtras.BREATHS, 25, WearExtras.breathsCue(faith))
             )
         )
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        faith = WearFaith.faith(this)
+        lang = WearFaith.lang(this)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)   // the screen stays on during a workout
         setContent {
             MaterialTheme {
                 var chosen by remember { mutableStateOf<Routine?>(null) }
+                val list = remember { routines }
                 val r = chosen
                 if (r == null) {
                     Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 26.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Workout", fontSize = 15.sp, color = Color(0xFFFBBF24))
-                        Text("Feel each move start. No need to look.", fontSize = 11.sp, textAlign = TextAlign.Center, color = Color.LightGray)
+                        Text(WearExtras.WORKOUT.of(lang), fontSize = 15.sp, color = Color(0xFFFBBF24))
+                        Text(WearExtras.WORKOUT_INTRO.of(lang), fontSize = 11.sp, textAlign = TextAlign.Center, color = Color.LightGray)
                         Spacer(Modifier.height(8.dp))
-                        routines.forEach { rt ->
+                        list.forEach { rt ->
                             Button(onClick = { chosen = rt }, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(rt.title, fontSize = 13.sp)
-                                    Text(rt.summary, fontSize = 9.sp, textAlign = TextAlign.Center, color = Color.LightGray)
+                                    Text(rt.title.of(lang), fontSize = 13.sp)
+                                    Text(rt.summary.of(lang), fontSize = 9.sp, textAlign = TextAlign.Center, color = Color.LightGray)
                                 }
                             }
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Skip any move that hurts. If you are pregnant or have joint or bone problems, check with your doctor first.",
+                            WearExtras.WORKOUT_CAUTION.of(lang),
                             fontSize = 9.sp, textAlign = TextAlign.Center, color = Color.LightGray
                         )
                     }
@@ -126,9 +133,9 @@ class WorkoutActivity : ComponentActivity() {
 
         if (done) {
             Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text("Well done 🙌", fontSize = 18.sp, color = Color(0xFFFBBF24))
+                Text(WearExtras.WELL_DONE.of(lang), fontSize = 18.sp, color = Color(0xFFFBBF24))
                 Spacer(Modifier.height(10.dp))
-                Button(onClick = { finish() }, colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFFFBBF24))) { Text("Done", color = Color.Black) }
+                Button(onClick = { finish() }, colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFFFBBF24))) { Text(WearExtras.DONE.of(lang), color = Color.Black) }
             }
             return
         }
@@ -145,15 +152,15 @@ class WorkoutActivity : ComponentActivity() {
                 Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
             ) {
-                Text(s.name, fontSize = 15.sp, textAlign = TextAlign.Center, color = Color(0xFFFDE68A))
+                Text(s.name.of(lang), fontSize = 15.sp, textAlign = TextAlign.Center, color = Color(0xFFFDE68A))
                 Text("$left", fontSize = 30.sp)
-                Text(s.cue, fontSize = 10.sp, textAlign = TextAlign.Center, color = Color.LightGray, maxLines = 3)
+                Text(s.cue.of(lang), fontSize = 10.sp, textAlign = TextAlign.Center, color = Color.LightGray, maxLines = 3)
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = { paused = !paused }, modifier = Modifier.height(30.dp)) { Text(if (paused) "Go" else "Pause", fontSize = 11.sp) }
+                    Button(onClick = { paused = !paused }, modifier = Modifier.height(30.dp)) { Text((if (paused) WearExtras.GO else WearExtras.PAUSE).of(lang), fontSize = 11.sp) }
                     Button(onClick = {
                         if (index + 1 >= r.steps.size) { done = true; tap(ctx, Tap.FINISH) } else { index += 1; left = r.steps[index].seconds }
-                    }, modifier = Modifier.height(30.dp)) { Text("Skip", fontSize = 11.sp) }
+                    }, modifier = Modifier.height(30.dp)) { Text(WearExtras.SKIP.of(lang), fontSize = 11.sp) }
                 }
             }
         }

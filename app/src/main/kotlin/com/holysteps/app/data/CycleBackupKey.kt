@@ -41,9 +41,20 @@ object CycleBackupKey {
         Blockstore.getClient(ctx.applicationContext).retrieveBytes(req).await().blockstoreDataMap[BLOCK_KEY]?.bytes
     }.getOrNull()?.takeIf { it.size == KEY_BYTES }
 
+    /**
+     * Puts the key in Block Store so it can follow her to a new phone — but only lets Google keep a cloud copy when
+     * Google will encrypt that copy end to end, which needs a screen lock on the phone.
+     *
+     * This key is the only thing standing between her cycle, pregnancy and pregnancy-loss records and anyone who can
+     * read the backup, so handing it to a cloud that stores it in the clear would undo the whole point of sealing
+     * them separately. Without a screen lock it stays on this phone only: she can still open her own records here,
+     * and a new phone will need the key brought over another way. That is the honest trade, and it is the direction
+     * BlockStoreBackup.endToEnd() was written to support — nothing had called it.
+     */
     private suspend fun toBlockStore(ctx: Context, key: ByteArray) {
+        val cloudSafe = BlockStoreBackup.endToEnd(ctx)
         runCatching {
-            val data = StoreBytesData.Builder().setKey(BLOCK_KEY).setBytes(key).setShouldBackupToCloud(true).build()
+            val data = StoreBytesData.Builder().setKey(BLOCK_KEY).setBytes(key).setShouldBackupToCloud(cloudSafe).build()
             Blockstore.getClient(ctx.applicationContext).storeBytes(data).await()
         }
     }

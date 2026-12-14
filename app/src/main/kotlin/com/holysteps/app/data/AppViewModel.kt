@@ -183,6 +183,9 @@ object PrefKeys {
     val FAITH_STAGE          = stringPreferencesKey("faith_stage")
     val FAITH_TRADITION      = stringPreferencesKey("faith_tradition")  // FaithTradition.name
     val CONTENT_MODE         = stringPreferencesKey("content_mode")     // ContentMode.name; absent = FAITH (existing users)
+    val FITNESS_FAITH        = stringPreferencesKey("fitness_faith")    // FitnessFaith.name; absent = FULL
+    val WALK_GOALS           = stringPreferencesKey("walk_goals")       // WalkGoals.serialize()
+    val WALK_SHOW_PACE       = booleanPreferencesKey("walk_show_pace")
     val USER_GOALS           = stringPreferencesKey("user_goals")          // pipe-delimited
     val CYCLE_REGULARITY     = stringPreferencesKey("cycle_regularity")
     val CYCLE_GOAL           = stringPreferencesKey("cycle_goal")
@@ -293,9 +296,12 @@ object PrefKeys {
     // Audio Sanctuary — listening history + player preferences
     val SANCTUARY_LOG          = stringPreferencesKey("sanctuary_log")
     val SANCTUARY_VOICE        = stringPreferencesKey("sanctuary_voice")
-    /** AI Chat consent. On-device coaching and reflections do not depend on it. */
+    /** "Use AI features": off = no chat, no AI-written notes, nothing sent to the AI service. Default on. */
     val AI_FEATURES            = booleanPreferencesKey("ai_features_on")
-    /** Legacy preference retained for migration. App/health context is never sent to AI. */
+    val AI_USE_MY_DATA         = booleanPreferencesKey("ai_use_my_data")
+    /** The Dec 2026 AI default change was applied to this install once (AiDataUse.usedBefore). */
+    val AI_DEFAULTS_SORTED     = booleanPreferencesKey("ai_defaults_sorted_2026_12")
+    /** "Use my health info in coaching": off (default) = no cycle, mood, journal, prayer or ring data in any AI prompt. */
     val AI_HEALTH_CONTEXT      = booleanPreferencesKey("ai_health_context")
     val SANCTUARY_SOUNDSCAPE   = stringPreferencesKey("sanctuary_soundscape")
     val SANCTUARY_AMBIENT_VOL  = floatPreferencesKey("sanctuary_ambient_volume")
@@ -483,20 +489,22 @@ private fun Preferences.pacingRestDays(): Set<String> {
     return if (body.isEmpty()) pacing else pacing + body
 }
 
-/** Awards the daily step-goal points and advances the walking streak for [date]. Returns points and a milestone event. */
+/**
+ * Awards the daily step-goal points and advances the walking streak for [date]. Returns points and an optional event.
+ *
+ * Patent design-around P2 (Nike streak-reward family US 9,375,608 / 11,735,308 / 11,749,395 / 11,798,673; audit
+ * report 11 §3.2): the step-goal streak is a plain running counter. Every goal day earns the same flat
+ * [StreakRewards.WALK_GOAL_DAY_POINTS], with no bonus points, pop-up or upgrade moment when the streak reaches a set
+ * number of days, and a comeback that restores it is silent (the counter on screen shows it). Prayer, practice and
+ * check-in streaks are not athletic activity and keep their milestones.
+ */
 private fun MutablePreferences.awardWalkGoal(date: String): Pair<Int, RewardEvent?> {
-    var pts = 20
-    var event: RewardEvent? = null
+    val pts = StreakRewards.walkGoalDayPoints()
     val bump = bumpStreak(PrefKeys.WALK_STREAK, PrefKeys.LAST_WALK_GOAL_DATE, date, pacingRestDays())
-    val bonus = if (bump.changed) bump.milestoneBonus else null
-    if (bonus != null) pts += bonus
-    event = when {
-        !bump.changed -> null
-        bump.restoredFrom > 0 -> RewardEvent(points = bonus ?: 0, title = "Comeback! Your ${bump.newStreak}-day walking streak is back", emoji = "💪", big = true)
-        bonus != null -> RewardEvent(points = bonus, title = "${bump.newStreak}-day walking streak!", emoji = "⚡", big = true)
-        bump.comebackStarted > 0 -> RewardEvent(points = 0, title = "Hit your goal ${StreakComeback.DAYS_TO_RETURN - 1} more days in a row to win back your ${bump.comebackStarted}-day streak", emoji = "💪")
-        else -> null
-    }
+    // Only the "how to win it back" hint after a break; never a celebration for reaching a number of goal days.
+    val event = if (bump.changed && bump.restoredFrom == 0 && bump.comebackStarted > 0)
+        RewardEvent(points = 0, title = "Hit your goal ${StreakComeback.DAYS_TO_RETURN - 1} more days in a row to win back your ${bump.comebackStarted}-day streak", emoji = "💪")
+    else null
     award(pts)
     return pts to event
 }
@@ -585,7 +593,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val authManager = FirebaseAuthManager(app.applicationContext)
     private val repo = FirebaseRepository()
 
-    private val _leagues = MutableStateFlow(LeagueUiState())
+    private val _leagues = MutableStateFlow(LeagueUiState(
+        joined = LeagueConsent.inLeague(app), askKeep = LeagueConsent.askingToKeep(app),
+        showName = LeagueConsent.showName(app), nickname = LeagueConsent.nickname(app)))
     val leagues: StateFlow<LeagueUiState> = _leagues.asStateFlow()
 
     private val _faithLeagues = MutableStateFlow(FaithLeagueUiState())
@@ -610,6 +620,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var habitCirclesLoaded = false
     /** "date|circleId" pairs already auto-checked this process, so a state change can't double-write. */
     private val habitAutoChecked = mutableSetOf<String>()
+    /** Newly joined circles waiting for their sealed metadata, used only to increment an anonymous campaign count. */
+    private val pendingHabitJoinAnalytics = mutableSetOf<String>()
 
     // ── Friend streaks: one live summary per two-person streak, for the Faith tab card ──
     private val _friendStreaks = MutableStateFlow<List<FriendStreakInfo>>(emptyList())
@@ -656,6 +668,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun closeCheckIn() { _showCheckIn.value = false }
 
     init {
+        // AI defaults changed (off for new people). Someone who already used AI keeps it on, saved once so it no longer
+        // depends on their chat history; "Use my data with AI" starts off for them, and they are told so once.
+        viewModelScope.launch {
+            var tell = false
+            runCatching {
+                dataStore.edit { p ->
+                    if (p[PrefKeys.AI_DEFAULTS_SORTED] != true) {
+                        if (p[PrefKeys.AI_FEATURES] == null && AiDataUse.usedBefore(p[PrefKeys.CHAT_HISTORY], p[PrefKeys.WELLNESS_CHAT_HISTORY], p[PrefKeys.COACH_NOTE_DATE])) {
+                            p[PrefKeys.AI_FEATURES] = true
+                            tell = p[PrefKeys.AI_USE_MY_DATA] == null
+                        }
+                        p[PrefKeys.AI_DEFAULTS_SORTED] = true
+                    }
+                    // No memory between chats (teen legal package §4.2): a conversation saved by an older version is
+                    // deleted once the AI choice above no longer depends on it. Nothing is saved from now on.
+                    if (p.contains(PrefKeys.CHAT_HISTORY)) p.remove(PrefKeys.CHAT_HISTORY)
+                    if (p.contains(PrefKeys.WELLNESS_CHAT_HISTORY)) p.remove(PrefKeys.WELLNESS_CHAT_HISTORY)
+                }
+            }
+            if (tell) notice(AiDataUse.KEPT_ON_NOTICE)
+        }
         // A free listener who plays a paid recording is shown the plans, never asked to sign in.
         viewModelScope.launch { com.holysteps.app.audio.SanctuaryEngine.planNeeded.collect { showPaywall(PaywallReason.PREMIUM_AUDIO) } }
         // Before this phone signs in to another account: take the old identity's row out of this week's league
@@ -663,7 +696,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         com.holysteps.app.data.Account.beforeIdentityChange = {
             val oldUid = authManager.currentUidOrNull().orEmpty()
             val leagueId = _leagues.value.leagueId.ifBlank { dataStore.data.first()[PrefKeys.LEAGUE_ID].orEmpty() }
-            if (oldUid.isNotBlank() && leagueId.isNotBlank()) repo.removeLeagueMember(leagueId, oldUid)
+            if (oldUid.isNotBlank() && leagueId.isNotBlank()) repo.leaveLeague(leagueId, oldUid)
             dataStore.edit { it.remove(PrefKeys.LEAGUE_ID); it.remove(PrefKeys.LEAGUE_ID_WEEK) }
             _leagues.update { it.copy(leagueId = "", standings = emptyList()) }
         }
@@ -740,7 +773,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             it.copy(
                                 user = it.user.copy(isPremium = true, subscriptionPlan = event.plan, subscriptionTier = event.tier),
                                 freeAiQueriesLeft = if (unlimitedAi) 999 else it.freeAiQueriesLeft,
-                                showPaywall = false,
+                                // A restore keeps the plans screen open, so its result can be read there.
+                                showPaywall = if (it.billingRestoring) it.showPaywall else false,
                                 billingRestoring = false,
                                 billingMessage = "You're on $planName! Welcome to HolySteps 🎉"
                             )
@@ -789,7 +823,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         _state.update {
                             it.copy(
                                 billingRestoring = false,
-                                billingMessage = "No active purchases found for this Google account."
+                                billingMessage = RESTORE_NOTHING_FOUND
                             )
                         }
                         // Explicit restore found nothing active — if the profile still says
@@ -946,18 +980,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     dataStore.edit { prefs -> prefs[PrefKeys.FIREBASE_DISPLAY_NAME] = name }
                 }
                 try {
+                    // No step totals or prayer streak on the account any more (S15, ProfileFields); what earlier versions
+                    // sent is deleted once.
+                    val clearTotals = !LeagueConsent.oldTotalsDeleted(getApplication(), uid)
                     repo.upsertPublicProfile(
                         uid,
                         PublicUserDoc(
                             displayName = name,
-                            prayerStreak = _state.value.prayerStreakDays,
-                            weeklySteps = _state.value.user.totalSteps,
                             duelRating = _state.value.duelRating,
                             lastActiveAt = System.currentTimeMillis(),
                             appVersion = com.holysteps.app.BuildConfig.VERSION_NAME,
                             adultConfirmed = WebStakes.adult(_state.value.user.birthYear)
-                        )
+                        ),
+                        clearOldTotals = clearTotals
                     )
+                    if (clearTotals) LeagueConsent.markOldTotalsDeleted(getApplication(), uid)
                 } catch (_: Exception) { /* offline — local cache already has what's needed */ }
 
                 // Bring every social feature's live state up as soon as we have an
@@ -966,7 +1003,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // uid is stable for the life of the install under anonymous auth.
                 if (!socialFeaturesLoaded) {
                     socialFeaturesLoaded = true
-                    loadLeague()
+                    // Leagues are opt-in (LeagueConsent): only someone who joined is loaded. Someone who was already
+                    // playing keeps their place and level, shown as their nickname, until they answer "Keep competing in
+                    // leagues?"; an account placed in a league automatically that never played is taken out of it, once.
+                    if (LeagueConsent.optedIn(getApplication())) loadLeague()
+                    else viewModelScope.launch {
+                        val asking = LeagueConsent.sortEarlierMembers(getApplication(), uid) { leagueId ->
+                            repo.setLeagueOptIn(uid, false)
+                            if (leagueId != null) repo.leaveLeague(leagueId, uid)
+                        }
+                        if (asking) {
+                            _leagues.update { it.copy(joined = true, askKeep = true) }
+                            loadLeague()
+                        }
+                    }
                     loadMyFaithLeagues()
                     startMissionStepSync()
                     observeMyExistingDuel()
@@ -1073,6 +1123,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
                 // Firebase social features — local caches (see PrefKeys.FIREBASE_DISPLAY_NAME doc)
                 val fbDisplayName = prefs[PrefKeys.FIREBASE_DISPLAY_NAME] ?: ""
+                com.holysteps.app.firebase.FirebaseRepository.myDisplayName = fbDisplayName
                 val duelRating    = prefs[PrefKeys.DUEL_RATING] ?: 1000
                 val leagueTier    = prefs[PrefKeys.LEAGUE_TIER] ?: DEFAULT_LEAGUE_TIER
 
@@ -1123,8 +1174,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
                 // Faith chat
                 val freeQueries = prefs[PrefKeys.FREE_AI_QUERIES] ?: 3
-                val chatJson    = prefs[prefs.chatKey()] ?: "[]"
-                val chatHistory = parseChatHistory(chatJson)
 
                 // Devotional
                 val devPlanId   = prefs[PrefKeys.DEVOTIONAL_PLAN_ID] ?: if (gender == UserGender.MALE) "men_strength_30" else "women_strength_30"
@@ -1211,7 +1260,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             birthYear = prefs[PrefKeys.BIRTH_YEAR] ?: 0,
                             showAllContent = prefs[PrefKeys.SHOW_ALL_CONTENT] ?: false,
                             distanceUnit = distanceUnit,
-                            contentMode = contentMode
+                            contentMode = contentMode,
+                            fitnessFaith = FitnessFaith.fromName(prefs[PrefKeys.FITNESS_FAITH])
                         ),
                         todaySteps = todaySteps,
                         currentCycleDay = cycleDay,
@@ -1232,7 +1282,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         bibleReadToday = bibleReadToday,
                         cyclePrediction = prediction,
                         freeAiQueriesLeft = freeQueries,
-                        chatHistory = if (it.chatLoading) it.chatHistory else chatHistory,
+                        chatHistory = it.chatHistory, // only this chat, in memory (ChatMemory)
                         activeDevotionalPlanId = devPlanId,
                         devotionalDay = devDay,
                         devotionalReadToday = devToday,
@@ -1338,9 +1388,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         prayerPlacesTotal = prefs[PrefKeys.PRAYER_PLACES] ?: 0,
                         walkVenue = walkVenue,
                         walkPlanId = walkPlanId,
+                        walkGoals = WalkGoals.parse(prefs[PrefKeys.WALK_GOALS]),
+                        walkShowPace = prefs[PrefKeys.WALK_SHOW_PACE] ?: false,
                         sanctuaryVoice = prefs[PrefKeys.SANCTUARY_VOICE] ?: "",
-                        aiFeaturesOn = prefs[PrefKeys.AI_FEATURES] ?: true,
+                        // Off until the person turns it on; someone who already used AI keeps it on (AiDataUse.usedBefore).
+                        // Teen Mode: no AI anywhere (chat, coach notes, journal reflections); the server refuses it too.
+                        aiFeaturesOn = !TeenMode.isTeen && (prefs[PrefKeys.AI_FEATURES] ?: AiDataUse.usedBefore(prefs[PrefKeys.CHAT_HISTORY], prefs[PrefKeys.WELLNESS_CHAT_HISTORY], prefs[PrefKeys.COACH_NOTE_DATE])),
                         aiHealthContext = prefs[PrefKeys.AI_HEALTH_CONTEXT] ?: false,
+                        aiUseMyData = prefs[PrefKeys.AI_USE_MY_DATA] ?: false,
                         hiddenPeople = HiddenPeople.parse(prefs[PrefKeys.HIDDEN_PEOPLE]),
                         checkoutEmail = prefs[PrefKeys.CHECKOUT_EMAIL] ?: "",
                         sanctuarySoundscape = prefs[PrefKeys.SANCTUARY_SOUNDSCAPE] ?: "",
@@ -1577,9 +1632,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _walkAiError = MutableStateFlow("")
     val walkAiError: StateFlow<String> = _walkAiError.asStateFlow()
 
-    /** The private written note on one walk (Maximum), generated entirely on this phone. */
+    /** The written note on one walk (Maximum). Only a short factual summary leaves the phone: no name, no place, no route. */
     fun requestWalkAiCheck(id: String) {
         val s = _state.value
+        if (!s.aiFeaturesOn) return
+        // The walk's numbers go to the AI service only with "Use my data with AI" on (AiDataUse).
+        if (!AiDataUse.mayUseActivity(s.aiFeaturesOn, s.aiUseMyData)) { _walkAiError.value = AiDataUse.WALK_CHECK_NEEDS_DATA; return }
         if (!s.user.canUse(Feature.WALK_AI_CHECK)) { showPaywall(PaywallReason.WALK_AI_CHECK); return }
         val r = s.walkRecords.firstOrNull { it.id == id } ?: return
         if (r.aiCheck.isNotBlank() || _walkAiBusy.value != null) return
@@ -1587,16 +1645,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _walkAiError.value = ""
         viewModelScope.launch {
             try {
-                val checks = walkCheck(r, s.user.distanceUnit)
-                val win = checks.firstOrNull { it.tone != CheckTone.TIP }
-                val next = checks.firstOrNull { it.tone == CheckTone.TIP }
-                val text = listOfNotNull(
-                    win?.let { "${it.title}. ${it.detail}" },
-                    next?.let { "Next time: ${it.detail}" },
-                ).joinToString(" ").ifBlank { "Walk saved. Keep building your rhythm one steady walk at a time." }
-                WalkFiles.setAiCheck(getApplication(), id, text)
+                val system = "You are the HolySteps walking coach: kind, specific, and brief. You are given the facts of one walk. " +
+                    "Write at most four sentences of plain text, no lists, no markdown. Name one thing that went well and one concrete thing to try next time. " +
+                    "Never give medical advice; if anything sounds like it needs a doctor, say so in one sentence." + "\n" + Experts.accuracy(false)
+                val text = callAI(system, listOf(ChatMessage(id = "w", role = "user", content = walkAiPrompt(r, s.user.distanceUnit)))).trim()
+                if (text.isNotBlank()) WalkFiles.setAiCheck(getApplication(), id, text) else _walkAiError.value = "The coach had nothing to add. Try again in a moment."
+            } catch (e: AiProxy.RateLimited) {
+                _walkAiError.value = e.message ?: "You're going a little fast. Try again in a minute."
             } catch (_: Exception) {
-                _walkAiError.value = "Your walk is saved, but its private check could not be prepared. Try again."
+                _walkAiError.value = "The coach can't be reached right now. Your walk is saved; try again later."
             } finally {
                 _walkAiBusy.value = null
             }
@@ -1622,6 +1679,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             prefs[PrefKeys.CONTENT_MODE] = mode.name
         }
+    }
+    /** Faith in Fitness: Full, Light or Fitness only. Free for everyone; nothing is deleted either way. */
+    fun setFitnessFaith(level: FitnessFaith) = viewModelScope.launch {
+        dataStore.edit { prefs -> prefs[PrefKeys.FITNESS_FAITH] = level.name }
+    }
+    fun setWalkGoals(goals: WalkGoals) = viewModelScope.launch {
+        dataStore.edit { prefs -> prefs[PrefKeys.WALK_GOALS] = goals.serialize() }
+    }
+    fun setWalkShowPace(on: Boolean) = viewModelScope.launch {
+        dataStore.edit { prefs -> prefs[PrefKeys.WALK_SHOW_PACE] = on }
     }
     fun updateFaithStage(stage: FaithStage) = viewModelScope.launch {
         dataStore.edit { prefs -> prefs[PrefKeys.FAITH_STAGE] = stage.name }
@@ -2234,13 +2301,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun updateBirthYear(year: Int) = viewModelScope.launch {
         dataStore.edit { prefs -> if (year <= 0) prefs.remove(PrefKeys.BIRTH_YEAR) else prefs[PrefKeys.BIRTH_YEAR] = year }
+        // The account learns only the resulting 18+ yes/no (adultConfirmed), never the year.
         val uid = _state.value.firebaseUid
         if (uid.isNotBlank()) {
             try {
                 repo.upsertPublicProfile(uid, PublicUserDoc(
                     displayName = _state.value.firebaseDisplayName,
-                    prayerStreak = _state.value.prayerStreakDays,
-                    weeklySteps = _state.value.user.totalSteps,
                     duelRating = _state.value.duelRating,
                     lastActiveAt = System.currentTimeMillis(),
                     appVersion = com.holysteps.app.BuildConfig.VERSION_NAME,
@@ -2347,7 +2413,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (milestoneBonus > 0) {
                 celebrate(RewardEvent(points = milestoneBonus, title = "$streak-day check-in streak!", emoji = "📈", big = true))
             }
-            // The on-device coach note reads today's check-in, so refresh it when the signals changed.
+            // The AI coach note reads today's check-in, so refresh it when the signals changed.
             if (changedSignals) refreshAdaptiveCoachNote(force = true)
         }
     }
@@ -2383,7 +2449,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun markCoachWordRead() {
         val today = todayString()
         viewModelScope.launch {
-            editAndCelebrate("Today's word received", "📖") { prefs ->
+            // Faith in Fitness: the Scripture wording only at Full; the card says "Done" below Full, and so does this.
+            val full = fitnessFaithFull(_state.value)
+            editAndCelebrate(if (full) "Today's word received" else "Today's reflection done", if (full) "📖" else "✅") { prefs ->
                 val first = (prefs[PrefKeys.COACH_WORD_DATE] ?: "") != today
                 prefs[PrefKeys.COACH_WORD_DATE] = today
                 if (first) { prefs.award(5); 5 } else 0
@@ -2520,6 +2588,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val completed = mutableListOf<Challenge>()
             dataStore.edit { prefs ->
                 val current = parseChallenges(prefs[PrefKeys.CHALLENGES] ?: "[]")
+                // Patent design-around P2: a step-goal challenge earns flat points on each goal day it credits.
+                var dayPts = 0
                 val updated = current.map { c ->
                     if (c.status != ChallengeStatus.ACTIVE || c.lastCreditedDate == today) return@map c
 
@@ -2533,6 +2603,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     when {
                         gap >= 2 -> c.copy(status = ChallengeStatus.FAILED, endedDate = today)
                         metToday -> {
+                            dayPts += StreakRewards.challengeDayPoints(c.metric)
                             val hit = c.daysHit + 1
                             if (hit >= c.durationDays) {
                                 val done = c.copy(daysHit = hit, lastCreditedDate = today,
@@ -2547,15 +2618,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 prefs[PrefKeys.CHALLENGES] = serializeChallenges(updated)
-                if (completed.isNotEmpty()) {
-                    val pts = completed.sumOf { (it.durationDays * 5).coerceAtMost(100) }
-                    prefs.award(pts)
-                }
+                // No completion bonus for a step-goal challenge (P2); a prayer challenge keeps its bonus.
+                val pts = dayPts + completed.sumOf { StreakRewards.challengeCompletionBonus(it.metric, it.durationDays) }
+                if (pts > 0) prefs.award(pts)
             }
             refreshStakes()
-            completed.forEach { c ->
+            completed.filter { StreakRewards.celebratesCompletion(it.metric) }.forEach { c ->
                 celebrate(RewardEvent(
-                    points = (c.durationDays * 5).coerceAtMost(100),
+                    points = StreakRewards.challengeCompletionBonus(c.metric, c.durationDays),
                     title = "Challenge complete: ${c.metric.labelFor(_state.value.user.contentMode.isFaith)} × ${c.durationDays} days!",
                     emoji = "🏆", big = true
                 ))
@@ -2680,6 +2750,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun redeemForChatQuestions(cost: Int = 150, questions: Int = 3): Boolean {
+        // Points are never spent on chat that can't be used (Teen Mode has no AI; smart features off sends nothing).
+        if (TeenMode.isTeen || !_state.value.aiFeaturesOn) return false
         if (_state.value.user.rewardPoints < cost) return false
         viewModelScope.launch {
             dataStore.edit { prefs ->
@@ -3124,8 +3196,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // FEATURE 1 — AI FAITH CHAT
     // ══════════════════════════════════════════════════════════════════════════
 
-    /** Turns typed AI Chat on or off. Coaching and reflections remain on-device. */
-    fun setAiFeatures(on: Boolean) = viewModelScope.launch {
+    /** Turns every AI feature on or off. Off replaces today's AI-written notes with the ones written on the phone. */
+    fun setAiFeatures(on0: Boolean) = viewModelScope.launch {
+        val on = on0 && !TeenMode.isTeen
         dataStore.edit { it[PrefKeys.AI_FEATURES] = on }
         _state.update { it.copy(aiFeaturesOn = on) }
         if (!on) {
@@ -3134,10 +3207,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Retained for settings migration: health/profile/app context is never sent to AI. */
-    fun setAiHealthContext(@Suppress("UNUSED_PARAMETER") on: Boolean) = viewModelScope.launch {
-        dataStore.edit { it[PrefKeys.AI_HEALTH_CONTEXT] = false }
-        _state.update { it.copy(aiHealthContext = false) }
+    /** "Use my data with AI" (off by default): profile and activity context in chats, and AI-written notes (AiDataUse). */
+    fun setAiUseMyData(on: Boolean) = viewModelScope.launch {
+        dataStore.edit { it[PrefKeys.AI_USE_MY_DATA] = on }
+        _state.update { it.copy(aiUseMyData = on) }
+        refreshLivingFaithMessage(force = true)
+        refreshAdaptiveCoachNote(force = true)
+    }
+
+    /** "Use my health info in coaching" (separate consent, off by default). Off rewrites today's AI notes without it. */
+    fun setAiHealthContext(on: Boolean) = viewModelScope.launch {
+        dataStore.edit { it[PrefKeys.AI_HEALTH_CONTEXT] = on }
+        _state.update { it.copy(aiHealthContext = on) }
         refreshLivingFaithMessage(force = true)
         refreshAdaptiveCoachNote(force = true)
     }
@@ -3179,18 +3260,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val lastQuestion = updatedHistory.lastOrNull { it.role == "user" }?.content.orEmpty()
-                val systemPrompt = "You know only this chat. Never claim access to app or profile data.\n\n" + Experts.forQuestion(lastQuestion, current.user.contentMode.isFaith)
+                // Typed chat only, unless the person turned on "Use my data with AI": then their profile and this week's
+                // activity go with it too (and health details only with their own consent as well). See AiDataUse.
+                val useMyData = AiDataUse.mayUseActivity(current.aiFeaturesOn, current.aiUseMyData)
+                val systemPrompt = buildAiSystemPrompt(AiDataUse.chatProfile(current.user, useMyData), false) + "\n\n" + Experts.forQuestion(lastQuestion, current.user.contentMode.isFaith) +
+                    (if (useMyData) "\n" + coachContext(current) else "")
                 // The app's own notes ("you're offline", "couldn't connect") are for the person, not part of the conversation.
-                val reply = callAI(
-                    systemPrompt,
-                    updatedHistory.filterNot { it.id.startsWith(LOCAL_NOTE_PREFIX) },
-                    userInitiatedChat = true,
-                )
+                val reply = callAI(systemPrompt, updatedHistory.filterNot { it.id.startsWith(LOCAL_NOTE_PREFIX) }, if (useMyData) lastChatHealth else null)
                 val assistantMsg = ChatMessage(id = UUID.randomUUID().toString(), role = "assistant", content = reply)
                 val finalHistory = updatedHistory + assistantMsg
-                val toSave = finalHistory.takeLast(20)
+                // No memory between chats: the conversation is never written to the phone (ChatMemory).
                 dataStore.edit { prefs ->
-                    prefs[prefs.chatKey()] = serializeChatHistory(toSave)
                     if (!crisis && !current.user.canUse(Feature.AI_UNLIMITED)) {
                         val remaining = (prefs[PrefKeys.FREE_AI_QUERIES] ?: 3) - 1
                         prefs[PrefKeys.FREE_AI_QUERIES] = remaining.coerceAtLeast(0)
@@ -3215,23 +3295,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Crisis help, the same in every country: the local emergency number or a crisis line where they live, no hotline numbers. */
     private fun crisisNote(): ChatMessage {
-        val text = "${CrisisWords.TITLE}. ${CrisisLine.message(getApplication())}"
+        val text = "${CrisisWords.TITLE}. ${CrisisWords.ACT_NOW} ${CrisisWords.TRUSTED}"
         return ChatMessage(id = CrisisWords.CHAT_NOTE_ID_PREFIX + UUID.randomUUID().toString(), role = "assistant", content = text)
     }
 
     fun clearChatHistory() = viewModelScope.launch {
-        dataStore.edit { prefs -> prefs[prefs.chatKey()] = "[]" }
-        _state.update { it.copy(chatHistory = emptyList()) }
+        _state.update { it.copy(chatHistory = emptyList(), chatLoading = false) }
     }
 
     // ══════════════════════════════════════════════════════════════════════════
     // FEATURE 2 — DEVOTIONAL READING PLANS
     // ══════════════════════════════════════════════════════════════════════════
 
-    fun completeDevotionalDay() {
+    /** Today's devotional day is read. [planDays]: the plan's length; once its last day is done, nothing advances and no
+     *  points are given again (the screen shows the plan as complete). */
+    fun completeDevotionalDay(planDays: Int = Int.MAX_VALUE) {
         viewModelScope.launch {
             val today = todayString()
             dataStore.edit { prefs ->
+                if (com.holysteps.app.ui.screens.devotionalPlanFinished(prefs[PrefKeys.DEVOTIONAL_DAY] ?: 1, planDays)) return@edit
                 if ((prefs[PrefKeys.DEVOTIONAL_DATE] ?: "") != today) {
                     prefs[PrefKeys.DEVOTIONAL_DATE] = today
                     val nextDay = (prefs[PrefKeys.DEVOTIONAL_DAY] ?: 1) + 1
@@ -3274,7 +3356,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ── Calm check ──────────────────────────────────────────────────────────
+    // ── Stillness check ──────────────────────────────────────────────────────────
 
     /** Saves a camera calm check (kept on this phone only, the last [CalmLog.MAX]). */
     fun addCalmReading(r: CalmReading) = viewModelScope.launch {
@@ -3366,16 +3448,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         dataStore.edit { p -> p[PrefKeys.KIDS_PROFILES] = Kids.serialize(Kids.parse(p[PrefKeys.KIDS_PROFILES]).filter { it.id != id }) }
     }
 
-    fun setKidsPin(pin: String) = viewModelScope.launch {
-        if (!Kids.validPin(pin)) return@launch
+    /**
+     * Sets or changes the parent PIN. Once one is set, the current PIN ([current]) must be typed and match first, so a
+     * child (or anyone holding the phone) can't change it and leave kids mode. Returns what the dialog should say.
+     */
+    suspend fun changeKidsPin(current: String, newPin: String): Kids.PinChange {
+        val p = dataStore.data.first()
+        val pinSet = !p[PrefKeys.KIDS_PIN_HASH].isNullOrBlank()
+        val r = Kids.pinChange(pinSet, current, pinSet && checkKidsPin(current), newPin)
+        if (r != Kids.PinChange.OK) return r
         val salt = UUID.randomUUID().toString()
-        dataStore.edit { p -> p[PrefKeys.KIDS_PIN_SALT] = salt; p[PrefKeys.KIDS_PIN_HASH] = Kids.hashPin(pin, salt) }
+        dataStore.edit { e -> e[PrefKeys.KIDS_PIN_SALT] = salt; e[PrefKeys.KIDS_PIN_HASH] = Kids.hashPin(newPin, salt) }
+        return r
+    }
+
+    /** When the phone's screen lock was last confirmed for "Forgot the PIN?" (elapsedRealtime), 0 = not. Memory only. */
+    @Volatile private var kidsScreenLockAt = 0L
+
+    /** "Forgot the PIN?": the phone's own screen lock was just confirmed (BiometricPrompt succeeded). */
+    fun kidsScreenLockConfirmed() { kidsScreenLockAt = android.os.SystemClock.elapsedRealtime() }
+
+    /**
+     * Sets a new parent PIN without the old one, only within a couple of minutes of the phone's screen lock being
+     * confirmed ([kidsScreenLockConfirmed]); otherwise the old PIN is needed ([changeKidsPin]).
+     */
+    suspend fun resetKidsPinAfterScreenLock(newPin: String): Kids.PinChange {
+        val r = Kids.pinReset(kidsScreenLockAt, android.os.SystemClock.elapsedRealtime(), newPin)
+        if (r != Kids.PinChange.OK) return r
+        kidsScreenLockAt = 0L
+        val salt = UUID.randomUUID().toString()
+        dataStore.edit { e -> e[PrefKeys.KIDS_PIN_SALT] = salt; e[PrefKeys.KIDS_PIN_HASH] = Kids.hashPin(newPin, salt) }
+        return r
     }
 
     /** True when [pin] is the parent's PIN. */
     suspend fun checkKidsPin(pin: String): Boolean {
         val p = dataStore.data.first()
-        val h = p[PrefKeys.KIDS_PIN_HASH] ?: return true
+        // Fail closed. With no PIN set there is nothing to check against, so leaving kids mode must be refused rather
+        // than allowed: the UI already hides the entry point (KidsScreens enables it only when kidsPinSet), and a
+        // check that returns true on a missing secret would let any input through if that guard ever moved.
+        val h = p[PrefKeys.KIDS_PIN_HASH] ?: return false
         return Kids.hashPin(pin, p[PrefKeys.KIDS_PIN_SALT] ?: "") == h
     }
 
@@ -4016,13 +4128,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // FEATURE 5 — PRIVATE FAITH JOURNAL WITH ON-DEVICE REFLECTION
+    // FEATURE 5 — FAITH JOURNAL WITH AI REFLECTION
     // ══════════════════════════════════════════════════════════════════════════
 
     /**
-     * Saves a journal entry and adds a reviewed on-device reflection. Journal text never goes to AI.
+     * Saves a journal entry. Its text goes to the AI for a reflection only with smart features and "Use my health info
+     * in coaching" both on, and, when it has crisis words, only if the person tapped "Send to AI anyway" ([sendAnyway]);
+     * otherwise the reflection is written on the phone.
      */
-    fun saveJournalEntry(text: String, @Suppress("UNUSED_PARAMETER") sendAnyway: Boolean = false) {
+    fun saveJournalEntry(text: String, sendAnyway: Boolean = false) {
         val current = _state.value
         _state.update { it.copy(journalLoading = true) }
 
@@ -4031,6 +4145,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val crisis = CrisisWords.matches(text)
             var reflection = if (crisis) CrisisWords.journalReflection(faith)
                 else if (faith) "\"He gives strength to the weary.\" — Isaiah 40:29\n\nThank you for sharing your heart. Keep pressing forward in faith." else WELLNESS_JOURNAL_FALLBACK
+            val useAi = AiHealthContext.journalMayUseAi(current.aiFeaturesOn, AiDataUse.mayUseHealth(current.aiFeaturesOn, current.aiUseMyData, current.aiHealthContext)) && (!crisis || sendAnyway)
+            if (useAi) run {
+                withContext(Dispatchers.IO) {
+                    try {
+                        val systemPrompt = if (!faith) WELLNESS_JOURNAL_SYSTEM_PROMPT + "\n\n" + Experts.accuracy(false) else """You are a compassionate Christian devotional guide.
+The user just wrote a personal prayer journal entry.
+Respond with:
+1. One short (1 sentence) personalized encouragement
+2. One relevant, well-known Bible verse you can quote word for word, with its reference and translation, like (Psalm 34:18, KJV)
+3. One brief closing prayer sentence (1 sentence, starts with "Lord,")
+
+Keep the total response under 100 words. Be warm, faith-centered, and genuine.
+Never invent a verse or a reference. If the entry mentions self-harm or wanting to die, gently urge them to call their local emergency number now, or reach out to a crisis line where they live. Never give a hotline name or phone number.""" + "\n\n" + Experts.accuracy(true)
+                        // The entry goes only in the health details (healthContext), never in the prompt itself.
+                        val jp = AiHealthContext.journalPrompt(text)
+                        reflection = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = jp.message)), jp.health)
+                    } catch (_: Exception) { /* use default */ }
+                }
+            }
+
             val entry = JournalEntry(
                 id = UUID.randomUUID().toString(),
                 dateKey = todayString(),
@@ -4070,11 +4204,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun playPlanPrice(item: WebStore.Item): String? = billingManager.formattedPlanPrice(item)
 
     /**
+     * Google Play build: buying Complete replaces at most one Play plan. True when it would replace everything this
+     * person pays for (nothing yet, or exactly one plan and it is a Play plan); false means other plans (a second Play
+     * plan, a website, Couple, Family or Church plan, a code) keep renewing where they were bought, so the app must not
+     * call it an upgrade.
+     */
+    fun playCompleteReplacesAll(runningPlans: Int, sharedPlan: Boolean): Boolean {
+        val play = billingManager.ownedSinglePlanCount()
+        return !sharedPlan && (runningPlans == 0 || (play == 1 && runningPlans <= 1))
+    }
+
+    /**
      * Play Billing plans this Play account owns ([fresh]: just bought). The server checks each with Google and runs its
      * plans on the account; the account doc then switches them on here by itself (see the users/{uid} observer).
      */
     private fun onPlayPlansOwned(purchases: List<Pair<String, String>>, fresh: Boolean) {
-        if (fresh) _state.update { it.copy(billingRestoring = false, showPaywall = false, billingMessage = "Thank you! Your plan is switching on…") }
+        // "Restore purchases" tapped on the plans screen: it stays open, so the person sees what was found.
+        val restoring = _state.value.billingRestoring
+        if (fresh) _state.update {
+            if (restoring) it.copy(billingRestoring = false, billingMessage = RESTORE_FOUND)
+            else it.copy(billingRestoring = false, showPaywall = false, billingMessage = "Thank you! Your plan is switching on…")
+        }
         viewModelScope.launch {
             val answer = Entitlements.verifyPlayPlans(purchases)
             if (!fresh) return@launch
@@ -4091,32 +4241,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Opens the website checkout for [tier]/[period], tied to this account so the plan switches on here by itself. */
     /** Opens the website checkout for [item], tied to this account (or, as a [gift], not: the code comes by email to give away). */
-    fun buyOnWebsite(item: WebStore.Item, gift: Boolean = false, selectedPlans: Set<Plan> = emptySet()) {
+    fun buyOnWebsite(item: WebStore.Item, gift: Boolean = false) {
         if (_state.value.webCheckoutBusy) return
-        if (item.isChooseTwo && selectedPlans.size != 2) {
-            _state.update { it.copy(webCheckoutMessage = "Choose exactly two plans.") }
-            return
-        }
         _state.update { it.copy(webCheckoutBusy = true, webCheckoutMessage = null) }
         viewModelScope.launch {
             val faith = _state.value.user.contentMode.isFaith
-            if (item.isChooseTwo && !gift) {
-                when (val saved = WebCheckout.saveChooseTwo(selectedPlans)) {
-                    is WebCheckout.ChooseTwoResult.Failed -> {
-                        _state.update { it.copy(webCheckoutBusy = false, webCheckoutMessage = saved.message) }
-                        return@launch
-                    }
-                    WebCheckout.ChooseTwoResult.Saved -> Unit
-                }
-            }
-            // Google Play build: every in-app digital subscription uses Play Billing. No country, link-out, email,
-            // Custom Tab, or website fallback is allowed here; unavailable Play products fail closed.
+            // Google Play build: every in-app digital subscription uses Play Billing, in every country (PurchaseRegion,
+            // PlayPlans). No link-out, email, Custom Tab or website fallback here; a plan Play hasn't priced fails closed.
             if (WebPayments.viaPlay) {
                 val activity = com.holysteps.app.billing.PlayLinkOut.currentActivity()
                 val uid = _state.value.firebaseUid
                 _state.update {
                     it.copy(webCheckoutBusy = false, webCheckoutMessage = when {
-                        gift || !com.holysteps.app.billing.PlayPlans.sells(item) -> "In Google Play you can choose one plan, Choose 2, or Complete, monthly or yearly."
+                        gift || !com.holysteps.app.billing.PlayPlans.sells(item) -> "In Google Play you can choose one of the four plans or Complete, monthly or yearly."
                         playPlanPrice(item) == null -> "That plan isn't available from Google Play yet. Try again in a moment."
                         activity == null || uid.isBlank() -> "Couldn't open Google Play. Try again in a moment."
                         else -> null
@@ -4127,7 +4264,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 return@launch
             }
-            val result = try { WebCheckout.start(item.id, faith, gift, plans = selectedPlans) }
+            val result = try { WebCheckout.start(item.id, faith, gift) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { WebCheckout.Result.Unlinked(WebCheckout.plainUrl(item.id, faith, gift), "Your code will come by email.") }
             val (url, note) = when (result) {
@@ -4164,8 +4301,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(webCheckoutBusy = true, webCheckoutMessage = null) }
         viewModelScope.launch {
             val faith = _state.value.user.contentMode.isFaith
-            val selected = _state.value.playCheckout?.selectedPlans.orEmpty()
-            val r = try { WebCheckout.email(item.id, faith, gift, address, selected) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            val r = try { WebCheckout.email(item.id, faith, gift, address) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { WebCheckout.EmailResult.Failed("Couldn't send the email. Try again in a moment.") }
             when (r) {
                 is WebCheckout.EmailResult.Sent -> {
@@ -4183,8 +4319,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(webCheckoutBusy = true, webCheckoutMessage = null) }
         viewModelScope.launch {
             val faith = _state.value.user.contentMode.isFaith
-            val selected = _state.value.playCheckout?.selectedPlans.orEmpty()
-            val r = try { WebCheckout.code(item.id, faith, selected) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            val r = try { WebCheckout.code(item.id, faith) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { WebCheckout.CodeResult.Failed("Couldn't get a code. Try again in a moment.") }
             _state.update {
                 when (r) {
@@ -4253,10 +4388,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val gained = Plan.entries.filter { ends[it] > now && ends[it] > saved[it] }
         if (gained.isEmpty()) return
         val until = ends.latest(gained)
-        val text = if (doc.trialUsedAt > savedTrial) com.holysteps.app.i18n.tr("Your 7-day Complete Preview is on until {0} — no card, no charge, and it ends automatically. 🎉").replace("{0}", longDate(until))
-            else "${plansName(gained)} is on until ${untilText(gained, ends, until)} 🎉"
+        // The free week's line is written in the app's language with its date (FreeWeek); others go through the table.
+        val text = if (doc.trialUsedAt > savedTrial) FreeWeek.startedText(until)
+            else com.holysteps.app.i18n.tr("${plansName(gained)} is on until ${untilText(gained, ends, until)} 🎉")
         _state.update { it.copy(showPaywall = false, webCheckoutMessage = null) }
-        android.widget.Toast.makeText(getApplication(), com.holysteps.app.i18n.tr(text), android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(getApplication(), text, android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** Reminds before the soonest end still to come: an older license's, or the four plans' (plans that end together
@@ -4268,7 +4404,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val (end, name) = when {
             planNext > 0L && (legacyEnd == 0L || planNext < legacyEnd) -> {
                 val ending = Plan.entries.filter { ends[it] == planNext }
-                val trialEnd = doc.trialUsedAt > 0L && ending.size == Plan.entries.size && planNext == doc.trialUsedAt + WebStore.TRIAL_DAYS * WebStore.DAY_MS
+                // The free week (with the server's few minutes of slack): its reminder says "free week", never "your plan".
+                val trialEnd = ending.size == Plan.entries.size && FreeWeek.isFreeWeekEnd(doc.trialUsedAt, planNext)
                 planNext to (if (trialEnd) PlanReminder.TRIAL else plansName(ending))
             }
             legacyEnd > 0L -> legacyEnd to planNameFor(grantRank)
@@ -4311,9 +4448,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     _state.update { it.copy(trialBusy = false, showPaywall = false, momentOffer = null, planClock = startedAt,
                         user = it.user.copy(planEnds = ends, trialUsedAt = startedAt)) }
-                    val notice = com.holysteps.app.i18n.tr("Your 7-day Complete Preview is on until {0} — no card, no charge, and it ends automatically. 🎉")
-                        .replace("{0}", longDate(r.endsAt))
-                    android.widget.Toast.makeText(getApplication(), notice, android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(getApplication(), FreeWeek.startedText(r.endsAt), android.widget.Toast.LENGTH_LONG).show()
                 }
                 is WebCheckout.TrialResult.Refused -> {
                     // The server said no for good (the week was used, on this account or this phone): the offer goes away.
@@ -4407,16 +4542,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         else { _state.update { it.copy(momentOffer = null) }; showPaywall(PaywallReason.GENERIC) }
     }
 
-    /** A plan's name as this person sees it ("Calm" for the Faith plan in Wellness mode); 0 = everything ("Maximum"). */
+    /** A plan's name as this person sees it ("Stillness" for the Faith plan in Wellness mode); 0 = everything ("Maximum"). */
     private fun planNameFor(rank: Int): String =
         (PlanTier.fromRank(rank) ?: PlanTier.MAXIMUM).nameFor(_state.value.user.contentMode.isFaith)
 
     private fun longDate(ms: Long): String =
         java.text.SimpleDateFormat("MMMM d, yyyy", java.util.Locale.US).format(java.util.Date(ms))
 
-    /** Explicit "Restore Purchases" tap — re-checks this Google account's entitlements with Play. */
+    companion object {
+        /** What "Restore purchases" says (US English here, Spanish in the table). */
+        const val RESTORE_NOTHING_FOUND = "No active Google Play plan found on this Google account."
+        const val RESTORE_FOUND = "Found your Google Play plan. It's switching on now…"
+    }
+
+    /** Explicit "Restore purchases" tap — re-checks this Google account's entitlements with Play. The plans screen shows
+     *  "Checking Google Play…" while it runs and then what was found (billingMessage). */
     fun restorePurchases() {
-        _state.update { it.copy(billingRestoring = true) }
+        if (_state.value.billingRestoring) return
+        _state.update { it.copy(billingRestoring = true, billingMessage = null) }
         viewModelScope.launch { billingManager.restorePurchases(explicit = true) }
     }
 
@@ -4894,14 +5037,107 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // AI ENGINE — privacy-approved providers run only behind HolySteps' server
+    // AI ENGINE — Gemini primary, Groq fallback
     // ══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * What the coach knows about this person today, from the app's own numbers: activity for everyone, and sleep and
+     * named stressors for plans that include the adaptive coach. Freedom data never appears here.
+     */
+    private fun coachContext(s: AppState): String {
+        val u = s.user
+        val week = (0..6).map { s.stepHistory[daysAgoString(it)] ?: if (it == 0) s.todaySteps else 0 }
+        val weekAvg = week.sum() / 7
+        val since = System.currentTimeMillis() - 7 * 86_400_000L
+        val walks = s.walkRecords.filter { it.startMs >= since }
+        val walkKm = walks.sumOf { it.distanceM } / 1000.0
+        val walkMin = walks.sumOf { it.activeSec } / 60
+        val activeMin = walks.sumOf { it.activeMinutes }
+        val lines = mutableListOf(
+            "Today: ${s.todaySteps} steps of a ${u.stepGoal}-step goal.",
+            "Last 7 days: about $weekAvg steps a day on average; walking streak ${s.walkStreakDays} day(s).",
+            if (walks.isEmpty()) "No recorded walks in the last 7 days."
+            else "Recorded walks in the last 7 days: ${walks.size}, ${"%.1f".format(java.util.Locale.US, walkKm)} km, $walkMin minutes in all, " +
+                "$activeMin active minutes toward the $WEEKLY_ACTIVE_TARGET_MIN a week guidelines recommend (moderate pace or faster; vigorous minutes count double).",
+            "Units they use: ${u.distanceUnit.short}."
+        )
+        // Health details (cycle, mood patterns, sleep, stressors, ring numbers) only with "Use my health info in coaching" on.
+        val healthOn = AiDataUse.mayUseHealth(s.aiFeaturesOn, s.aiUseMyData, s.aiHealthContext)
+        val patterns = if (healthOn && u.canUse(Feature.ADAPTIVE_COACH)) runCatching { WholeYou.analyze(getApplication(), s).first.take(2).map { it.detail } }.getOrNull().orEmpty() else emptyList()
+        val easyDay = if (healthOn) HealthToday.easy(s)?.let { e -> e.reasons.joinToString(", ").lowercase() } else null
+        Programs.ALL.firstOrNull { p -> Programs.doneDays(p, s.programDone) in 1 until p.dayCount }?.let { p ->
+            val next = Programs.nextDay(p, s.programDone)
+            lines += "Workout program: ${p.titleFor(u.contentMode.isFaith)}, day $next of ${p.dayCount} is next."
+        }
+        val deep = u.canUse(Feature.ADAPTIVE_COACH)
+        // Ring and watch numbers reach the AI only if the person turned that on in Rings & watches (and health context is on).
+        val health = com.holysteps.app.health.HealthSync.ui.value
+        val ringLine = if (healthOn && health.coachUse && health.connected) com.holysteps.app.health.HealthLogic.coachLine(health.snapshot) else null
+        // Health details never go in the prompt itself: only in the request's healthContext field (chatHealthContext).
+        lastChatHealth = AiHealthContext.healthText(healthOn,
+            listOf(AiHealthContext.lifeStageClause(u.lifeStage, healthOn).trim()) + AiHealthContext.contextHealthLines(
+                healthOn, s.bodyRhythmLabel(), patterns, easyDay,
+                sleep = if (deep) s.sleepQualityToday else "", stressors = if (deep) s.namedStressors.map { it.text } else emptyList(), ringLine = ringLine,
+            ))
+        return "What you know about them right now (from the app; use it, don't recite it):\n- " + lines.joinToString("\n- ")
+    }
+
+    /** The health details for the chat request being built (set by [coachContext]); null with health context off. */
+    @Volatile private var lastChatHealth: String? = null
+
+    private fun buildAiSystemPrompt(user: UserProfile, healthOn: Boolean): String {
+        if (!user.contentMode.isFaith) return wellnessChatPrompt(user, healthOn)
+        val stageCtx = when (user.faithStage) {
+            FaithStage.NEW       -> "They are new to faith: explain simply, avoid church jargon, be welcoming."
+            FaithStage.RETURNING -> "They are returning to God after time away: emphasize grace and welcome, never guilt."
+            FaithStage.GROWING   -> "They are growing in faith and want practical depth."
+            FaithStage.ROOTED    -> "Faith is central to their life: you can go deeper into scripture and context."
+        }
+        val nameCtx = if (user.name.isNotBlank()) "Their name is ${user.name}." else ""
+        // Freedom is private: its onboarding goal never reaches the AI.
+        val sharedGoals = user.goals - FREEDOM_GOAL
+        val goalsCtx = if (sharedGoals.isNotEmpty()) "Their goals: ${sharedGoals.joinToString("; ")}." else ""
+        val genderCtx = when (user.gender) {
+            UserGender.FEMALE -> "The user is a woman seeking faith-based guidance on her spiritual walk, women's health, and Christian living." + AiHealthContext.lifeStageClause(user.lifeStage, healthOn)
+            UserGender.MALE   -> "The user is a man seeking faith-based guidance on his spiritual walk, men's health, purpose, and Christian living."
+            UserGender.UNSET  -> "The user is seeking faith-based guidance on their spiritual walk and Christian living."
+        }
+        val traditionCtx = when (user.faithTradition) {
+            FaithTradition.CATHOLIC -> "Their chosen practice is the Rosary and the saints. You may reference the Rosary, the saints, and the sacraments where relevant. Be accurate to the historic teaching behind these practices; if genuinely unsure, say so rather than guessing. Never name, recommend or compare particular churches or church groups; say \"Christians\" or \"many churches\" instead."
+            FaithTradition.ORTHODOX -> "Their chosen practice is the Jesus Prayer and the saints. You may reference the early Church Fathers, the Jesus Prayer, theosis, and the saints where relevant. Be accurate to the historic teaching behind these practices; if genuinely unsure, say so rather than guessing. Never name, recommend or compare particular churches or church groups; say \"Christians\" or \"many churches\" instead."
+            FaithTradition.PROTESTANT -> "Their chosen practice is scripture-first. Ground guidance directly in the Bible text (sola scriptura) and use the ACTS prayer model where it helps. Never name, recommend or compare particular churches or church groups; say \"Christians\" or \"many churches\" instead."
+            FaithTradition.NON_DENOMINATIONAL -> "They haven't picked a specific practice. Keep guidance broadly Christian, scripture-grounded, without leaning into one church's distinctives unless they ask. Never name, recommend or compare particular churches or church groups; say \"Christians\" or \"many churches\" instead."
+        }
+        return """You are the HolySteps Faith Chat — a warm, scripture-grounded AI faith companion built into the HolySteps app. You are an AI, not a person, pastor, counselor or doctor; if asked, say so plainly.
+$genderCtx
+$stageCtx
+$traditionCtx
+$nameCtx $goalsCtx
+Your role:
+- Answer questions about faith, the Bible, prayer, and Christian living
+- Encourage healthy habits (walking, rest, nutrition) through a faith lens
+- Ground your answers in scripture when relevant: give the reference, and quote it only when you are sure of the exact wording (name the translation)
+- Be concise — 2-4 short paragraphs max
+- Never give medical diagnoses; for health questions, encourage professional care plus prayer
+- Never be preachy or condescending; be a loving, wise friend
+- If the question is not faith or health related, gently redirect to those areas
+Tone: warm, genuine, scripture-grounded, never robotic."""
+    }
 
     // ══════════════════════════════════════════════════════════════════════════
     // LIVING FAITH GRAPH v1 — devotional personalized to today's real blended state
     // ══════════════════════════════════════════════════════════════════════════
 
-    /** Writes today's devotional on the phone from the daily score and reviewed verse library. */
+    /**
+     * Writes today's devotional around what's actually happening in the user's life —
+     * body rhythm/phase, steps, prayer streak, open prayer requests, journal tone —
+     * instead of pushing the same content to everyone. Cached per calendar day on
+     * success. On failure, shows a deterministic fallback built from [computeDailyScore]
+     * and the existing daily verse, but does NOT cache it, so the next app open retries
+     * the AI with fresh signals rather than locking in a generic line for the whole day.
+     * Free for every user — this is core engagement, not gated chat, so it never touches
+     * the free-AI-query budget.
+     */
     fun refreshLivingFaithMessage(force: Boolean = false) {
         val snapshot = _state.value
         val today = todayString()
@@ -4910,12 +5146,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val score = computeDailyScore(snapshot)
         val faith = snapshot.user.contentMode.isFaith
         val fallback = if (faith) staticLivingFaithFallback(snapshot, score) else wellnessInsightFallback(score)
-        viewModelScope.launch {
-            dataStore.edit { prefs ->
-                prefs[PrefKeys.LIVING_FAITH_DATE] = today
-                prefs[PrefKeys.LIVING_FAITH_MESSAGE] = fallback
-            }
+        // AI turned off, or "Use my data with AI" off: today's reflection is written on the phone from the same signals,
+        // and nothing is sent (AiDataUse).
+        if (!AiDataUse.mayUseActivity(snapshot.aiFeaturesOn, snapshot.aiUseMyData)) {
             _state.update { it.copy(livingFaithMessage = fallback, livingFaithDate = today, livingFaithLoading = false) }
+            return
+        }
+
+        _state.update { it.copy(livingFaithLoading = true) }
+
+        viewModelScope.launch {
+            val user = snapshot.user
+            // Cycle, prayer and journal text only with "Use my health info in coaching" on (AiHealthContext).
+            val signals = AiHealthContext.dailySignals(AiHealthContext.Daily(
+                healthOn = AiDataUse.mayUseHealth(snapshot.aiFeaturesOn, snapshot.aiUseMyData, snapshot.aiHealthContext), faith = faith, rhythm = snapshot.bodyRhythmLabel(),
+                steps = snapshot.todaySteps, stepGoal = user.stepGoal, streak = user.prayerStreak,
+                spiritual = score.spiritual, physical = score.physical, rhythmScore = score.rhythm,
+                openPrayers = snapshot.prayerRequests.filter { !it.answered }.take(2).map { it.text },
+                journalToday = snapshot.journalEntries.firstOrNull { it.dateKey == today }?.text,
+            ))
+
+            val systemPrompt = if (!faith) WELLNESS_INSIGHT_SYSTEM_PROMPT + "\n\n" + Experts.accuracy(false) else """You are the HolySteps Living Faith Graph — you write exactly ONE short devotional reflection for today, personalized to this specific user's real current data, never a generic daily verse.
+Rules:
+- 3-5 sentences, under 110 words total.
+- Reference at least one concrete signal you were given (their rhythm/phase, steps, streak, or an open prayer request) — be specific, not vague or generic.
+- Weave in exactly one scripture reference (book chapter:verse) naturally.
+- Warm and pastoral, never preachy or guilt-inducing — on a low-score or rest day, frame rest as faithful, not a failure.
+- Never quote their journal text back to them verbatim; let it inform tone only.
+- End with one short, concrete next step for today.
+Tone: warm, genuine, scripture-grounded, personal — like a friend who actually knows their day, not a push notification.""" + "\n\n" + Experts.accuracy(true)
+
+            try {
+                val result = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = signals.message)), signals.health)
+                val cleaned = result.trim().ifBlank { fallback }
+                dataStore.edit { prefs ->
+                    prefs[PrefKeys.LIVING_FAITH_DATE]    = today
+                    prefs[PrefKeys.LIVING_FAITH_MESSAGE] = cleaned
+                }
+                _state.update { it.copy(livingFaithMessage = cleaned, livingFaithDate = today, livingFaithLoading = false) }
+            } catch (_: Exception) {
+                _state.update { it.copy(livingFaithMessage = fallback, livingFaithLoading = false) }
+            }
         }
     }
 
@@ -4931,10 +5202,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // PRIVATE ADAPTIVE COACH — personalization stays on the phone
+    // ADAPTIVE AI COACH — a performance coach that remembers, instead of a script
     // ══════════════════════════════════════════════════════════════════════════
 
-    /** Writes today's coaching plan on the phone from [computeDailyScore]. */
+    /**
+     * Writes today's coaching plan. Unlike Fabulous/Noom's scripted lessons:
+     * - Basic tier (free): grounded in real, changing signals — body-rhythm phase
+     *   and today's Whole-Person Score — so it's adaptive day to day but carries
+     *   no personal memory.
+     * - Deep tier (Premium): additionally cross-references named stressors the
+     *   user has personally told the coach about, today's logged sleep quality,
+     *   and recent journal tone — genuine cross-tab memory a single-purpose
+     *   coaching app can't build, matching the roadmap's "Adaptive AI coach, deep
+     *   personalization" Premium row.
+     * Cached per calendar day on success. On failure, shows a deterministic
+     * fallback built from [computeDailyScore] that is NOT cached, so the next
+     * refresh retries the AI with fresh signals instead of locking in a generic
+     * line for the whole day.
+     */
     fun refreshAdaptiveCoachNote(force: Boolean = false) {
         val snapshot = _state.value
         val today = todayString()
@@ -4942,13 +5227,55 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
         val score = computeDailyScore(snapshot)
         val fallback = staticCoachFallback(snapshot, score)
-        viewModelScope.launch {
-            dataStore.edit { prefs ->
-                prefs[PrefKeys.COACH_NOTE_DATE] = today
-                prefs[PrefKeys.COACH_NOTE_MESSAGE] = fallback
-            }
+        if (!AiDataUse.mayUseActivity(snapshot.aiFeaturesOn, snapshot.aiUseMyData)) {
             _state.update { it.copy(coachNoteMessage = fallback, coachNoteDate = today, coachNoteLoading = false) }
+            return
+        }
 
+        _state.update { it.copy(coachNoteLoading = true) }
+
+        viewModelScope.launch {
+            val user = snapshot.user
+            val plan = buildDailyCoachPlan(coachInputFrom(snapshot))
+            val checkIn = snapshot.todayCheckIn
+            val deep = user.canUse(Feature.ADAPTIVE_COACH)
+            val healthOn = AiDataUse.mayUseHealth(snapshot.aiFeaturesOn, snapshot.aiUseMyData, snapshot.aiHealthContext)
+            // Cycle, check-in, sleep, stressors and journal only with "Use my health info in coaching" on (AiHealthContext).
+            val signals = AiHealthContext.coachSignals(AiHealthContext.Coach(
+                healthOn = healthOn, faith = fitnessFaithFull(snapshot), deep = deep,
+                rhythm = snapshot.bodyRhythmLabel(), rhythmTip = snapshot.bodyRhythmTip(),
+                steps = snapshot.todaySteps, stepGoal = user.stepGoal,
+                physical = score.physical, rhythmScore = score.rhythm, overall = score.overall, scoreLabel = score.label,
+                planLine = "${plan.zone.label} — workout \"${plan.routine.title}\" (${plan.routine.minutes} min)${if (fitnessFaithFull(snapshot) && plan.devotional.reference.isNotBlank()) ", scripture ${plan.devotional.reference}" else ""}",
+                checkIn = checkIn?.let { c -> "mood ${c.mood}, energy ${c.energy}, mental clarity ${c.clarity}, ${if (fitnessFaithFull(snapshot)) "spiritual peace" else "inner calm"} ${c.peace}" + (if (c.sleep.isNotBlank()) ", sleep ${c.sleep}" else "") },
+                sleep = snapshot.sleepQualityToday,
+                stressors = snapshot.namedStressors.takeLast(3).map { it.text },
+                journal = snapshot.journalEntries.firstOrNull { it.dateKey == today }?.text ?: snapshot.journalEntries.maxByOrNull { it.timestampMs }?.text,
+            ))
+            val depthRule = AiHealthContext.coachDepthRule(healthOn, deep)
+
+            val systemPrompt = """You are the HolySteps Adaptive Coach — a performance coach who writes exactly ONE short, specific plan for today, never a generic script.
+Rules:
+- 3-5 sentences, under 100 words total.
+- Reference at least one concrete real signal you were given — be specific, not vague ("your legs want a rest day", not "take care of yourself").
+$depthRule
+- Never diagnose or give medical advice; if something sounds like it needs a doctor, say so plainly and move on.
+- On a low-score or rest day, frame recovery as strategy, not failure.
+- Never quote journal text back to them verbatim; let it inform tone only.
+- End with one concrete, doable action for today.
+Tone: direct, warm, competent — like a real coach who actually looked at your data, not a push notification.""" + "\n\n" + Experts.accuracy(fitnessFaithFull(snapshot)) + FitnessWords.coachRule(snapshot.fitnessFaith())
+
+            try {
+                val result = callAI(systemPrompt, listOf(ChatMessage(id = "s", role = "user", content = signals.message)), signals.health)
+                val cleaned = result.trim().ifBlank { fallback }
+                dataStore.edit { prefs ->
+                    prefs[PrefKeys.COACH_NOTE_DATE]    = today
+                    prefs[PrefKeys.COACH_NOTE_MESSAGE] = cleaned
+                }
+                _state.update { it.copy(coachNoteMessage = cleaned, coachNoteDate = today, coachNoteLoading = false) }
+            } catch (_: Exception) {
+                _state.update { it.copy(coachNoteMessage = fallback, coachNoteLoading = false) }
+            }
         }
     }
 
@@ -4963,15 +5290,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return "$opener — $phase. ${score.focus}"
     }
 
-    /** Only explicit AI Chat may call HolySteps' server. Automatic features fall back to on-device content. */
-    private suspend fun callAI(
-        fullPrompt: String,
-        history: List<ChatMessage>,
-        @Suppress("UNUSED_PARAMETER") health: String? = null,
-        userInitiatedChat: Boolean = false,
-    ): String =
+    /**
+     * Calls the AI through HolySteps' own server only (AiProxy). The app carries no AI keys and never calls an AI
+     * provider directly, so every request gets the server's safety instructions and limits. Throws when the server
+     * can't answer (offline, busy, not set up), so callers don't charge a free question for an error.
+     */
+    /** [health]: health details for the request's separate healthContext field; sent only with health context on. */
+    private suspend fun callAI(fullPrompt: String, history: List<ChatMessage>, health: String? = null): String =
         withContext(Dispatchers.IO) {
-            if (!userInitiatedChat) throw Exception("This feature is generated on this phone.")
             // The server takes at most 8,000 characters of instructions; the end (context lines) is what gets trimmed.
             val systemPrompt = if (fullPrompt.length > 7900) fullPrompt.take(7900) else fullPrompt
             // The person turned AI off (Profile): nothing leaves the phone, whoever asks.
@@ -4980,7 +5306,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val birthYear = aiBirthYear()
             if (birthYear == 0) throw Exception(AiAge.ASK_TITLE)
             if (!AiAge.adult(birthYear)) throw Exception(AiAge.UNDER_18)
-            AiProxy.chat(systemPrompt, history, birthYear = birthYear, userInitiatedChat = true)
+            // Only HolySteps' own server: the AI keys and the safety instructions live there, never in the app.
+            AiProxy.chat(systemPrompt, history, birthYear)   // health details never leave the phone (1.4.392)
                 ?: throw Exception("Chat is unavailable right now. Please try again in a moment.")
         }
 
@@ -5098,7 +5425,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadLeague() {
         val uid = _state.value.firebaseUid
         if (uid.isBlank()) return
-        viewModelScope.launch {
+        if (!LeagueConsent.inLeague(getApplication())) { _leagues.update { it.copy(loading = false, joined = false, askKeep = false) }; return }
+        val askingToKeep = LeagueConsent.askingToKeep(getApplication())
+        leagueJob?.cancel()
+        leagueJob = viewModelScope.launch {
+            // The person's choice goes on their account first (users/{uid}.leagueOptIn), which firestore.rules checks
+            // before letting anyone find or join a league. Writes keep their order, so a slow one still lands first.
+            // An earlier player who hasn't answered yet has made no choice, so nothing is written for them.
+            if (!leagueOptInSynced && !askingToKeep) {
+                val ok = try { kotlinx.coroutines.withTimeoutOrNull(10_000) { repo.setLeagueOptIn(uid, true) } != null } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
+                leagueOptInSynced = ok
+            }
             val week = currentWeekStart()
             val prefsNow = dataStore.data.first()
             val cachedWeek = prefsNow[PrefKeys.LEAGUE_ID_WEEK] ?: ""
@@ -5114,13 +5451,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         val myRank = ranked.indexOfFirst { it.first == uid }
                         if (myRank in 0 until LEAGUE_PROMOTE_COUNT && tier > MIN_LEAGUE_TIER) {
                             tier -= 1
-                            resultMsg = "Promoted to ${leagueTierName(tier, _state.value.user.contentMode.isFaith)}! Keep it up."
-                            val promotedTo = leagueTierName(tier, _state.value.user.contentMode.isFaith)
+                            resultMsg = "Promoted to ${leagueTierName(tier, fitnessFaithFull(_state.value))}! Keep it up."
+                            val promotedTo = leagueTierName(tier, fitnessFaithFull(_state.value))
                             dataStore.edit { it[PrefKeys.MOMENT_PENDING] = "promoted:$promotedTo" }
                             evaluateMoments()
                         } else if (myRank >= 0 && ranked.size > LEAGUE_DEMOTE_COUNT && myRank >= ranked.size - LEAGUE_DEMOTE_COUNT) {
                             tier = (tier + 1).coerceAtMost(6)
-                            resultMsg = "Moved to ${leagueTierName(tier, _state.value.user.contentMode.isFaith)} this week. Every step still counts."
+                            resultMsg = "Moved to ${leagueTierName(tier, fitnessFaithFull(_state.value))} this week. Every step still counts."
                         }
                     } catch (_: Exception) { /* offline — rejoin at last-known tier, try the rollover again next open */ }
                 }
@@ -5160,7 +5497,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val uid = _state.value.firebaseUid.ifBlank { return }
         val leagueId = _leagues.value.leagueId.ifBlank { return }
         if (AppIntegrity.tampered) return   // a changed copy of the app doesn't post to leaderboards
-        val display = _state.value.firebaseDisplayName.ifBlank { defaultPublicName() }
+        val ctx = getApplication<android.app.Application>()
+        if (!LeagueConsent.inLeague(ctx)) return   // only someone who joined, or an earlier player not asked yet (LeagueConsent)
+        // A nickname ("Walker 4821") unless the person chose to show their name; always the nickname while an earlier
+        // player hasn't answered "Keep competing in leagues?".
+        val display = LeagueConsent.displayName(LeagueConsent.showName(ctx) && LeagueConsent.optedIn(ctx), _state.value.firebaseDisplayName.ifBlank { defaultPublicName() }, LeagueConsent.nickname(ctx))
         val week = _leagues.value.weekStart.ifBlank { currentWeekStart() }
         val measured = _state.value.groupStepHistory
         val counted = weeklyStepsFromHistory(measured, week)
@@ -5183,6 +5524,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissLeagueResult() {
         _leagues.update { it.copy(lastResult = "") }
+    }
+
+    /** users/{uid}.leagueOptIn = true has reached the server this session (see loadLeague). */
+    @Volatile private var leagueOptInSynced = false
+    /** The league being loaded and watched (cancelled on leaving). */
+    private var leagueJob: kotlinx.coroutines.Job? = null
+
+    /** "Join this week's league" (LeagueConsent): the person's own choice, with a nickname unless [showName]. */
+    fun joinLeague(showName: Boolean) {
+        val ctx = getApplication<android.app.Application>()
+        LeagueConsent.set(ctx, optedIn = true, showName = showName)
+        _leagues.update { it.copy(joined = true, askKeep = false, loading = true, showName = showName, nickname = LeagueConsent.nickname(ctx)) }
+        loadLeague()
+    }
+
+    /** Shows the person's name, or their nickname again, in the league from the next update. */
+    fun setLeagueShowName(showName: Boolean) {
+        val ctx = getApplication<android.app.Application>()
+        if (!LeagueConsent.optedIn(ctx)) return   // an earlier player answers "Keep competing in leagues?" first
+        LeagueConsent.setShowName(ctx, showName)
+        _leagues.update { it.copy(showName = showName) }
+        syncLeagueProgress()
+    }
+
+    /** Leaves the league: this account's row (name and steps) is deleted, and nothing more is sent. */
+    fun leaveLeague() {
+        val ctx = getApplication<android.app.Application>()
+        val uid = _state.value.firebaseUid
+        val leagueId = _leagues.value.leagueId
+        LeagueConsent.set(ctx, optedIn = false, showName = LeagueConsent.showName(ctx))
+        leagueOptInSynced = false
+        leagueJob?.cancel()
+        _leagues.update { LeagueUiState(loading = false, joined = false, tier = it.tier, nickname = it.nickname) }
+        viewModelScope.launch {
+            val id = leagueId.ifBlank { dataStore.data.first()[PrefKeys.LEAGUE_ID].orEmpty() }
+            if (uid.isNotBlank()) {
+                try { repo.setLeagueOptIn(uid, false) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+                if (id.isNotBlank()) try { repo.leaveLeague(id, uid) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+            }
+            dataStore.edit { it.remove(PrefKeys.LEAGUE_ID); it.remove(PrefKeys.LEAGUE_ID_WEEK) }
+        }
     }
 
     // ── Faith Leagues (real small group / family / church) ──────────────────
@@ -5716,8 +6098,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 repo.upsertPublicProfile(
                     uid,
                     PublicUserDoc(
-                        displayName = _state.value.firebaseDisplayName, prayerStreak = _state.value.prayerStreakDays,
-                        weeklySteps = _state.value.user.totalSteps, duelRating = newRating, lastActiveAt = System.currentTimeMillis(),
+                        displayName = _state.value.firebaseDisplayName,
+                        duelRating = newRating, lastActiveAt = System.currentTimeMillis(),
                         appVersion = com.holysteps.app.BuildConfig.VERSION_NAME,
                         adultConfirmed = WebStakes.adult(_state.value.user.birthYear)
                     )
@@ -6149,6 +6531,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun resolveHabitJoinAnalytics(circles: List<Pair<String, HabitCircleDoc>>) {
+        circles.filter { it.first in pendingHabitJoinAnalytics }.forEach { (id, circle) ->
+            pendingHabitJoinAnalytics.remove(id)
+            if (HabitCircleCampaign.isFortyDayCampaign(circle.templateId)) {
+                FeatureUse.use(HabitCircleCampaign.ANALYTICS_JOINED)
+            }
+        }
+    }
+
     fun loadMyHabitCircles() {
         val uid = _state.value.firebaseUid.ifBlank { return }
         if (habitCirclesLoaded) return
@@ -6157,6 +6548,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             repo.observeMyHabitCircles(uid)
                 .catch { _habitCircles.update { it.copy(loading = false) } }
                 .collect { list ->
+                    resolveHabitJoinAnalytics(list)
                     _habitCircles.update { st ->
                         val keep = st.selectedId.isNotBlank() && list.any { it.first == st.selectedId }
                         st.copy(loading = false, myCircles = list, selectedId = if (keep) st.selectedId else list.firstOrNull()?.first ?: "")
@@ -6253,7 +6645,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val uid = s.firebaseUid.ifBlank { notice("Still connecting. Try again in a moment."); return }
         val owned = _habitCircles.value.myCircles.count { it.second.ownerUid == uid && it.second.isFriendStreak }
-        if (owned >= FRIEND_STREAK_MAX) { notice("You can start up to $FRIEND_STREAK_MAX friend streaks."); return }
+        if (owned >= FRIEND_STREAK_MAX) { notice("You can start up to $FRIEND_STREAK_MAX Two by Two streaks."); return }
         val t = FRIEND_STREAK_TEMPLATE
         val circle = HabitCircleDoc(
             name = t.title, templateId = t.id, habit = t.habit, emoji = t.emoji,
@@ -6282,7 +6674,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 notice(when {
                     s.waitingForFriend && s.mine -> "Invite canceled. That code no longer works."
                     s.endedByFriend -> "Removed."
-                    else -> "Friend streak ended."
+                    else -> "Two by Two ended."
                 })
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
                 notice("Couldn't cancel right now. Check your connection and try again.")
@@ -6316,6 +6708,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _habitCircles.update { it.copy(busy = false, selectedId = id) }
                 observeHabitCircle(id)
                 celebrate(RewardEvent(points = 0, title = "Circle ready — share code $code", emoji = template.emoji, big = true))
+                if (HabitCircleCampaign.isFortyDayCampaign(template.id)) {
+                    FeatureUse.use(HabitCircleCampaign.ANALYTICS_STARTED)
+                }
                 maybeAutoCheckInHabits()
             } catch (e: Exception) {
                 habitMessage("Couldn't create the circle. Check your connection and try again.")
@@ -6341,13 +6736,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             when (val r = joined) {
                 is com.holysteps.app.firebase.FirebaseRepository.HabitJoinResult.Joined -> {
+                    pendingHabitJoinAnalytics += r.circleId
+                    resolveHabitJoinAnalytics(_habitCircles.value.myCircles)
                     _habitCircles.update { it.copy(busy = false, selectedId = r.circleId) }
                     observeHabitCircle(r.circleId)
                     celebrate(RewardEvent(points = 0, title = "You joined the circle", emoji = "🤝", big = true))
                 }
                 com.holysteps.app.firebase.FirebaseRepository.HabitJoinResult.NotFound -> habitMessage("No circle found for that code. Check the letters and try again.")
                 com.holysteps.app.firebase.FirebaseRepository.HabitJoinResult.Full ->
-                    if (!hasPlan) { habitMessage("Friend streaks are free. Other circles need a plan, or this friend streak already has two people."); showPaywall(PaywallReason.CREATE_GROUP) }
+                    if (!hasPlan) { habitMessage("Two by Two is free. Other circles need a plan, or this Two by Two already has two people."); showPaywall(PaywallReason.CREATE_GROUP) }
                     else habitMessage("That circle is full.")
                 com.holysteps.app.firebase.FirebaseRepository.HabitJoinResult.Failed -> habitMessage("Couldn't join right now. Check your connection.")
             }
@@ -6460,7 +6857,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     HabitCheckinDoc(uid = uid, name = habitDisplayName(), date = today, verified = met == true, note = note.trim().take(140), createdAt = System.currentTimeMillis())
                 )
                 habitAutoChecked += "$today|$circleId"
-                if (created) awardHabitCheckIn("Checked in · ${circle.name}", circle.emoji.ifBlank { "✅" }, circleId)
+                if (created) {
+                    awardHabitCheckIn("Checked in · ${circle.name}", circle.emoji.ifBlank { "✅" }, circleId)
+                    if (HabitCircleCampaign.completedDaySeven(circle.templateId, circleDayNumber(circle.startDate, today), newlyCreated = true)) {
+                        FeatureUse.use(HabitCircleCampaign.ANALYTICS_DAY_7)
+                    }
+                }
             } catch (_: Exception) {
                 habitMessage("Couldn't check in — you're offline. It'll work once you reconnect.")
             }
@@ -6481,7 +6883,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val created = repo.habitCheckIn(
                         id, HabitCheckinDoc(uid = uid, name = habitDisplayName(), date = today, verified = true, createdAt = System.currentTimeMillis())
                     )
-                    if (created) awardHabitCheckIn("Auto check-in ✓ ${c.name}", c.emoji.ifBlank { "✅" }, id)
+                    if (created) {
+                        awardHabitCheckIn("Auto check-in ✓ ${c.name}", c.emoji.ifBlank { "✅" }, id)
+                        if (HabitCircleCampaign.completedDaySeven(c.templateId, circleDayNumber(c.startDate, today), newlyCreated = true)) {
+                            FeatureUse.use(HabitCircleCampaign.ANALYTICS_DAY_7)
+                        }
+                    }
                 } catch (_: Exception) {
                     habitAutoChecked -= key // retry on the next change
                 }
@@ -6526,6 +6933,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ── Testimony & Prayer Wall ─────────────────────────────────────────────
 
+    /** Public posting, praying and comments on the wall are for adults (18+, the person's own birth year), as on iPhone. */
     private fun needsAdultCommunity(): Boolean {
         if (WebStakes.adult(_state.value.user.birthYear)) return false
         celebrate(RewardEvent(points = 0, title = "Community posting and live voice are for adults 18 and older. Add your birth year in Profile.", emoji = "🛡️"))
@@ -6907,7 +7315,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         churchListJob = viewModelScope.launch {
             repo.observeMyChurches(uid)
                 .catch { _church.update { it.copy(loading = false) } }
-                .collect { list -> _church.update { it.copy(loading = false, churches = list.sortedBy { c -> c.second.name.lowercase() }) } }
+                .collect { list ->
+                    _church.update { it.copy(loading = false, churches = list.sortedBy { c -> c.second.name.lowercase() }) }
+                    // A church's code (v2 invite, 30-day TTL) stays resolvable while its owner or a leader uses the app.
+                    for ((id, c) in list) if (c.inviteCode.isNotBlank() && (c.ownerUid == uid || uid in c.adminUids))
+                        launch { repo.refreshInviteCode(c.inviteCode, "church", id) }
+                }
         }
     }
 
@@ -6975,7 +7388,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } }
             launch { repo.observeChurchMembers(churchId).catch { }.collect { m -> _church.update { it.copy(members = m) } } }
             launch { repo.observeSermons(churchId).catch { }.collect { list -> _church.update { it.copy(sermons = list) } } }
-            launch { repo.observePrayerSquares(churchId).catch { }.collect { sq -> _church.update { it.copy(prayerSquares = sq) } } }
+            // The prayer map is this phone's own (PrayerMapLocal): other members' squares are no longer read.
             launch {
                 var touched = false
                 repo.observeMyCare(churchId, uid).catch { }.collect { mine ->
@@ -7091,7 +7504,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** A prayer walk just ended: colour in the squares it crossed on each of my churches' maps (squares only). */
+    /**
+     * A prayer walk just ended: colour in the squares it crossed on each of my churches' prayer maps, ON THIS PHONE ONLY
+     * (PrayerMapLocal). Nothing about the walk is uploaded (privacy promise: location never leaves the phone).
+     */
     fun addPrayerWalkToChurches(route: List<RoutePoint>) {
         if (route.size < 2) return
         val today = todayString()
@@ -7106,7 +7522,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val center = c.center?.takeIf { it.valid() } ?: continue
                 val squares = PrayerMap.squaresOf(center, route)
                 if (squares.isEmpty()) continue
-                total += try { repo.addPrayerWalk(id, squares, today) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { 0 }
+                total += PrayerMapLocal.add(getApplication(), id, center, squares, today)
             }
             if (total > 0) celebrate(RewardEvent(points = 0, title = "$total ${if (total == 1) "street square" else "street squares"} prayed over for your church", emoji = "🙏"))
         }

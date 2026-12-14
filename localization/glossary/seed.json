@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "sourceLocale": "en",
+  "targetLocales": ["de", "es-419", "es-ES", "pt-BR", "fr", "fil", "it"],
+  "categories": ["faith", "health", "privacy", "safety"],
+  "fallbackRules": {
+    "de": {"regionalFallback": null, "unresolved": "block-release"},
+    "es-419": {"regionalFallback": "es-ES-candidate-only", "unresolved": "block-release"},
+    "es-ES": {"regionalFallback": null, "unresolved": "block-release"},
+    "pt-BR": {"regionalFallback": "never-pt-PT-without-review", "unresolved": "block-release"},
+    "fr": {"regionalFallback": "fr-neutral", "unresolved": "block-release"},
+    "fil": {"regionalFallback": "Tagalog-candidate-only", "unresolved": "block-release"},
+    "it": {"regionalFallback": null, "unresolved": "block-release"}
+  },
+  "terms": [
+    {"id": "faith.prayer", "category": "faith", "source": "prayer", "definition": "Speaking or listening to God; preserve the user's Christian context.", "constraints": ["Do not translate as meditation unless the source says meditation."]},
+    {"id": "faith.devotional", "category": "faith", "source": "devotional", "definition": "A short faith reflection or practice, not a church service.", "constraints": ["Keep distinct from Bible study and sermon."]},
+    {"id": "faith.scripture", "category": "faith", "source": "Scripture", "definition": "Bible text or reference.", "constraints": ["Use approved Bible book names; never invent verse wording."]},
+    {"id": "faith.faith_family", "category": "faith", "source": "Faith Family", "definition": "HolySteps product name for a private faith group.", "constraints": ["Treat HolySteps as invariant; localize Faith Family consistently."]},
+    {"id": "health.cycle", "category": "health", "source": "menstrual cycle", "definition": "The recurring menstrual cycle; distinguish it from cycling exercise.", "constraints": ["Never shorten to an ambiguous word where bicycle meaning is likely."]},
+    {"id": "health.period", "category": "health", "source": "period", "definition": "Menstrual bleeding in cycle-health contexts.", "constraints": ["Use clinically clear, non-stigmatizing language."]},
+    {"id": "health.fertility_estimate", "category": "health", "source": "fertility estimate", "definition": "A non-diagnostic estimate, not contraception.", "constraints": ["Never imply certainty, diagnosis or birth-control effectiveness."]},
+    {"id": "health.wellness", "category": "health", "source": "wellness", "definition": "General wellbeing features, not medical treatment.", "constraints": ["Do not translate as healthcare, therapy or treatment."]},
+    {"id": "privacy.encrypted_backup", "category": "privacy", "source": "encrypted backup", "definition": "A backup protected cryptographically before upload.", "constraints": ["Do not claim end-to-end encryption unless the specific feature guarantees it."]},
+    {"id": "privacy.recovery_key", "category": "privacy", "source": "recovery key", "definition": "The secret needed to open an encrypted backup.", "constraints": ["Keep distinct from password, PIN and account code."]},
+    {"id": "privacy.delete_permanently", "category": "privacy", "source": "delete permanently", "definition": "Irreversible deletion with no recovery period where stated.", "constraints": ["Preserve immediacy and irreversibility exactly."]},
+    {"id": "privacy.consent", "category": "privacy", "source": "consent", "definition": "A specific, informed and withdrawable permission.", "constraints": ["Do not weaken to acknowledgement or awareness."]},
+    {"id": "safety.emergency_services", "category": "safety", "source": "local emergency services", "definition": "The emergency service appropriate to the person's current location.", "constraints": ["Do not insert a country-specific number into globally shared copy."]},
+    {"id": "safety.crisis_line", "category": "safety", "source": "crisis line", "definition": "A trained crisis-support service; not HolySteps support.", "constraints": ["Do not call it therapy or emergency services."]},
+    {"id": "safety.not_medical_advice", "category": "safety", "source": "not medical advice", "definition": "Explicit limitation that app information is not professional medical advice.", "constraints": ["Never omit or soften in health and AI safety contexts."]},
+    {"id": "safety.are_you_safe", "category": "safety", "source": "Are you safe right now?", "definition": "Immediate safety check, not a general wellbeing question.", "constraints": ["Preserve urgency without blame or alarmism."]}
+  ]
+}

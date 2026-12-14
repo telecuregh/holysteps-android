@@ -97,6 +97,13 @@ object LineIcons {
         "🚗" -> Icons.Outlined.DirectionsCar
         "👑", "💎" -> Icons.Outlined.WorkspacePremium
         "😊", "🙂", "😌" -> Icons.Outlined.SentimentSatisfied
+        "🩸" -> Icons.Outlined.WaterDrop
+        "🫁" -> Icons.Outlined.Air
+        "🪞" -> Icons.Outlined.Face
+        "🧺" -> Icons.Outlined.Inventory
+        "📵" -> Icons.Outlined.PhoneDisabled
+        "🔑" -> Icons.Outlined.VpnKey
+        "🎒" -> Icons.Outlined.School
         else -> null
     }
 

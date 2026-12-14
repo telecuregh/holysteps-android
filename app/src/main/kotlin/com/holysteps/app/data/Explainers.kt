@@ -20,7 +20,7 @@ object Explainers {
             "Your energy, mood, sleep and appetite shift through the month. Knowing the phase lets HolySteps suggest workouts, rest and devotions that fit how you probably feel.",
             listOf("Enter the first day of your last period, your cycle length and period length.", "The Home ring shows your cycle day and phase; Cycle shows what to expect next.", "Log a period start when it comes and predictions adjust."),
             "Stays on your phone. Only shared if you invite a partner (daily tips, never raw dates) or post in a circle yourself. Predictions are estimates, not contraception or medical advice."),
-        Explainer("mens_health", "💪", "Men's Health",
+        Explainer("mens_health", "💪", "Men's wellness",
             "A weekly rhythm of strength, rest and purpose for men.",
             "Consistency beats intensity. Each day has a focus so you always know the next right thing.",
             listOf("Check in daily to log how you feel.", "Follow the day's focus: train, recover, serve or reflect.", "Your streak and points grow as you show up."),
@@ -73,7 +73,7 @@ object Explainers {
         Explainer("challenges", "🎯", "Challenges",
             "Set a personal goal and a pledge to hold yourself to it.",
             "Putting a goal in writing with something at stake makes you more likely to finish.",
-            listOf("Pick a goal (like steps or prayer days) and a pledge amount.", "Track your progress inside the app.", "No real money ever moves. HolySteps does not process or hold payments."),
+            listOf("Pick a goal (like steps or prayer days) and a pledge amount.", "Track your progress inside the app.", PledgeWords.note()),
             "Private to you."),
         Explainer("testimony_wall", "🕊️", "Testimony & Prayer Wall",
             "A public wall where people share what God has done and ask others to pray.",
@@ -99,7 +99,7 @@ object Explainers {
             "One short, personal plan for today that blends movement, faith and rest.",
             "Instead of choosing from dozens of options, you get the next best step for your day.",
             listOf("Open it each morning for today's plan.", "Start a guided routine in one tap.", "The plan adapts as you complete things."),
-            "Built from your data on your phone. No devotional context is sent to an AI provider."),
+            "Built from your data on your phone. Some context may be sent to our AI provider to write the text (see Privacy Policy)."),
         Explainer("trends", "📈", "Life & Health Trends",
             "Charts of your steps, prayer, mood and rest over time.",
             "Patterns you can't feel day to day become clear over weeks, so you can see what helps.",
@@ -124,12 +124,12 @@ object Explainers {
             "A private list of what you're praying for and answered prayers.",
             "Remembering and recording answers builds faith.",
             listOf("Add a request.", "Mark it answered and add a note.", "Pray through your list each day."),
-            "Stays on your phone and is never sent to an AI provider."),
-        Explainer("chat", "💬", "Faith Companion",
+            "Stays on your phone. Today's open requests may be sent to our AI provider if you use the personalized devotional (see Privacy Policy)."),
+        Explainer("chat", "💬", "Faith Chat",
             "An AI chat for questions about the Bible, prayer and Christian living.",
             "Get a thoughtful answer at any hour, in your tradition.",
             listOf("Ask a question in your own words.", "Answers are scripture-based and short.", "Free accounts have a daily allowance."),
-            "Only the words you deliberately type in this AI Chat are sent to an approved AI provider. Your profile and app data stay on your phone. AI can be wrong and isn't medical or pastoral advice."),
+            "Your messages and a little profile context are sent to our AI providers to produce a reply. AI can be wrong and isn't medical or pastoral advice. Don't type anything you wouldn't want sent."),
     )
 
     fun byId(id: String): Explainer? = all.firstOrNull { it.id == id }
@@ -154,7 +154,7 @@ object Explainers {
             "People keep habits longer when others are counting on them.",
             listOf("Create a circle (or join with a code), then choose the daily habit.", "Check in each day; some habits check in automatically when you finish them.", "The calendar shows how many of you showed up."),
             "Members see your display name and when you check in. Your streak and the days you missed are shown only to you."),
-        Explainer("sanctuary", "🎧", "Calm Sessions",
+        Explainer("sanctuary", "🎧", "Stillness sessions",
             "Guided audio for rest, focus and stress relief, with calming background sound.",
             "Quiet your mind and reset, especially for sleep or stress.",
             listOf("Pick a session and tap play.", "It keeps playing with the screen off.", "Voice packs download once and then work offline."),
@@ -163,7 +163,7 @@ object Explainers {
             "One short, personal plan for today that blends movement, mindfulness and rest.",
             "Instead of choosing from dozens of options, you get the next best step for your day.",
             listOf("Open it each morning for today's plan.", "Start a guided routine in one tap.", "The plan adapts as you complete things."),
-            "Built from your data on your phone. No coach context is sent to an AI provider."),
+            "Built from your data on your phone. Some context may be sent to our AI provider to write the text (see Privacy Policy)."),
         Explainer("trends", "📈", "Life & Health Trends",
             "Charts of your steps, daily practice, mood and rest over time.",
             "Patterns you can't feel day to day become clear over weeks, so you can see what helps.",
@@ -182,27 +182,45 @@ object Explainers {
         Explainer("challenges", "🎯", "Challenges",
             "Set a personal goal and a pledge to hold yourself to it.",
             "Putting a goal in writing with something at stake makes you more likely to finish.",
-            listOf("Pick a goal (like steps or daily practice) and a pledge amount.", "Track your progress inside the app.", "No real money ever moves. HolySteps does not process or hold payments."),
+            listOf("Pick a goal (like steps or daily practice) and a pledge amount.", "Track your progress inside the app.", PledgeWords.note()),
             "Private to you."),
         Explainer("prayer_list", "📝", "Intentions",
             "A private list of what you're working toward and the ones you've achieved.",
             "Writing intentions down and marking them done builds momentum.",
             listOf("Add an intention.", "Mark it achieved and add a note.", "Look through your list each day."),
-            "Stays on your phone and is never sent to an AI provider."),
+            "Stays on your phone. Today's open intentions may be sent to our AI provider if you use the personalized daily insight (see Privacy Policy)."),
         Explainer("chat", "💬", "Coach Chat",
             "An AI chat for questions about fitness, sleep, stress and building healthy habits.",
             "Get a thoughtful answer at any hour.",
             listOf("Ask a question in your own words.", "Answers are practical and short.", "Free accounts have a daily allowance."),
-            "Only the words you deliberately type in this AI Chat are sent to an approved AI provider. Your profile and app data stay on your phone. AI can be wrong and isn't medical advice."),
+            "Your messages and a little profile context are sent to our AI providers to produce a reply. AI can be wrong and isn't medical advice. Don't type anything you wouldn't want sent."),
     ).associateBy { it.id }
 
     /** The explainers for [mode], in the same order as [all]. */
     fun allFor(mode: ContentMode): List<Explainer> =
         if (mode.isFaith) all else all.filter { it.id !in FAITH_ONLY }.map { WELLNESS_OVERRIDES[it.id] ?: it }
 
-    /** [route] may be a nav pattern such as "sanctuary/{id}". */
-    fun forRoute(route: String?, mode: ContentMode = ContentMode.FAITH): Explainer? =
-        route?.substringBefore('/')?.let { id -> allFor(mode).firstOrNull { it.id == id } }
+    /** Fitness features whose first-open card follows Faith in Fitness: below Full they get the neutral wording. */
+    private val FITNESS_IDS = setOf("coach", "challenges", "habit_circles")
+
+    /** [route] may be a nav pattern such as "sanctuary/{id}". [fitness] is the person's Faith in Fitness level. */
+    fun forRoute(route: String?, mode: ContentMode = ContentMode.FAITH, fitness: FitnessFaith = FitnessFaith.FULL): Explainer? =
+        route?.substringBefore('/')?.let { id ->
+            val m = if (mode.isFaith && fitness != FitnessFaith.FULL && id in FITNESS_IDS) ContentMode.WELLNESS else mode
+            allFor(m).firstOrNull { it.id == id }
+        }
+}
+
+/**
+ * The money line for pledges, true for this build. The Google Play build has no money challenges at all; the website
+ * and Galaxy builds let a person back a pledge with a card (WebStakes), so "no real money ever moves" would be false there.
+ */
+object PledgeWords {
+    const val PLAY = "A pledge is a promise to yourself: HolySteps never charges or pays it, and there are no prizes."
+    const val CARD = "A pledge alone is never charged. If you choose to back it with your card, Stripe charges the card only if you miss, " +
+        "and that money goes to the cause you picked, never to HolySteps. Nothing is ever paid out."
+
+    fun note(play: Boolean = WebPayments.viaPlay): String = if (play) PLAY else CARD
 }
 
 /** Remembers which explainers were already shown so each pops up once only. */

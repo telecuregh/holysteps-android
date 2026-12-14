@@ -56,7 +56,7 @@ object FeatureSearch {
         Item("Coach Chat", "Ask anything", "chat", "💬", keywords = "ai question", faith = false),
         Item("Journal", "Write about your day", "journal", "📓", keywords = "diary reflection write"),
         Item("Audio Sanctuary", "Guided prayer, calm and sleep sessions", "audio", "🎧", keywords = "meditation calm audio guided breathing"),
-        Item("Sleep", "Sleep stories, sounds and your night", "sleep", "🌙", keywords = "bedtime stories snoring cough night rain ocean waves white noise sleep sounds"),
+        Item("Sleep", "Bedtime stories, sounds and your night", "sleep", "🌙", keywords = "bedtime stories snoring cough night rain ocean waves white noise sleep sounds"),
         Item("This week's sermon", "A new sermon every week, free, on the day you pick", "faith", "🎙️", faith = true, keywords = "sermon sermons preaching joel weekly week bible message"),
         Item("Your rhythms", "Your routines, what you use most, and what seems to help you", "rhythms", "📈", keywords = "rhythms routine routines habits habit learned patterns schedule what you do automatic insights"),
         Item("Bible studies", "61 studies read by Grace: baptism, tithing, prayer, grace, worry, marriage and more", "bible_studies", "📖", faith = true, keywords = "bible study studies lesson tithe tithing giving melchizedek baptism salvation prayer grace faith repentance communion church heaven forgiveness worry fear grief marriage"),
@@ -79,16 +79,16 @@ object FeatureSearch {
         Item("Scripture Duels", "Head-to-head verse recall", "duels", "📖", keywords = "game quiz", faith = true),
         Item("Faith Leagues", "Grow in faith and walk together with your group", "faith_leagues", "🏆", faith = true),
         Item("Kids profiles", "Bedtime stories and prayers for your children", "kids", "🧸", keywords = "children child family"),
-        Item("Women's Health", "Cycle, fertility, pregnancy, postpartum and vitality", "cycle", "🌸", keywords = "woman women period menstrual phase ovulation fertility pregnancy postpartum menopause vitality", female = true),
+        Item("Cycle", "Period, phase and predictions", "cycle", "🌸", keywords = "period menstrual ovulation fertility", female = true),
         Item("Mood and tests", "A daily mood scale and a pregnancy-test log", "cycle_log", "🌸", keywords = "mood scale pregnancy test positive negative faint line", female = true),
         Item("Pregnancy tools", "Kick counter, contraction timer and appointments", "preg_tools", "🤰", keywords = "kick count contractions labor 5-1-1 prenatal appointment ultrasound", female = true),
         Item("Symptom severity", "Rate pain and mood daily for PCOS, endometriosis or PMDD", "symptom_severity", "📈", keywords = "pcos endometriosis pmdd pms pain severity rating", female = true),
-        Item("Women's Health privacy lock", "Lock the Women tab and use a discreet home-screen icon", "cycle", "🔒", keywords = "cycle lock pin fingerprint hide discreet icon privacy export csv spreadsheet", female = true),
+        Item("Cycle privacy lock", "Lock the Cycle tab and use a discreet home-screen icon", "cycle", "🔒", keywords = "lock pin fingerprint hide discreet icon privacy export csv spreadsheet", female = true),
         Item("Cycle Circles", "A small support group for women", "cycle_circles", "💗", female = true),
         Item("Partner Coaching", "Daily tips for your partner", "partner_coaching", "💞", keywords = "husband wife spouse"),
         Item("Skin journal", "A private photo a day", "skin_journal", "📓", keywords = "skin acne photo", female = true),
         Item("Checkups & self-checks", "Screenings, vaccines and monthly self-checks for your age", "women_care", "🩺", keywords = "checkup screening vaccine mammogram pap cervical breast bone skin blood pressure doctor", female = true),
-        Item("Men's Health", "Daily strength, energy and health focus", "mens_health", "💪", keywords = "man men wellness health strength", female = false),
+        Item("Men's wellness", "Daily energy mode and focus", "mens_health", "💪", keywords = "men", female = false),
         Item("Checkups & self-checks", "Screenings, vaccines and monthly self-checks for your age", "men_care", "🩺", keywords = "checkup screening vaccine prostate psa colon testicular skin blood pressure doctor", female = false),
         Item("Mood check-in", "A private check-in, with crisis help one tap away", "men_mood", "🧠", keywords = "mood depression stress anger crisis mental health anxiety worry alcohol drinking gad-7 audit-c", female = false),
         Item("Support your partner's cycle", "Your partner's cycle phase and how to help, from her shared code", "her_cycle", "💞", keywords = "partner wife period phase cycle husband support", female = false),
@@ -109,12 +109,32 @@ object FeatureSearch {
     )
 
     /** Everything searchable for this person (their content mode and gender). */
-    fun catalog(faith: Boolean, female: Boolean): List<Item> {
+    fun catalog(faith: Boolean, female: Boolean, teen: Boolean = TeenMode.isTeen): List<Item> {
         val sessions = ((if (faith) SANCTUARY_JOURNEYS else WELLNESS_SESSIONS) + SleepLibrary.CALM_ALL).distinctBy { it.id }.map {
             Item(it.title, it.subtitle, "sanctuary/${it.id}", "🎧", Kind.SESSION, it.moment.label)
         }
-        return (FEATURES + sessions).filter { (it.faith == null || it.faith == faith) && (it.female == null || it.female == female) }
+        // Until the teen health guides' clinician sign-off is recorded, Teen Body & Mind holds no guide: say so.
+        val teenItems = if (TeenMode.healthGuidesSignedOff) TEEN_FEATURES else TEEN_FEATURES.map {
+            if (it.route == "teen_body") it.copy(subtitle = "Exam calm & who to talk to", keywords = "body mind stress exam calm help") else it
+        }
+        val all = (FEATURES + (if (teen) teenItems else emptyList()) + sessions)
+            .filter { (it.faith == null || it.faith == faith) && (it.female == null || it.female == female) }
+        // Teen Mode: nothing that leads to a hidden screen or an adult session is found by search (TeenProfile).
+        return if (teen) all.filter { TeenProfile.searchable(it.route, it.title) } else all
     }
+
+    /** Teen Mode's own screens, found by search only in Teen Mode. */
+    private val TEEN_FEATURES = listOf(
+        Item("My Cycle", "Your period and how you feel, on this phone only", "teen_cycle", "🌸", keywords = "period cycle first period cramps pms", female = true),
+        Item("Teen Body & Mind", "Puberty, your first period, body image, stress and sleep", "teen_body", "💛", keywords = "puberty body image stress sleep friends"),
+        Item("Grace for Teens", "A short devotional for each day", "teen_pack/grace_for_teens", "🕊", keywords = "devotional daily grace teen", faith = true),
+        Item("Walk & Pray", "7 days of walking and praying", "teen_walk_pray", "👣", keywords = "walk pray challenge"),
+        Item("Phone Fast", "A break from scrolling", "teen_phone_fast", "📵", keywords = "phone fast scrolling social media screen time"),
+        Item("Seasons", "School and sports seasons", "teen_seasons", "📅", keywords = "school finals exams game tryouts sports"),
+        Item("Youth group code", "Join your group's plan", "teen_youth", "🔑", keywords = "youth group code leader"),
+        Item("Teen Mode", "What's in Teen Mode and how it stays private", "teen_mode", "🛡", Kind.SETTING, "teen privacy"),
+        Item("Plans", "Through Google Play, with a parent's OK", "teen_plans", "💳", Kind.SETTING, "plan price subscription family seat"),
+    )
 
     /**
      * Ranks items for [query]: every word of the query must appear (title, subtitle or keywords); titles that

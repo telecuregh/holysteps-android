@@ -53,7 +53,7 @@ private val PrayerAccent = Color(0xFF8B5CF6)
 /** The way in, on the Walk tab: opens the walk setup with the Prayer walk map on (or the plans, when it isn't included). */
 @Composable
 internal fun PrayerWalkMapCard(state: AppState, modifier: Modifier = Modifier, onLocked: () -> Unit, onOpen: () -> Unit) {
-    val faith = state.user.contentMode.isFaith
+    val faith = com.holysteps.app.data.fitnessFaithFull(state)   // Faith in Fitness: prayers only at Full
     val locked = !state.user.canUse(Feature.PRAYER_WALK_MAP)
     val n = state.prayerPlacesTotal
     GlassCard(
@@ -73,8 +73,8 @@ internal fun PrayerWalkMapCard(state: AppState, modifier: Modifier = Modifier, o
                     when {
                         n > 0 && faith -> "%,d places prayed for so far. Walk and pray for your neighborhood.".format(n)
                         n > 0 -> "%,d kind wishes so far. Walk and wish your neighborhood well.".format(n)
-                        faith -> "Walk and pray for what you pass: schools, hospitals, churches and your neighbors' streets."
-                        else -> "Walk and send a kind wish to what you pass: schools, hospitals, parks and your neighbors' streets."
+                        faith -> "Walk and pray for what you pass: schools, churches, parks and your neighbors' streets."
+                        else -> "Walk and send a kind wish to what you pass: schools, parks, libraries and your neighbors' streets."
                     },
                     color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp
                 )
@@ -88,7 +88,7 @@ internal fun PrayerWalkMapCard(state: AppState, modifier: Modifier = Modifier, o
 /** Prayer walk map on or off for this walk, and reading prayers aloud. Outdoor walks only (it needs GPS). */
 @Composable
 internal fun PrayerWalkToggle(state: AppState, on: Boolean, onChange: (Boolean) -> Unit, onAloud: (Boolean) -> Unit, onLocked: () -> Unit) {
-    val faith = state.user.contentMode.isFaith
+    val faith = com.holysteps.app.data.fitnessFaithFull(state)   // Faith in Fitness: prayers only at Full
     val locked = !state.user.canUse(Feature.PRAYER_WALK_MAP)
     GlassCard(Modifier.fillMaxWidth().then(if (locked) Modifier.lockedLook() else Modifier), color = PrayerAccent.copy(alpha = if (on && !locked) 0.14f else 0.06f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -97,8 +97,8 @@ internal fun PrayerWalkToggle(state: AppState, on: Boolean, onChange: (Boolean) 
             Column(Modifier.weight(1f)) {
                 Text(PrayerWords.featureName(faith), color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(
-                    if (faith) "A short prayer for each place you pass: schools, hospitals, churches and your neighbors' streets."
-                    else "A kind wish for each place you pass: schools, hospitals, parks and your neighbors' streets.",
+                    if (faith) "A short prayer for each place you pass: schools, churches, parks and your neighbors' streets."
+                    else "A kind wish for each place you pass: schools, parks, libraries and your neighbors' streets.",
                     color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
                 )
                 if (locked) Text("🔒 ${Feature.PRAYER_WALK_MAP.planLabel(faith)} plan", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -124,8 +124,8 @@ internal fun PrayerWalkToggle(state: AppState, on: Boolean, onChange: (Boolean) 
 private fun waitingLine(status: PrayerStatus, faith: Boolean): String = when (status) {
     PrayerStatus.WAITING_GPS -> "Finding where you are…"
     PrayerStatus.LOADING -> "Looking up the places around you…"
-    PrayerStatus.READY -> if (faith) "Walk on. A prayer will come up as you pass a school, a hospital, a church or a neighbor's street."
-        else "Walk on. A kind wish will come up as you pass a school, a hospital, a park or a neighbor's street."
+    PrayerStatus.READY -> if (faith) "Walk on. A prayer will come up as you pass a school, a church, a park or a neighbor's street."
+        else "Walk on. A kind wish will come up as you pass a school, a park, a library or a neighbor's street."
     PrayerStatus.OFFLINE -> if (faith) "Places can't be looked up right now, so you'll get a prayer for the homes around you every few minutes."
         else "Places can't be looked up right now, so you'll get a kind wish for the homes around you every few minutes."
 }

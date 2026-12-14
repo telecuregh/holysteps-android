@@ -150,8 +150,8 @@ fun MindScreen(
         val achieved = state.prayerRequests.count { it.answered }
         // Same grouping as the Faith tab: something to listen to, help for the mind, reflecting, and people.
         ToolSection("Listen", listOf(
-            ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Calm Sessions", "Breathing, sleep and focus", null, onNavigateToAudio),
-            ToolItem(Icons.Default.Bedtime, HarmonyRingMind, "Sleep stories", "Stories and wind-downs for sleep") { onNavigate("sleep") }
+            ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Stillness sessions", "Breathing, sleep and focus", null, onNavigateToAudio),
+            ToolItem(Icons.Default.Bedtime, HarmonyRingMind, "Bedtime stories", "Stories and wind-downs for sleep") { onNavigate("sleep") }
         ))
         Spacer(Modifier.height(14.dp))
         SectionHeader("Mind and mood")

@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import com.holysteps.app.data.AppState
 import com.holysteps.app.data.AppViewModel
 import com.holysteps.app.data.COMPLETE_EXTRAS
+import com.holysteps.app.data.COUPLE_LINES
+import com.holysteps.app.data.COUPLE_SUBTITLE
 import com.holysteps.app.data.PaywallReason
 import com.holysteps.app.data.Plan
 import com.holysteps.app.data.UserProfile
@@ -51,37 +53,37 @@ import java.util.Locale
 /** Words under the title for each thing that can open the paywall, naming the plan that opens it. */
 internal fun webPaywallMessage(reason: PaywallReason, faith: Boolean, user: UserProfile? = null): String = when (reason) {
     PaywallReason.AI_CHAT_LIMIT -> "You've used your free questions.\n" + (if (faith) "Unlimited faith guidance" else "Unlimited coaching") + " comes with every plan."
-    PaywallReason.PREMIUM_DEVOTIONAL -> if (faith) "Devotional plans are part of the Faith plan." else "Guided plans are part of the Calm plan."
+    PaywallReason.PREMIUM_DEVOTIONAL -> if (faith) "Devotional plans are part of the Faith plan." else "Guided plans are part of the Stillness plan."
     PaywallReason.PREMIUM_AUDIO, PaywallReason.SANCTUARY ->
-        if (faith) "The full Sanctuary, every journey and soundscape,\nis part of the Faith plan." else "Every calm session and soundscape\nis part of the Calm plan."
-    PaywallReason.PREMIUM_JOURNEY -> if (faith) "Every Bible journey is part of the Faith plan." else "Every walking journey is part of the Calm plan."
-    PaywallReason.PREMIUM_VERSES -> if (faith) "Every Scripture memory verse\nis part of the Faith plan." else "More of this is part of the Calm plan."
-    PaywallReason.FAMILY_RELAY -> if (faith) "Family Faith Relay is part of the Faith plan." else "The Family Relay is part of the Calm plan."
+        if (faith) "The full Sanctuary, every journey and soundscape,\nis part of the Faith plan." else "Every calm session and soundscape\nis part of the Stillness plan."
+    PaywallReason.PREMIUM_JOURNEY -> if (faith) "Every Bible journey is part of the Faith plan." else "Every walking journey is part of the Stillness plan."
+    PaywallReason.PREMIUM_VERSES -> if (faith) "Every Scripture memory verse\nis part of the Faith plan." else "More of this is part of the Stillness plan."
+    PaywallReason.FAMILY_RELAY -> if (faith) "Family Faith Relay is part of the Faith plan." else "The Family Relay is part of the Stillness plan."
     PaywallReason.ADAPTIVE_COACH -> "The Adaptive Coach is part of the Fitness plan:\nit learns your sleep, stress and week."
     PaywallReason.CAMERA_FORM_COACH -> "The Camera Form Coach is part of the Fitness plan."
-    PaywallReason.WALK_PLUS -> "Guided walk plans and month and year statistics\nare part of the Fitness plan."
+    PaywallReason.WALK_PLUS -> "Guided walk plans and every walk insight\nare part of the Fitness plan."
     PaywallReason.WALK_AI_CHECK -> "A written check on every walk\nis part of the Fitness plan."
     PaywallReason.REAL_STAKES_CHALLENGE -> "Commitment challenges are part of the Fitness plan."
-    PaywallReason.WEARABLE_INSIGHTS -> "Sleep and heart insights from your ring or watch\ncome with the Fitness or Men's Health plan. Steps stay free."
+    PaywallReason.WEARABLE_INSIGHTS -> "Sleep and heart insights from your ring or watch\ncome with the Fitness or Wellness plan. Steps stay free."
     PaywallReason.CYCLE_INSIGHTS, PaywallReason.CYCLE_EXPORT -> "Every cycle phase insight and your doctor report\nare part of the ${user?.nameOf(Plan.CYCLE) ?: "Cycle"} plan."
-    PaywallReason.PARTNER_COACHING -> "Partner coaching is part of the Women's Health and Men's Health plans."
+    PaywallReason.PARTNER_COACHING -> "Partner coaching is part of the Cycle and Wellness plans."
     PaywallReason.TRENDS -> when (user?.gender) {
         UserGender.FEMALE -> "Your full Life and Health Trends\ncome with the ${user.nameOf(Plan.CYCLE)} plan."
-        UserGender.MALE -> "Your full Life and Health Trends\ncome with the Men's Health plan."
-        else -> "Your full Life and Health Trends\ncome with the Women's Health or Men's Health plan."
+        UserGender.MALE -> "Your full Life and Health Trends\ncome with the Wellness plan."
+        else -> "Your full Life and Health Trends\ncome with the Cycle or Wellness plan."
     }
-    PaywallReason.MENS_HEALTH -> "The men's health plan is part of the Men's Health plan."
-    PaywallReason.MENS_MIND_AUDIO -> "The full Men's Mental Health audio library\nis part of the Men's Health plan. Two of each stay free."
-    PaywallReason.WOMEN_MIND_AUDIO -> "The full Women's Mental Health audio library\nis part of the Women's Health plan. Two of each stay free."
-    PaywallReason.PRAYER_WALK_MAP -> if (faith) "The Prayer walk map is part of the Faith plan:\na short prayer for each place you pass." else "The Kindness walk map is part of the Calm plan:\na kind wish for each place you pass."
+    PaywallReason.MENS_HEALTH -> "The men's health plan is part of the Wellness plan."
+    PaywallReason.MENS_MIND_AUDIO -> "The full Men's Mental Health audio library\nis part of the Wellness plan. Two of each stay free."
+    PaywallReason.WOMEN_MIND_AUDIO -> "The full Women's Mental Health audio library\nis part of the Cycle plan. Two of each stay free."
+    PaywallReason.PRAYER_WALK_MAP -> if (faith) "The Prayer walk map is part of the Faith plan:\na short prayer for each place you pass." else "The Kindness walk map is part of the Stillness plan:\na kind wish for each place you pass."
     PaywallReason.LIVE_ROOMS -> "Hosting live rooms and group walks\ncomes with every plan. Joining is free."
     PaywallReason.BIBLE_AUDIO -> if (faith) "Listening to the Bible is free, every chapter.\nPlans add the rest of HolySteps." else "Listening is free.\nPlans add the rest of HolySteps."
     PaywallReason.HABIT_CIRCLES -> "Custom habit circles come with Complete."
     PaywallReason.HABIT_CIRCLE_LIMIT -> "Lead up to 3 habit circles with any plan,\nor 10 with Complete."
-    PaywallReason.BABY_TRACKER -> "The baby tracker comes with the Women's Health or Men's Health plan:\nfeeds, sleep, diapers, growth and milestones."
-    PaywallReason.BODY_ENERGY -> "The body & energy log comes with the Women's Health or Men's Health plan:\nyour energy, pain and rest days."
-    PaywallReason.HYMNS -> if (faith) "Every hymn and worship song\nis part of the Faith plan." else "This is part of the Calm plan."
-    PaywallReason.BIBLE_NOTES -> if (faith) "Verse images are part of the Faith plan.\nReading, highlights and notes stay free." else "This is part of the Calm plan."
+    PaywallReason.BABY_TRACKER -> "The baby tracker comes with the Cycle or Wellness plan:\nfeeds, sleep, diapers, growth and milestones."
+    PaywallReason.BODY_ENERGY -> "The body & energy log comes with the Cycle or Wellness plan:\nyour energy, pain and rest days."
+    PaywallReason.HYMNS -> if (faith) "Every hymn and worship song\nis part of the Faith plan." else "This is part of the Stillness plan."
+    PaywallReason.BIBLE_NOTES -> if (faith) "Verse images are part of the Faith plan.\nReading, highlights and notes stay free." else "This is part of the Stillness plan."
     PaywallReason.CREATE_GROUP -> if (faith) "Groups, circles and posting on the prayer wall\ncome with any plan." else "Groups, circles and posting on the wall\ncome with any plan."
     PaywallReason.CHURCH -> if (faith) "Your church comes with Complete,\nor a seat on your church's own plan." else "Your community comes with Complete,\nor a seat on its own plan."
     PaywallReason.JOURNAL_LIMIT -> "Your older entries are safe.\nEvery plan opens your whole journal."
@@ -116,14 +118,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
     var showRedeem by remember { mutableStateOf(false) }
     if (showRedeem) RedeemCodeDialog(viewModel, appState, onDismiss = { showRedeem = false })
 
-    val chooseOptions = user.plansToOffer()
-    val initialChooseKeys = remember(user.gender, user.goals, faith) {
-        (user.fittingPlans() + chooseOptions).distinct().take(2).map { it.key }
-    }
-    var chooseTwoKeys by rememberSaveable(user.gender, faith) { mutableStateOf(initialChooseKeys) }
-    val chosenTwo = chooseTwoKeys.mapNotNull { Plan.fromKey(it) }.toSet()
-
-    fun buy(item: WebStore.Item) = viewModel.buyOnWebsite(item, gift, if (item.isChooseTwo) chosenTwo else emptySet())
+    fun buy(item: WebStore.Item) = viewModel.buyOnWebsite(item, gift)
 
     // Every subscription sold inside the Play build uses Google Play Billing. A card is purchasable only after Play
     // returns the exact product/base-plan price; website prices are never used as a Play fallback.
@@ -133,6 +128,8 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
     fun priceOf(item: WebStore.Item): String = if (playBilling) playPrice(item) ?: "Unavailable" else item.priceText
     fun priceLine(item: WebStore.Item): String =
         if (playBilling && !inPlayCatalog(item)) "Unavailable in Google Play" else priceOf(item) + item.term.per
+    // Complete in Google Play replaces at most one Play plan: anything else keeps renewing, so it isn't an "upgrade" then.
+    val playReplacesAll = !playBilling || viewModel.playCompleteReplacesAll(running.size, appState.sharedPlan != null)
     fun playAvailabilityNote(item: WebStore.Item): String =
         if (inPlayCatalog(item)) playNote(item) else "This option isn't available from Google Play yet."
 
@@ -180,8 +177,8 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 yearlySave = if (term == WebStore.Term.YEAR) savePercent(WebStore.complete(WebStore.Term.MONTH), complete) else null,
                 lines = Plan.entries.map { "${it.emoji} ${user.nameOf(it)}: ${it.taglineFor(faith).lowercase(Locale.US)}" } + COMPLETE_EXTRAS,
                 note = if (playClosed) null else if (maxed && !gift) "You're on Complete — it renews until you cancel."
-                    else if (playBilling) playAvailabilityNote(complete) else buyLine(acct, user.planEnds, complete, now, running),
-                button = when { playClosed -> null; playBilling && (maxed || !inPlayCatalog(complete)) -> null; playBilling -> playLabel(priceOf(complete), ownsAny, toComplete = true); gift -> buyLabel(complete, appState, gift); maxed -> null; ownsAny -> upgradeLabel(complete, appState, toComplete = true); else -> buyLabel(complete, appState, gift) }, enabled = inPlayCatalog(complete) && canBuy(acct, user.planEnds, complete, now, appState),
+                    else if (playBilling) (if (ownsAny && !playReplacesAll && inPlayCatalog(complete)) PLAY_COMPLETE_KEEPS_OTHERS else playAvailabilityNote(complete)) else buyLine(acct, user.planEnds, complete, now, running),
+                button = when { playClosed -> null; playBilling && (maxed || !inPlayCatalog(complete)) -> null; playBilling -> playLabel(priceOf(complete), ownsAny && playReplacesAll, toComplete = true); gift -> buyLabel(complete, appState, gift); maxed -> null; ownsAny -> upgradeLabel(complete, appState, toComplete = true); else -> buyLabel(complete, appState, gift) }, enabled = inPlayCatalog(complete) && canBuy(acct, user.planEnds, complete, now, appState),
                 onBuy = { buy(complete) },
                 modifier = Modifier.padding(horizontal = 20.dp)
             ) {
@@ -189,49 +186,6 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                     val two = WebStore.complete(WebStore.Term.TWO_YEARS)
                     Text("Or 2 years for ${two.priceText} (about ${money(two.priceUsd / 24)} a month)", color = PurpleText, fontSize = 13.sp,
                         modifier = Modifier.padding(top = 8.dp).clickable(enabled = !appState.webCheckoutBusy) { buy(two) })
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            val chooseTwo = remember(term, priceVersion) { WebStore.chooseTwo(term) }
-            OfferCard(
-                sale = if (playBilling) null else chooseTwo,
-                emoji = "✌️", title = "Choose 2", subtitle = "Any two plans, one subscription",
-                price = priceLine(chooseTwo), highlight = !maxed && user.fittingPlans().size >= 2,
-                badge = if (running.size == 2 && chosenTwo == running) "YOUR TWO" else "FLEXIBLE",
-                yearlySave = if (term == WebStore.Term.YEAR) savePercent(WebStore.chooseTwo(WebStore.Term.MONTH), chooseTwo) else null,
-                lines = listOf("One renewal date and one receipt", "Upgrade to Complete whenever you want everything"),
-                note = when {
-                    chosenTwo.size != 2 -> "Choose exactly two plans."
-                    playBilling -> playAvailabilityNote(chooseTwo)
-                    else -> "Selected: ${chosenTwo.sortedBy { it.ordinal }.joinToString(" + ") { user.nameOf(it) }}. Renews until you cancel."
-                },
-                button = if (maxed && !gift) null else when {
-                    playBilling && !inPlayCatalog(chooseTwo) -> null
-                    playBilling -> if (ownsAny) "Change to Choose 2 · ${priceOf(chooseTwo)}" else "Subscribe · ${priceOf(chooseTwo)}"
-                    gift -> "Buy Choose 2 as a gift · ${chooseTwo.priceText}"
-                    ownsAny -> "Change to Choose 2 · ${chooseTwo.priceText}"
-                    else -> "Choose my two · ${chooseTwo.priceText}"
-                },
-                enabled = inPlayCatalog(chooseTwo) && !appState.webCheckoutBusy && chosenTwo.size == 2,
-                onBuy = { buy(chooseTwo) },
-                modifier = Modifier.padding(horizontal = 20.dp)
-            ) {
-                Spacer(Modifier.height(8.dp))
-                chooseOptions.forEach { p ->
-                    val selected = p.key in chooseTwoKeys
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            chooseTwoKeys = when {
-                                selected -> chooseTwoKeys - p.key
-                                chooseTwoKeys.size < 2 -> chooseTwoKeys + p.key
-                                else -> chooseTwoKeys.drop(1) + p.key
-                            }
-                        },
-                        label = { Text("${p.emoji} ${user.nameOf(p)}") },
-                        modifier = Modifier.padding(end = 6.dp)
-                    )
                 }
             }
 
@@ -289,11 +243,10 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 // only to someone already on one.
                 if (!playBilling || mine(fam)) OfferCard(
                     sale = fam,
-                    emoji = "💍", title = "Couple", subtitle = "Complete for 2 people",
+                    emoji = "💞", title = "Couple", subtitle = COUPLE_SUBTITLE,
                     price = fam.priceText + "/yr", highlight = mine(fam), badge = if (mine(fam)) "YOUR PLAN" else "Best for couples",
-                    lines = listOf("Complete for both of you: all four plans", "Women's Health for her and Men's Health for him, with partner coaching",
-                        "One code: each of you redeems it on your own phone"),
-                    note = if (gift) "Sent to you by email as a gift code." else mineNote(fam) ?: "On for you as soon as you pay, with 1 more place to share.",
+                    lines = COUPLE_LINES,
+                    note = if (gift) "Sent to you by email as a gift code." else mineNote(fam) ?: "On for you as soon as you pay, with 1 more place to share. Renews until you cancel.",
                     button = if (playClosed || playBilling || (mine(fam) && !gift)) null else buyLabel(fam, appState, gift), enabled = !appState.webCheckoutBusy, onBuy = { buy(fam) }
                 )
                 val family = WebStore.FAMILY   // up to 6 people (yearly only)
@@ -302,7 +255,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                     emoji = "🏡", title = "Family", subtitle = "Complete for up to ${family.seats} people",
                     price = family.priceText + "/yr", highlight = mine(family), badge = if (mine(family)) "YOUR PLAN" else null,
                     lines = listOf("Complete for everyone: all four plans", "One code: each person redeems it on their own phone"),
-                    note = if (gift) "Sent to you by email as a gift code." else mineNote(family) ?: "On for you as soon as you pay, with ${family.seats - 1} more places to share.",
+                    note = if (gift) "Sent to you by email as a gift code." else mineNote(family) ?: "On for you as soon as you pay, with ${family.seats - 1} more places to share. Renews until you cancel.",
                     button = if (playClosed || playBilling || (mine(family) && !gift)) null else buyLabel(family, appState, gift), enabled = !appState.webCheckoutBusy, onBuy = { buy(family) }
                 )
                 // Church & groups aren't sold by self-checkout: a church contacts us and we set the plan up and bill the
@@ -359,6 +312,23 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             appState.webCheckoutMessage?.let { Notice(it) }
             appState.playCheckout?.let { pc -> WebStore.ALL_ITEMS.firstOrNull { it.id == pc.itemId }?.let { item -> PlayCheckoutDialog(viewModel, appState, item, pc) } }
 
+            // Restore purchases (Google Play build): runs the same check as every start, and says what it found here.
+            if (PaywallRestore.shown(com.holysteps.app.data.WebPayments.STORE)) {
+                var restoreTapped by rememberSaveable { mutableStateOf(false) }
+                DisposableEffect(Unit) { onDispose { viewModel.dismissBillingMessage() } }
+                Spacer(Modifier.height(14.dp))
+                OutlinedButton(
+                    onClick = { restoreTapped = true; viewModel.restorePurchases() },
+                    enabled = !appState.billingRestoring,
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, HarmonyGoldEdge.copy(alpha = 0.5f)),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).defaultMinSize(minHeight = 48.dp)
+                ) { Text(PaywallRestore.label(appState.billingRestoring), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+                Text(PaywallRestore.HINT, color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 16.sp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp))
+                if (restoreTapped) appState.billingMessage?.let { Notice(it) }
+            }
+
             Spacer(Modifier.height(12.dp))
             Text(
                 text = "Have a license key or QR code?", color = PurpleText, fontSize = 13.sp,
@@ -381,9 +351,14 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 else if (playBilling) "Billed by Google Play in your currency when you buy. Plans renew automatically every month or year until you cancel in Google Play (Play Store → Payments & subscriptions). "
                 else "You're charged when you buy. Plans are paid by card (secure checkout by Stripe) and renew automatically at the same price, every month or year, until you cancel. " +
                     "Cancel anytime at holysteps.org/manage and keep your plan to the end of the time you've paid for. ") +
-                    "Free forever: steps and walks, " +
-                    (if (faith) "the whole Bible to read and listen to, the weekly sermon, the daily devotional, reading the prayer wall, Scripture duels, " else "") +
-                    "Freedom support, period tracking, a safety circle with SOS. Groups and circles come with any plan; your church with Complete.",
+                    "Groups and circles come with any plan; your church with Complete.",
+                color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 17.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+            )
+            // What's free forever: the same words as holysteps.org (FreeForever).
+            Spacer(Modifier.height(6.dp))
+            Text(
+                com.holysteps.app.data.FreeForever.sentence(faith),
                 color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 17.sp,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
             )
@@ -473,13 +448,21 @@ private fun YourPlansLine(appState: AppState, now: Long) {
     val user = appState.user
     val faith = user.contentMode.isFaith
     val running = user.runningPlans(now)
+    // The free week: its badge, not "Complete runs until".
+    val freeWeekEnd = com.holysteps.app.data.FreeWeek.runningEnd(user, now)
+    if (freeWeekEnd > 0L) {
+        Spacer(Modifier.height(10.dp))
+        FreeWeekBadge(freeWeekEnd)
+    }
     val lines = buildList {
         appState.sharedPlan?.let { sp -> add("Your ${sp.title} · ${sp.seatsUsed} of ${sp.seats} places used") }
-        if (running.containsAll(Plan.ALL) && Plan.entries.map { user.planEnds[it] }.distinct().size == 1) {
-            add("Complete runs until ${longDate(user.planEnds[Plan.FAITH])}.")
-        } else {
-            // The other spouse's plan in a Couple plan (Cycle for him, Wellness for her) isn't theirs to see here.
-            Plan.entries.filter { it in running && !user.planIsForOthers(it) }.forEach { add("${user.nameOf(it)} runs until ${longDate(user.planEnds[it])}.") }
+        if (freeWeekEnd == 0L) {
+            if (running.containsAll(Plan.ALL) && Plan.entries.map { user.planEnds[it] }.distinct().size == 1) {
+                add("Complete runs until ${longDate(user.planEnds[Plan.FAITH])}.")
+            } else {
+                // The other spouse's plan in a Couple plan (Cycle for him, Wellness for her) isn't theirs to see here.
+                Plan.entries.filter { it in running && !user.planIsForOthers(it) }.forEach { add("${user.nameOf(it)} runs until ${longDate(user.planEnds[it])}.") }
+            }
         }
         if (user.planRank() > 0 && WebStore.termRunning(appState.planAccount, now)) {
             add("Your ${user.planName(now).takeIf { running.isEmpty() } ?: "earlier"} plan runs until ${longDate(appState.planAccount.premiumExpiresAt)}.")
@@ -488,6 +471,29 @@ private fun YourPlansLine(appState: AppState, now: Long) {
     if (lines.isEmpty()) return
     Spacer(Modifier.height(10.dp))
     lines.forEach { Text(it, color = Color(0xFFFCD34D), fontSize = 13.sp, textAlign = TextAlign.Center) }
+}
+
+/**
+ * The plans screen's "Restore purchases", in the Google Play build (a Play purchase lives on the Google account; the
+ * website build's plans come back by signing in or redeeming the emailed code). Matches holysteps.org/support.
+ */
+internal object PaywallRestore {
+    const val LABEL = "Restore purchases"
+    const val CHECKING = "Checking Google Play…"
+    const val HINT = "Bought a plan in Google Play before? Use the same Google account, then tap Restore purchases."
+    fun shown(store: String): Boolean = store == "play"
+    fun label(restoring: Boolean): String = if (restoring) CHECKING else LABEL
+}
+
+/** "Free week · ends Dec 17": a small badge while the free week runs (Profile, the plans screen). */
+@Composable
+internal fun FreeWeekBadge(endsAt: Long, modifier: Modifier = Modifier) {
+    val text = remember(endsAt) { com.holysteps.app.data.FreeWeek.badge(endsAt) }
+    Box(
+        modifier.clip(RoundedCornerShape(50)).background(GoldPrimary.copy(alpha = 0.14f))
+            .border(1.dp, GoldPrimary.copy(alpha = 0.55f), RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 5.dp)
+    ) { Text(text, color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 @Composable
@@ -650,6 +656,9 @@ private fun playLabel(price: String, ownsAny: Boolean, toComplete: Boolean = fal
     ownsAny -> "Add · $price"
     else -> "Subscribe · $price"
 }
+
+/** Play Billing, Complete for someone whose other plans would not be replaced (so nobody pays twice by surprise). */
+private const val PLAY_COMPLETE_KEEPS_OTHERS = "Complete from Google Play is a new subscription. Your other plans keep renewing until you cancel them where you bought them."
 
 /** Play Billing: the line under a plan's button. */
 private fun playNote(item: WebStore.Item): String =

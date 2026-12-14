@@ -73,7 +73,7 @@ fun CycleLogScreen(onBack: () -> Unit) {
     val todayMood = moods.lastOrNull { it.first == today }?.second
     val recent = moods.takeLast(14)
 
-    DetailScreen("🌸 CYCLE", "Mood and tests", "Two quick logs that help you and your doctor see patterns. Private: they stay on your phone.", PinkCycle, onBack) {
+    DetailScreen("🌸 CYCLE", "Mood and tests", "Two quick logs that help you and your doctor see patterns. Private: they stay on your phone. If you turn on backup they go in it, locked with your recovery code — and sealed with a second key your phone keeps if you also turn on email recovery.", PinkCycle, onBack) {
         GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
             Text("How is your mood today?", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
@@ -118,7 +118,7 @@ fun CycleLogScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     when (r) {
-                        "Positive" -> "A positive home test is very likely right. Call a doctor or clinic to confirm and start prenatal care. Tap \"🤰 Pregnancy\" at the top of the Women tab for the kick counter, contraction timer and appointments."
+                        "Positive" -> "A positive home test is very likely right. Call a doctor or clinic to confirm and start prenatal care. Tap \"🤰 Pregnancy\" at the top of the Cycle tab for the kick counter, contraction timer and appointments."
                         "Faint line" -> "Any line, even a faint one, usually means pregnant, if it showed within the time on the box. Test again in 2 to 3 days with first-morning urine, and see a doctor to confirm."
                         "Invalid" -> "An invalid test can't be read. Use a new test and follow the box instructions."
                         else -> "Testing early can miss a pregnancy. If your period hasn't come, test again in a few days with first-morning urine. If it is still missing, see a doctor."

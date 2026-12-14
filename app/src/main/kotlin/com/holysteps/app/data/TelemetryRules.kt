@@ -13,7 +13,7 @@ object ScreenKeys {
     /** The server's allowlist. Anything else is stored as "other" there, and sent as [OTHER] from here. */
     val ALLOWLIST: Set<String> = setOf(
         "home", "faith", "bible", "bible_reader", "bible_studies", "journeys", "devotionals", "sermon", "prayer", "prayer_list", "prayer_garden",
-        "verse_memory", "duels", "quiz", "hymns", "music", "sanctuary", "listen", "declarations", "sleep", "kids", "true_stories",
+        "verse_memory", "duels", "duel_challenge", "quiz", "hymns", "music", "sanctuary", "listen", "declarations", "sleep", "true_stories",
         "fitness", "walk", "workout", "form_coach", "programs", "challenges", "leagues", "rewards", "community", "circles",
         "testimonies", "church", "live_rooms", "profile", "settings", "plans", "paywall", "account", "backup", "link_computer",
         "search", "notifications", "onboarding", "signin", "wellness", "calm", "breathe", "mens", "womens", HEALTH, OTHER,
@@ -30,6 +30,15 @@ object ScreenKeys {
         "vitality", "mind", "mind_talks", "mind_tracks", "mind_track", "men_mood", "men_care",
         "blood_pressure", "numbers", "temperature", "headaches", "body", "trends", "health_connect", "calm_check", "food_water",
         "weekly_report", "health_helper", "about_you", "whole_you", "check_in", "doctor_summary", "outcome_journey",
+        // The men's health hub (age-aware checkups, energy and practical health guidance). It was the one health area
+        // that still reached the screen timeline, as "mens" — the privacy policy says EVERY health area is never
+        // recorded, so it belongs here with the rest. keyFor checks isHealthBase before the KEYS map, so the
+        // "mens_health" to "mens" entry below is now unreachable and kept only so the route stays documented.
+        "mens_health",
+        // Teen Mode's My Cycle, Teen Body & Mind and its content packs (puberty, body image, sleep).
+        "teen_cycle", "teen_body", "teen_pack", "teen_item",
+        // Freedom for teens (habits and addiction), masked like the adult Freedom.
+        "teen_freedom",
     )
     private val HEALTH_PREFIXES = listOf(
         "cycle", "freedom", "preg", "np_", "baby", "menopause", "postpartum", "mind_", "mood", "symptom", "medic",
@@ -48,16 +57,19 @@ object ScreenKeys {
         "bible" to "bible_reader", "bible_highlights" to "bible", "reading_together" to "bible", "ancient" to "bible",
         "bible_studies" to "bible_studies", "bible_hard_days" to "bible_studies", "bible_quiz" to "quiz",
         "sermon_notes" to "sermon", "bible_sermons" to "sermon", "sermon_topics" to "sermon", "true_stories" to "true_stories",
-        "church" to "church", "duels" to "duels", "testimony_wall" to "testimonies", "live_room" to "live_rooms",
+        "church" to "church", "duels" to "duels", "duel_challenge" to "duel_challenge", "testimony_wall" to "testimonies", "live_room" to "live_rooms",
         "music" to "music", "music_mine" to "music", "music_hymns" to "hymns",
-        "sleep" to "sleep", "kids" to "kids", "kids_mode" to "kids", "breath_pace" to "breathe",
+        "sleep" to "sleep", "breath_pace" to "breathe",
+        // Kids profiles are never named (COPPA, teen legal package §4.1): "kids" and "kids_mode" are OTHER.
         "spatial_sanctuary" to "sanctuary",
-        "walk_session" to "walk", "walk_live" to "walk", "walk_summary" to "walk", "walk_stats" to "walk", "walk_tracking" to "walk",
+        "walk_session" to "walk", "walk_live" to "walk", "walk_summary" to "walk", "walk_stats" to "walk", "walk_tracking" to "walk", "map_privacy" to "walk",
         "prayer_walk" to "walk", "mindful_walk" to "walk", "journeys" to "journeys", "bible_walk" to "walk", "season" to "walk",
         "safety" to "walk", "adaptive_coach" to "fitness", "coach" to "workout", "coach_routine" to "workout",
         "strength_log" to "workout", "form_coach" to "form_coach", "programs" to "programs", "program" to "programs",
         "challenges" to "challenges", "family_relay" to "challenges", "leagues" to "leagues", "faith_leagues" to "leagues",
-        "habit_circles" to "circles",
+        "habit_circles" to "circles", "faith_family" to "community",
+        "teen_mode" to "settings", "teen_plans" to "plans", "teen_family" to "plans", "teen_youth" to "faith",
+        "teen_walk_pray" to "walk", "teen_phone_fast" to "faith", "teen_seasons" to "faith",
     )
 
     /** The first part of a route: "sanctuary/{id}" and "walk_live?go={go}" give "sanctuary" and "walk_live". */
@@ -94,11 +106,11 @@ object ScreenKeys {
         if (j.startsWith("breath_") || j.startsWith("wbreath_")) return "breathe"
         if (j.startsWith("sermon_hope_") || HopeStories.byId(j) != null) return "true_stories"
         if (j.startsWith("sermon_") || j.startsWith("lib_sermon_")) return "sermon"
-        if (j.startsWith("lib_kids_story_")) return "kids"
+        if (j.startsWith("lib_kids_story_")) return OTHER
         val journey = sanctuaryJourneyById(j)
         return when (journey?.moment) {
             SanctuaryMoment.CYCLE, SanctuaryMoment.MENOPAUSE -> HEALTH
-            SanctuaryMoment.KIDS -> "kids"
+            SanctuaryMoment.KIDS -> OTHER
             else -> if (SleepLibrary.isSleep(j)) "sleep" else "sanctuary"
         }
     }
@@ -188,6 +200,15 @@ object TelemetryRules {
         "com.sec.android.app.samsungapps" -> "galaxy"
         else -> "sideload"
     }
+
+    /**
+     * Pure: is the screen timeline on? [saved] is this switch's own answer (null: never touched), [oldChoice] the old
+     * "Share how I use HolySteps" answer. Off unless the person said yes (privacy promise: off by default).
+     */
+    fun timelineOn(saved: Boolean?, oldChoice: Boolean?): Boolean = saved ?: (oldChoice == true)
+
+    /** Pure: the model's friendly name for the hello, from the model code alone (never the phone's own name). */
+    fun modelName(manufacturer: String?, model: String?): String? = friendlyName(manufacturer, model, null)
 
     /** Pure: a tablet is 600 dp or wider at its narrowest. */
     fun deviceClass(smallestScreenWidthDp: Int): String = if (smallestScreenWidthDp >= 600) "tablet" else "phone"

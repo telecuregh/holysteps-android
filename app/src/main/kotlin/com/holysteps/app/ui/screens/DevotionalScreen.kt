@@ -336,13 +336,21 @@ val ALL_PLANS = listOf(WOMEN_STRENGTH_PLAN, MEN_STRENGTH_PLAN, FOUNDATIONS_PLAN)
 fun plansFor(gender: UserGender): List<DevotionalPlan> =
     ALL_PLANS.filter { it.forGender == null || gender == UserGender.UNSET || it.forGender == gender }
 
+/** Pure: the plan being read, or (none chosen yet) the first plan for this person, as the Devotional screen shows it. */
+fun activeDevotionalPlan(planId: String?, gender: UserGender): DevotionalPlan = ALL_PLANS.find { it.id == planId } ?: plansFor(gender).first()
+
+/** Pure: the plan's last day is done ([devotionalDay] is the next day to read). Nothing more to complete until another plan is chosen. */
+fun devotionalPlanFinished(devotionalDay: Int, planDays: Int): Boolean = devotionalDay > planDays
+
 // ─────────────────────────────────────────────
 // Screen
 // ─────────────────────────────────────────────
 
 @Composable
-fun DevotionalScreen(viewModel: AppViewModel, state: AppState) {
-    val activePlan = ALL_PLANS.find { it.id == state.activeDevotionalPlanId } ?: plansFor(state.user.gender).first()
+fun DevotionalScreen(viewModel: AppViewModel, state: AppState, onBack: (() -> Unit)? = null) {
+    val activePlan = activeDevotionalPlan(state.activeDevotionalPlanId, state.user.gender)
+    // Every day of the plan is read: it stays finished (no "Complete Day 30" and its points again every day).
+    val finished = devotionalPlanFinished(state.devotionalDay, activePlan.days.size)
     // After today's day is done, keep showing it (the next one opens tomorrow) instead of jumping ahead.
     val currentDay = (if (state.devotionalReadToday) state.devotionalDay - 1 else state.devotionalDay).coerceIn(1, activePlan.days.size)
     val dayContent = activePlan.days.getOrNull(currentDay - 1)
@@ -369,7 +377,7 @@ fun DevotionalScreen(viewModel: AppViewModel, state: AppState) {
     // Reading the day to the bottom (after half a minute with it) completes it: no button needed, though it stays.
     val devoList = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(currentDay, state.devotionalReadToday) {
-        if (state.devotionalReadToday) return@LaunchedEffect
+        if (state.devotionalReadToday || finished) return@LaunchedEffect
         val opened = System.currentTimeMillis()
         androidx.compose.runtime.snapshotFlow {
             val info = devoList.layoutInfo
@@ -377,7 +385,7 @@ fun DevotionalScreen(viewModel: AppViewModel, state: AppState) {
         }.first { it }
         val left = 30_000L - (System.currentTimeMillis() - opened)
         if (left > 0) kotlinx.coroutines.delay(left)
-        viewModel.completeDevotionalDay()
+        viewModel.completeDevotionalDay(activePlan.days.size)
     }
 
     LazyColumn(
@@ -392,8 +400,9 @@ fun DevotionalScreen(viewModel: AppViewModel, state: AppState) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 8.dp)
+                    .padding(top = if (onBack != null) 4.dp else 48.dp, start = 20.dp, end = 20.dp, bottom = 8.dp)
             ) {
+                onBack?.let { com.holysteps.app.ui.components.ScreenBackButton(it) }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -489,7 +498,7 @@ fun DevotionalScreen(viewModel: AppViewModel, state: AppState) {
             item {
                 Spacer(Modifier.height(24.dp))
                 Box(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-                    if (state.devotionalReadToday) {
+                    if (state.devotionalReadToday || finished) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -502,15 +511,15 @@ fun DevotionalScreen(viewModel: AppViewModel, state: AppState) {
                         ) {
                             Icon(Icons.Default.Check, null, tint = GreenPrimary, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Day $currentDay done · the next one opens tomorrow", color = GreenPrimary.readable(), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(if (finished) "🎉 Plan complete!" else "Day $currentDay done · the next one opens tomorrow", color = GreenPrimary.readable(), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                         // Completed by mistake: the day and its points come back off.
-                        TextButton(onClick = { viewModel.undoDevotionalDay() }, modifier = Modifier.align(Alignment.BottomEnd).padding(top = 52.dp)) {
+                        if (state.devotionalReadToday) TextButton(onClick = { viewModel.undoDevotionalDay() }, modifier = Modifier.align(Alignment.BottomEnd).padding(top = 52.dp)) {
                             Text("Undo", color = TextMuted, fontSize = 12.sp)
                         }
                     } else {
                         Button(
-                            onClick = { viewModel.completeDevotionalDay() },
+                            onClick = { viewModel.completeDevotionalDay(activePlan.days.size) },
                             modifier = Modifier.fillMaxWidth().height(54.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)

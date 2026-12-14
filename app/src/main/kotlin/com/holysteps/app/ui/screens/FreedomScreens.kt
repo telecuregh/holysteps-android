@@ -648,8 +648,8 @@ internal fun FreedomHome(state: AppState, fs: FreedomState, onAwardPoints: (Int)
                 profile.helplines.forEach { HelplineRow(it) }
                 if (faith) {
                     HorizontalDivider(Modifier.padding(vertical = 10.dp), color = NeutralOverlay(0.08f))
-                    Text("Celebrate Recovery", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("A Christ-centered recovery group, in person or online. Find one near you.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                    Text("Christ-centered recovery groups", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Find a Christ-centered recovery group near you, in person or online.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
                     Spacer(Modifier.height(6.dp))
                     SmallAction("Find a group") { context.openWeb("https://holysteps.org/recovery") }
                 }

@@ -25,7 +25,7 @@ object BodyEnergy {
         ARTHRITIS("arthritis", "Arthritis or autoimmune (RA, OA, lupus, psoriatic)", "Arthritis", "🦴", listOf(
             Symptom("joint_pain", "Joint pain"), Symptom("swelling", "Swelling"), Symptom("stiffness", "Stiffness"),
             Symptom("fatigue", "Fatigue"), Symptom("hands", "Hands"), Symptom("knees", "Knees"), Symptom("hips", "Hips"),
-            Symptom("feet", "Feet or ankles"), Symptom("back", "Back"), Symptom("rash", "Rash"), Symptom("low_fever", "Feeling feverish"),
+            Symptom("feet", "Feet or ankles"), Symptom("back", "Back pain"), Symptom("rash", "Rash"), Symptom("low_fever", "Feeling feverish"),
         )),
         THYROID("thyroid", "Thyroid (underactive or overactive)", "Thyroid", "🦋", listOf(
             Symptom("tired", "Tired"), Symptom("cold", "Feeling cold"), Symptom("hot", "Feeling hot"),

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "required_keys_sha256": "2adfb4e7ebf712e2a8b7277b2c16bb5cb79c18a6205beae75dbfc04e93fb6aee",
+  "packs": {
+    "en": { "status": "source", "review": "source-language" },
+    "es-419": { "status": "complete", "asset": "es.json", "asset_sha256": "1345fd5f944beb74ab8be54bcefc1e56af0a62bb5751643be721272b3b448541", "review": "existing-reviewed-pack" },
+    "de": { "status": "blocked", "reason": "complete pack, automated validation, and AI-specialist review evidence required" },
+    "es-ES": { "status": "blocked", "reason": "dedicated Spain pack, automated validation, and AI-specialist review evidence required" },
+    "pt-BR": { "status": "blocked", "reason": "complete pack, automated validation, and AI-specialist review evidence required" },
+    "fr": { "status": "blocked", "reason": "complete pack, automated validation, and AI-specialist review evidence required" },
+    "fil": { "status": "blocked", "reason": "complete pack, automated validation, and AI-specialist review evidence required" },
+    "it": { "status": "blocked", "reason": "complete pack, automated validation, and AI-specialist review evidence required" }
+  }
+}

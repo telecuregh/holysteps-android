@@ -27,7 +27,11 @@ class HolyStepsApp : Application() {
     }
 
     private fun startApp() {
+        com.holysteps.app.security.AppCheckSetup.install(this)   // Firebase App Check (monitor mode), before any Firebase call
         com.holysteps.app.i18n.I18n.init(this)
+        com.holysteps.app.data.TeenMode.init(this)   // Teen Mode's age band (notifications, widget and screens read it)
+        com.holysteps.app.data.FaithFamilyFlag.load(this)
+        com.holysteps.app.data.FaithFamily.init(this) // My Faith Family: the tree on this phone (no account, no server list)
         com.holysteps.app.data.FeatureUse.init(this)   // what gets used and what breaks (only while the console allows it)
         com.holysteps.app.data.AppTelemetry.init(this) // this install's hello and screen timeline (see the Privacy Policy)
         com.holysteps.app.data.AppIntegrity.check(this)
@@ -37,6 +41,8 @@ class HolyStepsApp : Application() {
         com.holysteps.app.data.PregnancyLoss.init(this)
         PartnerSync.init(this)
         SafetyManager.init(this)
+        // Whether the short privacy promise may show without its caveat (fetched once a day; caveat until then).
+        runCatching { com.holysteps.app.data.PrivacyPromise.refreshIfStale(this) }
         com.holysteps.app.live.LiveRoomManager.init(this)
         com.holysteps.app.live.LiveNotifier.createChannel(this)
         com.holysteps.app.live.LiveRoomService.createChannel(this)
@@ -56,6 +62,7 @@ class HolyStepsApp : Application() {
         com.holysteps.app.data.BodyBasics.init(this)
         com.holysteps.app.data.BloodPressure.init(this)
         com.holysteps.app.data.BibleStudies.init(this)
+        com.holysteps.app.data.TeenNarration.init(this)   // Grace's teen packs open by id ("sanctuary/teen_dev_01")
         com.holysteps.app.data.NewParentCare.init(this)
         com.holysteps.app.data.MorningStretch.createChannel(this)
         com.holysteps.app.data.ScriptureWidget.init(this)
@@ -67,5 +74,7 @@ class HolyStepsApp : Application() {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             runCatching { com.holysteps.app.data.ReminderRearm.all(this@HolyStepsApp) }
         }
+        // The watch app follows Faith in Fitness (and the language): it hears the level from here.
+        com.holysteps.app.data.WearSync.start(this, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
     }
 }

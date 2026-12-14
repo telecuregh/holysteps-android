@@ -154,7 +154,7 @@ private fun ConnectedBody(ui: HealthSync.Ui, onSync: (force: Boolean) -> Unit, i
     ToggleRow("Steps", "Count your ring or watch's steps when they're more than your phone's (never added on top). Your daily total counts in leagues and duels as usual.", ui.useSteps) {
         HealthSync.setUseSteps(ctx, it); if (it) onSync(false)
     }
-    ToggleRow("On-device coach insights", "Use a short summary on this phone: last night's sleep, resting heart rate, HRV and recent workouts. Nothing is sent to AI.", ui.coachUse) {
+    ToggleRow("Coach insights", "Let the coach see a short summary: last night's sleep, resting heart rate, HRV and recent workouts.", ui.coachUse) {
         HealthSync.setCoachUse(ctx, it)
     }
 
@@ -228,7 +228,7 @@ fun WearableNumbers(s: HealthSnapshot, insights: Boolean = true, onUnlock: () ->
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(GoldPrimary.copy(alpha = 0.14f)).clickable(onClick = onUnlock).padding(12.dp)
         ) {
             Text("👑 Sleep, heart and your walk suggestion", color = TextPrimary, fontWeight = FontWeight.Bold)
-            Text("Last night's sleep, resting heart rate, HRV and whether today is for an easy or a normal walk come with the Fitness or Men's Health plan.",
+            Text("Last night's sleep, resting heart rate, HRV and whether today is for an easy or a normal walk come with the Fitness or Wellness plan.",
                 color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
         }
         return
@@ -312,7 +312,7 @@ fun WearableCard(onOpen: () -> Unit, modifier: Modifier = Modifier, insights: Bo
                 val (ready, _) = HealthLogic.readiness(s)
                 if (ready == Readiness.TAKE_IT_EASY) Text("🌿 Your body may want an easier walk today.", color = GoldText, fontSize = 12.sp)
             } else if (s.sleep != null || s.restingHr != null) {
-                Text("👑 Sleep and heart: with Fitness or Men's Health", color = GoldText, fontSize = 12.sp)
+                Text("👑 Sleep and heart: with Fitness or Wellness", color = GoldText, fontSize = 12.sp)
             }
         }
     }

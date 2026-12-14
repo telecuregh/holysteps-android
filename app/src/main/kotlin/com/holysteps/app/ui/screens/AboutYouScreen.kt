@@ -123,11 +123,11 @@ fun AboutYouScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
                     LinkLine("See your Vitality plan") { onNavigate("vitality") }
                 }
                 isFemale && state.user.cycleGoal == CycleGoal.PREGNANT ->
-                    { Stage("You're pregnant", "Your cycle predictions are paused. The Women tab shows your pregnancy week and what to expect."); LinkLine("Open Women") { onNavigate("cycle") } }
+                    { Stage("You're pregnant", "Your cycle predictions are paused. The Cycle tab shows your pregnancy week and what to expect."); LinkLine("Open Cycle") { onNavigate("cycle") } }
                 isFemale && state.user.cycleGoal == CycleGoal.POSTPARTUM ->
                     { Stage("You've just had a baby", "Your body and mood are adjusting. Baby blues are common in the first two weeks; if low moods last longer, the New parents check-in can help."); LinkLine("Open New parents") { onNavigate("new_parents") } }
                 isFemale && state.isPerimenopause() ->
-                    { Stage("Perimenopause", "Cycles can shift and symptoms can come and go. Logging how you feel helps you and your doctor see the pattern."); LinkLine("Open Women") { onNavigate("cycle") } }
+                    { Stage("Perimenopause", "Cycles can shift and symptoms can come and go. Logging how you feel helps you and your doctor see the pattern."); LinkLine("Open Cycle") { onNavigate("cycle") } }
                 isFemale && state.user.lastPeriodStart.isNotBlank() -> {
                     val plan = remember(state.cyclePhase) { phasePlan(state.cyclePhase) }
                     Stage("Day ${state.currentCycleDay} · ${state.cyclePhase.label} phase", plan.whyFeel)

@@ -18,7 +18,11 @@ object BlockStoreBackup {
 
     /** Keeps [code] in Block Store (replacing any older one). True when stored. */
     suspend fun save(ctx: Context, code: String): Boolean = runCatching {
-        val data = StoreBytesData.Builder().setKey(KEY).setBytes(code.toByteArray(Charsets.UTF_8)).setShouldBackupToCloud(true).build()
+        // Only let Google keep a cloud copy when Google will encrypt it end to end, which needs a screen lock.
+        // This is the recovery code itself: the one secret that opens the whole backup. On a phone with no screen
+        // lock it stays on this device, so a family Google account cannot hand it to someone else.
+        val cloudSafe = endToEnd(ctx)
+        val data = StoreBytesData.Builder().setKey(KEY).setBytes(code.toByteArray(Charsets.UTF_8)).setShouldBackupToCloud(cloudSafe).build()
         Blockstore.getClient(ctx.applicationContext).storeBytes(data).await()
         true
     }.getOrDefault(false)

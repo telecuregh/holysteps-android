@@ -92,8 +92,8 @@ fun VitalityScreen(
             com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") },
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 14.dp))
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp).fillMaxWidth(0.72f)) {
-                Text("WOMEN'S HEALTH", color = GoldText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
-                Text("Vitality · ${focus.label} day", color = Color.White, fontWeight = FontWeight.Normal, fontSize = 26.sp)
+                Text("VITALITY", color = GoldText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                Text("${focus.label} day", color = Color.White, fontWeight = FontWeight.Normal, fontSize = 26.sp)
                 HarmonyItalicAccent(
                     text = focus.description,
                     fontSize = 14,
@@ -273,7 +273,7 @@ fun VitalityScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Shortcut("📈", "Trends", Modifier.weight(1f)) { onNavigate("trends") }
                 Shortcut("🤝", "Circles", Modifier.weight(1f)) { onNavigate("habit_circles") }
-                Shortcut("🎧", if (faith) "Sanctuary" else "Calm", Modifier.weight(1f)) { onNavigate("audio") }
+                Shortcut("🎧", if (faith) "Sanctuary" else "Stillness", Modifier.weight(1f)) { onNavigate("audio") }
             }
         }
         }

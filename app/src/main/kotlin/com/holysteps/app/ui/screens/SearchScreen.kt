@@ -1,6 +1,8 @@
 package com.holysteps.app.ui.screens
 
 import com.holysteps.app.ui.components.lockedLook
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.holysteps.app.ui.components.lockedDim
 import com.holysteps.app.data.paywallReason
 import com.holysteps.app.data.lockLabel
@@ -74,7 +76,7 @@ fun SearchScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> Un
                         modifier = Modifier.fillMaxWidth().focusRequester(focus)
                     )
                 }
-                if (query.isNotEmpty()) Text("✕", color = TextMuted, fontSize = 14.sp, modifier = Modifier.clickable { query = "" }.padding(start = 8.dp))
+                if (query.isNotEmpty()) Text("✕", color = TextMuted, fontSize = 14.sp, modifier = Modifier.clickable { query = "" }.padding(start = 8.dp).semantics { contentDescription = com.holysteps.app.i18n.tr("Clear") })
             }
         }
         Spacer(Modifier.height(16.dp))

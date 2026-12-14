@@ -355,7 +355,9 @@ data class UserProfile(
     /** Miles or kilometers for every distance shown (data is stored in km either way). */
     val distanceUnit: DistanceUnit = defaultDistanceUnit(java.util.Locale.getDefault().country),
     /** Faith (Bible, prayer, Christian music) or Wellness (the same app with none of it). See ContentMode.kt. */
-    val contentMode: ContentMode = ContentMode.FAITH
+    val contentMode: ContentMode = ContentMode.FAITH,
+    /** How much faith shows in Fitness and walks (Full, Light, Fitness only). Only applies in Faith mode. See FitnessFaith.kt. */
+    val fitnessFaith: FitnessFaith = FitnessFaith.FULL
 )
 
 // ── Cycle phase (women) ───────────────────────────────────────────────────────
@@ -754,10 +756,12 @@ data class AppState(
     // Audio Sanctuary — listening history (date to journeyId) + saved player preferences
     val sanctuaryLog: List<Pair<String, String>> = emptyList(),
     val sanctuaryVoice: String = "",            // chosen Kokoro narrator id ("" = Grace); never a phone voice
-    /** Typed AI Chat consent. Coaching and reflections remain on-device. */
-    val aiFeaturesOn: Boolean = true,
-    /** Legacy preference retained for migration. App/health context is never sent to AI. */
+    /** "Use AI features" (Profile), off until the person turns it on. Off: no chat, no AI-written notes, nothing sent to the AI service. */
+    val aiFeaturesOn: Boolean = false,
+    /** "Use my health info in coaching": a separate consent, off by default. Off: no cycle, mood, journal, prayer or ring data in AI prompts. */
     val aiHealthContext: Boolean = false,
+    /** "Use my data with AI" (AiDataUse), off by default. Off: typed chat only; no profile, steps or walks, no AI-written notes. */
+    val aiUseMyData: Boolean = false,
     /** People whose posts this person hid (uid → name), on this phone only. */
     val hiddenPeople: Map<String, String> = emptyMap(),
     val sanctuarySoundscape: String = "",       // Soundscape.name ("" = the journey's default)
@@ -775,6 +779,9 @@ data class AppState(
     val prayerPlacesTotal: Int = 0,
     val walkVenue: WalkVenue = WalkVenue.OUTDOOR,
     val walkPlanId: String = FREE_WALK.id,
+    /** Walk goals for the week, month and year (WalkAnalytics.kt), and whether pace is shown on walk stats (off: steps and time first). */
+    val walkGoals: WalkGoals = WalkGoals(),
+    val walkShowPace: Boolean = false,
     val sanctuaryAfterglowMinutes: Int = -1,    // -1 = automatic (30 for sleep/evening journeys)
 ) {
     val todayCheckIn: DailyCheckIn? get() = checkIns.lastOrNull { it.date == todayString() }
@@ -1582,7 +1589,7 @@ val AppState.groupStepHistory: Map<String, Int> get() = GroupSteps.counted(stepH
 fun AppState.bibleTranslationId(): String = bibleTranslation.ifBlank { "KJV" }
 
 /** Google Play build: [itemId] is being bought on the website; [sentTo] is set once the link is emailed. */
-data class PlayCheckout(val itemId: String, val gift: Boolean, val selectedPlans: Set<Plan> = emptySet(), val sentTo: String = "")
+data class PlayCheckout(val itemId: String, val gift: Boolean, val sentTo: String = "")
 
 
 /** A plan for several people, from the code this account redeemed: its name, the code to share, and places used. */

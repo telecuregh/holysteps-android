@@ -132,18 +132,16 @@ fun ReadinessCard(viewModel: AppViewModel, state: AppState, modifier: Modifier =
         Text("Readiness today", color = GreenText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         if (r == null) {
             Spacer(Modifier.height(6.dp))
-            Text("Check in, or connect a ring or watch, and you'll get a readiness number each morning.", color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+            Text("Check in, or connect a ring or watch, and each morning you'll see how ready your body is.", color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
             Spacer(Modifier.height(10.dp))
             Primary("Check in") { viewModel.openCheckIn() }
             return@GlassCard
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(r.label, color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(r.advice, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
-            }
-            Spacer(Modifier.width(12.dp))
-            Text("${r.score}", color = GreenText, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        // Readiness is shown as a word and advice only, never as a number (patent guardrail P4, audit report 11 §3.1:
+        // no numeric recovery or readiness score; an attorney looks first at any numeric score).
+        Column {
+            Text(r.label, color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(r.advice, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
         }
         if (r.reasons.isNotEmpty()) {
             Text(if (open) "Hide why" else "Why ›", color = PurpleText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,

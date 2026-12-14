@@ -3,6 +3,7 @@ package com.holysteps.app.data
 /**
  * Outcome-first paths through features HolySteps already has. These are a discovery layer, not duplicate content:
  * every step opens the real feature, and the feature keeps its own access rules and safety behavior.
+ * Journeys built on prayer and Scripture are [OutcomeJourney.faith] and show only in Faith mode ([forMode]).
  */
 data class OutcomeJourneyStep(val id: String, val title: String, val detail: String, val route: String)
 
@@ -13,6 +14,8 @@ data class OutcomeJourney(
     val outcome: String,
     val days: Int,
     val steps: List<OutcomeJourneyStep>,
+    /** Built on prayer or Scripture: shown only in Faith mode, never in Wellness mode. */
+    val faith: Boolean = false,
 )
 
 object OutcomeJourneys {
@@ -27,7 +30,7 @@ object OutcomeJourneys {
             OutcomeJourneyStep("prayers", "Name what you are praying for", "Keep people and needs in your private Prayer List.", "prayer_list"),
             OutcomeJourneyStep("walk", "Take a Prayer Walk", "Move your body while guided prayer prompts keep you present.", "prayer_walk"),
             OutcomeJourneyStep("bible", "Continue in Scripture", "Read or listen to the chapter that meets you today.", "bible"),
-        )),
+        ), faith = true),
         OutcomeJourney("break_habit", "🛡️", "Break a Habit", "Prepare for urges, add support and recover without hiding.", 7, listOf(
             OutcomeJourneyStep("plan", "Build your private Freedom plan", "Choose the habit, your reasons and the next right step.", "freedom"),
             OutcomeJourneyStep("urge", "Practice the urge tool", "Use the in-the-moment flow before a difficult moment arrives.", "freedom_urge"),
@@ -39,8 +42,8 @@ object OutcomeJourneys {
             OutcomeJourneyStep("severity", "Track symptom severity", "Rate pain and mood consistently for a clearer pattern.", "symptom_severity"),
             OutcomeJourneyStep("trends", "Review the pattern", "See how cycle, mood, sleep and energy move together.", "trends"),
         )),
-        OutcomeJourney("mens_strength", "💪", "Men's Strength and Health", "Combine training, recovery and preventive health.", 28, listOf(
-            OutcomeJourneyStep("health", "Check your men's health view", "See age-aware checkups, energy and practical health guidance.", "mens_health"),
+        OutcomeJourney("mens_strength", "💪", "Men's Strength and Wellness", "Combine training, recovery and preventive health.", 28, listOf(
+            OutcomeJourneyStep("health", "Check your Men's Wellness view", "See age-aware checkups, energy and practical health guidance.", "mens_health"),
             OutcomeJourneyStep("strength", "Record your starting strength", "Log sets and reps so improvement becomes visible.", "strength_log"),
             OutcomeJourneyStep("program", "Choose a workout program", "Follow a structured plan that can adapt to your readiness.", "programs"),
             OutcomeJourneyStep("body", "Notice recovery signals", "Track energy, pain and rest days before the next session.", "body"),
@@ -56,8 +59,11 @@ object OutcomeJourneys {
             OutcomeJourneyStep("walk", "Take a Prayer Walk", "Walk with guided prayer prompts and no pace pressure.", "prayer_walk"),
             OutcomeJourneyStep("breathe", "Settle after the walk", "Slow your breathing before you return to the day.", "breath_pace"),
             OutcomeJourneyStep("sleep", "Protect tonight's recovery", "Choose a sound, story or reminder that supports rest.", "sleep"),
-        )),
+        ), faith = true),
     )
 
     fun byId(id: String): OutcomeJourney? = all.firstOrNull { it.id == id }
+
+    /** The journeys for this content mode: Wellness mode never sees the prayer and Scripture journeys. */
+    fun forMode(faith: Boolean): List<OutcomeJourney> = all.filter { faith || !it.faith }
 }

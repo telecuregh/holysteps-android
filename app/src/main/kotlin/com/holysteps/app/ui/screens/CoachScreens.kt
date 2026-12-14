@@ -76,14 +76,14 @@ private fun doneToday(state: AppState, routineId: String) =
 internal fun rememberCoachPlan(state: AppState): DailyCoachPlan =
     remember(
         state.checkIns, state.coachLog, state.symptomsToday, state.cyclePhase, state.currentCycleDay,
-        state.user.gender, state.user.lifeStage, state.user.lastPeriodStart, state.user.contentMode, todayString(),
+        state.user.gender, state.user.lifeStage, state.user.lastPeriodStart, state.user.contentMode, state.user.fitnessFaith, todayString(),
         state.health, state.user.sabbathDay, state.user.planEnds, state.planClock,
         state.user.birthYear, state.user.cycleGoal, state.pregnancyDue
     ) { buildDailyCoachPlan(coachInputFrom(state)) }
 
 /** Today's finished session, if any — shown instead of the plan once you've moved. */
 internal fun todaysSession(state: AppState): Pair<GuidedRoutine, CoachSession>? =
-    state.coachLog.lastOrNull { it.date == todayString() }?.let { s -> routineById(s.routineId, state.user.contentMode.isFaith)?.let { it to s } }
+    state.coachLog.lastOrNull { it.date == todayString() }?.let { s -> routineById(s.routineId, fitnessFaithFull(state))?.let { it to s } }
 
 /** Starts a routine: built-in walks hand off to the walk screens, everything else to the player. */
 internal fun routineRoute(r: GuidedRoutine): String = r.externalRoute ?: "coach_routine/${r.id}"
@@ -137,7 +137,7 @@ fun DailyCoachCard(state: AppState, onNavigate: (String) -> Unit, onCheckIn: () 
                 onClick = { onNavigate(if (done) "coach" else routineRoute(routine)) }
             )
             CoachRow(
-                emoji = if (state.coachWordDoneToday) "✅" else if (state.user.contentMode.isFaith) "📖" else "💭",
+                emoji = if (state.coachWordDoneToday) "✅" else if (fitnessFaithFull(state)) "📖" else "💭",
                 title = plan.devotional.theme,
                 subtitle = plan.devotional.reference.ifBlank { "Today's reflection" },
                 action = null,
@@ -204,7 +204,7 @@ fun CoachScreen(
 ) {
     val plan = rememberCoachPlan(state)
     var choiceId by rememberSaveable { mutableStateOf<String?>(null) }
-    val faith = state.user.contentMode.isFaith
+    val faith = fitnessFaithFull(state)   // Faith in Fitness: the coach's word and faith routines only at Full
     val routine = chosenRoutine(plan, choiceId, faith)
     val (scene, people) = sceneFor(routine, plan.zone)
     val journey = remember(plan.journeyId) { sanctuaryJourneyById(plan.journeyId) }
@@ -463,7 +463,7 @@ private fun WorkoutLibrary(
     val venue = when (filter) { "indoor" -> Venue.INDOOR; "outdoor" -> Venue.OUTDOOR; else -> null }
     val pregnancyWeek = state.pregnancyWeekOrNull()
     val list = remember(filter, state.user.gender, state.user.lifeStage, state.user.contentMode, pregnancyWeek) {
-        libraryRoutines(venue, state.user.gender, state.user.lifeStage, state.user.contentMode.isFaith, pregnancyWeek)
+        libraryRoutines(venue, state.user.gender, state.user.lifeStage, fitnessFaithFull(state), pregnancyWeek)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf<Pair<String?, String>>(null to "All", "indoor" to "🏠 Indoor", "outdoor" to "🌳 Outdoor").forEach { (key, label) ->
@@ -528,7 +528,9 @@ fun RoutinePlayerScreen(
     onExit: () -> Unit,
     onNavigate: (String) -> Unit
 ) {
-    val faith = state.user.contentMode.isFaith
+    // Faith in Fitness: faith cues during the workout only at Full; Light still closes with a verse (RoutineDone).
+    val faith = fitnessFaithFull(state)
+    val finishFaith = fitnessFaithOn(state)
     val routine = remember(routineId, faith) { routineById(routineId, faith) }
     if (routine == null || routine.steps.isEmpty()) {
         LaunchedEffect(Unit) { onExit() }
@@ -636,7 +638,7 @@ fun RoutinePlayerScreen(
     }
 
     if (finished) {
-        RoutineDone(routine, style, faith, onExit = onExit, onNavigate = onNavigate)
+        RoutineDone(routine, style, finishFaith, onExit = onExit, onNavigate = onNavigate)
         return
     }
 

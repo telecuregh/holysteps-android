@@ -36,10 +36,9 @@ object WebCheckout {
     } catch (_: Exception) { false }
 
     /** [gift]: bought for someone else, so it isn't switched on here; the code comes by email to give away. */
-    suspend fun start(planId: String, faith: Boolean, gift: Boolean = false, playToken: String? = null, plans: Set<Plan> = emptySet()): Result = withContext(Dispatchers.IO) {
+    suspend fun start(planId: String, faith: Boolean, gift: Boolean = false, playToken: String? = null): Result = withContext(Dispatchers.IO) {
         val plain = plainUrl(planId, faith, gift)
         val body = JSONObject().put("planId", planId).put("mode", if (faith) "faith" else "wellness").put("gift", gift)
-            .put("plans", org.json.JSONArray(plans.sortedBy { it.ordinal }.map { it.key }))
             .apply { if (!playToken.isNullOrBlank()) put("playToken", playToken) }.toString()
         for (attempt in 0..1) {
             val user = FirebaseAuth.getInstance().currentUser
@@ -63,22 +62,6 @@ object WebCheckout {
         Result.Unlinked(plain, "Your code will come by email.")
     }
 
-    sealed interface ChooseTwoResult {
-        data object Saved : ChooseTwoResult
-        data class Failed(val message: String) : ChooseTwoResult
-    }
-
-    /** Saves the exact pair before a dynamic Apple/Play purchase so the verified store transaction can bind it. */
-    suspend fun saveChooseTwo(plans: Set<Plan>): ChooseTwoResult = withContext(Dispatchers.IO) {
-        if (plans.size != 2) return@withContext ChooseTwoResult.Failed("Choose exactly two plans.")
-        val body = JSONObject().put("plans", org.json.JSONArray(plans.sortedBy { it.ordinal }.map { it.key })).toString()
-        when (val c = authedPost("${WebStore.SITE}/holysteps/api/plans/choose-two", body)) {
-            is Call.Failed -> ChooseTwoResult.Failed(c.message)
-            is Call.Done -> if (c.status in 200..299 && c.json.optBoolean("ok")) ChooseTwoResult.Saved
-                else ChooseTwoResult.Failed(c.json.optString("error", "Couldn't save those two plans.").take(240))
-        }
-    }
-
     /** A one-time code from the server, shown as XXXX-XXXX, good until [expiresAt]. */
     data class Code(val code: String, val expiresAt: Long)
     sealed class CodeResult {
@@ -99,9 +82,8 @@ object WebCheckout {
      *    their users about buying elsewhere; the link is in the email, not in the app. It works for a day.
      *  - [code]: a one-time code to type on the website (POST /holysteps/api/checkout/code). It works once, for two hours.
      */
-    suspend fun email(planId: String, faith: Boolean, gift: Boolean, email: String, plans: Set<Plan> = emptySet()): EmailResult = withContext(Dispatchers.IO) {
-        val body = JSONObject().put("planId", planId).put("mode", if (faith) "faith" else "wellness").put("gift", gift).put("email", email.trim())
-            .put("plans", org.json.JSONArray(plans.sortedBy { it.ordinal }.map { it.key })).toString()
+    suspend fun email(planId: String, faith: Boolean, gift: Boolean, email: String): EmailResult = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("planId", planId).put("mode", if (faith) "faith" else "wellness").put("gift", gift).put("email", email.trim()).toString()
         when (val c = authedPost(WebStore.CHECKOUT_EMAIL_URL, body)) {
             is Call.Failed -> EmailResult.Failed(c.message)
             is Call.Done -> when {
@@ -112,9 +94,8 @@ object WebCheckout {
         }
     }
 
-    suspend fun code(planId: String, faith: Boolean, plans: Set<Plan> = emptySet()): CodeResult = withContext(Dispatchers.IO) {
-        val body = JSONObject().put("planId", planId).put("mode", if (faith) "faith" else "wellness").put("gift", false)
-            .put("plans", org.json.JSONArray(plans.sortedBy { it.ordinal }.map { it.key })).toString()
+    suspend fun code(planId: String, faith: Boolean): CodeResult = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("planId", planId).put("mode", if (faith) "faith" else "wellness").put("gift", false).toString()
         when (val c = authedPost(WebStore.CHECKOUT_CODE_URL, body)) {
             is Call.Failed -> CodeResult.Failed(c.message)
             is Call.Done -> {

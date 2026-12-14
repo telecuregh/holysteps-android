@@ -46,13 +46,13 @@ class AppTelemetryTest {
             "home" to "home", "faith" to "faith", "walk" to "fitness", "profile" to "profile", "audio" to "listen",
             "bible?book={book}&ch={ch}" to "bible_reader", "bible_studies" to "bible_studies", "devotional" to "devotionals",
             "prayer_list" to "prayer_list", "verses" to "verse_memory", "duels" to "duels", "bible_quiz" to "quiz",
-            "music_hymns" to "hymns", "music" to "music", "sleep" to "sleep", "kids" to "kids", "true_stories" to "true_stories",
+            "music_hymns" to "hymns", "music" to "music", "sleep" to "sleep", "kids" to "other", "true_stories" to "true_stories",
             "walk_live?go={go}&venue={venue}&plan={plan}&prayer={prayer}" to "walk", "coach_routine/{id}" to "workout",
             "form_coach" to "form_coach", "programs" to "programs", "challenges" to "challenges", "leagues" to "leagues",
             "rewards" to "rewards", "habit_circles" to "circles", "testimony_wall" to "testimonies", "church/{id}" to "church",
             "live_room?ct={ct}&cid={cid}&rid={rid}" to "live_rooms", "pricing" to "plans", "account" to "account",
             "backup" to "backup", "link_computer" to "link_computer", "search" to "search", "my_reminders" to "notifications",
-            "onboarding" to "onboarding", "mens_health" to "mens", "breath_pace" to "breathe", "mindful_walk" to "walk",
+            "onboarding" to "onboarding", "mens_health" to "health", "breath_pace" to "breathe", "mindful_walk" to "walk",
             "journeys" to "journeys",
             "join?c={c}&t={t}" to "community", "legal/{doc}" to "settings", "prayer_garden" to "prayer_garden",
         )
@@ -90,8 +90,9 @@ class AppTelemetryTest {
             if (healthWords.containsMatchIn(r)) assertEquals("$r must be masked", "health", key)
         }
         healthRoutes.forEach { assertTrue("$it is a real route", it in routes) }
-        // Every route has a key of its own except these few, which are "other" on purpose.
-        assertEquals(setOf("journal", "how_it_works", "wake_alarm", "morning_light", "habits", "year_review"),
+        // Every route has a key of its own except these few, which are "other" on purpose (Kids profiles are never
+        // named: COPPA, teen legal package §4.1).
+        assertEquals(setOf("journal", "how_it_works", "wake_alarm", "morning_light", "habits", "year_review", "kids", "kids_mode/{id}"),
             routes.filter { ScreenKeys.keyFor(it) == "other" }.toSet())
     }
 
@@ -152,10 +153,10 @@ class AppTelemetryTest {
         assertEquals(1_796_400_000_000L, off.getLong("activitySetAt"))
         assertEquals("x", off.getString("installId"))
         assertFalse(TelemetryRules.putActivity(org.json.JSONObject(), true, 0L).has("activitySetAt"))
-        // AppTelemetry's hello adds both on every send.
+        // Since 1.4.392 no hello is sent at all (subpoena-free): AppTelemetry makes no network call.
         val src = (File("src/main/kotlin/com/holysteps/app/data/AppTelemetry.kt").takeIf { it.exists() }
             ?: File("app/src/main/kotlin/com/holysteps/app/data/AppTelemetry.kt")).readText()
-        assertTrue(src.contains("TelemetryRules.putActivity(o, shareOn(c), shareSetAt(c))"))
+        assertFalse(src.contains("Vault.request") || src.contains("HttpURLConnection") || src.contains("/app/hello"))
     }
 
     // ── The phone ──

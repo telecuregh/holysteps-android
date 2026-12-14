@@ -33,15 +33,19 @@ object LiveNotifier {
     }
 
     /** The screen to open for a room (MainActivity only accepts routes in this exact shape). */
-    fun route(type: LiveGroupType, gid: String, rid: String) = "live_room?ct=${type.code}&cid=$gid&rid=$rid"
+    fun route(type: LiveGroupType, gid: String, rid: String, sealed: Boolean = false) =
+        "live_room?ct=${if (sealed) "sg-" else ""}${type.code}&cid=$gid&rid=$rid"
 
     private fun clip(s: String?, max: Int) = (s ?: "").replace(Regex("[\\u0000-\\u001f\\u007f]"), " ").trim().take(max)
 
     fun show(ctx: Context, d: Map<String, String>) {
         val kind = d["kind"]
         if (kind != "LIVE" && kind != "REMIND") return
-        val type = LiveGroupType.fromCode(d["gt"]) ?: return
+        // A sealed group's room (gt "sg"): its kind is known only on the phones (the server may add lgt for a moved group).
+        val sealed = d["gt"] == "sg"
         val gid = d["gid"].orEmpty()
+        val type = (if (sealed) LiveGroupType.fromCode(d["lgt"])
+            ?: LiveGroupType.fromKind(com.holysteps.app.data.SealedKeys.str(ctx, "kind:$gid")) else LiveGroupType.fromCode(d["gt"])) ?: return
         val rid = d["rid"].orEmpty()
         if (!ID_RE.matches(gid) || !ID_RE.matches(rid)) return
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
@@ -60,7 +64,7 @@ object LiveNotifier {
         val id = 6000 + abs(rid.hashCode() % 900)
         val open = PendingIntent.getActivity(
             ctx, id,
-            com.holysteps.app.data.RouteSeal.put(ctx, Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW), route(type, gid, rid))
+            com.holysteps.app.data.RouteSeal.put(ctx, Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW), route(type, gid, rid, sealed))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -81,7 +85,7 @@ object LiveNotifier {
             )
             .setTimeoutAfter(if (kind == "LIVE") 3 * 3600_000L else 2 * 3600_000L)
             .build()
-        try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, id, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 
     /** Clears a room's alert once the person has opened it. */

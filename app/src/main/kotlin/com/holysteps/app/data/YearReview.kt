@@ -41,6 +41,9 @@ object YearReview {
         }
     }
 
+    /** Pure: the Home card shows in the same window (Dec 15 to Jan 31, as on iPhone), never in a child's space. */
+    fun showOnHome(today: String, kids: Boolean): Boolean = !kids && runCatching { reviewYear(today) }.getOrNull() != null
+
     private fun yearOfMs(ms: Long): Int = Calendar.getInstance().apply { timeInMillis = ms }.get(Calendar.YEAR)
 
     fun compute(state: AppState, year: Int): YearStats {

@@ -1,14 +1,13 @@
 package com.holysteps.app.logic
 
 import com.holysteps.app.data.BibleStudies
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * Guards the Bible studies' content: no study names a church or denomination, and every study written in the
- * "What Scripture says / How Christians understand it / Questions for you" format has all three parts, in order.
+ * Guards the Bible studies' content: no study names a church or denomination, and every study gives the listener
+ * pauses to think.
  */
 class BibleStudiesContentTest {
     private val studies by lazy { BibleStudies.parse(File("src/main/assets/bible_studies.json").readText()) }
@@ -31,17 +30,16 @@ class BibleStudiesContentTest {
         }
     }
 
-    @Test fun threePartStudiesHaveEveryPart() {
-        val parts = listOf("Part one. What Scripture says.", "Part two. How Christians understand it.", "Part three. Questions for you.")
-        val threePart = studies.filter { it.journey.script.contains(parts[0]) }
-        assertTrue(threePart.size >= 12)
-        threePart.forEach { s ->
-            val script = s.journey.script
-            val at = parts.map { script.indexOf(it) }
-            assertTrue("${s.journey.id} is missing a part", at.all { it >= 0 })
-            assertEquals("${s.journey.id} parts out of order", at.sorted(), at)
-            val questions = Regex("""^Question (one|two|three|four)\.""", RegexOption.MULTILINE).findAll(script.substring(at[2])).count()
-            assertTrue("${s.journey.id} should end with 2 to 4 questions", questions in 2..4)
+    /**
+     * Dec 9 rewrite: the studies are now one conversational piece each (no "Part one / Question one" headings). The
+     * number of "[PAUSE n]" lines and questions may vary from study to study; each study still gives the listener room
+     * to think (at least one pause) and every pause is a short one the player understands.
+     */
+    @Test fun everyStudyHasShortPauses() {
+        studies.forEach { s ->
+            val pauses = Regex("""^\[\s*PAUSE\s+(\d+)\s*]$""", RegexOption.MULTILINE).findAll(s.journey.script).map { it.groupValues[1].toInt() }.toList()
+            assertTrue("${s.journey.id} has no pause", pauses.isNotEmpty())
+            pauses.forEach { assertTrue("${s.journey.id} pause $it", it in 1..120) }
         }
     }
 }

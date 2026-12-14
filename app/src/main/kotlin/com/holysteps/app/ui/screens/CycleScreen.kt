@@ -146,7 +146,7 @@ private fun FirstCycleReportCard(viewModel: AppViewModel, state: AppState) {
         } else {
             Text("Your first report is ready", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Text("You logged $logged days. Share a summary with your doctor, made on your phone, shared only with the app you pick." +
-                (if (hasPlan) "" else " The Women's Health plan adds every phase insight and a 90-day report."),
+                (if (hasPlan) "" else " The Cycle plan adds every phase insight and a 90-day report."),
                 color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(12.dp))
             Button(
@@ -161,7 +161,7 @@ private fun FirstCycleReportCard(viewModel: AppViewModel, state: AppState) {
                     onClick = { viewModel.showPaywall(PaywallReason.CYCLE_INSIGHTS) },
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(16.dp)
-                ) { Text("See every pattern with the Women's Health plan") }
+                ) { Text("See every pattern with the Cycle plan") }
             }
         }
     }
@@ -219,7 +219,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
         com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_cycle)
         Box(Modifier.fillMaxWidth().padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
             Column {
-                Text("Women's Health", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
+                Text("Cycle", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
                 HarmonyItalicAccent(
                     text = seasonSubtitle,
                     fontSize = 19,
@@ -964,15 +964,24 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             Spacer(Modifier.height(20.dp))
-            // ── New parents, sharing with your husband, pregnancy loss: behind one entry; privacy stays in view ──
+            // ── New parents, sharing with your partner, pregnancy loss: behind one entry; privacy stays in view ──
             var moreSupport by rememberSaveable { mutableStateOf(false) }
             MoreEntry(
-                title = if (moreSupport) "Show less" else "Sharing and pregnancy loss",
-                sub = "Share useful cycle context with your husband, or pause the tracker after a loss",
+                title = if (moreSupport) "Show less" else "New parents, sharing and loss",
+                sub = "After a birth, sharing with your partner, and support after a pregnancy loss",
                 open = moreSupport,
             ) { moreSupport = !moreSupport }
             Spacer(Modifier.height(16.dp))
             if (moreSupport) {
+            if (!state.user.cycleGoal.pausesPredictions) {
+                NewParentsEntryCard(
+                    title = "Had a baby this year?",
+                    subtitle = "Postpartum depression and anxiety: a private check-in, tips, and help for you and your partner",
+                    onOpen = { onNavigate("new_parents") }
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+            Spacer(Modifier.height(16.dp))
             InsightBubble(
                 text = "Your cycle is a vital sign. Tracking it helps you understand your energy, mood and health — and gives your doctor useful information.",
                 accentColor = phaseColor
@@ -1124,7 +1133,7 @@ private fun SeasonMoreTab(viewModel: AppViewModel, state: AppState, onNavigate: 
 /**
  * Where cycle data lives, in plain words, with export and delete. Each line matches what the app does: records stay in
  * this phone's storage (left out of Android backups and transfers), Partner Coaching shares only what's listed, and the
- * cycle and pregnancy details are never sent to an AI provider.
+ * AI-written reflection uses the phase name only while AI features are on.
  */
 @Composable
 private fun CyclePrivacyCard(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit) {
@@ -1143,14 +1152,14 @@ private fun CyclePrivacyCard(viewModel: AppViewModel, state: AppState, onNavigat
         val backupOn = Backup.status.collectAsState().value.on
         val (whereTitle, whereBody) = remember(backupOn) { Backup.cyclePrivacyLine(Backup.cloudOn(context), Recovery.escrowOn(context)) }
         PrivacyLine("📱", whereTitle, whereBody)
-        PrivacyLine("🤝", "Shared only if you choose", "Partner Coaching sends only the context you choose: a daily tip and, where applicable, your phase, days until a period, pregnancy week, or fertile days while trying to conceive. It never sends dates or symptom logs. Circle posts are seen by your circle.")
-        PrivacyLine("💬", "AI privacy", "Nothing about this health season is sent to an AI provider. Only words you deliberately type in AI Chat can be sent.")
+        PrivacyLine("🤝", "Shared only if you choose", "Partner Coaching sends your partner a daily tip and your phase name. With predictions turned on, it also sends days until your period, your pregnancy week, or, only while you're trying to conceive, your fertile days. It never sends your dates or which symptoms you logged. Cycle Circle posts are seen by your circle.")
+        PrivacyLine("💬", "Smart features", if (state.aiFeaturesOn) "Smart features are on, so the daily reflection, coach note and chats get your phase and cycle day (like\u201cLuteal phase, day 22\u201d), never your dates or symptoms. Turn smart features off in Profile to stop it." else "Smart features are off, so nothing about your cycle is sent to the service.")
         Spacer(Modifier.height(8.dp))
         var lockOn by remember { mutableStateOf(CycleLock.enabled(context)) }
         var discreet by remember { mutableStateOf(CycleLock.discreetIcon(context)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Lock the Women tab", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Lock the Cycle tab", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(if (CycleLock.deviceSecure(context)) "Asks for your fingerprint, face or screen lock, and hides this screen from screenshots." else "Set a screen lock on your phone first (Settings, Security) so there is something to ask for.",
                     color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
             }
@@ -1160,7 +1169,7 @@ private fun CyclePrivacyCard(viewModel: AppViewModel, state: AppState, onNavigat
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Discreet home-screen icon", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Shows HolySteps as a plain \"Notes\" app on your home screen. It can take a few seconds to change, and you may need to add the new icon to your home screen again. Notifications and Settings still say HolySteps.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                Text("Shows HolySteps as a plain \"Notepad\" app on your home screen. It can take a few seconds to change, and you may need to add the new icon to your home screen again. Notifications and Settings still say HolySteps.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
             }
             Switch(checked = discreet, onCheckedChange = { want -> CycleLock.setDiscreetIcon(context, want); discreet = want })
         }
@@ -1222,7 +1231,7 @@ private fun PrivacyLine(emoji: String, title: String, body: String) {
 }
 
 /** A short month for a chart label ("Oct"), in the app's language. */
-private fun monthShort(ymd: String): String = runCatching {
+internal fun monthShort(ymd: String): String = runCatching {
     val loc = if (com.holysteps.app.i18n.I18n.spanish) Locale("es") else Locale.US
     java.time.LocalDate.parse(ymd).month.getDisplayName(java.time.format.TextStyle.SHORT, loc).trimEnd('.').replaceFirstChar { it.uppercase() }
 }.getOrDefault("")
@@ -1273,7 +1282,7 @@ private fun CycleHistorySection(state: AppState, onLog: () -> Unit) {
 }
 
 @Composable
-private fun HistoryCard(label: String, lengths: List<com.holysteps.app.data.Insights.Length>, line: String, description: String) {
+internal fun HistoryCard(label: String, lengths: List<com.holysteps.app.data.Insights.Length>, line: String, description: String) {
     val avg = com.holysteps.app.data.Insights.averageDays(lengths)
     val tnum = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
@@ -1291,7 +1300,7 @@ private fun HistoryCard(label: String, lengths: List<com.holysteps.app.data.Insi
 }
 
 @Composable
-private fun PredCard(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, sub: String?, modifier: Modifier = Modifier) {
+internal fun PredCard(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, sub: String?, modifier: Modifier = Modifier, valueSp: Int = 22) {
     // One small gold icon and label, one big date, one small line of likely days.
     val tnum = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
     GlassCard(modifier = modifier) {
@@ -1301,8 +1310,8 @@ private fun PredCard(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
             Text(label, color = TextMuted, fontSize = 12.sp, maxLines = 1)
         }
         Spacer(Modifier.height(8.dp))
-        Text(value, color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = tnum)
-        if (sub != null) Text(sub, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1, style = tnum)
+        Text(value, color = TextPrimary, fontSize = valueSp.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = tnum)
+        if (sub != null) Text(sub, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, maxLines = if (valueSp < 22) 2 else 1, style = tnum)
     }
 }
 
@@ -1320,15 +1329,25 @@ private fun CycleStrip(state: AppState) {
     val ovDay = pred?.let { CycleModel.ovulationDay(state.user.lastPeriodStart, it.ovulationDate) }
     val luteal = pred?.lutealDays ?: CycleForecast.DEFAULT_LUTEAL
     val onHormones = CycleModel.hormonal(state.birthControl)
+    fun colorOf(p: CyclePhase) = Color(android.graphics.Color.parseColor(p.colorHex))
+    CycleStripBars(
+        length = len, todayDay = state.currentCycleDay,
+        colorFor = { day -> colorOf(cyclePhaseFor(day, state.user.periodLength, len, ovDay, luteal, onHormones)) },
+        legend = (if (onHormones) listOf(CyclePhase.MENSTRUAL) else CyclePhase.values().toList()).map { colorOf(it) to it.label }
+    )
+}
+
+/** The cycle strip itself: one bar per day (today taller, with a ring), then a short color legend. Shared with Teen Mode. */
+@Composable
+internal fun CycleStripBars(length: Int, todayDay: Int, colorFor: (Int) -> Color, legend: List<Pair<Color, String>>) {
     Row(
         modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Bottom
     ) {
-        for (day in 1..len) {
-            val phase = cyclePhaseFor(day, state.user.periodLength, len, ovDay, luteal, onHormones)
-            val pColor = Color(android.graphics.Color.parseColor(phase.colorHex))
-            val isToday = day == state.currentCycleDay
+        for (day in 1..length) {
+            val pColor = colorFor(day)
+            val isToday = day == todayDay
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -1341,11 +1360,11 @@ private fun CycleStrip(state: AppState) {
     }
     Spacer(Modifier.height(8.dp))
     Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        (if (onHormones) listOf(CyclePhase.MENSTRUAL) else CyclePhase.values().toList()).forEach { p ->
+        legend.forEach { (c, label) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(p.colorHex))))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(c))
                 Spacer(Modifier.width(4.dp))
-                Text(p.label, color = TextMuted, fontSize = 11.sp)
+                Text(label, color = TextMuted, fontSize = 11.sp)
             }
         }
     }
@@ -1552,7 +1571,7 @@ private fun CycleModeChips(state: AppState, onPick: (Season) -> Unit) {
                     .selectable(selected = on, role = Role.RadioButton) {
                         if (!on) { if (season.confirmsSwitch) confirm = season else onPick(season) }
                     }
-                    .semantics(mergeDescendants = true) { contentDescription = "${season.chipLabel()} mode" }
+                    .semantics(mergeDescendants = true) { contentDescription = com.holysteps.app.i18n.tr("${season.chipLabel()} mode") }
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center
             ) {

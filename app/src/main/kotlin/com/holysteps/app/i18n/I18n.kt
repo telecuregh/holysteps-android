@@ -4,6 +4,10 @@ import android.content.Context
 import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.text.DateFormat
+import java.text.NumberFormat
+import java.util.Currency
+import java.util.Date
 
 /**
  * The app's languages. The English text stays in the code; the Spanish table (assets/i18n/es.json) maps each English
@@ -13,31 +17,68 @@ import java.util.concurrent.ConcurrentHashMap
  * Every Text() on screen goes through [tr] (see ui/premium/Text.kt), as do notifications, toasts, share text and spoken prompts.
  */
 object I18n {
-    enum class Choice(val key: String, val label: String) { SYSTEM("system", "Automatic"), EN("en", "English"), ES("es", "Español") }
+    /**
+     * Keep the list in product order. [assetTag] is deliberately nullable: a locale can be offered as a
+     * persisted preference before its certified text pack ships. Certification requires the versioned AI-specialist
+     * review evidence and automated integrity checks in tools/i18n_pipeline.py; incomplete packs fall back to English.
+     */
+    enum class Choice(
+        val key: String,
+        val label: String,
+        val languageTag: String?,
+        val assetTag: String? = null,
+        val contentReady: Boolean = false
+    ) {
+        SYSTEM("system", "Automatic", null),
+        EN("en", "English", "en", contentReady = true),
+        DE("de", "Deutsch", "de"),
+        ES_419("es-419", "Español (Latinoamérica)", "es-419", assetTag = "es", contentReady = true),
+        // Spain must remain gated until its own reviewed pack exists; the LatAm pack is not relabelled as Spain copy.
+        ES_ES("es-ES", "Español (España)", "es-ES"),
+        PT_BR("pt-BR", "Português do Brasil", "pt-BR"),
+        FR("fr", "Français", "fr"),
+        FIL("fil", "Filipino", "fil"),
+        IT("it", "Italiano", "it")
+    }
 
     private const val PREFS = "hs_lang"
     private const val K_CHOICE = "lang"
 
     @Volatile private var lang: String = "en"
+    @Volatile private var activeChoice: Choice = Choice.SYSTEM
     @Volatile private var table: Table? = null
     private var appContext: Context? = null
 
     /** "en" or "es": the language the app shows. */
     val language: String get() = lang
-    val spanish: Boolean get() = lang == "es"
+    val spanish: Boolean get() = lang.startsWith("es", ignoreCase = true)
+    val locale: Locale get() = Locale.forLanguageTag(lang)
+    val selectableChoices: List<Choice> get() = Choice.entries.filter { it == Choice.SYSTEM || it.contentReady }
 
     /** Called once from HolyStepsApp.onCreate (and lazily from receivers that run before it). */
     fun init(ctx: Context) {
         val app = ctx.applicationContext ?: ctx
         appContext = app
-        lang = resolve(choice(app), Locale.getDefault().language)
-        if (lang == "es") ensureTable(app)
+        activeChoice = choice(app)
+        // configuration.locales also honors Android 13's per-app language setting; Locale.getDefault alone may not.
+        val configuredTag = app.resources.configuration.locales.get(0)?.toLanguageTag()
+            ?: Locale.getDefault().toLanguageTag()
+        lang = resolve(activeChoice, configuredTag)
+        ensureTable(app)
     }
 
     fun choice(ctx: Context): Choice {
         val k = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_CHOICE, null)
         return Choice.entries.firstOrNull { it.key == k } ?: Choice.SYSTEM
     }
+
+    /** False only before the first-run language question has been answered. */
+    fun hasExplicitChoice(ctx: Context): Boolean =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(K_CHOICE)
+
+    /** Best supported choice for the phone, shown as the first-run recommendation. */
+    fun suggestedChoice(phoneTag: String = Locale.getDefault().toLanguageTag()): Choice =
+        choiceForTag(phoneTag).takeIf { it.contentReady } ?: Choice.EN
 
     /** Saves the choice. The caller restarts the activity so every screen redraws in the new language. */
     fun setChoice(ctx: Context, c: Choice) {
@@ -46,32 +87,62 @@ object I18n {
     }
 
     /** The voice the phone should read prompts in. */
-    fun speechLocale(): Locale = if (lang == "es") Locale.forLanguageTag("es-US") else Locale.US
+    fun speechLocale(): Locale = Locale.forLanguageTag(lang)
 
     /** The phone's language code to choose a Bible by: Spanish when the app is in Spanish. */
-    fun bibleLang(): String = if (lang == "es") "es" else Locale.getDefault().language
+    fun bibleLang(): String = if (spanish) "es" else Locale.forLanguageTag(lang).language
 
     /** Added to every AI system prompt so the coach, chat and devotional answer in the app's language. */
-    fun aiInstruction(): String = if (lang == "es")
-        "\n\nIMPORTANT: The user reads this app in Spanish. Always reply in natural, warm Latin American Spanish (tú form), " +
-        "whatever language the instructions above are written in. Quote Scripture from the Reina-Valera 1909 wording when you quote it."
-    else ""
+    fun aiInstruction(): String = aiInstructionFor(lang)
+
+    internal fun aiInstructionFor(tag: String): String = when {
+        tag.equals("es-ES", true) -> "\n\nIMPORTANT: Reply in natural Spanish as used in Spain (tú form). " +
+            "Do not use Latin-American regionalisms. Preserve all medical and safety cautions."
+        tag.startsWith("es", true) -> "\n\nIMPORTANT: Reply in natural, warm Latin American Spanish (tú form). " +
+            "Preserve all medical and safety cautions. Quote Scripture from the Reina-Valera 1909 wording when you quote it."
+        else -> ""
+    }
+
+    /** User-facing formatting only. Storage/protocol dates continue to use stable ISO/US parsing locales. */
+    fun number(value: Long): String = NumberFormat.getIntegerInstance(locale).format(value)
+    fun decimal(value: Double, digits: Int = 1): String = NumberFormat.getNumberInstance(locale).apply {
+        minimumFractionDigits = digits; maximumFractionDigits = digits
+    }.format(value)
+    fun date(value: Date, style: Int = DateFormat.MEDIUM): String = DateFormat.getDateInstance(style, locale).format(value)
+    fun time(value: Date, style: Int = DateFormat.SHORT): String = DateFormat.getTimeInstance(style, locale).format(value)
+    fun money(value: Double, currencyCode: String): String = NumberFormat.getCurrencyInstance(locale).apply {
+        currency = Currency.getInstance(currencyCode)
+    }.format(value)
 
     internal fun resolveForTest(c: Choice, phoneLang: String) = resolve(c, phoneLang)
 
-    internal fun resolve(c: Choice, phoneLang: String): String = when (c) {
-        Choice.EN -> "en"
-        Choice.ES -> "es"
-        Choice.SYSTEM -> if (phoneLang.lowercase().startsWith("es")) "es" else "en"
+    internal fun resolve(c: Choice, phoneLang: String): String {
+        val wanted = if (c == Choice.SYSTEM) choiceForTag(phoneLang) else c
+        return wanted.takeIf { it.contentReady }?.languageTag ?: "en"
+    }
+
+    internal fun choiceForTag(phoneTag: String): Choice {
+        val tag = phoneTag.replace('_', '-').lowercase()
+        return when {
+            tag.startsWith("de") -> Choice.DE
+            tag.startsWith("es-es") -> Choice.ES_ES
+            tag.startsWith("es") -> Choice.ES_419
+            tag.startsWith("pt-br") || tag == "pt" -> Choice.PT_BR
+            tag.startsWith("fr") -> Choice.FR
+            tag.startsWith("fil") || tag.startsWith("tl") -> Choice.FIL
+            tag.startsWith("it") -> Choice.IT
+            else -> Choice.EN
+        }
     }
 
     private fun ensureTable(ctx: Context) {
-        if (table != null) return
+        val asset = (if (activeChoice == Choice.SYSTEM) choiceForTag(lang) else activeChoice).assetTag
+        if (asset == null) { table = null; cache.clear(); return }
         synchronized(this) {
-            if (table != null) return
             table = runCatching {
-                ctx.assets.open("i18n/es.json").bufferedReader(Charsets.UTF_8).use { Table.parse(it.readText()) }
+                ctx.assets.open("i18n/$asset.json").bufferedReader(Charsets.UTF_8).use { Table.parse(it.readText()) }
             }.getOrElse { Table(emptyMap(), emptyList()) }
+            cache.clear()
         }
     }
 

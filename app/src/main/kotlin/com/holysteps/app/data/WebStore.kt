@@ -139,7 +139,6 @@ object WebStore {
         val priceText: String get() = String.format(Locale.US, "$%.2f", priceUsd)
         val listText: String get() = String.format(Locale.US, "$%.2f", listUsd)
         val isGroup: Boolean get() = seats > 1
-        val isChooseTwo: Boolean get() = id == "choose2_monthly" || id == "choose2_yearly"
         /** True while a discount runs on this. */
         val onSale: Boolean get() = listUsd - priceUsd > 0.004
         val percentOff: Int get() = if (onSale) Math.round((1.0 - priceUsd / listUsd) * 100).toInt() else 0
@@ -181,12 +180,8 @@ object WebStore {
         Item("complete_yearly", "Complete", Plan.ALL, 1, Term.YEAR, 99.99),
         Item("complete_2yr", "Complete", Plan.ALL, 1, Term.TWO_YEARS, 179.99)
     )
-    private val BASE_CHOOSE_TWO: List<Item> = listOf(
-        Item("choose2_monthly", "Choose 2", emptySet(), 1, Term.MONTH, 12.99),
-        Item("choose2_yearly", "Choose 2", emptySet(), 1, Term.YEAR, 79.99)
-    )
-    /** Couple is Complete for two people. Keep this entitlement identical to the promise in every paywall. */
-    private val BASE_COUPLE = Item("couple_yearly", "Couple", Plan.ALL, 2, Term.YEAR, 149.99)
+    /** Husband and wife: one code for two people. Faith for both, Cycle for her, Wellness (men's health) for him. */
+    private val BASE_COUPLE = Item("couple_yearly", "Couple", setOf(Plan.FAITH, Plan.CYCLE, Plan.WELLNESS), 2, Term.YEAR, 149.99)
     private val BASE_FAMILY = Item("family_yearly", "Family", Plan.ALL, 6, Term.YEAR, 179.99)
     // Church, a year, at $7.48 a person a month billed yearly ($89.76 a person a year) at every size: 10 people $897.60,
     // 15 $1,346.40, 25 $2,244.00, 80 $7,180.80, 100 $8,976.00; more than 100, $89.76 a person (see [churchYearCents]).
@@ -229,16 +224,14 @@ object WebStore {
     fun lowestMonthly(): Item = Plan.entries.map { planItem(it, Term.MONTH) }.minBy { it.priceUsd }
 
     val COMPLETE: List<Item> get() = BASE_COMPLETE.map { priced(it) }
-    val CHOOSE_TWO: List<Item> get() = BASE_CHOOSE_TWO.map { priced(it) }
     val FAMILY: Item get() = priced(BASE_FAMILY)
     val COUPLE: Item get() = priced(BASE_COUPLE)
     val CHURCH: List<Item> get() = BASE_CHURCH.map { priced(it) }
 
     fun complete(term: Term): Item = COMPLETE.first { it.term == term }
-    fun chooseTwo(term: Term): Item = CHOOSE_TWO.first { it.term == term }
 
     /** Every id the website sells now (an older id from a link goes to its nearest one on the server). */
-    val ALL_ITEMS: List<Item> get() = Plan.entries.flatMap { listOf(planItem(it, Term.MONTH), planItem(it, Term.YEAR)) } + CHOOSE_TWO + COMPLETE + COUPLE + FAMILY + CHURCH
+    val ALL_ITEMS: List<Item> get() = Plan.entries.flatMap { listOf(planItem(it, Term.MONTH), planItem(it, Term.YEAR)) } + COMPLETE + COUPLE + FAMILY + CHURCH
 
     /** What four single-purpose apps cost in a year, next to Complete: the main rivals' published US yearly prices as of
      *  Dec 5, 2026 (Hallow $69.99, Flo $59.99, Strava $79.99, Calm $69.99). The website names them; the app keeps it
@@ -309,3 +302,11 @@ object WebStore {
         java.security.MessageDigest.getInstance("SHA-256").digest("holysteps-trial:$androidId".toByteArray())
             .joinToString("") { "%02x".format(it) }
 }
+
+/** The Couple plan's words on every plans screen: Faith + Cycle + Wellness for two people (what [WebStore.COUPLE] grants). */
+const val COUPLE_SUBTITLE = "Faith, Cycle and Wellness for 2 people"
+val COUPLE_LINES = listOf(
+    "Faith, Cycle and Wellness for both of you",
+    "Partner coaching included",
+    "One code: each of you redeems it on your own phone"
+)

@@ -195,7 +195,7 @@ fun WomenMindScreen(onBack: () -> Unit) {
                     Text("💜 Women's Mental Health", color = tint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(Modifier.height(4.dp))
                     Text("Audio guidance", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("${WOMEN_MIND_TALKS.size} talks · Research-backed · Private · On-device", color = TextMuted, fontSize = 13.sp)
+                    Text("${WOMEN_MIND_TALKS.size} talks · General information · Private · On-device", color = TextMuted, fontSize = 13.sp)
                 }
             }
         }
@@ -233,7 +233,7 @@ fun WomenMindScreen(onBack: () -> Unit) {
                     .padding(12.dp)
             ) {
                 Text(
-                    "🎙️ Read by Grace. Research-backed, no faith content. First 2 talks free.",
+                    "🎙️ Read by Grace. General information, no faith content. First 2 talks free.",
                     color = TextSecondary, fontSize = 12.sp
                 )
             }

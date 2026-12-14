@@ -17,15 +17,19 @@ import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
-import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
-import androidx.wear.tiles.TileService
-import android.content.ComponentName
 
-/** Pray on the watch: the current prayer, then "Amen" marks it done (and refreshes the complication and tile). */
+/**
+ * Today's moment on the watch: a prayer with "Amen" when the phone's Faith in Fitness is Full, otherwise a short move
+ * with "Done". Marking it done refreshes the complication and tile.
+ */
 class PrayActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        NudgeReceiver.schedule(this)
+        var faith by mutableStateOf(WearFaith.faith(this))
+        var lang by mutableStateOf(WearFaith.lang(this))
+        NudgeReceiver.sync(this)
+        // The phone may have changed the setting while the watch was off: ask the Data Layer for the latest.
+        WearFaith.refresh(this) { faith = WearFaith.faith(this); lang = WearFaith.lang(this); Surfaces.refresh(this) }
         setContent {
             MaterialTheme {
                 var slot by remember { mutableStateOf(Prayers.current(this)) }
@@ -35,33 +39,28 @@ class PrayActivity : ComponentActivity() {
                 ) {
                     val s = slot
                     if (s == null) {
-                        Text("🙏 All four prayers done today", textAlign = TextAlign.Center, fontSize = 15.sp)
+                        Text(Prayers.Words.allDone(faith, lang), textAlign = TextAlign.Center, fontSize = 15.sp)
                         Spacer(Modifier.height(8.dp))
-                        Text(Prayers.verseOfDay(), textAlign = TextAlign.Center, fontSize = 12.sp, color = Color(0xFFFDE68A))
+                        Text(Prayers.lineOfDay(faith, lang), textAlign = TextAlign.Center, fontSize = 12.sp, color = Color(0xFFFDE68A))
                     } else {
-                        Text("${s.name} prayer", color = Color(0xFFFBBF24), fontSize = 13.sp)
+                        Text(Prayers.name(s, faith, lang), color = Color(0xFFFBBF24), fontSize = 13.sp)
                         Spacer(Modifier.height(6.dp))
-                        Text(s.text, textAlign = TextAlign.Center, fontSize = 15.sp)
+                        Text(Prayers.text(s, faith, lang), textAlign = TextAlign.Center, fontSize = 15.sp)
                         Spacer(Modifier.height(10.dp))
                         Button(onClick = {
-                            Prayers.markDone(this@PrayActivity, s.name)
-                            refreshSurfaces()
+                            Prayers.markDone(this@PrayActivity, s.key)
+                            Surfaces.refresh(this@PrayActivity)
                             slot = Prayers.current(this@PrayActivity)
-                        }, colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFFFBBF24))) { Text("Amen", color = Color.Black) }
+                        }, colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFFFBBF24))) { Text(Prayers.Words.button(faith, lang), color = Color.Black) }
                     }
                     Spacer(Modifier.height(10.dp))
-                    Button(onClick = { startActivity(android.content.Intent(this@PrayActivity, BreatheActivity::class.java)) }) { Text("Breathe", fontSize = 13.sp) }
+                    Button(onClick = { startActivity(android.content.Intent(this@PrayActivity, BreatheActivity::class.java)) }) { Text(WearExtras.BREATHE.of(lang), fontSize = 13.sp) }
                     Spacer(Modifier.height(6.dp))
-                    Button(onClick = { startActivity(android.content.Intent(this@PrayActivity, WorkoutActivity::class.java)) }) { Text("Workout", fontSize = 13.sp) }
+                    Button(onClick = { startActivity(android.content.Intent(this@PrayActivity, WorkoutActivity::class.java)) }) { Text(WearExtras.WORKOUT.of(lang), fontSize = 13.sp) }
                     Spacer(Modifier.height(10.dp))
-                    Text("${Prayers.done(this@PrayActivity).size} of 4 today", fontSize = 11.sp, color = Color.LightGray)
+                    Text(Prayers.Words.today(Prayers.done(this@PrayActivity).size, lang), fontSize = 11.sp, color = Color.LightGray)
                 }
             }
         }
-    }
-
-    private fun refreshSurfaces() {
-        runCatching { ComplicationDataSourceUpdateRequester.create(this, ComponentName(this, PrayerComplicationService::class.java)).requestUpdateAll() }
-        runCatching { TileService.getUpdater(this).requestUpdate(HolyTileService::class.java) }
     }
 }

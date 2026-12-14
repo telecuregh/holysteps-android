@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -41,14 +42,19 @@ import com.holysteps.app.ui.components.OfflineBanner
 import com.holysteps.app.ui.theme.*
 
 @Composable
-fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
+fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}, onBack: (() -> Unit)? = null) {
     if (!state.aiFeaturesOn) { AiTurnedOff(state.user.contentMode.isFaith, onTurnOn = { viewModel.setAiFeatures(true) }); return }
     // 18+ only: the birth year is asked once (one given in Profile or before a stake is reused).
     val aiYear = remember(state.user.birthYear) { viewModel.aiBirthYear() }
     if (aiYear == 0) { AiAgeQuestion(onSave = { viewModel.setAiBirthYear(it) }); return }
     if (!com.holysteps.app.data.AiAge.adult(aiYear)) { AiUnder18(); return }
+    // No memory between chats (teen legal package §4.2; the 2027 companion-chatbot laws): each time chat opens it starts
+    // empty. Going to a verse and back keeps this chat (the flag survives in the back stack); nothing is saved.
+    var started by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!started) { started = true; if (!state.chatLoading) viewModel.clearChatHistory() } }
     val listState = rememberLazyListState()
-    var inputText by remember { mutableStateOf("") }
+    // What is being typed survives turning the phone, a theme change or the app being closed in the background.
+    var inputText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val faith = state.user.contentMode.isFaith
 
@@ -69,14 +75,24 @@ fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) 
             // Edge-to-edge: lift the input above the keyboard so you can see what you type.
             .imePadding()
     ) {
+        // While the keyboard is up the header shrinks to its title, so the conversation keeps room.
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        val typing = WindowInsets.isImeVisible
+        // Header and conversation share what's left AFTER the input bar: a Column measures its unweighted children
+        // first, so the input bar below always gets its full height. (Build 411: with the keyboard up the bar was
+        // measured last and squeezed below one line; the text field then scrolled its typed line out of view, so the
+        // placeholder vanished but nothing typed showed.)
+        Column(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
         // Header
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(headerBrush(Brush.verticalGradient(listOf(Deep(0xFF1E0A3C), BgDark))))
-                .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 16.dp)
+                .padding(top = if (typing) 12.dp else if (onBack != null) 4.dp else 48.dp, start = 20.dp, end = 20.dp, bottom = if (typing) 8.dp else 16.dp)
         ) {
-            Column {
+            if (typing) Text(if (faith) "✝️ Faith Chat" else "💬 Coach Chat", color = PurpleText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            else Column {
+                onBack?.let { com.holysteps.app.ui.components.ScreenBackButton(it) }
                 Text(if (faith) "✝️ Faith Chat" else "💬 Coach Chat", color = PurpleText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Spacer(Modifier.height(4.dp))
                 Text("Ask Anything", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -169,6 +185,7 @@ fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) 
             }
         }
 
+        }
         Text(
             "This can make mistakes and isn't medical advice. In an emergency, call your local emergency number.",
             color = TextSubtle, fontSize = 11.sp,
@@ -188,6 +205,7 @@ fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) 
                 onValueChange = { inputText = it },
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 56.dp)
                     .focusRequester(focusRequester),
                 placeholder = { Text(if (faith) "Ask about faith, prayer..." else "Ask about fitness, sleep, stress...", color = TextMuted, fontSize = 13.sp) },
                 shape = RoundedCornerShape(24.dp),
@@ -208,7 +226,8 @@ fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) 
                     }
                 }),
                 maxLines = 4,
-                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp)
+                // The typed text's color is set on the style itself, so no inherited style or theme can hide it.
+                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp, lineHeight = 20.sp, color = TextPrimary)
             )
             IconButton(
                 onClick = {
@@ -383,11 +402,11 @@ private fun AiTurnedOff(faith: Boolean, onTurnOn: () -> Unit) {
         Text("Chat is turned off", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            (if (faith) "Faith Chat" else "Coach Chat") + " is off. Nothing you write is sent to an AI provider.",
+            (if (faith) "Faith Chat" else "Coach Chat") + " is generated, so it's off while smart features are off. Nothing you write is sent to the service.",
             color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onTurnOn) { Text("Turn AI Chat on") }
+        Button(onClick = onTurnOn) { Text("Turn smart features on") }
     }
 }
 

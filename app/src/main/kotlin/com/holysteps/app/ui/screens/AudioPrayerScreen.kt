@@ -499,6 +499,18 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
     val style = figureStyleFor(state.user.gender, state.user.lifeStage)
     var showSettings by remember { mutableStateOf(false) }
 
+    // Leaving the player with this session paused ends it, so nothing waits half-loaded with no screen showing it
+    // (a playing session keeps going, with the Now playing bar, the notification and lock-screen controls).
+    DisposableEffect(journey.id) {
+        onDispose {
+            var c: android.content.Context = context
+            while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+            val rotating = (c as? android.app.Activity)?.isChangingConfigurations == true
+            val s = SanctuaryEngine.state.value
+            if (!rotating && s.active && !s.playing && s.journeyId == journey.id) SanctuaryEngine.stop()
+        }
+    }
+
     val sleepy = journey.moment == SanctuaryMoment.SLEEP || journey.moment == SanctuaryMoment.KIDS
     // Bedtime and kids' stories are always read by their own narrator (Grace, who recorded them), a sermon by its
     // preacher and a declaration by Grace; every other journey uses the narrator the listener picked.
@@ -573,7 +585,15 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
                         Text("One-time download · then it plays offline", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                     }
                     playback.breathPhase != null -> BreathPacer(playback)
-                    else -> Caption(playback.caption)
+                    else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Caption(playback.caption)
+                        // A line with no recording is shown to read, and says so: the screen never pretends Grace is speaking.
+                        if (playback.lineUnrecorded && isThis && !playback.audioMissing) {
+                            Spacer(Modifier.height(10.dp))
+                            Text("🔇 Not read aloud yet: audio for this line isn't available", color = Color.White.copy(alpha = 0.75f),
+                                fontSize = 12.sp, textAlign = TextAlign.Center)
+                        }
+                    }
                 }
             }
 
@@ -608,7 +628,8 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                "${playback.narrator}'s recording couldn't be loaded. Check your connection and try again.",
+                                if (playback.audioMissing) "Audio not available yet. ${playback.narrator} is still recording this one, and we've let the team know. Try again later."
+                                else "${playback.narrator}'s recording couldn't be loaded. Check your connection and try again.",
                                 color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center
                             )
                             Spacer(Modifier.height(8.dp))
@@ -667,7 +688,7 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
                                 .padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.Mic, null, tint = Color(0xFF86EFAC), modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Listening for snoring and coughs · nothing is recorded", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                                Text("Listening for snoring and coughs · stays on this phone", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
                             }
                         }
                     } else if (!playback.ambientOnly) {
@@ -936,7 +957,7 @@ private fun OfflineDownloadRow(voice: String, includePaid: Boolean) {
     val running = mine?.running == true
     val otherRunning = bulk?.running == true && !running
     var pending by remember(voice) { mutableStateOf<Pair<Int, Long>?>(null) }
-    LaunchedEffect(voice, running) { if (!running) pending = VoicePacks.pendingDownload(context, voice) }
+    LaunchedEffect(voice, running, includePaid) { if (!running) pending = VoicePacks.pendingDownload(context, voice, includePaid) }
     val p = pending
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(12.dp)).background(NeutralOverlay(0.03f))

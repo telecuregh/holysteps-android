@@ -2,6 +2,10 @@
 # local.properties holds the release signing passwords and the AI provider keys.
 # It is NOT recoverable from anywhere else — keep it in a password manager.
 local.properties
+.venv-i18n/
+__pycache__/
+*.py[cod]
+firepit-log.txt
 
 # Release signing keys. The real one lives outside this tree at
 # ~/.holysteps-signing/holysteps-release.jks (mode 600).

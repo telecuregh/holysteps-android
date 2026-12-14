@@ -1,13 +1,17 @@
 package com.holysteps.app.data
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -15,12 +19,32 @@ import java.util.zip.GZIPInputStream
 
 /**
  * The in-app Bible: public-domain and openly licensed translations in English and 29 other languages, each downloaded
- * once from holysteps.org/bible and then read offline. Every file uses the English book names as its keys
- * (so plans, highlights and links work in any language) and carries each book's name in its own language for display.
- * Highlights and the place you stopped are kept on this phone.
+ * once from holysteps.org/bible and then read offline. The King James Version and the Reina-Valera 1909 ([BUNDLED])
+ * also come inside the app, so the Bible opens with no connection from the very first launch. Every file uses the
+ * English book names as its keys (so plans, highlights and links work in any language) and carries each book's name
+ * in its own language for display. Highlights and the place you stopped are kept on this phone.
  */
 object Bible {
     const val BASE_URL = "https://holysteps.org/bible"
+
+    /** A translation shipped inside the app: assets/bible/[file], the server's file of the same name and hash. */
+    data class Bundled(val id: String, val file: String, val sha256: String) {
+        val asset: String get() = "bible/$file"
+    }
+
+    /**
+     * The default English and Spanish Bibles, bundled so a fresh install (or cleared data) with no internet, or with
+     * holysteps.org down, still has a Bible. Both are public domain: the King James Version (1769 text) and the
+     * Reina-Valera 1909. Taken from holysteps.org/bible/index.json with the hashes it lists; when the server later lists
+     * a newer edition it is downloaded in the background and used from then on, and an edition with the bundled hash is
+     * never downloaded.
+     */
+    val BUNDLED = listOf(
+        Bundled("KJV", "kjv.ea43a5c80208.json.gz", "ea43a5c802085e0d5f6327121bb7e431c863057c03dbd86abb8cc68a174b9a01"),
+        Bundled("RVES", "rves.cf2ecd6273d6.json.gz", "cf2ecd6273d6fd9fc708c8359790dac2d8373c1751293986dc5e3bb2922fa226"),
+    )
+
+    fun bundled(id: String): Bundled? = BUNDLED.firstOrNull { it.id == id }
 
     data class Translation(
         val id: String, val name: String, val file: String = "", val bytes: Long = 0, val sha256: String = "",
@@ -261,8 +285,16 @@ object Bible {
     private val lock = Mutex()
     @Volatile private var cached: Text? = null
     @Volatile private var index: List<Translation>? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val fetching: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "bible").apply { mkdirs() }
+
+    private val FILE = Regex("""[a-z]{2,8}\.[0-9a-f]{12}\.json\.gz""")
+
+    /** Pure: among the files in the Bible folder, another saved edition of translation [id] than [current], or null. */
+    internal fun olderCopy(names: List<String>, id: String, current: String): String? =
+        names.filter { it != current && it.startsWith("${id.lowercase()}.") && FILE.matches(it) }.maxOrNull()
 
     private fun get(url: String): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection
@@ -282,37 +314,136 @@ object Bible {
                 Translation(t.getString("id"), known?.name ?: t.getString("name"), t.getString("file"), t.optLong("bytes"), t.optString("sha256"),
                     t.optString("lang", known?.lang ?: "en").ifBlank { "en" }, t.optString("language", known?.language ?: "English").ifBlank { "English" },
                     t.optString("attribution", known?.attribution ?: ""), known?.catholic ?: t.optBoolean("catholic"))
-            }.filter { Regex("""[a-z]{2,8}\.[0-9a-f]{12}\.json\.gz""").matches(it.file) }
+            }.filter { FILE.matches(it.file) }
         }.getOrNull()?.also { index = it; File(dir(ctx), "index.json").writeText(it.joinToString("\n") { t ->
             listOf(t.id, t.name, t.file, t.sha256, t.lang, t.language, t.attribution, if (t.catholic) "1" else "0").joinToString("\t") { f -> f.replace('\t', ' ').replace('\n', ' ') } }) }
-        ?: runCatching {
-            File(dir(ctx), "index.json").readLines().filter { it.isNotBlank() }.map { l -> l.split("\t").let {
-                val known = KNOWN.firstOrNull { k -> k.id == it[0] }
-                Translation(it[0], known?.name ?: it[1], it[2], 0, it[3], it.getOrNull(4) ?: known?.lang ?: "en", it.getOrNull(5) ?: known?.language ?: "English",
-                    it.getOrNull(6) ?: known?.attribution ?: "", it.getOrNull(7)?.let { c -> c == "1" } ?: known?.catholic ?: false)
-            } }
-        }.getOrNull() ?: KNOWN
+        ?: saved(ctx) ?: KNOWN
     }
 
-    fun isDownloaded(ctx: Context, t: Translation) = t.file.isNotBlank() && File(dir(ctx), t.file).exists()
+    /** The server's list as last saved on this phone, read without the network. Null when it was never fetched. */
+    private fun saved(ctx: Context): List<Translation>? = runCatching {
+        File(dir(ctx), "index.json").readLines().filter { it.isNotBlank() }.map { l -> l.split("\t").let {
+            val known = KNOWN.firstOrNull { k -> k.id == it[0] }
+            Translation(it[0], known?.name ?: it[1], it[2], 0, it[3], it.getOrNull(4) ?: known?.lang ?: "en", it.getOrNull(5) ?: known?.language ?: "English",
+                it.getOrNull(6) ?: known?.attribution ?: "", it.getOrNull(7)?.let { c -> c == "1" } ?: known?.catholic ?: false)
+        } }
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
 
-    /** Loads a translation, downloading it first if needed (about 1.2 MB). Throws with a readable message on failure. */
+    /** On this phone, so it opens with no connection: bundled with the app, or downloaded (any edition). */
+    fun isDownloaded(ctx: Context, t: Translation) =
+        bundled(t.id) != null || (t.file.isNotBlank() && File(dir(ctx), t.file).exists()) || copies(dir(ctx), t.id).isNotEmpty()
+
+    /** Where a translation is read from: a file in the Bible folder, or the copy bundled with the app. */
+    internal sealed class Source {
+        data class Downloaded(val file: String) : Source()
+        data class Bundle(val bundled: Bundled) : Source()
+    }
+
+    /** What [load] does: read [open] now (null: nothing on the phone), and download [fetch] (null: nothing newer to get). */
+    internal data class Plan(val open: Source?, val fetch: String?)
+
+    /** The downloaded copies of [id] in [dir], newest first. */
+    internal fun copies(dir: File, id: String): List<String> {
+        val prefix = "${id.lowercase()}."
+        return (dir.listFiles() ?: emptyArray()).filter { it.name.startsWith(prefix) && FILE.matches(it.name) }
+            .sortedByDescending { it.lastModified() }.map { it.name }
+    }
+
+    /**
+     * The copy of [id] to open and the file to download. [listed] is the server index's entry when known, [files] the
+     * downloaded copies (newest first). The edition the index lists opens when it's here: bundled (never downloaded
+     * again, and an earlier download of it is cleared) or downloaded. Otherwise what's on the phone opens now, a download before the
+     * bundled copy, and the listed edition is fetched in the background; with nothing on the phone it's fetched first.
+     */
+    internal fun plan(id: String, listed: Translation?, files: List<String>, bundled: Bundled? = bundled(id)): Plan {
+        val want = listed?.file?.takeIf { it.isNotBlank() }
+        val sha = listed?.sha256.orEmpty()
+        if (want != null && bundled != null && (want == bundled.file || (sha.isNotBlank() && sha == bundled.sha256)))
+            return Plan(Source.Bundle(bundled), null)
+        if (want != null && want in files) return Plan(Source.Downloaded(want), null)
+        val local = files.firstOrNull()?.let { Source.Downloaded(it) } ?: bundled?.let { Source.Bundle(it) }
+        return Plan(local, want)
+    }
+
+    private fun parseGz(input: InputStream): Text = GZIPInputStream(input).bufferedReader().use { parse(it.readText()) }
+
+    /**
+     * The best copy of [id] on this phone ([plan]), read with no network, and the plan it came from. A damaged
+     * download is deleted and the bundled copy read instead. Null when there is no copy here. [asset] opens a bundled
+     * file (the app's assets).
+     */
+    internal fun readLocal(dir: File, id: String, listed: Translation?, asset: (String) -> InputStream): Pair<Text, Plan>? {
+        val p = plan(id, listed, copies(dir, id))
+        val text = when (val src = p.open) {
+            null -> null
+            is Source.Downloaded -> runCatching { parseGz(File(dir, src.file).inputStream()) }.getOrNull()
+                ?: run {
+                    File(dir, src.file).delete()
+                    return readLocal(dir, id, listed, asset)
+                }
+            is Source.Bundle -> runCatching { parseGz(asset(src.bundled.asset)) }.getOrNull()
+        } ?: return null
+        // The bundled copy is the edition the server lists: earlier downloads of it are no longer needed.
+        if (p.open is Source.Bundle && p.fetch == null && !listed?.file.isNullOrBlank()) copies(dir, id).forEach { File(dir, it).delete() }
+        return text to p
+    }
+
+    /** Keeps a downloaded edition of [t] once its hash checks out; the translation's other downloads are removed. */
+    internal fun save(dir: File, t: Translation, bytes: ByteArray) {
+        val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        if (t.sha256.isNotBlank() && sha != t.sha256) throw IllegalStateException("The download was damaged. Please try again.")
+        val f = File(dir, t.file)
+        val part = File(dir, t.file + ".part")
+        part.writeBytes(bytes)
+        if (!part.renameTo(f)) { part.delete(); throw IllegalStateException("The download was damaged. Please try again.") }
+        dir.listFiles()?.filter { it.name.startsWith("${t.id.lowercase()}.") && it.name != t.file }?.forEach { it.delete() }
+    }
+
+    /** Fetches the edition the server lists for [id] in the background, when it's newer than what's here. */
+    private fun refreshLater(ctx: Context, id: String) {
+        val app = ctx.applicationContext
+        if (!fetching.add(id)) return
+        scope.launch {
+            try {
+                val listed = translations(app).firstOrNull { it.id == id } ?: return@launch
+                val d = dir(app)
+                val want = plan(id, listed, copies(d, id)).fetch ?: return@launch
+                save(d, listed, get("$BASE_URL/$want"))
+                // The new edition opens next time.
+                lock.withLock { if (cached?.id == id) cached = null }
+            } catch (_: Exception) {
+                // Offline or the server is down: what's on the phone keeps opening, and this is tried again next time.
+            } finally { fetching.remove(id) }
+        }
+    }
+
+    /**
+     * Loads a translation. What's on the phone opens straight away, with no connection: a downloaded copy, or the one
+     * bundled with the app ([BUNDLED]); a newer edition the server lists then comes in the background. A translation
+     * not on the phone at all is downloaded first (about 1.2 MB). Throws with a readable message on failure.
+     */
     suspend fun load(ctx: Context, id: String): Text = lock.withLock {
         cached?.takeIf { it.id == id }?.let { return it }
         withContext(Dispatchers.IO) {
+            val d = dir(ctx)
+            val known = index
+            readLocal(d, id, (known ?: saved(ctx))?.firstOrNull { it.id == id }) { ctx.assets.open(it) }?.let { (text, p) ->
+                // Until the server's list is fetched this run, a newer edition can't be known: check in the background.
+                if (p.fetch != null || known == null) refreshLater(ctx, id)
+                return@withContext text.also { cached = it }
+            }
             val t = translations(ctx).firstOrNull { it.id == id } ?: throw IllegalStateException("That translation isn't available.")
             if (t.file.isBlank()) throw IllegalStateException("Connect to the internet once to download the ${t.name}.")
-            val f = File(dir(ctx), t.file)
+            val f = File(d, t.file)
             if (!f.exists()) {
                 val bytes = try { get("$BASE_URL/${t.file}") } catch (e: Exception) { throw IllegalStateException("Couldn't download the ${t.name}. Check your connection and try again.") }
-                val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-                if (t.sha256.isNotBlank() && sha != t.sha256) throw IllegalStateException("The download was damaged. Please try again.")
-                // Older copies of this translation are replaced.
-                dir(ctx).listFiles()?.filter { it.name.startsWith("${id.lowercase()}.") && it.name != t.file }?.forEach { it.delete() }
-                File(dir(ctx), t.file + ".part").also { it.writeBytes(bytes); it.renameTo(f) }
+                save(d, t, bytes)
             }
-            val json = GZIPInputStream(f.inputStream()).bufferedReader().use { it.readText() }
-            parse(json).also { cached = it }
+            parseGz(f.inputStream()).also { cached = it }
         }
     }
+
+    /** The copy of [id] on this phone (downloaded or bundled), read without the network, or null when there's none. */
+    fun onPhone(ctx: Context, id: String): Text? =
+        runCatching { readLocal(dir(ctx), id, (index ?: saved(ctx))?.firstOrNull { it.id == id }) { ctx.assets.open(it) }?.first }.getOrNull()
 }

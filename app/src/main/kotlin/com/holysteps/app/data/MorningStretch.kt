@@ -161,6 +161,6 @@ object MorningStretch {
             .setTimeoutAfter(90 * 60_000L)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
-        try { NotificationManagerCompat.from(ctx).notify(NOTIFY_ID, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, NOTIFY_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 }

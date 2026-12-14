@@ -10,6 +10,8 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -204,6 +206,13 @@ private fun EmojiIcon(text: String, color: Color, fontSize: TextUnit, style: Tex
     Icon(iconFor(text.trim()) ?: Icons.Outlined.Circle, contentDescription = null, tint = tint, modifier = modifier.size(dp))
 }
 
+/** Pure: the spoken name of a glyph drawn as a whole button ("‹" and "←" are always Back), or null. A "✕" names
+ *  itself where it is drawn, since it closes in some places and deletes in others. */
+fun glyphLabel(text: String): String? = when (text.trim()) {
+    "‹", "←" -> "Back"
+    else -> null
+}
+
 @Composable
 fun Text(
     text: String,
@@ -226,6 +235,11 @@ fun Text(
 ) {
     val said = com.holysteps.app.i18n.tr(text)
     var shown = said
+    // A back button drawn as a bare glyph ("‹") gets a spoken name, or TalkBack reads "angle quotation mark".
+    @Suppress("NAME_SHADOWING")
+    val modifier = glyphLabel(text)?.let { label ->
+        modifier.then(Modifier.semantics { contentDescription = com.holysteps.app.i18n.tr(label) })
+    } ?: modifier
     if (LocalPremium.current) {
         shown = stripEmoji(said)
         if (shown.isBlank() && text.isNotBlank()) {

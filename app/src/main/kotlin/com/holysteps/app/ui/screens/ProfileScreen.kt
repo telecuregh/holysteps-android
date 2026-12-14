@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.holysteps.app.data.SupportLinks
 import com.holysteps.app.data.AccountDeletion
 import com.holysteps.app.data.holyDataStore
 import kotlinx.coroutines.flow.map
@@ -110,6 +111,8 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
     var showScanInvite       by remember { mutableStateOf(false) }
     var redeemPrefill        by remember { mutableStateOf("") }
     var showDeleteDialog     by remember { mutableStateOf(false) }
+    var showSupportReport    by remember { mutableStateOf(false) }
+    if (showSupportReport) SupportReportDialog(state) { showSupportReport = false }
     val deletion by AccountDeletion.status.collectAsState()
     LaunchedEffect(state.firebaseUid) { AccountDeletion.refresh(state.firebaseUid) }
 
@@ -117,7 +120,12 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         DeleteAccountDialog(
             status = deletion,
             onConfirm = { AccountDeletion.request(state.firebaseUid) },
-            onDismiss = { showDeleteDialog = false; AccountDeletion.clearError() }
+            onDismiss = { showDeleteDialog = false; AccountDeletion.clearError() },
+            onManageSubscriptions = {
+                runCatching { profileContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(AccountDeletion.PLAY_SUBSCRIPTIONS_URL))) }
+            },
+            // Once the request is on record: signed out, and HolySteps' data on this phone erased (the app closes).
+            onErase = { com.holysteps.app.data.Account.signOutAndErase(profileContext) }
         )
     }
 
@@ -246,7 +254,9 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         NumberEditDialog(
             title = "Birth Year",
             current = if (state.user.birthYear > 0) state.user.birthYear else thisYear - 30,
-            range = (thisYear - 100)..(thisYear - 13),
+            // HolySteps accounts are 18+ (Terms, and the consent gate), so the youngest selectable birth year is
+            // 18 years ago. Offering 13 contradicted the age the same app asks people to confirm.
+            range = (thisYear - 100)..(thisYear - 18),
             step = 1,
             suffix = "",
             onConfirm = { viewModel.updateBirthYear(it); showBirthYearDialog = false },
@@ -397,7 +407,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        ProfileStat("👣", "%,d".format(state.user.totalSteps), "Total steps")
+                        ProfileStat("👣", com.holysteps.app.i18n.I18n.number(state.user.totalSteps), "Total steps")
                         ProfileStat("🔥", "${state.prayerStreakDays}", "Streak")
                         ProfileStat("🌟", "${state.perfectDaysTotal}", "Perfect days")
                         ProfileStat("🙌", "${state.prayerRequests.count { it.answered }}", "Answered")
@@ -462,6 +472,9 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val planNow = remember(state.planClock) { System.currentTimeMillis() }
             val running = state.user.runningPlans(planNow)
+            // The free week, named and dated while it runs (never "trial", never "your plan").
+            val freeWeekEnd = com.holysteps.app.data.FreeWeek.runningEnd(state.user, planNow)
+            if (freeWeekEnd > 0L) FreeWeekBadge(freeWeekEnd, Modifier.padding(start = 4.dp))
             PlanEndItems(state, running, planNow, onRenew = { viewModel.showPaywall(PaywallReason.GENERIC) })
             if (!state.user.isPremium && running.isNotEmpty()) {
                 SettingsItem(
@@ -614,7 +627,14 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         }
         // "Give 30 days, get 30 days": the referral link (server: growth.ts).
         Spacer(Modifier.height(6.dp))
-        ReferralCard(signedIn = state.firebaseUid.isNotBlank())
+        ReferralCard(signedIn = state.firebaseUid.isNotBlank(), onOpenFamily = { onNavigate("faith_family") })
+        // My Faith Family (teens: "My groups"); hidden in a Kids profile and when the owner's switch is off.
+        if (com.holysteps.app.data.FaithFamilyFlag.on && !com.holysteps.app.data.KidsMode.active) {
+            Spacer(Modifier.height(8.dp))
+            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                SettingsItem("👪", if (com.holysteps.app.data.TeenMode.isTeen) "My groups" else "My Faith Family", "", PurplePrimary, onClick = { onNavigate("faith_family") })
+            }
+        }
 
         Spacer(Modifier.height(16.dp))
 
@@ -622,7 +642,11 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         if (profileTab == 0) {
         SectionHeader("Account")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            run {
+            // Teen Mode: no account and no HolySteps backup (Phase 1). What Teen Mode is, and plans with a parent's OK.
+            if (com.holysteps.app.data.TeenMode.isTeen) {
+                SettingsItem("🛡", "Teen Mode", "What's in Teen Mode, and how we keep it private", PurplePrimary, onClick = { onNavigate("teen_mode") })
+                SettingsItem("💳", "Plans", "Through Google Play, with a parent's OK, or a Family plan seat", PurplePrimary, onClick = { onNavigate("teen_plans") })
+            } else run {
                 val acct by com.holysteps.app.data.Account.status.collectAsState()
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 LaunchedEffect(Unit) { com.holysteps.app.data.Account.refresh(ctx) }
@@ -633,7 +657,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                         else -> "Sign in to bring your data to any phone, still private"
                     }, PurplePrimary, onClick = { onNavigate("account") })
             }
-            SettingsItem("🔒", "Backup & restore", "An encrypted backup only your recovery code can open, for a new phone", PurplePrimary, onClick = { onNavigate("backup") })
+            if (!com.holysteps.app.data.TeenMode.isTeen) SettingsItem("🔒", "Backup & restore", "An encrypted backup only your recovery code can open, for a new phone", PurplePrimary, onClick = { onNavigate("backup") })
             SettingsItem("💻", "Link a computer", "See your HolySteps in your computer's browser. Your data goes straight there, not through our server", PurplePrimary, onClick = { onNavigate("link_computer") })
             SettingsItem("📦", "Bring your data", "Coming from another app? Bring your periods, journal, baby log or streak with you", PurplePrimary, onClick = { onNavigate("bring_data") })
             run {
@@ -642,19 +666,22 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                 val choice = remember(showLang) { com.holysteps.app.i18n.I18n.choice(ctx) }
                 SettingsItem("🌐", "Language", choice.label, PurplePrimary, onClick = { showLang = true })
                 if (showLang) {
-                    val choices = com.holysteps.app.i18n.I18n.Choice.entries
+                    val choices = com.holysteps.app.i18n.I18n.selectableChoices
                     ChoiceDialog(
                         title = "Language",
-                        options = choices.map { if (it == com.holysteps.app.i18n.I18n.Choice.SYSTEM) "Automatic (the phone's language)" else it.label },
+                        options = choices.map {
+                            when {
+                                it == com.holysteps.app.i18n.I18n.Choice.SYSTEM -> "Automatic (the phone's language)"
+                                else -> it.label
+                            }
+                        },
                         selected = choices.indexOf(choice),
                         onPick = { i ->
                             showLang = false
                             val picked = choices[i]
                             if (picked != choice) {
                                 com.holysteps.app.i18n.I18n.setChoice(ctx, picked)
-                                // A Spanish app opens a Spanish Bible, unless they already chose a Bible in another language.
-                                if (com.holysteps.app.i18n.I18n.spanish && com.holysteps.app.data.Bible.KNOWN.firstOrNull { it.id == state.bibleTranslationId() }?.lang == "en")
-                                    viewModel.setBibleTranslation(com.holysteps.app.data.Bible.defaultId("es", state.user.faithTradition == FaithTradition.CATHOLIC))
+                                // Bible/content language is a separate choice below; never overwrite it when UI language changes.
                                 (ctx as? android.app.Activity)?.recreate()
                             }
                         },
@@ -751,9 +778,14 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             viewModel.setContentMode(if (on) ContentMode.FAITH else ContentMode.WELLNESS)
         })
         Spacer(Modifier.height(10.dp))
+        // Faith in Fitness: faith in walks and workouts only (Faith mode; Wellness already has none). Never locked.
+        if (state.user.contentMode.isFaith) {
+            FitnessFaithSetting(state.user.fitnessFaith) { viewModel.setFitnessFaith(it) }
+            Spacer(Modifier.height(10.dp))
+        }
         AiFeaturesSwitch(on = state.aiFeaturesOn, faith = state.user.contentMode.isFaith, onChange = { viewModel.setAiFeatures(it) })
         Spacer(Modifier.height(10.dp))
-        com.holysteps.app.ui.components.AiHealthContextSwitch(on = state.aiHealthContext, aiOn = state.aiFeaturesOn, onChange = { viewModel.setAiHealthContext(it) })
+        com.holysteps.app.ui.components.AiUseMyDataSwitch(on = state.aiUseMyData, aiOn = state.aiFeaturesOn, onChange = { viewModel.setAiUseMyData(it) })
         Spacer(Modifier.height(10.dp))
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val bibleNow = com.holysteps.app.data.Bible.KNOWN.firstOrNull { it.id == state.bibleTranslationId() }
@@ -888,7 +920,9 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Spacer(Modifier.height(16.dp))
 
         }
-        if (profileTab == 2) {
+        // Teen Mode (TEEN-CONTRACT §3): the safety circle, partner links and the site blocker are hidden, not offered and
+        // then refused; a teen has no community, so there are no hidden people either.
+        if (profileTab == 2 && !com.holysteps.app.data.TeenMode.isTeen) {
         SectionHeader("People and safety")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsItem("🛡️", "Safety circle", "Family and friends can follow your walk and get your SOS", PurplePrimary, onClick = { onNavigate("safety") })
@@ -917,7 +951,21 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
 
         }
         if (profileTab == 3) {
-        SectionHeader("Calling HolySteps support?")
+        // Getting help (WCAG 3.2.6: in the same place every time): the help center, an email, and the encrypted report.
+        // There is no phone line, so nothing here says "call".
+        SectionHeader("Get help")
+        Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsItem("❓", SupportLinks.HELP_CENTER, SupportLinks.HELP_CENTER_SUB, PurplePrimary, onClick = {
+                runCatching { profileContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SupportLinks.HELP_CENTER_URL))) }
+            })
+            SettingsItem("✉️", SupportLinks.EMAIL, SupportLinks.EMAIL_SUB, PurplePrimary, onClick = {
+                val ok = runCatching { profileContext.startActivity(SupportLinks.emailIntent(profileContext)) }.isSuccess
+                if (!ok) android.widget.Toast.makeText(profileContext, com.holysteps.app.i18n.tr(SupportLinks.NO_MAIL_APP), android.widget.Toast.LENGTH_LONG).show()
+            })
+            SettingsItem("🛟", "Share with support", SupportLinks.REPORT_SUB, PurplePrimary, onClick = { showSupportReport = true })
+        }
+        Spacer(Modifier.height(16.dp))
+        SectionHeader("Talking with HolySteps support?")
         SupportCodeCard()
         Spacer(Modifier.height(16.dp))
 
@@ -938,11 +986,14 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         if (profileTab == 0) {
         SectionHeader("Your data")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The privacy promise (owner wording, 1.4.392): true for this version, which keeps health on the phone and
+            // seals group posts, names and Walk Safety so only members can read them.
+            Text(com.holysteps.app.data.PrivacyPromise.text(androidx.compose.ui.platform.LocalContext.current), color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
             SettingsItem("📈", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
-            ActivityShareSwitch()
+            SettingsItem("🗺️", "Map privacy", "Hide the start, end and private places on walks you share", PurplePrimary, onClick = { onNavigate("map_privacy") })
             SettingsItem(
                 "🗑️", "Delete my account",
-                if (deletion is AccountDeletion.Status.Requested) "Request received" else "Erase my data from HolySteps",
+                if (deletion is AccountDeletion.Status.Done) "Account deleted" else "Erase my data from HolySteps",
                 Warning, onClick = { showDeleteDialog = true }
             )
         }
@@ -1143,32 +1194,47 @@ private fun SettingsItem(emoji: String, title: String, value: String, accentColo
 }
 
 
+/**
+ * "Delete my account": immediate and permanent (AccountDeletion). Before it's confirmed, a reminder that a Google Play
+ * subscription must be canceled in Google Play, with a link there. Once the request is on record this phone is signed
+ * out and its data erased: when the person taps OK, or by itself a few seconds later.
+ */
 @Composable
-private fun DeleteAccountDialog(status: AccountDeletion.Status, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val requested = status is AccountDeletion.Status.Requested
+private fun DeleteAccountDialog(
+    status: AccountDeletion.Status,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    onManageSubscriptions: () -> Unit,
+    onErase: () -> Unit,
+) {
+    val done = status as? AccountDeletion.Status.Done
+    val erases = done != null && AccountDeletion.signsOut(done.outcome)
+    if (erases) LaunchedEffect(done) { kotlinx.coroutines.delay(6_000); onErase() }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (erases) onErase() else onDismiss() },
         containerColor = SolidSurface,
-        title = { Text(if (requested) "Request received" else "Delete my account?", color = TextPrimary) },
+        title = { Text(if (done == null) "Delete my account?" else if (done.outcome == AccountDeletion.Outcome.RECORDED) "Request received" else "Account deleted", color = TextPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (requested) {
-                    Text("We'll erase your HolySteps account and the data linked to it from our servers within 30 days. You don't need to do anything else.", color = TextMuted, fontSize = 14.sp)
-                    Text("Data stored on this phone stays here until you clear HolySteps' storage in Android Settings or uninstall the app. A Google Play subscription must be canceled in Google Play.", color = TextMuted, fontSize = 13.sp)
+                if (done != null) {
+                    Text(AccountDeletion.message(done.outcome), color = TextMuted, fontSize = 14.sp)
                 } else {
-                    Text("This asks us to permanently erase your profile, your posts and group memberships, and your redeemed-code links from our servers. It can't be undone once processed.", color = TextMuted, fontSize = 14.sp)
-                    Text("Your data on this phone isn't touched, and a Google Play subscription must be canceled separately in Google Play.", color = TextMuted, fontSize = 13.sp)
+                    Text("Your account is deleted right away and this can't be undone: your profile, posts, group memberships, encrypted backups and redeemed-code links are erased from our servers, and this phone is signed out and its HolySteps data erased. Payment records the law requires us to keep stay, without your name or email.", color = TextMuted, fontSize = 14.sp)
+                    Text("Deleting your account doesn't cancel a Google Play subscription. Cancel it first in Google Play → Payments & subscriptions.", color = TextMuted, fontSize = 13.sp)
+                    TextButton(onClick = onManageSubscriptions, contentPadding = PaddingValues(0.dp)) {
+                        Text("Manage subscriptions in Google Play", color = PurpleText, fontWeight = FontWeight.SemiBold)
+                    }
                     if (status is AccountDeletion.Status.Failed) Text(status.message, color = Warning, fontSize = 13.sp)
                 }
             }
         },
         confirmButton = {
-            if (requested) TextButton(onClick = onDismiss) { Text("Done", color = PurpleText) }
+            if (erases) TextButton(onClick = onErase) { Text("Done", color = PurpleText) }
             else TextButton(onClick = onConfirm, enabled = status !is AccountDeletion.Status.Sending) {
-                Text(if (status is AccountDeletion.Status.Sending) "Sending…" else "Request deletion", color = Warning, fontWeight = FontWeight.Bold)
+                Text(if (status is AccountDeletion.Status.Sending) "Deleting your account…" else "Delete now", color = Warning, fontWeight = FontWeight.Bold)
             }
         },
-        dismissButton = { if (!requested) TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) } }
+        dismissButton = { if (!erases) TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) } }
     )
 }
 
@@ -1347,17 +1413,10 @@ private fun PlanEndItems(state: AppState, running: Set<com.holysteps.app.data.Pl
     fun color(end: Long) = if ((com.holysteps.app.data.WebStore.daysLeft(end, now) ?: 0) <= 7) warn else gold
     if (running.containsAll(com.holysteps.app.data.Plan.ALL) && all.map { ends[it] }.distinct().size == 1) {
         val end = ends[com.holysteps.app.data.Plan.FAITH]
-        val trial = state.user.trialUsedAt > 0L && end == state.user.trialUsedAt + com.holysteps.app.data.WebStore.TRIAL_DAYS * com.holysteps.app.data.WebStore.DAY_MS
-        SettingsItem(
-            emoji = "👑",
-            title = if (trial) "7-day Complete Preview" else "Complete: all four plans",
-            value = if (trial) com.holysteps.app.i18n.tr("No card · no charge · ends automatically {0}")
-                .replace("{0}", fmt.format(java.util.Date(end))) else value(end),
-            accentColor = color(end),
-            onClick = onRenew
-        )
+        val trial = com.holysteps.app.data.FreeWeek.isFreeWeekEnd(state.user.trialUsedAt, end)
+        SettingsItem(emoji = "👑", title = if (trial) "Free week: all four plans" else "Complete: all four plans", value = value(end), accentColor = color(end), onClick = onRenew)
     } else {
-        // A partner-only health plan is not listed when it belongs to the other person on a shared account.
+        // The other spouse's plan (Cycle for him, Wellness for her) isn't listed: it's theirs to use.
         all.filter { it in running && !state.user.planIsForOthers(it) }.forEach { p ->
             SettingsItem(emoji = p.emoji, title = "${state.user.nameOf(p)} plan", value = value(ends[p]), accentColor = color(ends[p]), onClick = onRenew)
         }
@@ -1427,44 +1486,7 @@ private fun HomeWidgetSwitch(faith: Boolean) {
     }
 }
 
-/**
- * "Share app activity with HolySteps": the screens this person opens, for the team's per-person timeline (AppTelemetry).
- * Off until they turn it on; an explicit old "Share how I use HolySteps" choice is preserved. The hello (device,
- * app version, sign-ins) still goes when it's off, for account security, and the line under the switch says so.
- */
-@Composable
-private fun ActivityShareSwitch() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    var on by remember { mutableStateOf(com.holysteps.app.data.AppTelemetry.shareOn(ctx)) }
-    val set: (Boolean) -> Unit = { v -> on = v; com.holysteps.app.data.AppTelemetry.setShare(ctx, v) }
-    Column {
-        Row(
-            Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(BgSurface)
-                .border(1.dp, if (on) HarmonyGoldEdge.copy(alpha = 0.55f) else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-                .clickable { set(!on) }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Share app activity with HolySteps", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (on) "On: which screens you open and when, so we can fix problems for you. Health screens show only as \"Health area\". Never what you write, log or listen to."
-                    else "Off: no screen activity is sent.",
-                    color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
-                )
-            }
-            Switch(checked = on, onCheckedChange = set)
-        }
-        Text(
-            "Your device, app version and sign-ins are always kept, for account security.",
-            color = TextSubtle, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp)
-        )
-    }
-}
-
-/** AI Chat consent switch. On-device coaching and reflections do not depend on it. */
+/** "Use AI features": one switch for everything an AI writes, with plain words about what it covers. */
 @Composable
 private fun AiFeaturesSwitch(on: Boolean, faith: Boolean, onChange: (Boolean) -> Unit) {
     Column(Modifier.padding(horizontal = 20.dp)) {
@@ -1478,10 +1500,10 @@ private fun AiFeaturesSwitch(on: Boolean, faith: Boolean, onChange: (Boolean) ->
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Use AI Chat", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Use smart features", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (on) (if (faith) "On: words you deliberately type in Faith Chat can be sent through HolySteps to an approved AI provider." else "On: words you deliberately type in Coach Chat can be sent through HolySteps to an approved AI provider.")
-                    else "Off: AI Chat sends nothing to an AI provider. Coaching and reflections still run on this phone.",
+                    if (on) (if (faith) "On: Faith Chat answers what you type. The daily reflection, coach notes and walk check are written by AI only with \"Use my data with AI\" on." else "On: Coach Chat answers what you type. The daily insight, coach notes and walk check are written by AI only with \"Use my data with AI\" on.")
+                    else "Off: none of these run, and nothing you write is sent to the service. Reflections are written on the phone instead.",
                     color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
                 )
             }
@@ -1499,8 +1521,9 @@ private fun AiFeaturesSwitch(on: Boolean, faith: Boolean, onChange: (Boolean) ->
 
 
 /**
- * For phone support: a one-time 6-digit code (with the member number) the person reads to HolySteps, so the admin
- * can find their account and know the caller really has this phone. Lasts 15 minutes and works once.
+ * For support by email: a one-time 6-digit code (with the member number) the person gives HolySteps support, so the
+ * admin can find their account and know the person really has this phone. Lasts 15 minutes and works once. There is
+ * no phone line, so nothing here says "call".
  */
 @Composable
 private fun SupportCodeCard() {
@@ -1512,13 +1535,13 @@ private fun SupportCodeCard() {
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
         val c = code
         if (c != null && c.expiresAt > System.currentTimeMillis()) {
-            Text("Read this to the person helping you:", color = TextSecondary, fontSize = 13.sp)
+            Text("Give this code to the person helping you:", color = TextSecondary, fontSize = 13.sp)
             Spacer(Modifier.height(6.dp))
             Text(c.code.chunked(3).joinToString(" "), color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
             Text("Works once, until ${java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(c.expiresAt))}. HolySteps will never ask for your password.",
                 color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 6.dp))
         } else {
-            Text("On a call with HolySteps? Get a one-time code to read out, so we know it's really you.", color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+            Text("Get a one-time code to give HolySteps support, so we know it's really you.", color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
         }
         error?.let { Text(it, color = Color(0xFFEF4444), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
         Spacer(Modifier.height(10.dp))

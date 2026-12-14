@@ -43,7 +43,7 @@ val MEN_MIND_TALKS = listOf(
         "Depression in men often shows up as anger, numbness or overwork. Here's how to spot it.", true,
         "Let's talk about something a lot of guys miss in themselves. Depression doesn't always look like crying in bed. For a lot of men it looks like being short with everybody. It looks like working sixty hours so you don't have to sit still. It looks like a few more drinks than usual, or zoning out on your phone until two in the morning, or just feeling flat, like the color got turned down on your life.\n\nAnd here's the thing — men are a lot less likely to get help for it. The CDC put out a report using 2024 survey data, and it found that about thirteen percent of men took medication for their mental health in the past year, compared to about twenty-five percent of women. That gap isn't because men hurt less. It's because men wait longer, or never go at all.\n\nSo how do you know if it's more than a rough patch? Doctors look at whether it's been going on most days for two weeks or more. Losing interest in things you used to enjoy. Sleep that's way off. Feeling worthless or guilty. Trouble focusing. Low energy. Irritability counts too, especially for men.\n\nIf you're nodding along right now, that's not weakness. That's information. And depression is one of the most treatable things a doctor sees. Therapy works. Medication works for a lot of people. Exercise helps. Most guys who get treatment feel real relief, often within weeks.\n\nNotice the signs that don't look like sadness — anger, numbness, overworking, drinking more. Those count. Make one call. Your regular doctor is a fine place to start. You can literally say, I think I might be depressed, and they'll take it from there. Tell one person. Not everybody. One. And if it ever gets heavy enough that you think about not being here, call your local emergency number, or reach out to a crisis line where you live. Any time, day or night.\n\nYou don't have to feel this way forever. Getting help is how a lot of strong men got their lives back."),
     MindTalk("mtalk_dark_thoughts", "Depression", "If You've Thought About Not Being Here",
-        "What to do when the darkness gets that heavy. Research-backed, no judgment.", true,
+        "What to do when the darkness gets that heavy. General information, no judgment.", true,
         "If you've had thoughts about not wanting to be here, or about ending your life, I want you to know something first: having those thoughts doesn't make you broken, and it doesn't mean you'll act on them. But it does mean you're carrying something heavy, and you don't have to carry it alone.\n\nResearch is very clear that most people who reach that level of pain and get support — real support — feel significantly better. The thought passes. The life continues. And many of them are grateful they're still here.\n\nSo here's what matters right now.\n\nTell someone today. It doesn't have to be a dramatic conversation. A text saying 'I've been in a dark place and I need to talk' is enough to open the door. A friend, a family member, a doctor, a pastor. Anyone.\n\nReach out to a crisis line where you live. Many are free, confidential, and open twenty-four hours a day. You don't have to be in immediate danger to call. You just have to be struggling.\n\nIf you're in immediate danger, call your local emergency number or go to your nearest emergency room.\n\nAnd know this: the part of you that reached for this audio, that part is fighting for you. That's real strength. The world is better with you in it, even when you can't feel that right now. Please reach out today."),
     MindTalk("mtalk_anxiety", "Anxiety", "The Racing Mind",
         "What's actually happening when you can't turn the thoughts off — and what actually helps.", false,
@@ -195,7 +195,7 @@ fun MensMindScreen(onBack: () -> Unit) {
                     Text("🧠 Men's Mental Health", color = tint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(Modifier.height(4.dp))
                     Text("Audio guidance", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("${MEN_MIND_TALKS.size} talks · Research-backed · Private · On-device", color = TextMuted, fontSize = 13.sp)
+                    Text("${MEN_MIND_TALKS.size} talks · General information · Private · On-device", color = TextMuted, fontSize = 13.sp)
                 }
             }
         }
@@ -233,7 +233,7 @@ fun MensMindScreen(onBack: () -> Unit) {
                     .padding(12.dp)
             ) {
                 Text(
-                    "🎙️ Read by Grace. Research-backed, no faith content. First 2 talks free.",
+                    "🎙️ Read by Grace. General information, no faith content. First 2 talks free.",
                     color = TextSecondary, fontSize = 12.sp
                 )
             }

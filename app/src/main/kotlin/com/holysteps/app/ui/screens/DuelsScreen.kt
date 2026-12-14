@@ -99,7 +99,8 @@ fun DuelsScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit, on
 
         when {
             doc == null && !duels.searching -> DuelIdleBody(isOffline = state.isOffline, mode = DuelMode.of(duels.mode),
-                onMode = { viewModel.setDuelMode(it.id) }, onFind = { viewModel.startDuelSearch() })
+                onMode = { viewModel.setDuelMode(it.id) }, onFind = { viewModel.startDuelSearch() },
+                challenge = { DuelChallengeEntry(viewModel, state, DuelMode.of(duels.mode), onNavigate) })
             doc == null && duels.searching && duels.paired -> DuelFoundBody(
                 mode = DuelMode.of(duels.mode), name = duels.opponentName, rating = duels.opponentRating, iAmReady = duels.iAmReady, opponentReady = duels.opponentReady,
                 onStart = { viewModel.readyForDuel() }, onSkip = { viewModel.skipDuelOpponent() }, onCancel = { viewModel.cancelDuelSearch() })
@@ -129,7 +130,7 @@ private fun DuelMode.howItGoes(): String =
     if (this == DuelMode.BLANKS) "3 rounds · type the words" else "5 rounds · 15 seconds each · the last counts double"
 
 @Composable
-private fun DuelIdleBody(isOffline: Boolean, mode: DuelMode, onMode: (DuelMode) -> Unit, onFind: () -> Unit) {
+private fun DuelIdleBody(isOffline: Boolean, mode: DuelMode, onMode: (DuelMode) -> Unit, onFind: () -> Unit, challenge: @Composable () -> Unit = {}) {
     Column(
         Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
@@ -154,6 +155,9 @@ private fun DuelIdleBody(isOffline: Boolean, mode: DuelMode, onMode: (DuelMode) 
                 if (on) Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = GoldText, modifier = Modifier.size(20.dp))
             }
         }
+        Spacer(Modifier.height(12.dp))
+        // Shareable challenges (adults, owner switch on): a second button above "Find a Duel". Live matchmaking is unchanged.
+        challenge()
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = onFind,

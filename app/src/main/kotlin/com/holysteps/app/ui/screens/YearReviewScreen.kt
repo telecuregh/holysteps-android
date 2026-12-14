@@ -9,6 +9,8 @@ import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -150,6 +152,7 @@ private fun shareYear(ctx: Context, s: YearStats, faith: Boolean, distance: Stri
 /** On Home from December 15 through January: the year in review is ready. */
 @Composable
 fun YearReviewHomeCard(state: AppState, onOpen: () -> Unit) {
+    if (!YearReview.showOnHome(todayString(), com.holysteps.app.data.KidsMode.active)) return
     val year = YearReview.reviewYear(todayString()) ?: return
     val faith = state.user.contentMode.isFaith
     Box(
@@ -157,7 +160,8 @@ fun YearReviewHomeCard(state: AppState, onOpen: () -> Unit) {
             .background(Brush.linearGradient(listOf(Plum, Rose))).clickable(onClick = onOpen).padding(18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("✨", fontSize = 28.sp)
+            // A plain line icon (owner rule: no sparkle icons).
+            androidx.compose.material3.Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(if (faith) "Your Year with God is ready" else "Your year in review is ready", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)

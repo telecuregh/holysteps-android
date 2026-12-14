@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "sourceLocale": "en",
+  "targetLocales": ["de", "es-419", "es-ES", "pt-BR", "fr", "fil", "it"],
+  "androidStringInventory": "app/src/test/resources/i18n-required.txt",
+  "androidPackDirectory": "app/src/main/assets/i18n",
+  "requiredAndroidResources": ["widget_strings.xml"],
+  "requiredWebDocuments": [
+    "landing.html",
+    "terms.html",
+    "privacy.html",
+    "consumer-health-data.html",
+    "ai-safety.html",
+    "delete-account.html"
+  ],
+  "requiredContentDomains": [
+    "bible-studies",
+    "teen-content",
+    "crisis-copy",
+    "notifications",
+    "wear",
+    "email",
+    "store-metadata",
+    "audio"
+  ],
+  "contentManifest": "localization-content-manifest.json"
+}

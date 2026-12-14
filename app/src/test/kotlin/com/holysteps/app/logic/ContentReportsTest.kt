@@ -50,7 +50,7 @@ class ContentReportsTest {
     @Test fun everyReasonAndKindHasARulesId() {
         val reasons = setOf("hate", "harassment", "sexual", "violence", "selfharm", "advice", "spam", "other")
         assertEquals(reasons, ReportReason.entries.map { it.id }.toSet())
-        assertEquals(setOf("ai", "testimony", "testimonyComment", "readingNote", "sermon", "circlePost"), ReportKind.entries.map { it.id }.toSet())
+        assertEquals(setOf("ai", "testimony", "testimonyComment", "readingNote", "sermon", "circlePost", "sgItem", "dcName"), ReportKind.entries.map { it.id }.toSet())
     }
 
     @Test fun hiddenPeopleRoundTripAndStayCapped() {

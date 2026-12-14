@@ -99,6 +99,6 @@ object DuelAlerts {
             .setContentTitle(tr("Someone wants a Scripture duel"))
             .setContentText(tr("They're waiting now. Tap to play."))
             .setContentIntent(open).setAutoCancel(true).setTimeoutAfter(4 * 60_000L).build()
-        try { NotificationManagerCompat.from(ctx).notify(NOTIFY_ID, n) } catch (_: SecurityException) { }
+        try { com.holysteps.app.data.TeenNotify.post(ctx, NOTIFY_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
     }
 }

@@ -84,7 +84,13 @@ fun HabitCirclesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
             undoCheckIn = { viewModel.undoHabitCheckIn(it) }
         )
     }
-    HabitCirclesContent(state, ui, actions, onBack, onNavigate)
+    // Opened from Fitness › Together: the circles follow Faith in Fitness, so below Full they use the neutral wording
+    // (as in Wellness mode). Opened from anywhere else they follow the app's content mode as before.
+    val fromFitness = remember { SubTabRequest.circlesFromFitness.also { SubTabRequest.circlesFromFitness = false } }
+    val mode = if (fromFitness && !com.holysteps.app.data.fitnessFaithFull(state)) ContentMode.WELLNESS else LocalContentMode.current
+    CompositionLocalProvider(LocalContentMode provides mode) {
+        HabitCirclesContent(state, ui, actions, onBack, onNavigate)
+    }
 }
 
 @Composable
@@ -209,6 +215,8 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
     val proof = c.proofType
     val proofMet = habitProofMet(proof, state)
     val isOwner = c.ownerUid == uid
+    val faith = LocalContentMode.current.isFaith
+    val campaignMilestone = HabitCircleCampaign.shareableMilestone(c.templateId, dayN, iDid)
     var showSettings by remember { mutableStateOf(false) }
 
     Column(Modifier.padding(horizontal = 20.dp)) {
@@ -233,7 +241,7 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
         }
         Spacer(Modifier.height(12.dp))
         LiveRoomsCard(
-            group = com.holysteps.app.live.LiveGroup(com.holysteps.app.live.LiveGroupType.HABIT, circleId, c.name.ifBlank { "your circle" }, c.ownerUid),
+            group = com.holysteps.app.live.LiveGroup.sealed(com.holysteps.app.live.LiveGroupType.HABIT, circleId, c.name.ifBlank { "your circle" }, c.ownerUid, movedFrom = com.holysteps.app.data.SealedKeys.str(androidx.compose.ui.platform.LocalContext.current, "movedFrom:${circleId}")),
             state = state,
             onOpenRoom = { onNavigate("live_room") },
             onUpgrade = actions.showLivePaywall
@@ -250,6 +258,32 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
                 progress = { (dayN.coerceAtMost(c.days) / c.days.toFloat()) }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
                 color = GoldPrimary, trackColor = NeutralOverlay(0.08f)
             )
+            if (campaignMilestone != null) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
+                        val t: (String) -> String = { com.holysteps.app.i18n.tr(it) }
+                        val text = t(HabitCircleCampaign.milestoneMessage(campaignMilestone, faith)) + "\n" +
+                            t(HabitCircleCampaign.inviteLead(faith)) + "\n" +
+                            t("Open HolySteps → Habit Circles → Join with code: ${c.inviteCode}")
+                        com.holysteps.app.ui.components.InviteShare.send(
+                            ctx = context,
+                            title = "Share your milestone",
+                            message = text,
+                            code = c.inviteCode,
+                            cardTitle = t(HabitCircleCampaign.milestoneTitle(campaignMilestone)),
+                            cardSubtitle = c.name
+                        )
+                        FeatureUse.use(HabitCircleCampaign.ANALYTICS_MILESTONE_SHARED)
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Share, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Share this milestone", fontWeight = FontWeight.Bold)
+                }
+            }
         }
 
         // Today
@@ -508,7 +542,7 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
                 } else Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (myCheerTo != null) "You cheered $who" else "Cheer $who on", color = if (myCheerTo != null) GoldText else TextSecondary,
                         fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    CHEER_REACTIONS.forEach { e ->
+                    cheerReactions(LocalContentMode.current.isFaith).forEach { e ->
                         val mine = myCheerTo == e
                         Box(
                             Modifier.padding(start = 6.dp).size(40.dp).clip(CircleShape)
@@ -533,12 +567,21 @@ private fun CircleDetail(actions: HabitActions, state: AppState, ui: HabitCircle
             Button(
                 onClick = {
                     val t: (String) -> String = { com.holysteps.app.i18n.tr(it) }
-                    val text = t("Join my HolySteps circle “${c.name}”.") + "\n" +
+                    val lead = if (HabitCircleCampaign.isFortyDayCampaign(c.templateId)) {
+                        t(HabitCircleCampaign.inviteLead(faith))
+                    } else {
+                        t("Join my HolySteps circle “${c.name}”.")
+                    }
+                    val text = lead + "\n" +
+                        t("Circle: ${c.name}") + "\n" +
                         t("Activity: ${c.habit.ifBlank { "the circle's habit" }}") + "\n" +
                         (if (c.days > 0) t("Every day for ${c.days} days.") + "\n" else "") +
                         t("Open HolySteps → Habit Circles → Join with code: ${c.inviteCode}") + "\n" +
                         t("Get the app:") + " " + com.holysteps.app.data.AppLinks.shareUrl("circle")
                     com.holysteps.app.ui.components.InviteShare.send(context, "Invite to your circle", text, c.inviteCode)
+                    if (HabitCircleCampaign.isFortyDayCampaign(c.templateId)) {
+                        FeatureUse.use(HabitCircleCampaign.ANALYTICS_INVITE_SHARED)
+                    }
                 },
                 shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary))
             ) {
@@ -610,7 +653,7 @@ private fun CreateCircleSheet(actions: HabitActions, state: AppState, busy: Bool
                 Text("Start a circle", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                 Text("Choose what you'll do together every day.", color = TextMuted, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
-                habitTemplatesFor(state.user.contentMode).forEach { tpl ->
+                habitTemplatesFor(LocalContentMode.current).forEach { tpl ->
                     val locked = tpl.premium && !state.user.canUse(Feature.HABIT_TEMPLATES)
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(NeutralOverlay(0.04f))
@@ -649,7 +692,7 @@ private fun CreateCircleSheet(actions: HabitActions, state: AppState, busy: Bool
                 } else {
                     Spacer(Modifier.height(8.dp))
                     Text("Daily habit: ${t.habit}", color = TextSecondary, fontSize = 13.sp)
-                    Text("How it's verified: ${t.proof.needsFor(state.user.contentMode.isFaith).lowercase()}", color = TextMuted, fontSize = 12.sp)
+                    Text("How it's verified: ${t.proof.needsFor(LocalContentMode.current.isFaith).lowercase()}", color = TextMuted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("Length", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -710,7 +753,7 @@ private fun JoinCircleDialog(onJoin: (String) -> Unit, onDismiss: () -> Unit) {
 }
 
 /** The cheers offered on a member's row (whole emojis, so none is cut in half). */
-private val CHEER_REACTIONS = listOf("👏", "🔥", "🙏", "💪")
+private fun cheerReactions(faith: Boolean) = listOf("👏", "🔥", if (faith) "🙏" else "🙌", "💪")
 
 /**
  * "How this circle works", in plain words, at the top of every circle: open the first time someone sees the circle

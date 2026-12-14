@@ -131,7 +131,28 @@ object ScriptureWidget {
         WidgetWord("Sleep is when your body repairs. Give it the hours it needs.", "Evening habit"),
     )
 
-    private fun list(slot: DaySlot, faith: Boolean) = when (slot) {
+    /**
+     * Teen Mode's verse pool (KJV): identity, courage, anxiety and friendship (TEEN features F5). The widget shows only
+     * the verse: nothing personal and no cycle data.
+     */
+    val TEEN_VERSES = listOf(
+        WidgetWord("I will praise thee; for I am fearfully and wonderfully made: marvellous are thy works.", "Psalm 139:14"),
+        WidgetWord("Let no man despise thy youth; but be thou an example of the believers, in word, in conversation, in charity, in spirit, in faith, in purity.", "1 Timothy 4:12"),
+        WidgetWord("Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God.", "Philippians 4:6"),
+        WidgetWord("And be not conformed to this world: but be ye transformed by the renewing of your mind.", "Romans 12:2"),
+        WidgetWord("Be strong and of a good courage; be not afraid, neither be thou dismayed: for the LORD thy God is with thee whithersoever thou goest.", "Joshua 1:9"),
+        WidgetWord("Casting all your care upon him; for he careth for you.", "1 Peter 5:7"),
+        WidgetWord("For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end.", "Jeremiah 29:11"),
+        WidgetWord("A friend loveth at all times.", "Proverbs 17:17"),
+        WidgetWord("Remember now thy Creator in the days of thy youth.", "Ecclesiastes 12:1"),
+        WidgetWord("I can do all things through Christ which strengtheneth me.", "Philippians 4:13"),
+        WidgetWord("Fear thou not; for I am with thee: be not dismayed; for I am thy God.", "Isaiah 41:10"),
+        WidgetWord("Thy word is a lamp unto my feet, and a light unto my path.", "Psalm 119:105"),
+        WidgetWord("Wherewithal shall a young man cleanse his way? by taking heed thereto according to thy word.", "Psalm 119:9"),
+        WidgetWord("Children, obey your parents in the Lord: for this is right.", "Ephesians 6:1"),
+    )
+
+    private fun list(slot: DaySlot, faith: Boolean) = if (faith && TeenMode.isTeen) TEEN_VERSES else when (slot) {
         DaySlot.MORNING -> if (faith) MORNING_VERSES else MORNING_REFLECTIONS
         DaySlot.AFTERNOON -> if (faith) AFTERNOON_VERSES else AFTERNOON_REFLECTIONS
         DaySlot.EVENING -> if (faith) EVENING_VERSES else EVENING_REFLECTIONS
@@ -220,12 +241,19 @@ object ScriptureWidget {
             setTextViewText(com.holysteps.app.R.id.widget_slot, com.holysteps.app.i18n.tr(slot.label).uppercase())
             setTextViewText(com.holysteps.app.R.id.widget_kind, com.holysteps.app.i18n.tr(if (faith) "Scripture" else "Reflection").uppercase())
             setTextViewText(com.holysteps.app.R.id.widget_text, if (faith) "“${com.holysteps.app.i18n.tr(w.text)}”" else com.holysteps.app.i18n.tr(w.text))
-            setTextViewText(com.holysteps.app.R.id.widget_ref, w.reference)
-            setContentDescription(com.holysteps.app.R.id.widget_root, "${slot.label} ${if (faith) "scripture" else "reflection"}: ${w.text}. ${w.reference}. Opens HolySteps.")
+            // QA2: the reference ("Psalm 5:3") and TalkBack's reading stayed in English on a Spanish phone.
+            setTextViewText(com.holysteps.app.R.id.widget_ref, com.holysteps.app.i18n.tr(w.reference))
+            setContentDescription(com.holysteps.app.R.id.widget_root, widgetDescription(slot, faith, w))
             setOnClickPendingIntent(com.holysteps.app.R.id.widget_root, openApp(ctx))
         }
         runCatching { awm.updateAppWidget(ids, views) }
         scheduleTick(ctx)
+    }
+
+    /** What TalkBack reads for the widget, in the app's language: "Morning · Scripture: … Psalm 5:3. Opens HolySteps." */
+    internal fun widgetDescription(slot: DaySlot, faith: Boolean, w: WidgetWord): String {
+        val tr = com.holysteps.app.i18n.I18n::tr
+        return "${tr(slot.label)} · ${tr(if (faith) "Scripture" else "Reflection")}: ${tr(w.text)} ${tr(w.reference)}. ${tr("Opens HolySteps.")}"
     }
 
     private fun openApp(ctx: Context): PendingIntent {

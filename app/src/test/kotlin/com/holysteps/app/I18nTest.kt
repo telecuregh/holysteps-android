@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.security.MessageDigest
 
 class I18nTest {
     private val sample = """{
@@ -40,10 +41,31 @@ class I18nTest {
     }
 
     @Test fun choiceFollowsThePhoneOnlyWhenAutomatic() {
-        assertEquals("es", I18n.resolveForTest(I18n.Choice.SYSTEM, "es"))
-        assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "fr"))
+        assertEquals("es-419", I18n.resolveForTest(I18n.Choice.SYSTEM, "es-MX"))
+        assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "es-ES"))
+        assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "fr-CA"))
+        assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "pt-BR"))
+        assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "tl-PH"))
+        assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "ja-JP"))
         assertEquals("en", I18n.resolveForTest(I18n.Choice.EN, "es"))
-        assertEquals("es", I18n.resolveForTest(I18n.Choice.ES, "en"))
+        assertEquals("es-419", I18n.resolveForTest(I18n.Choice.ES_419, "en"))
+        assertEquals("en", I18n.resolveForTest(I18n.Choice.DE, "en"))
+    }
+
+    @Test fun localeCoverageAndTranslationReadinessAreExplicit() {
+        assertEquals(
+            setOf("en", "de", "es-419", "es-ES", "pt-BR", "fr", "fil", "it"),
+            I18n.Choice.entries.mapNotNull { it.languageTag }.toSet()
+        )
+        assertTrue(I18n.Choice.ES_419.contentReady)
+        assertTrue(!I18n.Choice.DE.contentReady)
+        assertEquals(setOf(I18n.Choice.SYSTEM, I18n.Choice.EN, I18n.Choice.ES_419), I18n.selectableChoices.toSet())
+    }
+
+    @Test fun aiRegionalInstructionsDoNotConfuseSpainAndLatinAmerica() {
+        assertTrue(I18n.aiInstructionFor("es-ES").contains("Spain"))
+        assertTrue(I18n.aiInstructionFor("es-419").contains("Latin American"))
+        assertEquals("", I18n.aiInstructionFor("en"))
     }
 
     /** The shipped Spanish table: valid, complete for every line the screens show, and placeholders kept. */
@@ -59,5 +81,26 @@ class I18nTest {
         val required = (File("src/test/resources/i18n-required.txt").takeIf { it.exists() } ?: File("app/src/test/resources/i18n-required.txt"))
         val missing = required.readLines().filter { it.isNotEmpty() }.map { it.replace("\\n", "\n") }.filter { !o.has(it) }
         assertTrue("${missing.size} lines have no Spanish yet, e.g. ${missing.take(5)}", missing.isEmpty())
+    }
+
+    @Test fun packManifestAndReleaseGateMatchAssetsExactly() {
+        fun file(path: String) = File(path).takeIf { it.exists() } ?: File("app/$path")
+        fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val manifest = JSONObject(file("src/main/assets/i18n/packs.json").readText())
+        val required = file("src/test/resources/i18n-required.txt")
+        assertEquals(manifest.getString("required_keys_sha256"), sha256(required.readBytes()))
+        val packs = manifest.getJSONObject("packs")
+        for (choice in I18n.Choice.entries.filter { it != I18n.Choice.SYSTEM }) {
+            val p = packs.getJSONObject(choice.key)
+            assertEquals("release gate differs for ${choice.key}", choice.contentReady,
+                p.getString("status") in setOf("source", "complete"))
+            if (p.optString("status") == "complete") {
+                val asset = file("src/main/assets/i18n/${p.getString("asset")}")
+                assertEquals("asset changed without manifest review for ${choice.key}", p.getString("asset_sha256"), sha256(asset.readBytes()))
+                val translated = JSONObject(asset.readText())
+                val missing = required.readLines().filter { it.isNotEmpty() }.map { it.replace("\\n", "\n") }.filterNot(translated::has)
+                assertTrue("${choice.key} missing ${missing.take(5)}", missing.isEmpty())
+            }
+        }
     }
 }

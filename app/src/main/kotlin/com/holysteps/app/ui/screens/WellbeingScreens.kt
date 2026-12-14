@@ -64,7 +64,7 @@ internal fun wellbeingColor(v: Float): Color {
 fun HeroBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(onClick = onClick, modifier = modifier.padding(top = 36.dp, start = 8.dp)) {
         Box(Modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, com.holysteps.app.i18n.tr("Back"), tint = Color.White)
         }
     }
 }

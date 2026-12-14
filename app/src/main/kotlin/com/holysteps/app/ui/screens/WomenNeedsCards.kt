@@ -115,8 +115,9 @@ internal fun PregnancyLossEntry(onStart: (String) -> Unit) {
         dismissButton = { TextButton(onClick = { asking = false }) { Text("Not now") } }
     )
     if (picking) {
-        val ps = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())
         val fmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") } }
+        // The picker works in UTC midnights: today here, not "now" (which after about 7 pm in the US is tomorrow in UTC).
+        val ps = rememberDatePickerState(initialSelectedDateMillis = remember { com.holysteps.app.data.pickerMillis(todayString()) })
         DatePickerDialog(onDismissRequest = { picking = false },
             confirmButton = { TextButton(onClick = {
                 val ymd = ps.selectedDateMillis?.let { fmt.format(java.util.Date(it)) } ?: todayString()

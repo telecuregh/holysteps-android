@@ -100,7 +100,7 @@ fun JourneysScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
         }
 
         item { SectionHeader("Choose a journey") }
-        items(OutcomeJourneys.all) { journey ->
+        items(OutcomeJourneys.forMode(faith)) { journey ->
             val done = journey.steps.count { "${journey.id}:${it.id}" in outcomeDone }
             val started = journey.id in outcomeStarted || done > 0
             GlassCard(
@@ -229,7 +229,9 @@ fun JourneysScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
 // ══════════════════════════════════════════════════════════════════════════════
 
 @Composable
-fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Unit, prayerMode: Boolean = true, mindful: Boolean = false) {
+fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Unit, prayerMode: Boolean = true, mindful: Boolean = false,
+                     /** Opens the GPS walk (same prompts, with a route), for a share card with the map. */
+                     onRouteWalk: (() -> Unit)? = null) {
     val context = LocalContext.current
     val prompts = if (mindful) MINDFUL_WALK_PROMPTS else if (prayerMode) PRAYER_WALK_PROMPTS else WALK_COACH_PROMPTS
     // The walk's clock is real elapsed time (it keeps counting with the screen off and the CPU asleep), not a
@@ -307,6 +309,18 @@ fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Uni
                     Text("Nice work. Regular walks improve heart health, mood and sleep.", color = TextPrimary, fontSize = 15.sp, lineHeight = 22.sp)
                 }
             }
+            Spacer(Modifier.height(20.dp))
+            // A card to send: time, steps (distance estimated from them, as no route was recorded) and, with Faith in
+            // Fitness on, the prayer minutes and a verse.
+            val unit = state.user.distanceUnit
+            val endedAt = remember { System.currentTimeMillis() }
+            WalkStatsShareButton {
+                WalkSharePicture.noRoute(
+                    sec = seconds, steps = stepsDisplay, km = null, unit = unit, showPace = false,
+                    prayerWalk = !mindful && WalkShareWords.isPrayerWalk(state.fitnessFaith(), answeredPrayed = prayerMode, placesLogged = false),
+                    faith = fitnessFaithOn(state), startMs = endedAt - elapsedMs
+                )
+            }
             Spacer(Modifier.weight(1f))
             Button(
                 onClick = onDone,
@@ -346,6 +360,11 @@ fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Uni
                     else "Press start and go. A new coaching tip appears every 3 minutes.",
                     color = TextPrimary, fontSize = 18.sp, lineHeight = 27.sp, textAlign = TextAlign.Center
                 )
+            }
+        }
+        if (!started && onRouteWalk != null) {
+            TextButton(onClick = onRouteWalk, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                Text("Walking outside? Record your route for a map card →", color = GoldText, fontSize = 13.sp, textAlign = TextAlign.Center)
             }
         }
         if (started) {
@@ -433,7 +452,7 @@ fun PrayerWalkScreen(viewModel: AppViewModel, state: AppState, onDone: () -> Uni
 // ══════════════════════════════════════════════════════════════════════════════
 
 @Composable
-fun PrayerListScreen(viewModel: AppViewModel, state: AppState) {
+fun PrayerListScreen(viewModel: AppViewModel, state: AppState, onBack: (() -> Unit)? = null) {
     val faith = state.user.contentMode.isFaith
     var showAdd by remember { mutableStateOf(false) }
     var answeringId by remember { mutableStateOf<String?>(null) }
@@ -468,9 +487,10 @@ fun PrayerListScreen(viewModel: AppViewModel, state: AppState) {
                 Box(
                     Modifier.fillMaxWidth()
                         .background(headerBrush(Brush.verticalGradient(listOf(Deep(0xFF1C2540), BgDark))))
-                        .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 20.dp)
+                        .padding(top = if (onBack != null) 4.dp else 48.dp, start = 20.dp, end = 20.dp, bottom = 20.dp)
                 ) {
                     Column {
+                        onBack?.let { com.holysteps.app.ui.components.ScreenBackButton(it) }
                         Text(if (faith) "📝 Prayer List" else "📝 Intentions", color = PurpleText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Spacer(Modifier.height(6.dp))
                         Text(if (faith) "Watch God answer" else "Turn them into wins", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
@@ -685,7 +705,7 @@ internal fun AnsweredTestimonyDialog(faith: Boolean, prayerText: String, onConfi
 // ══════════════════════════════════════════════════════════════════════════════
 
 @Composable
-fun VerseMemoryScreen(viewModel: AppViewModel, state: AppState) {
+fun VerseMemoryScreen(viewModel: AppViewModel, state: AppState, onBack: (() -> Unit)? = null) {
     var practicing by remember { mutableStateOf<MemoryVerse?>(null) }
     val mastered = state.memorizedVerses.size
 
@@ -702,9 +722,10 @@ fun VerseMemoryScreen(viewModel: AppViewModel, state: AppState) {
             Box(
                 Modifier.fillMaxWidth()
                     .background(headerBrush(Brush.verticalGradient(listOf(Deep(0xFF3B1E08), BgDark))))
-                    .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 20.dp)
+                    .padding(top = if (onBack != null) 4.dp else 48.dp, start = 20.dp, end = 20.dp, bottom = 20.dp)
             ) {
                 Column {
+                    onBack?.let { com.holysteps.app.ui.components.ScreenBackButton(it) }
                     Text("🧠 Verse Memory", color = GoldText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
                     Text("Hide His Word in your heart", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)

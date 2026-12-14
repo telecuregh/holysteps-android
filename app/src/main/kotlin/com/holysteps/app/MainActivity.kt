@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         com.holysteps.app.data.PlanOverridesLoader.init(this)   // the admin console: Free or paid
         com.holysteps.app.data.PlayUpdates.attach(this)   // Google Play build: offers and installs new versions
         runCatching { com.holysteps.app.audio.SleepSoundStore.load(this) }   // last night's sleep sounds, for today's plan
-        com.holysteps.app.data.InstallAttribution.start(this)   // Play install referrer + "how did you hear", once per account
+        com.holysteps.app.data.InstallAttribution.start(this)   // anonymous install count (campaign, "how did you hear"), once per install
         com.holysteps.app.billing.PurchaseRegion.init(this)
         if (com.holysteps.app.data.WebPayments.viaPlay) {
             // Billing needs the foreground Activity too. External checkout remains disabled for Play releases.
@@ -123,9 +123,14 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                     com.holysteps.app.data.ReviewPrompt.maybeAsk(this@MainActivity, vm.state.value.user.walkStreak, vm.state.value.user.prayerStreak)
                 }
             }
+            // Patent design-around P2: walking-streak badges and step-goal pledges already earned stay earned (noted once).
+            androidx.compose.runtime.LaunchedEffect(state.loaded) {
+                if (state.loaded) runCatching { com.holysteps.app.data.LegacyStreakBadges.snapshotOnce(applicationContext, vm.state.value) }
+            }
             HolyStepsTheme(themeMode = state.themeMode) {
                 androidx.compose.runtime.CompositionLocalProvider(
-                    com.holysteps.app.data.LocalContentMode provides state.user.contentMode
+                    com.holysteps.app.data.LocalContentMode provides state.user.contentMode,
+                    com.holysteps.app.data.LocalFitnessFaith provides com.holysteps.app.data.effectiveFitnessFaith(state.user.contentMode, state.user.fitnessFaith)
                 ) {
                     TabletFrame { HolyStepsNavHost(vm) }
                 }
@@ -152,13 +157,17 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 if (code != null) com.holysteps.app.data.ComputerLink.offer(code)
                 return "link_computer"
             }
-            return com.holysteps.app.data.AppLinks.route(uri.scheme, uri.host, uri.path, uri.encodedQuery)
+            val route = com.holysteps.app.data.AppLinks.route(uri.scheme, uri.host, uri.path, uri.encodedQuery, uri.encodedFragment)
+            // A Faith Family token on a group, safety, partner or duel invite (ft=): offered after that flow, never sent.
+            com.holysteps.app.data.AppLinks.familyToken(uri.scheme, uri.host, uri.path, uri.encodedFragment)
+                ?.let { runCatching { com.holysteps.app.data.FaithFamily.offer(this, it) } }
+            return route
         }
         val raw = intent?.getStringExtra("open_route") ?: return null
         // A route that acts on arrival needs this app's own seal; without one it only opens the screen (or nothing).
         val r = if (com.holysteps.app.data.RouteSeal.needsSeal(raw) && !com.holysteps.app.data.RouteSeal.valid(this, raw, intent?.getStringExtra(com.holysteps.app.data.RouteSeal.EXTRA)))
             (if (raw == "walk_live?go=1") "walk_live" else return null) else raw
-        return r.takeIf { Regex("""^(bring_data|calm_check|challenges|cycle_circles|cycle_log|duels|faith_leagues|family_relay|form_coach|health_connect|how_it_works|leagues|legal/(privacy|terms)|mens_health|partner_coaching|pray_about|preg_tools|profile|rewards|symptom_severity|testimony_wall|walk|breath_prayer|spatial_sanctuary|adaptive_coach|fasting|about_you|strength_log|mind_tracks|true_stories|app_update|plans|faith|audio|coach|trends|health_helper|programs|vitality|cycle|habit_circles|devotional|journal|chat|prayer_list|prayer_garden|headaches|backup|temperature|rhythms|sermon_topics|bible_sermons|men_care|women_care|men_mood|her_cycle|bible_quiz|year_review|my_reminders|food_water|verses|journeys|outcome_journey/[a-z0-9_]{1,40}|prayer_walk|mindful_walk|walk_session|breath_pace|bible_walk|bible_highlights|kids|skin_journal|new_parents|baby|body|freedom|freedom_urge|freedom_partner|freedom_block|safety|music|sleep|weekly_report|morning_light|wake_alarm|blood_pressure|bible(\?book=[A-Za-z0-9%]{1,60}&ch=\d{1,3})?|ancient|bible_highlights|pricing|reading_together|reading_together/[A-Za-z0-9]{6,40}|church|church/[A-Za-z0-9]{6,40}|sermon_notes|sanctuary/[a-z0-9_]{1,40}|season/[a-z0-9_]{1,40}|walk_live(\?go=1)?|walk_summary/[a-z0-9_]{1,40}|walk_stats|coach_routine/[a-z0-9_]{1,40}|live_room(\?ct=(habit|cycle|family|faith)&cid=[A-Za-z0-9_-]{6,64}&rid=[A-Za-z0-9_-]{6,64})?)$""").matches(it) }
+        return r.takeIf { Regex("""^(bring_data|faith_family|calm_check|challenges|cycle_circles|cycle_log|duels|duel_challenge(\?code=[A-HJ-NP-Z2-9]{12})?|faith_leagues|family_relay|form_coach|health_connect|how_it_works|leagues|legal/(privacy|terms)|mens_health|partner_coaching|pray_about|preg_tools|profile|rewards|symptom_severity|testimony_wall|walk|breath_prayer|spatial_sanctuary|adaptive_coach|fasting|about_you|strength_log|mind_tracks|true_stories|app_update|plans|faith|audio|coach|trends|health_helper|programs|vitality|cycle|habit_circles|devotional|journal|chat|prayer_list|prayer_garden|headaches|backup|temperature|rhythms|sermon_topics|bible_sermons|men_care|women_care|men_mood|her_cycle|bible_quiz|year_review|my_reminders|food_water|verses|journeys|outcome_journey/[a-z0-9_]{1,40}|prayer_walk|mindful_walk|walk_session|breath_pace|bible_walk|bible_highlights|kids|skin_journal|new_parents|baby|body|freedom|freedom_urge|freedom_partner|freedom_block|safety|music|sleep|weekly_report|morning_light|wake_alarm|blood_pressure|bible(\?book=[A-Za-z0-9%]{1,60}&ch=\d{1,3})?|ancient|bible_highlights|pricing|reading_together|reading_together/[A-Za-z0-9]{6,40}|church|church/[A-Za-z0-9]{6,40}|sermon_notes|sanctuary/[a-z0-9_]{1,40}|season/[a-z0-9_]{1,40}|walk_live(\?go=1)?|walk_summary/[a-z0-9_]{1,40}|walk_stats|coach_routine/[a-z0-9_]{1,40}|live_room(\?ct=(sg-)?(habit|cycle|family|faith)&cid=[A-Za-z0-9_-]{6,64}&rid=[A-Za-z0-9_-]{6,64})?)$""").matches(it) }
     }
 
     private fun requestPermissionsIfNeeded() {
@@ -203,11 +212,11 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     override fun onStart() {
         super.onStart()
         com.holysteps.app.data.FeatureUse.appForeground()   // "opened the app" and the live view (if the console has them on)
-        com.holysteps.app.data.SecurityLog.opened(this)       // security and fraud log (every account; see the Privacy Policy)
         vm.setStepPermission(hasStepPermission())   // re-checked every time: the user may have changed it in Settings
         registerStepSensor()
         vm.refreshDay()
         vm.syncHealth()          // rings and watches through Health Connect (throttled; does nothing if not connected)
+        com.holysteps.app.data.FaithFamilySync.onForeground(this)   // sealed family counts, once a day (no account, no id)
         if (!dayReceiverRegistered) {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_DATE_CHANGED)
@@ -227,7 +236,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
         sensorManager?.unregisterListener(this)
         com.holysteps.app.data.FeatureUse.appBackground()   // "closed the app", leave the live view, send what's waiting
-        if (!isChangingConfigurations) com.holysteps.app.data.SecurityLog.closed(this)
         // Flush the newest reading so steps taken since the last throttled update aren't lost when the
         // app goes to the background.
         if (latestSensorTotal > lastForwardedSteps) {
@@ -282,3 +290,4 @@ internal fun TabletFrame(content: @androidx.compose.runtime.Composable () -> Uni
 
 /** The widest the app's reading column gets on a tablet. */
 internal val TABLET_MAX_WIDTH = 600.dp
+

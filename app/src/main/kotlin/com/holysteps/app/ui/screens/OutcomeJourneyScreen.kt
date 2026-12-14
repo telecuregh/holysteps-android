@@ -38,10 +38,10 @@ internal fun startedOutcomeJourneys(context: Context): Set<String> =
 
 /** The most useful unfinished outcome path to bring back to Home. A started path with real progress wins; ties keep
  * the catalog order stable so Home never jumps around between recompositions. */
-internal fun activeOutcomeJourney(context: Context): Pair<OutcomeJourney, Int>? {
+internal fun activeOutcomeJourney(context: Context, faith: Boolean): Pair<OutcomeJourney, Int>? {
     val started = startedOutcomeJourneys(context)
     val done = completedOutcomeSteps(context)
-    return OutcomeJourneys.all
+    return OutcomeJourneys.forMode(faith)
         .filter { it.id in started && it.steps.any { step -> "${it.id}:${step.id}" !in done } }
         .map { journey -> journey to journey.steps.count { "${journey.id}:${it.id}" in done } }
         .maxByOrNull { (_, count) -> count }
@@ -49,7 +49,7 @@ internal fun activeOutcomeJourney(context: Context): Pair<OutcomeJourney, Int>? 
 
 /** A single continuation card for Home: the outcome, progress and the next unfinished action, not another feature grid. */
 @Composable
-fun OutcomeJourneyHomeCard(onNavigate: (String) -> Unit) {
+fun OutcomeJourneyHomeCard(faith: Boolean, onNavigate: (String) -> Unit) {
     val context = LocalContext.current
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     var revision by remember { mutableIntStateOf(0) }
@@ -60,7 +60,7 @@ fun OutcomeJourneyHomeCard(onNavigate: (String) -> Unit) {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val active = remember(revision) { activeOutcomeJourney(context) } ?: return
+    val active = remember(revision, faith) { activeOutcomeJourney(context, faith) } ?: return
     val (journey, doneCount) = active
     val completed = remember(revision, journey.id) { completedOutcomeSteps(context) }
     val next = journey.steps.first { "${journey.id}:${it.id}" !in completed }
@@ -89,8 +89,9 @@ fun OutcomeJourneyHomeCard(onNavigate: (String) -> Unit) {
 }
 
 @Composable
-fun OutcomeJourneyScreen(id: String, onNavigate: (String) -> Unit, onBack: () -> Unit) {
-    val journey = OutcomeJourneys.byId(id)
+fun OutcomeJourneyScreen(id: String, faith: Boolean, onNavigate: (String) -> Unit, onBack: () -> Unit) {
+    // A prayer journey opened from an old link in Wellness mode is "not available", like any unknown id.
+    val journey = OutcomeJourneys.byId(id)?.takeIf { faith || !it.faith }
     if (journey == null) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
             Text("This journey is not available.", color = TextPrimary, fontSize = 18.sp)

@@ -24,6 +24,7 @@ import com.holysteps.app.data.Feature
 import com.holysteps.app.data.canUse
 import com.holysteps.app.data.AppViewModel
 import com.holysteps.app.data.ChallengeStatus
+import com.holysteps.app.data.LegacyStreakBadges
 import com.holysteps.app.data.levelsFor
 import com.holysteps.app.data.levelFor
 import com.holysteps.app.data.levelProgress
@@ -32,7 +33,7 @@ import com.holysteps.app.ui.components.*
 import com.holysteps.app.ui.theme.*
 
 @Composable
-fun RewardsScreen(viewModel: AppViewModel, state: AppState) {
+fun RewardsScreen(viewModel: AppViewModel, state: AppState, onBack: (() -> Unit)? = null) {
     val scrollState = rememberScrollState()
     var redeemResult by remember { mutableStateOf<String?>(null) }
 
@@ -61,9 +62,10 @@ fun RewardsScreen(viewModel: AppViewModel, state: AppState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
+                .padding(top = if (onBack != null) 4.dp else 48.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            onBack?.let { com.holysteps.app.ui.components.ScreenBackButton(it, Modifier.align(Alignment.Start)) }
             Text("🏆 REWARDS", color = HarmonyAccent, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.4.sp)
             Spacer(Modifier.height(4.dp))
             HarmonyItalicAccent(
@@ -142,7 +144,7 @@ fun RewardsScreen(viewModel: AppViewModel, state: AppState) {
             }
             EarnRow("👣", "Reach your step goal", "+20", GreenPrimary)
             EarnRow("🌟", "Perfect Day — all 4 daily goals", "+50", GoldLight)
-            EarnRow("🔥", "Streak milestones (3 · 7 · 14 · 30 · 100 days)", "up to +500", Color(0xFFF97316))
+            EarnRow("🔥", if (faith) "Prayer streak milestones (3 · 7 · 14 · 30 · 100 days)" else "Practice streak milestones (3 · 7 · 14 · 30 · 100 days)", "up to +500", Color(0xFFF97316))
             EarnRow("🛤️", if (faith) "Reach a Bible Journey stop / finish it" else "Reach a Walking Journey stop / finish it", "+10 / +100", GreenLight)
             if (faith) EarnRow("🧠", "Memorize a verse", "+30", GoldLight)
             EarnRow("🙌", if (faith) "Mark a prayer answered" else "Mark an intention achieved", "+25", GoldLight)
@@ -154,7 +156,11 @@ fun RewardsScreen(viewModel: AppViewModel, state: AppState) {
 
         // Achievements — all tied to real progress
         val answered = state.prayerRequests.count { it.answered }
-        val challengesWon = state.challenges.count { it.status == ChallengeStatus.SUCCEEDED }
+        // Patent design-around P2: a step-goal pledge kept from now on earns no badge (its goal days earn their points);
+        // ones kept before the change still count, and walking-streak badges already earned stay (LegacyStreakBadges).
+        val rewardsCtx = androidx.compose.ui.platform.LocalContext.current
+        val legacy = remember(state.loaded) { LegacyStreakBadges.load(rewardsCtx) }
+        val challengesWon = LegacyStreakBadges.challengesWon(state.challenges, legacy)
         val badges = listOf(
             Triple("🔥", "7-Day Streak", state.prayerStreakDays >= 7),
             Triple("💎", "30-Day Streak", state.prayerStreakDays >= 30),
@@ -173,8 +179,9 @@ fun RewardsScreen(viewModel: AppViewModel, state: AppState) {
             if (faith) Triple("🕊️", "First Fast", state.fastsCompleted >= 1)
             else Triple("✍️", "25 Journal Entries", state.journalEntries.size >= 25),
             // ── Expanded (Nov 2026) — Fitness and social features had zero badge coverage ──
-            Triple("🚶", "7-Day Walk Streak", state.walkStreakDays >= 7),
-            Triple("🏅", "30-Day Walk Streak", state.walkStreakDays >= 30),
+            // Walks logged, not days in a row at the step goal (patent design-around P2: no walking-streak milestones).
+            Triple("🚶", "10 Walks", state.walkRecords.size >= 10),
+            Triple("🏅", "50 Walks", state.walkRecords.size >= 50),
             Triple("🏋️", "First Form Coach Set", state.formCoachSets >= 1),
             Triple("💪", "50 Form Coach Sets", state.formCoachSets >= 50),
             if (faith) Triple("⚔️", "Duel Rating 1100", state.duelRating >= 1100)
@@ -183,6 +190,10 @@ fun RewardsScreen(viewModel: AppViewModel, state: AppState) {
             else Triple("🥇", "3 Challenges Won", challengesWon >= 3),
             Triple("🎯", "First Challenge Won", challengesWon >= 1),
             Triple("🔥", "5 Challenges Won", challengesWon >= 5)
+        ) + listOfNotNull(
+            // Earned before the change: kept for good, never earned anew from the walking streak's length.
+            if (legacy.walk7) Triple("🚶", "7-Day Walk Streak", true) else null,
+            if (legacy.walk30) Triple("🏅", "30-Day Walk Streak", true) else null,
         )
         SectionHeader("Achievements 🏅  ${badges.count { it.third }}/${badges.size}")
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -209,7 +220,8 @@ fun RewardsScreen(viewModel: AppViewModel, state: AppState) {
                     else "You need 250 pts. Keep up your daily habits! 💪"
                 }
             )
-            if (!state.user.canUse(Feature.AI_UNLIMITED)) {
+            // Only where chat can be used: never in Teen Mode (no AI for 13-17) or with smart features turned off.
+            if (!state.user.canUse(Feature.AI_UNLIMITED) && state.aiFeaturesOn && !com.holysteps.app.data.TeenMode.isTeen) {
                 RedeemCard(
                     emoji = if (faith) "✝️" else "💬",
                     title = if (faith) "3 Faith Chat questions" else "3 Coach Chat questions",

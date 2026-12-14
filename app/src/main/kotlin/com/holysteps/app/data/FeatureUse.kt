@@ -18,10 +18,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Which parts of HolySteps get opened, and the problems the app runs into, so the team can see what to fix.
  *
- * Nothing at all unless the console's "Usage analytics & monitoring" switch is on and the person explicitly turns on
- * "Share app activity with HolySteps". That choice controls aggregate counts, problem codes, the short-lived live
- * view, and the account timeline. Turning it off stops all collection, clears what is waiting, and deletes the linked
- * timeline from the server.
+ * Nothing at all unless the console's "Usage analytics & monitoring" switch is on (app-config flag "usage_analytics").
+ * Then, as the privacy policy says:
+ *  - Everyone: counts and problem codes are sent with no sign-in and no device id, so they can't be tied to anyone; and
+ *    while the app is open, which screen is showing, with a random code made at each launch (the console's live view).
+ *  - Since 1.4.392 nothing is ever sent with a sign-in: the old "Share how I use HolySteps" timeline is gone, and a
+ *    phone that had it on asks the server once to delete what was kept under the account.
  * Never anything a person writes, logs or prays: only screen names, times, counts and problem codes.
  */
 object FeatureUse {
@@ -42,6 +44,9 @@ object FeatureUse {
     private val lock = Any()
     @Volatile private var app: Context? = null
     @Volatile private var flagOn = false
+    /** Nothing is counted or sent while a child's space is open (KidsMode) or in Teen Mode (teen-13plus.md §5.2: for
+     *  teens only anonymous crash reports, no usage events or live view). */
+    private val quiet: Boolean get() = KidsMode.active || TeenMode.isTeen
     private val counts = LinkedHashMap<String, Int>()
     private val problems = ArrayList<Pair<String, String>>()
     /** People who share: (screen, time) not yet sent. */
@@ -72,16 +77,19 @@ object FeatureUse {
                 for (i in 0 until a.length()) a.optJSONObject(i)?.let { events += it.optString("k") to it.optLong("t") }
             }
         }
-        if (p.getBoolean("forgetPending", false)) forget(c)
+        // Subpoena-free (1.4.392): the account-linked timeline is gone. Someone who had it on: delete it once.
+        if (p.getBoolean("share", false)) {
+            p.edit().putBoolean("share", false).apply()
+            synchronized(lock) { events.clear() }
+            forget(c)
+        } else if (p.getBoolean("forgetPending", false)) forget(c)
     }
 
     /** The console's switch, read from app-config. Off: nothing is kept or sent, and anything waiting is dropped. */
     fun setFlag(ctx: Context, on: Boolean) {
         flagOn = on
         prefs(ctx).edit().putBoolean("flag", on).apply()
-        if (on) {
-            if (shareChoice(ctx) == true) appForeground()
-        } else {
+        if (!on) {
             synchronized(lock) { counts.clear(); problems.clear(); events.clear() }
             save(ctx)
         }
@@ -89,46 +97,45 @@ object FeatureUse {
 
     fun flagOn(): Boolean = flagOn
 
-    /** true = the person explicitly opted in; false or null = collect and send nothing. */
-    fun shareChoice(ctx: Context): Boolean? = prefs(ctx).let { if (it.contains("share")) it.getBoolean("share", false) else null }
+    /** Problem codes noted since the last send (for "Share with support"); names content, never what the person wrote. */
+    fun recentProblems(): List<String> = synchronized(lock) { problems.map { (k, d) -> if (d.isBlank()) k else "$k: $d" } }
+
+    /** true = share with my account (Profile → Your data), false or null = anonymous only. */
+    fun shareChoice(ctx: Context): Boolean? = if (prefs(ctx).contains("share")) false else null
 
     fun setShare(ctx: Context, on: Boolean) {
         val was = shareChoice(ctx)
         prefs(ctx).edit().putBoolean("share", on).apply()
-        if (!on) {
-            heartbeat?.cancel(); heartbeat = null
-            synchronized(lock) { counts.clear(); problems.clear(); events.clear() }
-            current = ""; lastPingAt = 0L; lastPingKey = ""
-            save(ctx)
-        } else if (flagOn) {
-            appForeground()
-        }
+        if (!on) { synchronized(lock) { events.clear() }; save(ctx) }
         if (!on && was == true) forget(ctx)
     }
 
     /**
      * A screen was opened (a NavHost route); arguments are dropped. Health screens (cycle, pregnancy, mental health,
-     * Freedom, health readings...) are not recorded at all.
+     * Freedom, health readings...) are only ever counted as "health", never by name (the monitoring contract, ScreenKeys).
      */
     fun open(route: String?, args: Bundle?) {
         val r = route?.takeIf { it.isNotBlank() } ?: return
-        if (ScreenKeys.isHealthBase(ScreenKeys.base(r))) return
+        // A child's space is never counted (KidsMode): the route itself is dropped, before the flag is even set.
+        if (r.startsWith("kids_mode")) return
+        if (ScreenKeys.isHealthBase(ScreenKeys.base(r))) { use(ScreenKeys.HEALTH); return }
         use(r.substringBefore('?').substringBefore('/'))
     }
 
     /** One use of a feature that isn't a screen of its own (listening to a sermon, a hymn, a Bible chapter). */
     fun use(key: String) {
         val c = app ?: return
-        if (!flagOn || shareChoice(c) != true) return
+        if (!flagOn || quiet) return
         val k = key.lowercase().replace(Regex("[^a-z0-9_]"), "_").take(40).ifBlank { return }
         val now = System.currentTimeMillis()
+        val sharing = shareChoice(c) == true
         synchronized(lock) {
             if (counts.size < MAX_KEYS || k in counts) counts[k] = (counts[k] ?: 0) + 1
-            note(k, now)
+            if (sharing) note(k, now)
         }
         save(c)
         if (!k.startsWith("listen_")) { current = k; ping(false) }
-        maybeFlush()
+        if (sharing) maybeFlush()
     }
 
     /** One timeline entry (people who share); the same thing twice within two seconds is one. Call with [lock] held. */
@@ -142,8 +149,8 @@ object FeatureUse {
     /** The app came to the front: "opened the app" on the timeline, and the live view hears from it every ~2 minutes. */
     fun appForeground() {
         val c = app ?: return
-        if (!flagOn || shareChoice(c) != true) return
-        synchronized(lock) { note("app_open", System.currentTimeMillis()) }; save(c)
+        if (!flagOn || quiet) return
+        if (shareChoice(c) == true) { synchronized(lock) { note("app_open", System.currentTimeMillis()) }; save(c) }
         heartbeat?.cancel()
         heartbeat = scope.launch {
             while (true) {
@@ -158,8 +165,8 @@ object FeatureUse {
     fun appBackground() {
         val c = app ?: return
         heartbeat?.cancel(); heartbeat = null
-        if (!flagOn || shareChoice(c) != true) return
-        synchronized(lock) { note("app_close", System.currentTimeMillis()) }; save(c)
+        if (!flagOn) return
+        if (shareChoice(c) == true) { synchronized(lock) { note("app_close", System.currentTimeMillis()) }; save(c) }
         scope.launch { post(URL_LIVE, JSONObject().put("s", session).put("leave", true), null) }
         lastPingAt = 0L; lastPingKey = ""
         flush()
@@ -170,8 +177,7 @@ object FeatureUse {
         val k = current.ifBlank { "home" }
         val now = System.currentTimeMillis()
         val due = if (heartbeatTick) now - lastPingAt >= HEARTBEAT_MS - 5_000 else (k != lastPingKey && now - lastPingAt >= 15_000)
-        val c = app ?: return
-        if (!flagOn || shareChoice(c) != true || !due) return
+        if (!flagOn || !due || quiet) return
         lastPingAt = now; lastPingKey = k
         scope.launch { post(URL_LIVE, JSONObject().put("s", session).put("k", k).put("p", "android"), null) }
     }
@@ -204,7 +210,7 @@ object FeatureUse {
      */
     fun problem(kind: String, detail: String = "") {
         val c = app ?: return
-        if (!flagOn || shareChoice(c) != true) return
+        if (!flagOn || quiet) return
         synchronized(lock) {
             if (problems.size >= MAX_PROBLEMS) return
             val item = kind to detail.take(160)
@@ -217,10 +223,10 @@ object FeatureUse {
     /** Sends what's waiting: at most every 30 minutes, sooner when a problem is waiting. Called as the app goes to the background. */
     fun flush() {
         val c = app ?: return
-        if (!flagOn || shareChoice(c) != true) return
+        if (!flagOn || quiet) return
         val p = prefs(c)
         val now = System.currentTimeMillis()
-        val sharing = true
+        val sharing = shareChoice(c) == true
         val (sentCounts, sentProblems) = synchronized(lock) { HashMap(counts) to ArrayList(problems) }
         val sentEvents = if (sharing) synchronized(lock) { ArrayList(events) } else arrayListOf()
         if (sentCounts.isEmpty() && sentProblems.isEmpty() && sentEvents.isEmpty()) return
@@ -229,9 +235,8 @@ object FeatureUse {
         if (!sending.compareAndSet(false, true)) return
         scope.launch {
             try {
-                val token = if (sharing)
-                    runCatching { FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token }.getOrNull()
-                else null
+                // Never with a sign-in: counts and problem codes only, tied to no one.
+                val token: String? = null
                 val body = JSONObject()
                     .put("features", JSONObject().also { o -> sentCounts.forEach { (k, n) -> o.put(k, n) } })
                     .put("problems", JSONArray().also { a -> sentProblems.forEach { (k, d) -> a.put(JSONObject().put("kind", k).put("detail", d)) } })

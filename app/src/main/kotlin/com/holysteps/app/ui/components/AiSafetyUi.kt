@@ -38,8 +38,8 @@ fun AiNotAPersonLabel(modifier: Modifier = Modifier) {
 
 /**
  * The local crisis card: shown on the phone (no AI) when a chat message, journal entry or community post/comment has
- * crisis words, and for any screening answer about self-harm. Reviewed countries get their official emergency number
- * offline; unknown countries get an empty dialer and the international country directory.
+ * crisis words, and for any screening answer about self-harm. No hotline names or numbers: the call button opens the
+ * dialer empty, and "Find a helpline near you" opens an international directory of crisis lines by country.
  * [onSafetyPlan] opens the safety plan (null hides that button).
  */
 @Composable
@@ -54,8 +54,7 @@ fun CrisisCard(modifier: Modifier = Modifier, onSafetyPlan: (() -> Unit)?) {
         Text(CrisisWords.ACT_NOW, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(CrisisWords.TRUSTED, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(10.dp))
-        CrisisButton("📞 ${CrisisLine.callLabel(ctx)}", filled = true) { CrisisLine.openDialer(ctx) }
-        Text(CrisisLine.supportText(ctx), color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp))
+        CrisisButton("📞 ${CrisisWords.CALL}", filled = true) { CrisisLine.openDialer(ctx) }
         Spacer(Modifier.height(8.dp))
         // A directory of crisis lines by country: the app itself never names a hotline or a number.
         CrisisButton(CrisisWords.FIND_HELPLINE, filled = false) { openHelplineDirectory(ctx) }
@@ -108,19 +107,28 @@ private fun CrisisButton(label: String, filled: Boolean, onClick: () -> Unit) {
     ) { Text(label, color = if (filled) Color.White else TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
 }
 
-/** Privacy statement replacing the former health-sharing switch. */
+/** The "Use my health info in coaching" switch for Settings. Turning it on opens [AiHealthConsentDialog] first. */
 @Composable
-fun AiHealthContextSwitch(on: Boolean, @Suppress("UNUSED_PARAMETER") aiOn: Boolean, onChange: (Boolean) -> Unit) {
-    LaunchedEffect(on) { if (on) onChange(false) }
+fun AiHealthContextSwitch(on: Boolean, aiOn: Boolean, onChange: (Boolean) -> Unit, offReason: String = "Smart features are off, so nothing is sent.") {
+    var asking by remember { mutableStateOf(false) }
+    if (asking) AiHealthConsentDialog(onAllow = { asking = false; onChange(true) }, onDismiss = { asking = false })
     Row(
         Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface)
+            .clickable(enabled = aiOn) { if (on) onChange(false) else asking = true }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Text(AiHealthContext.CONSENT_TITLE, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(AiHealthContext.CONSENT_INTRO, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(
+                when {
+                    !aiOn -> offReason
+                    on -> "On: your cycle, mood check-ins, stressors, journal and prayer text and ring numbers go with AI requests. Tap to turn off."
+                    else -> "Off: no health details go to the AI service."
+                }, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
+            )
         }
+        Switch(checked = on && aiOn, enabled = aiOn, onCheckedChange = { if (it) asking = true else onChange(false) })
     }
 }
 
@@ -145,8 +153,12 @@ fun AiHealthConsentDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             Text(AiHealthContext.CONSENT_PROVIDER_NOTE, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(6.dp))
+            Text(AiHealthContext.CONSENT_OFF_NOTE, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Not now") }
+                Button(onClick = onAllow, modifier = Modifier.weight(1f)) { Text("Turn on") }
+            }
         }
     }
 }

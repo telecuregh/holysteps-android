@@ -78,7 +78,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
         com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_wellness_men)
         Box(Modifier.fillMaxWidth().padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
             Column {
-                Text("Men's Health", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
+                Text("Men", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
                 HarmonyItalicAccent(text = "your readiness & strength", fontSize = 19, textAlign = TextAlign.Start)
             }
             // Same search button as Home: opens the app-wide feature search.
@@ -249,7 +249,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
                             .clickable { viewModel.showPaywall(PaywallReason.MENS_HEALTH) }
                             .padding(10.dp)
                     ) {
-                        Text("👑 See your whole plan: every move, meal and mindset idea, each day. Comes with Men's Health.",
+                        Text("👑 See your whole plan: every move, meal and mindset idea, each day. Comes with Wellness.",
                             color = TextPrimary, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -407,3 +407,4 @@ private fun phaseFocusOptions(phase: MensPhase): List<String> = when (phase) {
         "Plan next week with priorities first"
     )
 }
+

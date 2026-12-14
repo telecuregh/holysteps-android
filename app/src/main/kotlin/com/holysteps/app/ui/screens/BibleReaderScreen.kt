@@ -58,8 +58,9 @@ fun BibleReaderScreen(viewModel: AppViewModel, state: AppState, startBook: Strin
     val scope = rememberCoroutineScope()
     val tid = state.bibleTranslationId()
     val last = state.bibleLast.split("|")
-    var book by remember { mutableStateOf(startBook.ifBlank { last.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "John" }) }
-    var ch by remember { mutableIntStateOf(if (startBook.isNotBlank()) startCh.coerceAtLeast(1) else last.getOrNull(1)?.toIntOrNull() ?: 1) }
+    // Saved across turning the phone: a reader opened at a plan's or a link's chapter stays where the person went next.
+    var book by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startBook.ifBlank { last.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "John" }) }
+    var ch by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(if (startBook.isNotBlank()) startCh.coerceAtLeast(1) else last.getOrNull(1)?.toIntOrNull() ?: 1) }
     var text by remember { mutableStateOf<Bible.Text?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
@@ -69,7 +70,7 @@ fun BibleReaderScreen(viewModel: AppViewModel, state: AppState, startBook: Strin
     var settingsOpen by remember { mutableStateOf(false) }
     var verseSel by remember { mutableStateOf<Int?>(null) }
     var compare by remember { mutableStateOf<Int?>(null) }
-    var noteFor by remember { mutableStateOf<Int?>(null) }
+    var noteFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
     var refsFor by remember { mutableStateOf<Int?>(null) }
     var commentaryFor by remember { mutableStateOf<Int?>(null) }
     var mapOpen by remember { mutableStateOf(false) }
@@ -502,7 +503,8 @@ private fun SettingSwitch(title: String, subtitle: String, on: Boolean, onChange
 
 @Composable
 private fun NoteDialog(ref: String, verse: String, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var note by remember(ref) { mutableStateOf(initial) }
+    // A note being written (up to 2,000 characters) survives turning the phone.
+    var note by androidx.compose.runtime.saveable.rememberSaveable(ref) { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = SolidSurface,
         title = { Text(ref, color = TextPrimary) },

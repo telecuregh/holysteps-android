@@ -4,43 +4,153 @@
       "collectionGroup": "leagues",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "tier", "order": "ASCENDING" },
-        { "fieldPath": "weekStart", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "tier",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "weekStart",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "duels",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "player1Uid", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" }
+        {
+          "fieldPath": "player1Uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "duels",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "player2Uid", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" }
+        {
+          "fieldPath": "player2Uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "commentOwners",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "uid", "order": "ASCENDING" },
-        { "fieldPath": "postId", "order": "ASCENDING" }
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "postId",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "licenses",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "gift", "order": "ASCENDING" },
-        { "fieldPath": "redemptionCount", "order": "ASCENDING" }
+        {
+          "fieldPath": "gift",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "redemptionCount",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "items",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "ch",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "at",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "results",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "hid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "s",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "ms",
+          "order": "ASCENDING"
+        }
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "items",
+      "fieldPath": "box",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "state",
+      "fieldPath": "box",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "walks",
+      "fieldPath": "box",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "members",
+      "fieldPath": "box",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "cards",
+      "fieldPath": "box",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "keyring",
+      "fieldPath": "box",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "results",
+      "fieldPath": "exp",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    }
+  ]
 }

@@ -68,6 +68,11 @@ object SanctuaryEngine {
         val narrator: String = "",
         /** True when no recording could be had (offline, or not on the server yet); playback waits for the listener. */
         val narratorFallback: Boolean = false,
+        /** The recording was had but doesn't cover this text (the script changed after Grace recorded it, or she hasn't
+         *  recorded it yet): nothing plays and the listener is told, never captions moving in silence. */
+        val audioMissing: Boolean = false,
+        /** The caption on screen has no recording (a line Grace hasn't recorded, or one that wouldn't play). */
+        val lineUnrecorded: Boolean = false,
         /** Sleep timer: [SystemClock.elapsedRealtime] when everything fades out and stops (0 = off). */
         val sleepTimerEndMs: Long = 0L,
         val sleepTimerMinutes: Int = 0
@@ -146,7 +151,8 @@ object SanctuaryEngine {
         })
         // A recorded sermon or kids' story (added in the console): play the file, not a narrated script. Same
         // soundscape, sleep timer and screen-off playback as any other journey.
-        if (journey.recordedUrl != null) {
+        // In a child's space only a recording already on the phone plays (KidsMode); otherwise Grace's saved pack reads it.
+        if (journey.recordedUrl != null && com.holysteps.app.data.KidsMode.mayPlay(journey.recordedUrl)) {
             playRecorded(context, journey, soundscape, volume, afterglowMinutes, startAt)
             return
         }
@@ -246,7 +252,7 @@ object SanctuaryEngine {
                 true
             }
             // A sermon recorded more than once plays its takes in turn, one per listen (a resumed listen keeps its take).
-            val takes = journey.recordedTakes.ifEmpty { listOfNotNull(journey.recordedUrl) }
+            val takes = journey.recordedTakes.ifEmpty { listOfNotNull(journey.recordedUrl) }.filter { com.holysteps.app.data.KidsMode.mayPlay(it) }.ifEmpty { listOfNotNull(journey.recordedUrl) }
             val turn = context.applicationContext.getSharedPreferences("sermon_takes", Context.MODE_PRIVATE)
             val n = turn.getInt(journey.id, 0)
             val pick = if (takes.size < 2) 0 else if (startAt > 0) (n - 1).mod(takes.size) else n % takes.size
@@ -325,7 +331,7 @@ object SanctuaryEngine {
      * [startWhenReady] the narration begins once they're in hand; otherwise the session
      * carries on and the new voice takes over from the next line.
      */
-    private fun loadNarrator(narrator: VoicePacks.Voice, journeyId: String, startWhenReady: Boolean, switching: Boolean = false) {
+    private fun loadNarrator(narrator: VoicePacks.Voice, journeyId: String, startWhenReady: Boolean, switching: Boolean = false, latest: Boolean = false) {
         prepareJob?.cancel()
         val token = Any()
         prepareToken = token
@@ -335,7 +341,7 @@ object SanctuaryEngine {
             // The chosen narrator first, then Grace (she has every recording), then another of our own recorded voices. The phone's voice is never
             // used unless the listener picks it: with no recording we stop and say so.
             var speaker = narrator
-            var pack = VoicePacks.ensure(ctx, narrator.id, packId) { p ->
+            var pack = VoicePacks.ensure(ctx, narrator.id, packId, latest = latest) { p ->
                 if (prepareToken === token) _state.update { it.copy(prepareProgress = p) }
             }
             for (alt in listOfNotNull(VoicePacks.PREACHER, "af_heart", "am_michael", journeyNarrator).distinct().filter { it != narrator.id }) {
@@ -347,17 +353,39 @@ object SanctuaryEngine {
             }
             val cues = if (pack == null) null else if (packId == "breath") pack else VoicePacks.ensure(ctx, speaker.id, "breath")
             if (prepareToken !== token) return@launch
+            // A pack that doesn't cover this script (rewritten after recording) would leave most captions silent:
+            // say so instead, and tell the team which session and how many lines.
+            val gap = pack?.let { unrecordedShare(it) }
+            val missing = gap != null && gap.first > 0 && gap.first > gap.second * MAX_UNRECORDED_SHARE
+            // The saved copy may be an older recording (Grace re-records studies when their text changes): fetch the newest
+            // pack once by itself before telling the listener audio isn't available, so nobody has to press "Try again".
+            if (missing && !latest) {
+                loadNarrator(narrator, journeyId, startWhenReady, switching, latest = true)
+                return@launch
+            }
+            if (gap != null && gap.first > 0) runCatching {
+                com.holysteps.app.data.FeatureUse.problem(if (missing) "voice_lines_missing" else "voice_line_missing",
+                    "${pack!!.voice}/$packId ${gap.first}/${gap.second}")
+            }
+            if (missing) pack = null
             narratorPack = pack
             cuePack = cues
             retime()
+            if (missing) {
+                playJob?.cancel(); tickJob?.cancel()
+                synth.setVolume(0f)
+                _state.update { it.copy(preparing = false, prepareProgress = 1f, playing = false, narrator = speaker.name, narratorFallback = true, audioMissing = true, lineUnrecorded = false) }
+                return@launch
+            }
             if (pack == null) {
                 playJob?.cancel(); tickJob?.cancel()
                 synth.setVolume(0f)
-                _state.update { it.copy(preparing = false, prepareProgress = 1f, playing = false, narrator = narrator.name, narratorFallback = true) }
+                // Not recorded yet (the server's list doesn't have it, e.g. a new teen pack): "Audio not available yet", not "check your connection".
+                _state.update { it.copy(preparing = false, prepareProgress = 1f, playing = false, narrator = narrator.name, narratorFallback = true, audioMissing = VoicePacks.notRecordedYet(packId)) }
                 return@launch
             }
             _state.update {
-                it.copy(preparing = false, prepareProgress = 1f, narrator = speaker.name, narratorFallback = false)
+                it.copy(preparing = false, prepareProgress = 1f, narrator = speaker.name, narratorFallback = false, audioMissing = false)
             }
             if (startWhenReady && _state.value.playing) runFrom(_state.value.itemIndex, leadInMs = if (switching) 250 else 800)
         }
@@ -366,15 +394,18 @@ object SanctuaryEngine {
     fun pause() {
         val s = _state.value
         if (!s.active || !s.playing) return
+        // Paused means silent: the ambience is stopped, not muted, so nothing (a duck, a volume change) can bring
+        // it back while the session shows as paused. Resume starts it again.
+        resumeOnFocusGain = false
         recorded?.let { mp ->
             runCatching { mp.pause() }
             tickJob?.cancel(); afterglowJob?.cancel()
-            synth.setVolume(0f)
+            synth.stop()
             _state.update { it.copy(playing = false) }
             return
         }
         playJob?.cancel(); tickJob?.cancel(); afterglowJob?.cancel()
-        synth.setVolume(0f)
+        synth.stop()
         _state.update { it.copy(playing = false) }
     }
 
@@ -385,8 +416,9 @@ object SanctuaryEngine {
         if (!s.active) return
         requestFocus()
         if (!synth.isRunning) synth.start(s.soundscape, s.volume) else synth.setVolume(s.volume)
-        _state.update { it.copy(playing = true, preparing = true, prepareProgress = 0f, narratorFallback = false) }
-        loadNarrator(v, s.journeyId, startWhenReady = true)
+        _state.update { it.copy(playing = true, preparing = true, prepareProgress = 0f, narratorFallback = false, audioMissing = false) }
+        // Ask the server for its newest recording: a session re-recorded since the last try plays straight away.
+        loadNarrator(v, s.journeyId, startWhenReady = true, latest = true)
     }
 
     fun resume() {
@@ -580,10 +612,24 @@ object SanctuaryEngine {
         // The sermons are English only for now: they keep Onyx's recording in Spanish too.
         val es = com.holysteps.app.i18n.I18n.spanish && !sermon
         val packSpeed = if (sermon) SERMON_SPEED else NARRATOR_SPEED
-        val voiced = (es && VoicePacks.play(narratorPack, com.holysteps.app.i18n.tr(text), voiceGain.coerceIn(0f, 1f), speed = packSpeed)) ||
-            VoicePacks.play(narratorPack, text, voiceGain.coerceIn(0f, 1f), speed = packSpeed)
-        // A line with no recording keeps the captions moving at a calm reading pace instead of being read by the phone.
-        if (!voiced) delay(estimateSpeechSeconds(text) * 1000L)
+        val gain = voiceGain.coerceIn(0f, 1f)
+        val result = if (es && VoicePacks.playLine(narratorPack, com.holysteps.app.i18n.tr(text), gain, speed = packSpeed) == VoicePacks.LineResult.PLAYED)
+            VoicePacks.LineResult.PLAYED
+        else VoicePacks.playLine(narratorPack, text, gain, speed = packSpeed)
+        if (result != VoicePacks.LineResult.PLAYED) {
+            // No recording (or one that wouldn't play, even on a second try): the caption stays up long enough to read,
+            // marked as not read aloud, so the screen never pretends Grace is speaking. The team hears about it.
+            _state.update { it.copy(lineUnrecorded = true) }
+            narratorPack?.let { p ->
+                runCatching {
+                    com.holysteps.app.data.FeatureUse.problem(
+                        if (result == VoicePacks.LineResult.FAILED) "voice_line_failed" else "voice_line_missing",
+                        "${p.voice}/${p.id} ${com.holysteps.app.data.narrationKey(text)}")
+                }
+            }
+            delay(estimateSpeechSeconds(text) * 1000L)
+            _state.update { it.copy(lineUnrecorded = false) }
+        }
         delay(sentenceGapMs) // a quick breath between sentences (shorter and livelier in a sermon)
     }
 
@@ -692,16 +738,19 @@ object SanctuaryEngine {
     // ── Audio focus ───────────────────────────────────────────────────────────
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        when (change) {
-            AudioManager.AUDIOFOCUS_LOSS -> { resumeOnFocusGain = false; pause() }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                if (_state.value.playing) { resumeOnFocusGain = true; pause() }
+        val s = _state.value
+        when (AmbiencePolicy.onFocusChange(change, s.active && s.playing, resumeOnFocusGain)) {
+            // Another player took over: a narrated session pauses (resume any time); leftover ambience just ends.
+            AmbiencePolicy.FocusAction.STOP -> {
+                resumeOnFocusGain = false
+                if (s.ambientOnly) stop() else pause()
             }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> synth.setVolume(_state.value.volume * 0.3f)
-            AudioManager.AUDIOFOCUS_GAIN -> {
-                if (resumeOnFocusGain) { resumeOnFocusGain = false; resume() }
-                else if (_state.value.playing) synth.setVolume(_state.value.volume)
-            }
+            AmbiencePolicy.FocusAction.PAUSE_FOR_NOW -> { pause(); resumeOnFocusGain = true }
+            // Only ever while playing: a paused session stays silent (its ambience is stopped, see [pause]).
+            AmbiencePolicy.FocusAction.DUCK -> synth.setVolume(s.volume * AmbiencePolicy.DUCK_LEVEL)
+            AmbiencePolicy.FocusAction.RESTORE -> synth.setVolume(s.volume)
+            AmbiencePolicy.FocusAction.RESUME -> { resumeOnFocusGain = false; resume() }
+            AmbiencePolicy.FocusAction.NONE -> {}
         }
     }
 
@@ -737,6 +786,8 @@ object SanctuaryEngine {
 
     // Narrators (Grace) used to leave 650 ms after every sentence, which sounded halting next to Joel's continuous recordings.
     private const val NARRATOR_GAP_MS = 120L
+    /** More than this share of a session's lines unrecorded and it isn't played at all ("audio not available yet"). */
+    internal const val MAX_UNRECORDED_SHARE = 0.05
     // Grace speaks at Joel's brisk, conversational pace instead of a slow meditation pace.
     private const val NARRATOR_SPEED = 1.0f
     // Sermons play a touch faster and with a shorter breath between paragraphs — friend-talking-one-on-one pace.
@@ -765,6 +816,14 @@ object SanctuaryEngine {
             if (st.finished) st.copy(totalSec = acc)
             else st.copy(totalSec = acc, elapsedSec = starts[st.itemIndex.coerceIn(0, items.size - 1)])
         }
+    }
+
+    /** (lines this pack has no recording of, spoken lines in all) for the session loaded now. */
+    private fun unrecordedShare(pack: VoicePacks.Pack): Pair<Int, Int> {
+        val texts = items.filterIsInstance<NarrationItem.Say>().map { it.text }.distinct()
+        val es = com.holysteps.app.i18n.I18n.spanish && !sermon
+        val alt: ((String) -> String)? = if (es) { t -> com.holysteps.app.i18n.tr(t) } else null
+        return VoicePacks.unrecorded(pack, texts, alt).size to texts.size
     }
 
     private fun estimateSpeechSeconds(text: String): Int {

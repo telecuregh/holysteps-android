@@ -66,6 +66,10 @@ fun FaithScreen(
     imageCard?.let { c -> com.holysteps.app.ui.VerseImageDialog(c, onDismiss = { imageCard = null }) }
     val prayerDone = state.prayerDone
     val bibleRead  = state.bibleReadToday
+    // Teen Mode (teen-13plus.md §4A): adult entries aren't listed at all (not shown and then redirected); the teen
+    // items take their place. [ok] is false for a route Teen Mode hides.
+    val teen = com.holysteps.app.data.TeenMode.isTeen
+    fun ok(route: String) = !teen || !com.holysteps.app.data.TeenProfile.blocks(route)
 
     Column(
         modifier = Modifier
@@ -106,7 +110,7 @@ fun FaithScreen(
         Spacer(Modifier.height(4.dp))
         var tab by rememberSaveable { mutableIntStateOf(1) }
         // Four tabs, each with at most four sections; the rest sits behind "See all" and "More for today".
-        SubTabs(listOf("Today", "Bible", "Pray & Listen", "Together"), tab.coerceIn(0, 3), { tab = it })
+        SubTabs(listOf("Today", "Bible", "Pray & Listen", if (teen) "For teens" else "Together"), tab.coerceIn(0, 3), { tab = it })
         LaunchedEffect(tab) { scrollState.scrollTo(0) }
         Spacer(Modifier.height(16.dp))
 
@@ -138,7 +142,7 @@ fun FaithScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("— ${state.dailyVerse.reference}", color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    if (state.aiFeaturesOn) TextButton(onClick = onNavigateToChat, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
+                    if (state.aiFeaturesOn && !teen) TextButton(onClick = onNavigateToChat, modifier = Modifier.defaultMinSize(minHeight = 44.dp)) {
                         Text("Ask Faith Chat →", color = GoldText, fontSize = 13.sp)
                     } else TextButton(
                         onClick = { imageCard = com.holysteps.app.ui.VerseCard(state.dailyVerse.text, state.dailyVerse.reference, "") },
@@ -147,7 +151,7 @@ fun FaithScreen(
                         Text("Share as image", color = GoldText, fontSize = 13.sp)
                     }
                 }
-                if (state.aiFeaturesOn) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (state.aiFeaturesOn && !teen) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(
                         onClick = { imageCard = com.holysteps.app.ui.VerseCard(state.dailyVerse.text, state.dailyVerse.reference, "") },
                         modifier = Modifier.defaultMinSize(minHeight = 40.dp)
@@ -159,7 +163,7 @@ fun FaithScreen(
 
             // 3. This week's sermon
             Spacer(Modifier.height(16.dp))
-            WeeklySermonCard(onNavigate, paid = state.user.canUse(com.holysteps.app.data.Feature.SANCTUARY_FULL), more = false)
+            WeeklySermonCard(onNavigate, paid = state.user.canUse(com.holysteps.app.data.Feature.SANCTUARY_FULL), more = false, teen = teen)
             Spacer(Modifier.height(16.dp))
 
             // 4. Your daily rhythm: the year's reading, then the prayer log, streak, friends and quiz behind one entry.
@@ -290,8 +294,9 @@ fun FaithScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Row(
+                    // No paid streak repair for teens: missed days are covered by grace days.
+                    if (!teen) Spacer(Modifier.height(12.dp))
+                    if (!teen) Row(
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(NeutralOverlay(0.04f))
@@ -309,8 +314,11 @@ fun FaithScreen(
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
-                FriendStreakCard(viewModel, state)
+                // Friend streaks are a contact feature: not in Teen Mode.
+                if (!teen) {
+                    Spacer(Modifier.height(12.dp))
+                    FriendStreakCard(viewModel, state)
+                }
                 if (state.user.contentMode.isFaith) {
                     Spacer(Modifier.height(12.dp))
                     BibleQuizCard(state) { onNavigate("bible_quiz") }
@@ -318,17 +326,22 @@ fun FaithScreen(
             }
         }
         1 -> {
-            ToolSection("Read", listOf(
+            ToolSection("Read", listOfNotNull(
                 ToolItem(Icons.Default.MenuBook, HarmonyPeachItalic, "Read the Bible", "${com.holysteps.app.data.Bible.KNOWN.size} translations in ${com.holysteps.app.data.Bible.languages(com.holysteps.app.data.Bible.KNOWN).size} languages · works offline", null) { onNavigate("bible") },
                 ToolItem(Icons.Default.MenuBook, HarmonyRingFaith, "Devotional Plans",
-                    if (state.activeDevotionalPlanId != null) if (state.devotionalReadToday) "Day ${(state.devotionalDay - 1).coerceAtLeast(1)} · done today" else "Day ${state.devotionalDay} · continue" else "21 and 30-day plans",
+                    if (state.activeDevotionalPlanId != null) if (state.devotionalReadToday) "Day ${(state.devotionalDay - 1).coerceAtLeast(1)} · done today"
+                        else if (devotionalPlanFinished(state.devotionalDay, activeDevotionalPlan(state.activeDevotionalPlanId, state.user.gender).days.size)) "🎉 Plan complete!"
+                        else "Day ${state.devotionalDay} · continue" else "21 and 30-day plans",
                     if (state.devotionalReadToday) "✓" else null, locked = if (state.activeDevotionalPlanId == null && !state.user.canUse(Feature.DEVOTIONAL_PLANS)) Feature.DEVOTIONAL_PLANS.lockLabel() else null, lockedFor = Feature.DEVOTIONAL_PLANS, onClick = onNavigateToDevotional),
                 ToolItem(Icons.Default.MenuBook, HarmonyRingBody, "Walk through the Bible", bibleWalkSubtitle(viewModel.bibleWalkProgress(state), state.user.distanceUnit), "Free") { onNavigate("bible_walk") },
                 ToolItem(Icons.Default.Psychology, HarmonyPeachItalic, "Verse Memory", if (state.memorizedVerses.isEmpty()) "Hide one verse in your heart this week" else "${state.memorizedVerses.size} of ${MEMORY_VERSES.size} mastered", null) { onNavigate("verses") },
                 // Same list as the iPhone's Bible section.
                 ToolItem(Icons.Default.EditNote, HarmonyRingBody, "Highlights and notes", "Every verse you marked, in one place") { onNavigate("bible_highlights") },
                 ToolItem(Icons.Default.School, HarmonyPeachItalic, "Bible studies", "61 studies read by Grace, with questions and a prayer", null) { onNavigate("bible_studies") },
-                ToolItem(Icons.Default.AutoStories, HarmonyPeachItalic, "Bible stories for hard days", "Grace reads Scripture stories about anxiety, grief, burnout and more") { onNavigate("bible_hard_days") },
+                // Teen Mode: Grace for Teens and the teen sermon topics instead of the adult hard-days stories.
+                if (teen) ToolItem(Icons.Default.AutoStories, HarmonyRingFaith, "Grace for Teens", "30 short devotionals read by Grace", null) { onNavigate("teen_pack/${com.holysteps.app.data.TeenContent.Packs.GRACE}") } else null,
+                if (teen) ToolItem(Icons.Default.School, HarmonyPeachItalic, "Teen sermon topics", "Identity, friends, school, anxiety and more", null) { onNavigate("teen_pack/${com.holysteps.app.data.TeenContent.Packs.SERMONS}") } else null,
+                if (ok("bible_hard_days")) ToolItem(Icons.Default.AutoStories, HarmonyPeachItalic, "Bible stories for hard days", "Grace reads Scripture stories about anxiety, grief, burnout and more") { onNavigate("bible_hard_days") } else null,
                 // Kept apart from the 66 books: 1 Enoch and the Apocrypha, each with a note on who reads it as scripture.
                 ToolItem(Icons.Default.AutoStories, HarmonyRingFaith, "Other ancient writings", "1 Enoch and the Deuterocanonical books, kept apart from the Bible", null) { onNavigate("ancient") },
             ))
@@ -338,7 +351,7 @@ fun FaithScreen(
             ToolSection("Reflect", listOfNotNull(
                 ToolItem(Icons.Default.Book, HarmonyRingBody, "Faith Journal", if (state.journalEntries.isEmpty()) "Write your first entry today" else "${state.journalEntries.size} ${if (state.journalEntries.size == 1) "entry" else "entries"}", null, onNavigateToJournal),
                 ToolItem(Icons.Default.EditNote, HarmonyRingFaith, "Sermon notes", "Private notes, kept on this phone", null) { onNavigate("sermon_notes") },
-                if (state.aiFeaturesOn) ToolItem(Icons.Default.Forum, HarmonyPeachItalic, "Faith Chat",
+                if (state.aiFeaturesOn && !teen) ToolItem(Icons.Default.Forum, HarmonyPeachItalic, "Faith Chat",
                     if (state.user.canUse(Feature.AI_UNLIMITED)) "Ask anything about faith" else "${state.freeAiQueriesLeft} free questions left",
                     if (state.user.canUse(Feature.AI_UNLIMITED)) null else "FREE", onNavigateToChat) else null
             ))
@@ -362,27 +375,34 @@ fun FaithScreen(
                 ToolItem(Icons.Default.Map, HarmonyRingFaith, "Prayer Walk Map", "A prayer for each place you pass", null, locked = if (canMap) null else Feature.PRAYER_WALK_MAP.lockLabel(), lockedFor = Feature.PRAYER_WALK_MAP) {
                     onNavigate("walk_live?venue=outdoor&prayer=1")
                 },
-                ToolItem(Icons.Default.Restaurant, HarmonyRingMind, "Fasting", "Set a fast and pray through it") { onNavigate("fasting") },
+                if (ok("fasting")) ToolItem(Icons.Default.Restaurant, HarmonyRingMind, "Fasting", "Set a fast and pray through it") { onNavigate("fasting") }
+                // Teen Mode: faith fasts for teens (a phone or media fast with prayer), never a food fast.
+                else ToolItem(Icons.Default.Restaurant, HarmonyRingMind, "Faith fasts for teens", "A phone fast with a short prayer each day. Don't skip meals.") { onNavigate("teen_phone_fast") },
                 ToolItem(Icons.Default.Alarm, HarmonyPeachItalic, "Wake-up alarm", "Wake to scripture and prayer") { onNavigate("wake_alarm") },
             ), visible = 6)
             Spacer(Modifier.height(10.dp))
-            WeeklySermonCard(onNavigate, paid = state.user.canUse(com.holysteps.app.data.Feature.SANCTUARY_FULL), more = true)
+            WeeklySermonCard(onNavigate, paid = state.user.canUse(com.holysteps.app.data.Feature.SANCTUARY_FULL), more = true, teen = teen)
             Spacer(Modifier.height(16.dp))
-            ToolSection("Listen", listOf(
+            ToolSection("Listen", listOfNotNull(
                 ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Audio Sanctuary", "Guided prayer and soundscapes", null, onNavigateToAudio),
-                ToolItem(Icons.Default.Bedtime, HarmonyRingMind, "Bible Sleep Stories", "Stories and night prayers for sleep") { onNavigate("sleep") },
+                if (teen && com.holysteps.app.data.TeenContent.shows(com.holysteps.app.data.TeenContent.Packs.SLEEP)) ToolItem(Icons.Default.Bedtime, HarmonyRingMind, "Teen Sleep", "Wind-downs and bedtime stories read by Grace") { onNavigate("teen_pack/${com.holysteps.app.data.TeenContent.Packs.SLEEP}") } else null,
+                ToolItem(Icons.Default.Bedtime, HarmonyRingMind, "Bible bedtime stories", "Stories and night prayers for sleep") { onNavigate("sleep") },
                 ToolItem(Icons.Default.MusicNote, HarmonyPeachItalic, "Hymns", "Classic hymns like Amazing Grace, instrumental") { onNavigate("music_hymns") },
                 ToolItem(Icons.Default.MusicNote, HarmonyPeachItalic, "Gospel songs", "Songs on Bible passages, and your own music") { onNavigate("music") }
             ))
             Spacer(Modifier.height(16.dp))
             // The mental health tools. Help is always first in this section.
             CrisisBox()
-            ToolSection("Mind and calm", listOf(
-                ToolItem(Icons.Default.Psychology, HarmonyRingMind, "Mood check-in", "A private 1-minute check, kept on this phone") { onNavigate("men_mood") },
-                ToolItem(Icons.Default.SelfImprovement, HarmonyPeachItalic, "Mind tracks", "Short daily tracks for what you're carrying") { onNavigate("mind_tracks") },
-                ToolItem(Icons.Default.Shield, HarmonyRingBody, "Freedom", "Private help to break free") { onNavigate("freedom") },
+            ToolSection("Mind and calm", listOfNotNull(
+                // Teen Mode: no scored adult scales or adult talks; Exam Week Calm and Made on Purpose instead.
+                if (ok("men_mood")) ToolItem(Icons.Default.Psychology, HarmonyRingMind, "Mood check-in", "A private 1-minute check, kept on this phone") { onNavigate("men_mood") } else null,
+                if (ok("mind_tracks")) ToolItem(Icons.Default.SelfImprovement, HarmonyPeachItalic, "Mind tracks", "Short daily tracks for what you're carrying") { onNavigate("mind_tracks") } else null,
+                if (teen) ToolItem(Icons.Default.SelfImprovement, HarmonyPeachItalic, "Exam Week Calm", "Breathing, sleep, study breaks and prayer") { onNavigate("teen_pack/${com.holysteps.app.data.TeenContent.Packs.EXAM}") } else null,
+                if (teen && com.holysteps.app.data.TeenContent.shows(com.holysteps.app.data.TeenContent.Packs.BODY_IMAGE)) ToolItem(Icons.Default.Favorite, HarmonyRingCycle, "Made on Purpose", "Body image, comparison and Psalm 139:14") { onNavigate("teen_pack/${com.holysteps.app.data.TeenContent.Packs.BODY_IMAGE}") } else null,
+                if (teen) ToolItem(Icons.Default.Shield, HarmonyRingBody, "Freedom", "Private help with scrolling, gaming, vaping and more") { onNavigate("teen_freedom") } else null,
+                if (!teen) ToolItem(Icons.Default.Shield, HarmonyRingBody, "Freedom", "Private help to break free") { onNavigate("freedom") } else null,
                 ToolItem(Icons.Default.TouchApp, HarmonyRingMind, "Breath prayer", "Your phone breathes with you, eyes closed", null) { onNavigate("breath_prayer") },
-                ToolItem(Icons.Default.Favorite, HarmonyRingCycle, "Calm Check", "See your heart settle as you pray") { onNavigate("calm_check") },
+                if (ok("calm_check")) ToolItem(Icons.Default.Favorite, HarmonyRingCycle, "Calm Check", "See your heart settle as you pray") { onNavigate("calm_check") } else null,
                 ToolItem(Icons.Default.Air, HarmonyRingMind, "Breathing Pace", "Count your breaths, then slow them") { onNavigate("breath_pace") },
                 ToolItem(Icons.Default.AutoStories, HarmonyPeachItalic, "True stories", "Real stories of coming through — and how it worked out") { onNavigate("true_stories") },
                 ToolItem(Icons.Default.Headphones, HarmonyRingMind, "Anxious moments", "Guided audio to settle your heart", null, onNavigateToAudio),
@@ -390,7 +410,15 @@ fun FaithScreen(
             ), subtitle = "Check in, settle, and find help")
             Spacer(Modifier.height(16.dp))
         }
-        else -> {
+        else -> if (teen) {
+            // Teen Mode, Phase 1 is solo: no community, friends, family relay or kids profiles. Teen items instead.
+            ToolSection("For teens", listOf(
+                ToolItem(Icons.Default.AutoStories, HarmonyRingFaith, "Grace for Teens", "30 short devotionals read by Grace") { onNavigate("teen_pack/${com.holysteps.app.data.TeenContent.Packs.GRACE}") },
+                ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, "Walk & Pray", "14 days: walk and pray for one thing each day") { onNavigate("teen_walk_pray") },
+                ToolItem(Icons.Default.School, HarmonyPeachItalic, "School and sports seasons", "First week, finals, game day, tryouts") { onNavigate("teen_seasons") },
+                ToolItem(Icons.Default.Groups, HarmonyRingMind, "Youth group code", "Your group's plan. Your leader never sees your name.") { onNavigate("teen_youth") },
+            ), visible = 4)
+        } else {
             ToolSection("Community", listOfNotNull(
                 // A church comes with Complete (or a seat on a church's plan); without it, it isn't shown.
                 if (state.user.canUse(Feature.CHURCH)) ToolItem(Icons.Default.Church, HarmonyPeachItalic, "My church", "Follow the sermon: passages and outline") { onNavigate("church") } else null,
@@ -700,8 +728,21 @@ internal fun FastingCard(viewModel: AppViewModel, state: AppState) {
 }
 
 @Composable
-private fun WeeklySermonCard(onNavigate: (String) -> Unit, paid: Boolean, more: Boolean = true) {
+private fun WeeklySermonCard(onNavigate: (String) -> Unit, paid: Boolean, more: Boolean = true, teen: Boolean = false) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Teen Mode: a week whose sermon Teen Mode hides shows the teen sermon topics instead of a card that redirects.
+    if (teen) {
+        val week = remember(paid) { com.holysteps.app.data.SermonWeek.current(ctx, com.holysteps.app.data.todayEpochDay(), paid) }
+        if (com.holysteps.app.data.TeenProfile.blocks("sanctuary/${week.id}")) {
+            SectionHeader("For you this week")
+            GlassCard(modifier = Modifier.padding(horizontal = 20.dp).clickable { onNavigate("teen_pack/${com.holysteps.app.data.TeenContent.Packs.SERMONS}") }) {
+                Text("Teen sermon topics", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text("Identity, friends, school, anxiety and more, with Scripture and takeaways.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            return
+        }
+    }
     val saved by com.holysteps.app.data.SermonWeek.settings.collectAsState()
     val settings = saved ?: remember { com.holysteps.app.data.SermonWeek.load(ctx) }
     val today = com.holysteps.app.data.todayEpochDay()
@@ -848,7 +889,7 @@ internal val FAITH_TOOL_ROUTES = setOf("bible", "bible_highlights", "bible_quiz"
 @Composable
 private fun FaithYourTools(state: AppState, onNavigate: (String) -> Unit) {
     val learned = rememberAnalysis(state, withFindings = false)?.favorites.orEmpty()
-        .mapNotNull { k -> com.holysteps.app.data.Rhythms.label(k)?.takeIf { it.route in FAITH_TOOL_ROUTES } }.distinctBy { it.route }.take(5)
+        .mapNotNull { k -> com.holysteps.app.data.Rhythms.label(k)?.takeIf { it.route in FAITH_TOOL_ROUTES && !(com.holysteps.app.data.TeenMode.isTeen && com.holysteps.app.data.TeenProfile.blocks(it.route)) } }.distinctBy { it.route }.take(5)
     if (learned.isEmpty()) return
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth()) {
         Text("Your usual", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

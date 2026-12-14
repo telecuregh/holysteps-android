@@ -104,7 +104,7 @@ fun WalkDateStrip(state: AppState, onOpenWalk: (String) -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Text("Walks", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
-                walks.forEach { WalkRow(it, unit, onOpenWalk, state.user.contentMode.isFaith) }
+                walks.forEach { WalkRow(it, unit, onOpenWalk, fitnessFaithOn(state), state.walkShowPace) }
             }
             if (episodes.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
@@ -210,7 +210,7 @@ fun AutoTrackCard(viewModel: AppViewModel, state: AppState) {
         text = {
             Text(
                 "HolySteps collects your location to draw the map and measure the distance of a walk or run it records for you, even when the app is closed or not in use.\n\n" +
-                    "This only happens while a walk or run is being recorded, and a notification shows while it does. The route is stored on this phone and is not uploaded. " +
+                    "This only happens while a walk or run is being recorded, and a notification shows while it does. The route is stored on this phone, and in your encrypted backup if you turn that on, locked with your recovery code. " +
                     "You can turn this off at any time here or in your phone's settings.\n\n" +
                     if (hasFine) "On the next screen, choose \"Allow all the time\"." else "Next, Android asks for location, then for \"Allow all the time\".",
                 color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp

@@ -45,8 +45,20 @@ object LiveApi {
         u.scheme == "wss" && u.host == HOST && (u.path ?: "").startsWith("/holysteps/live")
     } catch (_: Exception) { false }
 
-    fun body(action: String, group: LiveGroup, rid: String? = null): JSONObject =
-        JSONObject().put("action", action).put("gt", group.type.code).put("gid", group.id).also { if (rid != null) it.put("rid", rid) }
+    /**
+     * The request's group. A sealed group (1.4.392) is sent as gt "sg" with its sg id, plus the old group it was moved
+     * from (lgt/lgid) when there is one, so the server also finds rooms old apps started there (CONTRACT.md "Review
+     * fixes": live rooms). An old group keeps the old shape.
+     */
+    fun body(action: String, group: LiveGroup, rid: String? = null): JSONObject {
+        val j = JSONObject().put("action", action)
+        if (group.sealed) {
+            j.put("gt", "sg").put("gid", group.id)
+            group.legacyId?.let { j.put("lgt", group.type.code).put("lgid", it) }
+        } else j.put("gt", group.type.code).put("gid", group.id)
+        if (rid != null) j.put("rid", rid)
+        return j
+    }
 
     suspend fun call(body: JSONObject): LiveResult = withContext(Dispatchers.IO) {
         for (attempt in 0..1) {

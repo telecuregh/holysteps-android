@@ -5,8 +5,8 @@ import android.content.Context
 /** Why the user came (asked once in onboarding, "What brings you here?"). Decides which tab opens first, the same
  *  rule as iOS EngagementStore. Stored on this phone only. */
 enum class Persona(val emoji: String, val label: String, val blurb: String) {
-    CYCLE("🌸", "Women's Health", "Periods, fertility, pregnancy, and how you feel through every phase."),
-    MENS_HEALTH("💚", "Men's Health", "Screenings, fitness, and mental health built for men."),
+    CYCLE("🌸", "Cycle & women's health", "Periods, fertility, pregnancy, and how you feel through every phase."),
+    MENS_HEALTH("💚", "Men's health", "Screenings, fitness, and mental health built for men."),
     FAITH("🕊️", "Faith & prayer", "Daily devotionals, scripture, sermons, and prayer."),
     FITNESS("👣", "Fitness & steps", "Walking goals, workouts, and faith on the move."),
     UNSET("", "", "");

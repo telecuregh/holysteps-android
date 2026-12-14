@@ -96,18 +96,23 @@ private fun whenText(ms: Long): String = SimpleDateFormat("EEE, MMM d · h:mm a"
 @Composable
 private fun rememberGroupRooms(group: LiveGroup): State<List<LiveRoomInfo>> {
     val rooms = remember(group.key) { mutableStateOf(emptyList<LiveRoomInfo>()) }
+    val ctxRooms = LocalContext.current
     if (androidx.compose.ui.platform.LocalInspectionMode.current) return rooms   // previews: no Firestore
     DisposableEffect(group.key) {
         // runCatching: a screenshot test (or Firebase failing to start) must never take the group screen down.
-        val reg = runCatching {
-            FirebaseFirestore.getInstance().collection(group.type.collection).document(group.id)
-                .collection("liveRooms").whereIn("status", listOf("scheduled", "live"))
-                .addSnapshotListener { snap, err ->
-                    if (err != null || snap == null) return@addSnapshotListener
-                    rooms.value = LiveRules.forList(snap.documents.mapNotNull { d -> d.data?.let { LiveRoomInfo.from(d.id, it) } })
-                }
-        }.getOrNull()
-        onDispose { reg?.remove() }
+        // A sealed group's rooms are under sg/{gid}/liveRooms; rooms an old app started stay under the old group.
+        val byPath = java.util.concurrent.ConcurrentHashMap<String, List<LiveRoomInfo>>()
+        val regs = group.roomCollections.mapNotNull { path ->
+            runCatching {
+                FirebaseFirestore.getInstance().collection(path).whereIn("status", listOf("scheduled", "live"))
+                    .addSnapshotListener { snap, err ->
+                        if (err != null || snap == null) return@addSnapshotListener
+                        byPath[path] = snap.documents.mapNotNull { d -> d.data?.let { m -> LiveRoomInfo.from(d.id, m)?.let { com.holysteps.app.live.LiveSealedTitle.apply(ctxRooms, group, it, m) } } }
+                        rooms.value = LiveRules.forList(byPath.values.flatten().distinctBy { it.id })
+                    }
+            }.getOrNull()
+        }
+        onDispose { regs.forEach { it.remove() } }
     }
     return rooms
 }
@@ -463,7 +468,7 @@ fun LiveRoomScreen(state: AppState, ct: String, cid: String, rid: String, onBack
             Text("🛡️", fontSize = 44.sp)
             Spacer(Modifier.height(10.dp))
             Text("Live voice is for adults", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-            Text("Add your birth year in Profile. Bible, prayer, local wellness tools and crisis help remain available.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text("Add your birth year in Profile. Everything else in HolySteps, and crisis help, stays available.", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
             Button(onClick = onBack) { Text("Back") }
         }
@@ -472,10 +477,10 @@ fun LiveRoomScreen(state: AppState, ct: String, cid: String, rid: String, onBack
     val ui by LiveRoomManager.ui.collectAsState()
     val ctx = LocalContext.current
     LaunchedEffect(rid) { if (rid.isNotBlank()) LiveNotifier.clear(ctx, rid) }
-    val type = LiveGroupType.fromCode(ct)
-    val lobby = type != null && cid.isNotBlank() && rid.isNotBlank() && !(ui.inRoom && ui.rid == rid) && !(ui.phase == LiveRoomManager.Phase.ENDED && ui.rid == rid)
+    val parsed = LiveGroupType.parseCt(ct)
+    val lobby = parsed != null && cid.isNotBlank() && rid.isNotBlank() && !(ui.inRoom && ui.rid == rid) && !(ui.phase == LiveRoomManager.Phase.ENDED && ui.rid == rid)
     when {
-        lobby -> LiveLobby(state, type!!, cid, rid, onBack)
+        lobby -> LiveLobby(state, parsed!!.first, cid, rid, parsed.second, onBack)
         ui.phase == LiveRoomManager.Phase.IDLE -> LiveNothing(onBack)
         else -> LiveRoomBody(state, ui, onBack, onUpgrade)
     }
@@ -494,7 +499,7 @@ private fun LiveNothing(onBack: () -> Unit) {
 }
 
 @Composable
-private fun LiveLobby(state: AppState, type: LiveGroupType, gid: String, rid: String, onBack: () -> Unit) {
+private fun LiveLobby(state: AppState, type: LiveGroupType, gid: String, rid: String, sealed: Boolean, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var info by remember { mutableStateOf<LiveRoomInfo?>(null) }
@@ -503,20 +508,39 @@ private fun LiveLobby(state: AppState, type: LiveGroupType, gid: String, rid: St
     var loaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val ctx0 = LocalContext.current
+    val movedFrom = remember(gid) { if (sealed) com.holysteps.app.data.SealedKeys.str(ctx0, "movedFrom:$gid") else null }
     DisposableEffect(rid) {
         val db = FirebaseFirestore.getInstance()
-        db.collection(type.collection).document(gid).get().addOnSuccessListener { g ->
+        if (sealed) {
+            // The name is sealed: read it on the phone.
+            db.collection("sg").document(gid).get().addOnSuccessListener { g ->
+                owner = g.getString("ownerUid").orEmpty()
+                groupName = runCatching { com.holysteps.app.firebase.SealedGroups(db, ctx0).parse(g)?.name }.getOrNull().orEmpty().take(60)
+            }
+        } else db.collection(type.collection).document(gid).get().addOnSuccessListener { g ->
             groupName = (g.getString("name") ?: "").take(60)
             owner = g.getString(when (type) { LiveGroupType.HABIT -> "ownerUid"; LiveGroupType.CYCLE -> "moderatorUid"; else -> "createdBy" }).orEmpty()
         }
-        val reg = db.collection(type.collection).document(gid).collection("liveRooms").document(rid).addSnapshotListener { s, e ->
-            loaded = true
-            if (e != null) { error = "You can only open rooms in groups you're in."; return@addSnapshotListener }
-            info = s?.data?.let { LiveRoomInfo.from(s.id, it) }
+        val paths = (if (sealed) LiveGroup.sealed(type, gid, "", "", movedFrom) else LiveGroup(type, gid, "")).roomCollections
+        val seen = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+        val regs = paths.map { path ->
+            db.collection(path).document(rid).addSnapshotListener { s, e ->
+                seen[path] = true
+                if (e == null && s != null && s.exists()) {
+                    info = s.data?.let { m -> LiveRoomInfo.from(s.id, m)?.let { if (sealed) com.holysteps.app.live.LiveSealedTitle.apply(ctx0, LiveGroup.sealed(type, gid, ""), it, m) else it } }
+                    loaded = true; error = null; return@addSnapshotListener
+                }
+                if (seen.size == paths.size && info == null) {
+                    loaded = true
+                    if (e != null) error = "You can only open rooms in groups you're in."
+                }
+            }
         }
-        onDispose { reg.remove() }
+        onDispose { regs.forEach { it.remove() } }
     }
-    val group = LiveGroup(type, gid, groupName.ifBlank { "your group" }, owner)
+    val group = if (sealed) LiveGroup.sealed(type, gid, groupName.ifBlank { "your group" }, owner, movedFrom)
+        else LiveGroup(type, gid, groupName.ifBlank { "your group" }, owner)
     val faith = state.user.contentMode.isFaith
     Column(Modifier.fillMaxSize().background(BgDark)) {
         Row(Modifier.fillMaxWidth().padding(top = 48.dp, start = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -530,7 +554,7 @@ private fun LiveLobby(state: AppState, type: LiveGroupType, gid: String, rid: St
                 error != null -> Text(error!!, color = TextMuted, textAlign = TextAlign.Center)
                 i == null -> Text("This room isn't here anymore.", color = TextMuted)
                 i.status == LiveStatus.ENDED || i.status == LiveStatus.CANCELED -> {
-                    Text("🕊️", fontSize = 40.sp); Spacer(Modifier.height(8.dp))
+                    Text("👋", fontSize = 40.sp); Spacer(Modifier.height(8.dp))   // neutral: rooms include walk rooms and Wellness mode
                     Text(if (i.status == LiveStatus.ENDED) "This room has ended." else "This room was cancelled.", color = TextPrimary, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(16.dp)); Button(onClick = onBack) { Text("Back") }
                 }
@@ -663,7 +687,7 @@ private fun LiveRoomBody(state: AppState, ui: LiveRoomManager.Ui, onBack: () -> 
 
                 if (ui.phase == LiveRoomManager.Phase.ENDED) {
                     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("🕊️", fontSize = 44.sp); Spacer(Modifier.height(10.dp))
+                        Text("👋", fontSize = 44.sp); Spacer(Modifier.height(10.dp))
                         Text(ui.endMessage ?: "This room has ended.", color = TextPrimary, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                         ui.endSummary?.let { Spacer(Modifier.height(6.dp)); Text(it, color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center) }
                         Spacer(Modifier.height(18.dp))

@@ -11,7 +11,9 @@ import kotlin.math.min
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Prayer walk map (in Wellness mode, the Kindness walk map). As you walk, a short prayer for what you pass: a school,
-// a hospital, a church, a neighbor's street.
+// a church, a park, a neighbor's street. Never a hospital, clinic or care home: no prayer or message is ever set off by
+// being near a place of health care (WA RCW 19.373.080 and Nevada's SB 370 ban such geofences); the sick and those who
+// care for them are prayed for instead in the neighborhood prayers, which no place sets off.
 //
 // Privacy: the phone asks HolySteps' server for the places in one map square at a time (a "cell", 0.02° on a side,
 // about 2 km), never for a position. Which places you actually pass is worked out here, on the phone, and the list of
@@ -46,6 +48,9 @@ enum class PlaceKind(val key: String, val emoji: String, val one: String, val ma
 
     companion object {
         fun fromKey(k: String?): PlaceKind? = entries.firstOrNull { it.key == k }
+
+        /** Places of health care: never matched, prayed for or saved, even if the server still lists them. */
+        val HEALTH_CARE: Set<PlaceKind> = setOf(HOSPITAL, CARE, CLINIC)
     }
 }
 
@@ -117,6 +122,7 @@ object PlaceCells {
                 if (r.length() < 7) continue
                 val kind = PlaceKind.fromKey(r.optString(1)) ?: continue          // a kind this version doesn't know: skipped
                 if (kind == PlaceKind.STREET || kind == PlaceKind.HOMES) continue
+                if (kind in PlaceKind.HEALTH_CARE) continue                       // no prompts near health care (see top)
                 val id = r.optString(0).take(24)
                 val s = r.optDouble(3); val w = r.optDouble(4); val n = r.optDouble(5); val e = r.optDouble(6)
                 if (id.isBlank() || !Geo.validLat(s) || !Geo.validLat(n) || !Geo.validLon(w) || !Geo.validLon(e) || s > n || w > e) continue
@@ -255,7 +261,8 @@ object PrayerWords {
         PlaceKind.HOMES to listOf(
             "Lord, bless the homes I'm passing. Bring peace to every family, comfort to anyone alone, and healing to anyone who is sick. Amen.",
             "Father, I don't know their names, but You do. Watch over the neighbors around me, and help me love them well. Amen.",
-            "Lord, let Your peace rest on this neighborhood: on every home, every child and every tired parent. Amen."
+            "Lord, let Your peace rest on this neighborhood: on every home, every child and every tired parent. Amen.",
+            "Lord, be near everyone who is sick today, and give strength and rest to all who care for them. Amen."
         )
     )
 
@@ -315,14 +322,15 @@ object PrayerWords {
         ),
         PlaceKind.HOMES to listOf(
             "May the homes around you be peaceful today, and may anyone alone there feel a little less alone.",
-            "Wishing every neighbor around you a kind word and a good night's sleep."
+            "Wishing every neighbor around you a kind word and a good night's sleep.",
+            "Wishing comfort to everyone who is unwell today, and strength to all who care for them."
         )
     )
 
     fun all(faith: Boolean): Map<PlaceKind, List<String>> = if (faith) FAITH else CALM
 
     /** Kinds this mode prays for (or sends wishes to). Wellness mode keeps faith out entirely, churches included. */
-    fun covers(kind: PlaceKind, faith: Boolean): Boolean = faith || kind != PlaceKind.CHURCH
+    fun covers(kind: PlaceKind, faith: Boolean): Boolean = kind !in PlaceKind.HEALTH_CARE && (faith || kind != PlaceKind.CHURCH)
 
     /** The words for [kind], the [pick]th variant (any number; it wraps), with the place filled in. */
     fun text(kind: PlaceKind, name: String, faith: Boolean, pick: Int): String {

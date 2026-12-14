@@ -364,10 +364,16 @@ fun haversineM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
 }
 
 /** One location reading. [tMs] is the monotonic clock (SystemClock.elapsedRealtime), not wall-clock time. */
-data class GpsFix(val lat: Double, val lon: Double, val accuracyM: Float, val speedMps: Float?, val tMs: Long)
+data class GpsFix(val lat: Double, val lon: Double, val accuracyM: Float, val speedMps: Float?, val tMs: Long, val altM: Double? = null)
 
-/** A point on the route. [seg] changes after a pause so no line is drawn across the gap. [band] is a PaceBand ordinal, or -1. */
-data class RoutePoint(val lat: Double, val lon: Double, val band: Int = -1, val seg: Int = 0)
+/**
+ * A point on the route. [seg] changes after a pause so no line is drawn across the gap. [band] is a PaceBand ordinal, or -1.
+ * Walks recorded since the training analytics also carry [tSec] (active seconds into the walk), [dM] (the walk's
+ * distance so far, in meters) and [altM] (GPS altitude, NaN when unknown), for splits and elevation (WalkAnalytics.kt).
+ * Older routes have -1 / NaN there.
+ */
+data class RoutePoint(val lat: Double, val lon: Double, val band: Int = -1, val seg: Int = 0,
+                      val tSec: Int = -1, val dM: Int = -1, val altM: Float = Float.NaN)
 
 /**
  * Drops points that don't change the shape of the route by more than [toleranceM] (Douglas–Peucker), so a long walk
@@ -394,13 +400,21 @@ private fun dp(p: List<RoutePoint>, a: Int, b: Int, tol: Double, keep: BooleanAr
     if (b <= a + 1) return
     var worst = -1.0; var at = -1
     for (k in a + 1 until b) {
-        val d = crossTrackM(p[k], p[a], p[b])
+        // Elevation counts as shape too, so a rise and fall on a straight road survives for the elevation chart.
+        val d = maxOf(crossTrackM(p[k], p[a], p[b]), altitudeOffM(p[k], p[a], p[b]))
         if (d > worst) { worst = d; at = k }
     }
     if (worst > tol && at > 0) {
         keep[at] = true
         dp(p, a, at, tol, keep); dp(p, at, b, tol, keep)
     }
+}
+
+/** How far [p]'s altitude is from the straight climb between [a] and [b] (by distance walked); 0 when any is unknown. */
+private fun altitudeOffM(p: RoutePoint, a: RoutePoint, b: RoutePoint): Double {
+    if (p.altM.isNaN() || a.altM.isNaN() || b.altM.isNaN() || p.dM < 0 || a.dM < 0 || b.dM <= a.dM) return 0.0
+    val t = ((p.dM - a.dM).toDouble() / (b.dM - a.dM)).coerceIn(0.0, 1.0)
+    return kotlin.math.abs(p.altM - (a.altM + (b.altM - a.altM) * t)).toDouble()
 }
 
 /** Distance in meters from [p] to the straight line through [a] and [b] (flat-earth, fine at walking scale). */
@@ -640,7 +654,7 @@ class WalkAccumulator(
         if (prev == null) {
             lastFix = f
             gapStepM = 0.0                    // whatever came before this position has been counted from the steps
-            addRoutePoint(f.lat, f.lon, force = true)
+            addRoutePoint(f.lat, f.lon, force = true, f.altM)
             distSamples.addLast(f.tMs to distanceM)
             return
         }
@@ -658,7 +672,7 @@ class WalkAccumulator(
             }
             gapStepM = 0.0
             lastFix = f
-            addRoutePoint(f.lat, f.lon, force = false)
+            addRoutePoint(f.lat, f.lon, force = false, f.altM)
             distSamples.clear()
             distSamples.addLast(f.tMs to distanceM)
             return
@@ -678,7 +692,7 @@ class WalkAccumulator(
         if (counted) {
             if (fastStreak > 0) pendingFastM += d else distanceM += d
             lastFix = f
-            addRoutePoint(f.lat, f.lon, force = false)
+            addRoutePoint(f.lat, f.lon, force = false, f.altM)
         }
         // For speed, the meters not yet counted are included, so the reading doesn't jump each time some are. (Only
         // while footsteps vouch for the movement: on a phone with no step sensor a standing walker's GPS wobble would
@@ -880,10 +894,11 @@ class WalkAccumulator(
         return (((newest.second - oldest.second) * 60_000.0) / dt).roundToInt()
     }
 
-    private fun addRoutePoint(lat: Double, lon: Double, force: Boolean) {
+    private fun addRoutePoint(lat: Double, lon: Double, force: Boolean, altM: Double? = null) {
         if (!force && route.isNotEmpty() && route.last().seg == segment &&
             haversineM(lastRouteLat, lastRouteLon, lat, lon) < ROUTE_SPACING_M) return
-        route.add(RoutePoint(lat, lon, currentBand?.ordinal ?: -1, segment))
+        route.add(RoutePoint(lat, lon, currentBand?.ordinal ?: -1, segment,
+            tSec = (activeMs / 1000).toInt(), dM = displayDistanceM().roundToInt(), altM = altM?.toFloat() ?: Float.NaN))
         lastRouteLat = lat; lastRouteLon = lon
     }
 

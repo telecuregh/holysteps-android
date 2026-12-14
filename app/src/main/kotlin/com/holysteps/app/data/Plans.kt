@@ -35,7 +35,7 @@ enum class PlanTier(
     FAITH(3, "Faith", "🕊️", "Rest, prayer and worship", "holysteps_faith", 5.99, 59.99,
         listOf("The full Audio Sanctuary: every journey and soundscape")),
     FIT(4, "Fit", "👣", "Move with purpose", "holysteps_fit", 7.99, 79.99,
-        listOf("Adaptive Coach with deep personalization", "Camera Form Coach for your reps", "Guided walk plans with warm-up and cool-down, month and year statistics")),
+        listOf("Adaptive Coach with deep personalization", "Camera Form Coach for your reps", "Guided walk plans with warm-up and cool-down")),
     WELLNESS(5, "Wellness", "💚", "Know your body and your season", "holysteps_wellness", 9.99, 99.99,
         listOf("Life and Health Trends with 90-day charts", "Every cycle phase insight")),
     FAMILY(6, "Family", "👨‍👩‍👧", "Faith together", "holysteps_family", 12.99, 129.99,
@@ -45,8 +45,8 @@ enum class PlanTier(
 
     val yearlyMonthlyEquivalent: Double get() = yearlyUsd / 12.0
 
-    /** The plan name as shown in the app. Wellness users see "Calm" where Faith users see "Faith"; every other name is shared. */
-    fun nameFor(faith: Boolean): String = if (!faith && this == FAITH) "Calm" else displayName
+    /** The plan name as shown in the app. Wellness users see "Stillness" where Faith users see "Faith"; every other name is shared. */
+    fun nameFor(faith: Boolean): String = if (!faith && this == FAITH) "Stillness" else displayName
 
     /** The one-line pitch, in the wording for the user's content mode. */
     fun taglineFor(faith: Boolean): String = if (faith) tagline else when (this) {
@@ -60,7 +60,7 @@ enum class PlanTier(
     fun addsFor(faith: Boolean): List<String> = if (faith) adds else when (this) {
         BASIC -> listOf("Premium Walking Journeys for your walks", "Kindness walk map: a good wish for each place you pass")
         PLUS -> listOf("Unlimited coach chat", "Lead up to 3 habit circles", "Host live voice rooms and group walks")
-        FAITH -> listOf("The full Calm Sessions library: every session and soundscape")
+        FAITH -> listOf("The full Stillness library: every session and soundscape")
         FAMILY -> listOf("Partner coaching", "Commitment challenges", "Custom habit circles, and lead up to 5")
         else -> adds
     }
@@ -105,34 +105,34 @@ enum class Plan(
     val monthlyUsd: Double,
     val yearlyUsd: Double
 ) {
-    FAITH("faith", "Faith", "Calm", "🕊️", "Pray, rest and grow in the Word", "Rest, calm and sleep",
-        listOf("Prayer walk map: a short prayer for each place you pass", "Bible sleep stories, night prayers and kids' bedtime stories",
+    FAITH("faith", "Faith", "Stillness", "🕊️", "Pray, rest and grow in the Word", "Rest, calm and sleep",
+        listOf("Prayer walk map: a short prayer for each place you pass", "Bible bedtime stories and night prayers, for you and your kids",
             "The full Audio Sanctuary: every prayer journey and soundscape",
             "Every devotional plan, with each day's full reflection and challenge", "Verse images to share",
             "Every Bible journey for your walks", "Every Scripture memory verse",
             "Every hymn and worship song, and all your own music", "Family Faith Relay"),
-        listOf("Kindness walk map: a good wish for each place you pass", "Sleep stories, wind-downs and kids' bedtime stories",
-            "The full Calm Sessions library: every session and soundscape",
+        listOf("Kindness walk map: a good wish for each place you pass", "Bedtime stories and wind-downs, for you and your kids",
+            "The full Stillness library: every session and soundscape",
             "Every walking journey", "Every guided plan"),
         6.99, 49.99),
     FITNESS("fitness", "Fitness", "Fitness", "👣", "Move with purpose", "Move with purpose",
-        listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans, with month and year statistics",
+        listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans with warm-up and cool-down",
             "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Heart insights from your ring or watch"),
-        listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans, with month and year statistics",
+        listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans with warm-up and cool-down",
             "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Heart insights from your ring or watch"),
-        8.99, 59.99),
-    CYCLE("cycle", "Women's Health", "Women's Health", "🌸", "One plan for every women's health season", "One plan for every women's health season",
-        listOf("Periods, fertility, pregnancy, postpartum and menopause in one plan", "Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
+        7.99, 59.99),
+    CYCLE("cycle", "Cycle", "Cycle", "🌸", "For women — know your body and your season", "For women — know your body and your season",
+        listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
-        listOf("Periods, fertility, pregnancy, postpartum and menopause in one plan", "Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
+        listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
-        10.99, 44.99),
-    WELLNESS("wellness", "Men's Health", "Men's Health", "💚", "Strength and health for every stage", "Strength and health for every stage",
+        6.99, 29.99),
+    WELLNESS("wellness", "Wellness", "Wellness", "💚", "Strength and health for every stage", "Strength and health for every stage",
         listOf("Your whole men's health plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
             "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", BABY_LINE, BODY_LINE),
         listOf("Your whole men's health plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Health Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
             "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", BABY_LINE, BODY_LINE),
-        10.99, 49.99);
+        6.99, 49.99);
 
     fun nameFor(faith: Boolean): String = if (faith) displayName else calmName
     fun taglineFor(faith: Boolean): String = if (faith) tagline else calmTagline
@@ -210,7 +210,7 @@ enum class Feature(val minTier: PlanTier, val plans: Set<Plan>, val label: Strin
     PRAYER_WALK_MAP(PlanTier.BASIC, setOf(Plan.FAITH), "Prayer walk map"),
     ADAPTIVE_COACH(PlanTier.FIT, setOf(Plan.FITNESS), "Adaptive Coach personalization"),
     FORM_COACH(PlanTier.FIT, setOf(Plan.FITNESS), "Camera Form Coach"),
-    WALK_PLUS(PlanTier.FIT, setOf(Plan.FITNESS), "Guided walk plans, long-range statistics and every insight"),
+    WALK_PLUS(PlanTier.FIT, setOf(Plan.FITNESS), "Guided walk plans and every insight"),
     WALK_AI_CHECK(PlanTier.MAXIMUM, setOf(Plan.FITNESS), "Walk check"),
     REAL_STAKES(PlanTier.FAMILY, setOf(Plan.FITNESS), "Commitment challenges"),
     /** Sleep and heart from a ring or watch. Steps from one stay free. */
@@ -333,7 +333,7 @@ fun effectiveRank(isPremium: Boolean, tier: PlanTier?): Int =
 /** No plan counts on a changed copy of the app, or while the phone is overdue to check in with the server (see PlanClock). */
 private val plansClosed: Boolean get() = AppIntegrity.tampered || PlanClock.locked
 
-/** A plan's name as this person sees it: "Calm" for Faith in Wellness mode; every other plan keeps its own name. */
+/** A plan's name as this person sees it: "Stillness" for Faith in Wellness mode; every other plan keeps its own name. */
 fun UserProfile.nameOf(p: Plan): String =
     p.nameFor(contentMode.isFaith)
 

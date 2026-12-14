@@ -39,6 +39,12 @@ class LinkCode(val version: Int, val sid: String, val key: ByteArray) {
             (scheme.equals("https", ignoreCase = true) && host.equals(InviteLinks.HOST, ignoreCase = true) && (path == "/link" || path == "/link/")) ||
                 (scheme.equals("holysteps", ignoreCase = true) && host.equals("link", ignoreCase = true) && (path.isNullOrEmpty() || path == "/"))
 
+        /** The phone's relay token for a QR-keyed session: base64url(HMAC-SHA256(k, "hs-link-phone-v2")), no padding. */
+        fun phoneToken(key: ByteArray): String {
+            val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256")) }
+            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal("hs-link-phone-v2".toByteArray(Charsets.US_ASCII)))
+        }
+
         /** Reads `https://holysteps.org/link#v=1&s=<sid>&k=<key>` or `holysteps://link#…` (what the QR code holds). */
         fun parse(text: String): Parsed {
             val t = text.trim()
@@ -124,10 +130,27 @@ object LinkPayload {
      * signature (`stepsSig`) and the partner-coaching pairing secrets (`shared[pairKeysFile]`). Everything else, Freedom
      * included only when the person opted it into backups, goes as the backup has it. [snapshot] isn't changed.
      */
-    fun forComputer(snapshot: JSONObject, pairKeysFile: String): JSONObject {
+    fun forComputer(snapshot: JSONObject, vararg leftOutFiles: String): JSONObject {
         val out = JSONObject(snapshot.toString())
         out.remove("walks"); out.remove("stepsSig")
-        out.optJSONObject("shared")?.remove(pairKeysFile)
+        // The pairing secrets and My Faith Family (its tokens and slot secret) never go to a computer.
+        leftOutFiles.forEach { out.optJSONObject("shared")?.remove(it) }
+        return out
+    }
+
+    /** Teen Mode's own cycle file (TeenLocal: period starts, symptoms, the hormonal flag, "not yet"). */
+    const val TEEN_CYCLE_FILE = "teen_local"
+
+    /**
+     * Teen Mode (TEEN-CONTRACT §3.2, owner decision Dec 10): a teen's cycle data never leaves the phone, not even to
+     * their own computer. Takes out the cycle keys of the main store, every cycle file, Teen Mode's own cycle file and
+     * the sealed cycle section; the rest of the Link payload is unchanged.
+     */
+    fun withoutTeenCycle(payload: JSONObject): JSONObject {
+        val out = JSONObject(payload.toString())
+        out.optJSONObject("main")?.let { m -> Backup.CYCLE_MAIN_KEYS.forEach { m.remove(it) } }
+        out.optJSONObject("shared")?.let { sh -> (Backup.CYCLE_FILES + TEEN_CYCLE_FILE).forEach { sh.remove(it) } }
+        out.remove("cycleSealed"); out.remove("cycleTag"); out.remove("cycleLeftOut")
         return out
     }
 

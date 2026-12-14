@@ -1,6 +1,8 @@
 package com.holysteps.app.ui.screens
 
 import com.holysteps.app.ui.premium.Text
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -187,6 +189,6 @@ fun UpdateBanner(onOpen: () -> Unit, modifier: Modifier = Modifier) {
             Text("Update available · ${info.versionName}", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Text("Tap to see what's new and update", color = TextMuted, fontSize = 12.sp)
         }
-        Text("✕", color = TextMuted, fontSize = 16.sp, modifier = Modifier.clickable { AppUpdater.dismissBanner(info.versionCode) }.padding(8.dp))
+        Text("✕", color = TextMuted, fontSize = 16.sp, modifier = Modifier.clickable { AppUpdater.dismissBanner(info.versionCode) }.padding(8.dp).semantics { contentDescription = com.holysteps.app.i18n.tr("Close") })
     }
 }

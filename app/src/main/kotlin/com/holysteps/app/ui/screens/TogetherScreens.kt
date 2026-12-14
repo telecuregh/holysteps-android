@@ -581,7 +581,7 @@ fun ReadingGroupScreen(viewModel: AppViewModel, state: AppState, groupId: String
                 hideName = who,
                 onDismiss = { reportingNote = null },
                 onSend = { reason, details, hide, done ->
-                    viewModel.fileReport(ReportKind.READING_NOTE, reason, "readingGroups/$groupId/notes/$noteId", n.uid, n.text, details) { problem ->
+                    viewModel.fileReport(ReportKind.SG_ITEM, reason, "sg/$groupId/items/$noteId", n.uid, n.text, details) { problem ->
                         if (problem == null && hide) viewModel.hidePerson(n.uid, who)
                         done(problem)
                     }
@@ -589,6 +589,7 @@ fun ReadingGroupScreen(viewModel: AppViewModel, state: AppState, groupId: String
             )
         }
 
+        com.holysteps.app.data.SealedKeys.str(context, "movedFrom:$groupId")?.let { SavedEarlierCard(it) }
         Spacer(Modifier.height(12.dp))
         InviteCard(
             g.inviteCode,
@@ -811,6 +812,8 @@ fun ChurchDetailScreen(viewModel: AppViewModel, state: AppState, churchId: Strin
             )
         }
 
+        SavedEarlierCard("churches/$churchId")
+
         // ── Invite ──
         Spacer(Modifier.height(22.dp))
         ChurchDivider()
@@ -860,6 +863,32 @@ fun ChurchDetailScreen(viewModel: AppViewModel, state: AppState, churchId: Strin
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Your own comments and notes from before the subpoena-free update, kept on this phone (LegacyArchive), with the note
+ * that other members' older ones may not move over. Shows nothing when there are none.
+ */
+@Composable
+private fun SavedEarlierCard(group: String) {
+    val ctx = LocalContext.current
+    val saved = remember(group) { com.holysteps.app.data.LegacyArchive.forGroup(ctx, group) }
+    if (saved.isEmpty()) return
+    var open by rememberSaveable(group) { mutableStateOf(false) }
+    Spacer(Modifier.height(12.dp))
+    GlassCard(Modifier.padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
+            Text(com.holysteps.app.data.LegacyArchive.TITLE + " · ${saved.size}", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(if (open) "▲" else "▼", color = TextMuted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(com.holysteps.app.data.LegacyArchive.NOTE, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        if (open) saved.forEach { e ->
+            Spacer(Modifier.height(8.dp))
+            Text(e.title, color = TextSubtle, fontSize = 11.sp)
+            Text(e.text, color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp)
         }
     }
 }

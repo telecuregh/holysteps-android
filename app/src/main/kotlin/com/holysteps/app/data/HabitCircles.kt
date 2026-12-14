@@ -15,6 +15,7 @@ const val HABIT_CIRCLE_MAX_MEMBERS = 20
 const val HABIT_CIRCLE_FREE_LIMIT = 1        // circles a free user can START (joining is always free)
 const val HABIT_CIRCLE_PREMIUM_LIMIT = 10
 const val HABIT_CHECKIN_WINDOW_DAYS = 120
+const val PRAY_WALK_HEAL_40_ID = "pray_walk_heal_40"
 
 /** How a check-in is proven. Everything except MANUAL can be verified from in-app data. */
 enum class HabitProof(val needs: String) {
@@ -52,6 +53,13 @@ data class HabitTemplate(
 )
 
 val HABIT_TEMPLATES = listOf(
+    HabitTemplate(
+        PRAY_WALK_HEAL_40_ID, "40 Days: Pray. Walk. Heal.", "🌿",
+        "Pray, then walk or move every day", 40,
+        HabitProof.PRAY_AND_MOVE,
+        "A simple daily rhythm for your faith, body and healing — together.",
+        SceneKind.MEADOW
+    ),
     // One single, unmistakable thing a day — just pray — for a circle that doesn't want a combined habit.
     HabitTemplate(
         "daily_prayer", "Daily Prayer", "🕊️", "Pray every day", 30,
@@ -97,7 +105,7 @@ const val FRIEND_STREAK_ID = "friend_streak"
 const val FRIEND_STREAK_MAX = 5            // friend streaks one person can start
 
 val FRIEND_STREAK_TEMPLATE = HabitTemplate(
-    FRIEND_STREAK_ID, "Friend streak", "🔥", "Pray or read the Bible every day, both of you", 0,
+    FRIEND_STREAK_ID, "Two by Two", "🔥", "Pray or read the Bible every day, both of you", 0,
     HabitProof.PRAY_OR_READ, "Keep a streak alive together. It only grows on days you both show up.", SceneKind.DAWN
 )
 
@@ -108,6 +116,11 @@ fun habitTemplatesFor(mode: ContentMode): List<HabitTemplate> {
     if (mode.isFaith) return HABIT_TEMPLATES
     return HABIT_TEMPLATES.filter { it.id != "daily_word" }.map {
         when (it.id) {
+            PRAY_WALK_HEAL_40_ID -> it.copy(
+                title = "40 Days: Breathe. Walk. Heal.",
+                habit = "Pause, then walk or move every day",
+                blurb = "A simple daily rhythm for your mind, body and healing — together."
+            )
             "daily_prayer" -> it.copy(
                 title = "Daily Practice", habit = "Do your practice every day",
                 blurb = "Just that: one practice a day, together."
@@ -122,6 +135,35 @@ fun habitTemplatesFor(mode: ContentMode): List<HabitTemplate> {
             else -> it
         }
     }
+}
+
+/** Campaign-specific copy and milestone rules, kept pure so growth behavior is deterministic and unit-tested. */
+object HabitCircleCampaign {
+    val milestones: Set<Int> = setOf(1, 7, 14, 21, 30, 40)
+    const val ANALYTICS_STARTED = "pwh40_started"
+    const val ANALYTICS_INVITE_SHARED = "pwh40_invite_shared"
+    const val ANALYTICS_JOINED = "pwh40_joined"
+    const val ANALYTICS_MILESTONE_SHARED = "pwh40_milestone_shared"
+    const val ANALYTICS_DAY_7 = "pwh40_day7"
+
+    fun isFortyDayCampaign(templateId: String): Boolean = templateId == PRAY_WALK_HEAL_40_ID
+
+    /** A milestone is shareable only after this member has completed their part on that exact campaign day. */
+    fun shareableMilestone(templateId: String, dayNumber: Int?, checkedIn: Boolean): Int? =
+        dayNumber?.takeIf { isFortyDayCampaign(templateId) && checkedIn && it in milestones }
+
+    fun completedDaySeven(templateId: String, dayNumber: Int?, newlyCreated: Boolean): Boolean =
+        isFortyDayCampaign(templateId) && dayNumber == 7 && newlyCreated
+
+    fun inviteLead(faith: Boolean): String =
+        if (faith) "Take 40 days to pray, walk and heal with me."
+        else "Take 40 days to breathe, walk and heal with me."
+
+    fun milestoneTitle(day: Int): String = "Day $day of 40"
+
+    fun milestoneMessage(day: Int, faith: Boolean): String =
+        if (faith) "Day $day of 40 complete: I prayed, moved and kept showing up."
+        else "Day $day of 40 complete: I paused, moved and kept showing up."
 }
 
 // ── Firestore documents ──────────────────────────────────────────────────────

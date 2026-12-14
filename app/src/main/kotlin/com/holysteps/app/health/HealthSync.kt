@@ -18,7 +18,7 @@ import org.json.JSONObject
 
 /**
  * The connection to Health Connect, for the whole app: whether it's there, what the person shared, the latest
- * reading, and their two choices (use the wearable's steps; use the numbers in the on-device coach). Readings are kept on
+ * reading, and their two choices (use the wearable's steps; let the AI coach see the numbers). Readings are kept on
  * the phone only. Callers never touch Health Connect classes directly (see HealthConnectReader).
  */
 object HealthSync {
@@ -210,6 +210,14 @@ object HealthSync {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || endMs <= startMs || !_ui.value.connected) return null
         return try { HealthConnectReader.heartRateDuring(ctx, startMs, endMs) } catch (e: CancellationException) { throw e } catch (e: Exception) {
             Log.w(TAG, "walk heart rate", e); null
+        }
+    }
+
+    /** Heart-rate samples during one walk (epoch ms, bpm), for zones and Effort. Empty when not connected. Nothing is stored. */
+    suspend fun heartRateSamples(ctx: Context, startMs: Long, endMs: Long): List<Pair<Long, Int>> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || endMs <= startMs || !_ui.value.connected) return emptyList()
+        return try { HealthConnectReader.heartRateSamples(ctx, startMs, endMs) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            Log.w(TAG, "walk heart rate samples", e); emptyList()
         }
     }
 

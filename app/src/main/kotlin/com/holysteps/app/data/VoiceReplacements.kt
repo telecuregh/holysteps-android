@@ -23,7 +23,8 @@ object VoiceReplacements {
             loaded = true
             apply(app, ContentLibrary.readCachedIndex(app, "voice"))
         }
-        scope.launch { runCatching { ContentLibrary.catalog(app, "voice") } }
+        // A child's space fetches nothing (KidsMode).
+        if (!KidsMode.active) scope.launch { runCatching { ContentLibrary.catalog(app, "voice") } }
     }
 
     fun apply(context: android.content.Context, items: List<ContentLibrary.Item>) {

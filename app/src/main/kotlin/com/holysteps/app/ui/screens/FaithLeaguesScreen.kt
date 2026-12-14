@@ -185,7 +185,7 @@ fun FaithLeaguesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> U
                     }
                     if (faithLeagues.selectedGroupId.isNotBlank()) item(key = "live_${faithLeagues.selectedGroupId}") {
                         LiveRoomsCard(
-                            group = com.holysteps.app.live.LiveGroup(com.holysteps.app.live.LiveGroupType.FAITH, faithLeagues.selectedGroupId, doc.name.ifBlank { "your group" }, doc.createdBy),
+                            group = com.holysteps.app.live.LiveGroup.sealed(com.holysteps.app.live.LiveGroupType.FAITH, faithLeagues.selectedGroupId, doc.name.ifBlank { "your group" }, doc.createdBy, movedFrom = com.holysteps.app.data.SealedKeys.str(androidx.compose.ui.platform.LocalContext.current, "movedFrom:${faithLeagues.selectedGroupId}")),
                             state = state,
                             onOpenRoom = { viewModel.openRoute("live_room") },
                             onUpgrade = { viewModel.showPaywall(PaywallReason.LIVE_ROOMS) }

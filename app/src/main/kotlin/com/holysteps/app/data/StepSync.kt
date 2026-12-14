@@ -204,6 +204,9 @@ internal suspend fun notifyBibleWalkChapter(ctx: Context) {
     val prefs = ctx.holyDataStore.data.first()
     val start = prefs[PrefKeys.BIBLE_WALK_START] ?: ""
     if (start.isBlank()) return
+    // Faith in Fitness: faith in fitness notifications only at Full, so at Light and "Fitness only" walking doesn't send
+    // Bible notifications (the Bible walk is still in the Faith tab).
+    if (prefs.fitnessFaith() != FitnessFaith.FULL) return
     val today = todayString()
     val inApp = if (prefs[PrefKeys.LAST_STEP_DATE] == today) prefs[PrefKeys.TODAY_STEPS] ?: 0 else 0
     val waiting = parseStepLedger(prefs[PrefKeys.BG_STEP_LEDGER] ?: "")[today] ?: 0
@@ -233,5 +236,5 @@ internal suspend fun notifyBibleWalkChapter(ctx: Context) {
         .setContentIntent(pi)
         .setAutoCancel(true)
         .build()
-    try { androidx.core.app.NotificationManagerCompat.from(ctx).notify(1017, n) } catch (_: SecurityException) { }
+    try { com.holysteps.app.data.TeenNotify.post(ctx, 1017, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT) } catch (_: SecurityException) { }
 }

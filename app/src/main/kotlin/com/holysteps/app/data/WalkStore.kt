@@ -64,18 +64,26 @@ fun addWalkRecord(list: List<WalkRecord>, r: WalkRecord): Pair<List<WalkRecord>,
 }
 
 // ── Routes: one "lat,lon,band,seg" line per point, 5 decimals (about a meter) ───────────────────────────────
+// Walks recorded with timing add ",tSec,dM,alt" (alt empty when unknown), which splits and elevation are worked out from.
 
 fun serializeRoute(points: List<RoutePoint>): String =
-    points.joinToString("\n") { String.format(Locale.US, "%.5f,%.5f,%d,%d", it.lat, it.lon, it.band, it.seg) }
+    points.joinToString("\n") {
+        if (it.tSec < 0 && it.dM < 0 && it.altM.isNaN()) String.format(Locale.US, "%.5f,%.5f,%d,%d", it.lat, it.lon, it.band, it.seg)
+        else String.format(Locale.US, "%.5f,%.5f,%d,%d,%d,%d,%s", it.lat, it.lon, it.band, it.seg, it.tSec, it.dM,
+            if (it.altM.isNaN()) "" else String.format(Locale.US, "%.1f", it.altM))
+    }
 
 fun parseRoute(raw: String): List<RoutePoint> =
     raw.lineSequence().mapNotNull { line ->
         val p = line.split(",")
-        if (p.size != 4) return@mapNotNull null
+        if (p.size != 4 && p.size != 7) return@mapNotNull null
         val lat = p[0].toDoubleOrNull() ?: return@mapNotNull null
         val lon = p[1].toDoubleOrNull() ?: return@mapNotNull null
         if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
-        RoutePoint(lat, lon, p[2].toIntOrNull() ?: -1, p[3].toIntOrNull() ?: 0)
+        if (p.size == 4) RoutePoint(lat, lon, p[2].toIntOrNull() ?: -1, p[3].toIntOrNull() ?: 0)
+        else RoutePoint(lat, lon, p[2].toIntOrNull() ?: -1, p[3].toIntOrNull() ?: 0,
+            tSec = p[4].toIntOrNull() ?: -1, dM = p[5].toIntOrNull() ?: -1,
+            altM = p[6].toFloatOrNull()?.takeIf { it in -500f..9000f } ?: Float.NaN)
     }.toList()
 
 /** Route files are named by walk id; only ids this app generates (digits and letters) are ever turned into a file name. */

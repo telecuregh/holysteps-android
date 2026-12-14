@@ -64,7 +64,7 @@ class FourPlansTest {
         assertEquals(Plan.FAITH, PaywallReason.HYMNS.suggestedPlan(free))
         assertEquals(Plan.CYCLE, PaywallReason.BABY_TRACKER.suggestedPlan(UserProfile(gender = UserGender.FEMALE)))
         assertEquals(Plan.WELLNESS, PaywallReason.BODY_ENERGY.suggestedPlan(UserProfile(gender = UserGender.MALE)))
-        assertEquals("Women's Health or Men's Health", Feature.BABY_TRACKER.planLabel(true, webStore = true))
+        assertEquals("Cycle or Wellness", Feature.BABY_TRACKER.planLabel(true, webStore = true))
     }
 
     @Test fun freeShowsAWeekOfJournalAndThreeFullDevotionalDays() {
@@ -99,16 +99,17 @@ class FourPlansTest {
             val fam = WebStore.FAMILY
             assertEquals(79.99, fam.priceUsd, 0.001)
             assertFalse(fam.onSale)
-            assertEquals(44.99, WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR).priceUsd, 0.001)
+            assertEquals(29.99, WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR).priceUsd, 0.001)
             assertEquals(14.99, WebStore.complete(WebStore.Term.MONTH).priceUsd, 0.001)
             // Lines written as sentences follow the website's prices too.
             assertEquals("Plans from \$6.49 a month", "Plans from ${WebStore.lowestMonthly().shortText} a month")
-            assertTrue(PlanReminder.text("soon", PlanReminder.TRIAL).second.contains("No charge"))
+            // The free week's reminder names no price (CX quick wins, Dec 10): it says when the week ends instead.
+            assertFalse(PlanReminder.text("soon", PlanReminder.TRIAL, 1_800_000_000_000L).second.contains("$"))
         } finally {
             WebStore.applyLive(emptyMap())
         }
         assertEquals(99.99, WebStore.complete(WebStore.Term.YEAR).priceUsd, 0.001)
-        assertTrue(PlanReminder.text("soon", PlanReminder.TRIAL).second.contains("No charge"))
+        assertFalse(PlanReminder.text("soon", PlanReminder.TRIAL, 1_800_000_000_000L).second.contains("$"))
     }
 
     @Test fun completeOpensEverythingAndAPlanStopsOnItsEndDate() {
@@ -121,7 +122,7 @@ class FourPlansTest {
         Feature.entries.forEach { assertEquals(it.name, it in FREE_LIKE_BIBLE_APPS, all.canUse(it, now + 2 * d)) }
         assertEquals(HABIT_CIRCLE_FREE_LIMIT, all.habitCircleLimit(now + 2 * d))
         assertEquals("Free", all.planName(now + 2 * d))
-        assertEquals("Faith + Women's Health", user(PlanEnds(faith = now + d, cycle = now + d)).planName(now))
+        assertEquals("Faith + Cycle", user(PlanEnds(faith = now + d, cycle = now + d)).planName(now))
         assertEquals(HABIT_CIRCLE_PLUS_LIMIT, user(PlanEnds(cycle = now + d)).habitCircleLimit(now))
     }
 
@@ -180,28 +181,24 @@ class FourPlansTest {
         assertEquals("wellness_yearly", WebStore.planItem(Plan.WELLNESS, WebStore.Term.YEAR).id)
         // The usual prices set in the admin console (no discounts): a month, then a year.
         // Each plan has its own price now (Cycle's year costs less than Faith's or Wellness's).
-        val prices = mapOf(Plan.FAITH to (6.99 to 49.99), Plan.FITNESS to (8.99 to 59.99), Plan.CYCLE to (10.99 to 44.99), Plan.WELLNESS to (10.99 to 49.99))
+        val prices = mapOf(Plan.FAITH to (6.99 to 49.99), Plan.FITNESS to (7.99 to 59.99), Plan.CYCLE to (6.99 to 29.99), Plan.WELLNESS to (6.99 to 49.99))
         prices.forEach { (p, mY) ->
             assertEquals(p.name, mY.first, WebStore.planItem(p, WebStore.Term.MONTH).priceUsd, 0.001)
             assertEquals(p.name, mY.second, WebStore.planItem(p, WebStore.Term.YEAR).priceUsd, 0.001)
             assertFalse(p.name, WebStore.planItem(p, WebStore.Term.YEAR).onSale)
         }
         assertEquals("\$59.99", WebStore.planItem(Plan.FITNESS, WebStore.Term.YEAR).priceText)
-        assertEquals(listOf("choose2_monthly", "choose2_yearly"), WebStore.CHOOSE_TWO.map { it.id })
-        assertEquals(listOf(12.99, 79.99), WebStore.CHOOSE_TWO.map { it.priceUsd })
-        assertTrue(WebStore.CHOOSE_TWO.all { it.plans.isEmpty() && it.isChooseTwo })
         assertEquals(listOf("complete_monthly", "complete_yearly", "complete_2yr"), WebStore.COMPLETE.map { it.id })
         assertEquals(listOf(14.99, 99.99, 179.99), WebStore.COMPLETE.map { it.priceUsd })
         assertEquals(149.99, WebStore.COUPLE.priceUsd, 0.001)
         assertEquals(2, WebStore.COUPLE.seats)
-        assertEquals(Plan.ALL, WebStore.COUPLE.plans)
         assertEquals(179.99, WebStore.FAMILY.priceUsd, 0.001)
         assertEquals(6, WebStore.FAMILY.seats)
         // Church: 10, 15, 25, 80 or 100 people (bigger: Upgrade from the church page, or contact us).
         assertEquals(listOf(10, 15, 25, 80, 100), WebStore.CHURCH.map { it.seats })
         assertEquals(listOf(897.60, 1346.40, 2244.00, 7180.80, 8976.00), WebStore.CHURCH.map { it.priceUsd })
         assertEquals("\$8,976.00", ChurchUpgrade.money(Math.round(WebStore.CHURCH.last().priceUsd * 100)))
-        assertEquals(20, WebStore.ALL_ITEMS.map { it.id }.toSet().size)
+        assertEquals(18, WebStore.ALL_ITEMS.map { it.id }.toSet().size)
         assertEquals(279.96, WebStore.SEPARATE_APPS_TOTAL, 0.001)
     }
 
@@ -252,8 +249,8 @@ class FourPlansTest {
         // Faith + Fitness + Wellness: $159.97 apart.
         assertEquals("Or all four as Complete for \$99.99 a year, \$59.98 less than these 3 on their own.",
             com.holysteps.app.ui.screens.completeVsApart(c, apart(Plan.FAITH, Plan.FITNESS, Plan.WELLNESS), 3))
-        // Faith + Women's Health: $94.98 apart.
-        assertEquals("Or all four as Complete for \$99.99 a year, just \$5.01 more than these 2.",
+        // Faith + Cycle: $79.98 apart.
+        assertEquals("Or all four as Complete for \$99.99 a year, just \$20.01 more than these 2.",
             com.holysteps.app.ui.screens.completeVsApart(c, apart(Plan.FAITH, Plan.CYCLE), 2))
         assertEquals("Or all four as Complete for \$99.99 a year, the same as these 2 on their own.",
             com.holysteps.app.ui.screens.completeVsApart(99.99, 99.99, 2))
@@ -286,18 +283,19 @@ class FourPlansTest {
         assertNull(PaywallReason.AI_CHAT_LIMIT.suggestedPlan(him))
         assertEquals("Fitness", Feature.WALK_PLUS.planLabel(true, webStore = true))
         assertEquals("Fit", Feature.WALK_PLUS.planLabel(true, webStore = false))
-        assertEquals("Women's Health or Men's Health", Feature.TRENDS.planLabel(true, webStore = true))
+        assertEquals("Cycle or Wellness", Feature.TRENDS.planLabel(true, webStore = true))
         assertEquals("Complete", Feature.HABIT_TEMPLATES.planLabel(true, webStore = true))
-        assertEquals("Calm", Plan.FAITH.nameFor(false))
+        assertEquals("Stillness", Plan.FAITH.nameFor(false))
     }
 
-    @Test fun previewReminderExplainsTheAutomaticEndAndNoCharge() {
-        val soon = PlanReminder.text("soon", PlanReminder.TRIAL)
-        val ended = PlanReminder.text("ended", PlanReminder.TRIAL)
-        assertEquals("Your Complete Preview ends in 3 days", soon.first)
-        assertTrue(soon.second.contains("No charge"))
-        assertEquals("Your Complete Preview has ended", ended.first)
-        assertTrue(ended.second.contains("Nothing was charged"))
+    @Test fun freeWeekReminderNamesTheFreeWeek() {
+        // Owner, Dec 10 (CX quick wins): the person who has the free week is told what it is and when it ends, as
+        // "free week" (never "trial", never "your plan": they never chose one).
+        assertEquals("Your free week ends in 3 days", PlanReminder.text("soon", PlanReminder.TRIAL, 1_800_000_000_000L, java.time.ZoneId.of("America/New_York"), false).first)
+        assertEquals("Your free week has ended", PlanReminder.text("ended", PlanReminder.TRIAL).first)
+        listOf("soon", "ended").forEach { k -> PlanReminder.text(k, PlanReminder.TRIAL, 1_800_000_000_000L).toList().forEach {
+            assertFalse(it, Regex("(?i)\\btrial|your plan").containsMatchIn(it))
+        } }
         assertTrue(PlanReminder.text("ended", "Faith").first.contains("Faith plan"))
     }
 }

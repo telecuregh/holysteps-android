@@ -81,7 +81,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
     @Volatile private var finishing = false
     private var auto = false
     private var unit = DistanceUnit.MILES
-    private var faithMode = true
+    private var faithMode = false
     private var startWallMs = 0L
     private var startElapsed = 0L
     @Volatile private var lastStepElapsed = 0L
@@ -186,7 +186,9 @@ class WalkForegroundService : Service(), WalkLive.Controller {
             )
             unit = (prefs?.get(PrefKeys.DISTANCE_UNIT))?.let { n -> DistanceUnit.entries.firstOrNull { it.name == n } }
                 ?: defaultDistanceUnit(Locale.getDefault().country)
-            faithMode = ContentMode.fromName(prefs?.get(PrefKeys.CONTENT_MODE)).isFaith
+            // Faith in Fitness: prayers and "Was this a prayer walk?" only at Full; Light and Fitness only get the neutral twins.
+            // Preferences that can't be read: neutral (never prayers by default).
+            faithMode = prefs?.fitnessFaith()?.let { it == FitnessFaith.FULL } ?: false
             startWallMs = System.currentTimeMillis()
             startElapsed = SystemClock.elapsedRealtime(); waterSent.clear()
             lastStepElapsed = startElapsed
@@ -195,7 +197,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
             planVoice = TrainingCues.WalkPlanVoice()
             prayerAloud = prayer && a.gpsAvailable && (prefs?.get(PrefKeys.PRAYER_ALOUD) ?: false)
             if (prayer && a.gpsAvailable) {
-                val faith = ContentMode.fromName(prefs?.get(PrefKeys.CONTENT_MODE)).isFaith
+                val faith = faithMode
                 prayerSession = PrayerSession(applicationContext, scope, faith, prefs?.get(PrefKeys.PRAYER_ALOUD) ?: false,
                     seed = (startWallMs xor (startWallMs ushr 32)).toInt()) { m -> onPrayer(m) }
             }
@@ -275,7 +277,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
         val now = SystemClock.elapsedRealtime()
         val wasAuto = auto
         val prayed = prayerSession?.finish().orEmpty()
-        prayerSession = null; latestPrayer = null
+        prayerSession = null; latestPrayer = null; walkPrayLine = null
         val rec = a.finish(now, System.currentTimeMillis(), "w$startWallMs").copy(prayers = prayed.size)
         val route = a.lastRoute
         acc = null
@@ -304,7 +306,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
         finishing = true
         tickJob?.cancel(); stopLocation(); acc = null
         silenceCoach()
-        prayerSession?.finish(); prayerSession = null; latestPrayer = null
+        prayerSession?.finish(); prayerSession = null; latestPrayer = null; walkPrayLine = null
         SafetyManager.onWalkEnded()
         WalkLive.publish(LiveWalk())
         begun = false; finishing = false; stillHintAt = 0L
@@ -328,7 +330,9 @@ class WalkForegroundService : Service(), WalkLive.Controller {
         }
         a.onFix(GpsFix(
             loc.latitude, loc.longitude, if (loc.hasAccuracy()) loc.accuracy else 99f,
-            if (loc.hasSpeed()) loc.speed else null, loc.elapsedRealtimeNanos / 1_000_000L
+            if (loc.hasSpeed()) loc.speed else null, loc.elapsedRealtimeNanos / 1_000_000L,
+            // Altitude for the elevation profile, unless the phone says it's unsure by more than 25 m.
+            altM = if (loc.hasAltitude() && !(android.os.Build.VERSION.SDK_INT >= 26 && loc.hasVerticalAccuracy() && loc.verticalAccuracyMeters > 25f)) loc.altitude else null
         ))
         // Prayer walk: not while paused, and never in a vehicle (no reading while driving).
         prayerSession?.let { s ->
@@ -466,6 +470,18 @@ class WalkForegroundService : Service(), WalkLive.Controller {
         }
         // The newest prayer stays in the notification for a few minutes, above the walk's numbers.
         val prayer = latestPrayer?.takeIf { live != null && SystemClock.elapsedRealtime() - latestPrayerAt < PRAYER_SHOWN_MS }
+            ?: walkPrayLine?.takeIf { live != null }?.let { line ->
+                return NotificationCompat.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(com.holysteps.app.i18n.tr("Walk & Pray"))
+                    .setContentText(com.holysteps.app.i18n.tr(text))
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(com.holysteps.app.i18n.tr(line) + "\n\n" + com.holysteps.app.i18n.tr(text)))
+                    .setContentIntent(open).setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
+                    .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+                    .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                    .addAction(android.R.drawable.ic_menu_close_clear_cancel, com.holysteps.app.i18n.tr("Finish"), stop)
+                    .build()
+            }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(com.holysteps.app.i18n.tr(if (prayer != null) "${prayer.kind.emoji} ${prayer.title}" else title))
@@ -525,10 +541,16 @@ class WalkForegroundService : Service(), WalkLive.Controller {
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .build()
-        runCatching { NotificationManagerCompat.from(this).notify(SAVED_NOTIFICATION_ID, n) }
+        runCatching { com.holysteps.app.data.TeenNotify.post(this, SAVED_NOTIFICATION_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.REMINDER) }
     }
 
     companion object {
+        /**
+         * Walk & Pray (Teen Mode): the day's theme and prayer, shown in the ongoing notification during the walk (the
+         * Android twin of the iPhone's Live Activity). Text only: no map, no place and no health numbers. Cleared when
+         * the walk ends.
+         */
+        @Volatile var walkPrayLine: String? = null
         const val ACTION_STOP = "com.holysteps.app.WALK_STOP"
         const val ACTION_RECORD = "com.holysteps.app.WALK_RECORD"
         const val EXTRA_VENUE = "venue"

@@ -53,6 +53,18 @@ object Referral {
         )
     }.getOrNull()
 
+    /** Pure: the `r` the referral link already carries (else the code), so the reward path is unchanged. */
+    fun refOf(i: Info): String = (Regex("[?&#]r=([A-Za-z0-9]{4,12})").find(i.link)?.groupValues?.get(1) ?: i.code).uppercase(java.util.Locale.US)
+
+    /**
+     * Pure: the link to share. With a Faith Family token [t] it is `https://holysteps.org/family#t=TOKEN&r=REF` (the same
+     * referral ref, so "Give 30 days, get 30 days" works exactly as before); without one, the program's own link.
+     */
+    fun familyLink(i: Info, t: String): String = if (FaithFamily.isToken(t)) FaithFamily.familyLink(t, refOf(i)) else i.link
+
+    /** Pure: the program's share text with its link swapped for [familyLink] when there is a token. */
+    fun familyShareText(i: Info, t: String): String = familyLink(i, t).let { l -> if (l == i.link) i.shareText else i.shareText.replace(i.link, l) }
+
     /** Pure: a code as typed ("ab12 cd34" → "AB12CD34"); letters and digits only, at most 16 (CODE_RE in growthCore.ts). */
     fun cleanCode(typed: String): String = typed.uppercase(java.util.Locale.US).filter { it in 'A'..'Z' || it in '0'..'9' }.take(16)
 
@@ -65,6 +77,8 @@ object Referral {
 
     /** Applies a friend's code to this (new) account. */
     suspend fun redeem(typed: String): Redeemed = withContext(Dispatchers.IO) {
+        // No referral rewards in Teen Mode (teen-13plus.md §4A; the server refuses them too).
+        if (TeenMode.isTeen) return@withContext Redeemed(false, message = "Friend codes aren't part of Teen Mode.")
         val clean = cleanCode(typed)
         if (clean.length < 4) return@withContext Redeemed(false, message = "That code isn't valid.")
         val token = idToken() ?: return@withContext Redeemed(false, message = "Sign in to use a friend's code.")

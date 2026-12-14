@@ -219,7 +219,7 @@ object HealthLogic {
             (rhr != null && rhrBase != null && rhrBase - rhr >= 5)
     }
 
-    /** One line for the on-device coach, never sent to an AI provider. */
+    /** One line for the AI coach, only ever sent when the person turned that on. */
     fun coachLine(s: HealthSnapshot?): String? {
         if (s == null || s.isEmpty) return null
         val parts = mutableListOf<String>()

@@ -54,9 +54,18 @@ fun OnboardingScreen(viewModel: AppViewModel) {
     var selectedGender by remember { mutableStateOf<UserGender?>(null) }
     var name by remember { mutableStateOf("") }
     var selectedGoals by remember { mutableStateOf(setOf<String>()) }
+    // Optional, after goals: how much faith shows in walks and workouts (Full unless they pick otherwise).
+    var fitnessFaith by remember { mutableStateOf(FitnessFaith.FULL) }
     // Everything they came for, in the order picked (several allowed). The first pick decides the opening tab.
     var personas by remember { mutableStateOf<List<Persona>>(emptyList()) }
     val personaCtx = androidx.compose.ui.platform.LocalContext.current
+
+    // Ask explicitly once. The suggested selection follows the phone, but saving a concrete choice means a later
+    // phone-language change never silently changes sensitive health or faith wording.
+    if (!com.holysteps.app.i18n.I18n.hasExplicitChoice(personaCtx)) {
+        FirstRunLanguageScreen()
+        return
+    }
 
     // Women's cycle answers
     var lastPeriod by remember { mutableStateOf("") }          // "" = don't remember
@@ -74,13 +83,17 @@ fun OnboardingScreen(viewModel: AppViewModel) {
     var reminder by remember { mutableStateOf(ReminderTime.MORNING) }
 
     val isFemale = selectedGender == UserGender.FEMALE
-    val postMenopause = isFemale && lifeStage == LifeStage.POSTMENOPAUSE
-    val flow = remember(isFemale, postMenopause) {
-        OnboardingStep.values().filter { it != OnboardingStep.CYCLE || (isFemale && !postMenopause) }
+    // Teen Mode: no life-stage or cycle-goal questions (teens are always cycling; My Cycle asks nothing up front), no
+    // sign-in or restore buttons (Phase 1 teens have no account).
+    val teen by com.holysteps.app.data.TeenMode.band.collectAsState()
+    val isTeen = teen == com.holysteps.app.data.AgeBand.TEEN
+    val postMenopause = isFemale && lifeStage == LifeStage.POSTMENOPAUSE && !isTeen
+    val flow = remember(isFemale, postMenopause, isTeen) {
+        OnboardingStep.values().filter { it != OnboardingStep.CYCLE || (isFemale && !postMenopause && !isTeen) }
     }
     fun next() { val i = flow.indexOf(step); if (i in 0 until flow.size - 1) step = flow[i + 1] }
     // Back on the first step returns to the welcome screen (create an account or sign in) instead of leaving the app.
-    fun back() { FirstRunGate.previousStep(flow, step)?.let { step = it } ?: viewModel.reopenAccountPrompt(signIn = false) }
+    fun back() { FirstRunGate.previousStep(flow, step)?.let { step = it } ?: run { if (!isTeen) viewModel.reopenAccountPrompt(signIn = false) } }
     androidx.activity.compose.BackHandler { back() }
 
     Box(
@@ -103,7 +116,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             .background(Brush.horizontalGradient(listOf(HarmonyRingFaith, HarmonyPeachItalic, HarmonyRingBody))))
                     }
                 } else Spacer(Modifier.weight(1f))
-                TextButton(onClick = { viewModel.reopenAccountPrompt(signIn = true) }) {
+                if (!isTeen) TextButton(onClick = { viewModel.reopenAccountPrompt(signIn = true) }) {
                     Text("Sign in", color = TextMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -136,7 +149,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                         if (faith) "We'll personalize your devotionals, wellness tracking and prayer content just for you."
                         else "We'll personalize your fitness, wellness tracking and coaching just for you.",
                         "Continue",
-                        buttonEnabled = selectedGender != null && (selectedGender != UserGender.FEMALE || lifeStage != null),
+                        buttonEnabled = selectedGender != null && (selectedGender != UserGender.FEMALE || lifeStage != null || isTeen),
                         onButton = { next() }
                     ) {
                         GenderCards(faith = faith, selected = selectedGender, onSelect = { selectedGender = it })
@@ -145,7 +158,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             color = TextSubtle, fontSize = 12.sp, textAlign = TextAlign.Center)
                         SetupHeading("What's your name?", if (faith) "We'll use it to greet you each day. Optional." else "We'll use it to greet you each day. Optional.")
                         NameField(name = name, onNameChange = { name = it })
-                        if (isFemale) {
+                        if (isFemale && !isTeen) {
                             SetupHeading("Which season are you in?", "Your plan changes with it, and you can update it anytime in Profile.")
                             LifeStageOptions(selected = lifeStage, onSelect = { lifeStage = it })
                         }
@@ -193,6 +206,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                         contentMode = contentMode ?: ContentMode.FAITH,
                         bringData = bringData,
                         onToggleBringData = { bringData = !bringData },
+                        teen = isTeen,
                         choices = {
                             SetupHeading("How active are you right now?", "This sets your starting step goal. After a week, HolySteps suggests one from your own steps. About 7,000 a day is enough for most of the health benefit.")
                             listOf(
@@ -204,6 +218,13 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             SetupHeading("What are your goals?", "Choose all that matter to you.")
                             GoalsOptions(faith = faith, gender = selectedGender ?: UserGender.UNSET, selectedGoals = selectedGoals,
                                 onToggle = { g -> selectedGoals = if (g in selectedGoals) selectedGoals - g else selectedGoals + g })
+                            if (faith) {
+                                SetupHeading("Faith in your workouts?", "Optional. Your Faith tab stays the same either way, and you can change this anytime in Profile.")
+                                FitnessFaith.entries.forEach { f ->
+                                    OptionRow(when (f) { FitnessFaith.FULL -> "✝️"; FitnessFaith.LIGHT -> "📖"; FitnessFaith.OFF -> "👟" },
+                                        f.label, f.blurb, fitnessFaith == f, PurplePrimary) { fitnessFaith = f }
+                                }
+                            }
                             SetupHeading(if (faith) "When should we nudge you to pray?" else "When should we remind you to move?",
                                 if (faith) "A gentle daily reminder with your verse and streak." else "A gentle daily reminder with your steps and your reflection.")
                             ReminderTime.values().forEach { r ->
@@ -236,11 +257,58 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                                 lifeStage = if (isFemale) lifeStage ?: LifeStage.CYCLING else LifeStage.CYCLING,
                                 contentMode = contentMode ?: ContentMode.FAITH
                             )
+                            if (faith && fitnessFaith != FitnessFaith.FULL) viewModel.setFitnessFaith(fitnessFaith)
                         }
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FirstRunLanguageScreen() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val suggested = remember { com.holysteps.app.i18n.I18n.suggestedChoice() }
+    var selected by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(suggested) }
+    val choices = remember { com.holysteps.app.i18n.I18n.selectableChoices.filter { it != com.holysteps.app.i18n.I18n.Choice.SYSTEM } }
+    Column(
+        Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 44.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        HarmonyMark(width = 140.dp)
+        Spacer(Modifier.height(20.dp))
+        Text("Choose your language", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Your phone suggests ${suggested.label}. You can choose another language and change it later in Profile.",
+            color = TextMuted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
+        )
+        choices.forEach { choice ->
+            val selectedNow = selected == choice
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = 9.dp).clip(RoundedCornerShape(16.dp))
+                    .background(if (selectedNow) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
+                    .border(1.dp, if (selectedNow) PurplePrimary else NeutralOverlay(0.12f), RoundedCornerShape(16.dp))
+                    .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { selected = choice }
+                    .padding(horizontal = 16.dp, vertical = 13.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = selectedNow, onClick = { selected = choice })
+                    Text(choice.label, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    if (choice == suggested) Text("  Suggested", color = PurpleText, fontSize = 12.sp)
+                }
+            }
+        }
+        Button(
+            onClick = {
+                com.holysteps.app.i18n.I18n.setChoice(ctx, selected)
+                (ctx as? android.app.Activity)?.recreate()
+            },
+            modifier = Modifier.fillMaxWidth().height(54.dp).padding(top = 6.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
+        ) { Text("Continue", color = Color.White, fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -399,9 +467,10 @@ private fun WelcomeStep(faith: Boolean, canContinue: Boolean, onNext: () -> Unit
             extra()
             Spacer(Modifier.height(12.dp))
             // A new phone: bring an encrypted backup back with the recovery code instead of starting over.
-            TextButton(onClick = { restoring = true }) { Text("New phone? Restore your backup", color = HarmonyAccent, fontSize = 14.sp) }
+            val teenHere = com.holysteps.app.data.TeenMode.isTeen
+            if (!teenHere) TextButton(onClick = { restoring = true }) { Text("New phone? Restore your backup", color = HarmonyAccent, fontSize = 14.sp) }
             // Have a HolySteps account: sign in and bring everything back (optional; the app works fully without one).
-            TextButton(onClick = { signingIn = true }) { Text("Have an account? Sign in", color = HarmonyAccent, fontSize = 14.sp) }
+            if (!teenHere) TextButton(onClick = { signingIn = true }) { Text("Have an account? Sign in", color = HarmonyAccent, fontSize = 14.sp) }
             Spacer(Modifier.height(8.dp))
         }
         Button(
@@ -554,7 +623,7 @@ private fun PeriodStartPicker(selected: String, answered: Boolean, onSelect: (St
         Spacer(Modifier.height(8.dp))
         Text("← swipe for earlier dates", color = TextSubtle, fontSize = 11.sp)
         Spacer(Modifier.height(20.dp))
-        OptionRow("🤔", "I don't remember", "You can log it later from the Women tab",
+        OptionRow("🤔", "I don't remember", "You can log it later from the Cycle tab",
             selected = answered && selected.isBlank(), accent = PINK) { onSelect("") }
         if (selected.isNotBlank()) {
             Spacer(Modifier.height(12.dp))
@@ -685,6 +754,7 @@ private fun ReadyStep(
     bringData: Boolean = false,
     onToggleBringData: () -> Unit = {},
     choices: @Composable ColumnScope.() -> Unit = {},
+    teen: Boolean = false,
     onFinish: () -> Unit
 ) {
     val isFemale = gender == UserGender.FEMALE
@@ -701,40 +771,33 @@ private fun ReadyStep(
         choices()
         SetupHeading("Your plan", "")
         val reminderText = if (reminder == ReminderTime.OFF) "off" else reminder.label.substringBefore(" ·").lowercase()
-        if (faith) {
-            PlanRow("🙏", "Daily prayer", "4 guided moments · reminder $reminderText")
-            PlanRow("📖", "Devotional plan", if (gender == UserGender.MALE) "30 days of strength for men" else "30 days of strength for women")
-        } else {
-            PlanRow("🧘", "Daily mind practice", "4 small moments · reminder $reminderText")
-            PlanRow("💭", "Daily reflection", "A fresh thought and a journal prompt every day")
+        val unit = defaultDistanceUnit(Locale.getDefault().country)
+        val cycleRows = buildList {
+            if (isFemale && lifeStage == LifeStage.POSTMENOPAUSE) {
+                add(ReadyRow("🌿", "Vitality plan", "Strength, balance and heart days built for this season — no cycle tracking"))
+                add(ReadyRow("🎧", "Menopause care", if (faith) "Guided calm for hot flashes and night sweats in the Audio Sanctuary" else "Guided calm for hot flashes and night sweats in Stillness sessions"))
+            } else if (isFemale) {
+                if (phase != null) add(ReadyRow(phase.emoji, "You're in your ${phase.label} phase", "Cycle day $cycleDay · next period in about $daysToNext days"))
+                else add(ReadyRow("🌸", "Cycle tracking", "Log your period anytime to unlock predictions"))
+                if (lifeStage == LifeStage.PERIMENOPAUSE) add(ReadyRow("🌗", "Perimenopause support", "Track hot flashes, sleep and changing cycles alongside your plan"))
+            }
         }
-        PlanRow("👣", "Step goal", "%,d steps a day".format(stepGoal))
-        if (faith) {
-            PlanRow("🛤️", "First Bible Journey", "Road to Emmaus · ${defaultDistanceUnit(Locale.getDefault().country).compactText(11.0)} with Jesus")
-            PlanRow(faithStage.emoji, "Faith Chat tuned for you", faithStage.label)
-            PlanRow(faithTradition.emoji, "Your tradition", faithTradition.label)
-        } else {
-            PlanRow("🗺️", "First Walking Journey", "Central Park Grand Loop · ${defaultDistanceUnit(Locale.getDefault().country).compactText(10.0)} of landmarks")
-            PlanRow("💬", "Coach chat", "Ask about workouts, sleep, habits and stress any time")
-        }
-        if (isFemale && lifeStage == LifeStage.POSTMENOPAUSE) {
-            PlanRow("🌿", "Vitality plan", "Strength, balance and heart days built for this season — no cycle tracking")
-            PlanRow("🎧", "Menopause care", if (faith) "Guided calm for hot flashes and night sweats in the Audio Sanctuary" else "Guided calm for hot flashes and night sweats in the Calm Sessions")
-        } else if (isFemale) {
-            if (phase != null) PlanRow(phase.emoji, "You're in your ${phase.label} phase",
-                "Cycle day $cycleDay · next period in about $daysToNext days")
-            else PlanRow("🌸", "Cycle tracking", "Log your period anytime to unlock predictions")
-            if (lifeStage == LifeStage.PERIMENOPAUSE) PlanRow("🌗", "Perimenopause support", "Track hot flashes, sleep and changing cycles alongside your plan")
-        }
-        PlanRow("🧭", "Daily coach", if (faith) "A workout, a word and a moment of calm — tuned to how you feel each day" else "A workout, a reflection and a moment of calm — tuned to how you feel each day")
+        readyRows(faith = faith, teen = teen, gender = gender, stepGoal = stepGoal, faithStage = faithStage, faithTradition = faithTradition,
+            reminderText = reminderText, emmausDistance = unit.compactText(11.0), parkDistance = unit.compactText(10.0), cycleRows = cycleRows)
+            .forEach { PlanRow(it.emoji, it.title, it.desc) }
         Spacer(Modifier.height(10.dp))
-        PlansForYouCard(UserProfile(gender = gender, goals = goals, stepGoal = stepGoal, contentMode = contentMode, lifeStage = lifeStage))
+        if (readyShowsPlansCard(teen)) {
+            PlansForYouCard(UserProfile(gender = gender, goals = goals, stepGoal = stepGoal, contentMode = contentMode, lifeStage = lifeStage))
+        } else {
+            // Teen Mode: no website prices and no plans card (TEEN-CONTRACT), and no backup to offer, so it says so.
+            Text(TEEN_STAYS_ON_PHONE, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        }
         // Optional extras behind one entry, so the page has one main action: Start.
         Spacer(Modifier.height(10.dp))
         var extras by remember { mutableStateOf(false) }
         com.holysteps.app.ui.components.MoreEntry(
             title = if (extras) "Show less" else "More options (optional)",
-            sub = "How you heard about us, bringing data from another app, and backup",
+            sub = if (teen) "How you heard about us, and bringing data from another app" else "How you heard about us, bringing data from another app, and backup",
             open = extras, modifier = Modifier.padding(horizontal = 0.dp)
         ) { extras = !extras }
         if (extras) {
@@ -766,11 +829,50 @@ private fun ReadyStep(
                 color = PurpleText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
             )
         }
-        Spacer(Modifier.height(10.dp))
-        BackupOptIn()
+        if (readyShowsPlansCard(teen)) {
+            Spacer(Modifier.height(10.dp))
+            BackupOptIn()
+        }
         }
     }
 }
+
+/** A row of the setup summary. */
+internal data class ReadyRow(val emoji: String, val title: String, val desc: String)
+
+/** Teen Mode's line under the setup summary: nothing of a teen's leaves the phone, and there is no backup (TeenProfile). */
+internal const val TEEN_STAYS_ON_PHONE = "In Teen Mode, everything stays on this phone only and isn't backed up. If you reset or change phones, Teen Mode starts fresh."
+
+/**
+ * The setup summary's rows. A teen gets no Faith Chat or Coach chat row (AI is off in Teen Mode) and no plans card
+ * with website prices (TEEN-CONTRACT); [cycleRows] go in after the journey rows. Pure, unit-tested (TeenSetupRowsTest).
+ */
+internal fun readyRows(
+    faith: Boolean, teen: Boolean, gender: UserGender, stepGoal: Int, faithStage: FaithStage, faithTradition: FaithTradition,
+    reminderText: String, emmausDistance: String, parkDistance: String, cycleRows: List<ReadyRow> = emptyList()
+): List<ReadyRow> = buildList {
+    if (faith) {
+        add(ReadyRow("🙏", "Daily prayer", "4 guided moments · reminder $reminderText"))
+        add(ReadyRow("📖", "Devotional plan", if (gender == UserGender.MALE) "30 days of strength for men" else "30 days of strength for women"))
+    } else {
+        add(ReadyRow("🧘", "Daily mind practice", "4 small moments · reminder $reminderText"))
+        add(ReadyRow("💭", "Daily reflection", "A fresh thought and a journal prompt every day"))
+    }
+    add(ReadyRow("👣", "Step goal", "%,d steps a day".format(stepGoal)))
+    if (faith) {
+        add(ReadyRow("🛤️", "First Bible Journey", "Road to Emmaus · $emmausDistance with Jesus"))
+        if (!teen) add(ReadyRow(faithStage.emoji, "Faith Chat tuned for you", faithStage.label))
+        add(ReadyRow(faithTradition.emoji, "Your tradition", faithTradition.label))
+    } else {
+        add(ReadyRow("🗺️", "First Walking Journey", "Central Park Grand Loop · $parkDistance of landmarks"))
+        if (!teen) add(ReadyRow("💬", "Coach chat", "Ask about workouts, sleep, habits and stress any time"))
+    }
+    addAll(cycleRows)
+    add(ReadyRow("🧭", "Daily coach", if (faith) "A workout, a word and a moment of calm — tuned to how you feel each day" else "A workout, a reflection and a moment of calm — tuned to how you feel each day"))
+}
+
+/** Teen Mode shows no plans card (no website prices) and no backup offer in setup (a teen's data isn't backed up). */
+internal fun readyShowsPlansCard(teen: Boolean): Boolean = !teen
 
 /** Setup's opt-in for the encrypted backup: off unless the person turns it on here or later in Profile. */
 @Composable

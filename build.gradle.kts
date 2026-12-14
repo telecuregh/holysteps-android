@@ -14,3 +14,23 @@ plugins {
     // trace in the Firebase console instead of needing a connected debugger.
     id("com.google.firebase.crashlytics") version "3.0.7" apply false
 }
+
+// Production localization is a release property, not a best-effort UI check. The
+// repository-level audit covers Android, Wear, web/legal, email, store metadata,
+// audio and reviewed safety/health content. Every Gradle `check` runs it so a
+// locale cannot be advertised while silently falling back to English.
+val checkProductionLocalization by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    commandLine("python3", "scripts/check-localization.py")
+}
+
+val checkLocalizationReferences by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    commandLine("python3", "scripts/check-localization-references.py")
+}
+
+subprojects {
+    tasks.matching { it.name == "check" }.configureEach {
+        dependsOn(rootProject.tasks.named("checkProductionLocalization"), rootProject.tasks.named("checkLocalizationReferences"))
+    }
+}

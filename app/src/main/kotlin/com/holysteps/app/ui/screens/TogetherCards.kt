@@ -74,7 +74,7 @@ fun BodyTodayCard(state: AppState, onUnlock: () -> Unit, modifier: Modifier = Mo
         Text("⌚ Your body today", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         if (wear == null) {
             if (snap.sleep != null || snap.restingHr != null) {
-                Text("👑 Last night's sleep, your resting heart rate and what they mean for today come with the Fitness or Men's Health plan.",
+                Text("👑 Last night's sleep, your resting heart rate and what they mean for today come with the Fitness or Wellness plan.",
                     color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
             }
             return@GlassCard

@@ -129,7 +129,7 @@ fun SosHoldButton(modifier: Modifier = Modifier, compact: Boolean = false, onTri
             .background(SosRedDark)
             .semantics {
                 contentDescription = com.holysteps.app.i18n.tr("SOS. Press and hold to alert your safety circle. You will have 5 seconds to cancel.")
-                onClick(label = "Start the SOS countdown") { onTriggered(); true }
+                onClick(label = com.holysteps.app.i18n.tr("Start the SOS countdown")) { onTriggered(); true }
             }
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
@@ -204,6 +204,13 @@ private fun SosCountdown(secLeft: Int) {
     }
 }
 
+/** One line while an SOS or walk also goes out readable for older apps (SafetyBridge, REVIEW-2 M3). */
+@Composable
+private fun BridgeNotice(color: Color = StaleAmber) {
+    val bridge by SafetyManager.legacyBridge.collectAsState()
+    if (bridge) SBody(SafetyBridge.NOTICE, color, 12)
+}
+
 @Composable
 private fun SosDone(s: SosFlow.Done, local: SafetyLocal) {
     val ctx = LocalContext.current
@@ -219,6 +226,10 @@ private fun SosDone(s: SosFlow.Done, local: SafetyLocal) {
         Text(title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(detail, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+        if (s.outcome is SosOutcome.Sent || s.outcome is SosOutcome.Queued) {
+            val bridge by SafetyManager.legacyBridge.collectAsState()
+            if (bridge) { Spacer(Modifier.height(8.dp)); Text(SafetyBridge.NOTICE, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 16.sp) }
+        }
         Spacer(Modifier.height(24.dp))
         Button(
             onClick = { ctx.dial(local.emergencyNumber) }, modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(16.dp),
@@ -351,6 +362,7 @@ fun WalkSafetyCard(onOpenSafety: () -> Unit) {
             }
             Spacer(Modifier.height(4.dp))
             SBody("Stops in ${SafetyLogic.untilText(local.shareUntil - now)}" + if (local.dueAt > 0) " · Timer: ${SafetyLogic.untilText(local.dueAt - now)} left" else "", TextMuted, 12)
+            BridgeNotice()
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 if (local.dueAt > 0) {
@@ -410,16 +422,20 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
     }
     val flow = remember(uid, attempt) { SafetyManager.observe() }
     val ui by flow.collectAsState(SafetyUi())
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { delay(10_000); now = System.currentTimeMillis() } }
+    // Server-anchored time (CONTRACT 2.6, "SOS clock gap"): alert and invite times are the server's, so a phone clock
+    // running a day ahead must not drop a live SOS out of the 24-hour "needs help" window, nor show an invite as expired.
+    var now by remember { mutableLongStateOf(SafetyLogic.screenNow()) }
+    LaunchedEffect(Unit) { while (true) { delay(10_000); now = SafetyLogic.screenNow() } }
     LaunchedEffect(state.user.name) { SafetyManager.setMyName(state.user.name) }
     LaunchedEffect(Unit) { SafetyManager.refreshMembership() }
 
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var inviteCode by remember { mutableStateOf("") }
-    var inviteExpires by remember { mutableLongStateOf(0L) }
-    var joinText by remember { mutableStateOf(com.holysteps.app.data.InvitePrefill.take("safety") ?: "") }
+    // Kept through a rotation, a theme or font change and process death (QA2): before, the code on screen was lost, and
+    // each new one used up one of the 5 open invites the server allows ("You have several unused invites").
+    var inviteCode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var inviteExpires by androidx.compose.runtime.saveable.rememberSaveable { mutableLongStateOf(0L) }
+    var joinText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.holysteps.app.data.InvitePrefill.take("safety") ?: "") }
     var confirmLeave by remember { mutableStateOf(false) }
     var removeTarget by remember { mutableStateOf<SafetyMember?>(null) }
     var emergencyText by remember(local.emergencyNumber) { mutableStateOf(local.emergencyNumber) }
@@ -486,16 +502,18 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
             val lat = walk?.lat ?: a.lat
             val lng = walk?.lng ?: a.lng
             SCard(border = SosRed) {
-                Text(if (a.kind == "SOS") "🆘 ${a.name} pressed SOS" else "⏰ ${a.name} didn't check in", color = SosRed, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                Text(if (a.unopened && a.kind == "SOS") "🆘 ${SafetyBridge.UNOPENED_TITLE}" else if (a.kind == "SOS") "🆘 ${a.name} pressed SOS" else "⏰ ${a.name} didn't check in", color = SosRed, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
                 Spacer(Modifier.height(4.dp))
                 SBody(SafetyLogic.agoText(now - a.at) + if (lat != null) ". Their last known location is below." else ". No location was shared.", TextSecondary)
+                if (a.unopened) SBody(SafetyBridge.UNOPENED_HELP, TextSecondary, 13)
+                if (a.timeOff) SBody("Time may be off", TextMuted, 12)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (lat != null && lng != null) Button(onClick = { ctx.openMap(lat, lng, a.name) }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = SosRed)) { Text("Open map") }
                     OutlinedButton(onClick = { ctx.dial(local.emergencyNumber) }, shape = RoundedCornerShape(12.dp)) { Text(if (local.emergencyNumber.isBlank()) "Call emergency services" else "Call ${local.emergencyNumber}") }
                 }
                 Spacer(Modifier.height(6.dp))
-                SBody("Try phoning ${a.name} first. If you can't reach them, call emergency services and give them this location.", TextMuted, 12)
+                if (!a.unopened) SBody("Try phoning ${a.name} first. If you can't reach them, call emergency services and give them this location.", TextMuted, 12)
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -569,13 +587,14 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
                 )
                 com.holysteps.app.ui.components.ScanQrButton({ scanned -> joinText = scanned.take(300); error = "" })
-                val code = SafetyLogic.parseInvite(joinText)
+                val code = SafetyLogic.parseSealedInvite(joinText)?.first ?: SafetyLogic.parseInvite(joinText)
                 Button(
                     enabled = !busy && code != null,
                     onClick = {
                         busy = true; error = ""
                         scope.launch {
-                            val r = SafetyManager.join(code ?: return@launch)
+                            val sealedInvite = SafetyLogic.parseSealedInvite(joinText)
+                            val r = SafetyManager.join(sealedInvite?.first ?: code ?: return@launch, sealedInvite?.second, sealedInvite?.third ?: 0)
                             error = explain(r)
                             busy = false
                             if (r is SafetyResult.Ok) { joinText = ""; askNotifications() }
@@ -698,6 +717,7 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
             SCard(border = SosRed.copy(alpha = 0.5f)) {
                 STitle("SOS")
                 SBody(SafetyText.SOS_HELP, TextSecondary)
+                BridgeNotice()
                 Spacer(Modifier.height(10.dp))
                 SosHoldButton(Modifier.fillMaxWidth()) { SafetyManager.beginSos() }
                 Spacer(Modifier.height(8.dp))
@@ -711,7 +731,9 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
                     STitle("Recent alerts")
                     ui.alerts.take(8).forEach { a ->
                         val what = when (a.kind) { "SOS" -> "pressed SOS"; "SAFE" -> "says they're safe"; "OVERDUE" -> "didn't check in"; "CHECKIN" -> "checked in and is okay"; else -> a.kind.lowercase() }
-                        Text("${a.name} $what · ${SafetyLogic.agoText(now - a.at)}", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 3.dp))
+                        Text("${a.name} $what · ${SafetyLogic.agoText(now - a.at)}", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp, bottom = if (a.timeOff) 0.dp else 3.dp))
+                        if (a.timeOff) Text("Time may be off", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp))
+                        if (a.unopened && a.kind == "SOS") Text(SafetyBridge.UNOPENED_HELP, color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp))
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -725,7 +747,7 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
             SBody("If you're in danger now, call your local emergency number, or reach out to a domestic violence helpline where you live.", TextSecondary)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { ctx.launchSafely(CrisisLine.dialer(ctx)) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) { Text(CrisisLine.callLabel(ctx)) }
+                OutlinedButton(onClick = { ctx.launchSafely(CrisisLine.dialer()) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) { Text(CrisisLine.CALL) }
                 OutlinedButton(onClick = { ctx.launchSafely(Intent(Intent.ACTION_VIEW, Uri.parse(CrisisLine.DIRECTORY))) },
                     shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f)) { Text("Find a helpline") }
             }
