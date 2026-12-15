@@ -23,6 +23,9 @@ object OwnBackupFile {
 
     fun androidContext(lookup: String) = "holysteps-backup-v1:$lookup"
     fun iosContext(lookup: String) = "holysteps-backup-ios-v1:$lookup"
+    /** The web app's files (WEBAPP-LOCAL-ONLY.md R-W2): gzip, sealed with this context; restored by merging. */
+    fun webContext(lookup: String) = "holysteps-backup-web-v1:$lookup"
+    const val WEB = "web"
 
     fun header(platform: String, unixSeconds: Long): String {
         require(platform == ANDROID || platform == IOS) { "platform" }
@@ -41,7 +44,7 @@ object OwnBackupFile {
         val line = runCatching { String(bytes, 0, end, Charsets.US_ASCII) }.getOrNull() ?: return null
         val parts = line.split(' ')
         if (parts.size != 3 || parts[0] != MAGIC) return null
-        val platform = parts[1].takeIf { it == ANDROID || it == IOS } ?: return null
+        val platform = parts[1].takeIf { it == ANDROID || it == IOS || it == WEB } ?: return null
         val seconds = parts[2].takeIf { it.isNotEmpty() && it.length <= 12 && it.all(Char::isDigit) }?.toLongOrNull() ?: return null
         if (bytes.size <= end + 1) return null
         return Parsed(platform, seconds, bytes.copyOfRange(end + 1, bytes.size))
@@ -71,6 +74,7 @@ object OwnBackupFile {
     fun openBlob(keys: Vault.BackupKeys, sealed: ByteArray): ByteArray? =
         Vault.open(keys.key, sealed, androidContext(keys.lookup))?.let { Vault.gunzip(it) }
             ?: Vault.open(keys.key, sealed, iosContext(keys.lookup))?.let { inflateRaw(it) }
+            ?: Vault.open(keys.key, sealed, webContext(keys.lookup))?.let { Vault.gunzip(it) }
 
     /** Apple's `NSData.compressed(using: .zlib)` writes raw DEFLATE (no zlib header); a zlib-wrapped one is read too. */
     fun inflateRaw(b: ByteArray, max: Int = 64 * 1024 * 1024): ByteArray? {

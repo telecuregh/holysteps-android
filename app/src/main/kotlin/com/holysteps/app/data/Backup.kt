@@ -482,6 +482,8 @@ object Backup {
         val json = runCatching { JSONObject(String(plain, Charsets.UTF_8)) }.getOrNull() ?: return Fetched.Failed("That backup file is damaged.")
         if (json.optInt("v") > FORMAT) return Fetched.Failed("That backup was made by a newer HolySteps. Update the app and try again.")
         if (!json.has("main") && json.has("defaults")) return Fetched.Failed(FROM_IPHONE)
+        // The web app's file is merged into this phone (nothing replaced): restore() sees "webMerge".
+        if (WebBackupMerge.isWeb(json)) return Fetched.Ok(JSONObject().put("webMerge", json), json.optLong("createdAt"))
         return Fetched.Ok(json, json.optLong("createdAt"))
     }
 
@@ -516,6 +518,19 @@ object Backup {
      */
     suspend fun restore(ctx: Context, fetched: JSONObject, code: String, keepBackingUp: Boolean = true) = withContext(Dispatchers.IO) {
         val app = ctx.applicationContext
+        fetched.optJSONObject("webMerge")?.let { web ->
+            app.holyDataStore.edit { p ->
+                val cur = WebBackupMerge.Store(p[PrefKeys.USER_NAME] ?: "", p[PrefKeys.STEP_GOAL], p[PrefKeys.PRAYER_REQUESTS] ?: "", p[PrefKeys.JOURNAL_ENTRIES] ?: "",
+                    p[PrefKeys.STEP_HISTORY] ?: "")
+                val r = WebBackupMerge.merge(cur, web, System.currentTimeMillis()).store
+                if (r.name.isNotBlank()) p[PrefKeys.USER_NAME] = r.name
+                r.stepGoal?.let { p[PrefKeys.STEP_GOAL] = it }
+                p[PrefKeys.PRAYER_REQUESTS] = r.prayers
+                p[PrefKeys.JOURNAL_ENTRIES] = r.journal
+                p[PrefKeys.STEP_HISTORY] = r.steps
+            }
+            return@withContext
+        }
         // The separately sealed cycle section opens with the key from this phone or Block Store (CycleBackupKey).
         val snapshot = if (fetched.has("cycleSealed")) withCycleSection(fetched, CycleBackupKey.find(app)) else fetched
         // A backup without the cycle records (or whose cycle section can't be opened here) doesn't wipe the ones on this phone.
