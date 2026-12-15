@@ -34,7 +34,7 @@ object RelayCrypto {
 
     data class Box(val mb: String, val write: String, val read: String, val live: String, val kg: ByteArray) {
         /** Every item of a mailbox is sealed with one key: the server hands items back by seq only, with no id. */
-        fun itemKey(): ByteArray = hmac(hmac(kg, "seal"), "item|")
+        fun itemKey(): ByteArray = hmac(kg, "seal")   // RELAY-API.md: box key = HMAC-SHA256(Kg, "seal")
         fun aad(): String = "relay|$mb"
         fun readerTag(seed: String): String = b64u(hmac(kg, "reader|$seed"))
         fun livekitKey(): ByteArray = hmac(kg, "livekit")

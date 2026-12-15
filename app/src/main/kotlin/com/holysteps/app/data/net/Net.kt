@@ -12,7 +12,7 @@ object Net {
     const val HOST = "holysteps.org"
     const val API = "https://$HOST/holysteps/api"
 
-    data class Request(val url: String, val body: String, val headers: Map<String, String>)
+    data class Request(val url: String, val body: String, val headers: Map<String, String>, val method: String = "POST")
     data class Response(val code: Int, val body: String)
 
     fun interface Transport { fun send(r: Request): Response }
@@ -60,18 +60,25 @@ object Net {
         return transport.send(r)
     }
 
+    /** GETs [path] under the API (no body; same header rules). */
+    fun get(path: String): Response {
+        val r = Request(if (path.startsWith("https://")) path else "$API/$path", "", emptyMap(), "GET")
+        Guard.check(r)
+        return transport.send(r)
+    }
+
     private fun http(r: Request): Response {
         val c = URL(r.url).openConnection() as HttpURLConnection
         try {
-            c.requestMethod = "POST"
+            c.requestMethod = r.method
             c.instanceFollowRedirects = false
             c.useCaches = false
             c.connectTimeout = 15_000
             c.readTimeout = 30_000
-            c.doOutput = true
+            c.doOutput = r.method == "POST"
             // HttpURLConnection adds a User-Agent with the OS version only; no cookies are kept (no CookieHandler is set).
             for ((k, v) in r.headers) c.setRequestProperty(k, v)
-            c.outputStream.use { it.write(r.body.toByteArray(Charsets.UTF_8)) }
+            if (r.method == "POST") c.outputStream.use { it.write(r.body.toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
             val s = if (code in 200..299) c.inputStream else c.errorStream
             return Response(code, s?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(256 * 1024) } ?: "")
