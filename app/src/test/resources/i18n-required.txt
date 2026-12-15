@@ -447,8 +447,8 @@ A room is already live here. Join it from the card, or schedule this one.
 A room is live here now, so new ones are scheduled.
 A routine is support
 A safe space for each child
-A safe space for each child: bedtime Bible stories read aloud, short prayers, a verse for the week and gentle Bible stories. 
-A safe-walk timer is a promise to be back by a time you pick. If it runs out and you haven't answered, 
+A safe space for each child: bedtime Bible stories read aloud, short prayers, a verse for the week and gentle Bible stories.\u0020
+A safe-walk timer is a promise to be back by a time you pick. If it runs out and you haven't answered,\u0020
 A safety circle of up to 10 people
 A session
 A severe {0}
@@ -649,7 +649,7 @@ After a slip
 After a workout
 After a {0}
 After days with 4 or more hot flashes, you rated your sleep {0} out of 5, vs {1} after calmer days.
-After days you reach your step goal, you sleep {0} {1} 
+After days you reach your step goal, you sleep {0} {1}\u0020
 After mornings with light you slept {0}, about {1} minutes more than other nights.
 After mornings with light you slept {0}, compared with {1} on other nights.
 After the baby arrives
@@ -814,7 +814,7 @@ Answered Prayer
 Answered 🙌
 Answers are practical and short.
 Answers are scripture-based and short.
-Answers are written by AI and can be wrong. 
+Answers are written by AI and can be wrong.\u0020
 Antioch through Asia Minor · Acts 13–14
 Anxiety Anchor
 Anxiety Release
@@ -1307,7 +1307,7 @@ Calls a parent “mama” or “dada” or another special name
 Calm Check
 Stillness
 Calm and steady · American
-Calm check is for your own reflection and wellness. It is not a medical device and does not diagnose or monitor any condition. 
+Calm check is for your own reflection and wellness. It is not a medical device and does not diagnose or monitor any condition.\u0020
 Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare
 Calm checks: {0}, resting heart about {1} bpm.
 Calm every worry I woke up with. I trust You with all of it.
@@ -1315,7 +1315,7 @@ Calm instead of escape
 Calm is a skill that makes every urge easier.
 Calm is a skill, and you have had plenty of practice.
 Calm prompts as you walk
-Calm retellings of the Bible's quietest nights, prayers for the end of the day, and bedtime stories for kids. 
+Calm retellings of the Bible's quietest nights, prayers for the end of the day, and bedtime stories for kids.\u0020
 Calm start
 Calm, reflection and practice
 Calmer than before
@@ -1516,7 +1516,7 @@ Coach Chat · AI
 Coach chat
 Coast to coast across northern England · about 135 km
 Code
-Code 
+Code\u0020
 Colossians
 Come Down Today
 Come and Rest
@@ -2337,7 +2337,7 @@ Father, {name} is carrying so much worry right now. You told us to cast our care
 Father, {name} is worried about money, and You know every need in front of {name}. You promised never to leave us or forsake us. Provide what {name} needs today. Give {name} wisdom, open doors of income, and free {name} from the grip of fear and debt. Let {name} see Your faithfulness in a real way this week. In Jesus' name, amen.
 Father, {name} needs work, and You know exactly what {name} needs. I commit {name}'s plans to You. Open the right doors and close the wrong ones. Give {name} favor in every application and interview, and confidence to shine. Provide for {name} and the family while they wait, and keep them from fear. In Jesus' name, amen.
 Fatherhood as Ministry
-Fathers and partners get postpartum depression too, about 1 in 10. 
+Fathers and partners get postpartum depression too, about 1 in 10.\u0020
 Fatigue
 Fear speaks loudly. It whispers you're not enough, that failure is certain, that the future is bleak. But God's word declares a different reality: you carry divine power, love, and discipline within you through the Holy Spirit.
 Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee.
@@ -2594,7 +2594,7 @@ From hands and knees, walk your hands forward and soften your chest down.
 From the cross, Jesus prayed for the people putting Him there. This is the love you've been walking toward all Lent.
 From the first day of one period to the next
 From the floor, knees, or a counter — pick the version you can do with good form.
-From their ring or watch: 
+From their ring or watch:\u0020
 From your ring & watch
 Fruit grows from connection, not effort. The branch does not strain to produce fruit — it stays connected to the vine and fruit is the natural result. Christian growth is not performance; it is abiding.
 Fuel the effort: protein and slow carbs a couple of hours before you train.
@@ -3462,7 +3462,7 @@ I'm struggling with discipline — what does scripture say?
 I'm up
 I'm up ☀️
 I'm up 🙏
-I'm walking to {0} this {1} with HolySteps: {2} days from {3}, 
+I'm walking to {0} this {1} with HolySteps: {2} days from {3},\u0020
 I've installed it
 I've read it
 Iconium
@@ -3549,7 +3549,7 @@ In 4 · out 6. A longer exhale slows your heart rate.
 In 5 · out 5 — about six breaths a minute. Eases stress and hot flashes.
 In Bethany, a woman poured costly perfume on Jesus. Others called it a waste. Jesus called it beautiful. Love that costs something is never wasted.
 In Christ you are a new creation. Your habits don't define you. You're learning to live as who God has already made you, and every faithful day is practice.
-In HolySteps open Profile, then Safety circle, tap Join and enter this code: {0}. 
+In HolySteps open Profile, then Safety circle, tap Join and enter this code: {0}.\u0020
 In Jesus' name, amen.
 In Peace I Will Lie Down
 In a busy life, a few quiet minutes may feel odd at first. It gets easier, and your mind settles faster.
@@ -3783,7 +3783,7 @@ Join a reading group
 Join a relay
 Join and listen
 Join my HolySteps circle “{0}” — {1}{2}
-Join my HolySteps safety circle so we can see each other's walks and send SOS if we need help. 
+Join my HolySteps safety circle so we can see each other's walks and send SOS if we need help.\u0020
 Join someone's circle
 Join with a code
 Join with code
@@ -4595,7 +4595,7 @@ Mine ({0})
 Minimize
 Minimize; the room keeps playing
 Mint
-Miss it and your stake is charged once. If the app doesn't report a result, the challenge counts as missed 7 days after it ends. 
+Miss it and your stake is charged once. If the app doesn't report a result, the challenge counts as missed 7 days after it ends.\u0020
 Missed a day
 Mission
 Missionaries of Charity
@@ -4673,7 +4673,7 @@ Most logged symptoms
 Most of HolySteps is free for good. A plan adds more, and you pay once for the time you choose: nothing renews by itself.
 Most of life is made of ordinary days. Make them count.
 Most often when you're {0}
-Most often: 
+Most often:\u0020
 Most often: {0}
 Most people are glad to help and rarely get asked. Sharing a load makes it lighter for everyone.
 Most people find their habit is strongest when they are tired. Protecting your sleep protects your decisions. Aim for a regular bedtime and a screen-free last half hour, and see how different tomorrow's cravings feel.
@@ -4920,7 +4920,7 @@ Nobody new can join. Everyone here stays.
 Nobody's phone could be alerted yet. Phone them. They may not have opened HolySteps since joining.
 Simply Christian
 None
-Not a method of birth control. Cycles shift, sperm can live up to 5 days, and with typical use up to about 1 in 4 people relying on fertility awareness alone get pregnant within a year. 
+Not a method of birth control. Cycles shift, sperm can live up to 5 days, and with typical use up to about 1 in 4 people relying on fertility awareness alone get pregnant within a year.\u0020
 Not a perfect day — this day. Find one ordinary thing to rejoice in before lunch.
 Not a project to perfect — a temple to care for. Eat, move and rest today like it belongs to Someone who loves you.
 Not alone
@@ -5057,8 +5057,8 @@ On for you as soon as you pay, with 5 more places to share.
 On hands and knees, reach opposite arm and leg long. Alternate slowly.
 On heavy days, He comes close.
 On low-energy days a slow walk or a stretch does your body real good. It keeps the habit alive without asking too much.
-On nights with a story you slept {0}, about {1} minutes more than other nights ({2}). 
-On nights with a story you slept {0}, compared with {1} on other nights. 
+On nights with a story you slept {0}, about {1} minutes more than other nights ({2}).\u0020
+On nights with a story you slept {0}, compared with {1} on other nights.\u0020
 On stage
 On target. {0}
 On target: {0} ✓
@@ -5170,7 +5170,7 @@ One of the first lengths of original wall you can walk beside, still standing af
 One of the largest stands of American elms
 One passage a day, read side by side.
 One payment for {0} days, on our website. It switches on here as soon as you pay
-One photo a day in the same light, with a note or two. Compare any two days, and see how your skin follows your cycle. 
+One photo a day in the same light, with a note or two. Compare any two days, and see how your skin follows your cycle.\u0020
 One shared baton, passed between family members each day they pray, read, and move.
 One short, personal plan for today that blends movement, faith and rest.
 One short, personal plan for today that blends movement, mindfulness and rest.
@@ -5230,7 +5230,7 @@ Opening the {0}
 Opens hands briefly
 Opens with your fingerprint, face or PIN.
 Opens {0}
-Opens: 
+Opens:\u0020
 Optional {0}
 Optional — a person, a moment, a mercy
 Optional — a person, a moment, a small win
@@ -5492,10 +5492,10 @@ Plan your way out
 Plank
 Plank shoulder taps
 Plans and pricing
-Plans are one-time card payments on holysteps.org (secure checkout by Stripe). Nothing renews by itself; 
-Plans are one-time card payments on holysteps.org (secure checkout by Stripe). Nothing renews by itself; we remind you before a plan ends. 
-Plans are one-time payments. Nothing renews by itself; 
-Plans are sold on our website, holysteps.org. Open it in your browser and pay by card 
+Plans are one-time card payments on holysteps.org (secure checkout by Stripe). Nothing renews by itself;\u0020
+Plans are one-time card payments on holysteps.org (secure checkout by Stripe). Nothing renews by itself; we remind you before a plan ends.\u0020
+Plans are one-time payments. Nothing renews by itself;\u0020
+Plans are sold on our website, holysteps.org. Open it in your browser and pay by card\u0020
 Plans aren't available in this app in your country. If you have a license key, redeem it under Profile → Redeem a code.
 Plans fail for lack of counsel, but with many advisers they succeed.
 Plans from {0} a month, or all four in Complete
@@ -5687,7 +5687,7 @@ Previous
 Previous day
 Previous verse
 Previous week
-Prices come from Google Play and renew until cancelled. You can change plan or cancel any time in Google Play. 
+Prices come from Google Play and renew until cancelled. You can change plan or cancel any time in Google Play.\u0020
 Prince of Peace
 Prince of Peace, rule over the anxious places in my heart. Amen.
 Prioritize an earlier bedtime and short daylight walks. Iron and hydration help.
@@ -5776,7 +5776,7 @@ Put some distance between you and whatever is pulling at you. Get up, change roo
 Put the controller or the phone down, and stand up. Look out a window, or step outside for a minute. Your time is a gift from God, and you get to choose what this hour is for.
 Put the controller or the phone down, and stand up. Look out of a window, or step outside for a minute. Your time is yours, and you get to choose what this hour is for.
 Put the phone down, take a slow breath, and let the day go.
-Put your phone on the nightstand, plugged in, and HolySteps counts coughing and snoring through the night. 
+Put your phone on the nightstand, plugged in, and HolySteps counts coughing and snoring through the night.\u0020
 Puts hands out for you to wash them
 Puts something in a container, like a block in a cup
 Puts things in her mouth to explore them
@@ -5801,7 +5801,7 @@ Rain on the roof of the ark, and a promise in the sky
 Raise your hand to ask to speak.
 Raise your hand to speak
 Rameses, Egypt
-Ran {0} min. 
+Ran {0} min.\u0020
 Ranges for adults from ACOG and the NIH. Log each period start for a better picture. Not a diagnosis.
 Rare (1 or 2 in 1,000 births), usually in the first weeks. Confusion, seeing or hearing things that aren't there, paranoid or strange beliefs, not sleeping for days without feeling tired, or very fast mood swings. Call your local emergency number or go to the emergency room. Don't leave her alone with the baby. It's treatable, and recovery is the rule.
 Rash
@@ -6015,7 +6015,7 @@ Rest well tonight.
 Rest well tonight: a regular bedtime and no screens for the last 30 minutes.
 Rest when you can, and let others help. Caring for you is caring for your baby.
 Rest without guilt is the only kind that works.
-Rest your fingertip gently over the back camera and the flash, and keep still for 30 seconds. 
+Rest your fingertip gently over the back camera and the flash, and keep still for 30 seconds.\u0020
 Rest, calm and sleep
 Rest, food and water make every craving weaker.
 Rest, prayer and worship
@@ -6490,7 +6490,7 @@ Sleep tight, Little Bear,
 Sleep timer off
 Sleep timer, a wake-window guide and white noise
 Sleep, movement and food are part of recovery.
-Sleep: 
+Sleep:\u0020
 Sleep: {0} a night on average ({1} nights of 7 hours or more).
 Sleeping on your side gets more comfortable now.
 Slept through the night
@@ -6504,7 +6504,7 @@ Slow is fine
 Slow money
 Slow right down and let your breathing come back.
 Slow sit-to-stand
-Slow stories, gentle wind-downs and bedtime stories for kids. 
+Slow stories, gentle wind-downs and bedtime stories for kids.\u0020
 Slow walk in place
 Slow your breathing (3 min)
 Slow your heart rate and notice what you just did
@@ -7456,7 +7456,7 @@ This Week
 This asks us to permanently erase your profile, your posts and group memberships, and your redeemed-code links from our servers. It can't be undone once processed.
 This baby is already shared on this phone.
 This copy came from Google Play, so Play delivers the update.
-This copy of HolySteps has been changed, so paid features are switched off. 
+This copy of HolySteps has been changed, so paid features are switched off.\u0020
 This deletes everything logged for them on this phone. It can't be undone.
 This device has no camera the coach can use.
 This devotional plan needs a plan.\nPick the one that fits you.
@@ -7475,7 +7475,7 @@ This is typically her highest-energy week — a great time for something active 
 This is your highest-leverage week — spend it on what matters most.
 This key was issued to a different account, so it can't be used here. Ask HolySteps for a key for this account.
 This morning
-This only happens while a walk or run is being recorded, and a notification shows while it does. The route is stored on this phone and is not uploaded. 
+This only happens while a walk or run is being recorded, and a notification shows while it does. The route is stored on this phone and is not uploaded.\u0020
 This partnership has ended
 This partnership has ended.
 This phone already has {0} babies. Remove one first.
@@ -7916,7 +7916,7 @@ Wake-up stretch
 Walk
 Walk 1 min+
 Walk Safety
-Walk Safety needs a phone signal to reach your circle and isn't a replacement for emergency services. 
+Walk Safety needs a phone signal to reach your circle and isn't a replacement for emergency services.\u0020
 Walk a little faster for one stretch today and remember the Father who ran.
 Walk a little slower today, and use the pace to be still with God.
 Walk a straight line, heel touching toe, eyes forward.
@@ -8025,7 +8025,7 @@ Waves “bye-bye”
 We couldn't get a clear reading
 We keep information for as long as your account is active and as needed to provide the Service. When you ask us to delete your account, we delete or de-identify the data tied to your account ID, subject to the next sentence. We may keep limited information for as long as needed to meet legal, tax, fraud-prevention, and security obligations (for example payment and license records, and administrator audit logs). Crash reports are kept for the period set by Firebase Crashlytics. Content you posted in a group may be removed or anonymized when your account is deleted. Walk Safety data is short-lived: a live walk is deleted when sharing stops, a timer is deleted when you answer or it fires, an invite code stops working after 24 hours or one use, alerts are kept for about three days, and a circle is deleted when its last member leaves. Live room voice is never stored. A room’s details stay with its group (and go when the group is deleted), and reports are kept while our team reviews them and afterward as moderation records. An encrypted backup is deleted when you turn backup off, when your account is deleted, or when it has not been updated for 400 days. A shared baby log is deleted when someone in the family chooses Stop sharing for everyone, or after two years in which nobody in the family has used it.
 We may change prices, plans, and the features each plan includes going forward. Price changes never affect a term you have already paid for.
-We sent the checkout link to {0}. Open the email on this phone and tap Open checkout. 
+We sent the checkout link to {0}. Open the email on this phone and tap Open checkout.\u0020
 We talk a lot about our joy in God. This verse turns it around: God rejoices over you, with singing. You are not a burden to Him. You are a delight.
 We'll come with you.
 We'll erase your HolySteps account and the data linked to it from our servers within 30 days. You don't need to do anything else.
@@ -8351,7 +8351,7 @@ Where the Potomac and Shenandoah rivers meet
 Where the sound plays
 Where there is no counsel, plans fail; but in a multitude of counselors they are established.
 Where you go, I will go. Where you stay, I will stay. Your people will be my people, and your God my God.
-Where: {0}. Duration {1}, distance {2}, {3} steps, 
+Where: {0}. Duration {1}, distance {2}, {3} steps,\u0020
 Whether biological or spiritual, a godly man fathers. He does not crush spirits — he shapes them. He brings children toward God, not through cold rules, but through lived example. How you live at home is your loudest sermon.
 Whether it is scrolling, vaping, sugar, shopping, gaming or something else, the first step is the same: say what it is and why you want to change. A clear reason in your own words is worth more than any rule.
 Which Bible character do you relate to most right now?
@@ -8362,7 +8362,7 @@ Which small habit would my future self thank me for starting today?
 Which tradition\nfeels like home?
 Which verse has carried you through a hard season, and why?
 While the urge is still strong, it helps to remove your own easy access to money. Ask someone you trust to hold your spare cards, co-sign a budget or check your accounts weekly. Many people also benefit from a bank block on gambling transactions.
-While you share a walk, your circle sees your name, where you are, your pace and distance, and when it last updated. 
+While you share a walk, your circle sees your name, where you are, your pace and distance, and when it last updated.\u0020
 While. We were still. Sinners. God's love was not activated by your improvement — it was demonstrated at your worst. This is the foundation of everything: you are loved not because you have become lovable but because God is love.
 White Mountains, New Hampshire
 White noise
@@ -8837,7 +8837,7 @@ Your body matters
 Your body matters to God
 Your brain learned to connect a cue, a routine and a reward. The same learning system can build a new loop: same cue, different routine. It takes repetition, and it feels awkward at first, but each time you choose the new response the old one gets a little weaker.
 Your calm check showed {0} bpm, above your usual {1}: a steady day, and a calm session may help.
-Your card is saved by Stripe and not charged now. Meet your challenge and nothing is ever charged. 
+Your card is saved by Stripe and not charged now. Meet your challenge and nothing is ever charged.\u0020
 Your check-ins
 Your check-ins stay on your phone.
 Your churches
@@ -8857,7 +8857,7 @@ Your cycle is a vital sign. Tracking it helps you understand your energy, mood a
 Your cycle is fairly regular.
 Your cycle length varies a lot. Stress, sleep and health conditions such as PCOS can cause this; a doctor can help.
 Your cycle map
-Your cycle varies, so treat dates as rough estimates. 
+Your cycle varies, so treat dates as rough estimates.\u0020
 Your daily prayer, verse and streak reminder
 Your daily reflection and streak reminder
 Your daily step total already counts in leagues, as it does from the phone. Nothing else from Health Connect is shared with other people.
@@ -9077,7 +9077,7 @@ around the middle of your cycle
 arr. from G. F. Handel
 audio bible listen read aloud narrator
 average heart rate today
-average {0} {1}/h, about {2} kcal. 
+average {0} {1}/h, about {2} kcal.\u0020
 avg pace
 baby infant newborn feed feeding breastfeed breastfeeding nursing bottle formula pump pumping sleep nap diaper nappy growth weight percentile milestone white noise
 baby postpartum depression mom dad pregnancy
@@ -9272,7 +9272,7 @@ the Jordan crossing
 the LORD has done great things for us, and we are glad.
 the LORD is near to those who have a broken heart, and saves those who have a crushed spirit.
 the Lord
-the daily devotional and prayer wall, hymns and worship songs, 
+the daily devotional and prayer wall, hymns and worship songs,\u0020
 the homes around you
 the narrator
 the road home
@@ -9311,7 +9311,7 @@ up to date
 version update
 walk calm
 walk pray
-we remind you before a plan ends, and buying again adds the time to the end. Free forever: steps and walks, 
+we remind you before a plan ends, and buying again adds the time to the end. Free forever: steps and walks,\u0020
 what holds you
 wherever it would be by itself
 widget home screen verse scripture reflection
@@ -9397,7 +9397,7 @@ your usual wind-down
 {0} min · %,d steps
 {0} months old
 {0} more day{1}
-{0} needs location to know which places you pass. 
+{0} needs location to know which places you pass.\u0020
 {0} of 365 days
 {0} of 4 complete
 {0} of your last {1} walks were in the {2}
@@ -9460,12 +9460,12 @@ your usual wind-down
 {0} · {1} to {2} ({3})
 {0} · {1} · %,d steps
 {0} · {1} · {2} kcal. Tap to {3}
-{0} · {1}. We'll email you a link to pay on our website, by card through Stripe. 
+{0} · {1}. We'll email you a link to pay on our website, by card through Stripe.\u0020
 {0} × {1} days
 {0}% of your {1}
 {0}% on target
 {0}, I prayed for you today. “{1}” ({2}, KJV)
-{0}, about {1} in {2} days, 
+{0}, about {1} in {2} days,\u0020
 {0}, your plan\nis ready ✨
 {0}-day check-in streak!
 {0}-day practice streak!
@@ -9477,7 +9477,7 @@ your usual wind-down
 {0}/{1} members
 {0}: an earlier, quieter evening
 {0}: {1}  ·  typical {2}
-{0}: {1} days, a verse and a prayer each day, 
+{0}: {1} days, a verse and a prayer each day,\u0020
 {0}Scores of 10 or more are where doctors usually look closer. It's common after a birth, it isn't a failure, and it's very treatable.
 {0}Your answers are in the range where treatment usually makes a big difference, and you shouldn't have to carry this alone.
 {0}\n\n{1}, on {2}
@@ -11166,7 +11166,7 @@ Show my name
 Preview of your duel card
 Groups, circles and posting on the prayer wall\ncome with any plan.
 Groups, circles and posting on the wall\ncome with any plan.
-the daily devotional, reading the prayer wall, hymns and worship songs, Scripture duels, 
+the daily devotional, reading the prayer wall, hymns and worship songs, Scripture duels,\u0020
 Freedom support, period tracking, a safety circle with SOS. Groups and circles come with any plan; your church with Complete.
 Scripture Duels: head-to-head verse recall with anyone
 Fill the Gap
@@ -12018,7 +12018,7 @@ Everything here stays on this phone, and in your encrypted backup if you turn th
 Two quick logs that help you and your doctor see patterns. Private: they stay on your phone. If you turn on backup they go in it, locked with your recovery code — and sealed with a second key your phone keeps if you also turn on email recovery.
 A 90-day list of the non-health screens you open stays off unless you turn on “Share app activity with HolySteps” in Profile → Your data.
 This only happens while a walk or run is being recorded, and a notification shows while it does. The route is stored on this phone, and in your encrypted backup if you turn that on, locked with your recovery code.
-This only happens while a walk or run is being recorded, and a notification shows while it does. The route is stored on this phone, and in your encrypted backup if you turn that on, locked with your recovery code. 
+This only happens while a walk or run is being recorded, and a notification shows while it does. The route is stored on this phone, and in your encrypted backup if you turn that on, locked with your recovery code.\u0020
 The route is stored on this phone, and in your encrypted backup if you turn that on, locked with your recovery code
 This only happens while a walk or run is being recorded, and a notification shows while it does
 Better Sleep Tonight
@@ -12475,3 +12475,2490 @@ Your account was deleted and this phone is signed out. A few remaining records a
 Your request was received and this phone is signed out. Your account will be erased from our servers automatically.
 Couldn't delete your account. Check your connection and try again, or email support@holysteps.org.
 You can delete your account and its data from Profile at any time: it's deleted right away and permanently, with no waiting period. You can also export your data, turn permissions off in Android Settings, and turn backup or sharing off whenever you like.
+TODAY, IN PLAIN WORDS
+MEASURED
+REPORTED BY YOU
+How today's data was chosen
+Measured = read from a device · Reported by you = something you entered · Estimated = a suggestion, never a measurement.
+Phone count used
+Wearable count used
+Counts agree
+No measured steps yet
+HolySteps has not received a trusted step count today.
+Your phone measured {0} steps. {1} measured {2}, but wearable steps are turned off, so that count was not used.
+Your phone measured {0} steps. No wearable count was added.
+{0} measured {1} steps.
+{0} measured {1} steps; your phone measured {2}. HolySteps used the higher count and did not add them together.
+Your phone measured {0} steps; {1} measured {2}. HolySteps used the higher count and did not add them together.
+Your phone and {0} both reported {1} steps. HolySteps counted that total once.
+Sleep: {0} from {1}. HolySteps uses the main overnight session; it does not add a nap or a second app's copy on top.
+wearable's measured steps
+HolySteps counted {0} steps today.
+No steps have been measured yet today.
+You recorded prayer today.
+You completed a practice today.
+No prayer has been recorded yet today.
+No practice has been recorded yet today.
+{0} steps used today
+Apple Health has not supplied a measured step count today.
+{0} supplied {1} measured steps through Apple Health. Apple Health provides one combined total when your iPhone, ring, and watch overlap.
+You also entered {0} steps in HolySteps; those are shown separately and added once.
+Sleep: {0}h {1}m from {2}. HolySteps merges overlapping sleep spans, so the same time is counted once.
+/yr
+Fit
+HRV
+Rep
+Run
+Hike
+I am
+LIVE
+Less
+Once
+Plus
+Rain
+Ride
+Sans
+Seed
+Swim
+Undo
+Wind
+done
+seed
+/year
+1 min
+2 min
+A man
+Audio
+BIBLE
+Basic
+Check
+Creek
+Dance
+Go to
+Heard
+Homes
+Image
+Learn
+Parks
+Plant
+Reset
+Serif
+Usual
+Youth
+of 12
+of 21
+/month
+A walk
+Badges
+Choose
+Coming
+Couple
+Family
+Paying
+Play →
+Repeat
+Rowing
+Sermon
+Use it
+Where?
+sprout
+1 Bible
+A woman
+Avg {0}
+Budding
+Chapter
+Connect
+Hide it
+Leaving
+Maximum
+Minutes
+NEXT UP
+Reading
+Revival
+Schools
+Seniors
+Share →
+Share ↗
+Streets
+Support
+Trainer
+Updated
+Welcome
+budding
+chapter
+fastest
+praying
+{0} min
+{0} pts
+1 prayer
+6 digits
+Alarm on
+Churches
+Correct!
+Crickets
+Ends {0}
+I prayed
+Join now
+Log walk
+My music
+Opening…
+Perfect!
+Progress
+Seedling
+Sleeping
+The lost
+Unlocked
+answered
+chapters
+seedling
+{0} done
+{0} of 7
+1 min now
+Automatic
+Coming up
+Community
+Data from
+Date done
+Feeds {0}
+Go to {0}
+Hospitals
+Irritable
+Jonah 2:2
+Last feed
+Level {0}
+Mark done
+Menstrual
+My Church
+No thanks
+Remind me
+Rest walk
+Right now
+Save code
+Undo save
+Updating…
+Wind down
+YOUR WEEK
+listening
+usual {0}
+{0} saved
+🏆 REWARDS
+Add a baby
+App alerts
+Auto count
+Best value
+Bottle {0}
+Break Free
+Businesses
+Calm check
+Daily dose
+Daily goal
+First name
+Great work
+HTTP error
+Highlights
+It bloomed
+It ends on
+Keep it on
+Last night
+Live Rooms
+Luke 15:20
+Prayer for
+Psalm 23:1
+Pumped {0}
+Save entry
+Sermon day
+Share text
+Soft choir
+Stop audio
+Stretching
+Unlock now
+{0} Bibles
+{0} chosen
+{0} of {1}
+{0} pts to
+✓ Finished
+＋ Movement
+🍼 BABY LOG
+/ {0} steps
+About 3 min
+About 5 min
+All sermons
+Backed up ✓
+Change date
+Chapel bell
+Daily walks
+Daniel 6:22
+Earn points
+Faith coach
+Genesis 7:1
+Leafy plant
+Mood {0}/27
+Next prayer
+On {0} days
+Open player
+Prayer days
+Prayer list
+Rep counter
+Repeat: off
+See plans →
+Share image
+Sleep timer
+Switch baby
+Update note
+Worry {0}/6
+Young plant
+leafy plant
+pain {0}/10
+steps a day
+young plant
+{0} prayers
+≈ {0} steps
+🤕 HEADACHES
+A calm check
+A tired soul
+About 12 min
+Achievements
+Added 1 song
+App language
+City leaders
+Come unto me
+Exodus 14:21
+I read today
+In quietness
+License code
+Luteal Phase
+Men's health
+Next up: {0}
+Post request
+Read today ✓
+Remind me at
+Reset streak
+Shared until
+Update today
+Weekly recap
+Who it's for
+average wait
+of {0} steps
+the same day
+A longer walk
+A sleep story
+Bible studies
+Breastfeeding
+Breath prayer
+Choose a year
+Cycle history
+Family streak
+Find a church
+Find a circle
+Keep praying.
+Life's storms
+My challenges
+Neighborhoods
+Not yet today
+Notifications
+Open Settings
+Prayer streak
+Repeat: verse
+Scan the code
+Share my link
+Share my walk
+Shared streak
+Sign in first
+Sky highlight
+Sleep stories
+Start walking
+Stop the plan
+TODAY'S VERSE
+Take one back
+The answer is
+Time with God
+Undo I prayed
+Undo last set
+Walking music
+What God did:
+average cycle
+best day, {0}
+days straight
+round {0}/{1}
+1 Samuel 17:47
+7+ hours sleep
+Add your cycle
+Anything else?
+Breathing pace
+Care for today
+Check in today
+Clear readings
+Faith & prayer
+Family members
+Freedom Shield
+Freedom streak
+Gold highlight
+Habit breaking
+Headache diary
+Let the day go
+Make a new key
+Mint highlight
+My safety plan
+Next paragraph
+Next suggested
+Or 2 years for
+Partner's code
+Period history
+Planted today.
+Play from here
+Prayed 1 time.
+Prayed on {0}.
+Prayer request
+Reading streak
+References for
+Rose highlight
+Search sermons
+Slow your mind
+Stop the plan?
+Take your time
+The vulnerable
+Women's Health
+Your step goal
+average period
+{0} min breast
+− Remove a set
+7 day milestone
+A bedtime story
+A guided prayer
+Added {0} songs
+Bible in a year
+Cancel this one
+Create a circle
+Daily Scripture
+Daily goal: {0}
+Edit commitment
+Erase all data?
+Evening worship
+Fitness & steps
+Goal: {0} steps
+How bad? {0}/10
+How to wake you
+I took medicine
+I'm 18 or older
+Invite a friend
+Just had a baby
+Logged tonight.
+Menstrual Phase
+Monthly or less
+My peace I give
+Out of the Deep
+Ovulation Phase
+Pick a duration
+Repeat: chapter
+Sermons library
+Share as a card
+Shows the plans
+Step {0} of {1}
+Steps and walks
+Take back a rep
+Through the Sea
+Today · Day {0}
+Today's harmony
+Unwind properly
+YOUR FIRST WEEK
+answered in {0}
+{0} steps a day
+🔋 BODY & ENERGY
+30 day milestone
+90 day milestone
+A guided session
+Answered in {0}.
+Anxiety and fear
+Bedtime reminder
+Before you sleep
+Being read aloud
+Calm (4 · 2 · 6)
+Change your name
+Complete day {0}
+Continue reading
+Count your steps
+Day and reminder
+Enter your code.
+First responders
+Follicular Phase
+How we treat you
+I shall not want
+Log period start
+Map of your walk
+Not answered yet
+Now playing: {0}
+One short prayer
+Planted {0} ago.
+Share my workout
+The Ark of Mercy
+Trouble relaxing
+VERSE OF THE DAY
+Verse {0} of {1}
+Wake up with God
+Walking journeys
+You're not alone
+Young adults 20s
+Your sharing key
+breaths a minute
+new one tomorrow
+📓  Faith Journal
+A walk after work
+Allow Screen Time
+Apps and websites
+Development build
+Enter church code
+Flow saved · Undo
+From your account
+I'll verify later
+In the Lions' Den
+Less than monthly
+Low lunge stretch
+Mark day {0} read
+New moms in faith
+Not backed up yet
+Not connected yet
+Open Apple Health
+Prayed {0} times.
+Private by design
+Renews or ends on
+Rest well tonight
+Share this sermon
+Sleep (4 · 7 · 8)
+Support resources
+Through the Bible
+Time to wind down
+Today: {0} of {1}
+When was it done?
+🎁 INVITE A FRIEND
+🎶 CHRISTIAN MUSIC
+A Freedom check-in
+Keep your chest up
+Last night's sleep
+Listen as you move
+Log a period start
+Log my last period
+Low and heavy days
+My commitment note
+Notifications, new
+Prayer for healing
+Previous paragraph
+Range {0}–{1} days
+Set your step goal
+THIS WEEK'S SERMON
+The paid plans add
+Turn off with code
+Turn on the shield
+Undo the last dose
+What you used most
+What you're facing
+When did it start?
+Whither Thou Goest
+Write a reflection
+Your phone's voice
+Your week is ready
+{0} of 7 days done
+2 to 3 times a week
+A walk or a workout
+Box (4 · 4 · 4 · 4)
+Comment anonymously
+Delete the baby log
+Enter the sanctuary
+Give days, get days
+Head tracking is on
+I feel far from God
+I took today's dose
+Kids' Bible stories
+Music for your walk
+New sermon tomorrow
+Our promises to you
+Pick your challenge
+Plank · round {0}/3
+Remind me each week
+Sign in again first
+Streak reset today.
+Strength and energy
+The free plan keeps
+Undo: I didn't slip
+What Scripture says
+Women's Bible study
+Women's Health plan
+Your moment for you
+from 1 logged cycle
+the longest for {0}
+{0}-day goal streak
+2 to 4 times a month
+A calm and sleep app
+A challenge check-in
+Add a prayer request
+Add a trusted person
+Add songs from Files
+Block adult websites
+Connect Apple Health
+Delete my cycle data
+Delete the baby log?
+Finished. Well done!
+Hide your first week
+Men's morning prayer
+No active challenges
+One line or one quiz
+Profile and settings
+Remind me each month
+Settle in and listen
+The past and healing
+Two minutes to reset
+You're all caught up
+😴 Sleep for this age
+A paid plan continues
+A short guided prayer
+A sleep story tonight
+Anxiety check (GAD-7)
+Any plan keeps these.
+Daily or almost daily
+Edit today's headache
+Have a friend's code?
+Hide your first week?
+How fast God answered
+How long did it last?
+Notifications are off
+Pray, read and listen
+Save Today's Check-in
+Shared from HolySteps
+Start a Walk to begin
+Tap to mark it unread
+Today's prayer prompt
+Victory logged today.
+What brings you\\nhere?
+What's on your heart?
+of {0} glasses (8 oz)
+🌿 Your fertile window
+📏 Latest measurements
++20 points, once a day
+1 prayer still growing
+4 or more times a week
+7-DAY COMPLETE PREVIEW
+7-day Complete Preview
+A new sermon every {0}
+A short guided session
+Anxiety, in 90 Seconds
+Backing up this phone…
+Cycle & women's health
+Cycle length: {0} days
+Invite a family member
+It grew a little more.
+New sermon in {0} days
+Next period (estimate)
+Rewards & Achievements
+Stress, anger and rest
+That code isn't right.
+The Father Ran (Remix)
+Today's step goal: {0}
+Write your first entry
+You checked in today ✓
+and know that I am God
+from {0} logged cycles
+shall be your strength
+with God and your body
+A longer guided session
+A prayer walk or sermon
+About your usual of {0}
+Alcohol check (AUDIT-C)
+Friends who joined: {0}
+God answered my prayer:
+Manage on holysteps.org
+Night prayer and sounds
+One line about your day
+Out of the Deep (Remix)
+PRAYER LIST AND JOURNAL
+Prayer list and journal
+Private, on this iPhone
+Start the day in prayer
+The Lord is my shepherd
+Through the Sea (Remix)
+Time to empty your cup.
+Today's goal is gentler
+When Your Soul Is Tired
+Your rhythm, day by day
+from {0} logged periods
+{0} open · {1} answered
+A new baby in your life?
+A sermon for the evening
+Better together in faith
+Change plan in App Store
+In the evening, at 7 PM.
+Learn one verse by heart
+My Accountability Circle
+Settle in before the day
+Tap to see your Men tab.
+Tell us about\\nyour cycle
+The Ark of Mercy (Remix)
+The Battle Is the Lord's
+This link isn't complete
+Time to change your pad.
+Time to empty your disc.
+Triggers you named most:
+Turn them on in Settings
+Walk and clear your head
+What year were you born?
+Which season\\nare you in?
+and I will give you rest
+{0} of {1} chapters read
++ I did an act of service
+7 of 7 days. A full week.
+A sermon or a sleep story
+A short calm before sleep
+Connect with Apple Health
+Couldn't seal the backup.
+Drift off to a long story
+Go by how you feel today.
+Gospel songs to walk with
+Hill or stair climb {0}/6
+How do I forgive someone?
+In the Lions' Den (Remix)
+It Is Well With Your Soul
+Know your body: testicles
+Logged today: pain {0}/10
+Men's Strength and Health
+Mood {0}/27 · Worry {1}/6
+Read it and make it yours
+Share how I use HolySteps
+Sleep for the last nights
+Steps count automatically
+Steps for the last 7 days
+Stories and night prayers
+The {0} plan keeps these.
+You have checked in today
+You prayed {0} of 7 days.
+strength, energy & rhythm
+{0} prayers still growing
+{0}, your plan\\nis ready ✨
+Body, self and new seasons
+Diapers {0} wet, {1} dirty
+Find anything in HolySteps
+Grief, loss and loneliness
+Help me pray for my family
+I'm anxious about tomorrow
+Last check: {0}, score {1}
+Listen while you get ready
+Remind me on my sermon day
+Saved to Apple Health: {0}
+Tap to see your Women tab.
+This song can't be played.
+Whither Thou Goest (Remix)
+You wrote 1 journal entry.
+every faithful step counts
+4 guided moments · reminder
+Applies to Bible listening.
+Estimated window: {0} – {1}
+Every prayer makes it grow.
+Give {0} days, get {0} days
+Listen to any Bible chapter
+Lower your chest a bit more
+Start the day with daylight
+Thanks. The code was saved.
+Time to change your tampon.
+Turns off on its own at {0}
+Undo today's act of service
+What did God do? (optional)
+🥚 Know your body: testicles
+A new week is a fresh start.
+Allow heart rate variability
+Check your men's health view
+Go a little lower if you can
+Goal reached! +20 pts earned
+How Christians understand it
+Search churches on HolySteps
+See plans on holysteps.org →
+See your first weekly recap.
+The Greatest Story Ever Told
+The sharing key she told you
+Your last change was undone.
+Your period may start today.
+variability {0} milliseconds
+A short sermon for this week.
+God answered, and it bloomed.
+How active are you\\nright now?
+One streak. The whole family.
+Pray for your family by name.
+Start the one-year plan today
+Sung hymns and country gospel
+Today's verse or a health log
+What did they eat? (optional)
+What do you think set it off?
+7 questions, 1 minute, private
+Complete keeps all of it: {0}.
+I've had my birthday this year
+Include steps, sleep and cycle
+New features added every month
+Synced across all your devices
+You opened the Bible on 1 day.
+You usually do this about now.
+You wrote {0} journal entries.
+let not your heart be troubled
+💞 Let your partner support you
+Erase all my data on this phone
+Give days of Complete, get days
+One prayer today keeps it going
+Pause reminders for my routines
+Prayer walk: The Road to Emmaus
+Train your body, feed your soul
+You've crushed your goal today!
+Your Complete Preview has ended
+Your period may start tomorrow.
+{0} less than your usual of {1}
+{0} more than your usual of {1}
+🔎 What goes with your headaches
+Call your local emergency number
+HolySteps Today: {0}. {1}. Start
+Morning prayer with Pastor James
+Start the plan · Mark day 1 read
+The Battle Is the Lord's (Remix)
+Tired in a way sleep doesn't fix
+When did your last\\nperiod start?
+Which tradition\\nfeels like home?
+Your week with God and your body
+3 questions, private, no judgment
+A dry path where there was no way
+A journal entry or the Bible quiz
+Keep your body in a straight line
+Manage or cancel on holysteps.org
+Reflect on a moment from your day
+Steps, walks and your cycle dates
+Storms · Mark 4 · Peace, be still
+Time for your monthly self-check.
+Weariness · Psalm 42 · 1 Kings 19
+What matters most\\nfor your cycle?
+When should we\\nnudge you to pray?
+Where are you\\nin your faith walk?
+You opened the Bible on {0} days.
+Her next period is in about 1 day.
+In peace I will lie down and sleep
+Today's verse and a 10-minute walk
+Unlimited access, no interruptions
+Write down what you're praying for
+🙏  Guided prayer, morning to night
+Daily habit-breaking streak tracker
+How fast you breathe, in one minute
+I just finished {0} with HolySteps.
+Lost the code? Turn off in 24 hours
+Next sleep likely goes well between
+6 of 7 days. One missed day is fine.
+A guided prayer, read aloud for you.
+Active fitness and faith commitments
+Becoming easily annoyed or irritable
+Long Bible stories to fall asleep to
+Maya and Jordan on calming the alarm
+Opening the {0}… (one-time download)
+Renew or manage it on holysteps.org.
+The prodigal comes home to open arms
+This week's sermon on HolySteps: {0}
+Your Complete Preview ends in 3 days
+A new seed is planted in your garden.
+Answered. You prayed for this on {0}.
+Daniel kept praying, and God kept him
+Four apps, or one that works together
+Her next period is in about {0} days.
+Log the day your last period started.
+Monthly reminder on · tap to turn off
+Pick a daily step goal that fits you.
+See your week with God and your body.
+Those files are already in your list.
+Time to change your period underwear.
+At or above your goal on {0} of 7 days
+Changes between off, verse and chapter
+Done. {0} days of Complete were added.
+Every step strengthens body and spirit
+No places are mapped for this chapter.
+Noah, and the God who shuts us in safe
+Pray for your neighborhood as you walk
+So close — {0} more steps to your goal
+Thank God for three things from today.
+The chapters you've read stay checked.
+Step back so your whole body is in view
+You walked more on the days you prayed.
+All four plans for everyone in your home
+Jonah cried from the deep, and God heard
+Same three questions for everyone today:
+Scripture in Bibles of 73 books or more.
+This code can't be used on this account.
+Worrying too much about different things
+Your verse and today's prayer are ready.
+A calm sleep story is ready when you are.
+Automatic follows your iPhone's language.
+Couldn't start the connection. Try again.
+David and the giant he didn't fight alone
+Most adults need 7 or more hours a night.
+Off: the card shows only your faith week.
+Ruth's loyal love, and a God who provides
+The browser stopped answering. Try again.
+Today's check-in and your plan are ready.
+Your best walking day was {0}: {1} steps.
+Your phone breathes with you, eyes closed
+A Bible sleep story is ready when you are.
+Maya and Jordan · Philippians 4:6 · Mark 4
+One thing after another, and it won't stop
+Rain, creek and chapel bell all around you
+Remove the last walk you added ({0} steps)
+Snooze is over. Tap to start your morning.
+Well done. Carry this peace into your day.
+Ask for peace over what you cannot control.
+Nothing by that name yet. Try another word.
+On. Your chosen apps and sites are blocked.
+Posted anonymously with just your initials.
+Set a bedtime reminder, then listen in bed.
+The next due date is counted from this day.
+A new book every week, Genesis to Revelation
+After a period, energy often starts to rise.
+Apple Health isn't available on this device.
+Block the apps and sites that pull you back.
+I'm pregnant, or gave birth in the last year
+Share a prayer request with the community...
+Tap to start your morning with the narrator.
+Type the 16-letter sharing key she told you.
+Worship songs, sung hymns and your own music
+Being so restless that it's hard to sit still
+From the garden to the empty tomb, and to you
+Next week, try one short prayer each morning.
+Pray for someone who is struggling right now.
+Predictions are estimates, not birth control.
+Put the phone away, breathe slowly, and rest.
+Reminders HolySteps sends you will show here.
+Scripture in some Bibles of 76 books or more.
+This is a screening, not a diagnosis (GAD-7).
+Name (optional, to follow each person's fever)
+Next week, keep the same rhythm. It's working.
+No card, no charge, and it ends automatically.
+{0} of 7 days. Every day you came back counts.
+Calories and distance are for an average adult.
+Complete access ends {0}. Free stays available.
+Nothing about your cycle is shared with anyone.
+This is a screening, not a diagnosis (AUDIT-C).
+Walking goals, workouts, and faith on the move.
+Average cycle: {0} days · from {1} logged cycles
+Cycle insights, trends and the men's health plan
+Dates alone can't tell you that any day is safe.
+HolySteps also tries again by itself every hour.
+Salvation · Genesis 3 · John 3:16 · Acts 2 and 8
+{0} steps to your goal · +20 pts when you hit it
+8 hours, the FDA maximum: change your tampon now.
+Couldn't redeem right now. Try again in a moment.
+Feeling afraid as if something awful might happen
+How often do you have a drink containing alcohol?
+Leave it empty or write "me" for your own prayer.
+The backup server didn't answer. Try again later.
+A seed in the soil. Pray for it and watch it grow.
+Allow the camera in Settings to take a calm check.
+Daily devotionals, scripture, sermons, and prayer.
+The whole Bible, today's verse and your prayer log
+Each counts once a day. Levels use lifetime points.
+That code has been used as many times as it allows.
+The browser couldn't read what was sent. Try again.
+Use a Habit Circle to keep showing up with support.
+Use postpartum support tools for how you are doing.
+Writing in your journal (the last 7 days stay open)
+Your longest sleep followed your evening wind-down.
+Your trainer's video shows when you're back online.
+🎧  A new sermon every week, through the whole Bible
+All four plans for two people, with partner coaching
+Invite friends for private prayer and accountability
+Little anxiety right now. Keep doing what's working.
+On average you prayed 1 time before the answer came.
+Scripture in Bibles of 73 books or more (Daniel 13).
+Scripture in Bibles of 73 books or more (Daniel 14).
+Where did I see God in this? What am I thankful for?
+You can keep using HolySteps: it finishes by itself.
+Your period is {0} days late. Log it when it starts.
+A few weeks of short workouts with Scripture each day
+Devotional plans, verse images and your whole journal
+Next week, add a 10-minute walk after one meal a day.
+One sleep story, one kids' story and one night prayer
+Questions to think about and a prayer in every study.
+Screenings, fitness, and mental health built for men.
+The code and key don't match. Check the key with her.
+A short walk after a meal is an easy way to add steps.
+Log your last period and this plan follows your cycle.
+Low-risk limit: up to {0} drinks a day and {1} a week.
+Manage it any time in the app, under Plan and account.
+Scripture in Bibles of 73 books or more (in Daniel 3).
+Your partner's phase and how to support them this week
+Couldn't start a duel right now. Try again in a moment.
+Every sleep story, night prayer and kids' bedtime story
+Log at least two period start dates to see an estimate.
+On average you prayed {0} times before the answer came.
+Posting, praying along and comments come with any plan.
+Prayed for 1 time. — from my prayer garden on HolySteps
+Ready for the hardest moments. Kept only on this phone.
+Your partner's phase and how to love her well this week
+No wrong answers — devotionals will meet you right here.
+Read or listen to today's verse, then take a short walk.
+Set up accountability before a difficult moment arrives.
+A few weeks of short workouts with Scripture for each day
+Before a period, you may want more rest and steady meals.
+How often do you have six or more drinks on one occasion?
+Oura, Apple Watch, Garmin and more, through Apple Health.
+Prayers will appear as you move through your neighborhood
+You can finish after {0}, with a new code from the email.
+You listened to a sleep story or night prayer on 1 night.
+Backup is off on this phone, so it didn't start by itself.
+Couldn't get your HolySteps data ready to send. Try again.
+Next week, try a sleep story on a night you feel restless.
+Prayed for {0} times. — from my prayer garden on HolySteps
+To try again, show a new code on the computer and scan it.
+A quiet week. That's all right. Next week is a fresh start.
+AI chat is for adults. Your birth year stays on this phone.
+Breathe with the circle: in as it grows, out as it shrinks.
+Start a walk below, or log one you took without your phone.
+Write one line in your journal, or play today's Bible quiz.
+Confess something you have been carrying, and receive grace.
+I got 3 out of 3 on today's HolySteps Bible quiz! 🏆 Can you?
+Nothing is charged now. You can see them anytime in Profile.
+Scripture in Bibles of 73 books or more (as part of Esther).
+Time to get up. Tap to start your morning with the narrator.
+You listened to a sleep story or night prayer on {0} nights.
+It's been a while. Log your last period, or pause predictions
+Notifications are off for HolySteps, so reminders can't show.
+That code doesn't look right, copy it again from her message.
+Turn them on to get your sermon, bedtime and recap reminders.
+You walk about {0} more steps on days you pray (last 14 days)
+See your HolySteps on a computer, sent straight from this phone
+Your fertile window. Many people notice more energy around now.
+Private. It runs on this iPhone, and nothing you type leaves it.
+You can still find every part of the app from Home and the tabs.
+Bring recent period history so predictions start with real dates.
+Most of this week was your luteal phase. Gentler days are normal.
+Or all four as Complete for {0}/yr, just {1} more than these {2}.
+Published US yearly prices of the best-known apps, December 2026.
+Short and plain. The full text is in the Privacy Policy and Terms.
+You can choose a plan any time in the app, under Plan and account.
+Your private faith coach on this iPhone\\nis part of the Faith plan.
+Most of this week was your period. Rest counts as part of the plan.
+Paragard is approved for 10 years; some clinicians use it up to 12.
+This week included ovulation, when many women feel their strongest.
+Your 7-day Complete Preview ends automatically. There is no charge.
+Your link opens the App Store on iPhone and Google Play on Android.
+I got {0} out of 3 on today's HolySteps Bible quiz. Can you beat me?
+If a plan is going to end, we tell you three days before, not after.
+Periods, fertility, pregnancy, and how you feel through every phase.
+Scripture in Bibles of 73 books or more. Also called Ecclesiasticus.
+Most of this week was your follicular phase, when energy often rises.
+Optional awareness, not a screening test. Know what's normal for you.
+Or all four as Complete for {0}/yr, less than these {1} on their own.
+Turn on notifications for HolySteps in Settings so the alarm can ring.
+When a friend joins with your link, you both get {0} days of Complete.
+Couldn't update your backup first. Check your connection and try again.
+It was logged earlier by its first day. It's removed when you tap Save.
+Or all four as Complete for {0}/yr, the same as these {1} on their own.
+Pray for someone or something on your heart and a seed will be planted.
+Or all four as Complete for {0}/yr, {1} less than these {2} on their own.
+Period days. Many people feel better with gentler movement and extra rest.
+She makes the code in her HolySteps: Cycle → Let your partner support you.
+Forearms on the bench or the ground, long body from head to heels. Breathe.
+Keep HolySteps open on this phone and the code's page open on the computer.
+Lots of energy today: keep it moderate, at a pace where you can still talk.
+A new sermon comes each week on your sermon day. The reminder comes at 9 AM.
+After a birth, sharing with your husband, and support after a pregnancy loss
+How many standard drinks do you have on a typical day when you are drinking?
+Steps from your ring or watch and your iPhone are counted once, never twice.
+Your days in this program will be cleared and you'll start again from day 1.
+No data yet. Check sharing with Apple Health is on in your ring or watch app.
+Only God's answer makes it bloom. "Be not weary in well doing." Galatians 6:9
+Partner coaching: deeper guidance to support your partner through every phase
+No card, no charge, and it ends automatically. Free stays available afterward.
+Put the phone away, pray, and rest. "He giveth his beloved sleep." Psalm 127:2
+Show the code again on your computer and scan it in Profile → Link a computer.
+Log your last period to see predictions, your fertile window and your cycle map.
+See how prayer days compare for stress and mood\\nwith the Faith or Wellness plan.
+Call your local emergency number now, or find a free crisis line in your country.
+HolySteps only reads. It never writes to Apple Health or changes your data there.
+Nothing was charged. Free is still available, and you can choose a plan any time.
+Read the whole Bible in a year: 3 or 4 chapters a day, from Genesis to Revelation.
+Your HolySteps data is on the computer now. Nothing was kept on HolySteps' server.
+Adults: about 150 minutes of moderate activity a week, and strength work on 2 days.
+Grace-read sessions, a mood check, anxiety and alcohol checks, and your safety plan
+This removes your prayers, journal, cycle dates and reading streak from this phone.
+If you move it, the other account will no longer be able to recover with this email.
+Log a headache or migraine in a few taps. Over time you'll see what goes with yours.
+This phone is backed up to your account. HolySteps backs it up by itself every hour.
+A cycle longer than 35 days now and then can happen. If it's often, tell your doctor.
+Based on your average cycle of {0} days. Cycles vary, so treat this as a rough guide.
+Nothing was charged. Free is still available, and everything you saved is still here.
+Day {0} since your last period. Predictions are paused until you log your next period.
+Type a reading from a real thermometer. A phone can't take your temperature by itself.
+Codes come by email after you pay on holysteps.org, or from your church or family plan.
+From your own days, on this phone. These show what goes together, not what causes what.
+That isn't a HolySteps Link code. Scan the code on the HolySteps page on your computer.
+Lets your partner get a short daily tip on how to support you, without seeing your data.
+Plans renew each month or year until you cancel. The price you see is the price you pay.
+Freedom Shield, real app and website blocking\\nwith a partner's code, comes with Complete.
+If you're thinking about ending your life, please call your local emergency number first.
+This removes every period date, flow and symptom log from this phone. It can't be undone.
+Journey progress is saved on this iPhone. Each tool keeps its own records and plan access.
+Knit this neighborhood together, Lord. Let unity and trust grow where division once lived.
+Nothing is charged in the app. If you choose a plan, you pick it and pay on holysteps.org.
+Your heart numbers look better than usual. A normal or slightly longer walk is a good fit.
+The computer didn't answer. Keep the HolySteps page with the code open, then scan it again.
+Your heart numbers are off from your usual. An easy walk or extra rest is a good fit today.
+Your period dates, flow and symptoms are kept on this phone. HolySteps doesn't upload them.
+🦩 Balance day: at 65 and over, balance and strength work 3 days a week helps prevent falls.
+Scripture in some Bibles of 76 books or more; printed as an appendix in some 73-book Bibles.
+That's an older code. Ask her to send a new one from her Cycle screen, with her sharing key.
+The reminders HolySteps learned from your days. Your routines stay; only the reminders stop.
+At 65 and over, your plan leaves out jumping and sprints and adds balance work 3 days a week.
+Father, guard every child and teacher here. Give them wisdom, safety, and a hunger for truth.
+Your prayers, journal, cycle dates, Bible highlights and notes are stored only on this iPhone.
+Allow HolySteps to read your steps from Apple Health. Until then, use "Log a Walk" under Train.
+Hand your phone to your accountability partner and let them type a 6-digit code only they know.
+Off: only anonymous counts that can't be tied to you. Turning this off deletes what you shared.
+Choose all that apply. We'll open the app at your first choice; everything else is one tap away.
+Keep your iPhone's sound on. Focus or Do Not Disturb can silence it unless HolySteps is allowed.
+No charge will occur. Free stays available; choose a plan only if you want to continue Complete.
+The next person in your family gets it, and everyone sees it in the relay. This can't be undone.
+Lord, bless every family behind these doors. Bring peace, love, and your presence into each home.
+Soft knees. Fold forward and let your calves and the backs of your legs lengthen. Breathe slowly.
+Unite your people here, Lord. Let this church be a light to the city and a shelter for the weary.
+Your period dates, flow, symptoms, signs, headaches and pregnancy details are kept on this phone.
+Give our leaders wisdom to serve with integrity. Raise up righteous voices in every hall of power.
+Prosper honest work here, Father. May the people who labor in this place find purpose and provision.
+That's day {0} of the period you already logged. It stays one period, and your cycle keeps counting.
+Be near the lonely, the struggling, and the unseen near this place. Let your comfort find them today.
+First, in your ring or watch app, turn on sharing with Apple Health. Then allow HolySteps to read it.
+Heal those who suffer near here, Lord. Strengthen every doctor, nurse, and caregiver with your grace.
+Scores like this are worth taking to a doctor or counselor. Book a visit, and tell someone you trust.
+To scan a QR code, allow HolySteps to use the camera in Settings. You can also type the code instead.
+While backup is on, HolySteps backs up by itself about every hour, and skips it when nothing changed.
+Cancel any time at holysteps.org/manage. You keep your plan until the end of the time you've paid for.
+HolySteps is not a medical device. Talk to a doctor about heavy bleeding, severe pain, or missed periods.
+Nothing renews or charges automatically. If you choose a plan, you can subscribe here with your Apple ID.
+Step one foot back into a low lunge and sink your hips to stretch the hip and calf. Switch sides halfway.
+Thank you, Creator, for the beauty around me. Let this open space remind every neighbor of your goodness.
+No charge will occur. Free stays available, and you can choose a plan only if you want to continue Complete.
+Protect every firefighter, officer, and EMT who serves this community. Keep them safe and give them courage.
+This removes your prayers, journal, cycle dates, reading streak, Bible highlights and notes from this phone.
+Whenever you like, for example after a warm shower when the skin is relaxed. A monthly reminder is optional.
+In pregnancy, about 150 minutes a week of moderate movement, unless your doctor or midwife advises otherwise.
+Lord, bless the strangers I pass today. May each person sense your love through kindness they cannot explain.
+Draw near to everyone on this street who does not yet know you, Lord. Let today be the day they begin to seek.
+🔒 Your baby's log stays on this phone. It's a log, not medical advice; call your baby's doctor with any worry.
+Honor the elders near this place, Lord. Bring companions to the lonely and comfort to those in their final years.
+In Jesus' name, Amen. Remember... "now is the accepted time; behold, now is the day of salvation." God bless you.
+Raise up a generation of young people here, Lord, who know who they are and whose they are. Guard them from harm.
+Some anxiety. Slow breathing, movement, sleep and time with people help. If it lasts or grows, talk to your doctor.
+On this phone they're sealed with a key that never leaves it, so iCloud backups and phone transfers can't read them.
+One sermon through each book of the Bible, Genesis to Revelation. A new book comes out each week on your sermon day.
+A quiet place to pray, all around you. Best with AirPods or headphones; the room stays still when you turn your head.
+Faith Chat and the other AI features are for adults 18 and older. Everything else in HolySteps is still here for you.
+Your songs play from where they are. HolySteps keeps only their names on this phone and never copies or uploads them.
+Apple will change your plan immediately and apply its prorated upgrade rules. You will keep one HolySteps subscription.
+Days you prayed or read the Bible, against the other days, over the last 30 days. Higher HRV usually means less stress.
+Pour out your Spirit on this place, Father. Let a spiritual awakening begin right here, in this city, in this generation.
+That's a lot of anxiety to carry. Please see a doctor or counselor soon — anxiety at this level responds well to treatment.
+Hold your phone, close your eyes, and breathe with the gentle buzz. It rises as you breathe in and fades as you breathe out.
+Scripture in the 81-book Bible of the church in Ethiopia. Other churches see it as a respected ancient writing, not scripture.
+AI chat is for adults 18 and older. Your answer stays on this phone; only "18 or older" and the year are sent with AI requests.
+No amount of alcohol is known to be safe in pregnancy. If it's hard to stop, your doctor or midwife can help, without judgment.
+More than {0} drinks on one day this week, above the low-risk daily limit. Spreading drinks out or cutting back lowers the risk.
+To scan the code, allow HolySteps to use the camera in Settings. You can also open the code's link with the iPhone's Camera app.
+More than {0} drinks on {1} days this week, above the low-risk daily limit. Spreading drinks out or cutting back lowers the risk.
+When your partner shares her code, you'll see where she is in her cycle and simple ways to love her well. It stays on your phone.
+Manage the Focus subscription where you bought it, then return to choose Complete. HolySteps will not start a second subscription.
+Sharing your cycle with your partner sends only your phase dates, never symptoms, notes or moods. You choose how long the code works.
+🔒 Your check-ins stay on this phone. They're never uploaded. You choose if anything is shared. This is a self-check, not a diagnosis.
+Tell your partner this key yourself, in person or on a call, never in the same message as the code. Without it the code can't be read.
+That's more than 14 drinks in a week, above the low-risk limit for men. Cutting back usually helps sleep, mood and weight within days.
+That's more than 7 drinks in a week, above the low-risk limit for women. Cutting back usually helps sleep, mood and weight within days.
+When your partner shares her code and key, you'll see where she is in her cycle and simple ways to love her well. It stays on your phone.
+Three questions about the past year. A standard drink is 12 oz of beer, 5 oz of wine or 1.5 oz of spirits. Private — it stays on your phone.
+Here's my HolySteps cycle code. Open HolySteps → Men's Wellness → Support your partner's cycle and paste it. I'll tell you the sharing key myself:
+On: which features you open and when, and any app errors, are linked to your account so we can fix problems for you. Never what you write, pray or log.
+HolySteps Link only sends to a browser signed in to the same HolySteps account. Sign in with your username and password on this phone, then come back here.
+This is above the level that may harm your health (4 or more for men). Cutting back helps sleep, mood and blood pressure. Your doctor can help, without judgment.
+These products are not yet in one Apple subscription group, so HolySteps will not start overlapping billing. Use Apple's subscription manager to change your plan.
+A cycle longer than 90 days is worth a visit to your doctor, even if you feel well. It can be a sign of PCOS, a thyroid problem or something else that's treatable.
+This is above the level that may harm your health (3 or more for women). Cutting back helps sleep, mood and blood pressure. Your doctor can help, without judgment.
+🍼 After birth: rest when the baby rests, short easy walks, and pelvic-floor breathing. Wait for your doctor's okay (often around six weeks) before harder exercise.
+Send him a private code. His HolySteps shows your phase, when your period is due, and how to love you well that week. Your symptoms, notes and moods are never shared.
+Roll each testicle gently between your thumb and fingers to learn what's normal for you. See a doctor soon for a lump (often painless), swelling, heaviness or a dull ache.
+Choose the apps and websites that pull you back. While the shield is on, they won't open. To turn it off, your accountability partner types their code, or you wait 24 hours.
+Send your partner a private code. Their HolySteps shows your phase, when your period is due, and how to support you that week. Your symptoms, notes and moods are never shared.
+This email is already used by another HolySteps account. You can move it to this account (the other account will no longer be able to recover with it), or use a different email.
+A copper IUD doesn't stop ovulation, so your cycle predictions stay on. Dates alone never tell you a day is safe; your IUD is your birth control. Periods can be heavier at first.
+Oura, Apple Watch, Garmin, Samsung Galaxy Ring, Ultrahuman, Fitbit and others share their data with Apple Health on your iPhone. HolySteps reads it from there, with your permission.
+Two minutes of slow breathing, and one small thing you've been avoiding. You are stronger than your anxiety. Your alarm just needs some training, and you can do that. See you next time.
+Everything in your backup goes, your cycle and health logs too, so only do this on a computer you trust. Freedom, your walk routes and partner and family pairing keys stay on this phone.
+You choose how long the code works. A code can't be pulled back once it's sent, so pick the shortest time you're comfortable with. When it ends, he sees nothing until you send a new one.
+These books aren't among the 66 books found in many Bibles. Some churches read them as scripture, and many Christians value them as ancient writings. Each one says which Bibles include it.
+Your method stops ovulation, so HolySteps doesn't show ovulation or fertile days. Irregular bleeding or no bleeding at all is common on it. Call your clinician about heavy or long bleeding.
+Optional, not a screening test. Testicular cancer is most common at ages 15–35, and caught early it's almost always curable. Knowing how your testicles normally feel helps you notice a change.
+Let's try that again in a moment. Meanwhile, Philippians 4:6-7: be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God.
+Lord, help me carry this season well. Give me patience in the night, eyes to see when my partner is struggling, and the humility to ask for help when I am too. Make our home a place of rest. Amen.
+You choose how long the code works. A code can't be pulled back once it's sent, so pick the shortest time you're comfortable with. When it ends, your partner sees nothing until you send a new one.
+See everything HolySteps keeps on this phone on a bigger screen. On your computer, open holysteps.org/app, sign in with the same username and choose to link your phone. Then scan the code it shows.
+Your data goes straight from this phone to that browser, sealed end to end with the code you scan. HolySteps' server only introduces the two and never sees or keeps it. Nothing is sent until you tap Send.
+HolySteps will stop reading from Apple Health and forget the last numbers it read. Steps already counted stay counted. To remove the permission too, go to Settings › Health › Data Access & Devices › HolySteps.
+Let them know, deep down, that it can be well with their soul. In Jesus' name, Amen. Hey... the storm is real. But so is the One in your boat. And He still says, "Peace, be still." It is well. It is well with your soul. God bless you.
+Your method stops ovulation, so HolySteps doesn't show ovulation or fertile days. The bleed in your break week is a withdrawal bleed, not a period. Call your clinician if you miss bleeds and may have missed doses, or have bleeding that worries you.
+Can we bring in faith for a second? Absolutely. Philippians chapter four, verse six says, "In nothing be anxious, but in everything, by prayer and petition with thanksgiving, let your requests be made known to God." So prayer is part of the toolkit. It is.
+When the disciples were in that boat in a terrible storm, Jesus stood up and told the sea, peace, be still, and it went calm. When your mind feels like that storm, slow your breath and pray those same words. Peace, be still. So here's your challenge for today.
+Your method works mainly by thickening cervical mucus, and ovulation may still happen at unpredictable times, so HolySteps doesn't show ovulation or fertile days. Lighter or irregular bleeding is common. Call your clinician about heavy bleeding or pelvic pain.
+It's just going off when you're making toast, not when there's a fire. So how do I turn the alarm down? First move, breathe out longer than you breathe in. In through your nose for four, out through your mouth for six. It's the fastest way to tell your body you're safe.
+Optional, not a screening test. Get to know how your testicles normally feel, so you notice a change. See a doctor soon for a lump (often painless), swelling, heaviness or a dull ache. Testicular cancer is most common at ages 15–35, and caught early it's almost always curable.
+Welcome back. I'm Maya. And I'm Jordan. Today we're talking about something almost everyone has felt. Anxiety. Okay, real talk. Last week my heart was pounding before a simple phone call. A phone call, Jordan! You're not alone. Anxiety is your body's smoke alarm. It's trying to protect you.
+Partner Coaching sends your partner a daily tip and your phase name. With predictions turned on, it also sends days until your period or your pregnancy week, and your fertile days only while you're trying to conceive. It never sends your dates or which symptoms you logged. Cycle Circle posts are seen by your circle.
+Adding a recovery email means HolySteps keeps a sealed copy of your recovery code, so while email recovery is on, HolySteps can open your backup. We use it only to help you restore, and restoring with your email takes 24 hours, with an email you can use to stop it. Turn email recovery off any time to go back to code-only.
+Put your hand on your chest. Breathe in slowly, and say, "Peace..." Breathe out slowly, and say, "...be still." Do that a few times. Let your body hear what Jesus said to the sea. And then, if you can, whisper the words Horatio wrote: "It is well with my soul." Even if it doesn't feel well yet. Say it as a prayer. Say it as faith. Feelings often follow faith.
+Right there. Over the very waters where his girls were lost. And Horatio went back to his cabin. And in that moment, of all moments, he picked up a pen, and he wrote these words: "When peace, like a river, attendeth my way, When sorrows like sea billows roll; Whatever my lot, Thou hast taught me to say, It is well, it is well with my soul." It is well with my soul.
+He didn't say, "Elijah, where's your faith?" He didn't preach him a sermon. Verses five through seven: "And as he lay and slept under a juniper tree, behold, then an angel touched him, and said unto him, Arise and eat. And he looked, and, behold, there was a cake baken on the coals, and a cruse of water at his head. And he did eat and drink, and laid him down again.
+At the last minute, some business came up, and he had to stay behind for a little while. So he sent Anna and the four girls ahead of him, on a big steamship called the Ville du Havre. He figured he'd catch up with them soon. Out in the middle of the Atlantic Ocean, in the dark, another ship crashed into theirs. And the Ville du Havre went down in about twelve minutes.
+And remind them, just like You reminded Charles Spurgeon, that the name of Jesus is still above every name, and that their story isn't over. Fill them with the peace that passes all understanding. In Jesus' name, Amen. Lift your head up, okay? Your soul might feel cast down today... but you shall yet praise Him. Joy is coming in the morning. I mean that. God bless you.
+Torn by God, from the top down. The way back to the garden... was open. They buried Him in a borrowed tomb and rolled a great stone over the door. But on the third day, early in the morning, some women came with spices. And the stone was rolled away. And an angel sat on it and said, Matthew twenty-eight: "Fear not ye: for I know that ye seek Jesus, which was crucified.
+And the angel of the LORD came again the second time, and touched him, and said, Arise and eat; because the journey is too great for thee." Do you see how gentle that is? The very first thing God gave a depressed prophet wasn't a lecture. It was sleep. It was bread. It was water. It was a kind touch on the shoulder. And then He said, "The journey is too great for thee."
+His name was Elijah. Now, if anybody should've been strong, it was Elijah. He had just stood on Mount Carmel against four hundred and fifty prophets of Baal. He prayed, and fire came down from heaven. He prayed again, and the rain came back after three and a half years of drought. I mean, that was the mountaintop. That was the best day of his life. And then... one message.
+Pregnant? Stop and call your doctor or midwife if you have vaginal bleeding, fluid leaking, regular painful contractions, dizziness or feeling faint, shortness of breath before you start, chest pain, a headache, muscle weakness that affects your balance, or calf pain or swelling. After week 13, do floor moves on your side or on hands and knees instead of flat on your back.
+Maybe you've been waiting for God to show up in the earthquake. You want something big and dramatic. But a lot of times, God speaks in the quiet. In a verse that comes back to you while you're out on a walk. In a friend who calls at exactly the right moment. In the stillness, when you finally turn off all the noise... and just breathe. And God did one more thing for Elijah.
+He's in the boat with you too. Now, I want to tell you a true story. This really happened, and you can look it up. There was a man named Horatio Spafford. He lived in Chicago back in the eighteen hundreds. He was a successful lawyer, a man of faith, an elder in his church. He had a wife he loved named Anna, and four beautiful little girls. Annie, Maggie, Bessie, and Tanetta.
+And Matthew three, sixteen says, "Jesus, when he was baptized, went up straightway out of the water: and, lo, the heavens were opened unto him, and he saw the Spirit of God descending like a dove." And a voice from heaven said, "This is my beloved Son, in whom I am well pleased." Notice: He went up... out of the water. You only come up out of the water if you went down into it.
+Can you picture that? A man of God, sitting under a tree, telling heaven, "It's enough. I can't do this anymore." And maybe... you know that tree. Maybe you've sat under it. You didn't tell anybody. You still went to work. You still showed up for people. But on the inside, you were saying, "It's enough." Here's what gets me, though. Look at what God did next. He didn't scold him.
+God didn't want robots. He wanted children who would trust Him. Then one day, a serpent slid into the story. And he didn't start with a lie. He started with a question: "Yea, hath God said?" In other words... "Is God really good? Is He holding out on you?" Eve looked at the fruit. She took it. She ate. And she gave it to Adam, and he ate too. And in that moment, everything changed.
+Hey. Come on in, and sit with me for a while. I want to tell you a story. The greatest story ever told. And by the end, I think you'll see... it's really a story about you. All the scriptures I'll read come from the King James Bible. Our story starts in a garden. Picture it. Rivers running clear. Trees heavy with fruit. And walking in that garden, a man and a woman named Adam and Eve.
+What you're feeling right now is real... but it's not the final word. Psalm thirty, verse five says, "weeping may endure for a night, but joy cometh in the morning." Second... take care of your body. It's part of your healing. God gave Elijah sleep, and food, and water before He gave him anything else. So rest. Eat a real meal. Drink some water. Step outside and get a little sunlight.
+Your pain can become somebody else's lifeline. And fifth... don't walk this road alone. Talk to somebody you trust. A pastor, a friend, a family member. And hear me clearly on this: if the sadness won't lift, if you can't sleep, if you can't eat, if you feel stuck in that dark place for weeks... please talk to a doctor or a counselor. That's not weakness, and it's not a lack of faith.
+And John Newton, who had mocked God for years, cried out to God for mercy. Just like Psalm one hundred seven says: "Then they cry unto the LORD in their trouble, and he bringeth them out of their distresses. He maketh the storm a calm." Now, Newton was honest about this. He didn't change all at once. He even stayed in the slave trade for several more years. But God kept working on him.
+No shame. No fear. No death. And in the cool of the day, God Himself would come and walk with them. God gave them everything... with just one boundary. Genesis two, verse seventeen: "But of the tree of the knowledge of good and evil, thou shalt not eat of it: for in the day that thou eatest thereof thou shalt surely die." Why put that tree there at all? Because love has to be a choice.
+Now listen to me, because this is important. He did not say, "It doesn't hurt." He didn't say, "I'm fine." He didn't say, "Everything happens for a reason, so I'm not going to cry." No. He wrote "when sorrows like sea billows roll." He was honest about the waves. But underneath the waves... down deep in his soul... there was something the ocean couldn't take from him. And that was God.
+Under the water, your old life is buried. Up out of the water, you rise into a new one. Many sincere believers were baptized another way, and this isn't about looking down on anyone. It's about following the picture God painted. And remember, the power isn't in the water. Ephesians two, eight says, "by grace are ye saved through faith; and that not of yourselves: it is the gift of God."
+Father, thank You for coming to find us in the garden, and for sending Jesus, the Lamb of God. Thank You for His body broken, His blood shed, and His victory over the grave. For my friend listening right now, if they've never trusted You, let today be their day. Give them the courage to believe, to confess, and to follow You in baptism. And keep us all ready for the day Jesus comes back.
+He could be weak, and broken, and misunderstood. But the name of Jesus? Still exalted. Christ was still on the throne. His whole life didn't rest on Charles Spurgeon. It rested on Jesus. And two weeks later, on November second, he walked back into the pulpit... and he preached from that exact verse. But I want to be honest with you about the rest of the story, because I think it matters.
+If you haven't been baptized, talk to a pastor this week. Fourth... remember Him at His table. When you take the bread and the cup, slow down. Examine your heart. Remember the body broken and the blood shed for you. And fifth... stay ready, not scared. Nobody knows the day. So live every day loving God and loving people, so that whenever He comes, He finds you ready. Can I pray with you?
+He said even looking at his Bible would bring a flood of tears. This young man, who had pointed thousands of people to Jesus, honestly thought he might never preach again. Have you ever been there? Where the thing you loved most became the place that hurt you the most? Where you keep replaying one terrible night, over and over and over in your mind? Well... here's how God brought him out.
+I love that word, keep. Like God's peace is standing guard at the door of your heart. So here's my advice for this week. When that heaviness comes, slow down, and breathe with me. Breathe in slowly... and say, "The LORD is my shepherd." Now breathe out slowly... "I shall not want." Do that again, until your heart starts to settle. And then just do one small, faithful thing. Make your bed.
+One day, a Son would come, and He would crush the serpent's head. And before they left the garden, God killed an animal and made them coats of skins. Something had to die to cover their shame. And then... the long wait began. Thousands of years. Prophets came and went. Lambs were sacrificed on altars, year after year. And through it all, God kept saying, "He's coming." Then the time came.
+And the wind ceased, and there was a great calm." Peace, be still. Three words. And the same sea that was trying to swallow them... just lay down like a tired dog at His feet. And here's what I want you to notice. Jesus was in the boat the whole time. The storm didn't mean He'd left. He was right there with them, in the middle of the waves. And friend, whatever storm you're in right now...
+Did you catch it? He doesn't say "if." He says "when." When you pass through the waters. When you walk through the fire. Horatio went through the fire in Chicago, and the waters in the Atlantic. And God didn't promise he'd never go through them. God promised He'd be with him in them. And that's His promise to you too. Think about Job for a minute. Job lost almost everything in one single day.
+He is not here: for he is risen, as he said." Why did He have to rise? First Corinthians fifteen, seventeen: "if Christ be not raised, your faith is vain; ye are yet in your sins." But He did rise. And that means the payment was accepted. It means death doesn't get the last word. Jesus said, "I am the resurrection, and the life: he that believeth in me, though he were dead, yet shall he live."
+His wealth, his servants, and all ten of his children. And in Job chapter one, verse twenty-one, with his heart torn wide open, he said, "the LORD gave, and the LORD hath taken away; blessed be the name of the LORD." And then later, Job wrestled. He cried. He questioned. He told God exactly how he felt. And God didn't strike him down for being honest. In the end, God met him, and restored him.
+Hey. I'm really glad you're here. Go ahead and get comfortable. Take a slow breath with me... in... and out. There's no rush today. I just want to sit with you for a little while and talk, the way you'd talk with a friend on the back porch when the sun's going down. Because I think some of you are carrying something heavy right now. Maybe it's grief. Maybe it's worry that won't turn off at night.
+So it's okay to be honest with God. He can handle your questions. He can handle your tears. Psalm forty-six, verse one says, "God is our refuge and strength, a very present help in trouble." Not a distant help. A very present help. Right here. Right now. And Jesus said in John fourteen, verse twenty-seven, "Peace I leave with you, my peace I give unto you: not as the world giveth, give I unto you.
+One day, he was walking in his friend's garden, and a verse just came back to him. Philippians, chapter two, verses nine and ten: "Wherefore God also hath highly exalted him, and given him a name which is above every name: That at the name of Jesus every knee should bow." And Spurgeon said, right there, the burden lifted. Because he realized something. His own name could be dragged through the mud.
+People were crushed and trampled. And when it was all over... seven people were dead, and a lot more were badly hurt. They carried Spurgeon out of there. They took him to a friend's house, and for days, he sank into a deep, dark depression. The newspapers mocked him. They blamed him. He wrote later that he refused to be comforted, and that "tears were my meat by day, and dreams my terror by night."
+So here are a few takeaways, friend to friend. First... God came looking for you. In the garden, He came walking. In Jesus, He came running. You don't have to hide anymore. Second... nobody is too far gone. If grace could reach a slave-ship sailor in a storm, it can reach you, and anyone you love. Third... answer Him. Believe, confess, and follow Him down into the water, like the man from Ethiopia.
+Life was good. And then, in October of eighteen seventy-one, the Great Chicago Fire swept through the city. And Horatio had put a lot of his money into real estate there. Most of it went up in smoke. Just like that. But they kept going. They kept trusting God. And a couple of years later, in November of eighteen seventy-three, Horatio decided the family needed a rest. So he planned a trip to Europe.
+Their eyes were opened, and for the first time, they felt shame. They sewed fig leaves together. And when they heard God walking in the garden, they hid among the trees. And then came the saddest, most loving question in the whole Bible. Genesis three, verse nine: "And the LORD God called unto Adam, and said unto him, Where art thou?" God already knew where they were. He was asking them to come out.
+I love that, because the man who wrote it isn't pretending. He's not saying, "I'm fine, everything's great." He's actually talking to his own soul. He's saying, "Soul... why are you so low right now?" And I think there's something really holy about that kind of honesty. God never asked you to wear a mask with Him. He just asked you to come. Let me tell you about somebody in the Bible who hit rock bottom.
+Maybe it's that low, gray feeling that follows you from room to room, and you can't even explain it. Maybe life just hit you with one thing, and then another, and then another... and you're starting to wonder if it's ever going to stop. If that's where you are, I want you to know something right at the start. God sees you. He hasn't lost track of you. And the storm you're in is not the end of your story.
+And the man said, "How can I, except some man should guide me?" So Philip climbed in, and starting from that very scripture, he told him about Jesus. And as they rode, they came to some water. And the man said, Acts eight, thirty-six: "See, here is water; what doth hinder me to be baptized?" And verse thirty-eight says, "they went down both into the water, both Philip and the eunuch; and he baptized him."
+For three years, Jesus healed the sick, forgave sinners, and told people why He'd come. Luke nineteen, ten: "For the Son of man is come to seek and to save that which was lost." Near the end, He sat with His disciples on the Mount of Olives, and they asked Him, in Matthew twenty-four, verse three: "Tell us, when shall these things be? and what shall be the sign of thy coming, and of the end of the world?"
+So if the Son of God knew sorrow... then your sorrow isn't proof that God has walked away from you. Now, I want to tell you a true story. This isn't a parable. This really happened. October nineteenth, eighteen fifty-six. London, England. There was a young preacher named Charles Spurgeon. He was only twenty-two years old. And God was using him so much that no church building could hold the crowds anymore.
+Fourth... please don't carry this by yourself. Galatians six, verse two says, "Bear ye one another's burdens, and so fulfil the law of Christ." Tell somebody. A pastor, a friend, someone in your family. And hear me on this: going to a doctor or a counselor is not a lack of faith. God works through prayer, and He also works through people He's trained and gifted to help. Elijah needed an angel and a friend.
+One threat from Queen Jezebel. And this same man who called down fire... ran for his life. Listen to what he said. This is First Kings, chapter nineteen, verse four: "But he himself went a day's journey into the wilderness, and came and sat down under a juniper tree: and he requested for himself that he might die; and said, It is enough; now, O LORD, take away my life; for I am not better than my fathers."
+Hebrews nine, twenty-two says, "without shedding of blood is no remission." And there, on that cross, the Lamb of God was giving His blood. His body broken. His blood poured out. In our place. And Jesus cried, "It is finished." And He bowed His head and died. And at that very moment, the veil in the temple, the curtain that separated people from God's presence, "was rent in twain from the top to the bottom."
+And Paul later wrote, "as often as ye eat this bread, and drink this cup, ye do shew the Lord's death till he come." But, "let a man examine himself" first. Come with an honest heart. Some time after that, a deacon named Philip was walking down a desert road, and a chariot came by. Inside was an official from Ethiopia, reading the book of Isaiah. Philip ran up and asked, "Understandest thou what thou readest?"
+Twelve minutes. All four of his daughters drowned. Anna was found floating, unconscious, and she was rescued. When she finally reached land in Wales, she sent her husband a telegram. It's still kept today in the Library of Congress. And it said just two words to begin with: "Saved alone." Can you imagine opening that? Can you imagine being Horatio, standing there in Chicago, holding that little piece of paper?
+You might need a prayer partner and a professional. Both of those can come from God. And fifth... bring your worry to God in prayer. Philippians four, verses six and seven: "Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God. And the peace of God, which passeth all understanding, shall keep your hearts and minds through Christ Jesus."
+God uses people to help heal people. And if the pain ever gets so heavy that you think about ending your life, please reach out right now. Here in the United States, you can call or text nine, eight, eight, any time, day or night. Someone will answer. So here's a little practice for this week. When you feel the storm rising inside you, the racing heart, the heavy chest, the thoughts spinning... stop for a moment.
+If that's you... I want you to hear this first. You're not alone. You're not forgotten. And you are not finished. You know, there's a verse I keep coming back to. It's Psalm forty-two, verse eleven. I'll read it to you from the King James Bible: "Why art thou cast down, O my soul? and why art thou disquieted within me? hope thou in God: for I shall yet praise him, who is the health of my countenance, and my God."
+And that same day, about three thousand people were baptized. And from then on, Acts two, forty-two says, "they continued stedfastly in the apostles' doctrine and fellowship, and in breaking of bread, and in prayers." And Acts twenty tells us that "upon the first day of the week," the day He rose, "the disciples came together to break bread." They ate the bread and drank the cup together, just like He'd told them.
+And then, "they were come up out of the water," and the man "went on his way rejoicing." That's why we baptize by going all the way under. The word baptize comes from the Greek word baptizo, which means to dip, to immerse. And Romans six, four tells us what it pictures: "we are buried with him by baptism into death: that like as Christ was raised up from the dead... even so we also should walk in newness of life."
+Spurgeon didn't get a perfect life after that. He fought depression, on and off, for the rest of his days. He dealt with a lot of physical pain too. But he kept walking. His church went on to build the Metropolitan Tabernacle. He preached for more than thirty more years. And he wrote openly to young pastors about those seasons when your spirit just sinks, so they'd know they weren't crazy, and they weren't cursed.
+He told him, "You're not the only one left. I've got seven thousand others." And He gave him a friend, Elisha, to walk with him. See, God's answer to loneliness wasn't only His presence. It was people, too. Psalm thirty-four, verse eighteen says: "The LORD is nigh unto them that are of a broken heart; and saveth such as be of a contrite spirit." Nigh. Close. When your heart is broken, God doesn't back away from you.
+Grieve honestly. God is close to you in it. Second... remember who's in the boat. When the disciples were panicking, Jesus was right there with them. When it feels like God is asleep, He's not gone. Say it out loud when the fear rises up: "Jesus is in this boat with me." Psalm forty-six, verse ten says, "Be still, and know that I am God." Sometimes the bravest thing you can do is just get quiet, and remember who He is.
+Let not your heart be troubled, neither let it be afraid." So let me leave you with a few things to carry with you. Just friend to friend. First... it's okay to feel the waves. Horatio wrote "when sorrows like sea billows roll." Jesus Himself wept at the grave of His friend Lazarus. Feeling deep sadness isn't a lack of faith. It's part of being human. Don't let anybody tell you that you have to smile through everything.
+All those lambs on all those altars... they were pointing to Him. Then Jesus asked John to baptize Him. And John said, "I have need to be baptized of thee, and comest thou to me?" But Jesus answered, in Matthew three, fifteen: "Suffer it to be so now: for thus it becometh us to fulfil all righteousness." Jesus had no sin. He did it to show us the way. So John took Him down into the Jordan, and Jesus went under the water.
+That's not weakness. That's you saying yes to the angel who says, "Arise." Can I pray with you before you go? Father, thank You that You're close to the brokenhearted. For my friend who's listening right now, tired, and cast down, and anxious... would You touch them the way You touched Elijah. Give them rest. Give them strength for the journey. Send the right people into their life. Speak to them in that still small voice.
+He leans in. And Jesus says it so simply in Matthew eleven, verse twenty-eight: "Come unto me, all ye that labour and are heavy laden, and I will give you rest." So let me leave you with a few things to hold onto. Just some takeaways, friend to friend. First... your feelings are not your verdict. Elijah felt like a failure, but God still had a future for him. Spurgeon thought his ministry was over, and it had barely started.
+And I want you to hear how the story ends, because it doesn't end in that cabin. Horatio and Anna didn't pretend the pain away. It stayed with them. Years later, they even lost another little son to illness. That's real. I'm not going to hide that from you. But in eighteen eighty-one, they did something remarkable. They moved to Jerusalem with a small group of friends. And they started what became known as the American Colony.
+So they rented the biggest hall in London, the Surrey Gardens Music Hall. That night, about twelve thousand people packed inside, and thousands more stood outside in the gardens, just hoping to hear something. The service started. Spurgeon was praying. And then, somewhere in that crowd, somebody yelled, "Fire!" There was no fire. It was a lie. But panic took over. People rushed for the stairs and the doors. A railing gave way.
+But sin had come into the world. Romans five, twelve says, "by one man sin entered into the world, and death by sin; and so death passed upon all men, for that all have sinned." Yet even there, on the worst day in history, God made a promise. He told the serpent, in Genesis three, fifteen: "I will put enmity between thee and the woman, and between thy seed and her seed; it shall bruise thy head, and thou shalt bruise his heel."
+In other words... "I know. I know it's heavy. And I'm not angry at you for being tired." A lot of us think that if we were really spiritual, we'd never feel this low. But honestly, the Bible is full of faithful people who walked through the valley. David cried so much his pillow was wet. Jeremiah was called the weeping prophet. And Jesus Himself, in the garden of Gethsemane, said, "My soul is exceeding sorrowful, even unto death."
+Plans are paid by card on holysteps.org (secure checkout by Stripe) and renew until you cancel. Cancel anytime at holysteps.org/manage and keep your plan to the end of the time you've paid for. Free forever: steps and walks, the daily devotional, reading the prayer wall, hymns and worship songs, Scripture duels, Freedom support, period tracking, a safety circle with SOS. Groups and circles come with any plan; your church with Complete.
+Hey. Come sit with me for a few minutes. I'm not going to rush you. I just want to talk with you... the way a friend talks over a cup of coffee. Because I have a feeling you're tired. Not just tired in your body... but tired in your soul. Maybe you've been smiling for everybody else, and then crying when you're alone in the car. Maybe you wake up, and before your feet even hit the floor, that heaviness is already there, waiting for you.
+Third... start each day with His mercy, not your worries. Lamentations chapter three, verses twenty-two and twenty-three: "It is of the LORD's mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness." Before you grab your phone in the morning, before the news, before the worries start talking... take one minute. Thank Him for one thing. Ask Him for strength for just today.
+Baptism is how you answer Him. And that story... has kept going ever since. About seventeen hundred years later, in March of seventeen forty-eight, a young English sailor named John Newton was on a ship called the Greyhound in the North Atlantic. He was a hard, foul-mouthed man who worked in the slave trade. And a violent storm hit. The ship was breaking apart, and a man standing right where Newton had been moments before was swept overboard.
+Now, I love how honest that is. "Master, carest thou not that we perish?" In other words... "Jesus, don't You care? Don't You see what's happening to us?" Have you ever prayed a prayer like that? I have. When everything's falling apart, and heaven feels quiet, and you're thinking, "Lord, are You even paying attention?" But look at what happens next. Verse thirty-nine: "And he arose, and rebuked the wind, and said unto the sea, Peace, be still.
+Take a short walk. Call one person. Read one psalm. You don't have to climb the whole mountain today. You just have to take the next step. And listen... if the pain ever gets so heavy that you start thinking about ending your life, please don't sit under that juniper tree alone. Reach out to someone you trust, right now. Here in the United States, you can call or text nine, eight, eight, any time, day or night, and talk to someone who will listen.
+And Jesus told them: "ye shall hear of wars and rumours of wars: see that ye be not troubled... nation shall rise against nation, and kingdom against kingdom: and there shall be famines, and pestilences, and earthquakes." And, "this gospel of the kingdom shall be preached in all the world for a witness unto all nations; and then shall the end come." But when? Verse thirty-six: "of that day and hour knoweth no man, no, not the angels of heaven, but my Father only."
+And John was shouting, "Repent ye: for the kingdom of heaven is at hand." Crowds came out from everywhere, confessing their sins, and John baptized them in the river. He chose a spot near Salim, John three, twenty-three says, "because there was much water there." And one day, John looked up and saw Jesus walking toward him. And John said the words that explain the whole story. John one, twenty-nine: "Behold the Lamb of God, which taketh away the sin of the world."
+For forty days, He appeared to His followers. On a mountain in Galilee, He told them, "Go ye therefore, and teach all nations, baptizing them in the name of the Father, and of the Son, and of the Holy Ghost." And later, on the Mount of Olives, as they watched, He was taken up into the clouds. And two angels appeared and said, in Acts one, eleven: "this same Jesus, which is taken up from you into heaven, shall so come in like manner as ye have seen him go into heaven."
+God took the worst night of Horatio Spafford's life... and He turned it into comfort for millions of people he would never meet. That's what God does. He doesn't waste the storm. Let me read you a promise I want you to hold onto. Isaiah forty-three, verse two: "When thou passest through the waters, I will be with thee; and through the rivers, they shall not overflow thee: when thou walkest through the fire, thou shalt not be burned; neither shall the flame kindle upon thee."
+And they spent their lives serving people. Feeding the hungry. Caring for the sick. Taking in children who needed a home. Helping people of every faith and every background, especially in the hardest times. Their broken hearts became open hands. And that hymn? Over a hundred and fifty years later, people are still singing it. At funerals. In hospital rooms. In churches all over the world. Somebody, somewhere, is singing it tonight, and finding the strength to take one more breath.
+He left the sea, studied the Bible, and became a pastor in a little English town called Olney. And around Christmas of seventeen seventy-two, he wrote: "Amazing grace! How sweet the sound That saved a wretch like me! I once was lost, but now am found, Was blind, but now I see." Like the father said of the prodigal son, in Luke fifteen: "he was lost, and is found." Later, Newton published a confession about the slave trade and the horrors he'd been part of, and called for it to end.
+Can I pray for you before you go? Father, thank You that You're in the boat with us. For my friend who's listening right now, and going through the storm, the grief, the worry, the heaviness... I ask You to speak those same words over their heart: "Peace, be still." Calm the waves inside them. Give them rest tonight. Bring the right people around them. And just like You did for Horatio and Anna, take what has broken them, and turn it into something that brings comfort and life to others.
+Let me read you something. This is from the King James Bible, Mark chapter four. Jesus had been teaching all day, and that evening He said to His disciples, "Let us pass over unto the other side." So they got into the boat. And then, verse thirty-seven: "And there arose a great storm of wind, and the waves beat into the ship, so that it was now full. And he was in the hinder part of the ship, asleep on a pillow: and they awake him, and say unto him, Master, carest thou not that we perish?"
+Not the whole week. Just today. Fourth... let your pain open your hands. The Spaffords didn't heal by shutting themselves away. They healed, little by little, by loving people. When you're hurting, it's easy to pull back from everyone. But sometimes the turning point comes when you reach out. Call someone who's lonely. Help a neighbor. Volunteer somewhere. Second Corinthians chapter one says God comforts us in all our trouble, so that we can comfort others with the same comfort we've received.
+Then came Passover night. For fifteen centuries, God's people had eaten that meal to remember Egypt, when the blood of a lamb on the doorposts saved them, because God had said, "when I see the blood, I will pass over you." In an upper room, Jesus sat at the table with His disciples. And in the middle of the meal, He did something new. Luke twenty-two: "he took bread, and gave thanks, and brake it, and gave unto them, saying, This is my body which is given for you: this do in remembrance of me."
+John three, sixteen: "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life." But kings don't arrive unannounced. So God sent a messenger first. Out in the wilderness by the Jordan River, there was a wild-looking man wearing camel's hair, eating locusts and wild honey. His name was John the Baptist. Isaiah had written about him centuries before: "The voice of him that crieth in the wilderness, Prepare ye the way of the LORD."
+Some of you don't have to imagine. You've gotten that phone call. You've sat in that hospital hallway. You've heard the words that split your life into "before" and "after." And I'm not going to stand here and pretend that kind of pain is small. It's not. It's the deepest kind of pain there is. So Horatio got on a ship, right away, to go bring his wife home. And somewhere out on the ocean, as the story has been told, the captain called him over and told him they were passing over the place where the ship went down.
+He's coming back. Same Jesus. Same way. Ten days later, it was Pentecost. The Holy Spirit came down, and Peter stood up in front of thousands in Jerusalem, and told them about the Jesus they had crucified... and how God raised Him up. And Acts two says they were "pricked in their heart," and they cried out, "Men and brethren, what shall we do?" And Peter said, Acts two, thirty-eight: "Repent, and be baptized every one of you in the name of Jesus Christ for the remission of sins, and ye shall receive the gift of the Holy Ghost."
+Then He took the cup, and said, in Matthew twenty-six, twenty-eight, "For this is my blood of the new testament, which is shed for many for the remission of sins." They didn't understand it yet. But they would. By the next afternoon. That night, they arrested Him. They beat Him. They mocked Him. And the next morning, they nailed Him to a cross. Isaiah had seen it coming, seven hundred years before: "But he was wounded for our transgressions, he was bruised for our iniquities: the chastisement of our peace was upon him; and with his stripes we are healed."
+He mentored a young politician named William Wilberforce, who led that fight. And in eighteen-oh-seven, just months before Newton died, Britain abolished the slave trade. Newton could say with Paul, "Christ Jesus came into the world to save sinners; of whom I am chief." And now, the story comes to you. Because the same God who called out in the garden, "Where art thou?" is calling to you today. Romans ten, nine: "if thou shalt confess with thy mouth the Lord Jesus, and shalt believe in thine heart that God hath raised him from the dead, thou shalt be saved."
+Put the phone down at night. Those aren't small things. Honestly, they're holy things. Third... talk to your soul with God's Word. Do what the psalmist did. Say it out loud: "Why art thou cast down, O my soul? Hope thou in God." Pick one verse this week and keep it close. Write it on your mirror. Say it in the morning and again at night. Maybe let it be Isaiah forty-one, verse ten: "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness."
+His pain became a ministry. His valley became a voice for other people. God didn't waste his tears. And I promise you... God isn't going to waste yours either. Let's go back to Elijah for a second, because his story doesn't end with the bread. After he rested and ate, God brought him to Mount Horeb, and He taught him how to hear again. First Kings nineteen, verses eleven and twelve: "...but the LORD was not in the wind: and after the wind an earthquake; but the LORD was not in the earthquake: And after the earthquake a fire; but the LORD was not in the fire: and after the fire a still small voice."
+ or\u0020
+ per month
+ per year
+ plan
+!\u0020
+"As iron sharpens iron, so one person sharpens another." — Proverbs 27:17
+"For we are God's handiwork, created in Christ Jesus to do good works, which God prepared in advance for us to do." — Ephesians 2:10
+"The righteous shall flourish like the palm tree: he shall grow like a cedar in Lebanon." Psalm 92:12
+"This is the day the Lord has made" (Psalm 118:24).
+"{0}"
+(from {0} cycles)
+(Hidden)
++ Add a set
++1 day
+1 Enoch: R.H. Charles, 1913. Apocrypha: King James Version (1769 text). Both public domain.
+1 prayer focus
+15 or more headache days a month is worth talking to your doctor about.
+3 minutes of prayer with Grace
+3-hour window
+7 days · start
+A 1-minute prayer keeps it going. Tap to pray.
+A child's own space with bedtime stories, short prayers, a verse for the week and Bible stories. No chat, no social features, no AI. Leaving it needs your 4-digit PIN.
+A Christ-centered recovery group, in person or online. Find one near you.
+a day
+A family member
+A few people you trust see your live walk while you share it, get your SOS, and are told if you don't check in on time. Nothing is shared unless you start it.
+A gentle card here after a run of low check-ins. Never a notification, never sent anywhere
+A glass now keeps you on track for {0} today.
+A minute of walking or stretching helps your back, your mood and your focus.
+a moment
+A new quiz opens tomorrow.
+A new version is ready
+A note for the circle (optional)
+A one- or two-page PDF of your steps, sleep, check-ins, headaches, medicines and cycle, with room for notes. Made on this phone; you choose who gets it.
+A reminder {0} after each feed starts. Logging a feed moves it.
+A routine shows up once you've done something on 6 of the last 28 days at about the same time.
+A side timer for breastfeeds, bottle amounts, sleep windows for your baby's age, and growth against the WHO charts your pediatrician uses.
+A true story
+A username and password you make up yourself, plus an email only for getting back in. They bring your subscription and your encrypted backup to any iPhone. Your password never leaves your phone.
+A walker
+A walking goal
+A {0}-minute walk now gets you to {1}
+A {0}-minute walk now puts you at {1}
+A1c: {0}
+about
+About 1,300 steps opens each chapter, Genesis to Revelation
+ABOUT YOU
+About you ›
+About {0} to {1} hours in 24 · {2}
+Account created. Your subscription and backup will follow you to any iPhone you sign in on.
+Active pills
+Active · Your two plans are shown above and on your home screen.
+Adaptive Coach
+Add a few readings and your averages and trend show here.
+Add a medicine or vitamin to get a private reminder at the times you take it.
+Add a recovery email
+Add another time
+Add appointment
+Add the year you were born to see what's due.
+Add your height for BMI
+Add yours
+Added {0} days of temperature.
+Added {0} periods and {1} days of temperature.
+Admin grant
+After a birth, periods can take weeks or months to come back, especially while breastfeeding. You can get pregnant before your first period returns.
+Alcoholic drinks
+All entries are private. This journal never leaves your device and is never shared with AI, partners, or circles.
+All entries stay on your device. Nothing is shared.
+all-time
+Allow camera access in Settings to see your form
+Allow in Apple Health
+Allow Motion & Fitness
+Allow notifications so your circle's SOS and missed check-in alerts can reach you even when HolySteps is closed. For an emergency, always call your local emergency number.
+Allow the microphone in Settings to speak.
+Always allow
+An easy walk, water and an early night will help more than pushing hard. If you feel unwell, rest, and see a doctor if it doesn't pass.
+An encrypted backup that opens with your recovery code, for a new phone
+Anger is often depression in disguise. Logging triggers reveals what actually needs healing.
+Answered {0} · prayed {1}×
+Answers are generated and can be wrong. Weigh them against Scripture and wise people you trust.
+Any of these today?
+Any phone camera works: it opens the invite, or shows how to get HolySteps.
+Apple Health
+Apple Health had nothing new. Turn on sharing in your other app (Flo, Clue, a ring or watch) first.
+Apple Health has no waking temperatures yet. Turn on temperature sharing in your ring or watch app first.
+Apple Health isn't available or wasn't allowed.
+Apple keeps this as one HolySteps subscription and applies its upgrade or downgrade rules.
+Are you OK?
+Ask
+Ask about faith, prayer, scripture…
+Ask Faith Chat →
+Ask your pastor or admin for your church's HolySteps code to unlock your church community.
+Assessment Tools
+At the doctor
+At the end
+At your time, the alarm rings. Open it and the narrator prays over your day, reads a verse, or gets you moving.
+aura
+Auto tracking
+Auto-renews until canceled. Cancel anytime in Settings at least 24 hours before renewal.
+Average pain {0} out of 10
+baby
+Baby is about the size of {0}
+Baby is about the size of {0}.
+Back pain is common. Gentle movement may help some people stay mobile, but no short routine can prevent or treat every cause.
+Backed up. Write your recovery code down now.
+Backup is off, and the copy on our server was deleted.
+Backup isn't on yet, so creating your account turns it on with this code. Write it down and keep it somewhere safe — it's the only way to open your backup on a new iPhone, and we can't recover it for you.
+Be gentle with yourself. A short walk, some daylight, a call with a friend, and a little time with God can help.
+Because you answered yes, do not start this workout yet. Talk with your doctor or another appropriately qualified clinician, tell them what you plan to do, and follow the limits they give you.
+Bed {0}
+Before your first workout
+Best
+Best:
+Bible stories
+Bible stories, read by Grace
+Birth Year
+Block the host
+Block this person
+Block this person?
+Blocked people
+Blocked people's posts, comments, notes, names and rooms are hidden on this phone. They aren't told.
+Blocking is on. Nothing you browse is read or stored.
+Blocking on iPhone uses Apple's Screen Time, which Apple has to approve for HolySteps first. Everything else in Freedom works today.
+Blocking whole apps comes with Complete. Site blocking is free.
+Blood-vessel problems are one possible cause, but ED by itself does not diagnose heart disease or predict when an event will happen.
+Bottom (80)
+BP: {0}
+bpm · usual
+Breathe, and set your daily listening times
+Bring HolySteps to your church: contact us
+Bring in temperatures a smart thermometer app saves to Apple Health, or the nightly wrist temperature from Apple Watch or an Oura ring. HolySteps only reads them.
+Bring in your period history?
+Bring it in
+Bring waking temperatures from Apple Health
+Bring your data
+Bringing back your plan…
+By tapping “I agree” you confirm you are at least 18 years old, accept both documents, and agree that HolySteps may collect the health information you choose to log (such as cycle, pregnancy, mood and activity) to run the features you use, as described in the Consumer Health Data section of the Privacy Policy. You can withdraw this at any time by deleting the data or your account.
+Call right away, whatever the timer says, if your water breaks, you have bleeding, the baby moves less, you have constant severe pain, or you are before 37 weeks and having regular contractions. If you've given birth before, live far from the hospital, or had a C-section, your provider may want you in sooner. Follow their numbers. In an emergency, call your local emergency number.
+Call your local emergency number if you're in danger.
+Call your local emergency number now if you have chest pain, shortness of breath, back pain, numbness or weakness, vision changes or trouble speaking.
+Call {0} if you're in danger.
+Calm check is for your own reflection and wellness. It is not a medical device and does not diagnose or monitor any condition. Readings stay on this phone. If you feel unwell, chest pain or a racing heart that won't settle, contact a doctor or emergency services.
+Calories are the total your body used while walking, including what it burns at rest.
+Camera access is off
+Camera ready
+Can't say it out loud? Tell my partner ›
+Change the apps and websites you chose
+Change the waiting time to
+Change your photo
+Chat is turned off
+Check for a fever
+Check in by {0}
+Check in, or connect a ring or watch, and you'll get a readiness number each morning.
+check-ins
+Checkups & self-checks
+Cheer
+Cholesterol: {0}
+Choose 2
+Choose another
+Choose apps, categories or websites that won't open while blocking is on. Removing one waits like turning something off.
+Choose exactly two plans to continue.
+Choose exactly two plans.
+Choose one plan, any two, or Complete. Your home screen shows only the areas you use.
+Circle
+Clue: tap the menu (☰), then Settings, "Download my data" and "Request data". Copy the password Clue shows you. Clue emails a download link that expires after 72 hours, so save the zip to Files right away, then pick it below and type the password when HolySteps asks.
+Code accepted. Waiting for her to confirm it's you. Tips start once she does.
+Coming from another app? Bring your periods, journal, baby log or streak with you
+compared with your usual
+Complete, Choose 2, Faith, Fitness, Women's Health, Men's Health, Couple and Family are billed through your Apple ID at the price shown and renew automatically for the same length unless you turn off auto-renew at least 24 hours before the current period ends. Manage or cancel any time in Settings on your iPhone, under your name then Subscriptions.
+confidence
+Confirm I'm 18 or older
+Confirm new password
+Confirm password
+Confirm your recovery email
+Confirm your recovery email again
+Connect to the internet once to download these books.
+Connected to Apple Health
+Continue (7 more)
+Contraction ended
+Contraction started
+Coughs
+coughs marked
+Couldn't cancel right now. Check your connection and try again.
+Couldn't connect — check your internet connection and try again.
+Couldn't create the group. Check your connection and try again.
+Couldn't do that right now. Check your connection and try again.
+Couldn't get a code. Check you're online and try again.
+Couldn't leave this group.
+Couldn't leave. Check your connection and try again.
+Couldn't load this plan from the App Store. Check your connection and try again.
+Couldn't post in this circle.
+Couldn't post your reflection.
+Couldn't post. Check your connection and try again.
+Couldn't process that photo. Try another one.
+Couldn't reach the App Store. Check your connection and try again.
+Couldn't save the goal.
+Couldn't save your two plans. Try again.
+Couldn't send the request. Check your connection and try again, or email support@holysteps.org.
+Couldn't start the circle. Check your connection and try again.
+Couldn't start the group. Check your connection and try again.
+Couldn't upload your photo. Check your connection and try again.
+Couldn't verify that purchase with Apple. Try again.
+Couldn't verify that purchase. Try again.
+Counted from the steps you already take. Nothing extra to turn on.
+Couple and Family can be shared with the people in your Apple Family Sharing group.
+Crisis help: call your local emergency number, or reach out to a crisis line where you live.
+Current streak
+Cycle length: average {0} days, shortest {1}, longest {2} ({3} cycles)
+Cycle summary for my doctor
+Daily Bible quiz
+Daily breath break
+Daily ratings chart
+day {0}
+Day {0} done · the next one opens tomorrow
+Day {0} of 30
+Day {0} of 7
+Day {0} of about {1}
+Day {0} of learning. Keep checking in: the more days it sees, the more it can tell you about what helps you.
+Day {0} of {1} · {2} readers
+Day {0} opens {1}.
+Day {0} since your last period · cycles can shift now, so dates are a rough guide
+Day {0}: {1}
+Days 1 to {0} are free. The rest of the readings and prayers come with the Faith plan. Your walk and your steps count either way.
+Days a dose was missed:\u0020
+Days you took every dose:\u0020
+Daytime fatigue: {0}/5
+Deep plan
+Delete sermon
+Delete this day
+Delete this reminder
+Dismiss
+Do this
+Done for today 🙌
+Done today
+Done {0}
+Done!
+Drink water, move, bedtime and medicine
+Due date
+Due date {0}
+Due {0} · {1}
+Due {0} · {1} days past
+Due {0} · {1} days to go
+Duel ended
+Duration: {0} hours
+Each chapter opens in the HolySteps Bible.
+Each kind is asked for only when you turn on the feature that uses it.
+Each medicine at its own times, with a Taken button. Set them up in Health helper.
+Earlier
+Email recovery is off.
+Email recovery is on
+Email recovery is on. If you lose your phone and your code, enter this email on a new phone to restore.
+Email recovery is on. If you lose your phone, password or recovery code, enter this email on a new phone to get back in.
+Empty at least every 12 hours. Wash hands before and after; rinse and reinsert.
+Encourage
+Encrypted backup
+End the duel
+End this walking goal
+End-to-end encrypted by Apple and on your own devices only, so a new iPhone with your Apple ID can restore. HolySteps never sees it.
+Energy today
+Enter a valid email address.
+Enter an email you'll keep. We'll send a code to confirm it's yours.
+Enter the 24-character recovery code you saved when you turned on backup. This replaces what HolySteps has on this iPhone with the backup.
+Enter the 6-digit code from the email.
+Enter the 6-digit code we emailed to {0}.
+Enter the 6-digit code we emailed to {0}. If this email isn't set up for recovery, no code will arrive.
+Enter the email you set up for recovery. We'll send a one-time code.
+Enter your email.
+Erase
+Erase everything learned
+Erase everything learned?
+Every day at {0} · tap to change
+Every prayer is planted here. It grows as you keep praying and blooms when God answers.
+Every workout, filtered by where you are
+Everyone's steps from today count toward it.
+Everything in Freedom stays on this phone, encrypted with a key that never leaves it. It's left out of backups, so it won't move to a new phone.
+Exercise
+FAITH
+Faith Chat, the Adaptive Coach's daily note and journal reflections are written by an AI service. To write a reply, HolySteps sends these to its server, which passes them to Google (Gemini) and Groq:
+FAMILY FAITH RELAY
+fast
+Fast type
+Featured
+Feeds, sleep, diapers and growth in a few taps
+Feeling low, anxious or not like yourself for more than two weeks is common and treatable. Tell your doctor or midwife. If you ever think about harming yourself or your baby, call your local emergency number now, or reach out to a crisis line where you live.
+Fever check
+Fewer symptoms
+Fewer than 10 movements in 2 hours. Call your provider or labor and delivery now. Don't wait.
+Finding your location…
+Finish and save
+Finish syncing your backup key
+Finished ✓
+First baby
+First day of last period
+first trimester
+Flexible
+Flo: Flo gives your data on request. In Flo, open Help, then Contact us, and ask for a copy of your data. It arrives as a text or JSON file. Save it to Files and pick it below.
+Follows CDC guidance. Your clinician's instructions come first.
+Food-fast timers are for adults 18 and older. You can choose a non-food fast instead: pause social media, entertainment, or another habit and use that time for prayer. Add your birth year in Profile if you're an adult.
+Food-fast tracking is for adults 18 and older. Choose Non-food fast, or add your birth year in Profile if you're an adult.
+for
+FOR YOU NOW
+For your doctor
+Forgot your code? Use email recovery
+Found {0} periods, from {1} to {2}. Periods already in HolySteps stay as they are.
+free
+Free forever: the whole Bible to read and listen to, this week's sermon, steps and walks, the daily devotional, reading the prayer wall, worship songs, Scripture duels, Freedom support, period tracking, a safety circle with SOS. Groups and circles come with any plan; your church with Complete.
+Free on the App Store
+Free shows your last 7 days. Everything you wrote is safe on this phone, and any plan opens your whole journal.
+Fresh soil, ready for your first prayer
+Friend streak ended.
+Friend streaks
+from
+from Apple Health
+From photos
+From what you do and log in the app: your check-ins, prayer, walks, journal, sleep and cycle. It's worked out on this iPhone and never leaves it.
+From your answers. Everything above is yours free; these add more.
+General guidance, not medical advice. Your doctor knows your situation best.
+General information, not a medical device or a diagnosis.
+General information, not a medical device or a diagnosis. Your doctor or midwife's instructions come first. In an emergency, call your local emergency number.
+General information, not medical advice.
+Genesis 1 is {0} steps away
+Gentle nudges for the things that matter most. Each one is off until you turn it on.
+Get an AI-written plan for today →
+Get morning light on a few days and Apple Health will show whether you sleep better after them.
+Getting an accurate reading
+Getting ready…
+Good at:
+Gospel
+Got your recovery code. It's filled in below.
+Grace and Michael, the narrators, are computer voices.
+Grace's reading of this prayer isn't on this phone yet. Connect to the internet and try again.
+Grace's recording couldn't be loaded. Check your connection and try again.
+Grow together
+Guidance as of {0}.
+Guidance for each stage of your child's development. What they actually need from their father right now.
+Guided Prayer
+Hand your phone to someone you trust and let them type a 6-digit code only they know. With it, they can turn blocking off for you at once. Without it, the wait still works.
+hard moments
+Hardest day:
+Hardest time:
+hasn't chosen to share any progress. You can still encourage them.
+Hasn't done today's {0} yet
+Headache on
+Headache or migraine today? Log it
+Headaches & migraines
+headaches on {0}% vs {1}%
+Health summary for my doctor
+Heavy flow logged on {0} days
+Height {0} ft {1} in
+Her code ended. Ask her for a new one.
+Here's my HolySteps partner code. Open HolySteps, go to Partner coaching, tap "I have a code" and enter it.
+Hide this
+Hide this support?
+high
+higher before your period
+HISTORY
+HolySteps also tries again by itself when you open the app or come back online.
+HolySteps Complete
+HolySteps couldn't save that right now (error {0}). Try again in a moment.
+HolySteps deletes the copy it could open. Your backup still works with your recovery code — but if you lose that code, no one can restore it.
+HolySteps found subscriptions outside one Apple subscription group, so it will not start overlapping billing. Change the plan in Apple's subscription manager.
+HolySteps is not a medical device. Talk to your doctor about all screening decisions.
+HolySteps link
+HolySteps never changes or deletes anything else in Apple Health.
+HolySteps no longer has Screen Time permission. Turn it back on to protect this phone again.
+HolySteps notices patterns; it doesn't know why they happen and it never diagnoses. If something worries you, talk to your doctor.
+HolySteps uses Apple Health to count your steps and sleep, show the readings from your ring or watch, bring in temperatures and period history when you ask, and save how you feel after prayer.
+HolySteps wasn't allowed to read temperature in Apple Health.
+HolySteps will stop period predictions, fertile days, pregnancy weeks and baby prompts, and show gentle recovery support instead. This stays on this phone and is never shared with a partner or a circle.
+HolySteps works with Apple Health, the Health app on your iPhone. You choose each kind of data it may use.
+Home blood pressure report
+Home readings help your doctor; they don't diagnose. Categories follow the 2025 AHA/ACC guideline. In an emergency, call your local emergency number.
+Honest answers only. Every check-in counts.
+Hot flashes:
+How fast Grace and the other voices speak. The Bible reader has its own speed.
+How full was it?
+How many days?
+How often
+How to close HolySteps
+Hymns and worship songs to fill the quiet with something true.
+I already prayed today
+I did it outside the app
+I drank one
+I prayed for you today.
+I'm OK, 15 more min
+I'm really glad you told me. You don't have to carry this alone.\u0020
+I've given birth before
+Identity crises hit hardest at career transitions, job loss, and retirement. These five questions are your anchor.
+If grief feels unmanageable, please reach out to a counselor, or to a crisis line where you live.
+If it's an emergency, call your local emergency number now.
+If this came on suddenly, is the worst of your life, or comes with weakness, confusion or trouble speaking, call your local emergency number.
+If you lose this phone and your recovery code, enter {0} on a new phone and we'll help you restore.
+If you subscribed on another device or another platform, manage or cancel it where you subscribed.
+If you're going through something heavy right now, please also talk to someone today: a friend, a pastor, or a counselor. If you're in danger, call your local emergency number, or reach out to a crisis line where you live.
+If you're having thoughts of hurting yourself or that life isn't worth living, call your local emergency number now, or reach out to a crisis line where you live. If days like this come before your period, tell your doctor: there is treatment that helps.
+If you're late:
+If your other app or your watch shares with Apple Health, bring the periods and waking temperatures in from there.
+Illustration of a baby at week {0} of pregnancy.
+In an emergency, call your local emergency number.
+In dads it often looks like this
+in {0} days
+In {0} · {1} of {2} chapters
+Indoor walks use your steps and stride to estimate speed and distance ({0} {1} a step).
+Insights appear once there are at least 3 days with and 3 days without a habit (like prayer, a workout, or good sleep) and a real difference between them.
+Intensity: {0}/10
+Invite (code {0})
+Invite your friend
+iPhone needs your OK in Screen Time for blocking to work. Nothing was turned on.
+Iron sharpens iron. Weekly questions to ask your accountability partner — or to bring to any trusted man.
+It goes to HolySteps' server, which passes it to Google (Gemini) and Groq, used only to write the reply. Your period dates, symptom logs and pregnancy details are never sent.
+It goes to the HolySteps team and the circle's moderator can remove it. They aren't told who reported it.
+It will finish when you're back online.
+It's common and treatable — call your doctor. Dizzy, faint, short of breath, or chest pain? Get emergency care now.
+It's used only to write the reply. Nothing is sent until you tap Allow, and you can turn this off any time in Profile, under Faith and content.
+Joel's recorded sermons are part of the Faith plan. This week's sermon is free.
+Joel's recording couldn't be loaded right now.
+Join a friend streak
+Join a safety circle
+Join me on HolySteps! Tap to join, or open HolySteps and enter this code:
+Join my HolySteps circle: {0}
+Join my HolySteps Cycle Circle. Open Cycle, then Cycle Circles, tap "Join with code" and enter it.
+Join my HolySteps group. Open Faith, then Groups, tap "Join with code" and enter it.
+Join my HolySteps safety circle: open Profile, then Safety circle, tap Join with code and enter it.
+Join our family's HolySteps relay: {0}
+Join {0} in HolySteps: open the baby tracker, tap Share, then Join, and enter this code:
+Joining a group needs a plan.
+Joining a reading group needs a plan.
+Joining someone else's baby? Enter their code
+Keep a prayer streak with me on HolySteps! It grows on days we both pray or read the Bible. Or enter code {0}.
+Keep it private: anyone with it can see and add to the baby's log.
+Keep logging. Patterns show up after about two weeks and a few headaches.
+Keep my code in iCloud Keychain
+Keep one streak with a friend. It grows only on days you both pray or read the Bible in HolySteps, so you keep each other going.
+Keep playing
+Keep praying for
+Keep tapping each day. With the baby's nights logged too, you'll see how sleep is affecting you.
+Keep walking
+Kids
+Kilometers (km)
+Kind
+LAST CHECK-IN
+Last check-in {0}: short check, doing okay
+Last check-in {0}: {1} ({2})
+Last check-in:
+Last night:
+Last period
+Last seen {0} min ago
+Last time: {0} reps. Next: try one more rep on each set.
+Last week's step from\u0020
+Lasts
+lb (0 = body)
+Leagues open in a moment.
+Learn from how I use HolySteps
+Learning for {0} days
+Leave duel
+Leave it off to keep the strongest privacy: then only your recovery code can ever open your backup.
+Leave this duel?
+Leave your circle?
+Length and head (inches)
+Library
+Like: Walk to Jerusalem
+Listen from this verse
+Listen now
+listened
+Listening since
+Live · {0} km
+Living with PCOS, endometriosis, PMDD, thyroid or another condition? Personalize your tracker in Profile → Health Profile.
+Loading the App Store price…
+Log headaches to see if they line up with your period.
+Log how you feel for {0} days
+Log mood, energy, clarity and peace each day. After a few days you'll see charts, your best days, and how prayer, sleep and movement actually affect you.
+Log one and HolySteps finds your triggers
+Log sets, reps and weight. You'll see your bests and what to aim for next time.
+Log start
+Log tonight
+Log your fast type, duration, and intention. Tied to your weekly rhythm.
+Log your last period first.
+Log your last results and when to recheck. Heart disease is the #1 killer of men in the US.
+Logged today · {0} in the last 30 days
+Looking for an opponent
+loud
+Made {0} by the HolySteps app from what I logged. It is not a diagnosis.
+Make or join a circle first, so someone gets your SOS.
+Make the night at least four hours long.
+Make the sites and apps that pull you under harder to reach, on this phone. It's a safety net for a hard moment, not a lock.
+Male factor is involved in roughly 50% of infertility cases. Most apps only talk to women about this.
+Manage subscription in the App Store
+Manage subscriptions
+Many of your check-ins have been low. That's worth talking about with someone: a friend, your pastor, or your doctor or a counselor. Depression is common and it gets better with help.
+Mark this day done
+Me
+Meals ›
+Measure the light
+Measure twice a day for 7 days. This week:\u0020
+Measured at home, kept on this iPhone.
+Medicine
+Men are 2–3x more likely than women to have sleep apnea. Untreated, it raises heart disease and diabetes risk.
+Men process loss differently — often through action and silence rather than tears. Both are valid.
+Men's close friendships decline sharply after 30. By 45, many men have no close male friend at all. This costs lives.
+Men's Health plan
+Men's Mental Health
+Messages show up when you open this screen. This isn't an emergency line. If you need someone now, call your trusted person. In a crisis, call your local emergency number or reach out to a crisis line where you live.
+Migraine
+Miles (mi)
+min ago
+Mind tracks
+Missed a pill?
+mom is
+Mood check-in
+Mood logged on {0} days, average {1} out of 5
+Mood {0}/5 vs {1}/5.
+More for hard seasons
+More snoring than usual
+more to unlock
+Morning and evening. Skipped when you've already measured.
+Most adults do well with water through the day, a palm of protein at each meal, and half the plate vegetables and fruit (MyPlate).
+Most often when you're
+move with mindful form
+Move with Purpose
+Moved to {0} this week. Every step still counts.
+My prayer garden
+My prayer garden on HolySteps
+My pregnancy has ended
+My reminders
+My week with HolySteps
+Name (e.g. Vitamin D)
+Name one good gift today
+Name:
+Names stay on this phone and off the lock screen. Tap Taken in the reminder or here.
+Near {0}
+near {0}
+Need to talk to someone now?
+Needs at least 3 rated days in the week before a logged period, and 3 other days. Keep rating each day, ideally for 2 full cycles.
+Never your note, your commitment, or anything else in Freedom. If you share your streak, your partner will see it start over after a slip.
+new
+New best on
+New or persistent erectile dysfunction (ED) can sometimes be associated with cardiovascular risk, diabetes, medicines, hormones, stress, sleep, or other causes. It is worth discussing with a qualified clinician.
+Next check: {0}
+Next reminder
+next {0}
+Next, iPhone asks which kinds of data HolySteps may use. You choose each one, and you can change your choice any time in the Health app or in Settings, under Health, then Data Access & Devices.
+Next:
+next:
+Next: stay at {0} and add a rep, working up to {1} on every set.
+next: {0}, {1} km away
+nights
+no check-in
+No check-in yesterday. Did you do it?
+No HolySteps purchases were found for this Apple ID.
+No library music yet. Worship music added in the HolySteps console shows up here.
+No name
+No period history was found in that file. If it came from Flo, make sure you picked the data file Flo sent, not the email.
+No topic matches
+No winner, and ratings don't change.
+No, I missed it
+None chosen
+Not a diagnosis. If you have high risk or symptoms, ask your doctor about a sleep study.
+Not a method of birth control. Cycles shift, sperm can live up to 5 days, and no day is fully safe.
+Not medical advice. Call your local emergency number for a sudden, severe "worst ever" headache, or one with weakness, confusion, trouble speaking, vision loss, a stiff neck with fever, or after a head injury. If you're pregnant or gave birth in the last year, a headache that won't go away or comes with vision changes or swelling can be preeclampsia: get care right away.
+Not medical advice. HolySteps doesn't diagnose or treat any condition.
+Not medical advice. If you have been trying to conceive for 12 months without success (6 months if your partner is over 35), ask your doctor for a semen analysis.
+Not medical advice. If you're in crisis or in danger, call your local emergency number, or reach out to a crisis line where you live.
+Not medical advice. If you're worried, call your doctor, whatever the number says.
+Not medical advice. These are personal notes to bring to your doctor.
+Not seen yet today.
+Notes and outline
+Notes:
+Nothing clear yet. A pattern shows up once there are at least 5 days on each side and it holds in both your earlier and later weeks, so check in each day and it will come.
+Nothing here points to depression right now. Check in again next month — or any time things feel heavy.
+Nothing logged in these days yet.
+Nothing matches
+Nourish today
+now
+Number
+of
+of 27
+of 40 weeks
+of 7 evenings
+of 7 mornings
+of 7 · your week
+of {0} reps
+off
+Off unless you turn it on. When it's on, HolySteps adds these to what it sends the AI service that writes your coach notes, chat answers and journal reflections:
+Off · allow Apple Health
+OK
+On a call with HolySteps? Get a one-time code to read out, so we know it's really you.
+on duty
+on this phone only
+On · logs snoring, talking and loud noises overnight when a sleep story starts · stays on this phone
+One more step: open Settings › General › VPN & Device Management › DNS, and choose HolySteps.
+One photo a day in the same light, with a note or two. Compare any two days, and see how your skin follows your cycle. Photos stay on this iPhone only: never uploaded, never backed up.
+One thing you're grateful for
+Only a short supportive note and a general phase label are sent, plus your predictions if you turn that on. Never your symptoms, mood, or exact dates. It's sealed on your phone so only your partner's phone can read it.
+Only period dates and cycle length come in from these files. Symptoms and moods stay in the old app, so export them there first if you want to keep them.
+Open About you
+Open headaches
+Open HolySteps to see where they are. If they may be in danger, call your local emergency number.
+Open HolySteps to see where they are. If they may be in danger, call {0}.
+Open journal
+Open the Health app
+Open the new-parents check-in →
+Open this link?
+Open today's plan
+opens the next chapter, from Genesis to Revelation: {0} chapters, {1}. About {2} steps a chapter, wherever you walk.
+Opens your phone's share options, so you choose where it goes. Nothing is sent otherwise.
+Opponent
+OPPONENT FOUND
+Optional — conditions you live with
+Optional — helps pick content for your age
+Optional. It adds matching symptoms to your log, tips and gentler workouts where they help. Kept on this phone only, never shared, and never a diagnosis.
+or
+Or choose one plan
+Or type another exercise
+other sounds
+our baby
+Our family
+Our night plan:
+out of {0}
+Over the last 2 weeks, how often have you been bothered by the following? Private — it stays on your phone.
+Pacing is on. Your budget, morning check and off switch are on Today ›
+Pain (0 none, 10 worst)
+Pain today: {0}/10
+Pain {0}/10
+Password changed.
+Password reset. You're signed in, and your backup is restored. Close and reopen HolySteps to see everything.
+Password reset. You're signed in, but your backup couldn't be restored:\u0020
+Password reset. You're signed in.
+Passwords don't match.
+Paste the code she sent you
+Pediatricians are supposed to ask moms how they're doing at the baby's 1, 2, 4 and 6-month visits. Use those visits: you can talk about yourself too.
+Period and fertile-window predictions will pause, and this tab will show your week-by-week pregnancy guide instead. Your logs are kept, and you can switch back anytime.
+Period predictions will pause until your period returns, and this tab will focus on recovery after birth. Your logs are kept, and you can switch back anytime.
+Period starts:\u0020
+phase
+Photo
+Pick a challenge below and commit to it. Finish it to earn 100 points.
+Pick a plan
+Pick a plan, invite friends with a code, and read the same chapters each day. Tick off your day and share a short reflection.
+Pick all that apply — a pad as backup with a cup or tampon is fine.
+Pick any two personal plans. One subscription, one renewal date.
+Pick what's on your heart and listen to a sermon about it, with what the Bible says and how real people got through it.
+Picked for now
+Plan and account
+Plant a prayer
+Plant your first prayer and watch it grow
+Playing · fades out in
+Playing · stops by morning
+Playing · stops in
+Please update HolySteps
+Point the back camera at the sky (not at the sun).
+Point the camera at a QR code
+Post without my name (as "{0}")
+Posting, praying along and comments require adult confirmation and a plan.
+Practical guidance with no faith content.
+Pray and talk together in one of your circles
+Prayer answered
+Pregnancy mode is on: the Today tab shows your week, and period predictions are paused.
+Pregnant, or feeling unwell right now (like a cold or fever)? Check with your doctor or midwife first, and wait until you feel better.
+Pregnant? Turn on week-by-week updates. Your due date comes from the first day of your last period (40 weeks), or enter the date your doctor gave you.
+Premium
+Press and hold the HolySteps icon and tap Need help now, or open Freedom in the Faith tab.
+Press and hold the HolySteps icon and tap Need help now. It opens the guided session straight away, even when Freedom is locked.
+Private · On-device
+Private, on your phone. Nothing is shared.
+Protein
+Psalm 119:11
+Psalm 34:18 (KJV)
+Purchasing…
+Put your phone on the nightstand, plugged in, and HolySteps logs the sounds you choose through the night, plus any loud noises.
+QR code
+QR code for the invite
+Quick Access
+Quick log
+Quiet and settled from about
+Rain, waves or a soft hum. They keep playing with the screen off and fade out when the timer ends.
+Ranges from the American Heart Association, the ADA and NIH. Your doctor knows your full picture.
+Rate your relationship with your partner this week in each area (1 = needs work, 5 = thriving).
+Re-enter your password
+read by Grace
+Read the Bible with me on HolySteps. Open Faith, then Reading together, tap "Join with code" and enter it.
+Read this to the person helping you:
+Read:
+Readiness today
+Reading stays available. Posting and reactions are for adults 18 and older.
+Real, true-to-life stories of people who went through the hard thing you're carrying, and how, in time, it worked out. Settle in and listen.
+RECENT
+Recent readings
+Recordings
+Recovery email
+Reflect
+Reflecting on this week's sermon:\u0020
+Reflections on this day
+refresh
+Reinstalled HolySteps?
+Remind at
+Remind every
+Reminder
+Reminders for the pill, patch, ring, shot, IUD, or implant — private, free, on your phone only.
+Reminders never show the medicine's name on the lock screen. Ask your pharmacist before changing how you take a medicine.
+Remove last time
+Report or block
+Reps
+reps
+Resend code
+Resend code ({0}s)
+Rest your fingertip gently over the back camera and the flash, and keep still for 30 seconds. Your phone reads your heart rate and how much it varies from beat to beat, a sign of how settled your body is.
+resting
+Restore from a recovery code
+Restore the backup it opens, or turn on a new backup to start fresh.
+Restore with email
+Restore your backup?
+Ride it out with me
+Rings & watches only reads. It never writes to Apple Health or changes your data there.
+Rings & watches: heart rate, HRV, blood oxygen and workouts
+Risk level:
+Room name
+Saint Spotlight
+Save check-in
+Save this walk?
+Save {0}%
+saved
+Saved on this phone when you leave. Notes stay on this phone only, so deleting HolySteps removes them: share or export them to keep a copy.
+Screen Time permission for HolySteps was turned off on {0}. Turn it back on to protect this phone again.
+Scripture for grief
+Scripture is from the King James Version, read word for word. Write your answers to each study's questions in your Faith Journal.
+scripture reflections
+second trimester
+See all plans
+See all ›
+See and unblock people you've blocked
+See every pattern with the Women's Health plan
+See how your heart rate variability compares on days you pray or read the Bible and days you don't.
+See my result
+Send code
+Sending SOS in {0}… tap to cancel
+Sends an SOS with your location to your circle after 5 seconds
+Sermons can bring comfort and hope, but they don't replace care from a doctor or counselor. If what you're feeling lasts more than two weeks or gets in the way of daily life, please talk to one.
+SERMONS FOR WHAT YOU'RE FACING
+servings (palm-sized)
+Session transcript
+sessions
+Sessions and talks, read by Grace
+Sessions and talks, read by Grace. Practical, with no faith content; talks list their sources.
+Set a fast, track it, and pray through it.
+Set a walking goal for the group
+Set when you signed up
+Set your baby's sex to compare with the WHO growth charts.
+Set {0} of {1}
+Seven quick questions to check it's safe for you to be more active. Your answers aren't saved or sent anywhere.
+Share a walk
+Share as image
+Share for
+Share my cycle summary
+Share my doctor summary (PDF)
+Share my garden
+Share my spreadsheet (CSV)
+Share questions with your partner
+Share report
+Share something with the circle
+Share testimony
+Share the invite again
+Share the summary (PDF)
+Share this only with HolySteps support if they ask for it.
+Share useful cycle context with your husband, or pause the tracker after a loss
+Shared
+She has paused sharing for now.
+Short, sourced, and never a sales pitch.
+Show all
+Show my numbers to my groups
+Shows a plain notepad icon on your home screen. The name under it still says HolySteps, as iPhone requires.
+Sign out?
+Signed in, and your backup is restored. Close and reopen HolySteps to see everything.
+Signed in, but your backup couldn't be restored:\u0020
+Signed in.
+Signed out
+Signed out. Sign in again to keep your account on this phone
+Since {0} · prayed {1}×
+sittings
+Skip, keep my code in iCloud Keychain
+Sleep story
+Sleep: {0} a night on average ({1} nights from Apple Health)
+Small private circles, up to 12 women, by invitation. Share what helps with endometriosis, PCOS, trying to conceive, pregnancy or perimenopause.
+Smart features are AI, not a person, and not therapy or medical advice.
+Smart features are off in Profile, so nothing you write is sent to the service.
+Someone came through this, and so will you
+Something went wrong with that purchase. Try again.
+SOS sent to {0} {1} in your circle. If you're in danger, call your local emergency number now.
+SOS sent to {0} {1} in your circle. If you're in danger, call {2} now.
+Source:
+Spoken guidance for anxiety, PMS/PMDD, postpartum, grief, burnout and self-worth. Read by Grace. Private, on your phone.
+Spoken guidance for depression, anger, grief, burnout, and recovery.\nBuilt for how men actually experience these things.
+Spotting
+Start a circle with friends, or join one with a code someone shared with you.
+Start a circle, or join one with a code someone sent you.
+Start a new bed?
+Start a {0}-hour fast
+Start around 28 weeks, or earlier if your provider asks. Count at about the same time each day, when your baby is usually active. Tap once for each kick, roll, swish or jab (not hiccups), and stop at 10.
+Start counting
+Start duel
+START HERE · FREE
+Start new bed
+Started today, we'll take gentle care of you 🌹
+started {0}
+Started {0}. It's always on: every step you take counts, whether you record a walk or not.
+Starting a group needs a plan.
+Starting a reading group needs a plan.
+Starting the duel…
+Starting this needs a HolySteps plan on this iPhone's account. Open Profile → Plans to start one or redeem a code.
+Stay out:
+Steps come from Apple Health. Each day counts up to 15,000 steps here.
+Steps: about {0} a day on {1} days with steps
+Stop allowing
+Stop and get help at once if you feel chest pain, severe shortness of breath, or faint during exercise. In an emergency, call your local emergency number.
+Stop blocking
+Stop if a stretch worsens pain. Get urgent medical help for new bowel or bladder trouble, numbness around the groin, major weakness, fever with back pain, or pain after a serious fall. Talk with a qualified clinician about persistent or radiating pain.
+Stopped sharing
+stops
+Stories from Scripture about what you might be going through.
+Stories, sounds and your night
+Story
+Strength log
+Subscribe
+Suggested steps today: {0}
+Summary for my doctor (PDF)
+Support from women who get it
+Swipe up from the bottom of the screen and pause, then swipe HolySteps up and away. On an iPhone with a Home button, double-click it instead. Then tap HolySteps on your Home Screen.
+Switch to postpartum mode?
+Switch to pregnancy mode?
+Symptom severity rated on {0} days, average pain {1} out of 10
+Symptoms logged on {0} days. Most often:\u0020
+Take 2 readings 1 minute apart and add both; they count as one sitting.
+Take a temperature with a digital thermometer and log it here. HolySteps tells you what it means for that person's age, and when to call the doctor.
+Take it easy
+Taken right after waking, before getting up (also counts toward my fertility signs)
+Talk to your doctor first
+talking
+Tap one and the right audio starts.
+Tap to choose
+tap to edit
+Tap when one starts and again when it ends. Time apart is counted from the start of one to the start of the next.
+Tap when you put a fresh one in
+Tell
+Tell me when a few rough days in a row mean it's time to ease off
+Tell the coach how you slept and what's weighing on you; it shapes today's plan.
+Test purchases (TestFlight or Xcode) don't unlock plans here.
+Thank you. The HolySteps team will look at it.
+Thanks for being honest. A few more questions will give a clearer picture.
+Thanks. The HolySteps team will look at it.
+That circle is full (12 members), or joining it needs a plan.
+That circle is full, or joining it needs a plan.
+That code didn't work. Check it, or ask them for a new one.
+That code has already been used, or it was turned off.
+That doesn't look like a photo. Try another one.
+That file couldn't be opened, or it is larger than 8 MB.
+That photo's too large. Try another one.
+That plan isn't available from the App Store right now. Try again in a moment.
+That the two of you are paired, the items above that you switched on, and your messages, sealed so that only your two phones can read them. Ending the partnership deletes your shared items and messages, and deleting your account removes them too.
+That was slower than your usual. If baby's movement seems less than normal, call your provider. Don't wait until the next day.
+That zip couldn't be read. Unzip it in Files and pick the JSON or CSV file inside.
+The backup on our server is deleted, and your recovery code stops working.
+The coach never diagnoses. If something feels wrong with your body, talk to your doctor.
+The code works for 15 minutes. Check spam if it hasn't arrived.
+The code works once and expires soon.
+The code {0} will stop working, so nobody can join with it.
+The daily habit
+The date is removed from this phone and regular tracking returns. You can come back to it from the More tab.
+The duel begins when you both tap Start.
+The duel ends for both of you. No one wins and your rating doesn't change.
+The helper watches your sleep, energy and steps, and tells you when a few rough days in a row mean it's time to ease off.
+The Jesus Prayer
+The last {0} days, made {1} by the HolySteps app from what I logged. It is not a diagnosis.
+The recovery code from your earlier install is still on this iPhone. Restore your backup with it, or dismiss it to start fresh.
+the rest of the cycle
+The room has ended.
+The service didn't answer. Try again in a moment.
+The walk has ended. You covered {0} of {1} km.
+the week before
+The Women's Health plan adds every phase insight and a 90-day report.
+them
+These are predictions from her last period, every cycle varies.
+These can be signs of heavy menstrual bleeding:
+These hymns are recordings added by HolySteps and streamed, so the first play needs a connection.
+They
+They may have left. You can keep waiting or end the duel; no one loses rating.
+Think of family, friends, neighbors, people from church or work. Most people want to help but don't know how.
+Thinking about ending your life?
+third trimester
+This account's saved key is from before — finish with your recovery code to pick it back up.
+This asks us to permanently erase your profile, your posts and group memberships, and your redeemed-code links from our servers within 30 days. It can't be undone once processed. Data on this phone stays until you erase it here or delete the app, and an App Store subscription must be canceled in Settings, under your name then Subscriptions.
+this baby
+This bed is kept as a keepsake with every answered prayer in it. Prayers you're still praying for move to the new bed and keep their growth.
+This build isn't connected to HolySteps accounts. Please update the app.
+This can't be changed in the app. If it was set by mistake, email support@holysteps.org and we'll fix it.
+This invitation was made on another phone. Revoke it and invite again from here.
+This invite can't be opened in this version of HolySteps.
+This is a record to show your doctor, not a diagnosis. Severe pain, symptoms that disrupt work or relationships, or any thoughts of hurting yourself are reasons to get care. In a crisis, call your local emergency number or reach out to a crisis line where you live.
+This is a screening, not a diagnosis (PHQ-9).
+This music is added by HolySteps and streamed, so the first play of a song needs a connection.
+This phone already has 6 babies. Remove one first.
+This phone can't follow your breathing.
+This phone forgets the username and password link. Your data and encrypted backup stay exactly as they are — signing in again with the same username and password picks the account back up.
+This phone isn't signed in to @{0}. Sign in again with its password to pick it back up.
+This purchase belongs to another HolySteps account. Sign in to that account, or release it there first, then tap Restore purchases here.
+This removes every baby and entry saved on this phone. It can't be undone.
+This removes every period date, flow and symptom log, sign, headache log, prediction, pregnancy detail, birth control and period product setting, and their reminders, from this phone. It can't be undone. Download a copy first if you might want it. To stop what Partner Coaching shares, end Partner Coaching too.
+This version is too old to keep working. The update is free and keeps everything you saved.
+This week at home
+This week {0}, last week {1}.
+Three questions, about 30 seconds. Everyone gets the same three today.
+Time for your {0} medicine.
+Time spent moving, from your phone (last {0} days).
+Time {0}
+times
+Times and loudness only. No sound was kept for this list.
+Tip: press and hold the HolySteps icon for this any time.
+Tip: start a sound, then a sleep story. The story plays over it.
+Tip: take a screenshot of this, or share it with someone you trust, so it's there when you need it most.
+Tip: whoever is off duty sleeps somewhere they can't hear the baby, with earplugs or a fan on. Swap the order every few nights if that's fairer.
+to
+To change what HolySteps may read or write, open Settings, then Health, then Data Access & Devices, then HolySteps.
+To finish, close HolySteps and open it again. Then every screen shows your restored data and settings, and your reminders are set again.
+To protect younger people, public posts, comments, reactions and live voice are adult-only. We sync only an adult-confirmed flag, not your birth year.
+To stay on pace, walk about {0} steps today.
+today
+Today's ACTS Prayer
+Today's Rosary
+TODAY'S STRETCHES
+Today, in one tap
+Today:
+Tonight's story
+Too many tries. Try again in {0}.
+Top (120)
+Top number, last 30 days. Lines at 120 and 130.
+Track
+Track drinks and late nights in Habits ›
+Track how you're doing over time.
+Track with map?
+True stories
+Try this:
+Try:
+Turn off and delete it
+Turn off email recovery
+Turn off email recovery?
+Turn off pregnancy mode?
+Turn on pregnancy mode
+Turn on the ones you want. Your session arrives by itself at that time, and moves toward when you usually listen.
+Turn {0} {1}
+Turning this on also turns on smart features, which send your messages, step count, step goal and today's workout to Google (Gemini) and Groq to write replies.
+Type the code your friend sent you.
+typical
+Unblock
+Unblock all
+Undo last
+Unlock deep personalization — stressors, sleep & journal tone →
+Unlock your cycle
+Until
+Up to 20 walkers at your level, Monday to Sunday. Steps count, plus 1,500 for each day you reach half your step goal. The top 3 move up and the bottom 3 move down.
+Update
+Update HolySteps to get the latest improvements.
+Use AI to write replies?
+Use Face ID or your passcode to open it.
+Use Face ID, Touch ID or your passcode to open it.
+Use HolySteps as you normally do and check in once a day. In about a week, what helps you, your routines and your best times show up right here.
+Use my health info in coaching
+Use smart features
+Use the lowest absorbency you need. Never more than 8 hours — toxic shock risk.
+usual
+Usual period length: {0} days
+Usually
+usually about
+Usually around {0}, {1}
+Verify your recovery email
+VITALITY
+Waiting for your friend to join
+Waiting for {0} to tap Start…
+Waiting for {0}… {1}
+Waiting on approval from Apple. Your plan switches on as soon as it's confirmed.
+Waking temperature on {0} days, cervical mucus on {1} days, positive ovulation tests on {2} days
+Walk Safety is getting ready. Try again in a moment.
+Walk with people watching out for you
+Want to quit smoking or vaping? Ask your doctor, or look for a free quitline where you live.
+Water
+Water, move and bedtime reminders ›
+We haven't been able to send the 6-digit code to {0} yet. Send it now so we can help you get back into your account if you lose your phone, password or recovery code.
+We sent a 6-digit code to {0}. Enter it so we can help you get back into your account if you lose your phone, password or recovery code.
+We sent a new code.
+We'll erase your account and the data linked to it from our servers within 30 days.
+Wear your Apple Watch to bed, or let HolySteps read sleep from Apple Health, to see whether you sleep better after mornings with light.
+Week-by-week updates stop and period predictions come back. If you've had a loss, we're so sorry. Be gentle with yourself, and call your doctor if you have heavy bleeding, fever or severe pain.
+WEEKLY QUESTIONS
+Wellness education, not a diagnosis or treatment plan. Do not start, stop, or change medicine or supplements based on HolySteps. Talk to a qualified clinician — without embarrassment.
+What are you committing to?
+What are you going through?
+What are you using today?
+What HolySteps has learned
+What HolySteps has learned, and your controls
+What HolySteps reads and writes
+What HolySteps reads and writes in Apple Health
+What HolySteps reads and writes, and your choices
+What most babies do by this age, from CDC's Learn the Signs. Act Early.
+What stood out to you?
+What the phone noticed shows under each day in Progress, and in Statistics. It stays on this phone.
+What to do
+What was heard
+What you share here stays on this phone, encrypted. It never shows up anywhere else in HolySteps, and it's left out of backups. You can add a lock and erase it any time.
+What your data says
+What your sleep, steps, prayer, mood, cycle and more say about you, together
+What's due for your age, private on your phone. Information, not a diagnosis — your doctor knows your full picture.
+What's kept
+What's not kept
+When hunger comes, turn it into prayer. {0} hours to go.
+When it's off, the AI still works with what you type into it, your steps and today's workout, and nothing about your health is added.
+When you open HolySteps while you're walking, it offers to track the walk with the map.
+Which one (optional)
+Which screens you open and when, kept for 90 days, so we can fix problems and improve the app. Never health areas, and never anything you write, log, pray or listen to.
+Who has offered to help?
+Whole Bible in a year • {0} {1} · tap to read
+Why (optional)
+Why: body temperature shows a thermometer app's readings here with fever guidance; wrist temperature shows how last night compared with your usual nights.
+Why: your ring or watch's heart rate variability (a common stress signal) lets HolySteps compare prayer days with other days.
+Why?
+Win back your {0}-day streak: hit your goal {1} days in a row, starting {2}
+WISDOM SEASON
+With all three off, HolySteps only notes how loud the night was, loud noises, and when it went quiet.
+Without the camera, go by eye: about 10 minutes in sun, 30 on a cloudy day.
+Workout complete!
+Works on your phone. Never uses your location.
+Works once, until {0}. HolySteps will never ask for your password.
+Worship for this moment
+Worship to lift your head
+Write about it
+Write about your day, what you're feeling, or what God is showing you. You will receive a personalized scripture reflection.
+Write down the passages, what stood out and what you'll carry into your week. If your church posts its sermons in My church, you can follow along there.
+Write it down and keep it somewhere safe. It's the only way to open your backup on a new iPhone. We can't recover it for you.
+Year you were born
+Yes, remind me
+You are {0} km ahead of the daily pace.
+You can change this any time in Profile, under Faith and content.
+You coughed more than usual last night
+You don't have to carry this alone
+You haven't blocked anyone.
+You hit {0} reps on every set at {1}. Next: {2} for {3} reps.
+You keep coming back to this one. Three short questions help it stay with you.
+You left the duel.
+You logged {0} days. Share a summary with your doctor, made on your phone, shared only with the app you pick.
+You reached your goal. Break your fast gently and give thanks.
+You said you'd:\u0020
+You were signed out of @{0} on this phone, maybe because its password was changed. Sign in again in Profile → Account.
+You won't see their posts or comments anymore. They aren't told.
+You'll be checked in automatically once it's done.
+You'll be its moderator. Share the code with the women you invite.
+You'll need it to leave kids mode.
+you're
+You're clear to start. Begin gently and build up slowly. Stop if anything hurts, and see a doctor if you feel chest pain, dizziness or unusual shortness of breath.
+You're invited to {0}
+You're offline, so Joel's recording can't download right now.
+You're offline. Connect to the internet before choosing two plans.
+You're offline. Try again when you're back online.
+You're offline. Your purchase is saved with Apple and will apply automatically once you're connected.
+you're struggling, so they can pray for you or call.
+You're {0} hours in. Ending now won't count as a completed fast.
+You've done this around {0} on {1} of the last 28 days. Want a gentle reminder then?
+You've listened {0} times this week. Three short questions help it stay with you.
+You've logged {0} drinks this week. Drinking more is one of the most common ways depression shows up in dads.
+You've walked {0} min. Save it before you leave?
+Your account is up to date.
+Your averages and every sitting from the last 30 days. You choose who gets it.
+Your backup changed since this account last saved its key. Enter your password once more to keep it in sync.
+Your backup is restored
+Your bests
+Your body is healing, so period predictions are paused. Rest when you can, eat and drink well, and start with short walks. Wait for your doctor's okay before harder exercise. Periods often take weeks or months to return, especially while breastfeeding.
+Your check-ins stay on this phone.
+Your church comes with Complete,\nor a seat on your church's own plan.
+Your church's sermon notes will show here once a leader posts them.
+Your circle is ready. Send the invite to your people.
+Your circle · {0}
+Your cycle data is kept on this phone
+Your cycle is locked
+Your cycle varies, so treat dates as rough estimates.
+Your data is restored. HolySteps also tries again by itself when you open the app or come back online.
+Your device, app version, sign-ins and the city, region and country your connection comes from are always kept to protect your account.
+Your email is saved on this iPhone. Restore your backup in Profile > Backup & restore, then confirm the email there.
+Your emergency number
+Your family, small group or church, together each week: days of prayer, acts of service, devotionals and verses. Your own numbers stay private unless you choose to show them.
+Your fast is complete
+Your first report is ready
+Your friend ended this streak
+Your friend streak
+Your HolySteps account is still connecting. Try this sermon again in a moment.
+Your iPhone's camera can measure how bright it is. Nothing is recorded.
+Your medicine and your readings
+Your message is saved, so just send it again.
+Your mood has been low most days this week. If it keeps up, or it gets heavy before your period each month, tell your doctor. If you are in crisis, call your local emergency number or reach out to a crisis line where you live.
+Your music
+Your opponent
+YOUR PART TODAY
+Your partner's code is set. They can type it here to turn blocking off at once, or to remove the code.
+Your period history can come with you, so your predictions start from what you've already logged. Nothing is uploaded: the file is read on this phone.
+Your plan is back on this account.
+Your practice
+Your practice: {0}
+Your prayer garden
+Your prayers, journal, cycle dates, Bible highlights and notes are stored only on this iPhone, unless you turn on the encrypted backup, which only your recovery code can open. If you add a recovery email, HolySteps keeps a sealed copy of that code and uses it only to help you restore.
+Your recovery code changed, so the copy kept for {0} no longer opens your backup. Confirm the email again to keep email recovery working.
+Your recovery code is in iCloud Keychain
+Your recovery email gets a one-time code, and we fill in your recovery code for you. If you never added a recovery email, sign in on a phone that's still signed in and open Backup & restore to see your code.
+Your routines, reminders and usage history on this iPhone are deleted. Your check-ins, journal and other logs stay.
+Your safe-walk timer is up. Open HolySteps and tap I'm OK, or your circle is told in 3 minutes.
+Your settings (theme, language, reminders, voice and pace, home shortcuts, Cycle lock), prayer list, prayer garden, journals, Bible notes, highlights and bookmarks, devotional and plan progress, streaks and points, sermon notes and reflections, routines, cycle logs, symptoms, temperature, fertility signs, headaches, blood pressure, pregnancy, loss and baby logs, men's and women's care, walks, and your partner and family pairings. Your plan comes back to this account when you restore.
+Your sign-in and purchases (they stay with your account and Apple ID), Apple Health data and step counts, downloaded Bible, voice and sermon audio (download them again), skin journal photos, sleep recordings, and your postpartum check-ins, daily moods and safety plan, which never leave this phone.
+Your SOS couldn't be sent:\u0020
+Your subscription and encrypted backup follow this account to any iPhone you sign in on.
+Your temperatures are already up to date.
+Your testimony stays on this phone unless you share it.
+Your usual
+Your usual safe level: {0} steps (from {1} days without a crash).
+Your walk through the Bible starts over from today. Chapters you opened and read so far are cleared.
+Your walks will show here. Start one from Today.
+Your {0}-day prayer streak ends tonight
+{0}
+{0} (0 none, 3 severe)
+{0} / {1}
+{0} active days
+{0} active minutes toward your 150 this week
+{0} answered
+{0} answers
+{0} breaths a minute
+{0} chapters ready
+{0} check-ins so far.
+{0} check-ins. Averages out of 5: mood {1}, energy {2}, clarity {3}, peace {4}
+{0} day
+{0} days in a row with God. One holy step at a time.
+{0} days past your due date
+{0} days to your due date
+{0} entered your code. Is this your partner? Nothing is shared until you allow it.
+{0} growing · {1} in bloom
+{0} h
+{0} hasn't answered for {1}.
+{0} hasn't checked in
+{0} headache days ({1} migraine), average pain {2} out of 10
+{0} highlight
+{0} in the last 30 days · tap to log or see what sets them off
+{0} left the duel.
+{0} left. Looking for someone else…
+{0} listening
+{0} long
+{0} members
+{0} migraines
+{0} min · {1} steps
+{0} mode
+{0} more goal day{1} in a row wins back your {2}-day streak · by {3}
+{0} more insights with a plan →
+{0} more insight{1} with
+{0} more steps opens {1}.
+{0} mornings in a row
+{0} of the last 28 days
+{0} of {1} chapters · {2} of 66 books · {3} walked
+{0} of {1} days
+{0} of {1} days logged. When you get there, you can share a summary with your doctor and see which patterns show up in your cycle.
+{0} of {1} km together
+{0} prayer focuses
+{0} sent an SOS
+{0} sets of {1} reps
+{0} since the last began
+{0} steps this walk
+{0} studies, read by Grace. King James Version.
+{0} talks, read by Grace. Real research, no faith content.
+{0} total · {1} a day · goal reached on {2} of {3} days
+{0} weeks, {1} days
+{0} words
+{0} {1}
+{0} · {1} min · {2}
+{0}% done
+{0}% of those days had a headache, vs {1}% of other days
+{0}'s {1} checkup is around now. The doctor should ask how {2} doing. Be honest: it's what the question is for.
+{0}'s {1} checkup is in about {2} day{3}. The doctor should ask how {4} doing. Be honest: it's what the question is for.
+{0}/10
+{0}/4
+{0}/5
+{0}/{1} days
+{0}h · {1}
+{0}{1} rating
+{e} Your {m} averages {a} on days {w} vs {b} on days {wo} — {d} points {dir} ({n1} vs {n2} days).
+·
+· started it
+— based on
+— shared from HolySteps
+“The LORD is nigh unto them that are of a broken heart; and saveth such as be of a contrite spirit.”
+•
+•\u0020
+›
+−1 day
+−1 month
+−1 year
+⌚ From a watch, ring or thermometer
+⏰ Due now — it's been over {0} h
+⚑ Report
+⚔️ SCRIPTURE DUELS
+⚠️\u0020
+⚡ The day after a workout your energy averages {0}, vs {1} otherwise ({2} vs {3} days).
+✍️\u0020
+✍️ Let it sink in
+✓\u0020
+✓ Complete
+✓ Doing okay
+✓ Done for today
+✓ This month
+✓ Victory today
+✓ Your answer is in
+✨ Likely fertile window
+❤️
+❤️ BODY
+❤️ From Apple Health
+⭐
+🆘 SOS
+🌙 Night skin temperature
+🌙 Time to wind down
+🌡️  Log a temperature
+🌡️ Log a temperature and see what it means ›
+🌡️ TEMPERATURE
+🌬️
+🌸 CYCLE
+🌸 CYCLE CIRCLES
+🌸 Moving from Flo or Clue?
+🌿 Switch to the Vitality plan
+🍷 Habits today
+🍼 The months after birth
+🎉 Testimony
+🎙️
+🎧 Sounds to fall asleep to
+🏆 WEEKLY LEAGUE
+🏋️ FITNESS
+👑 1 older entry
+👑 Last night's sleep, your resting heart rate and what they mean for today come with the Fitness or Men's Health plan.
+👑 Plans made for you
+👑 See your whole plan: every move, meal and mindset idea, each day. Comes with Men's Health.
+👑 {0} older entries
+👣 Today: {0} steps
+👶 NEW PARENTS
+💊 Birth control
+💊 Medicine reminders
+💜
+💞 PARTNERS
+💧 Food & water today
+💧 Time for a glass of water
+📋 Know your numbers
+📍 Sharing your walk
+📍 You reached
+📖 Bible stories for hard days
+📖 Bible studies
+📖 DAILY DEVOTIONAL
+📖 Read the chapter
+📖 READING TOGETHER
+📖 WALK THROUGH THE BIBLE
+📝 SERMON NOTES
+🔑 Account
+🔒 Any plan
+🔒 Your check-ins, daily moods and safety plan stay on this phone. They're never uploaded, and they aren't in backups. You choose if anything is shared. This is a self-check, not a diagnosis: only a doctor can diagnose postpartum depression.
+🔔 Reminder on
+🔥 It's a flare day
+🕊️
+🕊️ FAITH
+🕊️ TESTIMONY & PRAYER WALL
+🙏 Prayer Request
+🚶 Stand up and move
+🚶 Walking now
+🛡️ SAFETY CIRCLE
+🧠
+🧠 FITNESS
+🧠 MIND
+🩺 For your health profile

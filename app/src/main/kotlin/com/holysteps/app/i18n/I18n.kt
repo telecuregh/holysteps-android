@@ -10,9 +10,9 @@ import java.util.Currency
 import java.util.Date
 
 /**
- * The app's languages. The English text stays in the code; the Spanish table (assets/i18n/es.json) maps each English
- * line to its translation. Text built from parts ("Hi {0}, {1} steps today") is stored as a template and matched at
- * run time, and each part is translated too, so "Next: {0}" with {0} = "Morning prayer" comes out fully in Spanish.
+ * The app's languages. English stays in the code; each certified language pack maps every English line to its
+ * translation. Text built from parts ("Hi {0}, {1} steps today") is stored as a template and matched at run time,
+ * and each part is translated too, so dynamically composed text is translated with its placeholders intact.
  *
  * Every Text() on screen goes through [tr] (see ui/premium/Text.kt), as do notifications, toasts, share text and spoken prompts.
  */
@@ -31,14 +31,14 @@ object I18n {
     ) {
         SYSTEM("system", "Automatic", null),
         EN("en", "English", "en", contentReady = true),
-        DE("de", "Deutsch", "de"),
-        ES_419("es-419", "Español (Latinoamérica)", "es-419", assetTag = "es", contentReady = true),
-        // Spain must remain gated until its own reviewed pack exists; the LatAm pack is not relabelled as Spain copy.
-        ES_ES("es-ES", "Español (España)", "es-ES"),
+        DE("de", "Deutsch", "de", assetTag = "de", contentReady = true),
+        ES_419("es-419", "Español (Latinoamérica)", "es-419", assetTag = "es-419", contentReady = true),
+        // Spain and Latin America remain separate reviewed packs; neither is relabelled as the other region's copy.
+        ES_ES("es-ES", "Español (España)", "es-ES", assetTag = "es-ES", contentReady = true),
         PT_BR("pt-BR", "Português do Brasil", "pt-BR"),
         FR("fr", "Français", "fr"),
         FIL("fil", "Filipino", "fil"),
-        IT("it", "Italiano", "it")
+        IT("it", "Italiano", "it", assetTag = "it", contentReady = true),
     }
 
     private const val PREFS = "hs_lang"
@@ -96,10 +96,20 @@ object I18n {
     fun aiInstruction(): String = aiInstructionFor(lang)
 
     internal fun aiInstructionFor(tag: String): String = when {
+        tag.startsWith("de", true) -> "\n\nIMPORTANT: Reply in natural, warm German as used in Germany (du form). " +
+            "Preserve all medical and safety cautions."
         tag.equals("es-ES", true) -> "\n\nIMPORTANT: Reply in natural Spanish as used in Spain (tú form). " +
             "Do not use Latin-American regionalisms. Preserve all medical and safety cautions."
         tag.startsWith("es", true) -> "\n\nIMPORTANT: Reply in natural, warm Latin American Spanish (tú form). " +
             "Preserve all medical and safety cautions. Quote Scripture from the Reina-Valera 1909 wording when you quote it."
+        tag.equals("pt-BR", true) -> "\n\nIMPORTANT: Reply in natural, warm Brazilian Portuguese (você form). " +
+            "Preserve all medical and safety cautions."
+        tag.startsWith("fr", true) -> "\n\nIMPORTANT: Reply in natural, warm French as used in France (vous form unless the user clearly prefers tu). " +
+            "Preserve all medical and safety cautions."
+        tag.startsWith("fil", true) || tag.startsWith("tl", true) ->
+            "\n\nIMPORTANT: Reply in natural, warm Filipino. Preserve all medical and safety cautions."
+        tag.startsWith("it", true) -> "\n\nIMPORTANT: Reply in natural, warm Italian as used in Italy (tu form). " +
+            "Preserve all medical and safety cautions."
         else -> ""
     }
 

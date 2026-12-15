@@ -1,6 +1,7 @@
 import importlib.util
 import math
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -124,6 +125,17 @@ class LocalProviderTests(unittest.TestCase):
         self.assertTrue(result["approved"])
         self.assertEqual({"AI":"KI"},result["overrideApprovals"])
 
+    def test_canonical_glossary_label_cannot_be_replaced_by_reviewer(self):
+        class Fake:
+            locale = "es-419"
+            def backtranslate(self, _value): return "unrelated"
+            def correction(self, _source): return "El Wellness"
+            def score(self, _source, _roundtrip): return 0.2
+        result=pipeline.local_review_batch({"Wellness":"bienestar"},Fake())
+        self.assertTrue(result["approved"])
+        self.assertEqual({},result["corrections"])
+        self.assertEqual({"Wellness":"bienestar"},result["overrideApprovals"])
+
     def test_curated_short_label_is_applied_before_review(self):
         self.assertEqual({"Rows":"Rudern","When":"Wann"},
                          pipeline.apply_glossary_label_corrections(
@@ -169,6 +181,28 @@ class LocalProviderTests(unittest.TestCase):
         self.assertEqual([1],[item["batch"] for item in multiple])
         self.assertEqual([0,2],multiple[0]["rebasedAfterBatches"])
 
+    def test_rewrite_review_evidence_drops_superseded_and_duplicate_approvals(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"evidence.jsonl"
+            previous=[
+                {"kind":"generation","batch":0},
+                {"kind":"review","batch":0,"pack_sha256":"old"},
+                {"kind":"review","batch":0,"pack_sha256":"new"},
+                {"kind":"review_correction","batch":1},
+            ]
+            current=[{"kind":"review","batch":0,"pack_sha256":"new"},
+                     {"kind":"review","batch":0,"pack_sha256":"newer"},
+                     {"kind":"review","batch":2,"pack_sha256":"new"}]
+            addition={"kind":"terminology_correction","batch":3}
+            pipeline.rewrite_review_evidence(path,previous,current,[addition])
+            records=[pipeline.json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual(1,sum(item["kind"]=="generation" for item in records))
+            self.assertEqual(1,sum(item["kind"]=="review_correction" for item in records))
+            self.assertEqual(1,sum(item["kind"]=="terminology_correction" for item in records))
+            reviews=[item for item in records if item["kind"]=="review"]
+            self.assertEqual([0,2],[item["batch"] for item in reviews])
+            self.assertEqual("newer",reviews[0]["pack_sha256"])
+
     def test_review_batches_are_stably_source_length_sorted(self):
         pack={"long immutable source":"L", "x":"very long translated value", "medium":"M"}
         items=pipeline.stable_review_items(pack)
@@ -178,6 +212,15 @@ class LocalProviderTests(unittest.TestCase):
         batches=[items[i:i+2] for i in range(0,len(items),2)]
         self.assertEqual([["x","medium"],["long immutable source"]],
                          [[source for source,_ in batch] for batch in batches])
+
+    def test_new_platform_keys_are_appended_after_frozen_review_order(self):
+        frozen = pipeline.required()[:2]
+        pack = {frozen[0]: "A", frozen[1]: "B", "!": "C"}
+        ordered = [source for source, _ in pipeline.stable_review_items(pack)]
+        self.assertEqual(set(frozen), set(ordered[:2]))
+        self.assertEqual("!", ordered[-1])
+        self.assertEqual({171}, pipeline.appended_key_batches(13682, 13683, 80))
+        self.assertEqual({171, 172}, pipeline.appended_key_batches(13682, 13800, 80))
 
     def test_glossary_can_deterministically_correct_decorated_labels(self):
         old_load = pipeline.load_json
@@ -218,7 +261,7 @@ class LocalProviderTests(unittest.TestCase):
 
     def test_cli_defaults_to_fully_local_review(self):
         source = Path(MODULE).read_text("utf-8")
-        self.assertIn('choices=["m2m100","gemini"],default="m2m100"', source)
+        self.assertIn('choices=["m2m100","multilingual","gemini"],default="m2m100"', source)
         self.assertIn('choices=["gemini","marian"],default="marian"', source)
 
     def test_daily_runner_and_workflow_select_local_review_without_gemini_secret(self):

@@ -32,8 +32,17 @@ MARIAN_MODELS = {
 }
 M2M100_MODEL = "facebook/m2m100_418M"
 SEMANTIC_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+MULTILINGUAL_SEMANTIC_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 M2M_LANG = {"de":"de","es-419":"es","es-ES":"es","pt-BR":"pt","fr":"fr","fil":"tl","it":"it"}
 LOCAL_REVIEW_MIN_SCORE = 0.68
+MULTILINGUAL_REVIEW_MIN_SCORE = 0.68
+# Review order v1 freezes the current Android/shared inventory ahead of appended
+# iOS-only keys.  Keeping this prefix together means adding a new platform key
+# changes only the former final partial batch and later batches; 171 already
+# approved batches do not need to be scored again.  The hash prevents a silent
+# edit or reorder of the frozen prefix from reusing evidence against new text.
+REVIEW_V1_KEY_COUNT = 13682
+REVIEW_V1_KEYS_SHA256 = "0c2950fa627b6a835143881bf050f1a5e3a57de9c96dff1751a754555d3a8b57"
 
 def sha(b: bytes) -> str: return hashlib.sha256(b).hexdigest()
 def read_props() -> dict[str, str]:
@@ -53,7 +62,10 @@ def read_props() -> dict[str, str]:
     return out
 def required() -> list[str]:
     # JSON objects cannot contain duplicate keys; preserve first-seen order while collapsing inventory duplicates.
-    return list(dict.fromkeys(x.replace("\\n", "\n") for x in REQUIRED.read_text("utf-8").splitlines() if x))
+    return list(dict.fromkeys(
+        x.replace("\\n", "\n").replace("\\u0020", " ")
+        for x in REQUIRED.read_text("utf-8").splitlines() if x
+    ))
 def paths(locale: str):
     d = WORK / locale; return d, d / f"{locale}.json", d / "state.json", d / "evidence.jsonl"
 def atomic(path: Path, data: str):
@@ -189,14 +201,42 @@ def length_sorted_batches(texts: list[str], batch_size: int):
         yield [index for index,_ in chunk],[text for _,text in chunk]
 
 def stable_review_items(pack: dict[str,str]) -> list[tuple[str,str]]:
-    """Group similar review inputs without changing membership after corrections."""
+    """Group similar inputs while appending later inventory generations safely."""
+    keys=required()
+    if len(keys)>=REVIEW_V1_KEY_COUNT:
+        frozen=keys[:REVIEW_V1_KEY_COUNT]
+        frozen_hash=sha(json.dumps(frozen,ensure_ascii=False,separators=(",",":")).encode())
+        if frozen_hash!=REVIEW_V1_KEYS_SHA256:
+            raise SystemExit("Review-order v1 inventory prefix changed; existing approvals cannot be reused")
+        frozen_set=set(frozen)
+        first=sorted(((key,value) for key,value in pack.items() if key in frozen_set),
+                     key=lambda item:(len(item[0]),item[0]))
+        later=sorted(((key,value) for key,value in pack.items() if key not in frozen_set),
+                     key=lambda item:(len(item[0]),item[0]))
+        return first+later
     return sorted(pack.items(),key=lambda item:(len(item[0]),item[0]))
 
 def short_label_overrides(locale: str) -> dict[str,str]:
-    """AI-curated exact labels used only where sentence embeddings are unreliable."""
+    """Authoritative exact labels used where sentence embeddings are unreliable.
+
+    Canonical glossary terms must be accepted here as well as curated short
+    labels. Otherwise a low embedding score can make the review model replace a
+    deterministic glossary correction, and the next review invocation changes
+    it back forever.
+    """
     data=load_json(GLOSSARY.parent/f"{locale}.json",{})
-    labels=data.get("shortLabels",{})
-    return labels if isinstance(labels,dict) else {}
+    resolved=data.get("terms",{})
+    labels={}
+    if isinstance(resolved,dict):
+        seed=load_json(GLOSSARY,{"terms":[]})
+        for term in seed.get("terms",[]):
+            source=term.get("source",""); target=resolved.get(term.get("id"))
+            if not source or not isinstance(target,str) or not target.strip(): continue
+            for variant in {source,source.capitalize(),source.title()}:
+                labels[variant]=target
+    curated=data.get("shortLabels",{})
+    if isinstance(curated,dict): labels.update(curated)
+    return labels
 
 def decoder_token_budget(encoded, multiplier: int = 3, padding: int = 20) -> int:
     longest=int(encoded["attention_mask"].sum(dim=1).max().item())
@@ -308,17 +348,70 @@ class LocalSemanticScorer:
     def score(self,source: str,roundtrip: str) -> float:
         return self.score_many([(source,roundtrip)])[0]
 
+class MultilingualSemanticScorer:
+    """Direct English/target-language scorer using one Apache-2.0 multilingual embedding space."""
+    def __init__(self):
+        try:
+            import torch
+            from transformers import AutoModel, AutoTokenizer
+        except ImportError as e:
+            raise SystemExit("Multilingual semantic review needs the optional dependencies; see tools/I18N-PIPELINE.md") from e
+        self.torch=torch
+        self.tokenizer=AutoTokenizer.from_pretrained(MULTILINGUAL_SEMANTIC_MODEL)
+        self.model=AutoModel.from_pretrained(MULTILINGUAL_SEMANTIC_MODEL); self.model.eval()
+        commit=getattr(self.model.config,"_commit_hash",None) or getattr(self.tokenizer,"init_kwargs",{}).get("_commit_hash")
+        self.model_evidence=MULTILINGUAL_SEMANTIC_MODEL+("@"+commit if commit else "@main")
+
+    def _embeddings(self,texts: list[str]):
+        batches=[]
+        for start in range(0,len(texts),64):
+            encoded=self.tokenizer(texts[start:start+64],return_tensors="pt",padding=True,truncation=True,max_length=512)
+            with self.torch.no_grad(): output=self.model(**encoded).last_hidden_state
+            mask=encoded["attention_mask"].unsqueeze(-1).expand(output.size()).float()
+            pooled=(output*mask).sum(1)/mask.sum(1).clamp(min=1e-9)
+            batches.append(self.torch.nn.functional.normalize(pooled,p=2,dim=1))
+        return self.torch.cat(batches,dim=0)
+
+    def score_many(self,pairs: list[tuple[str,str]]) -> list[float]:
+        if not pairs: return []
+        embeddings=self._embeddings([text for pair in pairs for text in pair])
+        cosines=(embeddings[0::2]*embeddings[1::2]).sum(dim=1).tolist()
+        # Exact/protected-token-only pairs remain deterministic; all other values are direct cross-lingual cosines.
+        lexical=[semantic_score(source,target) for source,target in pairs]
+        return [near if near>=0.98 else max(0.0,min(1.0,float(cosine)))
+                for near,cosine in zip(lexical,cosines)]
+
+class MultilingualReviewProvider:
+    """Scores every source/translation directly and loads M2M100 only when a correction is required."""
+    def __init__(self, locale: str):
+        self.locale=locale; self.provider_name="multilingual"
+        self.semantic=MultilingualSemanticScorer()
+        self.model_evidence=self.semantic.model_evidence
+        self._corrector=None
+
+    @property
+    def correction_invoked(self) -> bool: return self._corrector is not None
+
+    @property
+    def correction_model_evidence(self) -> str:
+        return self._corrector.model_evidence if self._corrector else M2M100_MODEL+"@not-invoked"
+
+    def correction_many(self,sources: list[str]) -> list[str]:
+        if not sources: return []
+        if self._corrector is None: self._corrector=M2M100ReviewProvider(self.locale,load_semantic=False)
+        return self._corrector.correction_many(sources)
+
 class M2M100ReviewProvider:
     """Independent local reviewer/back-translator, distinct from Marian generation."""
-    def __init__(self, locale: str):
-        self.locale=locale; self.lang=M2M_LANG[locale]; self.model_id=M2M100_MODEL
+    def __init__(self, locale: str, load_semantic: bool = True):
+        self.locale=locale; self.lang=M2M_LANG[locale]; self.model_id=M2M100_MODEL; self.provider_name="m2m100"
         try:
             from transformers import M2M100ForConditionalGeneration, M2M100Tokenizer
         except ImportError as e:
             raise SystemExit("M2M100 review needs the optional local dependencies; see tools/I18N-PIPELINE.md") from e
         self.tokenizer=M2M100Tokenizer.from_pretrained(self.model_id)
         self.model=M2M100ForConditionalGeneration.from_pretrained(self.model_id); self.model.eval()
-        self.semantic=LocalSemanticScorer()
+        self.semantic=LocalSemanticScorer() if load_semantic else None
         commit=getattr(self.model.config,"_commit_hash",None) or getattr(self.tokenizer,"init_kwargs",{}).get("_commit_hash")
         self.model_evidence=self.model_id+("@"+commit if commit else "@main")
     def plain(self,text: str,source: str,target: str) -> str:
@@ -356,6 +449,7 @@ class M2M100ReviewProvider:
     def correction_many(self,texts: list[str]) -> list[str]:
         return translate_many_preserving(texts,lambda prose:self.plain_many(prose,"en",self.lang))
     def score(self,source: str,roundtrip: str) -> float:
+        if self.semantic is None: raise RuntimeError("round-trip semantic scorer was not loaded")
         return self.semantic.score(source,roundtrip)
 
 def local_review_batch(items: dict[str,str], reviewer, minimum: float = LOCAL_REVIEW_MIN_SCORE) -> dict:
@@ -398,38 +492,109 @@ def local_review_batch(items: dict[str,str], reviewer, minimum: float = LOCAL_RE
             "overrideApprovals":override_approvals,
             "roundtrip_hashes":roundtrip_hashes,"minimum":minimum}
 
+def multilingual_review_batch(items: dict[str,str], reviewer,
+                              minimum: float = MULTILINGUAL_REVIEW_MIN_SCORE) -> dict:
+    """Score all source/target pairs; use M2M100 only to propose repairs for low-scoring pairs."""
+    sources=list(items); translations=[items[source] for source in sources]
+    pairs=list(zip(sources,translations))
+    batch_scores=reviewer.semantic.score_many(pairs)
+    if len(batch_scores)!=len(pairs): raise ValueError("multilingual scorer returned missing or extra scores")
+    scores={source:score for source,score in zip(sources,batch_scores)}
+    comparison_hashes={source:sha((source+"\0"+items[source]).encode()) for source in sources}
+    failed_sources=[source for source in sources if scores[source]<minimum]
+    overrides=short_label_overrides(reviewer.locale)
+    override_approvals={source:items[source] for source in failed_sources if overrides.get(source)==items[source]}
+    correction_sources=[source for source in failed_sources if source not in override_approvals]
+    candidates=reviewer.correction_many(correction_sources) if correction_sources else []
+    safe=[(source,candidate) for source,candidate in zip(correction_sources,candidates)
+          if not validate_map(reviewer.locale,{source:candidate})]
+    candidate_scores=reviewer.semantic.score_many(safe)
+    corrections={}
+    for (source,candidate),candidate_score in zip(safe,candidate_scores):
+        if candidate_score>=minimum and candidate_score>scores[source]:
+            if candidate!=items[source]: corrections[source]=candidate
+            scores[source]=candidate_score
+            comparison_hashes[source]=sha((source+"\0"+candidate).encode())
+    failures=[source for source in sources
+              if scores[source]<minimum and source not in corrections and source not in override_approvals]
+    return {"approved":not failures,"scores":scores,"corrections":corrections,"failures":failures,
+            "overrideApprovals":override_approvals,"comparison_hashes":comparison_hashes,"minimum":minimum,
+            "scoredItems":len(pairs),"initialBelowThreshold":len(failed_sources)}
+
+def local_evidence_fields(reviewer, result: dict) -> dict:
+    """Provider-specific, certificate-validated evidence for one fully scored batch."""
+    if getattr(reviewer,"provider_name","")=="multilingual":
+        return {"provider":"multilingual","method":"direct-cross-lingual-semantic",
+                "model":reviewer.model_evidence,
+                "correctionModel":reviewer.correction_model_evidence,
+                "correctionModelInvoked":reviewer.correction_invoked,
+                "scoredItems":result["scoredItems"],
+                "initialBelowThreshold":result["initialBelowThreshold"],
+                "semantic_set_sha256":sha(json.dumps(result["comparison_hashes"],sort_keys=True).encode())}
+    return {"provider":"m2m100","method":"round-trip-semantic","model":reviewer.model_evidence,
+            "semanticModel":reviewer.semantic.model_evidence,
+            "roundtrip_set_sha256":sha(json.dumps(result["roundtrip_hashes"],sort_keys=True).encode())}
+
 def valid_review_evidence(e: dict, pack_hash: str, batch_size: int | None = None) -> bool:
     if not (e.get("kind")=="review" and e.get("approved") and e.get("pack_sha256")==pack_hash): return False
-    if e.get("provider")!="m2m100": return False
     if batch_size is not None and e.get("batchSize")!=batch_size: return False
     minimum=e.get("minimumScore"); achieved=e.get("achievedMinimum")
     scores_are_valid=(isinstance(minimum,(int,float)) and not isinstance(minimum,bool) and
                       isinstance(achieved,(int,float)) and not isinstance(achieved,bool) and
                       math.isfinite(minimum) and math.isfinite(achieved) and
-                      minimum==LOCAL_REVIEW_MIN_SCORE and achieved>=minimum)
+                      achieved>=minimum)
     overrides=e.get("overrideItems",{})
     overrides_are_valid=(isinstance(overrides,dict) and
                          all(isinstance(k,str) and isinstance(v,str) for k,v in overrides.items()) and
                          all(short_label_overrides(str(e.get("locale",""))).get(k)==v for k,v in overrides.items()))
-    return (e.get("method")=="round-trip-semantic" and scores_are_valid and
-            str(e.get("model","")).startswith(M2M100_MODEL+"@") and
-            str(e.get("semanticModel","")).startswith(SEMANTIC_MODEL+"@") and
-            overrides_are_valid and
-            e.get("glossaryFile")=="localization/glossary/seed.json" and e.get("glossaryViolations")==0 and
-            bool(e.get("roundtrip_set_sha256")))
+    common=(overrides_are_valid and e.get("glossaryFile")=="localization/glossary/seed.json" and
+            e.get("glossaryViolations")==0)
+    if e.get("provider")=="m2m100":
+        return (e.get("method")=="round-trip-semantic" and scores_are_valid and
+                minimum==LOCAL_REVIEW_MIN_SCORE and str(e.get("model","")).startswith(M2M100_MODEL+"@") and
+                str(e.get("semanticModel","")).startswith(SEMANTIC_MODEL+"@") and common and
+                bool(e.get("roundtrip_set_sha256")))
+    if e.get("provider")=="multilingual":
+        correction_model=str(e.get("correctionModel","")); invoked=e.get("correctionModelInvoked")
+        correction_valid=(invoked is True and correction_model.startswith(M2M100_MODEL+"@") and
+                          not correction_model.endswith("@not-invoked")) or (
+                          invoked is False and correction_model==M2M100_MODEL+"@not-invoked")
+        return (e.get("method")=="direct-cross-lingual-semantic" and scores_are_valid and
+                minimum==MULTILINGUAL_REVIEW_MIN_SCORE and
+                str(e.get("model","")).startswith(MULTILINGUAL_SEMANTIC_MODEL+"@") and
+                correction_valid and isinstance(e.get("scoredItems"),int) and e.get("scoredItems")>0 and
+                common and bool(e.get("semantic_set_sha256")))
+    return False
 
 def rebase_unchanged_reviews(evidence: list[dict], old_hash: str, new_hash: str,
                              changed_batch: int | set[int], batch_size: int) -> list[dict]:
     """Carry approvals across a correction only for batches whose content did not change."""
     changed_batches={changed_batch} if isinstance(changed_batch,int) else set(changed_batch)
-    rebased=[]
+    rebased={}
     for item in evidence:
         if not valid_review_evidence(item,old_hash,batch_size) or item.get("batch") in changed_batches: continue
         copy=dict(item); copy["pack_sha256"]=new_hash; copy["rebasedFromPackSha256"]=old_hash
         copy["rebasedAfterBatches"]=sorted(changed_batches)
         if len(changed_batches)==1: copy["rebasedAfterBatch"]=next(iter(changed_batches))
-        copy["at"]=int(time.time()); rebased.append(copy)
-    return rebased
+        copy["at"]=int(time.time()); rebased[copy["batch"]]=copy
+    return [rebased[batch] for batch in sorted(rebased)]
+
+def appended_key_batches(old_count: int, new_count: int, batch_size: int) -> set[int]:
+    """Batches whose membership changes when review-order-v1 keys are appended."""
+    if new_count<=old_count: return set()
+    return set(range(old_count//batch_size,(new_count+batch_size-1)//batch_size))
+
+def rewrite_review_evidence(path: Path, previous: list[dict], reviews: list[dict], additions: list[dict] = []):
+    """Keep durable generation/correction history plus one current approval per batch.
+
+    Superseded review approvals have no release value once the pack hash changes. Appending a full
+    rebased approval set after every correction made evidence grow quadratically (hundreds of MB for
+    one locale), which slowed certification without adding audit information.
+    """
+    history=[item for item in previous if item.get("kind")!="review"]
+    by_batch={item["batch"]:item for item in reviews if isinstance(item.get("batch"),int)}
+    records=[*history,*additions,*[by_batch[batch] for batch in sorted(by_batch)]]
+    atomic(path,"".join(json.dumps(record,ensure_ascii=False)+"\n" for record in records))
 
 def providers() -> list[tuple[str, str, str, str]]:
     p=read_props()
@@ -510,8 +675,21 @@ stereotypes. Use the requested regional variety, units only when the source chan
             atomic(state_p, json.dumps({"schema":SCHEMA,"locale":locale,"status":"paused","translated":len(pack),"remaining":len(todo),"error":label}, indent=2))
             raise SystemExit(f"Batch paused safely after {len(pack)} strings: {label}")
         # The response was verified inside the retry loop before reaching here.
+        # When this extends an already reviewed pack, carry approvals only for
+        # frozen batches whose membership and translations did not change.
+        old_hash=sha(pack_p.read_bytes()) if pack_p.exists() else None
+        old_count=len(stable_review_items(pack))
+        previous_evidence=[json.loads(x) for x in ev_p.read_text("utf-8").splitlines() if x] if ev_p.exists() else []
         pack.update(out); atomic(pack_p,json.dumps(pack,ensure_ascii=False,indent=2,sort_keys=True)+"\n")
-        with ev_p.open("a",encoding="utf-8") as f: f.write(json.dumps({"schema":SCHEMA,"kind":"generation","provider":provider_name,"batch":bid,"locale":locale,"model":model,"source_sha256":sha(json.dumps(batch,ensure_ascii=False).encode()),"output_sha256":sha(json.dumps(out,ensure_ascii=False,sort_keys=True).encode()),"at":int(time.time())})+"\n")
+        new_hash=sha(pack_p.read_bytes())
+        generation_record={"schema":SCHEMA,"kind":"generation","provider":provider_name,"batch":bid,"locale":locale,"model":model,"source_sha256":sha(json.dumps(batch,ensure_ascii=False).encode()),"output_sha256":sha(json.dumps(out,ensure_ascii=False,sort_keys=True).encode()),"at":int(time.time())}
+        if old_hash and previous_evidence:
+            new_count=len(stable_review_items(pack))
+            changed_batches=appended_key_batches(old_count,new_count,batch_size)
+            rebased=rebase_unchanged_reviews(previous_evidence,old_hash,new_hash,changed_batches,batch_size)
+            rewrite_review_evidence(ev_p,previous_evidence,rebased,[generation_record])
+        else:
+            with ev_p.open("a",encoding="utf-8") as f: f.write(json.dumps(generation_record)+"\n")
         todo=sorted((k for k in keys if k not in pack),key=lambda value:(len(value),value)); batches+=1
         atomic(state_p,json.dumps({"schema":SCHEMA,"locale":locale,"status":"generated" if not todo else "in_progress","translated":len(pack),"remaining":len(todo)},indent=2)+"\n")
         print(f"{locale}: {len(pack)}/{len(keys)} translated",flush=True)
@@ -522,7 +700,7 @@ def review(locale: str, batch_size: int, limit: int, delay: float = 0, review_pr
     d, pack_p, state_p, ev_p=paths(locale); pack=load_json(pack_p,{})
     errs=validate_map(locale,pack,complete=True)
     if errs: raise SystemExit("Cannot review incomplete/invalid pack: "+errs[0])
-    if review_provider=="m2m100":
+    if review_provider in ("m2m100","multilingual"):
         glossary_corrections=apply_glossary_label_corrections(locale,pack)
         if glossary_corrections:
             old_hash=sha(pack_p.read_bytes())
@@ -535,14 +713,16 @@ def review(locale: str, batch_size: int, limit: int, delay: float = 0, review_pr
             new_hash=sha(pack_p.read_bytes())
             rebased=rebase_unchanged_reviews(previous_evidence,old_hash,new_hash,changed_batches,batch_size)
             correction={"schema":SCHEMA,"kind":"terminology_correction","provider":"deterministic-local-glossary","locale":locale,"old_pack_sha256":old_hash,"pack_sha256":new_hash,"corrections":len(glossary_corrections),"changedBatches":sorted(changed_batches),"glossaryFile":"localization/glossary/seed.json","at":int(time.time())}
-            with ev_p.open("a",encoding="utf-8") as f:
-                for record in [correction,*rebased]: f.write(json.dumps(record)+"\n")
+            rewrite_review_evidence(ev_p,previous_evidence,rebased,[correction])
         terms=glossary_qa(locale,pack)
         if terms["checked"]<=0 or terms["violations"]:
             raise SystemExit(f'Local review blocked by glossary: checked={terms["checked"]}, violations={terms["violations"]}')
     pack_hash=sha(pack_p.read_bytes())
     evidence=[json.loads(x) for x in ev_p.read_text("utf-8").splitlines() if x] if ev_p.exists() else []
-    reviewed={e["batch"] for e in evidence if valid_review_evidence(e,pack_hash,batch_size)}
+    current_reviews=[e for e in evidence if valid_review_evidence(e,pack_hash,batch_size)]
+    rewrite_review_evidence(ev_p,evidence,current_reviews)
+    evidence=[item for item in evidence if item.get("kind")!="review"]+current_reviews
+    reviewed={e["batch"] for e in current_reviews}
     # Keep review-batch membership deterministic across corrections while grouping
     # similarly sized inputs.  The immutable English source key is the sort key;
     # sorting by the translated value would move items after a correction and make
@@ -553,12 +733,14 @@ def review(locale: str, batch_size: int, limit: int, delay: float = 0, review_pr
 naturalness, tone, medical/legal/privacy/safety fidelity, placeholders and markup. Return JSON {{"approved":true,
 "issues":[]}} only if every item is safe; otherwise approved false with objects containing key and corrected value."""
     done=0; corrections_made=False
-    local_reviewer=M2M100ReviewProvider(locale) if review_provider=="m2m100" else None
+    local_reviewer=(M2M100ReviewProvider(locale) if review_provider=="m2m100" else
+                    MultilingualReviewProvider(locale) if review_provider=="multilingual" else None)
     for i,b in enumerate(batches):
         if i in reviewed: continue
         if limit>0 and done>=limit: break
         if local_reviewer:
-            result=local_review_batch(dict(b),local_reviewer)
+            result=(multilingual_review_batch(dict(b),local_reviewer) if review_provider=="multilingual"
+                    else local_review_batch(dict(b),local_reviewer))
             if not result["approved"]:
                 details=", ".join(f"{key!r}={result['scores'][key]:.3f}" for key in result["failures"][:20])
                 raise SystemExit(f"Local review batch {i} failed semantic threshold for {len(result['failures'])} item(s); no unsafe correction applied: {details}")
@@ -567,18 +749,18 @@ naturalness, tone, medical/legal/privacy/safety fidelity, placeholders and marku
             achieved=min(semantic_scores) if semantic_scores else 1.0
             average=sum(semantic_scores)/len(semantic_scores) if semantic_scores else 1.0
             override_items=result["overrideApprovals"]
+            evidence_fields=local_evidence_fields(local_reviewer,result)
             if result["corrections"]:
                 correction_errors=validate_map(locale,result["corrections"])
                 if correction_errors: raise SystemExit(f"Local review batch {i} proposed unsafe correction: {correction_errors[0]}")
                 old_hash=sha(pack_p.read_bytes()); pack.update(result["corrections"])
                 atomic(pack_p,json.dumps(pack,ensure_ascii=False,indent=2,sort_keys=True)+"\n")
                 new_hash=sha(pack_p.read_bytes())
-                correction_record={"schema":SCHEMA,"kind":"review_correction","provider":"m2m100","method":"round-trip-semantic","batch":i,"batchSize":batch_size,"locale":locale,"model":local_reviewer.model_evidence,"semanticModel":local_reviewer.semantic.model_evidence,"old_pack_sha256":old_hash,"pack_sha256":new_hash,"corrections":len(result["corrections"]),"minimumScore":result["minimum"],"achievedMinimum":achieved,"overrideItems":override_items,"roundtrip_set_sha256":sha(json.dumps(result["roundtrip_hashes"],sort_keys=True).encode()),"at":int(time.time())}
-                approval_record={"schema":SCHEMA,"kind":"review","provider":"m2m100","method":"round-trip-semantic","batch":i,"batchSize":batch_size,"locale":locale,"model":local_reviewer.model_evidence,"semanticModel":local_reviewer.semantic.model_evidence,"pack_sha256":new_hash,"approved":True,"minimumScore":result["minimum"],"achievedMinimum":achieved,"averageScore":average,"overrideItems":override_items,"roundtrip_set_sha256":sha(json.dumps(result["roundtrip_hashes"],sort_keys=True).encode()),"glossaryFile":"localization/glossary/seed.json","glossaryViolations":0,"at":int(time.time())}
+                correction_record={"schema":SCHEMA,"kind":"review_correction",**evidence_fields,"batch":i,"batchSize":batch_size,"locale":locale,"old_pack_sha256":old_hash,"pack_sha256":new_hash,"corrections":len(result["corrections"]),"minimumScore":result["minimum"],"achievedMinimum":achieved,"overrideItems":override_items,"at":int(time.time())}
+                approval_record={"schema":SCHEMA,"kind":"review",**evidence_fields,"batch":i,"batchSize":batch_size,"locale":locale,"pack_sha256":new_hash,"approved":True,"minimumScore":result["minimum"],"achievedMinimum":achieved,"averageScore":average,"overrideItems":override_items,"glossaryFile":"localization/glossary/seed.json","glossaryViolations":0,"at":int(time.time())}
                 latest_evidence=[json.loads(x) for x in ev_p.read_text("utf-8").splitlines() if x]
                 rebased=rebase_unchanged_reviews(latest_evidence,old_hash,new_hash,i,batch_size)
-                with ev_p.open("a",encoding="utf-8") as f:
-                    for record in [correction_record,*rebased,approval_record]: f.write(json.dumps(record)+"\n")
+                rewrite_review_evidence(ev_p,latest_evidence,[*rebased,approval_record],[correction_record])
                 corrections_made=True; done+=1
                 print(f"{locale}: local review corrected {len(result['corrections'])} item(s) in batch {i}",flush=True)
                 if limit>0:
@@ -587,7 +769,7 @@ naturalness, tone, medical/legal/privacy/safety fidelity, placeholders and marku
                 print(f"{locale}: correction accepted; resuming with unchanged approvals preserved",flush=True)
                 pack_hash=new_hash
                 continue
-            with ev_p.open("a",encoding="utf-8") as f:f.write(json.dumps({"schema":SCHEMA,"kind":"review","provider":"m2m100","method":"round-trip-semantic","batch":i,"batchSize":batch_size,"locale":locale,"model":local_reviewer.model_evidence,"semanticModel":local_reviewer.semantic.model_evidence,"pack_sha256":pack_hash,"approved":True,"minimumScore":result["minimum"],"achievedMinimum":achieved,"averageScore":average,"overrideItems":override_items,"roundtrip_set_sha256":sha(json.dumps(result["roundtrip_hashes"],sort_keys=True).encode()),"glossaryFile":"localization/glossary/seed.json","glossaryViolations":0,"at":int(time.time())})+"\n")
+            with ev_p.open("a",encoding="utf-8") as f:f.write(json.dumps({"schema":SCHEMA,"kind":"review",**evidence_fields,"batch":i,"batchSize":batch_size,"locale":locale,"pack_sha256":pack_hash,"approved":True,"minimumScore":result["minimum"],"achievedMinimum":achieved,"averageScore":average,"overrideItems":override_items,"glossaryFile":"localization/glossary/seed.json","glossaryViolations":0,"at":int(time.time())})+"\n")
             done+=1; print(f"{locale}: local review {len(reviewed)+done}/{len(batches)}",flush=True)
             continue
         last=None
@@ -676,7 +858,7 @@ def certify(locale: str, batch_size: int):
     atomic(d/"certificate.json",json.dumps(cert,indent=2)+"\n"); print(json.dumps(cert))
 
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument("action",choices=["generate","validate","review","certify"]); ap.add_argument("locale",choices=LOCALES); ap.add_argument("--batch-size",type=int,default=40); ap.add_argument("--limit",type=int,default=0); ap.add_argument("--delay",type=float,default=0,help="seconds to pause between accepted generation batches"); ap.add_argument("--provider",choices=["gemini","marian"],default="marian",help="generation provider; default is fully local Marian"); ap.add_argument("--review-provider",choices=["m2m100","gemini"],default="m2m100",help="independent review provider; default is fully local and makes no Gemini request")
+    ap=argparse.ArgumentParser(); ap.add_argument("action",choices=["generate","validate","review","certify"]); ap.add_argument("locale",choices=LOCALES); ap.add_argument("--batch-size",type=int,default=40); ap.add_argument("--limit",type=int,default=0); ap.add_argument("--delay",type=float,default=0,help="seconds to pause between accepted generation batches"); ap.add_argument("--provider",choices=["gemini","marian"],default="marian",help="generation provider; default is fully local Marian"); ap.add_argument("--review-provider",choices=["m2m100","multilingual","gemini"],default="m2m100",help="independent review provider; multilingual scores source/target directly and uses M2M100 only for low-scoring repairs")
     a=ap.parse_args()
     if a.action=="generate": generate(a.locale,a.batch_size,a.limit,a.delay,a.provider)
     elif a.action=="review": review(a.locale,a.batch_size,a.limit,a.delay,a.review_provider)

@@ -38,7 +38,10 @@ def sha(data: bytes) -> str:
 
 
 def required_keys() -> list[str]:
-    return list(dict.fromkeys(x.replace("\\n", "\n") for x in REQUIRED.read_text("utf-8").splitlines() if x))
+    return list(dict.fromkeys(
+        x.replace("\\n", "\n").replace("\\u0020", " ")
+        for x in REQUIRED.read_text("utf-8").splitlines() if x
+    ))
 
 
 def load(path: Path):
@@ -107,6 +110,10 @@ def integrate(locales: list[str], apply: bool) -> None:
     if unknown: raise ValueError(f"unknown locales: {sorted(unknown)}")
     validated = {locale: certified(locale) for locale in locales}  # validate all before changing anything
     manifest = load(PACKS)
+    # The inventory can grow independently of an older release manifest. Every
+    # promotion must bind the manifest to the exact inventory used by the
+    # certificates being promoted, otherwise verification correctly rejects it.
+    manifest["required_keys_sha256"] = sha(REQUIRED.read_bytes())
     source = I18N.read_text("utf-8")
     updated_source = update_i18n(source, locales)
     for locale, (pack_bytes, cert_bytes, cert) in validated.items():

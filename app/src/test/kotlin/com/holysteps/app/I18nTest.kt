@@ -42,14 +42,16 @@ class I18nTest {
 
     @Test fun choiceFollowsThePhoneOnlyWhenAutomatic() {
         assertEquals("es-419", I18n.resolveForTest(I18n.Choice.SYSTEM, "es-MX"))
-        assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "es-ES"))
+        assertEquals("es-ES", I18n.resolveForTest(I18n.Choice.SYSTEM, "es-ES"))
+        assertEquals("de", I18n.resolveForTest(I18n.Choice.SYSTEM, "de-DE"))
+        assertEquals("it", I18n.resolveForTest(I18n.Choice.SYSTEM, "it-IT"))
         assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "fr-CA"))
         assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "pt-BR"))
         assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "tl-PH"))
         assertEquals("en", I18n.resolveForTest(I18n.Choice.SYSTEM, "ja-JP"))
         assertEquals("en", I18n.resolveForTest(I18n.Choice.EN, "es"))
         assertEquals("es-419", I18n.resolveForTest(I18n.Choice.ES_419, "en"))
-        assertEquals("en", I18n.resolveForTest(I18n.Choice.DE, "en"))
+        assertEquals("de", I18n.resolveForTest(I18n.Choice.DE, "en"))
     }
 
     @Test fun localeCoverageAndTranslationReadinessAreExplicit() {
@@ -58,29 +60,45 @@ class I18nTest {
             I18n.Choice.entries.mapNotNull { it.languageTag }.toSet()
         )
         assertTrue(I18n.Choice.ES_419.contentReady)
-        assertTrue(!I18n.Choice.DE.contentReady)
-        assertEquals(setOf(I18n.Choice.SYSTEM, I18n.Choice.EN, I18n.Choice.ES_419), I18n.selectableChoices.toSet())
+        assertTrue(I18n.Choice.DE.contentReady)
+        assertEquals(
+            setOf(I18n.Choice.SYSTEM, I18n.Choice.EN, I18n.Choice.DE, I18n.Choice.ES_419,
+                I18n.Choice.ES_ES, I18n.Choice.IT),
+            I18n.selectableChoices.toSet()
+        )
     }
 
     @Test fun aiRegionalInstructionsDoNotConfuseSpainAndLatinAmerica() {
         assertTrue(I18n.aiInstructionFor("es-ES").contains("Spain"))
         assertTrue(I18n.aiInstructionFor("es-419").contains("Latin American"))
+        assertTrue(I18n.aiInstructionFor("de").contains("German"))
+        assertTrue(I18n.aiInstructionFor("pt-BR").contains("Brazilian Portuguese"))
+        assertTrue(I18n.aiInstructionFor("fr").contains("French"))
+        assertTrue(I18n.aiInstructionFor("fil").contains("Filipino"))
+        assertTrue(I18n.aiInstructionFor("it").contains("Italian"))
         assertEquals("", I18n.aiInstructionFor("en"))
     }
 
-    /** The shipped Spanish table: valid, complete for every line the screens show, and placeholders kept. */
-    @Test fun shippedSpanishTableIsCompleteAndSafe() {
-        val es = File("src/main/assets/i18n/es.json").takeIf { it.exists() } ?: File("app/src/main/assets/i18n/es.json")
-        val o = JSONObject(es.readText())
+    /** Both certified regional Spanish tables cover every app line and preserve placeholders. */
+    @Test fun shippedSpanishTablesAreCompleteAndSafe() {
         val ph = Regex("""\{\d+\}""")
-        for (en in o.keys()) {
-            val t = o.getString(en)
-            assertTrue("blank Spanish for: $en", t.isNotBlank())
-            assertEquals("placeholders differ for: $en", ph.findAll(en).map { it.value }.toSortedSet(), ph.findAll(t).map { it.value }.toSortedSet())
-        }
         val required = (File("src/test/resources/i18n-required.txt").takeIf { it.exists() } ?: File("app/src/test/resources/i18n-required.txt"))
-        val missing = required.readLines().filter { it.isNotEmpty() }.map { it.replace("\\n", "\n") }.filter { !o.has(it) }
-        assertTrue("${missing.size} lines have no Spanish yet, e.g. ${missing.take(5)}", missing.isEmpty())
+        for (locale in listOf("es-419", "es-ES")) {
+            val asset = File("src/main/assets/i18n/$locale.json").takeIf { it.exists() }
+                ?: File("app/src/main/assets/i18n/$locale.json")
+            val translations = JSONObject(asset.readText())
+            for (en in translations.keys()) {
+                val translated = translations.getString(en)
+                assertTrue("blank $locale translation for: $en", translated.isNotBlank())
+                assertEquals("placeholders differ for $locale: $en",
+                    ph.findAll(en).map { it.value }.toSortedSet(),
+                    ph.findAll(translated).map { it.value }.toSortedSet())
+            }
+            val missing = required.readLines().filter { it.isNotEmpty() }
+                .map { it.replace("\\n", "\n").replace("\\u0020", " ") }
+                .filter { !translations.has(it) }
+            assertTrue("$locale is missing ${missing.size} lines, e.g. ${missing.take(5)}", missing.isEmpty())
+        }
     }
 
     @Test fun packManifestAndReleaseGateMatchAssetsExactly() {
@@ -98,7 +116,9 @@ class I18nTest {
                 val asset = file("src/main/assets/i18n/${p.getString("asset")}")
                 assertEquals("asset changed without manifest review for ${choice.key}", p.getString("asset_sha256"), sha256(asset.readBytes()))
                 val translated = JSONObject(asset.readText())
-                val missing = required.readLines().filter { it.isNotEmpty() }.map { it.replace("\\n", "\n") }.filterNot(translated::has)
+                val missing = required.readLines().filter { it.isNotEmpty() }
+                    .map { it.replace("\\n", "\n").replace("\\u0020", " ") }
+                    .filterNot(translated::has)
                 assertTrue("${choice.key} missing ${missing.take(5)}", missing.isEmpty())
             }
         }
