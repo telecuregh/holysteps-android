@@ -65,11 +65,14 @@ class TeenHomeTest {
     }
 
     @Test fun streakText() {
-        assertEquals("0 days showing up", TeenHome.streakText(0))
-        assertEquals("1 day showing up", TeenHome.streakText(1))
-        assertEquals("2 days showing up", TeenHome.streakText(2))
-        assertEquals("30 days showing up", TeenHome.streakText(30))
-        assertEquals("0 days showing up", TeenHome.streakText(-3))
+        // Teen Mode: a monthly count, never "in a row" (contract 9a(5)).
+        assertEquals("Days you showed up this month: 0", TeenHome.streakText(0))
+        assertEquals("Days you showed up this month: 12", TeenHome.streakText(12))
+        assertEquals("Days you showed up this month: 0", TeenHome.streakText(-3))
+        assertFalse(TeenHome.streakText(5).contains("row"))
+        assertEquals("I spent time with God 4 days this month. holysteps.org/get", TeenHome.monthShareText(4, true))
+        val t = java.time.LocalDate.of(2026, 12, 15)
+        assertEquals(3, com.holysteps.app.data.TeenLocal.daysThisMonth(listOf(t, t, t.minusDays(1), t.minusDays(10), t.minusDays(20), t.plusDays(1)), t))
     }
 
     @Test fun todayWords() {

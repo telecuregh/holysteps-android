@@ -58,7 +58,14 @@ object TeenHome {
     fun more(grid: List<Tile>): List<Tile> = listOf(Tile.WALK, Tile.PHONE_FAST, Tile.SEASONS, Tile.EXAM).filter { it !in grid }
 
     /** The info row's gold part: "1 day showing up", "0 days showing up", "12 days showing up". */
-    fun streakText(days: Int): String = if (days == 1) "1 day showing up" else "${days.coerceAtLeast(0)} days showing up"
+    /** Teen Mode's count (CT PA 25-113, contract 9a(5)): days this month, never "in a row", never reset on a missed day. */
+    fun streakText(days: Int): String = "Days you showed up this month: ${days.coerceAtLeast(0)}"
+
+    /** The share line a teen sends themselves (no milestone pop-up). */
+    fun monthShareText(days: Int, faith: Boolean): String =
+        if (faith) "I spent time with God $days days this month. holysteps.org/get" else "I showed up $days days this month with HolySteps. holysteps.org/get"
+
+    const val SHOW_COUNT = "Show my monthly count"
 
     const val GRACE_LINE = "Grace days active"
 

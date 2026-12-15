@@ -378,7 +378,7 @@ internal fun TeenStreakRow(days: Int, onHide: () -> Unit, onShare: (() -> Unit)?
         Spacer(Modifier.width(10.dp))
         Text(buildAnnotatedString {
             withStyle(SpanStyle(color = gold, fontWeight = FontWeight.SemiBold)) { append(main) }
-            withStyle(SpanStyle(color = rest)) { append(" • $grace") }
+            if (false) withStyle(SpanStyle(color = rest)) { append(" • $grace") }
         }, fontSize = 15.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
         if (onShare != null) TeenRowAction("Share", onShare)
         TeenRowAction("Hide", onHide)

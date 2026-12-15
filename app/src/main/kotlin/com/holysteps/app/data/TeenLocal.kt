@@ -86,8 +86,13 @@ object TeenLocal {
         p(ctx).edit().putString("showed", list.joinToString(",")).apply()
     }
 
-    fun streakHidden(ctx: Context): Boolean = p(ctx).getBoolean("streakHidden", false)
-    fun setStreakHidden(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("streakHidden", on).apply()
+    /** The monthly count is hidden by default (contract 9a(5)); Teen settings or Home's "Show my monthly count" shows it. */
+    fun streakHidden(ctx: Context): Boolean = p(ctx).getBoolean("monthHidden", true)
+    fun setStreakHidden(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("monthHidden", on).apply()
+
+    /** Pure: how many different days this month the teen showed up (no runs, no resets). Tested. */
+    fun daysThisMonth(days: List<LocalDate>, today: LocalDate): Int =
+        days.filter { it.year == today.year && it.month == today.month && !it.isAfter(today) }.distinct().size
 
     /**
      * Pure: the days showed up in the current run, where a gap of up to [GRACE_DAYS] missed days is covered. A longer gap

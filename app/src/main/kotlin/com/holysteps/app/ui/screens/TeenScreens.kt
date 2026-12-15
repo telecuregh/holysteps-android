@@ -267,7 +267,7 @@ fun TeenHomeScreen(state: AppState, onNavigate: (String) -> Unit, onToggleVerse:
     var tick by remember { mutableStateOf(0) }
     val days = remember(tick) { TeenLocal.showedUpDays(ctx) }
     val doneToday = today in days
-    val streak = TeenLocal.gentleStreak(days, today)
+    val streak = TeenLocal.daysThisMonth(days, today)
     var hidden by remember { mutableStateOf(TeenLocal.streakHidden(ctx)) }
     val female = state.user.gender != UserGender.MALE
     val faith = state.user.contentMode.isFaith
@@ -294,13 +294,13 @@ fun TeenHomeScreen(state: AppState, onNavigate: (String) -> Unit, onToggleVerse:
             TeenTodayCard(if (doneToday) TeenHome.DONE_TITLE else TeenHome.todayTitle(faith), if (doneToday) TeenHome.DONE_LINE else TeenHome.TODAY_LINE,
                 doneToday, onStart = { onNavigate("teen_pack/${TeenContent.Packs.GRACE}") })
             if (!hidden) TeenStreakRow(streak, onHide = { TeenLocal.setStreakHidden(ctx, true); hidden = true },
-                onShare = if (streak in TeenLocal.MILESTONES) ({ teenShareText(ctx, "I've shown up $streak days in a row with HolySteps. holysteps.org/get") }) else null)
+                onShare = if (streak > 0) ({ teenShareText(ctx, TeenHome.monthShareText(streak, faith)) }) else null)
             TeenTileGrid(grid, faith, open)
             TeenToolRow(onNavigate)
             TeenYouthCard(onOpen = { onNavigate("teen_youth") })
             TeenMoreChips(TeenHome.more(grid), faith, open)
             if (hidden) TextButton(onClick = { TeenLocal.setStreakHidden(ctx, false); hidden = false }, modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp)) {
-                Text("Show my days", color = TextMuted)
+                Text(TeenHome.SHOW_COUNT, color = TextMuted)
             }
         }
     }
