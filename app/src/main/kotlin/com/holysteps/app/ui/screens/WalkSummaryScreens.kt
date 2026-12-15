@@ -225,8 +225,8 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
         Spacer(Modifier.height(16.dp))
         WalkCheckCard(record, unit)
 
-        // The written AI check (Maximum). Hidden when the person turned AI off.
-        if (state.aiFeaturesOn || record.aiCheck.isNotBlank()) {
+        // The written walk check (a paid feature), made on the phone: nothing is sent.
+        run {
         Spacer(Modifier.height(16.dp))
         GlassCard(Modifier.fillMaxWidth(), color = PurplePrimary.copy(alpha = 0.08f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -244,7 +244,7 @@ fun WalkSummaryScreen(viewModel: AppViewModel, state: AppState, id: String, onBa
                     Text("  The coach is reading your walk…", color = TextMuted, fontSize = 13.sp)
                 }
                 else -> {
-                    Text("A short written note from the coach on how this walk went and what to try next. Only the numbers above are sent: no name, no place, no map.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("A short note on how this walk went and what to try next, written on your phone from the numbers above. Nothing is sent.", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
                     Spacer(Modifier.height(10.dp))
                     Button(onClick = { viewModel.requestWalkAiCheck(record.id) }, enabled = state.user.canUse(Feature.WALK_AI_CHECK), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)) {
                         Text("Check this walk", fontWeight = FontWeight.Bold, color = HarmonyOnGold)

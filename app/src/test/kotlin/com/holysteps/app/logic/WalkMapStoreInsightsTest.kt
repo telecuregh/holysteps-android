@@ -132,10 +132,11 @@ class WalkMapStoreInsightsTest {
         assertEquals(1, c.size); assertEquals("Too short to judge", c[0].title)
     }
 
-    @Test fun aiPromptHasNoPersonalData() {
-        val p = walkAiPrompt(rec("secretid", 1L, adherence = 70, warm = true, cool = true), DistanceUnit.MILES)
+    @Test fun theWalkNoteIsWrittenOnThePhone() {
+        val p = walkCoachNote(rec("secretid", 1L, adherence = 70, warm = true, cool = true), DistanceUnit.MILES)
         assertFalse(p.contains("secretid"))
-        assertTrue(p.contains("Duration") && p.contains("steps") && p.contains("Moderate-or-faster minutes"))
+        assertTrue(p.contains("on this walk."))
+        assertTrue(p.contains("Well done:"))
     }
 
     private val day0 = 1_800_000_000_000L - (1_800_000_000_000L % 86_400_000L)      // a UTC midnight
@@ -166,7 +167,7 @@ class WalkMapStoreInsightsTest {
         val line = walkCheck(r, DistanceUnit.MILES).first { it.title.contains("moderate pace or faster") }
         assertTrue(line.title.startsWith("25 min"))
         assertTrue(line.detail.contains("35 of the $WEEKLY_ACTIVE_TARGET_MIN"))
-        assertTrue(walkAiPrompt(r, DistanceUnit.MILES).contains("Moderate-or-faster minutes: 25."))
+        assertTrue(walkCoachNote(r, DistanceUnit.MILES).contains("25 min at a moderate pace or faster"))
     }
 
     @Test fun personalBestsIgnoreTinyAndIndoorWalks() {

@@ -44,6 +44,10 @@ import com.holysteps.app.ui.theme.*
 @Composable
 fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}, onBack: (() -> Unit)? = null) {
     if (!state.aiFeaturesOn) { AiTurnedOff(state.user.contentMode.isFaith, onTurnOn = { viewModel.setAiFeatures(true) }); return }
+    // Teen Mode, a country where AI isn't offered yet, or AI paused until a paid no-training provider is on: nothing is
+    // sent, and the screen says why (AiAvailability). Checked again each time chat opens.
+    LaunchedEffect(Unit) { viewModel.refreshAiAvailability() }
+    state.aiBlock?.let { AiBlocked(it); return }
     // 18+ only: the birth year is asked once (one given in Profile or before a stake is reused).
     val aiYear = remember(state.user.birthYear) { viewModel.aiBirthYear() }
     if (aiYear == 0) { AiAgeQuestion(onSave = { viewModel.setAiBirthYear(it) }); return }
@@ -407,6 +411,20 @@ private fun AiTurnedOff(faith: Boolean, onTurnOn: () -> Unit) {
         )
         Spacer(Modifier.height(16.dp))
         Button(onClick = onTurnOn) { Text("Turn smart features on") }
+    }
+}
+
+/** Chat can't run here now (AiAvailability): why, and that nothing is sent. */
+@Composable
+private fun AiBlocked(block: com.holysteps.app.data.AiAvailability.Block) {
+    Column(Modifier.fillMaxSize().background(BgDark).padding(horizontal = 28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(com.holysteps.app.data.AiAvailability.title(block), color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(com.holysteps.app.data.AiAvailability.message(block), color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(com.holysteps.app.data.AiDisclosure.ON_PHONE, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

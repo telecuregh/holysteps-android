@@ -66,7 +66,7 @@ class SubpoenaFreeTest {
     // ── AI and recovery ─────────────────────────────────────────────────────
 
     @Test fun aiChatSendsNoBirthYearHealthOrAccount() {
-        val body = JSONObject(AiProxy.body("You are kind.", listOf(ChatMessage(id = "1", role = "user", content = "Hi")), 1990)!!)
+        val body = JSONObject(AiProxy.body(AiProxy.Kind.CHAT, listOf(ChatMessage(id = "1", role = "user", content = "Hi")), 1990)!!)
         assertTrue(body.getBoolean("ageConfirmed"))
         for (bad in listOf("birthYear", "healthContext", "healthConsent", "uid", "accountId")) assertFalse(bad, body.has(bad))
         assertFalse(com.holysteps.app.data.AiDataUse.mayUseHealth(true, true, true))
@@ -385,7 +385,7 @@ class SubpoenaFreeTest {
         // The website's privacy page: "OpenAI, Google (Gemini), xAI (Grok), and Groq".
         val list = "OpenAI, Google (Gemini), xAI (Grok), and Groq"
         assertTrue(src("data/LegalText.kt").contains(list))
-        assertTrue(src("data/AiHealthContext.kt").contains(list))
+        assertTrue(src("data/AiAvailability.kt").contains(list))
         assertFalse(src("data/LegalText.kt").contains("(Google Gemini and Groq)"))
         assertFalse(src("data/AiHealthContext.kt").contains("(Google Gemini or Groq"))
     }

@@ -18,7 +18,7 @@ class AiChatFixesTest {
 
     /** The server (baseline 41663e8 and subpoena-free) answers 400 to any chat without these two fields. */
     @Test fun bodyCarriesTheServersPrivacyGateFields() {
-        val j = JSONObject(AiProxy.body("sys", history("How can I pray more"), adultYear)!!)
+        val j = JSONObject(AiProxy.body(AiProxy.Kind.CHAT, history("How can I pray more"), adultYear)!!)
         assertEquals(true, j.getBoolean("userInitiatedChat"))
         assertEquals("typed_text_only_v1", j.getString("privacyMode"))
         assertEquals(true, j.getBoolean("ageConfirmed"))
@@ -28,19 +28,19 @@ class AiChatFixesTest {
     }
 
     @Test fun blankMessagesAreDroppedAndEmptyHistorySendsNothing() {
-        val j = JSONObject(AiProxy.body("sys", history("hi", "   ", "and you?"), adultYear)!!)
+        val j = JSONObject(AiProxy.body(AiProxy.Kind.CHAT, history("hi", "   ", "and you?"), adultYear)!!)
         assertEquals(2, j.getJSONArray("messages").length())
-        assertNull(AiProxy.body("sys", emptyList(), adultYear))
+        assertNull(AiProxy.body(AiProxy.Kind.CHAT, emptyList(), adultYear))
     }
 
     /** The body works on both servers: the old one (41663e8) ignores what it doesn't know, the new one needs nothing more. */
     @Test fun bodyHasNoAccountOrHealthFields() {
-        val j = JSONObject(AiProxy.body("sys", history("hi"), adultYear)!!)
-        assertEquals(setOf("system", "ageConfirmed", "userInitiatedChat", "privacyMode", "messages"), j.keys().asSequence().toSet())
+        val j = JSONObject(AiProxy.body(AiProxy.Kind.CHAT, history("hi"), adultYear)!!)
+        assertEquals(setOf("kind", "ageConfirmed", "userInitiatedChat", "privacyMode", "messages"), j.keys().asSequence().toSet())
     }
 
     @Test fun noAgeFlagWithoutAnAdultBirthYear() {
-        val j = JSONObject(AiProxy.body("sys", history("hi"), 0)!!)
+        val j = JSONObject(AiProxy.body(AiProxy.Kind.CHAT, history("hi"), 0)!!)
         assertFalse(j.has("ageConfirmed"))
         assertEquals("typed_text_only_v1", j.getString("privacyMode"))
     }

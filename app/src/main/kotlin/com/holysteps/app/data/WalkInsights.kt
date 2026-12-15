@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 // ═════════════════════════════════════════════════════════════════════════════
 // What the numbers mean: the check on a single walk, the totals over a week/month/year, and the insights drawn from
 // them. Everything here is plain arithmetic on the person's own recorded walks, so it works offline and is free.
-// (The paid "AI walk check" sends a short summary of one walk to the coach for a written note; see walkAiPrompt.)
+// The paid walk check's written note is made here too, on the phone (walkCoachNote): nothing is sent.
 // ═════════════════════════════════════════════════════════════════════════════
 
 const val WEEKLY_ACTIVE_TARGET_MIN = 150
@@ -68,17 +68,21 @@ fun walkCheck(r: WalkRecord, unit: DistanceUnit): List<CheckLine> {
     return out.sortedBy { it.tone.ordinal }.take(6)
 }
 
-/** The short factual summary sent to the coach for a written note. No name, no location, no route. */
-fun walkAiPrompt(r: WalkRecord, unit: DistanceUnit): String {
-    val bands = PaceBand.entries.mapIndexedNotNull { i, b -> r.bandSec.getOrNull(i)?.takeIf { it >= 30 }?.let { "${b.label} ${it / 60}m${it % 60}s" } }
+/**
+ * The walk check's written note (a paid feature), made on the phone from this walk's own numbers: what went well,
+ * then one thing to try next time. Nothing about the walk is sent anywhere (privacy C2).
+ */
+fun walkCoachNote(r: WalkRecord, unit: DistanceUnit): String {
+    val lines = walkCheck(r, unit)
+    val good = lines.firstOrNull { it.tone == CheckTone.GOOD }
+    val next = lines.firstOrNull { it.tone == CheckTone.TIP } ?: lines.firstOrNull { it.tone == CheckTone.OK && it !== good }
+    // Saved with the walk, so it's put together in the person's language now (each part is a known line).
+    val tr = { t: String -> com.holysteps.app.i18n.tr(t) }
     return buildString {
-        append("Give a short, kind coaching note (4 sentences max, plain text, no lists) on this walk.\n")
-        append("Plan: ${r.plan.title}${if (r.plan.isFree) "" else " (warm-up ${r.warmUpDone ?: "n/a"}, cool-down ${r.coolDownDone ?: "n/a"}, on target ${r.adherence ?: "n/a"}%)"}. ")
-        append("Where: ${if (r.venue == WalkVenue.INDOOR) "indoors (at home or on a treadmill; you are not told which, so say \"indoor walk\")" else r.venue.label}. Duration ${formatMinutes(r.activeSec)}, distance ${unit.distanceText(r.distanceKm, 2)}, ${r.steps} steps, ")
-        append("average ${formatSpeed(r.avgKmh, unit)} ${unit.short}/h, about ${r.kcal} kcal. ")
-        if (bands.isNotEmpty()) append("Time by pace: ${bands.joinToString(", ")}. ")
-        if (r.runSec >= 60) append("Ran ${r.runSec / 60} min. ")
-        append("Moderate-or-faster minutes: ${r.paceMinutes}.")
+        append(tr("${formatMinutes(r.activeSec)} and ${unit.distanceText(r.distanceKm, 2)} on this walk."))
+        if (good != null) append(" ").append(tr("Well done:")).append(" ").append(tr(good.title)).append(". ").append(tr(good.detail))
+        if (next != null) append(" ").append(tr("Next time:")).append(" ").append(tr(next.detail))
+        else if (good == null) append(" ").append(tr("Next time, try ten minutes in a row at a brisk pace: you can talk, but not sing."))
     }
 }
 

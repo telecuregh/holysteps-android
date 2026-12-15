@@ -41,20 +41,15 @@ fun JournalScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
     // Saved across rotation, a theme or font change and process death, so a half-written entry is never lost.
     var showNewEntry by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var selectedEntry by remember { mutableStateOf<JournalEntry?>(null) }
-    // An entry with crisis words: the local crisis card first; its text goes to the AI only on "Send to AI anyway".
+    // An entry with crisis words: the local crisis card first. Journal text never goes to an AI service.
     var crisisText by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     crisisText?.let { t ->
-        val aiPossible = com.holysteps.app.data.AiHealthContext.journalMayUseAi(state.aiFeaturesOn,
-            com.holysteps.app.data.AiDataUse.mayUseHealth(state.aiFeaturesOn, state.aiUseMyData, state.aiHealthContext))
         androidx.compose.ui.window.Dialog(onDismissRequest = { crisisText = null }) {
             Column(Modifier.clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(16.dp)) {
                 com.holysteps.app.ui.components.CrisisCard(onSafetyPlan = { crisisText = null; showNewEntry = false; onNavigate(com.holysteps.app.data.CrisisWords.SAFETY_PLAN_ROUTE) })
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = { viewModel.saveJournalEntry(t); crisisText = null; showNewEntry = false }, modifier = Modifier.fillMaxWidth()) {
                     Text("Save on my phone only")
-                }
-                if (aiPossible) TextButton(onClick = { viewModel.saveJournalEntry(t, sendAnyway = true); crisisText = null; showNewEntry = false }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Save and send to AI anyway", color = TextMuted)
                 }
                 TextButton(onClick = { crisisText = null }, modifier = Modifier.fillMaxWidth()) { Text("Keep writing", color = TextMuted) }
             }

@@ -86,7 +86,7 @@ class PrivacyGuardsTest {
         assertTrue(src("security/TrustReporter.kt").contains("if (force || com.holysteps.app.data.StepSharing.needed(app))"))
     }
 
-    // ── S4: AI off by default, typed chat only unless "Use my data with AI" ──────────────────────────────────────────
+    // ── S4: AI off by default, typed chat only (privacy C2) ──────────────────────────────────────────
 
     @Test fun aiIsOffByDefaultAndSendsNoDataUnlessAllowed() {
         val s = AppState()
@@ -99,25 +99,13 @@ class PrivacyGuardsTest {
         assertTrue(AiDataUse.usedBefore("[{\"role\":\"user\"}]", null, null))
         assertTrue(AiDataUse.usedBefore(null, "[{}]", null))
         assertTrue(AiDataUse.usedBefore(null, null, "2026-12-01"))
-        assertTrue(src("data/AppViewModel.kt").contains("aiUseMyData = prefs[PrefKeys.AI_USE_MY_DATA] ?: false"))
-        // Notes and the walk check need both switches; health needs all three.
-        assertFalse(AiDataUse.mayUseActivity(aiOn = true, useMyData = false))
-        assertFalse(AiDataUse.mayUseActivity(aiOn = false, useMyData = true))
-        assertTrue(AiDataUse.mayUseActivity(aiOn = true, useMyData = true))
-        assertFalse(AiDataUse.mayUseHealth(aiOn = true, useMyData = false, healthOn = true))
-        // Since 1.4.392 health details never go to AI, whatever the switches say (subpoena-free).
+        // Privacy C2 (Dec 15): only typed chat is ever sent. Daily notes, coach notes and the walk check never call AI,
+        // whatever the old "Use my data with AI" switch said; health details never go either.
+        assertFalse(AiDataUse.mayUseActivity(aiOn = true, useMyData = true))
         assertFalse(AiDataUse.mayUseHealth(aiOn = true, useMyData = true, healthOn = true))
-        // Typed chat: nothing personal in the prompt's profile.
-        val me = UserProfile(name = "Sam", gender = UserGender.MALE, goals = setOf("Walk more"))
-        val sent = AiDataUse.chatProfile(me, useMyData = false)
-        assertEquals("", sent.name); assertTrue(sent.goals.isEmpty()); assertEquals(UserGender.UNSET, sent.gender)
-        assertEquals(me, AiDataUse.chatProfile(me, useMyData = true))
-        // The chat adds this week's steps and walks only with "Use my data with AI", and so do the daily notes.
-        val chat = body("data/AppViewModel.kt", "sendChatMessage")
-        assertTrue(chat.contains("if (useMyData) \"\\n\" + coachContext(current) else \"\""))
-        assertTrue(body("data/AppViewModel.kt", "refreshLivingFaithMessage").contains("AiDataUse.mayUseActivity"))
-        assertTrue(body("data/AppViewModel.kt", "refreshAdaptiveCoachNote").contains("AiDataUse.mayUseActivity"))
-        assertTrue(body("data/AppViewModel.kt", "requestWalkAiCheck").contains("AiDataUse.mayUseActivity"))
+        assertFalse(body("data/AppViewModel.kt", "sendChatMessage").contains("coachContext"))
+        for (f in listOf("refreshLivingFaithMessage", "refreshAdaptiveCoachNote", "requestWalkAiCheck", "saveJournalEntry"))
+            assertFalse(f, body("data/AppViewModel.kt", f).substringBefore("\n    }\n").contains("callAI("))
     }
 
     // ── S4 / monitoring: the screen timeline is off by default; city/country only, no phone name ─────────────────────

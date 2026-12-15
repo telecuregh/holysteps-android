@@ -11,9 +11,9 @@ import java.net.URL
 /**
  * Chat goes through HolySteps' own server, so the AI providers' secret keys never have to live inside the app
  * (anything inside an APK can be extracted). The sign-in token rides only in the Authorization header, for the
- * server's in-memory rate limits; the body carries no account id, no birth year (just "18 or older: yes") and no
- * health details: only the instructions and what the person typed (subpoena-free, 1.4.392). The server keeps no
- * prompts or answers.
+ * server's in-memory rate limits; the body carries no account id, no birth year (just "18 or older: yes"), no
+ * profile and no health details: only what the person typed in a chat and the replies (subpoena-free, 1.4.392;
+ * privacy C2). The server writes the instructions itself and keeps no prompts or answers.
  */
 object AiProxy {
     private const val CHAT_URL = "https://holysteps.org/holysteps/api/ai/chat"
@@ -27,12 +27,24 @@ object AiProxy {
 
     private fun serverError(text: String): String = try { JSONObject(text).optString("error").trim() } catch (_: Exception) { "" }
 
-    /** Pure: the request body. [birthYear] is checked here and never sent; no health field, no account id (tested). */
-    fun body(system: String, history: List<ChatMessage>, birthYear: Int, aiInstruction: String = ""): String? {
+    /**
+     * What a request is for. Only [CHAT], a message the person typed in a chat, is ever sent. The others name the
+     * automatic notes (the daily reflection, the coach note, the walk check), which are written on the phone; they
+     * exist so a caller can't send one by mistake: [body] answers null for them and nothing goes out (privacy C2).
+     */
+    enum class Kind(val wire: String) { CHAT("chat"), DAILY("daily"), COACH("coach"), WALK("walk") }
+
+    /**
+     * Pure: the request body, or null when nothing may be sent. Only a typed chat ([Kind.CHAT]) is marked
+     * userInitiatedChat; there is no body for anything else. No instructions (the server writes its own), no profile,
+     * no health field, no account id; [birthYear] is checked here and never sent (tested).
+     */
+    fun body(kind: Kind, history: List<ChatMessage>, birthYear: Int): String? {
+        if (kind != Kind.CHAT) return null
         val msgs = history.takeLast(10).filter { it.content.isNotBlank() }
         if (msgs.isEmpty()) return null
         return JSONObject().apply {
-            put("system", (system.take(8000 - 300) + aiInstruction))
+            put("kind", kind.wire)
             if (AiAge.adult(birthYear)) put("ageConfirmed", true)
             put("userInitiatedChat", true)
             put("privacyMode", "typed_text_only_v1")
@@ -46,8 +58,8 @@ object AiProxy {
     const val OUTDATED = "Chat couldn't send this from this version of the app. Please update HolySteps."
 
     /** Returns the reply, or null when the server can't help right now (not set up, busy, offline) so the caller can fall back. */
-    suspend fun chat(system: String, history: List<ChatMessage>, birthYear: Int = 0): String? {
-        val body = body(system, history, birthYear, com.holysteps.app.i18n.I18n.aiInstruction()) ?: return null
+    suspend fun chat(kind: Kind, history: List<ChatMessage>, birthYear: Int = 0): String? {
+        val body = body(kind, history, birthYear) ?: return null
 
         for (attempt in 0..1) {
             val token = try { Firebase.auth.currentUser?.getIdToken(attempt == 1)?.await()?.token } catch (_: Exception) { null } ?: return null
