@@ -47,11 +47,15 @@ object Consents {
 
     // ── Texts (EN; ES in the i18n packs) ────────────────────────────────────
 
-    fun title(a: Area, teen: Boolean) = if (teen) "Keep your ${a.name} notes on this phone?" else "Keep your ${a.name} logs on this phone?"
-    fun body(a: Area, teen: Boolean): String = if (teen)
-        "They stay only on this phone. HolySteps never gets them, and nobody else sees them, not even your parents, unless you show them. No ads, never sold.\n\nYou can turn this off and delete everything in Teen settings → My data."
-    else "What: ${a.data}.\n\nWhy: to run ${a.name} for you: ${a.use}.\n\nWhere it goes: it stays on this phone, encrypted. It leaves only if you turn on encrypted backup (locked with your recovery code) or choose to share it, and we'll ask you first. HolySteps never sells it, never uses it for ads, and never sends it to AI.\n\nStop any time: Profile → Privacy → Consents. You can also delete these logs there."
-    fun yes(a: Area, teen: Boolean) = if (teen) "Yes" else "Yes, use ${a.name}"
+    const val TITLE_T = "Keep your {0} logs on this phone?"
+    const val TITLE_TEEN_T = "Keep your {0} notes on this phone?"
+    const val BODY_T = "What: {0}.\n\nWhy: to run {1} for you: {2}.\n\nWhere it goes: it stays on this phone, encrypted. It leaves only if you turn on encrypted backup (locked with your recovery code) or choose to share it, and we'll ask you first. HolySteps never sells it, never uses it for ads, and never sends it to AI.\n\nStop any time: Profile → Privacy → Consents. You can also delete these logs there."
+    const val BODY_TEEN = "They stay only on this phone. HolySteps never gets them, and nobody else sees them, not even your parents, unless you show them. No ads, never sold.\n\nYou can turn this off and delete everything in Teen settings → My data."
+    const val YES_T = "Yes, use {0}"
+
+    fun title(a: Area, teen: Boolean) = (if (teen) TITLE_TEEN_T else TITLE_T).replace("{0}", a.name)
+    fun body(a: Area, teen: Boolean): String = if (teen) BODY_TEEN else BODY_T.replace("{0}", a.data).replace("{1}", a.name).replace("{2}", a.use)
+    fun yes(a: Area, teen: Boolean) = if (teen) "Yes" else YES_T.replace("{0}", a.name)
     const val NOT_NOW = "Not now"
 
     const val FAITH_TITLE = "Use your faith choices in HolySteps?"

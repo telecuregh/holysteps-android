@@ -15185,3 +15185,124 @@ A short note on how this walk went and what to try next, written on your phone f
 Well done:
 Next time:
 Next time, try ten minutes in a row at a brisk pace: you can talk, but not sing.
+status.open
+mode.light
+mode.full
+Pregnancy & postpartum
+Mood check-ins
+Blood pressure
+Temperature
+period dates, flow, symptoms, mood, birth control reminders, fertility signs and temperatures
+pregnancy week, test results, symptoms, kick counts, contractions, appointments, postpartum mood check-ins, pregnancy-loss records
+mood ratings and check-in answers
+the conditions you choose, daily energy, pain, sleep and mood ratings, symptoms, doses, notes
+readings you type in from your cuff
+temperatures you type in or bring from a thermometer, ring or watch
+headache days, intensity, triggers and notes (and, if you allow location, the weather near you, from Open-Meteo, using a location rounded to about 11 km)
+cough and snore counts made from the microphone overnight (the sound never leaves the phone)
+heart rate and heart-rate variability measured with your camera and fingertip
+your baby's name, birth date, sex, feeds, pumping, sleep, diapers, measurements, milestones, notes
+the Health Connect types you allow (steps, workouts, sleep, heart rate, HRV, blood oxygen, temperature)
+predict your next period and fertile days, and remind you
+show your week, track what you log, and remind you
+show your patterns over time (a wellness reflection, not a diagnosis)
+adjust your step goal and show your trends
+keep a log to share with your doctor if you want
+keep a temperature log
+show what your headache days have in common
+show your nightly counts
+give a wellness estimate (not for medical use)
+track and remind you
+show today's summary and, if "Steps" is on, raise your step count to match your ring or watch
+Keep your {0} logs on this phone?
+Keep your {0} notes on this phone?
+What: {0}.\n\nWhy: to run {1} for you: {2}.\n\nWhere it goes: it stays on this phone, encrypted. It leaves only if you turn on encrypted backup (locked with your recovery code) or choose to share it, and we'll ask you first. HolySteps never sells it, never uses it for ads, and never sends it to AI.\n\nStop any time: Profile → Privacy → Consents. You can also delete these logs there.
+They stay only on this phone. HolySteps never gets them, and nobody else sees them, not even your parents, unless you show them. No ads, never sold.\n\nYou can turn this off and delete everything in Teen settings → My data.
+Yes, use {0}
+Use your faith choices in HolySteps?
+Faith mode remembers what you tell us about your faith (your tradition and faith walk) and your prayer, Bible-reading and devotional history, to personalize devotionals, plans and reminders. This is information about your religious beliefs.\n\nIt stays on this phone. It leaves only inside your encrypted backup, or if you share in a group or post on the Prayer Wall, and we'll ask you separately for those. Never sold, never used for ads.\n\nYou can withdraw at any time in Profile → Privacy → Consents. HolySteps then switches to Wellness mode, which has no faith content.
+Use Faith mode
+Use Wellness mode instead
+Post on the public Prayer Wall?
+Prayer Wall posts are public: anyone using HolySteps can read them, and so can our moderators. They aren't end-to-end encrypted.\n\nWhat you write shows your faith and may include health or other personal details you choose to add. Use a display name that doesn't identify you if you prefer, and leave out anything you want to keep private.\n\nKept: 7 days at most, then deleted. You can delete a post sooner.\n\nStop any time: delete your posts, or withdraw in Profile → Privacy → Consents.
+I understand, post
+Your consents
+Everything you've allowed HolySteps to use, and everything you've signed. Turning a switch off is always as easy as turning it on, and it takes effect right away on this phone.
+Delete these logs from this phone too?
+Keep them, turn off
+Allowed {0}
+Your data stays on this phone
+HolySteps has no accounts. Your logs are on this phone, encrypted with keys that stay here, and our servers don't keep them. Group messages are end-to-end encrypted; Prayer Wall posts are public.
+Faith mode
+Prayer Wall posts
+Usage counts
+Not sent in Teen Mode or Kids Profiles.
+On. Anonymous daily totals of which features are opened. No ID, nothing you log.
+Off. Nothing is sent.
+Lock settings
+Consents, usage counts and the app lock
+Legal notice (Impressum)
+Imprint
+United States
+Represented by: Samuel Amoah Danquah
+Email: support@holysteps.org
+Responsible for content: Samuel Amoah Danquah, address above
+HolySteps counts how often features are used, with nothing that identifies you. You can turn this off in Settings.
+Share anonymous usage counts
+On: once a day, counts of which features were used (no name, no account, no device id, nothing you write).
+Off: nothing is counted or sent.
+Lock HolySteps
+Off. Anyone who can unlock this phone can open HolySteps.
+On.
+Use fingerprint, face or phone passcode
+Use a HolySteps password
+Lock after
+Right away
+5 minutes
+Save a backup first? If something goes wrong with the lock, your backup file is how you get your data back.
+If you forget this password, we can't reset it
+HolySteps will ask for this password every time it opens. HolySteps doesn't have it and can't recover it.\n\nIf you forget it, you can still restore everything from your backup file with your recovery code. Without a backup, that data is lost.
+I understand, set password
+HolySteps is locked
+Enter your HolySteps password
+That's not it. Try again.
+We can't reset your HolySteps password, because it never leaves this phone. To get back in, restore from your backup file with your recovery code. This replaces what's on this phone with your backup.
+Restore from backup
+Turn off the lock
+New HolySteps password (4+ characters)
+Your old online copy was removed when HolySteps moved to on-device storage. Everything on this phone is kept.
+Your data is now on this phone. Save a backup file so you don't lose it if this phone is lost.
+HolySteps no longer has accounts. Your data stays on this phone, encrypted. To move it to a new phone, use your backup file and recovery code.
+Erase HolySteps on this phone
+AI Chat is part of HolySteps paid plans.
+Your purchase went through. Your plan is on, and we'll confirm it with Google Play when you're online.
+You're all set. Your plan is on.
+Google Play couldn't confirm that purchase.
+You're in. Your plan switches on as soon as the person who gave you the seat opens HolySteps.
+Friend rewards are paused for now. Your friend's link still brings you to HolySteps.
+New in your group
+You were away more than 7 days. Messages older than 7 days aren't kept, so you may have missed some. You're caught up from here.
+Messages arrive when HolySteps opens or checks in the background, which can take a while.
+End-to-end encrypted. HolySteps can't read this group.
+Couldn't reach HolySteps. Try again.
+Couldn't reach HolySteps. Your post is saved and will be sent when you're online.
+I'm praying
+This group isn't on this phone yet. Open it once and try again.
+Live rooms aren't available right now.
+Walk Safety isn't part of Teen Mode.
+Only the person who started the circle can invite. Ask them for the invite.
+That invite isn't complete. Ask for the whole invite again.
+That invite didn't work. Ask for a new one.
+That circle is full.
+You're not in a circle.
+Only the person who started the circle can remove someone.
+Walk Safety sends text messages from your phone number to the people you choose. HolySteps doesn't see or deliver them. Standard messaging rates apply. Texts can be delayed or fail, so Walk Safety is not an emergency service.
+{0} may text you during walks. Alerts may arrive late.
+Your safe-walk timer ran out
+Tap to text your contacts where you are, or open HolySteps to say you're OK.
+Who gets my safety texts
+Mobile number
+Days you showed up this month: {0}
+Show my monthly count
+I showed up {0} days this month with HolySteps. holysteps.org/get
+I spent time with God {0} days this month. holysteps.org/get

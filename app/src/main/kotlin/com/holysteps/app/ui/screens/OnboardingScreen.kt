@@ -215,7 +215,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                                 SetupHeading("Faith in your workouts?", "Optional. Your Faith tab stays the same either way, and you can change this anytime in Profile.")
                                 FitnessFaith.entries.forEach { f ->
                                     OptionRow(when (f) { FitnessFaith.FULL -> "✝️"; FitnessFaith.LIGHT -> "📖"; FitnessFaith.OFF -> "👟" },
-                                        f.label, f.blurb, fitnessFaith == f, PurplePrimary) { fitnessFaith = f }
+                                        f.shown, f.blurb, fitnessFaith == f, PurplePrimary) { fitnessFaith = f }
                                 }
                             }
                             SetupHeading(if (faith) "When should we nudge you to pray?" else "When should we remind you to move?",

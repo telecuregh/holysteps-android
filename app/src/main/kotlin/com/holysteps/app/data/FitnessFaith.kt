@@ -20,6 +20,9 @@ enum class FitnessFaith(val label: String, val blurb: String) {
     LIGHT("Light", "Plain fitness while you move, with a verse at the finish."),
     OFF("Fitness only", "Walks and workouts with no faith content. Your Faith tab stays the same. Turn it back on anytime.");
 
+    /** The label on screen: "Full"/"Light" have keys of their own (mode.full, mode.light) apart from the pad fill and daylight. */
+    val shown: String get() = when (this) { FULL -> com.holysteps.app.i18n.trKey("mode.full", label); LIGHT -> com.holysteps.app.i18n.trKey("mode.light", label); OFF -> label }
+
     companion object {
         fun fromName(name: String?): FitnessFaith = entries.firstOrNull { it.name == name } ?: FULL
     }

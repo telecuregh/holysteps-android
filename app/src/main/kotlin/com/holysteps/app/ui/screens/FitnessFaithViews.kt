@@ -61,7 +61,7 @@ internal fun FitnessFaithSetting(level: FitnessFaith, onChange: (FitnessFaith) -
                             .clickable { onChange(f); open = false }.padding(12.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(f.label, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text(f.shown, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             if (on) Text("✓", color = GoldText, fontWeight = FontWeight.Bold)
                         }
                         Text(f.blurb, color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)

@@ -173,8 +173,19 @@ object I18n {
         return out
     }
 
+    /**
+     * An English word with two meanings ("Open" the button vs. "Open" the status) has a key of its own for one of them
+     * ("status.open"): the packs translate the key; English and a pack without the key show [en].
+     */
+    fun trKey(key: String, en: String): String {
+        if (lang == "en") return en
+        val t = table ?: appContext?.let { ensureTable(it); table } ?: return en
+        return t.exactOrNull(key) ?: en
+    }
+
     /** Templates are compiled once into a pattern; parts are filled back in the translation's own order. */
     internal class Table(private val exact: Map<String, String>, private val templates: List<Tpl>) {
+        fun exactOrNull(k: String): String? = exact[k]
         class Tpl(val en: String, val es: String, val regex: Regex, val literal: Int)
 
         // Templates indexed by their first two letters (or by "" when they start with a placeholder).
@@ -271,3 +282,4 @@ object I18n {
 
 /** Short form used across the app (Text() on screen already calls it; see ui/premium/Text.kt). */
 fun tr(s: String): String = I18n.tr(s)
+fun trKey(key: String, en: String): String = I18n.trKey(key, en)

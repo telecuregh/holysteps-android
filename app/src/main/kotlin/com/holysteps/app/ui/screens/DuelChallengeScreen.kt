@@ -268,9 +268,9 @@ private fun MyChallengesBody(onNavigate: (String) -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(DuelMode.of(e.mode).title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(if (e.played && e.myS != null) fillIn("Played · {0}", e.myS) else tr("Not played"), color = TextSecondary, fontSize = 13.sp)
-                    Text(if (e.exp <= 0L) tr("Open") else if (closed) tr("Closed") else closesText(e.exp, now), color = TextMuted, fontSize = 12.sp)
+                    Text(if (e.exp <= 0L) com.holysteps.app.i18n.trKey("status.open", "Open") else if (closed) tr("Closed") else closesText(e.exp, now), color = TextMuted, fontSize = 12.sp)
                 }
-                Text(if (closed) "Closed" else if (e.played) "Played" else "Open", color = if (closed) TextMuted else GoldText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(if (closed) "Closed" else if (e.played) "Played" else com.holysteps.app.i18n.trKey("status.open", "Open"), color = if (closed) TextMuted else GoldText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 IconButton(onClick = { DuelChallengeStore.forget(ctx, e.cid); list = DuelChallengeStore.list(ctx) }) {
                     Icon(Icons.Outlined.Close, tr("Forget this challenge"), tint = TextMuted, modifier = Modifier.size(18.dp))
                 }
