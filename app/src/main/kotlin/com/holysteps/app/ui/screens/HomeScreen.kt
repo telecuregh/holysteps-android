@@ -436,6 +436,20 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             HolyStepCard(holyStep, faith) { route ->
                 if (route == "checkin") viewModel.openCheckIn() else onNavigate(route)
             }
+            DailyTruthHomeCard(
+                state = state,
+                onOpen = { onNavigate("daily_truth") },
+                onAction = { action ->
+                    when (action) {
+                        DailyTruth.Action.CHECK_IN -> viewModel.openCheckIn()
+                        DailyTruth.Action.CALM -> onNavigate("calm_check")
+                        DailyTruth.Action.WALK -> onNavigate("walk")
+                        DailyTruth.Action.PRAY -> onNavigate("faith")
+                        DailyTruth.Action.MORNING_LIGHT -> onNavigate("morning_light")
+                        DailyTruth.Action.JOURNAL -> onNavigate("journal")
+                    }
+                }
+            )
             // Home follows the day (HomeOrder): what fits this part of the day comes first, and as the day moves on the
             // cards move with it. A new person's first week always leads; the week and the help footer always end it.
             // At most three smart cards, the most useful first (HomeRanking); the feelings question always shows.

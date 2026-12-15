@@ -20,7 +20,7 @@ class AppTelemetryTest {
         "vitality", "mind/{hub}", "mind_talks/{hub}", "mind_tracks", "mind_track/{id}", "men_mood", "men_care",
         "freedom", "freedom_urge", "freedom_setup", "freedom_slip", "freedom_settings", "freedom_plan", "freedom_insights",
         "freedom_partner", "freedom_block", "blood_pressure", "numbers", "temperature", "headaches", "body", "trends",
-        "health_connect", "calm_check?tag={tag}&session={session}", "food_water", "weekly_report", "health_helper", "about_you",
+        "health_connect", "calm_check?tag={tag}&session={session}", "food_water", "weekly_report", "health_helper", "about_you", "daily_truth",
     )
 
     @Test fun everyHealthRouteIsSentAsHealth() {
@@ -83,7 +83,7 @@ class AppTelemetryTest {
         val routes = Regex("""composable\(\s*(?:route\s*=\s*)?(?:"([^"]*)"|Screen\.(\w+)\.route)""").findAll(nav)
             .map { m -> m.groupValues[1].ifEmpty { screens.getValue(m.groupValues[2]) } }.toSet()
         assertTrue("found ${routes.size} routes", routes.size > 100)
-        val healthWords = Regex("cycle|freedom|preg|baby|np_|mind/|mind_t|mood|symptom|blood|temperature|headache|health_|about_you|men_care|women_care|vitality|new_parents")
+        val healthWords = Regex("cycle|freedom|preg|baby|np_|mind/|mind_t|mood|symptom|blood|temperature|headache|health_|about_you|daily_truth|men_care|women_care|vitality|new_parents")
         routes.forEach { r ->
             val key = ScreenKeys.keyFor(r, faith = true)
             assertTrue("$r -> $key", key in ScreenKeys.ALLOWLIST)

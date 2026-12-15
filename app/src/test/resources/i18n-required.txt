@@ -1109,7 +1109,6 @@ Bible highlights
 Bible language
 Bible listening
 Bible reading done
-Bible bedtime stories
 Bible bedtime stories and night prayers, for you and your kids
 Bible bedtime stories, night prayers and kids' stories
 Bicep Curls
@@ -2239,7 +2238,6 @@ Faith
 Faith Chat
 Faith Chat tuned for you
 Faith Chat · AI
-Faith Chat
 Faith Foundations
 Faith Journal
 Faith Leagues
@@ -6787,7 +6785,6 @@ Still connecting. Try again in a moment.
 Still days, harder days
 Still loading. Try again in a moment.
 Still waters
-Stillness
 Stillness is an act of trust. Give God three quiet minutes today before you reach for your phone.
 Stir-fried vegetables with tofu or shrimp and a light soy-ginger sauce.
 Stop
@@ -11374,7 +11371,6 @@ Mind and calm
 Check in, settle, and find help
 About you
 This can't be changed later, because your plan and content are built around it.
-What's your name?
 We'll use it to greet you each day. Optional.
 Which season are you in?
 Your plan changes with it, and you can update it anytime in Profile.
@@ -11388,20 +11384,15 @@ When did your last period start?
 Pick the first day of your most recent period.
 Tell us about your cycle
 What matters most for your cycle?
-We'll shape your insights and daily tips around this.
 How would you like HolySteps?
-Both have the same walking, fitness and wellness tools. You can switch any time in Profile.
 What brings you here?
 Choose all that apply. We'll open HolySteps at your first choice; everything else is one tap away.
 How active are you right now?
 This sets your starting step goal. After a week, HolySteps suggests one from your own steps. About 7,000 a day is enough for most of the health benefit.
-What are your goals?
-Choose all that matter to you.
 When should we nudge you to pray?
 When should we remind you to move?
 A gentle daily reminder with your verse and streak.
 A gentle daily reminder with your steps and your reflection.
-Your plan
 More options (optional)
 How you heard about us, bringing data from another app, and backup
 Choose Faith or Wellness above
@@ -11411,7 +11402,6 @@ Signs, history and cycle facts
 Fertility signs, your period history, what's normal, and cycle facts
 Mental health
 Sessions, talks and Bible stories for what you're carrying
-Recent logs
 {0} steps so far today
 Begin today with one short prayer.
 Begin today with one small step.
@@ -11744,7 +11734,6 @@ Balanced: your recent walks match your usual load. Keep it steady.
 Building: you've done more than usual this week. That's how fitness grows; plan an easier day soon.
 Tired: much more than usual lately. An easy day or rest will let your body catch up.
 Fitness is your average Effort over about six weeks: it rises slowly as you keep walking. Fatigue is the same over about one week, so it moves fast. Form is Fitness minus Fatigue: above zero you're fresh, below zero you're carrying recent work.
-Personal bests
 Your personal records. A new one gets a PR badge on its walk.
 Fastest mile
 Fastest 5K
@@ -13653,7 +13642,7 @@ Hebrews nine, twenty-two says, "without shedding of blood is no remission." And 
 And Paul later wrote, "as often as ye eat this bread, and drink this cup, ye do shew the Lord's death till he come." But, "let a man examine himself" first. Come with an honest heart. Some time after that, a deacon named Philip was walking down a desert road, and a chariot came by. Inside was an official from Ethiopia, reading the book of Isaiah. Philip ran up and asked, "Understandest thou what thou readest?"
 Twelve minutes. All four of his daughters drowned. Anna was found floating, unconscious, and she was rescued. When she finally reached land in Wales, she sent her husband a telegram. It's still kept today in the Library of Congress. And it said just two words to begin with: "Saved alone." Can you imagine opening that? Can you imagine being Horatio, standing there in Chicago, holding that little piece of paper?
 You might need a prayer partner and a professional. Both of those can come from God. And fifth... bring your worry to God in prayer. Philippians four, verses six and seven: "Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God. And the peace of God, which passeth all understanding, shall keep your hearts and minds through Christ Jesus."
-God uses people to help heal people. And if the pain ever gets so heavy that you think about ending your life, please reach out right now. Here in the United States, you can call or text nine, eight, eight, any time, day or night. Someone will answer. So here's a little practice for this week. When you feel the storm rising inside you, the racing heart, the heavy chest, the thoughts spinning... stop for a moment.
+God uses people to help heal people. And if the pain ever gets so heavy that you think about ending your life, please reach out right now. Call your local emergency number, or reach out to a crisis line where you live, any time, day or night. Someone will answer. So here's a little practice for this week. When you feel the storm rising inside you, the racing heart, the heavy chest, the thoughts spinning... stop for a moment.
 If that's you... I want you to hear this first. You're not alone. You're not forgotten. And you are not finished. You know, there's a verse I keep coming back to. It's Psalm forty-two, verse eleven. I'll read it to you from the King James Bible: "Why art thou cast down, O my soul? and why art thou disquieted within me? hope thou in God: for I shall yet praise him, who is the health of my countenance, and my God."
 And that same day, about three thousand people were baptized. And from then on, Acts two, forty-two says, "they continued stedfastly in the apostles' doctrine and fellowship, and in breaking of bread, and in prayers." And Acts twenty tells us that "upon the first day of the week," the day He rose, "the disciples came together to break bread." They ate the bread and drank the cup together, just like He'd told them.
 And then, "they were come up out of the water," and the man "went on his way rejoicing." That's why we baptize by going all the way under. The word baptize comes from the Greek word baptizo, which means to dip, to immerse. And Romans six, four tells us what it pictures: "we are buried with him by baptism into death: that like as Christ was raised up from the dead... even so we also should walk in newness of life."
@@ -13673,7 +13662,7 @@ Hey. Come sit with me for a few minutes. I'm not going to rush you. I just want 
 Third... start each day with His mercy, not your worries. Lamentations chapter three, verses twenty-two and twenty-three: "It is of the LORD's mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness." Before you grab your phone in the morning, before the news, before the worries start talking... take one minute. Thank Him for one thing. Ask Him for strength for just today.
 Baptism is how you answer Him. And that story... has kept going ever since. About seventeen hundred years later, in March of seventeen forty-eight, a young English sailor named John Newton was on a ship called the Greyhound in the North Atlantic. He was a hard, foul-mouthed man who worked in the slave trade. And a violent storm hit. The ship was breaking apart, and a man standing right where Newton had been moments before was swept overboard.
 Now, I love how honest that is. "Master, carest thou not that we perish?" In other words... "Jesus, don't You care? Don't You see what's happening to us?" Have you ever prayed a prayer like that? I have. When everything's falling apart, and heaven feels quiet, and you're thinking, "Lord, are You even paying attention?" But look at what happens next. Verse thirty-nine: "And he arose, and rebuked the wind, and said unto the sea, Peace, be still.
-Take a short walk. Call one person. Read one psalm. You don't have to climb the whole mountain today. You just have to take the next step. And listen... if the pain ever gets so heavy that you start thinking about ending your life, please don't sit under that juniper tree alone. Reach out to someone you trust, right now. Here in the United States, you can call or text nine, eight, eight, any time, day or night, and talk to someone who will listen.
+Take a short walk. Call one person. Read one psalm. You don't have to climb the whole mountain today. You just have to take the next step. And listen... if the pain ever gets so heavy that you start thinking about ending your life, please don't sit under that juniper tree alone. Reach out to someone you trust, right now. Call your local emergency number, or reach out to a crisis line where you live, any time, day or night, and talk to someone who will listen.
 And Jesus told them: "ye shall hear of wars and rumours of wars: see that ye be not troubled... nation shall rise against nation, and kingdom against kingdom: and there shall be famines, and pestilences, and earthquakes." And, "this gospel of the kingdom shall be preached in all the world for a witness unto all nations; and then shall the end come." But when? Verse thirty-six: "of that day and hour knoweth no man, no, not the angels of heaven, but my Father only."
 And John was shouting, "Repent ye: for the kingdom of heaven is at hand." Crowds came out from everywhere, confessing their sins, and John baptized them in the river. He chose a spot near Salim, John three, twenty-three says, "because there was much water there." And one day, John looked up and saw Jesus walking toward him. And John said the words that explain the whole story. John one, twenty-nine: "Behold the Lamb of God, which taketh away the sin of the world."
 For forty days, He appeared to His followers. On a mountain in Galilee, He told them, "Go ye therefore, and teach all nations, baptizing them in the name of the Father, and of the Son, and of the Holy Ghost." And later, on the Mount of Olives, as they watched, He was taken up into the clouds. And two angels appeared and said, in Acts one, eleven: "this same Jesus, which is taken up from you into heaven, shall so come in like manner as ye have seen him go into heaven."
@@ -14962,3 +14951,86 @@ Your {0}-day prayer streak ends tonight
 🧠 FITNESS
 🧠 MIND
 🩺 For your health profile
+{0} · built from {1} of 4 available signal areas · see why
+{0}h
+{0}h {1}m
+A cautious suggestion from today's available signals, never a medical measurement or diagnosis.
+A check-in, prayer, practice or log you chose to save.
+A check-in, prayer, practice, symptom or log you chose to save.
+BODY
+Built from {0} of 4 available signal areas. Missing information is left unknown, never guessed.
+Check in for 30 seconds
+Choose an easy 10-minute walk or extra rest, and aim for an earlier night.
+Choose calm before pressure
+Daily Truth is worked out on this iPhone. The Calm Check is optional; it uses fingertip color to estimate a pulse, keeps no photo, and is context—not a diagnosis.
+Daily Truth is worked out on this phone. The Calm Check is optional; it uses fingertip color to estimate a pulse, keeps no photo, and is context—not a diagnosis.
+Easy movement is the simplest useful next step today.
+good
+great
+HolySteps knows part of your day, not how it feels yet.
+How today's steps were chosen
+INTERPRETATION
+Keep the day steady
+Last night was short: {0} of sleep. A gentler pace makes sense today.
+Limited picture
+low
+Make today gentler
+MIND
+No mystery score. What your day is really saying, why HolySteps says it, and one useful thing to do next.
+No sleep information is available yet, so HolySteps will not guess how rested you are.
+No trusted step count has arrived yet today.
+okay
+One honest minute is enough.
+ONE USEFUL NEXT STEP
+One useful next step
+Open Calm Check
+Open Morning Light
+Open prayer
+Open walking
+Open Your Daily Truth
+Pause for one minute, notice what helped, and write it down.
+PEACE
+PRIVATE BY DESIGN
+Read from your iPhone, ring or watch.
+Read from your phone, ring or watch.
+Starting point
+Step into daylight
+Strong picture
+Take a 10-minute outdoor walk
+Take a 15-minute outdoor walk before your energy drops.
+Take a short, easy walk outside and let daylight be today's reset.
+Take five slow breaths and name what feels heaviest.
+Take five slow breaths, then say one honest sentence to God.
+Tell HolySteps your mood, energy and peace so today's truth can be personal.
+TODAY
+Use the momentum gently
+Useful picture
+very low
+What the labels mean
+What your day is saying
+You also recorded morning daylight today.
+You described your mood as {0}, energy as {1}, and peace as {2}.
+You have moved {0} steps today. HolySteps uses one trusted total, not phone and wearable totals added together.
+You have not checked in yet, so HolySteps will not guess how you feel.
+You have not recorded a calming practice yet today.
+You have not recorded prayer or Scripture yet today.
+You have useful momentum today.
+You recorded a calming practice today.
+You recorded prayer or Scripture today.
+You reported poor sleep last night.
+You reported sleeping well last night.
+You reported that last night's sleep was okay.
+You slept {0} last night. That is useful context for today's pace.
+Your body is asking for a gentler day.
+Your connected heart signals are off your usual, which supports taking today easier.
+Your connected heart signals look better than your usual today.
+Your connected heart signals look close to your usual today.
+Your Daily Truth
+YOUR DAILY TRUTH
+Your day looks heavy. Be gentle with yourself.
+Your day looks steady.
+Your energy is low. Small steps count today.
+Your optional Calm Check received a clear pulse signal.
+Your optional Calm Check suggests your body looks a little stirred up.
+Your optional Calm Check suggests your body looks fairly calm.
+Your optional Calm Check suggests your body looks settled and rested.

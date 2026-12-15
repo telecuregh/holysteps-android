@@ -29,7 +29,7 @@ object ScreenKeys {
         "women_care", "preg_tools", "new_parents", "np_helpers", "np_nights", "np_sessions", "np_session", "np_safety", "baby",
         "vitality", "mind", "mind_talks", "mind_tracks", "mind_track", "men_mood", "men_care",
         "blood_pressure", "numbers", "temperature", "headaches", "body", "trends", "health_connect", "calm_check", "food_water",
-        "weekly_report", "health_helper", "about_you", "whole_you", "check_in", "doctor_summary", "outcome_journey",
+        "weekly_report", "health_helper", "about_you", "whole_you", "check_in", "daily_truth", "doctor_summary", "outcome_journey",
         // The men's health hub (age-aware checkups, energy and practical health guidance). It was the one health area
         // that still reached the screen timeline, as "mens" — the privacy policy says EVERY health area is never
         // recorded, so it belongs here with the rest. keyFor checks isHealthBase before the KEYS map, so the

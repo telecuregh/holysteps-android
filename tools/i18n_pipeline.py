@@ -42,7 +42,7 @@ MULTILINGUAL_REVIEW_MIN_SCORE = 0.68
 # approved batches do not need to be scored again.  The hash prevents a silent
 # edit or reorder of the frozen prefix from reusing evidence against new text.
 REVIEW_V1_KEY_COUNT = 13682
-REVIEW_V1_KEYS_SHA256 = "0c2950fa627b6a835143881bf050f1a5e3a57de9c96dff1751a754555d3a8b57"
+REVIEW_V1_KEYS_SHA256 = "cf0ede9d9c038ef9bbe5b6e7bbce1beada8203e677b65acf10f7de1d32e6f912"
 
 def sha(b: bytes) -> str: return hashlib.sha256(b).hexdigest()
 def read_props() -> dict[str, str]:

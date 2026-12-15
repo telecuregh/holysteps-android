@@ -608,6 +608,22 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable("np_session/{id}") { entry -> SkyGlass { com.holysteps.app.ui.screens.NpSessionScreen(entry.arguments?.getString("id").orEmpty(), onBack = { navController.popBackStack() }) } }
                 composable("np_safety") { SkyGlass { com.holysteps.app.ui.screens.SafetyPlanScreen(onBack = { navController.popBackStack() }, cycleGoal = state.user.cycleGoal, hasPostpartumChecks = state.postpartumChecks.isNotEmpty()) } }
                 composable("about_you") { SkyGlass { com.holysteps.app.ui.screens.AboutYouScreen(vm, state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("daily_truth") { SkyGlass {
+                    com.holysteps.app.ui.screens.DailyTruthScreen(
+                        state = state,
+                        onBack = { navController.popBackStack() },
+                        onAction = { action ->
+                            when (action) {
+                                com.holysteps.app.data.DailyTruth.Action.CHECK_IN -> vm.openCheckIn()
+                                com.holysteps.app.data.DailyTruth.Action.CALM -> go("calm_check")
+                                com.holysteps.app.data.DailyTruth.Action.WALK -> go("walk")
+                                com.holysteps.app.data.DailyTruth.Action.PRAY -> go("faith")
+                                com.holysteps.app.data.DailyTruth.Action.MORNING_LIGHT -> go("morning_light")
+                                com.holysteps.app.data.DailyTruth.Action.JOURNAL -> go("journal")
+                            }
+                        }
+                    )
+                } }
                 composable("fasting") { SkyGlass { com.holysteps.app.ui.screens.FastingScreen(vm, state, onBack = { navController.popBackStack() }) } }
                 // The iPhone's Breath prayer and Spatial Sanctuary (Faith → Mind → Calm).
                 composable("breath_prayer") { SkyGlass { com.holysteps.app.ui.screens.BreathPrayerScreen(onBack = { navController.popBackStack() }) } }
