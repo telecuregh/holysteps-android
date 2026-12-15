@@ -54,6 +54,15 @@ class I18nTest {
         assertEquals("de", I18n.resolveForTest(I18n.Choice.DE, "en"))
     }
 
+    @Test fun firstRunSuggestionOnlyUsesCertifiedChoices() {
+        assertEquals(I18n.Choice.DE, I18n.suggestedChoice("de-DE"))
+        assertEquals(I18n.Choice.ES_419, I18n.suggestedChoice("es-MX"))
+        assertEquals(I18n.Choice.ES_ES, I18n.suggestedChoice("es-ES"))
+        assertEquals(I18n.Choice.IT, I18n.suggestedChoice("it-IT"))
+        assertEquals(I18n.Choice.EN, I18n.suggestedChoice("fr-FR"))
+        assertEquals(I18n.Choice.EN, I18n.suggestedChoice("ja-JP"))
+    }
+
     @Test fun localeCoverageAndTranslationReadinessAreExplicit() {
         assertEquals(
             setOf("en", "de", "es-419", "es-ES", "pt-BR", "fr", "fil", "it"),

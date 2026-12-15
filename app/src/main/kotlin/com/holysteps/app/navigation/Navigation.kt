@@ -121,9 +121,16 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         return
     }
 
+    // Language is the first decision on a fresh install. It must precede age, consent and account screens so those
+    // important choices are understandable. A concrete choice is suggested from the phone but is never saved silently.
+    val gateCtx0 = androidx.compose.ui.platform.LocalContext.current
+    if (!com.holysteps.app.i18n.I18n.hasExplicitChoice(gateCtx0)) {
+        FirstRunLanguageScreen()
+        return
+    }
+
     // Teen Mode (ages 13–17): the neutral age gate, at first launch and once for people who had the app before. The
     // store's signal first (Play Age Signals), the date picker only when Play has no age to share. Only the band is kept.
-    val gateCtx0 = androidx.compose.ui.platform.LocalContext.current
     val ageBand by com.holysteps.app.data.TeenMode.band.collectAsState()
     var ageGateOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ageBand == null) }
     if (ageGateOpen || com.holysteps.app.data.TeenMode.under13Blocked(gateCtx0)) {

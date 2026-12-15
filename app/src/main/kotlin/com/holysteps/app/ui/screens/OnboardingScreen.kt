@@ -60,13 +60,6 @@ fun OnboardingScreen(viewModel: AppViewModel) {
     var personas by remember { mutableStateOf<List<Persona>>(emptyList()) }
     val personaCtx = androidx.compose.ui.platform.LocalContext.current
 
-    // Ask explicitly once. The suggested selection follows the phone, but saving a concrete choice means a later
-    // phone-language change never silently changes sensitive health or faith wording.
-    if (!com.holysteps.app.i18n.I18n.hasExplicitChoice(personaCtx)) {
-        FirstRunLanguageScreen()
-        return
-    }
-
     // Women's cycle answers
     var lastPeriod by remember { mutableStateOf("") }          // "" = don't remember
     var periodAnswered by remember { mutableStateOf(false) }
@@ -263,52 +256,6 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun FirstRunLanguageScreen() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val suggested = remember { com.holysteps.app.i18n.I18n.suggestedChoice() }
-    var selected by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(suggested) }
-    val choices = remember { com.holysteps.app.i18n.I18n.selectableChoices.filter { it != com.holysteps.app.i18n.I18n.Choice.SYSTEM } }
-    Column(
-        Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 44.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        HarmonyMark(width = 140.dp)
-        Spacer(Modifier.height(20.dp))
-        Text("Choose your language", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text(
-            "Your phone suggests ${suggested.label}. You can choose another language and change it later in Profile.",
-            color = TextMuted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp)
-        )
-        choices.forEach { choice ->
-            val selectedNow = selected == choice
-            Column(
-                Modifier.fillMaxWidth().padding(bottom = 9.dp).clip(RoundedCornerShape(16.dp))
-                    .background(if (selectedNow) accentFill(PurplePrimary) else NeutralOverlay(0.06f))
-                    .border(1.dp, if (selectedNow) PurplePrimary else NeutralOverlay(0.12f), RoundedCornerShape(16.dp))
-                    .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { selected = choice }
-                    .padding(horizontal = 16.dp, vertical = 13.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = selectedNow, onClick = { selected = choice })
-                    Text(choice.label, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    if (choice == suggested) Text("  Suggested", color = PurpleText, fontSize = 12.sp)
-                }
-            }
-        }
-        Button(
-            onClick = {
-                com.holysteps.app.i18n.I18n.setChoice(ctx, selected)
-                (ctx as? android.app.Activity)?.recreate()
-            },
-            modifier = Modifier.fillMaxWidth().height(54.dp).padding(top = 6.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
-        ) { Text("Continue", color = Color.White, fontWeight = FontWeight.Bold) }
     }
 }
 
