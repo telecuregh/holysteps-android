@@ -60,9 +60,10 @@ object Epds {
     fun selfHarm(choices: List<Int>): Boolean = choices.size == ITEMS.size && score(9, choices[9]) > 0
 
     enum class Band(val headline: String, val advice: String) {
-        LOW("Few signs of depression right now", "Check in again in two weeks; postpartum depression can start any time in the first year."),
-        POSSIBLE("Possible depression", "A score of 10 or more is where doctors look closer. Show this to your doctor, midwife or OB this week."),
-        LIKELY("Likely depression: talk to a doctor this week", "A score of 13 or more usually means depression that needs care. It's common after a birth and very treatable. Call your doctor, midwife or OB."),
+        // Wellness wording (review M1): no clinical labels. The thresholds and the item-10 safety rule are unchanged.
+        LOW("Mostly okay right now", "Check in again in two weeks; hard feelings can start any time in the first year."),
+        POSSIBLE("Some harder feelings lately", "Many new parents feel this way. It may help to talk with your doctor, midwife or OB this week and show them this check-in."),
+        LIKELY("A lot has been weighing on you: talk to a doctor this week", "You don't have to carry this alone. It's common after a birth, and support helps. Call your doctor, midwife or OB and show them this check-in."),
     }
 
     fun band(total: Int): Band = when { total >= 13 -> Band.LIKELY; total >= 10 -> Band.POSSIBLE; else -> Band.LOW }

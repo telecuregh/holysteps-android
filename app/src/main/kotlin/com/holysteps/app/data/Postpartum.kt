@@ -17,7 +17,7 @@ object Postpartum {
         SUPPORTER("I'm helping a new family", "🤝", "For family & friends"),
     }
 
-    // ── The self-check (PHQ-9 + GAD-2, "over the last 2 weeks") ───────────────────────────────────────────────
+    // ── The mood check-in (the PHQ-9 and GAD-2 questions, "over the last 2 weeks"; never named in the app) ───────────────────────────────────────────────
     val ANSWERS = listOf("Not at all", "Several days", "More than half the days", "Nearly every day")
 
     val PHQ9 = listOf(
@@ -46,11 +46,12 @@ object Postpartum {
     }
 
     enum class Level(val label: String) {
-        MINIMAL("Few signs of depression"),
-        MILD("Mild signs"),
-        MODERATE("Moderate signs"),
-        MOD_SEVERE("Moderately severe signs"),
-        SEVERE("Severe signs"),
+        // Everyday words (review M1); not shown as a diagnosis.
+        MINIMAL("Mostly okay"),
+        MILD("Some harder days"),
+        MODERATE("Many harder days"),
+        MOD_SEVERE("A heavy stretch"),
+        SEVERE("A very heavy stretch"),
     }
 
     /** Standard PHQ-9 bands: 0–4, 5–9, 10–14, 15–19, 20–27. */
@@ -88,8 +89,8 @@ object Postpartum {
                 Urgency.TODAY, lvl, anxious,
                 "Talk to a doctor today",
                 listOf(
-                    "${who}Your answers are in the range where treatment usually makes a big difference, and you shouldn't have to carry this alone.",
-                    "Call your doctor, midwife or OB today, or your baby's pediatrician if that's easier. Say: \"I think I have postpartum depression.\"",
+                    "${who}Your answers say this has been very heavy. Support from a doctor usually makes a big difference, and you shouldn't have to carry this alone.",
+                    "Call your doctor, midwife or OB today, or your baby's pediatrician if that's easier. Say: \"I've been struggling since the baby came, and I need help.\"",
                     "If making that call feels hard, tell someone you trust and ask them to sit with you while you do.",
                 )
             )
@@ -97,16 +98,16 @@ object Postpartum {
                 Urgency.THIS_WEEK, lvl, anxious,
                 "Worth talking to a doctor this week",
                 listOf(
-                    "${who}Scores of 10 or more are where doctors usually look closer. It's common after a birth, it isn't a failure, and it's very treatable.",
-                    "Book a visit with your doctor, midwife or OB this week and show them this check.",
+                    "${who}Many new parents have weeks like this. It's common after a birth, it isn't a failure, and support helps.",
+                    "Book a visit with your doctor, midwife or OB this week and show them this check-in.",
                     "Your doctor or midwife can also point you to support groups and specialists near you.",
                 )
             )
             anxious -> Result(
                 Urgency.THIS_WEEK, lvl, true,
-                "Anxiety is showing up",
+                "Worry is showing up",
                 listOf(
-                    "Constant worry, racing thoughts or feeling on edge after a baby is common, and it's treatable just like depression.",
+                    "Constant worry, racing thoughts or feeling on edge after a baby is common, and support helps.",
                     "Mention it at your next checkup, or sooner if it's getting in the way of sleep, eating or enjoying your baby.",
                     "Many places have free support groups for anxious new parents, in person or online.",
                 )
@@ -124,7 +125,7 @@ object Postpartum {
                 Urgency.OK, lvl, false,
                 "You're doing okay right now",
                 listOf(
-                    "Few signs of depression or anxiety in the last two weeks. Keep looking after yourself, and check in again in two weeks; postpartum depression can start any time in the first year.",
+                    "Your answers look lighter for the last two weeks. Keep looking after yourself, and check in again in two weeks; hard feelings can start any time in the first year.",
                 )
             )
         }

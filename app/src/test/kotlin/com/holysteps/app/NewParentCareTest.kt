@@ -49,7 +49,8 @@ class NewParentCareTest {
     @Test fun doctorSummaryListsChecksAndMoods() {
         val c = Postpartum.Check("2026-11-01", Postpartum.Role.MOM, List(9) { 1 }, listOf(1, 1))
         val text = NewParentCare.doctorSummary(listOf(c), mapOf("2026-11-14" to 2), "2026-11-14")
-        assertTrue(text.contains("2026-11-01: PHQ-9 9/27, GAD-2 2/6"))
+        assertTrue(text.contains("2026-11-01: mood 9/27, worry 2/6"))
+        assertFalse("no instrument names (review M1)", text.contains("PHQ") || text.contains("GAD"))
         assertTrue(text.contains("1 days low or very low"))
     }
 

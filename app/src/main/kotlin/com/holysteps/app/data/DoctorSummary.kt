@@ -158,14 +158,14 @@ object DoctorSummary {
         if (BloodPressure.window(s, 30, now).isEmpty()) return emptyList()
         val out = mutableListOf<String>()
         BloodPressure.average(week)?.let { a ->
-            out += "7-day home average: ${a.sys}/${a.dia} mmHg from ${a.sittings} sittings (${BloodPressure.category(a.sys, a.dia)})" +
+            out += "7-day home average: ${a.sys}/${a.dia} mmHg from ${a.sittings} sittings (${BloodPressure.range(a.sys, a.dia)})" +
                 if (a.sittings < 6) " — the guideline asks for a morning and an evening sitting on each of 7 days" else ""
         }
         BloodPressure.average(week.filter { it.morning })?.let { out += "Morning average (7 days): ${it.sys}/${it.dia} from ${it.sittings} sittings" }
         BloodPressure.average(week.filter { !it.morning })?.let { out += "Evening average (7 days): ${it.sys}/${it.dia} from ${it.sittings} sittings" }
         val (am, pm) = BloodPressure.weekCheck(list, now)
         out += "Sittings in the last 7 days: $am of 7 mornings, $pm of 7 evenings"
-        BloodPressure.average(BloodPressure.window(s, 30, now))?.let { out += "30-day average: ${it.sys}/${it.dia} from ${it.sittings} sittings (${BloodPressure.category(it.sys, it.dia)})" }
+        BloodPressure.average(BloodPressure.window(s, 30, now))?.let { out += "30-day average: ${it.sys}/${it.dia} from ${it.sittings} sittings (${BloodPressure.range(it.sys, it.dia)})" }
         BloodPressure.medicineEffect(list, meds, taken)?.let { (on, off) ->
             out += "Days every dose was taken: ${on.sys}/${on.dia} (${on.sittings} sittings) · days a dose was missed: ${off.sys}/${off.dia} (${off.sittings} sittings)"
         }
@@ -202,15 +202,15 @@ object DoctorSummary {
             if (m.isPill) BirthControl.hoursLate(ctx).takeIf { it > 0 }?.let { "Current pill is about ${it.toInt()} hours late" } else null)
         // Each scale on its own line, so a PHQ-2 score is never read as a PHQ-9 score.
         val mood = MenCare.moodHistory(ctx).takeLast(6)
-        if (mood.isNotEmpty()) out += "Depression check-ins (PHQ-9, 0-27)" to mood.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 27" }
+        if (mood.isNotEmpty()) out += "Mood check-ins (0-27)" to mood.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 27" }
         val quick = MenCare.phq2History(ctx).takeLast(6)
-        if (quick.isNotEmpty()) out += "Quick mood check-ins (PHQ-2, 0-6)" to quick.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 6" }
+        if (quick.isNotEmpty()) out += "Quick mood check-ins (0-6)" to quick.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 6" }
         val gad = MenCare.scaleHistory(ctx, GAD7.HISTORY_KEY).takeLast(6)
-        if (gad.isNotEmpty()) out += "Anxiety check-ins (GAD-7, 0-21)" to gad.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 21 (${GAD7.band(sc).lowercase()})" }
+        if (gad.isNotEmpty()) out += "Worry check-ins (0-21)" to gad.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 21" }
         val audit = MenCare.scaleHistory(ctx, AuditC.HISTORY_KEY).takeLast(6)
-        if (audit.isNotEmpty()) out += "Alcohol check-ins (AUDIT-C, 0-12)" to audit.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 12" }
+        if (audit.isNotEmpty()) out += "Alcohol check-ins (0-12)" to audit.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: $sc of 12" }
         val older = MenCare.legacyMoodHistory(ctx).takeLast(6)
-        if (older.isNotEmpty()) out += "Earlier mood check-ins (PHQ-2 or PHQ-9, not labeled)" to older.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: score $sc" }
+        if (older.isNotEmpty()) out += "Earlier mood check-ins (quick or full, not labeled)" to older.map { (d, sc) -> "${LocalDate.ofEpochDay(d)}: score $sc" }
         // Men's and women's checkups (mammogram, cervical, bone density, STI tests) and vaccines, from the one table.
         val done = (MenCareRules.ALL + MenCareRules.WOMEN).distinctBy { it.id }
             .mapNotNull { r -> MenCare.done(ctx, r.id).takeIf { it > 0 }?.let { "${r.title}: ${LocalDate.ofEpochDay(it)}" } }

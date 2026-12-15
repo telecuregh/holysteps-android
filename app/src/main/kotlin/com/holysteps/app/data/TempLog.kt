@@ -27,6 +27,10 @@ import org.json.JSONObject
  * Not a diagnosis: how the person looks and acts matters as much as the number, and the screen says so.
  */
 object TempLog {
+    /** Shown at the top of the temperature log, always (a safety pointer, review M1). */
+    const val BABY_SAFETY = "For a baby under 3 months, any temperature of 100.4°F (38°C) or higher: call your doctor now, day or night."
+    const val LOG_NOTE = "A private log of your own thermometer readings. It doesn't diagnose anything; ask your doctor about any reading that worries you."
+
     enum class Site(val label: String, val feverF: Double) {
         RECTAL("Rectal", 100.4), FOREHEAD("Forehead", 100.4), EAR("Ear", 100.4), ORAL("Mouth", 100.0), ARMPIT("Armpit", 99.0), OTHER("Other", 100.4)
     }

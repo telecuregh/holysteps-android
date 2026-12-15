@@ -16,6 +16,9 @@ import kotlin.math.sqrt
 // ═════════════════════════════════════════════════════════════════════════════
 
 object CalmSignal {
+    /** Shown wherever the camera reads a pulse or HRV (review M1; Apple 1.4.1, Play health apps policy). */
+    const val ACCURACY_NOTE = "Not a medical device; for general wellness only. Camera readings are estimates, and accuracy varies with light, movement and how you hold your finger."
+
     const val SECONDS = 30
     const val RATE_HZ = 30.0
     /** Frames with less red than this (Cr above neutral) don't have a finger over the lens and flash. */

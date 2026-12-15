@@ -175,6 +175,7 @@ fun DailyTruthScreen(state: AppState, onBack: () -> Unit, onAction: (DailyTruth.
             Text("PRIVATE BY DESIGN", color = GoldText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
             Text("Daily Truth is worked out on this phone. The Calm Check is optional; it uses fingertip color to estimate a pulse, keeps no photo, and is context—not a diagnosis.",
                 color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 5.dp))
+            Text(com.holysteps.app.data.CalmSignal.ACCURACY_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

@@ -185,9 +185,9 @@ object NewParentCare {
         appendLine("HolySteps — how I've been feeling (self-reported, for my doctor)")
         appendLine()
         if (checks.isNotEmpty()) {
-            appendLine("Mood self-checks (PHQ-9 depression, GAD-2 anxiety):")
+            appendLine("Mood check-ins (mood 0-27, worry 0-6):")
             checks.sortedBy { it.date }.takeLast(8).forEach { c ->
-                appendLine("• ${c.date}: PHQ-9 ${c.depression}/27, GAD-2 ${c.anxiety}/6" + if (c.selfHarm) " — answered above 'not at all' on the self-harm question" else "")
+                appendLine("• ${c.date}: mood ${c.depression}/27, worry ${c.anxiety}/6" + if (c.selfHarm) " — answered above 'not at all' on the self-harm question" else "")
             }
             appendLine()
         }

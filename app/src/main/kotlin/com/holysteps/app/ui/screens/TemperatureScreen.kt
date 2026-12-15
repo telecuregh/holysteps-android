@@ -59,8 +59,12 @@ fun TemperatureScreen(state: AppState, viewModel: AppViewModel, onBack: () -> Un
     val all = remember(mine, imported) { (mine + imported).distinctBy { it.ms to it.who }.sortedBy { it.ms } }
 
     Column(Modifier.fillMaxSize().background(BgDark)) {
-        CareHeader("🌡️ TEMPERATURE", "Fever check", Warm, onBack)
+        CareHeader("🌡️ TEMPERATURE", "Temperature log", Warm, onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 40.dp)) {
+            // Wellness wording (review M1): a log of your own thermometer readings, with the one safety pointer up top.
+            Text(TempLog.BABY_SAFETY, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Text(TempLog.LOG_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp))
             // ── Latest reading and what it means ──
             val latest = all.lastOrNull()
             if (latest != null) {

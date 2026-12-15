@@ -32,10 +32,10 @@ object GAD7 {
     fun worthFollowUp(score: Int) = score >= 10
 
     fun advice(score: Int): String = when {
-        score >= 15 -> "That's a lot of anxiety to carry. Please see a doctor or counselor soon. Anxiety at this level responds well to treatment."
-        score >= 10 -> "This suggests anxiety that's worth talking over with a doctor or counselor. Treatment and talking therapies help most people."
-        score >= 5 -> "Some mild anxiety. Slow breathing, movement, sleep and time with people help. If it lasts or grows, talk to your doctor."
-        else -> "Few signs of anxiety right now. Keep doing what's working."
+        score >= 15 -> "That's a lot of worry to carry. Please see a doctor or counselor soon; support helps most people."
+        score >= 10 -> "This much worry is worth talking over with a doctor or counselor. Talking it through helps most people."
+        score >= 5 -> "Some worry. Slow breathing, movement, sleep and time with people help. If it lasts or grows, talk to your doctor."
+        else -> "Mostly calm right now. Keep doing what's working."
     }
 }
 

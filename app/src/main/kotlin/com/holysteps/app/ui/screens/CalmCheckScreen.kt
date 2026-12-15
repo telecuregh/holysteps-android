@@ -146,10 +146,11 @@ fun CalmCheckScreen(viewModel: AppViewModel, state: AppState, tag: String, sessi
         HistoryAndInsight(state = state, unlocked = insights, faith = faith, onUnlock = { viewModel.showPaywall(PaywallReason.WEARABLE_INSIGHTS) },
             onClear = { viewModel.clearCalmReadings() })
 
+        Text(com.holysteps.app.data.CalmSignal.ACCURACY_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp,
+            modifier = Modifier.padding(horizontal = 24.dp).padding(top = 12.dp))
         Text(
-            "Calm check is for your own reflection and wellness. It is not a medical device and does not diagnose or monitor any condition. " +
-                "Readings stay on this phone. If you feel unwell, chest pain or a racing heart that won't settle, contact a doctor or emergency services.",
-            color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+            "It doesn't diagnose or monitor any condition. Readings stay on this phone. If you feel unwell, chest pain or a racing heart that won't settle, contact a doctor or emergency services.",
+            color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp)
         )
     }
 }
@@ -172,6 +173,8 @@ private fun ReadyCard(granted: Boolean, onStart: () -> Unit) {
             "Breathe normally and stay still until the circle fills."
         ).forEach { Text("• $it", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 2.dp)) }
         Spacer(Modifier.height(12.dp))
+        Text(com.holysteps.app.data.CalmSignal.ACCURACY_NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
+        Spacer(Modifier.height(10.dp))
         PillButton(if (granted) "Start the calm check" else "Allow the camera and start", CalmTeal, onStart)
         if (!granted) {
             Spacer(Modifier.height(6.dp))
