@@ -274,4 +274,65 @@ class LocalOnlyTest {
         assertTrue(ai.contains("\"X-HS-Pass\" to pass")); assertFalse(ai.contains("getIdToken"))
         assertTrue(ai.contains("if (TeenMode.isTeen || KidsMode.active) return null"))
     }
+
+    // ── Web backup files merge into the phone ───────────────────────────────
+
+    @Test fun aWebBackupFileOpensAndMergesWithoutReplacing() {
+        for (name in listOf("web_backup_v1.json", "web_backup_ios_check.json")) {
+            val v = vectors(name) ?: continue
+            val bytes = java.util.Base64.getDecoder().decode(v.getString("fileBase64"))
+            val keys = com.holysteps.app.data.Vault.backupKeys(v.getString("recoveryCode"))
+            assertEquals(v.getString("lookup"), keys.lookup)
+            val o = com.holysteps.app.data.OwnBackupFile.open(keys, bytes)
+            assertTrue("$name opens", o is com.holysteps.app.data.OwnBackupFile.Opened.Ok)
+            o as com.holysteps.app.data.OwnBackupFile.Opened.Ok
+            assertEquals("web", o.platform)
+            val json = JSONObject(String(o.json, Charsets.UTF_8))
+            assertTrue(com.holysteps.app.data.WebBackupMerge.isWeb(json))
+            // Into an empty phone: name, goal, the prayer and the journal entry come in.
+            val empty = com.holysteps.app.data.WebBackupMerge.Store("", null, "", "", "")
+            val r = com.holysteps.app.data.WebBackupMerge.merge(empty, json, 0L)
+            assertEquals("Ruth", r.store.name); assertEquals(9000, r.store.stepGoal)
+            assertEquals(1, r.prayersAdded); assertEquals(1, r.journalAdded)
+            // Into a phone that already has a name, the prayer and steps: nothing is replaced, nothing doubled.
+            val mine = com.holysteps.app.data.WebBackupMerge.Store("Ann", 7000, r.store.prayers, r.store.journal, "2026-12-01:9999")
+            val again = com.holysteps.app.data.WebBackupMerge.merge(mine, json, 0L)
+            assertEquals("Ann", again.store.name); assertEquals(7000, again.store.stepGoal)
+            assertEquals(0, again.prayersAdded); assertEquals(0, again.journalAdded)
+            assertTrue(again.store.steps.contains("2026-12-01:9999"))
+        }
+        // The restore path merges a web file instead of refusing it.
+        assertTrue(src("data/Backup.kt").contains("if (WebBackupMerge.isWeb(json)) return Fetched.Ok(JSONObject().put(\"webMerge\", json)"))
+    }
+
+    // ── Content reports go to v2/relay/report, sealed to the admin key (never a mailbox) ──
+
+    @Test fun contentReportIsSealedToTheAdminKeyAndOpens() {
+        val kp = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        val adminPoint = com.holysteps.app.data.relay.ContentReports.point(kp.public as java.security.interfaces.ECPublicKey)
+        assertEquals(65, adminPoint.size)
+        val report = com.holysteps.app.data.relay.ContentReports.clean(JSONObject().put("reason", "spam").put("excerpt", "bad").put("reporterUid", "me").put("authorUid", "them"))
+        val box = com.holysteps.app.data.relay.ContentReports.seal(report, RelayCrypto.b64u(adminPoint))
+        val raw = java.util.Base64.getUrlDecoder().decode(box)
+        val eph = raw.copyOfRange(0, 65); val nonce = raw.copyOfRange(65, 77); val ct = raw.copyOfRange(77, raw.size)
+        val spki = byteArrayOf(0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86.toByte(), 0x48, 0xce.toByte(), 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
+            0x86.toByte(), 0x48, 0xce.toByte(), 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00)
+        val ephKey = java.security.KeyFactory.getInstance("EC").generatePublic(java.security.spec.X509EncodedKeySpec(spki + eph))
+        val shared = javax.crypto.KeyAgreement.getInstance("ECDH").run { init(kp.private); doPhase(ephKey, true); generateSecret() }
+        val key = RelayCrypto.hkdf(shared, "holysteps-report-v1".toByteArray(), eph)
+        val plain = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").run {
+            init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, nonce)); doFinal(ct)
+        }
+        val o = JSONObject(String(plain))
+        assertEquals("spam", o.getString("reason")); assertEquals(1, o.getInt("v"))
+        assertFalse(o.has("reporterUid")); assertFalse(o.has("authorUid"))
+        val code = src("data/relay/ContentReports.kt")
+        assertTrue(code.contains("\"v2/relay/report\"")); assertFalse(code.contains("RelayBoard"))
+    }
+
+    @Test fun relayBoxKeyIsHmacOfKgSeal() {
+        val b = RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ23", 0)
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(b.kg, "HmacSHA256")) }.doFinal("seal".toByteArray())
+        assertTrue(mac.contentEquals(b.itemKey()))
+    }
 }

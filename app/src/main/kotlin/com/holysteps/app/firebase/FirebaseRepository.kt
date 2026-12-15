@@ -980,9 +980,9 @@ class FirebaseRepository {
         return pairGroups.observeItems(pairId, "msg", 50).first().mapNotNull { openMessage(pairId, it, key) }.filter { it.createdAt > sinceMs }.sortedBy { it.createdAt }
     }
 
-    // ── Prayer Wall (a public board: ciphertext on the server for 7 days, history on the phones for 90) ──
+    // ── Prayer Wall (a public board: ciphertext on the server for 7 days, kept on the phones for 7 days too, as the B4 consent says) ──
 
-    private fun wall() = com.holysteps.app.data.relay.RelayBoard.get(app, "prayer-wall", WALL_SECRET, 90)
+    private fun wall() = com.holysteps.app.data.relay.RelayBoard.get(app, "prayer-wall", WALL_SECRET, 7)
     private val wallLocal = kotlinx.coroutines.flow.MutableStateFlow(0)
     private fun wallChanged() { wallLocal.value = wallLocal.value + 1 }
     private fun postPath(id: String) = "testimonies/$id"
@@ -1022,7 +1022,7 @@ class FirebaseRepository {
     suspend fun createTestimony(uid: String, post: TestimonyPostDoc) {
         val id = com.holysteps.app.data.relay.RelayCrypto.newItemId().take(20)
         val t = com.holysteps.app.data.SealedKeys.newAuthorToken(app, postPath(id))
-        val o = org.json.JSONObject(wallPostFields(post, com.holysteps.app.data.SealedCrypto.authorHash(t), now() + 90L * 86_400_000L)).put("t", "post").put("id", id)
+        val o = org.json.JSONObject(wallPostFields(post, com.holysteps.app.data.SealedCrypto.authorHash(t), now() + 7L * 86_400_000L)).put("t", "post").put("id", id)
         if (!wall().put(o)) throw IllegalStateException("Couldn't reach HolySteps. Your post is saved and will be sent when you're online.")
         wallChanged()
     }

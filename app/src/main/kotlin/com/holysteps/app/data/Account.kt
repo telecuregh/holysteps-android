@@ -201,11 +201,12 @@ object Account {
      * [newCode] is used only if backup isn't on yet (the screen shows it first so it can be written down).
      */
     /** HolySteps has no accounts any more (local-only decision 2): nothing is created; the backup file moves data. */
+    /** Local-only: no accounts. Kept as a runtime value so the old path still compiles; it never runs. */
+    @Volatile private var ACCOUNTS_ENABLED = false
     const val NO_ACCOUNTS = "HolySteps no longer has accounts. Your data stays on this phone, encrypted. To move it to a new phone, use your backup file and recovery code."
 
     suspend fun create(ctx: Context, usernameInput: String, password: String, newCode: String?): Result<Unit> = lock.withLock {
-        return@withLock fail(NO_ACCOUNTS)
-        @Suppress("UNREACHABLE_CODE")
+        if (!ACCOUNTS_ENABLED) return@withLock fail(NO_ACCOUNTS)
         withContext(Dispatchers.IO) {
             val username = AccountRules.normalizeUsername(usernameInput)
             AccountRules.usernameProblem(username)?.let { return@withContext fail(it) }
@@ -262,8 +263,7 @@ object Account {
     }
 
     suspend fun signIn(ctx: Context, usernameInput: String, password: String): SignIn = lock.withLock {
-        return@withLock SignIn.Failed(NO_ACCOUNTS)
-        @Suppress("UNREACHABLE_CODE")
+        if (!ACCOUNTS_ENABLED) return@withLock SignIn.Failed(NO_ACCOUNTS)
         withContext(Dispatchers.IO) {
             val username = AccountRules.normalizeUsername(usernameInput)
             if (AccountRules.usernameProblem(username) != null || password.isEmpty()) return@withContext SignIn.Failed(WRONG)
