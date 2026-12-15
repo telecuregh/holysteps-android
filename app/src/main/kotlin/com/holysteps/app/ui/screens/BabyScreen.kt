@@ -936,7 +936,7 @@ private fun MomentsTab(context: Context, data: BabyData, baby: BabyLog.Baby) {
     Spacer(Modifier.height(12.dp))
     if (moments.isEmpty()) Text("Nothing here yet.", color = TextMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp))
     moments.forEach { m ->
-        val photo = remember(m.id, m.photo) { if (m.photo) BabyLog.momentPhoto(context, m.id).takeIf { it.exists() }?.let { f -> runCatching { BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull() } else null }
+        val photo = remember(m.id, m.photo) { if (m.photo) BabyLog.momentPhoto(context, m.id).takeIf { it.exists() }?.let { f -> runCatching { com.holysteps.app.data.SealedFiles.read(f).let { b -> BitmapFactory.decodeByteArray(b, 0, b.size) }?.asImageBitmap() }.getOrNull() } else null }
         CareCard(Modifier.clickable { editing = m }) {
             if (photo != null) {
                 androidx.compose.foundation.Image(photo, contentDescription = m.title, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
@@ -1013,7 +1013,8 @@ private suspend fun saveMomentPhoto(context: Context, uri: android.net.Uri, id: 
         val bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return@runCatching false
         val scale = 1600f / maxOf(bmp.width, bmp.height)
         val out = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
-        BabyLog.momentPhoto(context, id).outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        val jpeg = java.io.ByteArrayOutputStream().also { out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+        com.holysteps.app.data.SealedFiles.write(BabyLog.momentPhoto(context, id), jpeg)   // encrypted on the phone
         true
     }.getOrDefault(false)
 }

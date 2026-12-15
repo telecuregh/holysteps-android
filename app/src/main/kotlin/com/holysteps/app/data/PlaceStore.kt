@@ -64,16 +64,13 @@ object PlaceStore {
     }
 
     private fun readDisk(f: File, id: String): PlaceCell? = runCatching {
-        if (!f.exists() || f.length() !in 10..MAX_RESPONSE_BYTES.toLong()) return@runCatching null
-        PlaceCells.parse(f.readText(), id) ?: run { f.delete(); null }      // damaged: removed, fetched again later
+        if (!f.exists() || f.length() !in 10..MAX_RESPONSE_BYTES.toLong() + 64) return@runCatching null
+        PlaceCells.parse(String(SealedFiles.read(f), Charsets.UTF_8), id) ?: run { f.delete(); null }      // damaged: removed, fetched again later
     }.getOrNull()
 
     private fun writeDisk(ctx: Context, f: File, text: String) {
-        runCatching {
-            val tmp = File(dir(ctx), "${f.name}.tmp")
-            tmp.writeText(text)
-            if (!tmp.renameTo(f)) tmp.delete()
-        }
+        // Which places were fetched says where the person walks: encrypted on the phone.
+        runCatching { SealedFiles.write(f, text.toByteArray(Charsets.UTF_8)) }
     }
 
     private fun download(id: String): Pair<String, PlaceCell>? {

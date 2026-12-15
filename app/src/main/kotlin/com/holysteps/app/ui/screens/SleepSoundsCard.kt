@@ -77,7 +77,8 @@ internal fun SleepSoundsCard(insightsUnlocked: Boolean, onUnlock: () -> Unit) {
         if (playingPath == path) { player = null; playingPath = null; return }
         val mp = MediaPlayer()
         runCatching {
-            mp.setDataSource(path); mp.setOnCompletionListener { playingPath = null }; mp.prepare(); mp.start()
+            // Clips are encrypted on the phone: opened in memory and played from there, never written out plain.
+            mp.setDataSource(com.holysteps.app.data.BytesMediaSource(com.holysteps.app.data.SealedFiles.read(File(path)))); mp.setOnCompletionListener { playingPath = null }; mp.prepare(); mp.start()
             player = mp; playingPath = path
         }.onFailure { mp.release(); player = null; playingPath = null }
     }

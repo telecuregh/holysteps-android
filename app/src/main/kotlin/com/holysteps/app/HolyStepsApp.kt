@@ -27,6 +27,10 @@ class HolyStepsApp : Application() {
     }
 
     private fun startApp() {
+        // Personal data on the phone is encrypted (SealedPrefs, SealedFiles): open the stores in the background, and seal
+        // anything an older version left plain.
+        com.holysteps.app.data.SealedPrefs.prewarm(this)
+        com.holysteps.app.data.SealedFiles.sweep(this)
         com.holysteps.app.security.AppCheckSetup.install(this)   // Firebase App Check (monitor mode), before any Firebase call
         com.holysteps.app.i18n.I18n.init(this)
         com.holysteps.app.data.TeenMode.init(this)   // Teen Mode's age band (notifications, widget and screens read it)
