@@ -183,3 +183,15 @@ fun tracksForNeed(need: MusicNeed): List<WorshipTrack> =
     WORSHIP_TRACKS.filter { need in it.needs }.sortedBy { it.needs.indexOf(need) }
 
 fun worshipItem(t: WorshipTrack) = MusicItem("worship:${t.id}", t.title, t.about, MusicSource.Asset(t.assetPath))
+
+/** Without the Faith plan (HYMNS), only the first worship song is free; every other song is part of the plan. */
+fun worshipTrackFree(t: WorshipTrack): Boolean = t.id == WORSHIP_TRACKS.firstOrNull()?.id
+
+/**
+ * What a tap on [picks]'s song at [index] may play: the whole list from there with the plan ([full]); without it,
+ * only the tapped song when it's the free one. An empty list means the song is locked (show the plans).
+ */
+fun playableMoment(picks: List<WorshipTrack>, index: Int, full: Boolean): List<WorshipTrack> {
+    val t = picks.getOrNull(index) ?: return emptyList()
+    return if (full) picks else if (worshipTrackFree(t)) listOf(t) else emptyList()
+}

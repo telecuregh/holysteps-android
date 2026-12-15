@@ -290,7 +290,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
             // Worship music is faith content: only at Faith in Fitness = Full (Light and Fitness only get none on this tab).
             if (fitFaith) {
                 Spacer(Modifier.height(12.dp))
-                MusicForMoment(com.holysteps.app.audio.MusicPhase.WALKING, null, onDark = false, onMore = { onNavigate("music") }, modifier = Modifier.padding(horizontal = 20.dp))
+                MusicForMoment(com.holysteps.app.audio.MusicPhase.WALKING, null, onDark = false, onMore = { onNavigate("music") }, full = state.user.canUse(com.holysteps.app.data.Feature.HYMNS), modifier = Modifier.padding(horizontal = 20.dp))
             }
         }
         1 -> {

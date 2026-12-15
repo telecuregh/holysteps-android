@@ -333,7 +333,7 @@ fun MusicScreen(onBack: () -> Unit, full: Boolean, onPaywall: () -> Unit, startT
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         MusicAction("Play all", Icons.Default.PlayArrow) { val ok = libMusic.filter { m -> full || !m.premium }; if (ok.isEmpty()) onPaywall() else MusicPlayer.play(context, ok.map { m -> m.toMusicItem(context) }, 0, false) }
-                        MusicAction("Shuffle", Icons.Default.Shuffle) { MusicPlayer.play(context, libMusic.map { m -> m.toMusicItem(context) }, 0, true) }
+                        MusicAction("Shuffle", Icons.Default.Shuffle) { val ok = shuffleableLibrary(libMusic, full); if (ok.isEmpty()) onPaywall() else MusicPlayer.play(context, ok.map { m -> m.toMusicItem(context) }, 0, true) }
                     }
                     Spacer(Modifier.height(12.dp))
                     libMusic.forEachIndexed { i, item ->
@@ -466,7 +466,7 @@ fun MusicEntryCard(onClick: () -> Unit) {
 
 /** Song suggestions for a moment, used inside Freedom (urge, after a slip, home), Walk and Audio. [kind] is only passed from inside Freedom. */
 @Composable
-fun MusicForMoment(phase: MusicPhase, kind: com.holysteps.app.data.FreedomKind?, onDark: Boolean, onMore: () -> Unit, modifier: Modifier = Modifier) {
+fun MusicForMoment(phase: MusicPhase, kind: com.holysteps.app.data.FreedomKind?, onDark: Boolean, onMore: () -> Unit, full: Boolean, modifier: Modifier = Modifier) {
     // Christian music is part of faith mode only.
     if (!com.holysteps.app.data.LocalContentMode.current.isFaith) return
     val context = LocalContext.current
@@ -494,7 +494,12 @@ fun MusicForMoment(phase: MusicPhase, kind: com.holysteps.app.data.FreedomKind?,
             val current = player.active && player.currentId == "worship:${t.id}"
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
-                    if (current) MusicPlayer.toggle() else MusicPlayer.play(context, picks.map { worshipItem(it) }, i, false)
+                    if (current) MusicPlayer.toggle() else {
+                        // Without the Faith plan only the first worship song is free; the others open the plans.
+                        val ok = playableMoment(picks, i, full)
+                        if (ok.isEmpty()) com.holysteps.app.data.PlansSheet.open(com.holysteps.app.data.Feature.HYMNS.paywallReason())
+                        else MusicPlayer.play(context, ok.map { worshipItem(it) }, ok.indexOf(t).coerceAtLeast(0), false)
+                    }
                 }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -511,3 +516,7 @@ fun MusicForMoment(phase: MusicPhase, kind: com.holysteps.app.data.FreedomKind?,
         }
     }
 }
+
+/** What the Library's Shuffle may play: every song with the Faith plan, otherwise only the free ones (as "Play all"). */
+internal fun shuffleableLibrary(items: List<com.holysteps.app.data.ContentLibrary.Item>, full: Boolean): List<com.holysteps.app.data.ContentLibrary.Item> =
+    items.filter { full || !it.premium }

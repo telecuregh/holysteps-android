@@ -626,7 +626,7 @@ internal fun FreedomHome(state: AppState, fs: FreedomState, onAwardPoints: (Int)
 
             // ── Music ──
             Spacer(Modifier.height(12.dp))
-            MusicForMoment(MusicPhase.ANY, fs.active?.kind, onDark = false, onMore = { onNavigate("music") })
+            MusicForMoment(MusicPhase.ANY, fs.active?.kind, onDark = false, onMore = { onNavigate("music") }, full = state.user.canUse(Feature.HYMNS))
 
             // ── People ──
             Spacer(Modifier.height(12.dp))
@@ -1407,7 +1407,7 @@ fun FreedomUrgeScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () 
                     }
                     GlassButton(if (faith) "Walk and pray" else "Take a mindful walk", Modifier.fillMaxWidth()) { onNavigate(if (faith) "prayer_walk" else "mindful_walk") }
                     Spacer(Modifier.height(10.dp))
-                    MusicForMoment(MusicPhase.URGE, kind, onDark = true, onMore = { onNavigate("music") })
+                    MusicForMoment(MusicPhase.URGE, kind, onDark = true, onMore = { onNavigate("music") }, full = state.user.canUse(Feature.HYMNS))
                     if (locked) {
                         Spacer(Modifier.height(10.dp))
                         GlassButton("Unlock for your own plan", Modifier.fillMaxWidth()) { unlock() }
@@ -1588,15 +1588,16 @@ private fun GlassButton(label: String, modifier: Modifier, onClick: () -> Unit) 
 @Composable
 fun FreedomSlipScreen(viewModel: AppViewModel, onBack: () -> Unit, onOpenMusic: (() -> Unit)? = null) {
     FreedomGate(onBack = onBack) { fs ->
+        val st by viewModel.state.collectAsState()
         FreedomSlipContent(fs, onAwardPoints = { viewModel.awardPoints(it) }, onBack = onBack, onOpenMusic = onOpenMusic,
-            onTakeBackPoints = { viewModel.takeBackPoints(it) })
+            onTakeBackPoints = { viewModel.takeBackPoints(it) }, musicFull = st.user.canUse(Feature.HYMNS))
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FreedomSlipContent(fs: FreedomState, onAwardPoints: (Int) -> Unit, onBack: () -> Unit, startDone: Boolean = false, onOpenMusic: (() -> Unit)? = null,
-                                onTakeBackPoints: (Int) -> Unit = {}) {
+                                onTakeBackPoints: (Int) -> Unit = {}, musicFull: Boolean = false) {
     run {
         val active = fs.active
         if (active == null) {
@@ -1696,7 +1697,7 @@ internal fun FreedomSlipContent(fs: FreedomState, onAwardPoints: (Int) -> Unit, 
                     )
                     onOpenMusic?.let { open ->
                         Spacer(Modifier.height(16.dp))
-                        MusicForMoment(MusicPhase.AFTER_SLIP, current.kind, onDark = false, onMore = open)
+                        MusicForMoment(MusicPhase.AFTER_SLIP, current.kind, onDark = false, onMore = open, full = musicFull)
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
