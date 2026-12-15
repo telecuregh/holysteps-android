@@ -75,6 +75,7 @@ object LegalText {
             SafetyBridge.POLICY,
             "Prayer Wall posts are visible to HolySteps members and can be read by HolySteps. New app versions don't record who wrote an anonymous post or who prays for which request.",
             "Church member lists, league step totals and your purchases are not encrypted.",
+            CrashReports.LEGAL,
         )),
         LegalSection("What other people see", listOf(
             "Only what you share: your display name and weekly steps in a league or group you join, what you post in circles or on the wall, and your live location with your safety circle while you share a walk or send an SOS.",

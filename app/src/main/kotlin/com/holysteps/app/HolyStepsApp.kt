@@ -30,6 +30,7 @@ class HolyStepsApp : Application() {
         com.holysteps.app.security.AppCheckSetup.install(this)   // Firebase App Check (monitor mode), before any Firebase call
         com.holysteps.app.i18n.I18n.init(this)
         com.holysteps.app.data.TeenMode.init(this)   // Teen Mode's age band (notifications, widget and screens read it)
+        com.holysteps.app.data.CrashReports.apply(this)   // crash reports only with the person's yes (off by default)
         com.holysteps.app.data.FaithFamilyFlag.load(this)
         com.holysteps.app.data.FaithFamily.init(this) // My Faith Family: the tree on this phone (no account, no server list)
         com.holysteps.app.data.FeatureUse.init(this)   // what gets used and what breaks (only while the console allows it)

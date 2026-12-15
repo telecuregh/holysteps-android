@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "required_keys_sha256": "f343a53ae8c4e77ce6606b2548f4b05adcf024bcc74ac1bd612969d0d448a2ee",
+  "required_keys_sha256": "f5c572a408c3ef6fa61e3fc2ba54e5aac08de45e8214c25c7e9b2b1a310d3e9c",
   "packs": {
     "en": {
       "status": "source",
@@ -9,14 +9,14 @@
     "es-419": {
       "status": "complete",
       "asset": "es-419.json",
-      "asset_sha256": "305f16d3ac8079dfdb0f13c47f59e82fbe11e0f895e20cec4d6e133666f47ea7",
+      "asset_sha256": "eaabb7ee696b3e5e8826cce19fcab09c170980c541852fe426c553f165d83f28",
       "certificate": "certificates/es-419.json",
       "certificate_sha256": "ceed9de062f5886b599eaad93f725d8a24cb1b8d7a6d4cb4ebc88ea7ff4ac2c4",
-      "strings": 15185,
+      "strings": 15193,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 201,
+        "strings": 209,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -24,14 +24,14 @@
     "de": {
       "status": "complete",
       "asset": "de.json",
-      "asset_sha256": "732bda2ccc3b0fea3c5b9beb5655879e0266a11769436d892aef83a0f2e862cb",
+      "asset_sha256": "99afe35c15daa67dc98986f17c1158c472623f972bd4ead3c4f87976e8a16cd0",
       "certificate": "certificates/de.json",
       "certificate_sha256": "6e5cf57b71561ef854b328ce9ff8c14470eabe492f9051844e752a662659a8a4",
-      "strings": 15185,
+      "strings": 15193,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 201,
+        "strings": 209,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
@@ -39,14 +39,14 @@
     "es-ES": {
       "status": "complete",
       "asset": "es-ES.json",
-      "asset_sha256": "2c66f9c4e2e027c67951436b33de5d6e7da7ef72c12a1ac200bf1365c77ab134",
+      "asset_sha256": "4cbc7c1719ad82daf33febd2c79ee7bd7d31d92a8b09547d4264d95eaf1c3be6",
       "certificate": "certificates/es-ES.json",
       "certificate_sha256": "b88d1efc9272e6809a64e3a306cf714e01128d33faeb66e4d6ec3f22d344e2f0",
-      "strings": 15185,
+      "strings": 15193,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 201,
+        "strings": 209,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -66,14 +66,14 @@
     "it": {
       "status": "complete",
       "asset": "it.json",
-      "asset_sha256": "5fbcc21b1ee2d5348b4e9b8ea9fe96c5d3dbe67514f4c1d4023e099d0cca0454",
+      "asset_sha256": "c851cf61d79888530c19d062f12d220f417ec85bd6d15cda60b2aa2192144435",
       "certificate": "certificates/it.json",
       "certificate_sha256": "8b02d6c0b2423ce83a7868b26497c0fb088d71a49ae661425dd8508454891526",
-      "strings": 15185,
+      "strings": 15193,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 201,
+        "strings": 209,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
@@ -282,7 +282,15 @@
       "On: Faith Chat answers what you type (with a plan). The daily reflection, coach notes and walk check are always written on your phone.",
       "On: Coach Chat answers what you type (with a plan). The daily insight, coach notes and walk check are always written on your phone.",
       "Faith Chat comes with every plan.",
-      "Coach Chat comes with every plan."
+      "Coach Chat comes with every plan.",
+      "Help us fix crashes?",
+      "If HolySteps crashes, it can send a crash report to Google Firebase Crashlytics so we can fix it: the app version, phone model, Android version, the part of the app's code that failed, and a random ID for this install. No name, account ID, health or faith information goes with it. It stays off unless you turn it on, and you can change it any time in Profile.",
+      "Send crash reports",
+      "Don't send",
+      "On: if the app crashes, a report goes to Google Firebase Crashlytics. No name, account ID, health or faith information.",
+      "Off: nothing is sent when the app crashes.",
+      "Off in Teen Mode: nothing is sent when the app crashes.",
+      "Crash reports go to Google Firebase Crashlytics only if you turn them on (Profile, Your data). They're never sent in Teen Mode or from a Kids profile."
     ]
   }
 }

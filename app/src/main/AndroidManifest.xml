@@ -250,6 +250,11 @@
         <meta-data
             android:name="firebase_messaging_auto_init_enabled"
             android:value="false" />
+        <!-- Crash reports only after the person says yes (CrashReports): off until then, never in Teen Mode or a
+             child's space. -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
         <service
             android:name=".data.HolyStepsMessagingService"
             android:exported="false">

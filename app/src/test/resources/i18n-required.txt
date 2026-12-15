@@ -15183,3 +15183,11 @@ On: Faith Chat answers what you type (with a plan). The daily reflection, coach 
 On: Coach Chat answers what you type (with a plan). The daily insight, coach notes and walk check are always written on your phone.
 Faith Chat comes with every plan.
 Coach Chat comes with every plan.
+Help us fix crashes?
+If HolySteps crashes, it can send a crash report to Google Firebase Crashlytics so we can fix it: the app version, phone model, Android version, the part of the app's code that failed, and a random ID for this install. No name, account ID, health or faith information goes with it. It stays off unless you turn it on, and you can change it any time in Profile.
+Send crash reports
+Don't send
+On: if the app crashes, a report goes to Google Firebase Crashlytics. No name, account ID, health or faith information.
+Off: nothing is sent when the app crashes.
+Off in Teen Mode: nothing is sent when the app crashes.
+Crash reports go to Google Firebase Crashlytics only if you turn them on (Profile, Your data). They're never sent in Teen Mode or from a Kids profile.

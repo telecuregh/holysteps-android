@@ -1013,6 +1013,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             if (showDownload) DownloadMyDataDialog(onDismiss = { showDownload = false })
             SettingsItem("📈", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
             SettingsItem("🗺️", "Map privacy", "Hide the start, end and private places on walks you share", PurplePrimary, onClick = { onNavigate("map_privacy") })
+            CrashReportsSwitch()
             SettingsItem(
                 "🗑️", "Delete my account",
                 if (deletion is AccountDeletion.Status.Done) "Account deleted" else "Erase my data from HolySteps",
@@ -1509,6 +1510,27 @@ private fun HomeWidgetSwitch(faith: Boolean) {
 }
 
 /** "Use AI features": one switch for everything an AI writes, with plain words about what it covers. */
+/** "Send crash reports" (Your data): off unless the person turns it on; always off in Teen Mode (CrashReports). */
+@Composable
+private fun CrashReportsSwitch() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val teen = com.holysteps.app.data.TeenMode.isTeen
+    var on by remember { mutableStateOf(com.holysteps.app.data.CrashReports.choice(ctx) == true) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface)
+            .clickable(enabled = !teen) { on = !on; com.holysteps.app.data.CrashReports.set(ctx, on) }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(com.holysteps.app.data.CrashReports.SETTING, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(when { teen -> com.holysteps.app.data.CrashReports.SETTING_TEEN; on -> com.holysteps.app.data.CrashReports.SETTING_ON; else -> com.holysteps.app.data.CrashReports.SETTING_OFF },
+                color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+        Switch(checked = on && !teen, enabled = !teen, onCheckedChange = { on = it; com.holysteps.app.data.CrashReports.set(ctx, it) })
+    }
+}
+
 @Composable
 private fun AiFeaturesSwitch(on: Boolean, faith: Boolean, onChange: (Boolean) -> Unit) {
     Column(Modifier.padding(horizontal = 20.dp)) {
