@@ -220,20 +220,7 @@ fun RewardsScreen(viewModel: AppViewModel, state: AppState, onBack: (() -> Unit)
                     else "You need 250 pts. Keep up your daily habits! 💪"
                 }
             )
-            // Only where chat can be used: never in Teen Mode (no AI for 13-17) or with smart features turned off.
-            if (!state.user.canUse(Feature.AI_UNLIMITED) && state.aiFeaturesOn && !com.holysteps.app.data.TeenMode.isTeen) {
-                RedeemCard(
-                    emoji = if (faith) "✝️" else "💬",
-                    title = if (faith) "3 Faith Chat questions" else "3 Coach Chat questions",
-                    description = "Extra questions for ${if (faith) "Faith" else "Coach"} Chat · you have ${state.freeAiQueriesLeft}",
-                    cost = 150,
-                    userPoints = state.user.rewardPoints,
-                    onRedeem = {
-                        redeemResult = if (viewModel.redeemForChatQuestions(150, 3)) "✅ 3 ${if (faith) "Faith" else "Coach"} Chat questions added."
-                        else "You need 150 pts. You're getting closer! 🌟"
-                    }
-                )
-            }
+            // No "chat questions for points": chat comes with a plan (owner, Dec 15), which already has unlimited questions.
         }
 
         Spacer(Modifier.height(16.dp))

@@ -52,7 +52,7 @@ import java.util.Locale
 
 /** Words under the title for each thing that can open the paywall, naming the plan that opens it. */
 internal fun webPaywallMessage(reason: PaywallReason, faith: Boolean, user: UserProfile? = null): String = when (reason) {
-    PaywallReason.AI_CHAT_LIMIT -> "You've used your free questions.\n" + (if (faith) "Unlimited faith guidance" else "Unlimited coaching") + " comes with every plan."
+    PaywallReason.AI_CHAT_LIMIT -> (if (faith) "Faith Chat" else "Coach Chat") + " comes with every plan."
     PaywallReason.PREMIUM_DEVOTIONAL -> if (faith) "Devotional plans are part of the Faith plan." else "Guided plans are part of the Stillness plan."
     PaywallReason.PREMIUM_AUDIO, PaywallReason.SANCTUARY ->
         if (faith) "The full Sanctuary, every journey and soundscape,\nis part of the Faith plan." else "Every calm session and soundscape\nis part of the Stillness plan."

@@ -15162,26 +15162,24 @@ Everything you saved is still here, and it all comes back the moment you pick a 
 Everything you saved is still here, and it all comes back the moment you pick a plan again. Tap to see the plans.
 Download my whole journal
 Your church is kept. Complete opens it again.
-Chat is paused
-HolySteps has paused AI chat until it runs on a paid AI service that isn't allowed to train on what you send. Nothing you write is sent meanwhile.
-Chat isn't available here yet
-AI chat isn't offered in your country yet. Nothing you write is sent, and everything else in HolySteps works the same.
 No chat in Teen Mode
 Teen Mode has no AI chat. Nothing you write is sent.
 AI chat sends only what you type, through HolySteps' server, to one of our AI providers (OpenAI, Google (Gemini), xAI (Grok), and Groq). No name, profile, steps or health information goes with it.
-Chat is paused until that provider is a paid service under an agreement that it may not use your words to train its models.
-The provider works under a paid agreement: it may not use your words to train its models.
 Daily notes, coach notes, journal reflections and the walk check are written on your phone and are never sent.
-HolySteps doesn't use your personal data to train AI or large language models, and doesn't let an AI provider do so.
-AI chat runs only when the provider is a paid service under an agreement that it may not use your words to train its models. Until then, chat is paused.
 When you use AI chat, only what you type is sent, through HolySteps' server, to one of our AI providers (OpenAI, Google (Gemini), xAI (Grok), and Groq) to write the reply. Your name, birth year, profile, steps and health information don't go with it, and HolySteps doesn't keep it. Freedom is never sent to AI.
-AI chat is off in Teen Mode, and isn't offered yet in the European Economic Area, the UK or Switzerland.
 AI chat is still on. It sends only what you type.
-On: Faith Chat answers what you type, when chat is available. The daily reflection, coach notes and walk check are always written on your phone.
-On: Coach Chat answers what you type, when chat is available. The daily insight, coach notes and walk check are always written on your phone.
 Off: chat doesn't run, and nothing you write is sent to the service. Reflections are written on your phone either way.
 A short note on how this walk went and what to try next, written on your phone from the numbers above. Nothing is sent.
 {0} and {1} on this walk.
 Well done:
 Next time:
 Next time, try ten minutes in a row at a brisk pace: you can talk, but not sing.
+Chat comes with a plan
+Faith Chat and Coach Chat are part of every plan. Everything else you use stays free.
+Right now HolySteps uses Gemini's free tier, so Google may keep what is sent and use it to improve its services, and people at Google may read it. Don't type anything you want to keep private.
+HolySteps doesn't use your personal data to train AI or large language models. What you type in chat may be used by the AI provider to improve its models, as described above.
+AI chat comes with a paid plan, and is off in Teen Mode and in Kids profiles.
+On: Faith Chat answers what you type (with a plan). The daily reflection, coach notes and walk check are always written on your phone.
+On: Coach Chat answers what you type (with a plan). The daily insight, coach notes and walk check are always written on your phone.
+Faith Chat comes with every plan.
+Coach Chat comes with every plan.

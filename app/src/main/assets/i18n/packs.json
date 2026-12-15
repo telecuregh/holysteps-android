@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "required_keys_sha256": "186fde1680164afe39f6ab3108b0fd56f9b4c41c942f1485436b6f593e05282f",
+  "required_keys_sha256": "f343a53ae8c4e77ce6606b2548f4b05adcf024bcc74ac1bd612969d0d448a2ee",
   "packs": {
     "en": {
       "status": "source",
@@ -9,14 +9,14 @@
     "es-419": {
       "status": "complete",
       "asset": "es-419.json",
-      "asset_sha256": "2ab337de28c04bec0da36dc187fd26bbb3ec84ecb596f443e2122426ff1a2e84",
+      "asset_sha256": "305f16d3ac8079dfdb0f13c47f59e82fbe11e0f895e20cec4d6e133666f47ea7",
       "certificate": "certificates/es-419.json",
       "certificate_sha256": "ceed9de062f5886b599eaad93f725d8a24cb1b8d7a6d4cb4ebc88ea7ff4ac2c4",
-      "strings": 15187,
+      "strings": 15185,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 203,
+        "strings": 201,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -24,14 +24,14 @@
     "de": {
       "status": "complete",
       "asset": "de.json",
-      "asset_sha256": "ba91bbc4f8e8f7a1c5f58dd6e69bd68aff356a04a8fd41e2f4d1d99a2484c9b5",
+      "asset_sha256": "732bda2ccc3b0fea3c5b9beb5655879e0266a11769436d892aef83a0f2e862cb",
       "certificate": "certificates/de.json",
       "certificate_sha256": "6e5cf57b71561ef854b328ce9ff8c14470eabe492f9051844e752a662659a8a4",
-      "strings": 15187,
+      "strings": 15185,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 203,
+        "strings": 201,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
@@ -39,14 +39,14 @@
     "es-ES": {
       "status": "complete",
       "asset": "es-ES.json",
-      "asset_sha256": "bf772f706c579c3e0c3f7b98a6c93e337a7e5c670cc844566cfef23d90409d36",
+      "asset_sha256": "2c66f9c4e2e027c67951436b33de5d6e7da7ef72c12a1ac200bf1365c77ab134",
       "certificate": "certificates/es-ES.json",
       "certificate_sha256": "b88d1efc9272e6809a64e3a306cf714e01128d33faeb66e4d6ec3f22d344e2f0",
-      "strings": 15187,
+      "strings": 15185,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 203,
+        "strings": 201,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -66,14 +66,14 @@
     "it": {
       "status": "complete",
       "asset": "it.json",
-      "asset_sha256": "c3e194eda8111169d77d5acb92994b05872569975997e1c114cb11d08db110b2",
+      "asset_sha256": "5fbcc21b1ee2d5348b4e9b8ea9fe96c5d3dbe67514f4c1d4023e099d0cca0454",
       "certificate": "certificates/it.json",
       "certificate_sha256": "8b02d6c0b2423ce83a7868b26497c0fb088d71a49ae661425dd8508454891526",
-      "strings": 15187,
+      "strings": 15185,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 203,
+        "strings": 201,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
@@ -262,29 +262,27 @@
       "Everything you saved is still here, and it all comes back the moment you pick a plan again. Tap to see the plans.",
       "Download my whole journal",
       "Your church is kept. Complete opens it again.",
-      "Chat is paused",
-      "HolySteps has paused AI chat until it runs on a paid AI service that isn't allowed to train on what you send. Nothing you write is sent meanwhile.",
-      "Chat isn't available here yet",
-      "AI chat isn't offered in your country yet. Nothing you write is sent, and everything else in HolySteps works the same.",
       "No chat in Teen Mode",
       "Teen Mode has no AI chat. Nothing you write is sent.",
       "AI chat sends only what you type, through HolySteps' server, to one of our AI providers (OpenAI, Google (Gemini), xAI (Grok), and Groq). No name, profile, steps or health information goes with it.",
-      "Chat is paused until that provider is a paid service under an agreement that it may not use your words to train its models.",
-      "The provider works under a paid agreement: it may not use your words to train its models.",
       "Daily notes, coach notes, journal reflections and the walk check are written on your phone and are never sent.",
-      "HolySteps doesn't use your personal data to train AI or large language models, and doesn't let an AI provider do so.",
-      "AI chat runs only when the provider is a paid service under an agreement that it may not use your words to train its models. Until then, chat is paused.",
       "When you use AI chat, only what you type is sent, through HolySteps' server, to one of our AI providers (OpenAI, Google (Gemini), xAI (Grok), and Groq) to write the reply. Your name, birth year, profile, steps and health information don't go with it, and HolySteps doesn't keep it. Freedom is never sent to AI.",
-      "AI chat is off in Teen Mode, and isn't offered yet in the European Economic Area, the UK or Switzerland.",
       "AI chat is still on. It sends only what you type.",
-      "On: Faith Chat answers what you type, when chat is available. The daily reflection, coach notes and walk check are always written on your phone.",
-      "On: Coach Chat answers what you type, when chat is available. The daily insight, coach notes and walk check are always written on your phone.",
       "Off: chat doesn't run, and nothing you write is sent to the service. Reflections are written on your phone either way.",
       "A short note on how this walk went and what to try next, written on your phone from the numbers above. Nothing is sent.",
       "{0} and {1} on this walk.",
       "Well done:",
       "Next time:",
-      "Next time, try ten minutes in a row at a brisk pace: you can talk, but not sing."
+      "Next time, try ten minutes in a row at a brisk pace: you can talk, but not sing.",
+      "Chat comes with a plan",
+      "Faith Chat and Coach Chat are part of every plan. Everything else you use stays free.",
+      "Right now HolySteps uses Gemini's free tier, so Google may keep what is sent and use it to improve its services, and people at Google may read it. Don't type anything you want to keep private.",
+      "HolySteps doesn't use your personal data to train AI or large language models. What you type in chat may be used by the AI provider to improve its models, as described above.",
+      "AI chat comes with a paid plan, and is off in Teen Mode and in Kids profiles.",
+      "On: Faith Chat answers what you type (with a plan). The daily reflection, coach notes and walk check are always written on your phone.",
+      "On: Coach Chat answers what you type (with a plan). The daily insight, coach notes and walk check are always written on your phone.",
+      "Faith Chat comes with every plan.",
+      "Coach Chat comes with every plan."
     ]
   }
 }

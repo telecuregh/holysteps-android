@@ -790,11 +790,10 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         }
         AiFeaturesSwitch(on = state.aiFeaturesOn, faith = state.user.contentMode.isFaith, onChange = { viewModel.setAiFeatures(it) })
         Spacer(Modifier.height(10.dp))
-        // What AI chat sends, and that it's paused until a paid no-training provider is on (privacy H2, CTDPA).
-        // "Use my data with AI" is gone: nothing but typed chat is ever sent (privacy C2).
-        LaunchedEffect(Unit) { viewModel.refreshAiAvailability() }
+        // What AI chat sends, the provider used today and what it may do with it, and the AI-training statement
+        // (privacy H2, CTDPA). "Use my data with AI" is gone: nothing but typed chat is ever sent (privacy C2).
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            com.holysteps.app.data.AiDisclosure.lines(paused = state.aiBlock == com.holysteps.app.data.AiAvailability.Block.PAUSED).forEach {
+            com.holysteps.app.data.AiDisclosure.lines().forEach {
                 Text(it, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
             }
         }
@@ -1525,7 +1524,7 @@ private fun AiFeaturesSwitch(on: Boolean, faith: Boolean, onChange: (Boolean) ->
             Column(Modifier.weight(1f)) {
                 Text("Use smart features", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (on) (if (faith) "On: Faith Chat answers what you type, when chat is available. The daily reflection, coach notes and walk check are always written on your phone." else "On: Coach Chat answers what you type, when chat is available. The daily insight, coach notes and walk check are always written on your phone.")
+                    if (on) (if (faith) "On: Faith Chat answers what you type (with a plan). The daily reflection, coach notes and walk check are always written on your phone." else "On: Coach Chat answers what you type (with a plan). The daily insight, coach notes and walk check are always written on your phone.")
                     else "Off: chat doesn't run, and nothing you write is sent to the service. Reflections are written on your phone either way.",
                     color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp
                 )

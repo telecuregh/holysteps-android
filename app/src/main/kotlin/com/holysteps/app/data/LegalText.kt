@@ -82,10 +82,10 @@ object LegalText {
         )),
         LegalSection("AI", listOf(
             "When you use AI chat, only what you type is sent, through HolySteps' server, to one of our AI providers (OpenAI, Google (Gemini), xAI (Grok), and Groq) to write the reply. Your name, birth year, profile, steps and health information don't go with it, and HolySteps doesn't keep it. Freedom is never sent to AI.",
-            AiDisclosure.LEGAL_PAID,
+            AiDisclosure.PROVIDER_NOW,
             AiDisclosure.ON_PHONE,
             AiDisclosure.TRAINING,
-            "AI chat is off in Teen Mode, and isn't offered yet in the European Economic Area, the UK or Switzerland.",
+            "AI chat comes with a paid plan, and is off in Teen Mode and in Kids profiles.",
         )),
         LegalSection("Your health information", listOf(
             "Health information you log is used on your phone to run the features you ask for. Anything that would send it off your phone asks you separately first, and you can take that back at any time.",

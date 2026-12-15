@@ -39,61 +39,50 @@ class AiPrivacyFixesTest {
         assertFalse(AiDataUse.mayUseActivity(aiOn = true, useMyData = true))
     }
 
-    // ── AI off in Teen Mode and the EEA, the UK and Switzerland; paused until a paid no-training provider ───────────
+    // ── Owner decision (Dec 15): chat for paid plans only; off in Teen Mode and Kids profiles; no pause, no region gate ─
 
-    @Test fun chatIsBlockedInTeenModeTheEeaUkSwitzerlandAndWhilePaused() {
-        assertEquals(Block.TEEN, AiAvailability.block(teen = true, country = "US", providerOk = true))
-        for (c in listOf("DE", "it", "FR", "GB", "UK", "CH", "NO", "IS", "LI", "IE", "ES")) assertEquals(c, Block.REGION, AiAvailability.block(false, c, true))
-        assertEquals(Block.PAUSED, AiAvailability.block(false, "US", null))
-        assertEquals(Block.PAUSED, AiAvailability.block(false, "US", false))
-        assertNull(AiAvailability.block(false, "US", true))
-        assertNull(AiAvailability.block(false, null, true))
-        assertEquals(27 + 3 + 2, AiAvailability.EEA_UK_CH.count { it.length == 2 && it !in setOf("UK", "GF", "GP", "MQ", "RE", "YT", "MF", "AX", "GI") })
+    @Test fun chatRunsOnlyForAPaidPlanAndNeverForTeensOrKids() {
+        assertEquals(Block.TEEN, AiAvailability.block(teen = true, kids = false, paid = true))
+        assertEquals(Block.KIDS, AiAvailability.block(teen = false, kids = true, paid = true))
+        assertEquals(Block.PLAN, AiAvailability.block(teen = false, kids = false, paid = false))
+        assertNull(AiAvailability.block(teen = false, kids = false, paid = true))
+        assertNull(AppState().aiBlock)
+        // No pause and no country gate: the app doesn't ask the server or the store where the person is.
+        val all = File(main(), "kotlin").walkTopDown().filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+        for (gone in listOf("StoreRegion", "EEA_UK_CH", "/ai/health", "Chat is paused")) assertFalse(gone, all.contains(gone))
     }
 
-    @Test fun theServerMustConfirmPaidProvidersWithNoFreeFallback() {
-        assertEquals(true, AiStatus.paidOnly("""{"configured":true,"paidOnly":true,"freeFallback":false}"""))
-        assertEquals(false, AiStatus.paidOnly("""{"configured":true,"paidOnly":false,"freeFallback":false}"""))
-        assertEquals(false, AiStatus.paidOnly("""{"configured":true,"paidOnly":true,"freeFallback":true}"""))
-        assertEquals(false, AiStatus.paidOnly("""{"configured":true,"paidOnly":true}"""))
-        assertNull(AiStatus.paidOnly(null))
-        assertNull(AiStatus.paidOnly("not json"))
-    }
-
-    @Test fun theStoreCountryComesFirst() {
-        assertEquals("DE", StoreRegion.pick("de", "us", "us"))
-        assertEquals("GB", StoreRegion.pick(null, "gb", "us"))
-        assertEquals("FR", StoreRegion.pick("", "", "fr"))
-        assertNull(StoreRegion.pick(null, null, ""))
-        assertTrue(src("billing/BillingManager.kt").contains("StoreRegion.save(appContext, config?.countryCode)"))
-    }
-
-    @Test fun chatChecksAvailabilityBeforeSendingAndShowsWhy() {
+    @Test fun theFreeAppGetsTheUsualUpgradePrompt() {
         val vm = src("data/AppViewModel.kt")
-        val call = vm.substring(vm.indexOf("private suspend fun callAI("), vm.indexOf("suspend fun refreshAiAvailability("))
+        val send = vm.substring(vm.indexOf("fun sendChatMessage("), vm.indexOf("val userMsg = ChatMessage", vm.indexOf("fun sendChatMessage(")))
+        assertTrue(send.contains("!AiAvailability.paidChat(current.user.canUse(Feature.AI_UNLIMITED))"))
+        assertTrue(send.contains("paywallReason = PaywallReason.AI_CHAT_LIMIT"))
+        // A crisis message from the free app still gets the crisis line, never the paywall.
+        assertTrue(vm.contains("if (crisis && (current.isOffline || !current.user.canUse(Feature.AI_UNLIMITED)))"))
+        val call = vm.substring(vm.indexOf("private suspend fun callAI("), vm.indexOf("fun refreshAiAvailability("))
         assertTrue(call.indexOf("refreshAiAvailability()") < call.indexOf("AiProxy.chat("))
-        assertTrue(src("ui/screens/AiChatScreen.kt").contains("state.aiBlock?.let { AiBlocked(it); return }"))
-        assertEquals(Block.PAUSED, AppState().aiBlock)   // until the server says otherwise
+        assertTrue(src("ui/screens/AiChatScreen.kt").contains("viewModel.showPaywall(com.holysteps.app.data.PaywallReason.AI_CHAT_LIMIT)"))
+        for (f in listOf("ui/screens/FaithScreen.kt", "ui/screens/MindScreen.kt")) assertTrue(f, src(f).contains("lockedFor = Feature.AI_UNLIMITED"))
+        assertFalse(src("ui/screens/RewardsScreen.kt").contains("redeemForChatQuestions"))
     }
 
-    // ── H2: the disclosure is accurate; the dead health-context consent is gone ──────────────────────────────────
+    // ── H2: the disclosure is accurate (the provider used today); the dead health-context consent is gone ─────────
 
-    @Test fun theDisclosureSaysChatIsPausedUntilAPaidNoTrainingProvider() {
-        val paused = AiDisclosure.lines(paused = true).joinToString(" ")
-        assertTrue(paused.contains("paused until that provider is a paid service"))
-        assertTrue(paused.contains("may not use your words to train its models"))
-        assertTrue(paused.contains("written on your phone and are never sent"))
-        assertTrue(AiDisclosure.lines(paused = false).joinToString(" ").contains("paid agreement"))
-        assertTrue(src("ui/screens/ProfileScreen.kt").contains("AiDisclosure.lines(paused = state.aiBlock == com.holysteps.app.data.AiAvailability.Block.PAUSED)"))
-        val legal = (LegalText.privacy.first { it.heading == "AI" }).body.joinToString(" ")
-        assertTrue(legal.contains(AiDisclosure.LEGAL_PAID))
-        assertTrue(legal.contains("isn't offered yet in the European Economic Area, the UK or Switzerland"))
+    @Test fun theDisclosureNamesTheProviderUsedTodayAndWhatItMayDo() {
+        val lines = AiDisclosure.lines().joinToString(" ")
+        assertTrue(lines.contains("Gemini's free tier"))
+        assertTrue(lines.contains("people at Google may read it"))
+        assertTrue(lines.contains("written on your phone and are never sent"))
+        assertTrue(src("ui/screens/ProfileScreen.kt").contains("AiDisclosure.lines().forEach"))
+        val legal = (LegalText.privacy.first { it.heading == "AI" }).body
+        assertTrue(legal.contains(AiDisclosure.PROVIDER_NOW))
+        assertTrue(legal.contains("AI chat comes with a paid plan, and is off in Teen Mode and in Kids profiles."))
     }
 
     @Test fun theAiTrainingStatementIsInTheApp() {
         assertTrue(AiDisclosure.TRAINING.contains("doesn't use your personal data to train AI or large language models"))
         assertTrue(LegalText.privacy.flatMap { it.body }.contains(AiDisclosure.TRAINING))
-        assertTrue(AiDisclosure.lines(true).contains(AiDisclosure.TRAINING))
+        assertTrue(AiDisclosure.lines().contains(AiDisclosure.TRAINING))
     }
 
     @Test fun deadHealthContextClaimsAreGone() {
