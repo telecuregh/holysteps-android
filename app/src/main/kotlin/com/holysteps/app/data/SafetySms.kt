@@ -60,7 +60,7 @@ object SafetySms {
                 .setContentTitle(com.holysteps.app.i18n.tr("Your safe-walk timer ran out"))
                 .setContentText(com.holysteps.app.i18n.tr("Tap to text your contacts where you are, or open HolySteps to say you're OK."))
                 .setPriority(NotificationCompat.PRIORITY_HIGH).setContentIntent(pi).setAutoCancel(true).build()
-            NotificationManagerCompat.from(ctx).notify(NOTIFY_ID, n)
+            TeenNotify.post(ctx, NOTIFY_ID, n, TeenProfile.NoteKind.REMINDER)
         }
     }
 }

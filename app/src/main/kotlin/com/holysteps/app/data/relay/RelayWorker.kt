@@ -66,7 +66,7 @@ object RelayNotify {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val n = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(com.holysteps.app.i18n.tr(GENERIC)).setContentIntent(open).setAutoCancel(true).build()
-            NotificationManagerCompat.from(ctx).notify(ID, n)
+            com.holysteps.app.data.TeenNotify.post(ctx, ID, n, com.holysteps.app.data.TeenProfile.NoteKind.ENGAGEMENT)
         }
     }
 }

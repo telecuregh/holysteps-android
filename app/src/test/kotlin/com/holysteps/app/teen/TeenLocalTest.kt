@@ -2,6 +2,7 @@ package com.holysteps.app.teen
 
 import com.holysteps.app.data.AppLinks
 import com.holysteps.app.data.KidsMode
+import com.holysteps.app.data.FeatureUse
 import com.holysteps.app.data.TeenContent
 import com.holysteps.app.data.TeenLocal
 import org.junit.Assert.assertEquals
@@ -91,8 +92,8 @@ class TeenLocalTest {
         assertTrue(KidsMode.mayPlay("file:///data/user/0/x/a.mp3", kids = true))
         val main = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
         val fu = File(main, "kotlin/com/holysteps/app/data/FeatureUse.kt").readText()
-        assertTrue(fu.contains("if (r.startsWith(\"kids_mode\")) return"))
-        assertTrue(Regex("""fun use\(key: String\) \{\s+val c = app \?: return\s+if \(!flagOn \|\| quiet\) return""").containsMatchIn(fu))
+        assertNull(FeatureUse.counterForRoute("kids_mode/abc"))
+        assertTrue(fu.contains("if (quiet || name !in ALLOWED || !isOn(c)) return"))
         assertTrue(fu.contains("private val quiet: Boolean get() = KidsMode.active || TeenMode.isTeen"))
         val vp = File(main, "kotlin/com/holysteps/app/audio/VoicePacks.kt").readText()
         assertTrue(vp.contains("if (com.holysteps.app.data.KidsMode.active) {"))

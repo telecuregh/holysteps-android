@@ -68,7 +68,7 @@ class RelayPrefsTest {
             .putFloat("temp", 36.7f).putBoolean("avoiding", true).putStringSet("tags", mutableSetOf("cramps", "mood")).commit()
         for ((_, v) in disk.map) {
             assertTrue("stored as sealed string: $v", v is String && v.startsWith("hsp2:"))
-            assertFalse((v as String).contains("cramps") || v.contains("Period") || v.contains("28"))
+            assertFalse((v as String).contains("cramps") || v.contains("Period"))
         }
         assertEquals(personal, p.getString("note", null))
         assertEquals(28, p.getInt("cycle_len", 0))

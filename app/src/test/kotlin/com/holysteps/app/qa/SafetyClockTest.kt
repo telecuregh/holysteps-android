@@ -60,7 +60,8 @@ class SafetyClockTest {
     @Test fun theAppUsesTheServersClockForSafety() {
         fun src(p: String) = (File("src/main/kotlin/com/holysteps/app/$p").takeIf { it.exists() } ?: File("app/src/main/kotlin/com/holysteps/app/$p")).readText()
         val mgr = src("data/SafetyManager.kt")
-        assertTrue(mgr.contains("\"due\" -> body.put(\"dueAt\", SafetyLogic.toServerTime(_local.value.dueAt, SafetyLogic.serverSkewMs()))"))
+        // Local-only: no server timer; the deadline goes to the circle (sealed) and each phone works out "overdue".
+        assertTrue(mgr.contains("groups.setState(cid, \"due:${'$'}me\""))
         assertTrue(mgr.contains("SafetyLogic.toServerTime(now, skew)"))
         val screen = src("ui/screens/SafetyScreens.kt")
         val circle = screen.substring(screen.indexOf("fun SafetyScreen("))

@@ -43,7 +43,8 @@ class AiPrivacyFixesTest {
 
     @Test fun chatIsBlockedInTeenModeTheEeaUkSwitzerlandAndWhilePaused() {
         assertEquals(Block.TEEN, AiAvailability.block(teen = true, country = "US", providerOk = true))
-        for (c in listOf("DE", "it", "FR", "GB", "UK", "CH", "NO", "IS", "LI", "IE", "ES")) assertEquals(c, Block.REGION, AiAvailability.block(false, c, true))
+        // Owner decision 8 (Dec 15): no region gate anywhere; AI is for paid adults in every country.
+        for (c in listOf("DE", "it", "FR", "GB", "UK", "CH", "NO", "IS", "LI", "IE", "ES")) assertNull(c, AiAvailability.block(false, c, true))
         assertEquals(Block.PAUSED, AiAvailability.block(false, "US", null))
         assertEquals(Block.PAUSED, AiAvailability.block(false, "US", false))
         assertNull(AiAvailability.block(false, "US", true))

@@ -24,12 +24,12 @@ class PlayPlansTest {
         PlayPlans.PRODUCTS.keys.forEach { assertNull(PlanTier.fromSku(it)); assertEquals(0, rankOfProduct(it)) }
     }
 
-    @Test fun theAccountIdIsAOneWayHashOfTheUid() {
-        val id = PlayPlans.obfuscatedAccountId("abc")
-        assertEquals(64, id.length)
-        assertTrue(id.all { it in "0123456789abcdef" })
-        assertNotEquals(id, PlayPlans.obfuscatedAccountId("abd"))
-        assertFalse(id.contains("abc"))
+    /** Local-only decision 1: nothing tying a purchase to an account goes to Play any more. */
+    @Test fun noAccountIdGoesToPlay() {
+        val src = (java.io.File("src/main/kotlin/com/holysteps/app/billing").takeIf { it.exists() } ?: java.io.File("app/src/main/kotlin/com/holysteps/app/billing"))
+            .walkTopDown().filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+        assertFalse(src.contains("setObfuscatedAccountId("))
+        assertFalse(src.contains("setObfuscatedProfileId("))
     }
 
     @Test fun everyPaidFeatureOpensThePlansAboutIt() {

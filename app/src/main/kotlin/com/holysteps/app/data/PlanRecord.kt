@@ -51,10 +51,9 @@ object PlanRecord {
     fun done(code: Int): Boolean = code in 200..299
 
     /** Sends the record in the background when [due]. Never blocks the caller. */
-    fun ensure(ctx: Context, force: Boolean = false) {
-        val app = ctx.applicationContext
-        scope.launch { runCatching { sendIfDue(app, force) } }
-    }
+    /** Retired (local-only decision 1): the server keeps no plan record. Plans come back from Google Play or a seat. */
+    @Suppress("UNUSED_PARAMETER")
+    fun ensure(ctx: Context, force: Boolean = false) = Unit
 
     internal suspend fun sendIfDue(ctx: Context, force: Boolean) = lock.withLock {
         val code = Backup.recoveryCode(ctx)?.let { Vault.normalizeRecoveryCode(it) ?: it }

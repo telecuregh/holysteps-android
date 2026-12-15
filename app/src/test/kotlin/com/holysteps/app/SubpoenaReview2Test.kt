@@ -86,10 +86,10 @@ class SubpoenaReview2Test {
         assertFalse(SafetyBridge.addLegacy(org.json.JSONObject(), "Ama", null, null).has("lat"))
         assertFalse(SafetyBridge.addLegacy(org.json.JSONObject(), "Ama", 0.0, 0.0).has("lat"))
         assertEquals(72 * 3_600_000L, SafetyBridge.LEGACY_TTL_MS)
+        // Local-only: no readable bridge any more; every alert goes sealed in the circle's relay group and, for an SOS,
+        // by text from the person's own phone.
         val m = src("data/SafetyManager.kt")
-        assertTrue(m.contains("if (bridge) SafetyBridge.addLegacy(body, _local.value.myName, op.lat, op.lng)"))
-        // A switch-over alert this phone can't open still shows who and where from its readable fields.
-        assertTrue(m.contains("if (isSealed && opened == null && d.getString(\"fromUid\").isNullOrBlank())"))
+        assertFalse(m.contains("SafetyBridge.addLegacy(")); assertTrue(m.contains("SafetySms.open("))
     }
 
     @Test fun bridgedWalkHasTheReadableFieldsAndAlwaysAnExpiry() {
@@ -125,9 +125,8 @@ class SubpoenaReview2Test {
         assertEquals(1, SafetyLogic.freshKid(listOf(0, 0)))
         assertEquals(6, SafetyLogic.freshKid(listOf(2, 5, 0)))
         assertEquals(0, SafetyLogic.freshKid(listOf(-1)))
-        val m = src("data/SafetyManager.kt")
-        assertFalse(m.contains("SealedKeys.put(app, keyId(cid), 0, PairCrypto.newSecret())"))
-        assertTrue(m.contains("SafetyLogic.freshKid(seen)"))
+        // Local-only: a circle's keys change by relay rekey (RelayGroups.rekey: always epoch + 1).
+        assertTrue(src("data/relay/RelayGroups.kt").contains("val kid = cur.epoch + 1"))
     }
 
     @Test fun twinsShowOnceAndAnUnopenableSosIsNeverDropped() {
@@ -147,8 +146,8 @@ class SubpoenaReview2Test {
         )
         val active = SafetyLogic.activeAlerts(feed, now)
         assertEquals(1, active.size); assertEquals("SOS", active.values.single().kind)
-        val m = src("data/SafetyManager.kt")
-        assertTrue(m.contains("return@mapNotNull SafetyAlert(d.id, \"\", SafetyBridge.UNOPENED_NAME, kind, at, null, null, unopened = true)"))
+        // Local-only: an overdue walk is worked out on each watcher's phone (no server timer).
+        assertTrue(src("data/SafetyManager.kt").contains("\"OVERDUE\", w.dueAt + SAFETY_OVERDUE_GRACE_MS"))
         assertTrue(SafetyBridge.UNOPENED_HELP.contains("latest version of HolySteps") && SafetyBridge.UNOPENED_HELP.contains("call you"))
     }
 }

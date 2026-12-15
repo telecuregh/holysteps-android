@@ -272,7 +272,8 @@ class OwnBackupTest {
         assertTrue("setCode", body("fun setCode(").contains("PlanRecord.ensure(ctx, force = true)"))
         assertTrue("restore", body("suspend fun restore(").contains("PlanRecord.ensure(app, force = true)"))
         assertTrue("after backups", body("suspend fun backUpNow(").contains("PlanRecord.ensure(ctx)"))
-        assertTrue("weekly at start", File(app(), "main/kotlin/com/holysteps/app/HolyStepsApp.kt").readText().contains("PlanRecord.ensure(this)"))
+        // Local-only: the server's plan-recovery record is retired; nothing calls it at start.
+        assertFalse("no weekly call at start", File(app(), "main/kotlin/com/holysteps/app/HolyStepsApp.kt").readText().contains("PlanRecord.ensure(this)"))
     }
 
     @Test fun serverCopyDeleteCountsOnly200OrRepeatedNothingThere() {

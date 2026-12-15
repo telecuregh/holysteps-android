@@ -44,7 +44,9 @@ class SubpoenaFreeTest {
         val t = src("data/AppTelemetry.kt")
         for (bad in listOf("/app/hello", "/app/screens", "Vault.request", "HttpURLConnection", "installId(")) assertFalse(bad, t.contains(bad))
         // The usage counts never go with a sign-in any more.
-        assertTrue(src("data/FeatureUse.kt").contains("val token: String? = null"))
+        // Local-only: usage counts never carry a sign-in or any id.
+        val fu = src("data/FeatureUse.kt")
+        for (bad in listOf("Authorization", "getIdToken", "UUID", "installId")) assertFalse(bad, fu.contains(bad))
     }
 
     @Test fun trustReportCarriesOneRoundedNumberNotDays() {
@@ -109,11 +111,13 @@ class SubpoenaFreeTest {
     @Test fun groupDocsCarryNoPlaintextNamesOrContent() {
         val g = src("firebase/SealedGroups.kt")
         // The group doc's only fields (CONTRACT.md 2.1).
-        assertTrue(g.contains("\"v\" to 2, \"memberUids\" to listOf(uid), \"ownerUid\" to uid, \"inviteCode\" to code, \"gate\" to gate, \"keyEpoch\" to 0"))
+        // Local-only: no group document on any server; every change is a sealed relay message (RelayGroups.send).
+        assertFalse(g.contains("db.collection")); assertFalse(g.contains("firestore"))
+        assertTrue(g.contains("RelayGroups.send("))
         val repo = src("firebase/FirebaseRepository.kt")
         for (bad in listOf("\"memberNames\" to FieldValue", "collection(\"postOwners\").document(post.id), mapOf(\"uid\"", "\"createdBy\" to uid")) assertFalse(bad, repo.contains(bad))
-        // Invite codes for sealed groups name no creator and expire.
-        assertTrue(g.contains("mapOf(\"type\" to \"sg\", \"targetId\" to gid, \"createdAt\" to t, \"exp\" to exp(30.0))"))
+        // No invite-code registry: the invite itself carries the key.
+        assertFalse(repo.contains("collection(\"inviteCodes\")"))
     }
 
     @Test fun docJsonRoundTripsTheScreensModels() {
@@ -142,9 +146,9 @@ class SubpoenaFreeTest {
         val ah = SealedCrypto.authorHash(token)
         assertTrue(Regex("^[0-9a-f]{64}$").matches(ah))
         val f = FirebaseRepository.wallPostFields(TestimonyPostDoc(authorKey = "k", authorName = "Ana", anonymous = true, text = "Pray"), ah,
-            com.google.firebase.Timestamp(java.util.Date(0)))
+            0L)
         for (bad in listOf("authorKey", "authorUid", "uid", "reportCount")) assertFalse(bad, f.containsKey(bad))
-        assertEquals("", f["authorName"]); assertEquals(2, f["v"]); assertEquals(ah, f["ah"])
+        assertEquals("", f["authorName"]); assertEquals(3, f["v"]); assertEquals(ah, f["ah"])
         val repo = src("firebase/FirebaseRepository.kt")
         // Owner records and the praying list are only read (to adopt them) and deleted, never written.
         for (bad in listOf("batch.set(db.collection(\"testimonyOwners\")", "batch.set(db.collection(\"commentOwners\")", "batch.set(mine, mapOf(\"createdAt\"")) assertFalse(bad, repo.contains(bad))
@@ -193,10 +197,10 @@ class SubpoenaFreeTest {
         // CONTRACT.md 2.2 (integration, Dec 9): {v:2, type, targetId, createdAt, exp} and no createdBy, so new pairings and
         // churches keep working once SUBPOENA:LEGACY_WRITES is off. A church's new code goes in one batch with the church.
         val repo = src("firebase/FirebaseRepository.kt")
-        assertTrue(repo.contains("\"v\" to 2, \"type\" to type, \"targetId\" to targetId, \"createdAt\" to System.currentTimeMillis(), \"exp\" to sealedGroups.exp(30.0)"))
+        // Local-only: pairs and churches are relay groups; nothing is written to an invite registry.
         assertFalse(repo.contains("createdBy = createdBy"))
-        assertFalse(Regex("""createInviteCode\([^)]*, uid\)""").containsMatchIn(repo))
-        assertTrue(repo.contains(".set(db.collection(\"inviteCodes\").document(code), inviteV2Fields(\"church\", churchId))"))
+        assertFalse(repo.contains("inviteCodes"))
+        assertTrue(repo.contains("pairGroups.create(uid, \"partner\"") && repo.contains("churches.create(uid, \"church\""))
     }
 
     // Shared vectors (integration, Dec 9): the same numbers are in server-fix test/subpoenaFree.test.ts and iOS
@@ -282,8 +286,7 @@ class SubpoenaFreeTest {
         val legacy = JSONObject().put("from", "u1").put("name", "Ana")
         assertEquals(SafetyLogic.AlertCheck.UNVERIFIED, SafetyLogic.checkAlertBox(legacy, "SOS", at, "auto", at + 60_000L))
         assertFalse(SafetyLogic.alertBoxValid(legacy, "SOS", at, "auto", at + 73 * 3_600_000L))
-        assertTrue(src("data/SafetyManager.kt").contains("SafetyLogic.checkAlertBox(it, kind, at, d.id, nowMs(), seenAlertRids)"))
-        assertTrue(src("data/SafetyManager.kt").contains("val since = nowMs() - SafetyLogic.ALERT_FEED_MS"))
+        assertTrue(src("data/SafetyManager.kt").contains("val since = now - SafetyLogic.ALERT_FEED_MS"))
     }
 
     /**
@@ -335,19 +338,18 @@ class SubpoenaFreeTest {
         assertTrue(SealedGroups.stewardRule("efua", listOf("ama", "efua"), "ama", listOf("efua")))
         assertTrue(SealedGroups.stewardRule("efua", listOf("efua", "kofi"), "ama", emptyList()))     // the owner has gone
         assertFalse(SealedGroups.stewardRule("mallory", listOf("ama"), "ama", listOf("mallory")))   // not a member
-        val g = src("firebase/SealedGroups.kt")
-        assertTrue(g.contains("if (!g.isSteward(me)) return"))
-        assertTrue(src("data/SafetyManager.kt").contains("SealedGroups.stewardRule(me, members, ownerUid, emptyList())"))
+        // Local-only: only a steward rekeys, and a meta change from anyone else is ignored on every phone.
+        val r = src("data/relay/RelayGroups.kt")
+        assertTrue(r.contains("if (!g.isSteward(me)) return null"))
+        assertTrue(r.contains("if (g.meta != null && !g.isSteward(from)) return Effect(g)"))
     }
 
     @Test fun movedGroupsKeepTheirPointerAndJoiningIsFree() {
-        val g = src("firebase/SealedGroups.kt")
-        // Each open refreshes exp and code; a lost pointer is re-made to the same group, not a second one.
-        assertTrue(g.contains("runCatching { refreshPointer(gid) }"))
-        assertTrue(g.contains("cur.getString(\"to\") == gid -> ref.update(fields).await()"))
-        assertTrue(g.contains("if (!ptr.exists() && known != null)"))
-        // A mover without the plan still moves the group (gate 0).
-        assertTrue(g.contains("create(uid, kind, prefix, JSONObject(m.toString()), card, 0)"))
+        // Local-only: every member who updates moves an old group into the same relay mailbox (the same secret, the
+        // next epoch), so a group never splits in two; a member who moved names their old id once ("was").
+        val mig = src("data/LocalOnlyMigration.kt")
+        assertTrue(mig.contains("epoch + 1"))
+        assertTrue(mig.contains("put(\"was\", was)"))
     }
 
     @Test fun liveRoomsInSealedGroupsSendTheSealedIdAndTheOldOne() {
@@ -393,9 +395,9 @@ class SubpoenaFreeTest {
     @Test fun ownOldCommentsAndNotesAreKeptOnThePhone() {
         val e = com.holysteps.app.data.LegacyArchive.Entry("churches/c1/sermons/s1/comments/x", "churches/c1", "sermonComment", "Sunday", "Amen to that", 42L)
         assertEquals(e, com.holysteps.app.data.LegacyArchive.decode(e.path, com.holysteps.app.data.LegacyArchive.encode(e)))
-        val repo = src("firebase/FirebaseRepository.kt")
-        assertTrue(repo.contains("LegacyArchive.save(app, c.reference.path, \"churches/${'$'}{d.id}\", \"sermonComment\""))
-        assertTrue(repo.contains("LegacyArchive.save(app, n.reference.path, \"readingGroups/${'$'}{d.id}\", \"note\""))
+        // Local-only: the one-time move copies the server's whole export and every group onto the phone before deleting.
+        val mig = src("data/LocalOnlyMigration.kt")
+        assertTrue(mig.contains("server-export.hsx")); assertTrue(mig.contains("pullSealedGroup("))
         assertTrue(src("data/Backup.kt").contains("LegacyArchive.PREFS"))
         assertTrue(com.holysteps.app.data.LegacyArchive.NOTE.contains("other members may not move over"))
         // No screen writes plaintext sermon comments any more.

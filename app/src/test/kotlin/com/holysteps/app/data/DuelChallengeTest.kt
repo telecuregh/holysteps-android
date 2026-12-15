@@ -363,21 +363,23 @@ class DuelChallengeTest {
         val keys = DuelChallengeStore.toJson(e).keys().asSequence().toSet()
         assertFalse(keys.any { Regex("(?i)uid|email|ip$|account|device").containsMatchIn(it) })
         // The repository writes exactly these builders (no extra field is added next to them).
-        val repo = main("firebase/FirebaseRepository.kt").substringAfter("// ── Duel challenges").substringBefore("// ── Family Faith Relay")
-        assertFalse(repo.contains("uid") || repo.contains("Uid") || repo.contains("email") || repo.contains("deviceId"))
-        val create = repo.substringAfter("suspend fun createDuelChallenge").substringBefore("/** One read")
-        assertEquals(1, Regex("fields\\[").findAll(create).count()); assertTrue(create.contains("fields[\"exp\"]"))
+        // Local-only: a challenge is a board sealed with a key from its code; its items carry no account or device id.
+        val repo = main("firebase/FirebaseRepository.kt").substringAfter("// ── Duel challenges").substringBefore("// ── Active Partner Coaching")
+        assertFalse(repo.contains("Uid") || repo.contains("email") || repo.contains("deviceId"))
+        assertTrue(repo.contains("\"HOLYSTEPS-DC|${'$'}code\""))
         assertNotEquals(DuelChallenge.pid(cid, "a".repeat(43)), DuelChallenge.pid(cid, "b".repeat(43)))
         assertNotNull(DuelChallenge.gate(1, 0, 20, 10, 5))
     }
 
     @Test fun result_batch_bumps_players_and_names_the_result_amendment_1() {
         // DUEL-CHALLENGE-CONTRACT Amendment 1: the counter moves only with a real result, named by `last` = its pid.
+        // Local-only: a result is one board item named by its pid; the player count is the number of result items,
+        // and a full challenge refuses another result.
         val repo = main("firebase/FirebaseRepository.kt")
-        val post = repo.substringAfter("suspend fun postDuelResult").substringBefore("fun outcome(")
-        assertTrue(post.contains(".set(dcRef.collection(\"results\").document(pid), fields)"))
-        assertTrue(post.contains(".update(dcRef, mapOf(\"players\" to FieldValue.increment(1), \"last\" to pid))"))
-        assertFalse(post.contains(".update(dcRef, \"players\", FieldValue.increment(1))"))
+        val post = repo.substringAfter("suspend fun postDuelResult").substringBefore("suspend fun hideDuelResult")
+        assertTrue(post.contains("put(\"id\", \"res:${'$'}pid\")"))
+        assertTrue(post.contains("cur.players >= cur.max"))
+        assertTrue(repo.contains("val players = items.values.count { it.optString(\"t\") == \"res\" }"))
     }
 
     @Test fun gate_orders_the_terminal_states() {

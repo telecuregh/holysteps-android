@@ -200,14 +200,18 @@ object Account {
      * Turns this phone's anonymous identity into an account, keeping the same ID, so plans, groups and consents stay.
      * [newCode] is used only if backup isn't on yet (the screen shows it first so it can be written down).
      */
+    /** HolySteps has no accounts any more (local-only decision 2): nothing is created; the backup file moves data. */
+    const val NO_ACCOUNTS = "HolySteps no longer has accounts. Your data stays on this phone, encrypted. To move it to a new phone, use your backup file and recovery code."
+
     suspend fun create(ctx: Context, usernameInput: String, password: String, newCode: String?): Result<Unit> = lock.withLock {
+        return@withLock fail(NO_ACCOUNTS)
+        @Suppress("UNREACHABLE_CODE")
         withContext(Dispatchers.IO) {
             val username = AccountRules.normalizeUsername(usernameInput)
             AccountRules.usernameProblem(username)?.let { return@withContext fail(it) }
             AccountRules.passwordProblem(password, username)?.let { return@withContext fail(it) }
             if (!ConnectivityObserver.isOnlineNow(ctx)) return@withContext fail(OFFLINE)
-            val user = auth.currentUser ?: runCatching { auth.signInAnonymously().await().user }.getOrNull()
-                ?: return@withContext fail("Couldn't reach HolySteps. Check your connection and try again.")
+            val user = auth.currentUser ?: return@withContext fail("Couldn't reach HolySteps. Check your connection and try again.")
             if (!user.isAnonymous) return@withContext fail("This phone is already signed in to an account.")
 
             // Backup first: the account is how a new phone finds it.
@@ -258,6 +262,8 @@ object Account {
     }
 
     suspend fun signIn(ctx: Context, usernameInput: String, password: String): SignIn = lock.withLock {
+        return@withLock SignIn.Failed(NO_ACCOUNTS)
+        @Suppress("UNREACHABLE_CODE")
         withContext(Dispatchers.IO) {
             val username = AccountRules.normalizeUsername(usernameInput)
             if (AccountRules.usernameProblem(username) != null || password.isEmpty()) return@withContext SignIn.Failed(WRONG)
@@ -321,7 +327,7 @@ object Account {
             val code = Vault.normalizeRecoveryCode(codeInput) ?: return@withContext SignIn.Failed(BAD_CODE)
             AccountRules.passwordProblem(newPassword, username)?.let { return@withContext SignIn.Failed(it) }
             if (!ConnectivityObserver.isOnlineNow(ctx)) return@withContext SignIn.Failed(OFFLINE)
-            if (auth.currentUser == null) runCatching { auth.signInAnonymously().await() }
+            if (auth.currentUser == null) return@withContext SignIn.Failed(NO_ACCOUNTS)
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, newPassword) }
             val body = JSONObject().put("username", username).put("reset", AccountRules.resetProof(code)).put("password", d.signInPassword)
             val r = Vault.request("POST", "/account/reset", mapOf("Content-Type" to "application/json"), body.toString().toByteArray(Charsets.UTF_8))

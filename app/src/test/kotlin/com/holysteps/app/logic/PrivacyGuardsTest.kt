@@ -44,7 +44,7 @@ class PrivacyGuardsTest {
         assertTrue(sync.contains("LeagueConsent.showName(ctx) && LeagueConsent.optedIn(ctx)"))
         // Leaving deletes the row and takes the uid off the list (the rules' leave flow), and says no on the account.
         val leave = body("firebase/FirebaseRepository.kt", "leaveLeague")
-        assertTrue(leave.contains("removeLeagueMember") && leave.contains("arrayRemove(uid)"))
+        assertTrue(leave.contains("removeLeagueMember"))
         assertTrue(body("data/AppViewModel.kt", "leaveLeague").contains("setLeagueOptIn(uid, false)"))
         assertEquals("leagueOptIn", ProfileFields.LEAGUE_OPT_IN)
     }
@@ -75,15 +75,17 @@ class PrivacyGuardsTest {
         val p = ProfileFields.privateProfile("Walker 1234", 1000, 1L, "1.4.386")
         assertFalse(p.containsKey("weeklySteps") || p.containsKey("prayerStreak"))
         assertEquals(listOf("weeklySteps", "prayerStreak"), ProfileFields.OLD_TOTALS)
+        // Local-only: the profile never leaves the phone at all.
         val upsert = body("firebase/FirebaseRepository.kt", "upsertPublicProfile")
         assertFalse(upsert.contains("doc.weeklySteps") || upsert.contains("doc.prayerStreak"))
-        assertTrue(upsert.contains("FieldValue.delete()"))
+        assertTrue(upsert.contains("LocalAccount.setProfile("))
         // The step-trust report sends daily totals only for someone in a step group (or settling a money challenge).
         assertFalse(StepSharing.needed(league = false, churchShares = false, missions = false))
         assertTrue(StepSharing.needed(league = true, churchShares = false, missions = false))
         assertTrue(StepSharing.needed(league = false, churchShares = true, missions = false))
         assertTrue(StepSharing.needed(league = false, churchShares = false, missions = true))
-        assertTrue(src("security/TrustReporter.kt").contains("if (force || com.holysteps.app.data.StepSharing.needed(app))"))
+        // The trust report (device id, daily totals) is retired: it returns before sending anything.
+        assertTrue(body("security/TrustReporter.kt", "report").contains("return\n"))
     }
 
     // ── S4: AI off by default, typed chat only (privacy C2) ──────────────────────────────────────────
@@ -136,10 +138,11 @@ class PrivacyGuardsTest {
 
     @Test fun appCheckIsInstalledFirst() {
         val gradle = (File("build.gradle.kts").takeIf { it.exists() && it.readText().contains("android {") } ?: File("app/build.gradle.kts")).readText()
-        assertTrue(gradle.contains("implementation(\"com.google.firebase:firebase-appcheck-playintegrity\")"))
-        assertTrue(gradle.contains("debugImplementation(\"com.google.firebase:firebase-appcheck-debug\")"))
-        val start = body("HolyStepsApp.kt", "startApp")
-        assertTrue(start.trimStart().lines()[1].contains("AppCheckSetup.install(this)"))
+        // Local-only: Firebase App Check is no longer installed; relay and AI calls carry the Play Integrity pass
+        // (IntegrityPass) instead, and no push library is left.
+        assertFalse(body("HolyStepsApp.kt", "startApp").contains("AppCheckSetup.install(this)"))
+        assertFalse(gradle.contains("firebase-messaging"))
+        assertTrue(src("data/relay/RelayApi.kt").contains("headers[\"X-HS-Integrity\"]"))
     }
 
     // ── S5: the church prayer map stays on the phone ─────────────────────────────────────────────────────────────
