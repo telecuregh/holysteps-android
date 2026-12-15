@@ -59,7 +59,7 @@ object FeatureUse {
     private var heartbeat: kotlinx.coroutines.Job? = null
     private val sending = AtomicBoolean(false)
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) {
         val c = ctx.applicationContext

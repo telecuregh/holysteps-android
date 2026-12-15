@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,7 +25,7 @@ import com.holysteps.app.ui.theme.*
 @Composable
 internal fun FirstWeekCard(state: AppState, wellnessRoute: String, onNavigate: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { context.getSharedPreferences("first_week", android.content.Context.MODE_PRIVATE) }
+    val prefs = remember { context.sealedPrefs("first_week") }
     var closed by remember { mutableStateOf(prefs.getBoolean("closed", false)) }
     if (closed) return
     val day = FirstWeek.dayOf(state.user.trialUsedAt, PlanClock.now())

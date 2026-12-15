@@ -63,7 +63,7 @@ object ListenPlanner {
     private val _plans = MutableStateFlow<Map<Slot, Plan>>(emptyMap())
     val plans: StateFlow<Map<Slot, Plan>> = _plans.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) {
         val p = prefs(ctx)
@@ -316,7 +316,7 @@ object BreathAdvisor {
     private const val WORK = "breath_break"
     private const val CHANNEL_ID = "listen_daily"
     const val DEFAULT_BREAK_MIN = 15 * 60
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     private val _plan = MutableStateFlow(ListenPlanner.Plan(false, DEFAULT_BREAK_MIN))
     val plan: StateFlow<ListenPlanner.Plan> = _plan.asStateFlow()
@@ -393,7 +393,7 @@ object BreathAdvisor {
         val now = LocalDateTime.now()
         val preferred = p.getString("pref_${windowOf(now.hour)}", null)?.let { n -> BreathPattern.values().firstOrNull { it.name == n } }
         val a = advise(now.hour, false, false, false, preferred, p.getInt("minutes", 5))
-        val faith = ctx.getSharedPreferences("listen_planner", Context.MODE_PRIVATE).getBoolean("faith", true)
+        val faith = ctx.sealedPrefs("listen_planner").getBoolean("faith", true)
         val id = "${if (faith) "" else "w"}breath_${a.pattern.name.lowercase()}_${a.minutes}"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, tr("Daily listening"), NotificationManager.IMPORTANCE_DEFAULT))

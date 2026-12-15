@@ -28,7 +28,7 @@ object CycleBackupKey {
     private const val KEY_BYTES = 32
     private val lock = Mutex()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     private fun local(ctx: Context): ByteArray? =
         Vault.unwrap(prefs(ctx).getString(K_KEY, null))?.let { B64Url.decode(it) }?.takeIf { it.size == KEY_BYTES }

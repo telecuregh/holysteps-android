@@ -14,7 +14,7 @@ import java.time.temporal.ChronoUnit
  */
 object TeenLocal {
     private const val PREFS = "teen_local"
-    private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun p(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     // ── My Cycle ─────────────────────────────────────────────────────────────
 

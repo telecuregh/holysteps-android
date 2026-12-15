@@ -91,7 +91,7 @@ object CareSignals {
         }.toMap()
     }
 
-    private fun prefs() = ctx?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs() = ctx?.sealedPrefs(PREFS)
 
     fun dismissParentCheck() {
         val d = LocalDate.now().toString()

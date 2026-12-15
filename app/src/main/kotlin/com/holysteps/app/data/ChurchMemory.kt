@@ -11,10 +11,10 @@ object ChurchMemory {
     const val LOCKED_SUB = "Your church is kept. Complete opens it again."
 
     fun had(ctx: Context): Boolean =
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("had", false)
+        ctx.applicationContext.sealedPrefs(PREFS).getBoolean("had", false)
 
     fun markHad(ctx: Context) {
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("had", true).apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putBoolean("had", true).apply()
     }
 
     /** How the tile shows: open with access, locked if they've had a church before, otherwise not shown. */

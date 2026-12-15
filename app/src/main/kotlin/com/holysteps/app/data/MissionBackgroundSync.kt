@@ -22,7 +22,7 @@ object MissionBackgroundSync {
 
     /** Called by the app whenever it syncs a mission, so the worker knows what to keep current. */
     fun remember(ctx: Context, m: Mission) {
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         val list = load(ctx).filter { it.groupId != m.groupId } + m
         val arr = JSONArray()
         list.takeLast(20).forEach { arr.put(JSONObject().put("g", it.groupId).put("s", it.start).put("n", it.name).put("sh", it.shared)) }
@@ -30,14 +30,14 @@ object MissionBackgroundSync {
     }
 
     fun forget(ctx: Context, groupId: String) {
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         val arr = JSONArray()
         load(ctx).filter { it.groupId != groupId }.forEach { arr.put(JSONObject().put("g", it.groupId).put("s", it.start).put("n", it.name).put("sh", it.shared)) }
         p.edit().putString(K_LIST, arr.toString()).remove(K_SENT + groupId).apply()
     }
 
     fun load(ctx: Context): List<Mission> = runCatching {
-        val raw = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_LIST, "[]") ?: "[]"
+        val raw = ctx.applicationContext.sealedPrefs(PREFS).getString(K_LIST, "[]") ?: "[]"
         val arr = JSONArray(raw)
         (0 until arr.length()).map { i -> arr.getJSONObject(i).let { Mission(it.getString("g"), it.getString("s"), it.optString("n"), it.optBoolean("sh")) } }
     }.getOrDefault(emptyList())
@@ -79,7 +79,7 @@ object MissionBackgroundSync {
         val today = todayString()
         val byDay = readByDay(ctx).toMutableMap()
         if (todayFloor > (byDay[today] ?: 0)) byDay[today] = todayFloor
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         for (m in missions) {
             val counted = stepsSince(m.start, byDay, today)
             // Never more than the rules take for the days since the mission began, and signed when this phone holds a

@@ -32,12 +32,12 @@ object CrashReports {
 
     /** The person's choice: null when not asked yet (off). */
     fun choice(ctx: Context): Boolean? {
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         return if (p.contains(K_ON)) p.getBoolean(K_ON, false) else null
     }
 
     fun set(ctx: Context, on: Boolean) {
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(K_ON, on).apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putBoolean(K_ON, on).apply()
         apply(ctx)
     }
 

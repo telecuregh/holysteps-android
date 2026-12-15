@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,14 +34,14 @@ object SeverityLog {
     private const val PREFS = "symptom_scores"
     val ITEMS = listOf("Irritability", "Anxiety", "Low mood", "Fatigue")
     /** date -> [pain, irritability, anxiety, low mood, fatigue] */
-    fun all(ctx: Context): Map<String, List<Int>> = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("log", "").let { com.holysteps.app.data.LocalCrypto.openString(it) ?: "" }
+    fun all(ctx: Context): Map<String, List<Int>> = ctx.applicationContext.sealedPrefs(PREFS).getString("log", "").let { com.holysteps.app.data.LocalCrypto.openString(it) ?: "" }
         .split(";").mapNotNull { e -> e.split(",").takeIf { it.size == 6 && it[0].length == 10 }?.let { f -> val v = f.drop(1).map { it.toIntOrNull() ?: 0 }; f[0] to v } }.toMap()
     fun save(ctx: Context, date: String, v: List<Int>) {
         val m = all(ctx).toMutableMap(); m[date] = v
         val s = m.entries.sortedBy { it.key }.takeLast(400).joinToString(";") { (d, x) -> d + "," + x.joinToString(",") }
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("log", com.holysteps.app.data.LocalCrypto.sealString(s)).apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putString("log", com.holysteps.app.data.LocalCrypto.sealString(s)).apply()
     }
-    fun clear(ctx: Context) { ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply() }
+    fun clear(ctx: Context) { ctx.applicationContext.sealedPrefs(PREFS).edit().clear().apply() }
 
     /** Days until the next KNOWN period start, or null when no later start is logged. */
     fun daysToNext(date: String, starts: List<String>): Int? {

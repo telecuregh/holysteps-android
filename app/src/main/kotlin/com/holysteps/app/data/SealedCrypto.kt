@@ -109,7 +109,7 @@ object SealedCrypto {
  */
 object SealedKeys {
     const val FILE = "hs_sealed_keys"
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(FILE)
 
     // Group secrets: "g:<gid>" → {"seed": tagSeed, "s": {"0": secret, "1": secret}}
     fun put(ctx: Context, gid: String, kid: Int, secret: String, tagSeed: String? = null) {

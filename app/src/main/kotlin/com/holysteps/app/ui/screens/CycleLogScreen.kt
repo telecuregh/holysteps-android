@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,7 +32,7 @@ object CycleLog {
     val MOODS = listOf("😞" to "Very low", "😕" to "Low", "😐" to "Okay", "🙂" to "Good", "😄" to "Great")
     val TESTS = listOf("Negative", "Positive", "Faint line", "Invalid")
 
-    private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun p(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
     private fun read(ctx: Context, key: String): List<Pair<String, String>> =
         (com.holysteps.app.data.LocalCrypto.openString(p(ctx).getString(key, "")) ?: "").split(";").mapNotNull { e -> e.split(",", limit = 2).takeIf { it.size == 2 && it[0].isNotBlank() }?.let { it[0] to it[1] } }
     private fun write(ctx: Context, key: String, l: List<Pair<String, String>>) { p(ctx).edit().putString(key, com.holysteps.app.data.LocalCrypto.sealString(l.joinToString(";") { "${it.first},${it.second}" })).apply() }

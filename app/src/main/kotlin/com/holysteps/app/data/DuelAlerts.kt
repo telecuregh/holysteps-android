@@ -39,7 +39,7 @@ object DuelAlerts {
     private const val GAP_MS = 20 * 60_000L
     private const val ANNOUNCE_GAP_MS = 5 * 60_000L
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
     fun enabled(ctx: Context): Boolean = prefs(ctx).getBoolean("on", false)
 
     fun setEnabled(ctx: Context, on: Boolean) {

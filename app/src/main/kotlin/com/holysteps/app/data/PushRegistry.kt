@@ -31,7 +31,7 @@ object PushRegistry {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.sealedPrefs(FILE)
     fun reasons(ctx: Context): Set<String> = prefs(ctx).getStringSet("reasons", emptySet()).orEmpty().toSet()
 
     /** Records whether [reason] wants push, then brings the push address in line. */

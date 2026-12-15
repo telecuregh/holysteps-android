@@ -60,7 +60,7 @@ object PrivacyPromise {
 
     /** The server's flag as last fetched, if still fresh; false otherwise (fail closed). */
     fun isFull(ctx: Context): Boolean {
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         return cachedFull(p.getBoolean("promiseFull", false), p.getLong("promiseCheckedAt", 0L), System.currentTimeMillis())
     }
 
@@ -70,7 +70,7 @@ object PrivacyPromise {
     /** Fetches the flag once a day (at most one try every 10 minutes). No sign-in, nothing about the person is sent. */
     fun refreshIfStale(ctx: Context) {
         val app = ctx.applicationContext
-        val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = app.sealedPrefs(PREFS)
         val now = System.currentTimeMillis()
         val checked = p.getLong("promiseCheckedAt", 0L)
         if (checked in 1..now && now - checked < CACHE_MS) return
@@ -95,9 +95,9 @@ object PrivacyPromise {
      * them (FirebaseRepository moves them over); once the purge has removed them, the lookup finds none and the line goes.
      */
     fun olderGroupPosts(ctx: Context): Boolean =
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.any { (k, v) -> k.startsWith("legacy:") && v == true }
+        ctx.applicationContext.sealedPrefs(PREFS).all.any { (k, v) -> k.startsWith("legacy:") && v == true }
 
     fun setLegacyFound(ctx: Context, collection: String, found: Boolean) {
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("legacy:$collection", found).apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putBoolean("legacy:$collection", found).apply()
     }
 }

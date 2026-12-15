@@ -1,5 +1,6 @@
 package com.holysteps.app.audio
 
+import com.holysteps.app.data.sealedPrefs
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -253,7 +254,7 @@ object SanctuaryEngine {
             }
             // A sermon recorded more than once plays its takes in turn, one per listen (a resumed listen keeps its take).
             val takes = journey.recordedTakes.ifEmpty { listOfNotNull(journey.recordedUrl) }.filter { com.holysteps.app.data.KidsMode.mayPlay(it) }.ifEmpty { listOfNotNull(journey.recordedUrl) }
-            val turn = context.applicationContext.getSharedPreferences("sermon_takes", Context.MODE_PRIVATE)
+            val turn = context.applicationContext.sealedPrefs("sermon_takes")
             val n = turn.getInt(journey.id, 0)
             val pick = if (takes.size < 2) 0 else if (startAt > 0) (n - 1).mod(takes.size) else n % takes.size
             if (takes.size > 1 && startAt <= 0) turn.edit().putInt(journey.id, n + 1).apply()

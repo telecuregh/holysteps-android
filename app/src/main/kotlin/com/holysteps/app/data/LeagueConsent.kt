@@ -27,7 +27,7 @@ object LeagueConsent {
     const val NOT_NOW = "Not now"
     const val LEAVE = "Leave the league"
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun optedIn(ctx: Context): Boolean = prefs(ctx).getBoolean(K_IN, false)
     fun showName(ctx: Context): Boolean = prefs(ctx).getBoolean(K_SHOW_NAME, false)

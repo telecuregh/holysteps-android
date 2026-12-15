@@ -20,7 +20,7 @@ object ReviewPrompt {
 
     fun maybeAsk(activity: Activity, walkStreak: Int, prayerStreak: Int) {
         if (!WebPayments.viaPlay) return
-        val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = activity.sealedPrefs(PREFS)
         val now = System.currentTimeMillis()
         if (!due(walkStreak, prayerStreak, prefs.getLong(KEY_LAST, 0L), now)) return
         prefs.edit().putLong(KEY_LAST, now).apply()

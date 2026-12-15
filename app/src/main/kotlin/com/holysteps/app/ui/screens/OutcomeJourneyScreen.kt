@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,10 +32,10 @@ private const val OUTCOME_DONE = "done_steps"
 private const val OUTCOME_STARTED = "started"
 
 internal fun completedOutcomeSteps(context: Context): Set<String> =
-    context.getSharedPreferences(OUTCOME_PREFS, Context.MODE_PRIVATE).getStringSet(OUTCOME_DONE, emptySet()).orEmpty()
+    context.sealedPrefs(OUTCOME_PREFS).getStringSet(OUTCOME_DONE, emptySet()).orEmpty()
 
 internal fun startedOutcomeJourneys(context: Context): Set<String> =
-    context.getSharedPreferences(OUTCOME_PREFS, Context.MODE_PRIVATE).getStringSet(OUTCOME_STARTED, emptySet()).orEmpty()
+    context.sealedPrefs(OUTCOME_PREFS).getStringSet(OUTCOME_STARTED, emptySet()).orEmpty()
 
 /** The most useful unfinished outcome path to bring back to Home. A started path with real progress wins; ties keep
  * the catalog order stable so Home never jumps around between recompositions. */
@@ -101,7 +102,7 @@ fun OutcomeJourneyScreen(id: String, faith: Boolean, onNavigate: (String) -> Uni
     }
 
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences(OUTCOME_PREFS, Context.MODE_PRIVATE) }
+    val prefs = remember { context.sealedPrefs(OUTCOME_PREFS) }
     var done by remember { mutableStateOf(prefs.getStringSet(OUTCOME_DONE, emptySet()).orEmpty().toSet()) }
     var started by remember { mutableStateOf(prefs.getStringSet(OUTCOME_STARTED, emptySet()).orEmpty().toSet()) }
     val doneCount = journey.steps.count { "${journey.id}:${it.id}" in done }

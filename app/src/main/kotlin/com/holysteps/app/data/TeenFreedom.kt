@@ -139,7 +139,7 @@ object TeenFreedom {
     // ── On this phone only ────────────────────────────────────────────────────
 
     private const val PREFS = "teen_freedom"
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun chosen(ctx: Context): Kind? = prefs(ctx).getString("kind", null)?.let { n -> Kind.entries.firstOrNull { it.name == n } }
     fun choose(ctx: Context, k: Kind?) { prefs(ctx).edit().apply { if (k == null) remove("kind") else putString("kind", k.name) }.apply() }

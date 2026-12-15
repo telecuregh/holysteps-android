@@ -51,7 +51,7 @@ object SermonAudio {
     }
 
     private fun dir(ctx: Context) = File(ctx.applicationContext.noBackupFilesDir, "sermon-audio").apply { mkdirs() }
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     /** True when this sermon is already saved and can play offline. */
     fun isSaved(ctx: Context, file: String) = File(dir(ctx), "$file.enc").isFile && prefs(ctx).contains(file)

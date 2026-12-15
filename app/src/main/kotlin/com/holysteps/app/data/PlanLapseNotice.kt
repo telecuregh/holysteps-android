@@ -40,13 +40,13 @@ object PlanLapseNotice {
         Plan.entries.filter { it in plans }.flatMap { it.featuresFor(faith).take(perPlan) }.distinct()
 
     fun shown(ctx: Context): Map<Plan, Long> {
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         return Plan.entries.associateWith { p.getLong(it.key, 0L) }
     }
 
     /** The card was seen: these ends won't show it again. */
     fun markShown(ctx: Context, ends: PlanEnds, plans: Set<Plan>) {
-        val e = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        val e = ctx.applicationContext.sealedPrefs(PREFS).edit()
         plans.forEach { e.putLong(it.key, ends[it]) }
         e.apply()
     }

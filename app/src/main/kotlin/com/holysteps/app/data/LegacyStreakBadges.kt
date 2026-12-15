@@ -43,7 +43,7 @@ object LegacyStreakBadges {
     /** Notes what was already earned, the first time only (later calls change nothing). */
     fun snapshotOnce(ctx: Context, state: AppState) {
         if (!state.loaded) return
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         if (p.contains(KEY)) return
         p.edit().putString(KEY, serialize(take(state.walkStreakDays, state.challenges))).apply()
     }
@@ -53,10 +53,10 @@ object LegacyStreakBadges {
      * a fresh, empty install, so it is dropped and taken again from the restored data at the next start.
      */
     fun forgetAfterOlderRestore(ctx: Context) {
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).commit()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().remove(KEY).commit()
     }
 
     /** What was kept, or an empty snapshot before [snapshotOnce] ran. */
     fun load(ctx: Context): Snapshot =
-        parse(ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
+        parse(ctx.applicationContext.sealedPrefs(PREFS).getString(KEY, null))
 }

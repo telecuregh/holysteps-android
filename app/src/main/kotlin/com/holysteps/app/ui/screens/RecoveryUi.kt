@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import com.holysteps.app.ui.premium.Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -148,7 +149,7 @@ object BackupOnboarding {
     const val PROMISE = com.holysteps.app.data.PrivacyPromise.BASE
     const val BODY = "Turn on the encrypted backup so you don't lose anything if you change or lose your phone. Only your recovery code opens it, and HolySteps never gets a copy of the code."
     const val SAVE_CODE = "This is your recovery code. Write it down or save it somewhere safe: it's the only way to open your backup on a new phone."
-    private fun p(ctx: android.content.Context) = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+    private fun p(ctx: android.content.Context) = ctx.sealedPrefs(PREFS)
     fun later(ctx: android.content.Context, now: Long = System.currentTimeMillis()) { if (!p(ctx).contains("remindAt")) p(ctx).edit().putLong("remindAt", now + WEEK_MS).apply() }
     fun done(ctx: android.content.Context) { p(ctx).edit().putBoolean("reminded", true).apply() }
     /** Pure rule (tested): remind once, a week after "Not now", only while backup is still off. */

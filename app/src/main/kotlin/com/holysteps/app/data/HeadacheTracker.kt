@@ -71,7 +71,7 @@ object HeadacheTracker {
 
     fun init(ctx: Context) {
         if (loaded) return
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         _entries.value = parse(LocalCrypto.openString(p.getString("entries", null)))
         loaded = true
     }
@@ -94,7 +94,7 @@ object HeadacheTracker {
         val cut = LocalDate.now().minusDays(730).toString()
         val kept = list.filter { it.date >= cut }
         _entries.value = kept
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        ctx.applicationContext.sealedPrefs(PREFS).edit()
             .putString("entries", LocalCrypto.sealString(serialize(kept))).apply()
     }
 

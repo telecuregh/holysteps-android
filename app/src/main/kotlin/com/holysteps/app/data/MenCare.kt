@@ -159,7 +159,7 @@ object MenCare {
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version
     private fun bump() { _version.value++ }
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
     fun today() = LocalDate.now().toEpochDay()
 
     fun birthYear(ctx: Context, profileYear: Int) = if (profileYear > 0) profileYear else prefs(ctx).getInt("birth_year", 0)

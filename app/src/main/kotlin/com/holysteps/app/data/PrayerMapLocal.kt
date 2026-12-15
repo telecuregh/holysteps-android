@@ -15,7 +15,7 @@ object PrayerMapLocal {
     private const val PREFS = "church_prayer_map"
     private const val MAX_CHURCHES = 12
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     /** Adds one prayer walk's squares (already trimmed at both ends, PrayerMap.squaresOf) to [churchId]'s map here. */
     @Synchronized fun add(ctx: Context, churchId: String, center: ChurchCenter, squares: Collection<String>, day: String): Int {

@@ -203,7 +203,7 @@ object Backup {
     /** Backups run here, not in a screen's scope: leaving the screen never stops one halfway. */
     private val work = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun refresh(ctx: Context) {
         val p = prefs(ctx)
@@ -390,7 +390,7 @@ object Backup {
         for (name in SHARED_FILES) {
             // Values sealed with this phone's Keystore key ("hse1:") can't be opened on another phone, so they go into
             // the backup (itself locked with the recovery code) opened, and are sealed again on their next save.
-            val all = app.getSharedPreferences(name, Context.MODE_PRIVATE).all.mapValues { (_, v) -> if (v is String && v.startsWith("hse1:")) LocalCrypto.openString(v) ?: "" else v }
+            val all = app.sealedPrefs(name).all.mapValues { (_, v) -> if (v is String && v.startsWith("hse1:")) LocalCrypto.openString(v) ?: "" else v }
             if (all.isNotEmpty()) (if (leaveCycleOut && name in CYCLE_FILES) cycleShared else shared).put(name, encodeMap(all))
         }
         root.put("shared", shared)
@@ -542,7 +542,7 @@ object Backup {
         snapshot.optJSONObject("shared")?.let { shared ->
             for (name in SHARED_FILES) {
                 val obj = shared.optJSONObject(name) ?: continue
-                val e = app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
+                val e = app.sealedPrefs(name).edit().clear()
                 for (key in obj.keys()) {
                     val a = obj.optJSONArray(key) ?: continue
                     when (a.optString(0)) {

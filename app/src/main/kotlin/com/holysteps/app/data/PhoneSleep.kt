@@ -140,7 +140,7 @@ object PhoneSleep {
     private val _failed = MutableStateFlow(false)
     val failed: StateFlow<Boolean> = _failed.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     /** Called when the app starts (which also happens after a restart of the phone): picks the updates up again. */
     fun init(ctx: Context) {

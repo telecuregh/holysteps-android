@@ -40,7 +40,7 @@ object Recovery {
     private const val K_ESCROW = "escrow"           // the person opted in to HolySteps keeping a sealed copy of the code     // the optional one-time backup step was shown (and maybe skipped)       // an email was given at least once (the one-time "Add your email" step is done)
     private val JSON = mapOf("Content-Type" to "application/json")
     private val EMAIL_RE = Regex("^[^\\s@]{1,64}@[^\\s@]{1,255}\\.[^\\s@]{2,}$")   // the same check as the server
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     // Emails are kept on this phone only, sealed with the phone's Keystore key (LocalCrypto); plain values written by
     // an earlier version still read, and are sealed again the next time they're read. Never logged.

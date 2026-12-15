@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import com.holysteps.app.ui.components.lockedLook
 import com.holysteps.app.ui.components.focusOnOpen
 import com.holysteps.app.ui.premium.Text
@@ -762,7 +763,7 @@ private fun cheerReactions(faith: Boolean) = listOf("👏", "🔥", if (faith) "
 @Composable
 private fun HowCircleWorksCard(circleId: String, c: HabitCircleDoc, proof: HabitProof, need: Int, isOwner: Boolean) {
     val ctx = LocalContext.current
-    val prefs = remember { ctx.getSharedPreferences("habit_circle_help", android.content.Context.MODE_PRIVATE) }
+    val prefs = remember { ctx.sealedPrefs("habit_circle_help") }
     var open by remember(circleId) { mutableStateOf(!prefs.getBoolean(circleId, false)) }
     val faith = LocalContentMode.current.isFaith
     val manual = proof == HabitProof.MANUAL

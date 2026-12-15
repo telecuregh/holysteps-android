@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import com.holysteps.app.ui.premium.Text
 import android.content.Context
 import android.content.Intent
@@ -92,7 +93,7 @@ object HerCycleCode {
         return cycleDay(s, today) in (ov - 5)..(ov + 1)
     }
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("her_cycle", Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs("her_cycle")
     /** His side: the code and key he connected with. */
     fun saved(ctx: Context): Share? {
         val p = prefs(ctx)

@@ -1,5 +1,6 @@
 package com.holysteps.app.audio
 
+import com.holysteps.app.data.sealedPrefs
 import android.content.Context
 import com.holysteps.app.data.UPDATE_HOST
 import kotlinx.coroutines.CoroutineScope
@@ -28,7 +29,7 @@ object VoicePace {
 
     val choice: Choice? get() = user
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     /** Loads what was saved, then asks the server for its pace in the background. */
     fun init(ctx: Context) {

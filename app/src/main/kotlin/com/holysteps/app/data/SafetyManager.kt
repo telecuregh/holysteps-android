@@ -674,12 +674,12 @@ object SafetyManager {
     fun setEmergencyNumber(raw: String): Boolean {
         if (raw.isBlank()) {
             // Cleared: no number, so Call opens the phone's dialer empty again.
-            appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putBoolean("emergencyNumberChosen", false)?.apply()
+            appContext?.sealedPrefs(PREFS)?.edit()?.putBoolean("emergencyNumberChosen", false)?.apply()
             update { it.copy(emergencyNumber = "") }
             return true
         }
         val n = SafetyLogic.cleanEmergencyNumber(raw) ?: return false
-        appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()?.putBoolean("emergencyNumberChosen", true)?.apply()
+        appContext?.sealedPrefs(PREFS)?.edit()?.putBoolean("emergencyNumberChosen", true)?.apply()
         update { it.copy(emergencyNumber = n) }
         return true
     }
@@ -704,13 +704,13 @@ object SafetyManager {
     }
 
     private fun readOutbox(ctx: Context): List<SafetyOp> =
-        SafetyOutbox.decode(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(OUTBOX_KEY, "[]") ?: "[]")
+        SafetyOutbox.decode(ctx.sealedPrefs(PREFS).getString(OUTBOX_KEY, "[]") ?: "[]")
 
     @SuppressLint("ApplySharedPref")   // on purpose: an SOS must be on disk before anything tries to send it
     private fun writeOutbox(ctx: Context, ops: List<SafetyOp>) {
         val a = SafetyOutbox.encode(ops)
         // commit, not apply: an SOS must be on disk before anything tries to send it.
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(OUTBOX_KEY, a).commit()
+        ctx.sealedPrefs(PREFS).edit().putString(OUTBOX_KEY, a).commit()
     }
 
     /** Adds a call to the outbox and starts sending. Returns its id (null if the app isn't set up yet). */
@@ -933,7 +933,7 @@ object SafetyManager {
     }
 
     private fun save(ctx: Context, l: SafetyLocal) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        ctx.sealedPrefs(PREFS).edit()
             .putString("circleId", l.circleId).putString("ownerUid", l.ownerUid).putString("myName", l.myName)
             .putBoolean("sharing", l.sharing).putLong("shareStartedAt", l.shareStartedAt).putLong("shareUntil", l.shareUntil).putLong("dueAt", l.dueAt)
             .putBoolean("checkInPrompt", l.checkInPrompt).putString("promptKind", l.promptKind)
@@ -944,7 +944,7 @@ object SafetyManager {
     }
 
     private fun load(ctx: Context): SafetyLocal {
-        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.sealedPrefs(PREFS)
         return SafetyLocal(
             circleId = p.getString("circleId", "") ?: "", ownerUid = p.getString("ownerUid", "") ?: "", myName = p.getString("myName", "") ?: "",
             sharing = p.getBoolean("sharing", false), shareStartedAt = p.getLong("shareStartedAt", 0), shareUntil = p.getLong("shareUntil", 0), dueAt = p.getLong("dueAt", 0),

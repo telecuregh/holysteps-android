@@ -1,5 +1,6 @@
 package com.holysteps.app.audio
 
+import com.holysteps.app.data.sealedPrefs
 import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
@@ -16,10 +17,10 @@ object BreathHaptics {
     private const val STEP_MS = 250L
 
     fun enabled(ctx: Context): Boolean =
-        runCatching { ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, true) }.getOrDefault(true)
+        runCatching { ctx.applicationContext.sealedPrefs(PREFS).getBoolean(KEY, true) }.getOrDefault(true)
 
     fun setEnabled(ctx: Context, on: Boolean) {
-        runCatching { ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply() }
+        runCatching { ctx.applicationContext.sealedPrefs(PREFS).edit().putBoolean(KEY, on).apply() }
         if (!on) stop(ctx)
     }
 

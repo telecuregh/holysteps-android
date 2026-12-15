@@ -51,7 +51,7 @@ object PairCrypto {
  */
 object PairKeys {
     const val FILE = "hs_pairkeys"
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(FILE)
     fun put(ctx: Context, docId: String, secret: String) { prefs(ctx).edit().putString(docId, secret).apply() }
     fun secret(ctx: Context, docId: String): String? = prefs(ctx).getString(docId, null)
     fun key(ctx: Context, docId: String): ByteArray? = secret(ctx, docId)?.let { PairCrypto.key(it, docId) }

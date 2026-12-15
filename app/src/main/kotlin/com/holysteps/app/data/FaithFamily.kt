@@ -419,7 +419,7 @@ object FaithFamily {
     private val _pending = MutableStateFlow<String?>(null)
     val pending: StateFlow<String?> = _pending.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(FILE)
 
     fun today(): String = dayOfMs(runCatching { PlanClock.now() }.getOrDefault(System.currentTimeMillis()))
 
@@ -523,10 +523,10 @@ object FaithFamilyFlag {
     @Volatile var on: Boolean = true
         private set
 
-    fun load(ctx: Context) { on = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", true) }
+    fun load(ctx: Context) { on = ctx.applicationContext.sealedPrefs(PREFS).getBoolean("on", true) }
 
     fun set(ctx: Context, value: Boolean) {
         on = value
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", value).apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putBoolean("on", value).apply()
     }
 }

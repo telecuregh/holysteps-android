@@ -91,7 +91,7 @@ object DuelChallengeStore {
 
     // ── On the phone ─────────────────────────────────────────────────────────
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(FILE)
     private fun now() = runCatching { PlanClock.now() }.getOrDefault(System.currentTimeMillis())
 
     @Synchronized fun list(ctx: Context): List<DcEntry> = normalize(parse(prefs(ctx).getString(K_LIST, null)), now())

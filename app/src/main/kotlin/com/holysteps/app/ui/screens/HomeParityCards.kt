@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import com.holysteps.app.ui.premium.Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -492,10 +493,10 @@ object HomeRanking {
             // The session due now, or else today's declaration (they share the one card).
             if (ListenPlanner.dueOnHome(ctx, uses) != null ||
                 DeclarationPlanner.dueOnHome(ctx, uses, faith, state.user.canUse(Feature.SANCTUARY_FULL)) != null) add(Card.SESSION)
-            if (!ctx.getSharedPreferences("week_recap", android.content.Context.MODE_PRIVATE).getBoolean("closed", false) &&
+            if (!ctx.sealedPrefs("week_recap").getBoolean("closed", false) &&
                 WeekRecapOffer.due(state.user, PlanClock.now(), state.sharedPlan != null) &&
                 WeekRecapOffer.build(state.user, uses, PlanClock.now()) != null) add(Card.WEEK_RECAP)
-            if (!ctx.getSharedPreferences("first_week", android.content.Context.MODE_PRIVATE).getBoolean("closed", false) &&
+            if (!ctx.sealedPrefs("first_week").getBoolean("closed", false) &&
                 FirstWeek.dayOf(state.user.trialUsedAt, PlanClock.now()) != 0) add(Card.FIRST_WEEK)
             if (faith && SeasonWalks.current(todayString(), state.user.faithTradition == FaithTradition.ORTHODOX) != null) add(Card.SEASON)
             add(Card.RIGHT_NOW)

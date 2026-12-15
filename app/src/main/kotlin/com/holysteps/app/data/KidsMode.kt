@@ -37,19 +37,19 @@ object KidsMode {
 
     /** The child whose space is open, kept across app restarts; null when none is. */
     fun savedKid(ctx: android.content.Context): String? =
-        ctx.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(K_KID, null)?.takeIf { it.isNotBlank() }
+        ctx.applicationContext.sealedPrefs(PREFS).getString(K_KID, null)?.takeIf { it.isNotBlank() }
 
     /** The child's space for [kidId] opened. Written at once (commit), so a kill right after still reopens it. */
     fun enter(ctx: android.content.Context, kidId: String) {
         active = true
-        if (savedKid(ctx) != kidId) ctx.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        if (savedKid(ctx) != kidId) ctx.applicationContext.sealedPrefs(PREFS)
             .edit().putString(K_KID, kidId).commit()
     }
 
     /** The parent's PIN closed it (or the profile is gone): nothing reopens. */
     fun leave(ctx: android.content.Context) {
         active = false
-        ctx.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().remove(K_KID).commit()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().remove(K_KID).commit()
     }
 
     /**

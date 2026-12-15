@@ -59,7 +59,7 @@ object VerseReview {
         _cards.value = parse(prefs()?.getString("cards", null))
     }
 
-    private fun prefs() = ctx?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs() = ctx?.sealedPrefs(PREFS)
 
     // ---- pure ----
     /** Newly memorized verses enter the schedule, due tomorrow; verses no longer memorized drop out. */
@@ -108,7 +108,7 @@ object SundayReflection {
 
     private val _enabled = MutableStateFlow(true)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) { _enabled.value = prefs(ctx).getBoolean("enabled", true) }
 

@@ -27,7 +27,7 @@ object CycleDataFiles {
         }.filterValues { it.isNotEmpty() }
 
     fun export(ctx: Context): Map<String, Map<String, String>> = readable(
-        FILES.associateWith { ctx.applicationContext.getSharedPreferences(it, Context.MODE_PRIVATE).all },
+        FILES.associateWith { ctx.applicationContext.sealedPrefs(it).all },
         open = { LocalCrypto.openString(it) },
     )
 
@@ -36,7 +36,7 @@ object CycleDataFiles {
         runCatching { PeriodCare.cancelAll(ctx) }
         runCatching { BirthControl.set(ctx, m = BcMethod.NONE) }      // NONE cancels both birth-control alarms
         runCatching { BirthControl.doneTask(ctx) }
-        FILES.forEach { ctx.applicationContext.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
-        runCatching { Fertility.setAvoiding(ctx, false); ctx.applicationContext.getSharedPreferences("fertility_prefs", Context.MODE_PRIVATE).edit().clear().commit() }
+        FILES.forEach { ctx.applicationContext.sealedPrefs(it).edit().clear().commit() }
+        runCatching { Fertility.setAvoiding(ctx, false); ctx.applicationContext.sealedPrefs("fertility_prefs").edit().clear().commit() }
     }
 }

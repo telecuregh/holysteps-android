@@ -54,7 +54,7 @@ object StepMilestoneNotify {
     /** Today's milestones reached on this phone: id to the time first seen (ms). For the ladder and the card. */
     val reachedToday: StateFlow<Map<String, Long>> = _reached.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) {
         val p = prefs(ctx)

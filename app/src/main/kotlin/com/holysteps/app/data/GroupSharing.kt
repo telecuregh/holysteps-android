@@ -16,11 +16,11 @@ object GroupSharing {
     private val _on = MutableStateFlow<Boolean?>(null)
     val on: StateFlow<Boolean?> = _on.asStateFlow()
 
-    fun isOn(ctx: Context): Boolean = _on.value ?: ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun isOn(ctx: Context): Boolean = _on.value ?: ctx.applicationContext.sealedPrefs(PREFS)
         .getBoolean(K_ON, false).also { _on.value = it }
 
     fun set(ctx: Context, value: Boolean) {
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(K_ON, value).apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putBoolean(K_ON, value).apply()
         _on.value = value
     }
 }

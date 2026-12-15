@@ -31,7 +31,7 @@ object ContentKeys {
     @Volatile private var mem: ByteArray? = null
     private val lock = Mutex()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     /** The stored key, no network, or null if none is kept yet. */
     fun cached(ctx: Context): ByteArray? {

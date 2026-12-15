@@ -201,9 +201,9 @@ object BabyArt {
     }
 
     /** The skin tone the person picked (kept on the phone only), or null if they haven't. */
-    fun chosenTone(ctx: Context): Tone? = Tone.of(ctx.getSharedPreferences("baby_art", Context.MODE_PRIVATE).getString("tone", null))
+    fun chosenTone(ctx: Context): Tone? = Tone.of(ctx.sealedPrefs("baby_art").getString("tone", null))
 
-    fun choose(ctx: Context, tone: Tone) { ctx.getSharedPreferences("baby_art", Context.MODE_PRIVATE).edit().putString("tone", tone.id).apply() }
+    fun choose(ctx: Context, tone: Tone) { ctx.sealedPrefs("baby_art").edit().putString("tone", tone.id).apply() }
 
     private fun open(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 15_000

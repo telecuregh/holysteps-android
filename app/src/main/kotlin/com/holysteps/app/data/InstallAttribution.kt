@@ -54,7 +54,7 @@ object InstallAttribution {
         scope.launch { runCatching { sendIfDue(app) } }
     }
 
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.sealedPrefs(PREFS)
 
     private suspend fun readReferrerOnce(ctx: Context) {
         val p = prefs(ctx)

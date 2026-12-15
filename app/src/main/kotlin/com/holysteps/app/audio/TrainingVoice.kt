@@ -1,5 +1,6 @@
 package com.holysteps.app.audio
 
+import com.holysteps.app.data.sealedPrefs
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -125,10 +126,10 @@ class TrainingVoice(context: Context) {
 
         /** Whether spoken coaching is on. One switch for every workout screen; it is on until the person turns it off. */
         fun savedOn(context: Context): Boolean =
-            runCatching { context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ON, true) }.getOrDefault(true)
+            runCatching { context.applicationContext.sealedPrefs(PREFS).getBoolean(KEY_ON, true) }.getOrDefault(true)
 
         fun saveOn(context: Context, on: Boolean) {
-            runCatching { context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, on).apply() }
+            runCatching { context.applicationContext.sealedPrefs(PREFS).edit().putBoolean(KEY_ON, on).apply() }
         }
     }
 }

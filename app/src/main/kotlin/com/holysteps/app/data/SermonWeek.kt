@@ -62,7 +62,7 @@ object SermonWeek {
     private val _settings = MutableStateFlow<Settings?>(null)
     val settings: StateFlow<Settings?> = _settings.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun load(ctx: Context): Settings = _settings.value ?: prefs(ctx).let {
         Settings(it.getInt(K_DAY, 7).coerceIn(1, 7), it.getBoolean(K_REMIND, true))

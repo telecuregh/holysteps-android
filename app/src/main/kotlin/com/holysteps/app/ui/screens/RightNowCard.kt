@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -75,7 +76,7 @@ internal object RightNow {
 @Composable
 internal fun RightNowCard(state: AppState, onNavigate: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { context.getSharedPreferences("right_now", android.content.Context.MODE_PRIVATE) }
+    val prefs = remember { context.sealedPrefs("right_now") }
     var minutes by remember { mutableStateOf(prefs.getInt("minutes", 10)) }
     val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
     val faith = state.user.contentMode.isFaith

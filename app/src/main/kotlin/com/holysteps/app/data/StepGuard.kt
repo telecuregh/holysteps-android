@@ -305,7 +305,7 @@ object StepGuard {
     private const val K_CLAW = "claw"          // "day:steps|day:steps" credited steps to take back
     private const val K_WINDOWS = "windows"    // wall-clock stretches judged machine-made, for Health Connect
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     private fun charging(ctx: Context): Boolean = runCatching {
         (ctx.applicationContext.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager)?.isCharging == true

@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import com.holysteps.app.ui.premium.Text
 import android.Manifest
 import android.content.pm.PackageManager
@@ -231,7 +232,7 @@ private fun FormCoachExercisePicker(
 @Composable
 private fun FormCoachWhatChanged() {
     val ctx = LocalContext.current
-    val prefs = remember { ctx.getSharedPreferences("form_coach", android.content.Context.MODE_PRIVATE) }
+    val prefs = remember { ctx.sealedPrefs("form_coach") }
     var show by remember { mutableStateOf(!prefs.getBoolean(FormCoachMode.WHAT_CHANGED_SEEN_KEY, false)) }
     if (!show) return
     Column(
@@ -409,7 +410,7 @@ private fun FormCoachCameraView(
     Box(Modifier.fillMaxSize()) {
         // Which camera: the front one by default, so you can see yourself while you move; the switch in the top bar
         // turns to the back one (better when someone else holds the phone). The choice is remembered.
-        val camPrefs = remember { context.getSharedPreferences("form_coach", android.content.Context.MODE_PRIVATE) }
+        val camPrefs = remember { context.sealedPrefs("form_coach") }
         var useFront by remember { mutableStateOf(camPrefs.getBoolean("front", true)) }
         val analysisExecutor = remember { java.util.concurrent.Executors.newSingleThreadExecutor() }
         DisposableEffect(Unit) { onDispose { analysisExecutor.shutdown() } }

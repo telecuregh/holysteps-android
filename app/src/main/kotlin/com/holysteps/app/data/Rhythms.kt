@@ -234,7 +234,7 @@ object Rhythms {
         val firedCount: Int = 0,
     )
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     private val _version = kotlinx.coroutines.flow.MutableStateFlow(0)
     /** Goes up whenever something learned or a setting changes, so screens can recompute. */

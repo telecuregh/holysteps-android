@@ -83,7 +83,7 @@ object Epds {
     private const val PREFS = "epds"
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
     fun checks(ctx: Context): List<Check> = parse(LocalCrypto.openString(prefs(ctx).getString("checks", "")))
     fun save(ctx: Context, c: Check) {
         prefs(ctx).edit().putString("checks", LocalCrypto.sealString(serialize(checks(ctx) + c))).apply(); _version.value++

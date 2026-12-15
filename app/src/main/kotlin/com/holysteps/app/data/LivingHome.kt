@@ -506,7 +506,7 @@ object LivingHomeStore {
     private const val PREFS = "living_home"
     private const val KEEP_MS = 28 * 86_400_000L
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun feelingTaps(ctx: Context): List<LivingHome.FeelingTap> = prefs(ctx).getString("feel", null).orEmpty().lineSequence().mapNotNull { line ->
         val i = line.indexOf('|'); if (i <= 0) null else line.substring(0, i).toLongOrNull()?.let { LivingHome.FeelingTap(it, line.substring(i + 1)) }
