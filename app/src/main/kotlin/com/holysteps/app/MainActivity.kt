@@ -215,6 +215,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         vm.setStepPermission(hasStepPermission())   // re-checked every time: the user may have changed it in Settings
         registerStepSensor()
         vm.refreshDay()
+        vm.showPaymentMessages(this)   // Google Play's own "fix your payment" message during grace or an account hold
         vm.syncHealth()          // rings and watches through Health Connect (throttled; does nothing if not connected)
         com.holysteps.app.data.FaithFamilySync.onForeground(this)   // sealed family counts, once a day (no account, no id)
         if (!dayReceiverRegistered) {

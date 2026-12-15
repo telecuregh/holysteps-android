@@ -9,6 +9,8 @@ import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.ConsumeParams
+import com.android.billingclient.api.InAppMessageParams
+import com.android.billingclient.api.InAppMessageResult
 import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
@@ -99,6 +101,8 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     // a Play Store hiccup, a future API misuse) takes the entire process down
     // on launch, exactly like the mixed-product-type bug this scope used to
     // hit. Billing is a nice-to-have at startup, never worth a crash.
+    @Volatile private var pendingMessageActivity: java.lang.ref.WeakReference<Activity>? = null
+
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e ->
             Log.e(TAG, "Unhandled exception in BillingManager coroutine", e)
@@ -123,6 +127,10 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     @Volatile private var ownedPlans: Map<String, String> = emptyMap()
 
     /** Play plans held now other than Complete (launchPlanPurchase replaces at most one of them when buying Complete). */
+    /** Whether each plan bought through Play on this Google account renews by itself (Play's own isAutoRenewing). */
+    @Volatile var playRenews: Map<com.holysteps.app.data.Plan, Boolean> = emptyMap()
+        private set
+
     fun ownedSinglePlanCount(): Int = ownedPlans.keys.count { it != "plan_complete" }
 
     private val billingClient: BillingClient = BillingClient.newBuilder(appContext)
@@ -145,6 +153,9 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                     scope.launch {
                         refreshProductDetails()
                         restorePurchases()
+                    }
+                    pendingMessageActivity?.get()?.let { a ->
+                        a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) showPaymentMessages(a) }
                     }
                 } else {
                     Log.w(TAG, "Billing setup failed: ${billingResult.debugMessage}")
@@ -460,6 +471,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             val active = all.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
             if (active.isEmpty()) {
                 ownedPlans = emptyMap()
+                playRenews = emptyMap()
                 _events.emit(if (explicit) PurchaseEvent.NoActiveEntitlement else PurchaseEvent.Lapsed)
                 return
             }
@@ -467,9 +479,14 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             // who holds two subscriptions (or has changed plan) ends up on the better one, not whichever came last.
             val best = active.filter { p -> p.products.any { it in subscriptionSkus } }
                 .maxByOrNull { p -> p.products.maxOf { rankOfProduct(it) } }
+            // Nothing active is an older-tier subscription (only plan_* purchases or shield packs): an older tier this
+            // phone still remembers has ended, so close it. revokeLapsedSubscription keeps licenses and admin grants,
+            // and keeps a Play subscription the server still vouches for (another Google account on this phone).
+            if (olderTierLapsed(active.map { it.products }, subscriptionSkus)) _events.emit(PurchaseEvent.Lapsed)
             // Play Billing plans: remembered (for switching plans) and sent to the server together, quietly.
             val plans = active.mapNotNull { p -> p.products.firstOrNull { it in planSkus }?.let { it to p.purchaseToken } }
             ownedPlans = plans.toMap()
+            playRenews = planRenewals(active.map { it.products to it.isAutoRenewing })
             active.forEach { handlePurchase(it, announcePremium = it === best, fromRestore = true) }
             if (plans.isNotEmpty()) _events.emit(PurchaseEvent.PlayPlansOwned(plans, fresh = explicit))
         } catch (e: Exception) {
@@ -478,7 +495,49 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         }
     }
 
+    /**
+     * Lets Google Play show its own payment messages (a declined card during the grace period or an account hold) on
+     * top of [activity], so a subscriber fixes the card in Play instead of buying a second plan. Play decides whether
+     * there is anything to show; nothing happens when the store isn't connected.
+     */
+    fun showPaymentMessages(activity: Activity) {
+        if (!isReady) {
+            // Shown once the store connects (see onBillingSetupFinished), if this screen is still there.
+            pendingMessageActivity = java.lang.ref.WeakReference(activity)
+            return
+        }
+        pendingMessageActivity = null
+        try {
+            val params = InAppMessageParams.newBuilder()
+                .addInAppMessageCategoryToShow(InAppMessageParams.InAppMessageCategoryId.TRANSACTIONAL)
+                .build()
+            billingClient.showInAppMessages(activity, params) { result ->
+                if (result.responseCode == InAppMessageResult.InAppMessageResponseCode.SUBSCRIPTION_STATUS_UPDATED) {
+                    // The person fixed the payment in Play's message: check what they own again.
+                    scope.launch { restorePurchases() }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "showInAppMessages error", e)
+        }
+    }
+
     fun endConnection() {
         billingClient.endConnection()
     }
+}
+
+/**
+ * True when none of the active purchases is an older-tier subscription, so any older tier still remembered on the
+ * phone has ended. [active] is each active purchase's product list.
+ */
+internal fun olderTierLapsed(active: List<List<String>>, subscriptionSkus: Collection<String>): Boolean =
+    active.none { products -> products.any { it in subscriptionSkus } }
+
+/** Each plan's renewal from the active Play purchases (product ids, auto-renewing): renews if any purchase for it does. */
+internal fun planRenewals(active: List<Pair<List<String>, Boolean>>): Map<com.holysteps.app.data.Plan, Boolean> {
+    val out = mutableMapOf<com.holysteps.app.data.Plan, Boolean>()
+    for ((products, renewing) in active) for (id in products) for (plan in PlayPlans.PRODUCTS[id].orEmpty())
+        out[plan] = (out[plan] ?: false) || renewing
+    return out
 }

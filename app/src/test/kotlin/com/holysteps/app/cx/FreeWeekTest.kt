@@ -115,12 +115,12 @@ class FreeWeekTest {
         val vm = cxSrc("data/AppViewModel.kt")
         // The free week is recognized with the server's slack (an exact-millisecond match could miss it).
         assertTrue(vm.contains("FreeWeek.isFreeWeekEnd(doc.trialUsedAt, planNext)"))
-        assertTrue(vm.contains("PlanReminder.sync(getApplication(), end, name)"))
+        assertTrue(vm.contains("PlanReminder.sync(getApplication(), end, name, plans,"))
         assertFalse(vm.contains("welcome week"))
         val pr = cxSrc("data/PlanReminder.kt")
         assertTrue(pr.contains("val soonAt = soonTime(endsAt, now, zone)"))
         assertTrue(pr.contains("JobAlarm.set(app, WORK_ENDED, endedTime(endsAt, zone)"))
-        assertTrue(pr.contains("text(kind, prefs.getString(\"plan\", null) ?: \"HolySteps\", endsAt)"))
+        assertTrue(pr.contains("text(kind, prefs.getString(\"plan\", null) ?: \"HolySteps\", endsAt,"))
         // Re-armed after a restart, an update or a clock change.
         assertTrue(cxSrc("data/Reminders.kt").contains("step { PlanReminder.rearm(app) }"))
         // The badge shows in Profile and on the plans screen.

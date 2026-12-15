@@ -899,6 +899,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (seen != null && seen != license && serverGrant && doc.redeemedLicenseCode.isNotBlank()) announcePlan(doc)
 
                     val wasGranted = _state.value.user.adminGrantedPremium
+                    // The server ended an older Play subscription (a refund, cancellation or expiry notice from Google):
+                    // ask Play on this phone again, which closes the older tier here unless Play still shows it active.
+                    val localUser = _state.value.user
+                    val recheckKey = doc.playExpiresAt to doc.isPremium
+                    if (OlderPlayTier.needsPlayRecheck(localUser.isPremium, wasGranted || serverGrant, acct, now) && recheckKey != lastPlayRecheck) {
+                        lastPlayRecheck = recheckKey
+                        viewModelScope.launch { billingManager.restorePurchases(explicit = false) }
+                    }
                     // Always keep the local flag in sync with the server first, win or
                     // lose — this must happen even when isPremium was already true for
                     // some other reason (a real subscription), or a later subscription
@@ -2066,6 +2074,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * touches access an admin granted from the console: Play knows nothing about that.
      */
     private suspend fun revokeLapsedSubscription() {
+        // Play on this phone may be signed in to another Google account: while the server still has Google's own
+        // verified end date for the older subscription ahead of now, keep it (a refund or expiry reaches the server).
+        if (OlderPlayTier.serverVouches(_state.value.planAccount, PlanClock.now())) return
         var revoked = false
         dataStore.edit { prefs ->
             if ((prefs[PrefKeys.IS_PREMIUM] ?: false) && !(prefs[PrefKeys.ADMIN_GRANTED_PREMIUM] ?: false)) {
@@ -2087,6 +2098,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         dayTick.value = dayTick.value + 1
         viewModelScope.launch { drainStepLedger() }
     }
+
+    /** The older Play subscription state last checked again because of an account update (see the doc observer). */
+    private var lastPlayRecheck: Pair<Long, Boolean>? = null
+
+    /** Google Play's own payment messages (declined card, account hold), shown over [activity] when there are any. */
+    fun showPaymentMessages(activity: android.app.Activity) = billingManager.showPaymentMessages(activity)
 
     fun setHasStepSensor(has: Boolean) {
         _state.update { it.copy(hasStepSensor = has) }
@@ -4400,10 +4417,15 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
     private fun syncPlanReminder(doc: PublicUserDoc, serverGrant: Boolean, grantRank: Int, now: Long) {
         val ends = doc.planEnds()
         val legacyEnd = if (serverGrant && doc.premiumExpiresAt > now) doc.premiumExpiresAt else 0L
-        val planNext = ends.nextEnd(now)
+        val playEnds = PlanRenewal.longMap(doc.playEnds)
+        val appleEnds = PlanRenewal.longMap(doc.appleEnds)
+        val serverRenews = PlanRenewal.boolMap(doc.renewsPlans)
+        // Plans that renew by themselves get no "ends in 3 days" / "has ended" reminder (see PlanRenewal).
+        val target = PlanRenewal.target(ends, now, playEnds, appleEnds, serverRenews, billingManager.playRenews)
+        val planNext = target.endsAt
         val (end, name) = when {
             planNext > 0L && (legacyEnd == 0L || planNext < legacyEnd) -> {
-                val ending = Plan.entries.filter { ends[it] == planNext }
+                val ending = target.plans
                 // The free week (with the server's few minutes of slack): its reminder says "free week", never "your plan".
                 val trialEnd = ending.size == Plan.entries.size && FreeWeek.isFreeWeekEnd(doc.trialUsedAt, planNext)
                 planNext to (if (trialEnd) PlanReminder.TRIAL else plansName(ending))
@@ -4411,7 +4433,29 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
             legacyEnd > 0L -> legacyEnd to planNameFor(grantRank)
             else -> 0L to ""
         }
-        PlanReminder.sync(getApplication(), end, name)
+        val plans = if (end == planNext && end > 0L) target.plans else emptySet()
+        PlanReminder.sync(getApplication(), end, name, plans, if (plans.isEmpty()) PlanRenewal.Source.OTHER else target.source)
+        checkPlanLapse(ends, now, playEnds, appleEnds, doc.trialUsedAt)
+    }
+
+    /** Shows the one-time "your plan has ended" card for plans that ended since this phone last said so. */
+    private fun checkPlanLapse(ends: PlanEnds, now: Long, playEnds: Map<String, Long>, appleEnds: Map<String, Long>, trialUsedAt: Long) {
+        val app = getApplication<android.app.Application>()
+        val running = _state.value.user.runningPlans(now)
+        val due = PlanLapseNotice.due(ends, now, PlanLapseNotice.shown(app),
+            storePlan = { p -> PlanRenewal.sourceOf(p, ends[p], playEnds, appleEnds) != PlanRenewal.Source.OTHER }, running = running)
+        if (due.isEmpty() || due == _state.value.lapsedPlans) return
+        val freeWeek = due.size == Plan.entries.size && due.map { ends[it] }.toSet().size == 1 &&
+            FreeWeek.isFreeWeekEnd(trialUsedAt, ends[due.first()])
+        _state.update { it.copy(lapsedPlans = due, lapsedFreeWeek = freeWeek) }
+    }
+
+    /** The "your plan has ended" card was closed: it won't show again for these ends. */
+    fun dismissPlanLapse() {
+        val plans = _state.value.lapsedPlans
+        if (plans.isEmpty()) return
+        PlanLapseNotice.markShown(getApplication(), _state.value.user.planEnds, plans)
+        _state.update { it.copy(lapsedPlans = emptySet(), lapsedFreeWeek = false) }
     }
 
     /** Starts the free week of Complete: once per account and once per phone, for someone with no plan running. The

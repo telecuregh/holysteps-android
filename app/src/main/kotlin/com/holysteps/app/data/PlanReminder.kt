@@ -17,14 +17,18 @@ import androidx.work.WorkerParameters
 import com.holysteps.app.MainActivity
 import com.holysteps.app.R
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.tasks.await
 
 /**
- * A plan that isn't going to renew (a gift, a cancelled subscription, one whose card keeps failing, or the free week) ends,
- * so the app says so before it does: once three days before, and once when it has ended, never between 9 pm and 8 am
- * (the "3 days" notice moves earlier, to the evening before; the "ended" one to the next morning). A subscription that renews never gets
- * here: each paid period runs a week past its billing date (see HolySteps-admin subscriptionCore.ts), and the renewal
- * moves the end date before this reminder is due. Kept in step with the account's end date by AppViewModel (each new end date replaces
- * the reminders); a reminder for an end date that has since moved (renewed on another phone) stays quiet.
+ * A plan that isn't going to renew (a gift, a code, a cancelled subscription, one whose card keeps failing, or the free
+ * week) ends, so the app says so before it does: once three days before, and once when it has ended, never between
+ * 9 pm and 8 am (the "3 days" notice moves earlier, to the evening before; the "ended" one to the next morning).
+ * A plan that renews by itself gets no reminder: Google Play and the App Store write the renewal moment as the end
+ * date, so PlanRenewal leaves out plans marked as renewing and store plans with no word on renewal. Before the
+ * "ended" notice goes out the account is read again, and the notice stays quiet if the plan renewed meanwhile.
+ * Kept in step with the account by AppViewModel (each new end date replaces the reminders); a reminder for an end
+ * date that has since moved (renewed on another phone) stays quiet. Every "ended" notice says the person's data is
+ * kept and comes back with a plan.
  */
 object PlanReminder {
     const val CHANNEL_ID = "plan_reminders"
@@ -42,16 +46,29 @@ object PlanReminder {
         )
     }
 
-    /** [endsAt] 0 = no running term (cancels any reminder). Cheap to call on every account update: unchanged = no-op. */
-    fun sync(ctx: Context, endsAt: Long, planName: String) {
+    /**
+     * [endsAt] 0 = no running term (cancels any reminder). [plans] are the plans ending then and [source] where they
+     * were bought (for the wording). Cheap to call on every account update: unchanged = no-op.
+     */
+    fun sync(ctx: Context, endsAt: Long, planName: String, plans: Set<Plan> = emptySet(),
+             source: PlanRenewal.Source = PlanRenewal.Source.OTHER) {
         val app = ctx.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val planKeys = plans.joinToString(",") { it.key }
         // Unchanged and still armed: nothing to do. (A restored phone has the saved end date but no alarm yet, so it
         // arms them; that used to return early and leave a restored phone without the reminder.)
         if (prefs.getLong("ends_at", -1L) == endsAt && prefs.getString("plan", null) == planName &&
+            prefs.getString("plans", "") == planKeys && prefs.getString("source", null) == source.key &&
             (endsAt <= System.currentTimeMillis() || JobAlarm.isSet(app, WORK_ENDED))) return
-        prefs.edit().putLong("ends_at", endsAt).putString("plan", planName).apply()
+        prefs.edit().putLong("ends_at", endsAt).putString("plan", planName).putString("plans", planKeys)
+            .putString("source", source.key).apply()
         arm(app, endsAt)
+    }
+
+    /** The plans the armed reminder is for (empty for an older single plan or license). */
+    internal fun savedPlans(ctx: Context): Set<Plan> {
+        val keys = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("plans", "").orEmpty().split(',')
+        return Plan.entries.filter { it.key in keys }.toSet()
     }
 
     /** Arms both reminders again from the saved end date (after a reboot, restore or force-stop). */
@@ -119,23 +136,65 @@ object PlanReminder {
     /** The plan name passed for the free week; the reminder then names no plan and says "free week" (never "trial"). */
     const val TRIAL = "trial"
 
-    /** What the reminder says. [endsAt] dates the free week's reminder. */
+    /** The line every "plan has ended" notice carries: nothing the person saved is lost. */
+    const val DATA_KEPT = "Everything you saved is still here, and it all comes back the moment you pick a plan again."
+
+    /** What the reminder says. [endsAt] dates the free week's reminder; [source] is where the plan was bought. */
     fun text(kind: String, planName: String, endsAt: Long = 0L, zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
-             spanish: Boolean = com.holysteps.app.i18n.I18n.spanish): Pair<String, String> = when {
+             spanish: Boolean = com.holysteps.app.i18n.I18n.spanish,
+             source: PlanRenewal.Source = PlanRenewal.Source.OTHER): Pair<String, String> = when {
         planName == TRIAL && kind == "soon" ->
             FreeWeek.ENDS_SOON_TITLE to FreeWeek.endsSoonBody(endsAt, zone, spanish)
         planName == TRIAL ->
             FreeWeek.ENDED_TITLE to FreeWeek.ENDED_BODY
-        kind == "soon" ->
-            "Your $planName plan ends in 3 days" to "Tap to keep it going. Subscribed? Check the card on file at holysteps.org/manage."
-        else ->
-            "Your $planName plan has ended" to "You're back on the free app. Tap to pick a plan again whenever you like."
+        kind == "soon" -> "Your $planName plan ends in 3 days" to when (source) {
+            PlanRenewal.Source.PLAY -> "Tap to keep it going. You can turn renewal back on in your Google Play subscriptions."
+            PlanRenewal.Source.APP_STORE -> "You can turn renewal back on in your App Store subscriptions on your iPhone."
+            PlanRenewal.Source.OTHER -> "Tap to keep it going. Subscribed on the website? Check the card on file at holysteps.org/manage."
+        }
+        else -> "Your $planName plan has ended" to when (source) {
+            PlanRenewal.Source.PLAY -> "$DATA_KEPT If a payment didn't go through, update it in your Google Play subscriptions. Tap to see the plans."
+            PlanRenewal.Source.APP_STORE -> "$DATA_KEPT If a payment didn't go through, update it in your App Store subscriptions. Tap to see the plans."
+            PlanRenewal.Source.OTHER -> "$DATA_KEPT Tap to see the plans."
+        }
+    }
+
+    /**
+     * Reads this account again from the server, just before the "ended" notice, and says whether the plans really
+     * ended (see [PlanRenewal.stillEnded]). Offline or signed out, it answers with no fresh copy.
+     */
+    internal suspend fun confirmEnded(ctx: Context, endsAt: Long): Boolean {
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val source = PlanRenewal.Source.of(prefs.getString("source", null))
+        val plans = savedPlans(ctx)
+        if (plans.isEmpty()) return true   // an older single plan or license: its date moves only on the server
+        val fresh = try {
+            kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return@withTimeoutOrNull null
+                com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("users").document(uid)
+                    .get(com.google.firebase.firestore.Source.SERVER).await()
+                    .toObject(com.holysteps.app.data.PublicUserDoc::class.java)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        return PlanRenewal.stillEnded(plans, endsAt, source, fresh?.planEnds(), PlanRenewal.boolMap(fresh?.renewsPlans))
+    }
+
+    /** A reminder came due. A plan can renew after it was set (another phone, the website, the store): before
+     *  "ended" the account is read again, and the notice stays quiet if it renewed. */
+    suspend fun fire(ctx: Context, endsAt: Long, kind: String) {
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getLong("ends_at", 0L) != endsAt) return          // renewed or changed since this was set
+        if (kind == "ended") {
+            if (!confirmEnded(ctx, endsAt)) return
+        }
+        post(ctx, endsAt, kind)
     }
 
     internal fun post(ctx: Context, endsAt: Long, kind: String) {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong("ends_at", 0L) != endsAt) return          // renewed or changed since this was set
-        val (title, body) = text(kind, prefs.getString("plan", null) ?: "HolySteps", endsAt)
+        val (title, body) = text(kind, prefs.getString("plan", null) ?: "HolySteps", endsAt,
+            source = PlanRenewal.Source.of(prefs.getString("source", null)))
         val open = PendingIntent.getActivity(
             ctx, NOTIFY_ID,
             Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("open_route", "plans")
@@ -156,7 +215,7 @@ object PlanReminder {
 
 class PlanReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        PlanReminder.post(applicationContext, inputData.getLong("ends_at", 0L), inputData.getString("kind") ?: "soon")
+        PlanReminder.fire(applicationContext, inputData.getLong("ends_at", 0L), inputData.getString("kind") ?: "soon")
         return Result.success()
     }
 }

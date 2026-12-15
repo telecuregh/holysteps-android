@@ -89,7 +89,12 @@ data class PublicUserDoc(
     /** The last code redeemed onto the four plans' dates (the anchor firestore.rules checks). */
     val planLicenseCode: String = "",
     /** When this account's free week started (0 = never). Only the server writes it. */
-    val trialUsedAt: Long = 0L
+    val trialUsedAt: Long = 0L,
+    /** What Google Play and the App Store each contributed to a plan's end (plan key → ms). Server-written only. */
+    val playEnds: Map<String, Any?> = emptyMap(),
+    val appleEnds: Map<String, Any?> = emptyMap(),
+    /** Plans whose subscription renews by itself (plan key → true), from Play, Apple or Stripe. Server-written only. */
+    val renewsPlans: Map<String, Any?> = emptyMap()
 ) {
     fun planEnds(): PlanEnds = PlanEnds(faithEndsAt, fitnessEndsAt, cycleEndsAt, wellnessEndsAt)
 }

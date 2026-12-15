@@ -160,7 +160,7 @@ internal object JobAlarm {
                 HealthHelper.schedule(ctx, later(2))
             }
             name == "plan_end_soon" || name == "plan_ended" ->
-                PlanReminder.post(ctx, intent.getStringExtra("ends_at")?.toLongOrNull() ?: 0L, intent.getStringExtra("kind") ?: "soon")
+                PlanReminder.fire(ctx, intent.getStringExtra("ends_at")?.toLongOrNull() ?: 0L, intent.getStringExtra("kind") ?: "soon")
             name == "habit_nudge" -> {
                 val key = intent.getStringExtra("key") ?: return
                 Habits.init(ctx)

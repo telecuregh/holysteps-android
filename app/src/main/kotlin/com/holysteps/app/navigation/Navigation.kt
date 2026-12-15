@@ -2,6 +2,7 @@ package com.holysteps.app.navigation
 
 import com.holysteps.app.ui.premium.Text
 import com.holysteps.app.data.canUse
+import com.holysteps.app.data.nameOf
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -834,6 +835,43 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                     text = { Text(com.holysteps.app.data.LeagueConsent.KEEP_BODY.replace("{0}", leaguesUi.nickname)) },
                     confirmButton = { TextButton(onClick = { close(); vm.joinLeague(showName = false) }) { Text(com.holysteps.app.data.LeagueConsent.KEEP_YES) } },
                     dismissButton = { TextButton(onClick = { close(); vm.leaveLeague() }) { Text(com.holysteps.app.data.LeagueConsent.KEEP_NO) } }
+                )
+            }
+
+            // "Your plan has ended": once per end, on the first open after it. What's locked now, that everything
+            // saved is kept, and the way back (PlanLapseNotice).
+            if (state.lapsedPlans.isNotEmpty() && state.hasCompletedOnboarding && !inKids) {
+                var lapseDownload by remember { mutableStateOf(false) }
+                val faithMode = state.user.contentMode.isFaith
+                val lapsed = state.lapsedPlans
+                val title = when {
+                    state.lapsedFreeWeek -> com.holysteps.app.data.PlanLapseNotice.TITLE_FREE_WEEK
+                    lapsed.size == 1 -> com.holysteps.app.data.PlanLapseNotice.TITLE_ONE.replace("{0}", state.user.nameOf(lapsed.first()))
+                    else -> com.holysteps.app.data.PlanLapseNotice.TITLE_MANY
+                }
+                if (lapseDownload) com.holysteps.app.ui.screens.DownloadMyDataDialog(onDismiss = { lapseDownload = false; vm.dismissPlanLapse() })
+                else AlertDialog(
+                    onDismissRequest = { vm.dismissPlanLapse() },
+                    title = { Text(title) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(com.holysteps.app.data.PlanLapseNotice.LOCKED_NOW, fontWeight = FontWeight.SemiBold)
+                            com.holysteps.app.data.PlanLapseNotice.lockedLines(lapsed, faithMode).forEach { line ->
+                                Row { Text("•", fontSize = 14.sp); Spacer(Modifier.width(6.dp)); Text(line, fontSize = 14.sp) }
+                            }
+                            Text(com.holysteps.app.data.PlanLapseNotice.BODY)
+                            TextButton(onClick = { lapseDownload = true }, contentPadding = PaddingValues(0.dp)) {
+                                Text(com.holysteps.app.data.PlanLapseNotice.DOWNLOAD)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            vm.dismissPlanLapse()
+                            com.holysteps.app.data.PlansSheet.open(com.holysteps.app.data.PaywallReason.GENERIC)
+                        }) { Text(com.holysteps.app.data.PlanLapseNotice.SEE_PLANS) }
+                    },
+                    dismissButton = { TextButton(onClick = { vm.dismissPlanLapse() }) { Text(com.holysteps.app.data.PlanLapseNotice.NOT_NOW) } }
                 )
             }
 

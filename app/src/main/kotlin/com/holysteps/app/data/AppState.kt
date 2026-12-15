@@ -670,6 +670,10 @@ data class AppState(
     val licenseRedeemMessage: String? = null,   // one-shot feedback for the Redeem a Code dialog
     /** The account's plan fields as the server last said: what a website purchase would do, and when a term ends. */
     val planAccount: WebStore.Account = WebStore.Account(),
+    /** Plans that ended since this phone last said so: the one-time "your plan has ended" card (PlanLapseNotice). */
+    val lapsedPlans: Set<Plan> = emptySet(),
+    /** The lapse is the free week's end (all four plans together), so the card says "free week". */
+    val lapsedFreeWeek: Boolean = false,
     /** Who gave this account its plan, when a church did ("Grace Chapel"); from the redeemed code. */
     val planSponsor: String = "",
     /** A plan bought for more than one person (Couple, Family, Church) that this account switched on with its code. */

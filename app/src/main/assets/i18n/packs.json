@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "required_keys_sha256": "901be83ddb337c9a76da35d8de24ef7754350231b43521ab5c50aaa0615d42ff",
+  "required_keys_sha256": "5c5189b9394484e7d347196f4bb753d5ca586df8b4af1c1f3586eff0d88e5c9c",
   "packs": {
     "en": {
       "status": "source",
@@ -9,14 +9,14 @@
     "es-419": {
       "status": "complete",
       "asset": "es-419.json",
-      "asset_sha256": "f048213b04e0b6baa3f46779ca23ab7378193d977a4cfb4ab064b429851664a6",
+      "asset_sha256": "e990834f99e357958a5e17e504ff501cc8ae65c2fe67bfa6a284d6ef512e0135",
       "certificate": "certificates/es-419.json",
       "certificate_sha256": "ceed9de062f5886b599eaad93f725d8a24cb1b8d7a6d4cb4ebc88ea7ff4ac2c4",
-      "strings": 15151,
+      "strings": 15162,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 167,
+        "strings": 178,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -24,14 +24,14 @@
     "de": {
       "status": "complete",
       "asset": "de.json",
-      "asset_sha256": "9f90418b256c21f948cafd2bbcaa178554c95c2e32b840cc69aa439e22cea61e",
+      "asset_sha256": "2d9376d5e0b1d6c32bc1357b6cdd159d46689821ed80570c763d4d0599455220",
       "certificate": "certificates/de.json",
       "certificate_sha256": "6e5cf57b71561ef854b328ce9ff8c14470eabe492f9051844e752a662659a8a4",
-      "strings": 15151,
+      "strings": 15162,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 167,
+        "strings": 178,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
@@ -39,14 +39,14 @@
     "es-ES": {
       "status": "complete",
       "asset": "es-ES.json",
-      "asset_sha256": "f24984464d7ea058097bed1a269d73bb8261cee57d0efd75d1f01b8ee4ecbf1f",
+      "asset_sha256": "1596a04bcb811531b36d8e15a5ef733318b718cd606e159689f18949156e805e",
       "certificate": "certificates/es-ES.json",
       "certificate_sha256": "b88d1efc9272e6809a64e3a306cf714e01128d33faeb66e4d6ec3f22d344e2f0",
-      "strings": 15151,
+      "strings": 15162,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 167,
+        "strings": 178,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -66,21 +66,21 @@
     "it": {
       "status": "complete",
       "asset": "it.json",
-      "asset_sha256": "23d72172e92749fd6b558c9d7dbe75f3271d7c1b5ae77633ab4be6a8f173d5a6",
+      "asset_sha256": "47639ba0736472d31e653db53c7de5dcac6146abce423799989db86d1b9ca8c5",
       "certificate": "certificates/it.json",
       "certificate_sha256": "8b02d6c0b2423ce83a7868b26497c0fb088d71a49ae661425dd8508454891526",
-      "strings": 15151,
+      "strings": 15162,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 167,
+        "strings": 178,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
     }
   },
   "pending_review": {
-    "reason": "Strings added by release-next (own backup, step milestones, walk auto-pause) after the last certification. The shipped certificates still describe the previous asset hashes; run tools/i18n_pipeline.py generate/review/certify and tools/i18n_release.py integrate to replace these values and close this list. Also: the wellness-wording sweep (Dec 15) renamed product-describing \"health\" lines (plan, section and feature names) to \"wellness\" and hand-wrote their de/it/es values; those lines are listed here too.",
+    "reason": "Strings added by release-next (own backup, step milestones, walk auto-pause) after the last certification. The shipped certificates still describe the previous asset hashes; run tools/i18n_pipeline.py generate/review/certify and tools/i18n_release.py integrate to replace these values and close this list. Also: the wellness-wording sweep (Dec 15) renamed product-describing \"health\" lines (plan, section and feature names) to \"wellness\" and hand-wrote their de/it/es values; those lines are listed here too. Also: the plan-lapse and privacy fixes (Dec 15) added and renamed lines with hand-written es/de/it values; listed here too.",
     "keys": [
       "Back up automatically to this phone and my cloud",
       "Your backup is locked with your recovery code and saved on this phone, in your Google account's backup, and in a folder you choose. HolySteps' server doesn't keep it.",
@@ -248,7 +248,18 @@
       "👑 Last night's sleep, your resting heart rate and what they mean for today come with the Fitness or Men's Wellness plan.",
       "👑 See your whole plan: every move, meal and mindset idea, each day. Comes with Men's Wellness.",
       "🩺 For your wellness profile",
-      "🩺 Wellness helper"
+      "🩺 Wellness helper",
+      "Your {0} plan ends in 3 days",
+      "Your {0} plan has ended",
+      "Your plans have ended",
+      "Locked for now:",
+      "Everything you saved is still here, and it all comes back the moment you pick a plan again.",
+      "Tap to keep it going. You can turn renewal back on in your Google Play subscriptions.",
+      "You can turn renewal back on in your App Store subscriptions on your iPhone.",
+      "Tap to keep it going. Subscribed on the website? Check the card on file at holysteps.org/manage.",
+      "Everything you saved is still here, and it all comes back the moment you pick a plan again. If a payment didn't go through, update it in your Google Play subscriptions. Tap to see the plans.",
+      "Everything you saved is still here, and it all comes back the moment you pick a plan again. If a payment didn't go through, update it in your App Store subscriptions. Tap to see the plans.",
+      "Everything you saved is still here, and it all comes back the moment you pick a plan again. Tap to see the plans."
     ]
   }
 }
