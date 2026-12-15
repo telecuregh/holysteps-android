@@ -91,11 +91,7 @@ object ContentLibrary {
         val conn = (URL("$BASE_URL/index.json?type=$type").openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000; readTimeout = 15_000; requestMethod = "GET"
             // Signed in: the server includes premium items' audio links when this account has a plan.
-            runCatching {
-                com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.let { u ->
-                    com.google.android.gms.tasks.Tasks.await(u.getIdToken(false), 10, java.util.concurrent.TimeUnit.SECONDS)?.token
-                }
-            }.getOrNull()?.let { setRequestProperty("Authorization", "Bearer $it") }
+            runCatching { ContentPass.blocking(com.holysteps.app.HolyStepsApp.instance) }.getOrNull()?.let { setRequestProperty("X-HS-Pass", it) }
         }
         try {
             if (conn.responseCode != 200) throw IllegalStateException("HTTP ${conn.responseCode}")

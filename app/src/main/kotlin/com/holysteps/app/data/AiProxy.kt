@@ -1,7 +1,5 @@
 package com.holysteps.app.data
 
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10,8 +8,7 @@ import java.net.URL
 
 /**
  * Chat goes through HolySteps' own server, so the AI providers' secret keys never have to live inside the app
- * (anything inside an APK can be extracted). The sign-in token rides only in the Authorization header, for the
- * server's in-memory rate limits; the body carries no account id, no birth year (just "18 or older: yes"), no
+ * (anything inside an APK can be extracted). No sign-in: the plan pass (X-HS-Pass) proves a paid plan; the body carries no account id, no birth year (just "18 or older: yes"), no
  * profile and no health details: only what the person typed in a chat and the replies (subpoena-free, 1.4.392;
  * privacy C2). The server writes the instructions itself and keeps no prompts or answers.
  */
@@ -57,19 +54,30 @@ object AiProxy {
     /** A 400 means the server refused this app's request format: say so instead of "trouble connecting". */
     const val OUTDATED = "Chat couldn't send this from this version of the app. Please update HolySteps."
 
-    /** Returns the reply, or null when the server can't help right now (not set up, busy, offline) so the caller can fall back. */
+    /** No paid plan: AI Chat is part of the paid plans (the screen shows the plans). */
+    class NeedsPlan(message: String) : Exception(message)
+    const val PLAN_REQUIRED = "AI Chat is part of HolySteps paid plans."
+
+    /**
+     * Returns the reply, or null when the server can't help right now (offline, busy) so the caller can fall back.
+     * Local-only (decision 8; server aiGate.ts): the plan is proven with the entitlement pass (X-HS-Pass) the phone got
+     * from its own purchase check, and the request carries the integrity pass; never a sign-in. No region gate.
+     */
     suspend fun chat(kind: Kind, history: List<ChatMessage>, birthYear: Int = 0): String? {
         val body = body(kind, history, birthYear) ?: return null
-
+        val app = com.holysteps.app.HolyStepsApp.instance
+        if (TeenMode.isTeen || KidsMode.active) return null
         for (attempt in 0..1) {
-            val token = try { Firebase.auth.currentUser?.getIdToken(attempt == 1)?.await()?.token } catch (_: Exception) { null } ?: return null
-            // An anonymous pass (plan tier and expiry, no account id) when the server offers one; else the sign-in token.
-            val pass = aiPass(token, refresh = attempt == 1)
-            val (code, text) = try { post(body, if (pass != null) "X-HS-AI-Pass" to pass else "Authorization" to "Bearer $token") } catch (_: Exception) { return null }
+            if (attempt == 1) ContentPass.forget(app)
+            val pass = ContentPass.get(app) ?: throw NeedsPlan(PLAN_REQUIRED)
+            val headers = mutableListOf("X-HS-Pass" to pass)
+            com.holysteps.app.data.relay.IntegrityPass.get(app)?.let { headers += "X-HS-Integrity" to it }
+            val (code, text) = try { post(body, headers) } catch (_: Exception) { return null }
             when (code) {
                 200 -> return try { JSONObject(text).optString("reply").trim().ifBlank { null } } catch (_: Exception) { null }
-                401 -> { cachedPass = null; continue }   // stale pass or sign-in token: refresh once and retry
-                400 -> throw Unavailable(OUTDATED)   // the server refused this app's request format
+                401 -> continue                       // the pass ran out: get a fresh one once
+                402 -> throw NeedsPlan(PLAN_REQUIRED)
+                400 -> throw Unavailable(OUTDATED)
                 403 -> throw Unavailable(serverError(text).ifBlank { AiAge.UNDER_18 })
                 429 -> throw RateLimited(serverError(text).ifBlank { "You're going a little fast. Try again in a minute." })
                 502, 503 -> throw Unavailable(serverError(text).ifBlank { "The service didn't answer. Try again in a moment." })
@@ -79,32 +87,7 @@ object AiProxy {
         return null
     }
 
-    private const val PASS_URL = "https://holysteps.org/holysteps/api/ai/pass"
-    /** In memory only: the pass and when it runs out (ms). */
-    @Volatile private var cachedPass: Pair<String, Long>? = null
-
-    /** POST /ai/pass (Bearer) → {pass, exp}; null from an older server (404) or offline, which falls back to the token. */
-    private fun aiPass(idToken: String, refresh: Boolean): String? {
-        val now = System.currentTimeMillis()
-        cachedPass?.let { (p, exp) -> if (!refresh && exp - 60_000 > now) return p }
-        return runCatching {
-            val c = URL(PASS_URL).openConnection() as HttpURLConnection
-            try {
-                c.requestMethod = "POST"; c.instanceFollowRedirects = false; c.connectTimeout = 10_000; c.readTimeout = 15_000; c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json")
-                c.setRequestProperty("Authorization", "Bearer $idToken")
-                c.outputStream.use { it.write("{}".toByteArray()) }
-                if (c.responseCode != 200) return@runCatching null
-                val j = JSONObject(c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(8 * 1024) })
-                val p = j.optString("pass").takeIf { it.isNotBlank() && it.length <= 2000 } ?: return@runCatching null
-                val exp = j.optLong("exp", now + 30 * 60_000L).let { if (it < 10_000_000_000L) it * 1000 else it }
-                cachedPass = p to exp
-                p
-            } finally { c.disconnect() }
-        }.getOrNull()
-    }
-
-    private fun post(body: String, auth: Pair<String, String>): Pair<Int, String> {
+    private fun post(body: String, headers: List<Pair<String, String>>): Pair<Int, String> {
         val u = URL(CHAT_URL)
         require(u.protocol == "https" && u.host == HOST) { "blocked host" }
         val c = u.openConnection() as HttpURLConnection
@@ -115,7 +98,7 @@ object AiProxy {
             c.readTimeout = 60_000          // the server tries several models before giving up
             c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
-            c.setRequestProperty(auth.first, auth.second)
+            for ((k, v) in headers) c.setRequestProperty(k, v)
             c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
             val stream = if (code in 200..299) c.inputStream else c.errorStream

@@ -3,8 +3,6 @@ package com.holysteps.app.data
 import android.content.Context
 import android.media.MediaDataSource
 import android.util.Base64
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,10 +72,9 @@ object SermonAudio {
 
     private suspend fun fetch(app: Context, file: String, spanish: Boolean): Result {
             if (!spanish) saved(app, file)?.let { return Result.Ready(it) }
-            // Every phone gets a HolySteps account quietly (no sign-in): make it now if it isn't there yet.
-            if (Firebase.auth.currentUser == null) runCatching { Firebase.auth.signInAnonymously().await() }
-            val token = runCatching { Firebase.auth.currentUser?.getIdToken(false)?.await()?.token }.getOrNull()
-                ?: return Result.Failed(if (online()) Problem.SIGN_IN else Problem.OFFLINE)
+            // No accounts: paid sermons are opened with this phone's plan pass (ContentPass).
+            val token = ContentPass.get(app)
+                ?: return Result.Failed(if (online()) Problem.NOT_ALLOWED else Problem.OFFLINE)
             val (code, text) = runCatching { getJson(API + file + (if (spanish) "?lang=es" else ""), token) }.getOrNull()
                 ?: return Result.Failed(Problem.OFFLINE)
             when (code) {
@@ -137,7 +134,7 @@ object SermonAudio {
         try {
             c.requestMethod = "GET"; c.instanceFollowRedirects = false
             c.connectTimeout = 15_000; c.readTimeout = 20_000
-            c.setRequestProperty("Authorization", "Bearer $idToken")
+            c.setRequestProperty("X-HS-Pass", idToken)
             val code = c.responseCode
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(8 * 1024) } ?: ""
             return code to text

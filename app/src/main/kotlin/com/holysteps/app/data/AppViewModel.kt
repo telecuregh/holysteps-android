@@ -3234,7 +3234,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Someone writing about suicide or self-harm is never stopped by the chat limit, never charged a question,
         // and always sees the crisis line, even offline.
         val crisis = looksLikeCrisis(userText)
-        if (!crisis && !current.user.canUse(Feature.AI_UNLIMITED) && current.freeAiQueriesLeft <= 0) {
+        // Paid plans only (owner decision 8): no free questions; the free tier gets the normal upgrade prompt.
+        if (!crisis && !current.user.canUse(Feature.AI_UNLIMITED)) {
             _state.update { it.copy(showPaywall = true, paywallReason = PaywallReason.AI_CHAT_LIMIT) }
             return
         }
@@ -3280,7 +3281,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 _state.update { it.copy(chatHistory = finalHistory, chatLoading = false) }
             } catch (e: Exception) {
-                val why = (e as? AiProxy.RateLimited)?.message ?: (e as? AiProxy.Unavailable)?.message
+                val why = (e as? AiProxy.RateLimited)?.message ?: (e as? AiProxy.Unavailable)?.message ?: (e as? AiProxy.NeedsPlan)?.message
                 val errorMsg = ChatMessage(
                     id = LOCAL_NOTE_PREFIX + UUID.randomUUID().toString(), role = "assistant",
                     content = why?.let { "$it Your message is saved, so just send it again." }
@@ -4204,12 +4205,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             else it.copy(billingRestoring = false, showPaywall = false, billingMessage = "Thank you! Your plan is switching on…")
         }
         viewModelScope.launch {
-            val answer = Entitlements.verifyPlayPlans(purchases)
+            // Checked on this phone (EntStore): Google is asked live through the server, which keeps nothing.
+            val owned = purchases.map { (product, token) ->
+                val plans = com.holysteps.app.billing.PlayPlans.PRODUCTS[product].orEmpty()
+                EntStore.PlayOwned(product, token, plans.all { billingManager.playRenews[it] != false })
+            }
+            val ends = EntStore.applyPlay(getApplication(), owned) { com.holysteps.app.billing.PlayPlans.PRODUCTS[it].orEmpty() }
             if (!fresh) return@launch
-            val msg = when (answer.result) {
-                Entitlements.Result.Premium -> "You're all set. Your plan is on."
-                Entitlements.Result.NotPremium -> answer.message ?: "Google Play couldn't confirm that purchase."
-                Entitlements.Result.Unavailable -> "Your purchase went through. Your plan switches on as soon as we can reach Google Play."
+            val now = PlanClock.now()
+            val msg = when {
+                ends.values.any { it > now + EntStore.OFFLINE_GRACE_MS - 60_000L && it <= now + EntStore.OFFLINE_GRACE_MS } ->
+                    "Your purchase went through. Your plan is on, and we'll confirm it with Google Play when you're online."
+                ends.values.any { it > now } -> "You're all set. Your plan is on."
+                else -> "Google Play couldn't confirm that purchase."
             }
             _state.update { it.copy(billingMessage = msg) }
         }
@@ -4238,7 +4246,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     })
                 }
                 if (!gift && com.holysteps.app.billing.PlayPlans.sells(item) && playPlanPrice(item) != null && activity != null && uid.isNotBlank()) {
-                    billingManager.launchPlanPurchase(activity, item, com.holysteps.app.billing.PlayPlans.obfuscatedAccountId(uid))
+                    billingManager.launchPlanPurchase(activity, item)
                 }
                 return@launch
             }
@@ -5118,6 +5126,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) {
             // The person turned AI off (Profile): nothing leaves the phone, whoever asks.
             if (!_state.value.aiFeaturesOn) throw Exception("AI features are turned off in Profile.")
+            // Paid plans only (owner decision 8): the free tier gets the normal upgrade prompt, nothing is sent.
+            if (!_state.value.user.canUse(Feature.AI_UNLIMITED)) {
+                _state.update { it.copy(showPaywall = true, paywallReason = PaywallReason.AI_CHAT_LIMIT) }
+                throw AiProxy.NeedsPlan(AiProxy.PLAN_REQUIRED)
+            }
             // Teen Mode, a country where AI isn't offered yet, or AI paused until a paid no-training provider is on.
             val block = refreshAiAvailability()
             if (block != null) throw AiProxy.Unavailable(AiAvailability.message(block))
@@ -6129,8 +6142,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val name = _state.value.firebaseDisplayName.ifBlank { defaultPublicName() }
         viewModelScope.launch {
             try {
-                val (id, code) = repo.createPartnerLink(uid, name)
-                val secret = PairCrypto.newSecret()        // stays on the two phones; it seals the tips
+                val secret = PairCrypto.newSecret()        // stays on the two phones; it seals the tips and opens the relay
+                val (id, code) = repo.createPartnerLink(uid, name, secret)
                 PairKeys.put(getApplication<Application>(), id, secret)
                 _partnerCoaching.update { it.copy(linkId = id, isOwner = true, loading = false) }
                 observePartnerLinkDetail(id)
@@ -6154,7 +6167,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             notice("That code isn't complete. Ask your partner to send the whole code again."); return
         }
         viewModelScope.launch {
-            val id = joinOrSay { repo.acceptPartnerLink(uid, name, lookup) }
+            val id = joinOrSay { repo.acceptPartnerLink(uid, name, lookup, secret) }
             if (id != null) {
                 PairKeys.put(getApplication<Application>(), id, secret)
                 _partnerCoaching.update { it.copy(linkId = id, isOwner = false, loading = false) }

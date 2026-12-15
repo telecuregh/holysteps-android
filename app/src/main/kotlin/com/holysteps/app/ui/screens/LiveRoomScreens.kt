@@ -58,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.google.firebase.firestore.FirebaseFirestore
 import com.holysteps.app.data.AppState
 import com.holysteps.app.data.PushRegistry
 import com.holysteps.app.data.planRank
@@ -98,21 +97,8 @@ private fun rememberGroupRooms(group: LiveGroup): State<List<LiveRoomInfo>> {
     val rooms = remember(group.key) { mutableStateOf(emptyList<LiveRoomInfo>()) }
     val ctxRooms = LocalContext.current
     if (androidx.compose.ui.platform.LocalInspectionMode.current) return rooms   // previews: no Firestore
-    DisposableEffect(group.key) {
-        // runCatching: a screenshot test (or Firebase failing to start) must never take the group screen down.
-        // A sealed group's rooms are under sg/{gid}/liveRooms; rooms an old app started stay under the old group.
-        val byPath = java.util.concurrent.ConcurrentHashMap<String, List<LiveRoomInfo>>()
-        val regs = group.roomCollections.mapNotNull { path ->
-            runCatching {
-                FirebaseFirestore.getInstance().collection(path).whereIn("status", listOf("scheduled", "live"))
-                    .addSnapshotListener { snap, err ->
-                        if (err != null || snap == null) return@addSnapshotListener
-                        byPath[path] = snap.documents.mapNotNull { d -> d.data?.let { m -> LiveRoomInfo.from(d.id, m)?.let { com.holysteps.app.live.LiveSealedTitle.apply(ctxRooms, group, it, m) } } }
-                        rooms.value = LiveRules.forList(byPath.values.flatten().distinctBy { it.id })
-                    }
-            }.getOrNull()
-        }
-        onDispose { regs.forEach { it.remove() } }
+    LaunchedEffect(group.key) {
+        runCatching { com.holysteps.app.live.LiveApi.rooms(ctxRooms, group.id).collect { rooms.value = LiveRules.forList(it.filter { r -> r.status == LiveStatus.SCHEDULED || r.status == LiveStatus.LIVE }) } }
     }
     return rooms
 }
@@ -510,34 +496,14 @@ private fun LiveLobby(state: AppState, type: LiveGroupType, gid: String, rid: St
     var busy by remember { mutableStateOf(false) }
     val ctx0 = LocalContext.current
     val movedFrom = remember(gid) { if (sealed) com.holysteps.app.data.SealedKeys.str(ctx0, "movedFrom:$gid") else null }
-    DisposableEffect(rid) {
-        val db = FirebaseFirestore.getInstance()
-        if (sealed) {
-            // The name is sealed: read it on the phone.
-            db.collection("sg").document(gid).get().addOnSuccessListener { g ->
-                owner = g.getString("ownerUid").orEmpty()
-                groupName = runCatching { com.holysteps.app.firebase.SealedGroups(db, ctx0).parse(g)?.name }.getOrNull().orEmpty().take(60)
-            }
-        } else db.collection(type.collection).document(gid).get().addOnSuccessListener { g ->
-            groupName = (g.getString("name") ?: "").take(60)
-            owner = g.getString(when (type) { LiveGroupType.HABIT -> "ownerUid"; LiveGroupType.CYCLE -> "moderatorUid"; else -> "createdBy" }).orEmpty()
+    LaunchedEffect(rid) {
+        // Local-only: the group and its rooms are on this phone (relay group); nothing is read from a server.
+        com.holysteps.app.data.relay.RelayGroups.get(ctx0, gid)?.let { g -> owner = g.owner; groupName = g.meta?.optString("name").orEmpty().take(60) }
+            ?: run { loaded = true; error = "You can only open rooms in groups you're in." }
+        if (error == null) com.holysteps.app.live.LiveApi.rooms(ctx0, gid).collect { list ->
+            info = list.firstOrNull { it.id == rid }
+            loaded = true
         }
-        val paths = (if (sealed) LiveGroup.sealed(type, gid, "", "", movedFrom) else LiveGroup(type, gid, "")).roomCollections
-        val seen = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-        val regs = paths.map { path ->
-            db.collection(path).document(rid).addSnapshotListener { s, e ->
-                seen[path] = true
-                if (e == null && s != null && s.exists()) {
-                    info = s.data?.let { m -> LiveRoomInfo.from(s.id, m)?.let { if (sealed) com.holysteps.app.live.LiveSealedTitle.apply(ctx0, LiveGroup.sealed(type, gid, ""), it, m) else it } }
-                    loaded = true; error = null; return@addSnapshotListener
-                }
-                if (seen.size == paths.size && info == null) {
-                    loaded = true
-                    if (e != null) error = "You can only open rooms in groups you're in."
-                }
-            }
-        }
-        onDispose { regs.forEach { it.remove() } }
     }
     val group = if (sealed) LiveGroup.sealed(type, gid, groupName.ifBlank { "your group" }, owner, movedFrom)
         else LiveGroup(type, gid, groupName.ifBlank { "your group" }, owner)

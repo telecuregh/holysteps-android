@@ -65,6 +65,10 @@ object TrustReporter {
     /** [checker] is the walk service's; the app and the background worker have none. */
     /** [force]: the person asked (e.g. before putting money on a challenge), so skip the usual spacing and prove the phone now. */
     suspend fun report(ctx: Context, checker: LocationIntegrityChecker? = null, force: Boolean = false) {
+        // Retired (local-only): no account and no device id leave the phone. Fair play now rides on the Play Integrity
+        // pass that each relay put carries (IntegrityPass), checked and forgotten by the server.
+        return
+        @Suppress("UNREACHABLE_CODE")
         if (com.holysteps.app.BuildConfig.DEBUG) return
         if (!lock.tryLock()) return
         try {

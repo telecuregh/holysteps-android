@@ -204,7 +204,7 @@ object Vault {
         var waited = 0
         while (user == null && waited < 4_000) { Thread.sleep(250); waited += 250; user = auth.currentUser }
         // Not when this phone belongs to an account whose session ended: that person is asked to sign in again instead.
-        if (user == null && Account.status.value.username == null) user = com.google.android.gms.tasks.Tasks.await(auth.signInAnonymously(), 15, java.util.concurrent.TimeUnit.SECONDS)?.user
+        // No accounts (local-only): never start a sign-in here.
         user?.getIdToken(false)?.let {
             com.google.android.gms.tasks.Tasks.await(it, 15, java.util.concurrent.TimeUnit.SECONDS)?.token
         }

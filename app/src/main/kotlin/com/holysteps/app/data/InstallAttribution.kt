@@ -132,6 +132,15 @@ object InstallAttribution {
     }
 
     private suspend fun sendIfDue(ctx: Context) {
+        // No analytics (local-only decision 7): install sources, "how did you hear" and friend codes are never sent.
+        // The answers stay on this phone only; the old visitor id is forgotten.
+        val p = prefs(ctx)
+        if (p.contains("visitor_id") || p.contains("sent_uid")) p.edit().remove("visitor_id").remove("visitor_done").remove("sent_uid").remove("sent_heard").apply()
+        return
+    }
+
+    @Suppress("unused")
+    private suspend fun sendIfDueRetired(ctx: Context) {
         val p = prefs(ctx)
         // Older installs kept a website visitor ID: it is never sent and is forgotten here.
         if (p.contains("visitor_id") || p.contains("sent_uid")) p.edit().remove("visitor_id").remove("visitor_done").remove("sent_uid").remove("sent_heard").apply()

@@ -1,14 +1,6 @@
 package com.holysteps.app.firebase
 
 import android.util.Log
-import com.google.firebase.Firebase
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestoreSettings
-import com.google.firebase.firestore.Filter
-import com.google.firebase.firestore.PersistentCacheSettings
-import com.google.firebase.firestore.Query
-import com.google.firebase.firestore.firestore
 import com.holysteps.app.data.BatonLogEntryDoc
 import com.holysteps.app.data.CycleCircleDoc
 import com.holysteps.app.data.CycleCirclePostDoc
@@ -42,18 +34,14 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import com.holysteps.app.data.DEFAULT_LEAGUE_TIER
 
 /**
- * Thin, coroutine-friendly wrapper around Cloud Firestore for every
- * Firebase-backed social feature. There is no Cloud Functions backend — every
- * write here is issued directly by the signed-in client and shaped entirely
- * by app/firestore.rules. Each function's doc comment notes which rule it
- * relies on when that isn't obvious from the code.
- *
- * Snapshot listeners are exposed as [Flow] via callbackFlow (one Firestore
- * listener per Flow collector, removed in awaitClose). One-shot reads/writes
- * are plain suspend functions using the Play Services Task.await() bridge.
+ * Every social feature, local-only (LOCAL-ONLY-CONTRACT 6): groups, pairs, churches, duels, leagues and the Prayer
+ * Wall keep their history on the phones and travel through the end-to-end encrypted relay (RelayGroups, RelayBoard).
+ * There are no accounts and no Firestore: the class keeps its old name so the screens didn't change.
  */
 
 /** Outcome of [FirebaseRepository.redeemLicenseCode], specific enough for the
@@ -93,392 +81,139 @@ private val LicenseRedeemResult.logOutcome: String get() = when (this) {
 
 class FirebaseRepository {
 
-    private val db get() = Firebase.firestore
-
-    /** Deserializes defensively: one malformed or unexpected-shape document
-     *  (a field type that doesn't match the POJO, a half-written doc, etc.)
-     *  is skipped instead of thrown. This matters more than a normal try/catch
-     *  would suggest — snapshot-listener callbacks run on Firestore's own
-     *  internal thread, outside Kotlin's structured concurrency, so an
-     *  uncaught exception here doesn't land in a coroutine's exception
-     *  handler at all; it can crash the whole app on an uncaught-exception
-     *  thread instead of just failing one listener. */
-    private fun <T> DocumentSnapshot.toObjectSafe(clazz: Class<T>): T? =
-        try { toObject(clazz) } catch (e: Exception) { Log.w(TAG, "toObjectSafe(${clazz.simpleName}) on ${id}", e); null }
-
     companion object {
-        private const val TAG = "FirebaseRepository"
+        private const val TAG = "LocalRepository"
 
         /** The name this person shows in groups (set by the app as it loads); goes only inside sealed cards. */
         @Volatile var myDisplayName: String = ""
-        /** A group this phone can't open yet: another member's phone hands it the key the next time they open the group. */
+        /** A group this phone hasn't received yet from another member (right after joining). */
         const val WAITING_NAME = "Waiting for the group to update"
 
-        /** Pure: the v2 post (no author uid or key; the token's hash and a 90-day expiry). Tested. */
-        fun wallPostFields(post: TestimonyPostDoc, ah: String, exp: com.google.firebase.Timestamp): Map<String, Any> = mapOf(
-            "v" to 2, "ah" to ah, "authorName" to (if (post.anonymous) "" else post.authorName), "anonymous" to post.anonymous, "type" to post.type,
-            "text" to post.text, "createdAt" to post.createdAt, "exp" to exp, "prayingCount" to 0L, "commentCount" to 0L, "lastCommentId" to "",
-            "answered" to false, "answeredNote" to "", "flagged" to post.flagged, "ev" to 0L)
+        /** Pure: the Prayer Wall post as it travels (no author id; the token's hash only). Tested. */
+        fun wallPostFields(post: TestimonyPostDoc, ah: String, expMs: Long): Map<String, Any> = mapOf(
+            "v" to 3, "ah" to ah, "authorName" to (if (post.anonymous) "" else post.authorName), "anonymous" to post.anonymous, "type" to post.type,
+            "text" to post.text.take(600), "createdAt" to post.createdAt, "exp" to expMs, "flagged" to post.flagged)
 
-
-        // The Firestore Android SDK caches reads/writes locally by default, but we
-        // make that explicit (and give it an unlimited on-device cache, same as the
-        // SDK default) so offline behavior is an intentional product decision, not
-        // an accident of defaults that could silently change in a future SDK bump.
-        // Settings can only be applied once, before any other Firestore call in this
-        // process — guarded so a second FirebaseRepository() instance is a no-op.
-        @Volatile private var persistenceConfigured = false
-
-        private fun ensureOfflinePersistence() {
-            if (persistenceConfigured) return
-            synchronized(this) {
-                if (persistenceConfigured) return
-                try {
-                    Firebase.firestore.firestoreSettings = FirebaseFirestoreSettings.Builder()
-                        .setLocalCacheSettings(
-                            PersistentCacheSettings.newBuilder()
-                                .setSizeBytes(FirebaseFirestoreSettings.CACHE_SIZE_UNLIMITED)
-                                .build()
-                        )
-                        .build()
-                } catch (e: Exception) {
-                    // Settings must be applied before the first Firestore call in this
-                    // process; if something already touched it, the SDK's own default
-                    // (persistence already on) still applies, so this is safe to ignore.
-                    Log.w(TAG, "Firestore offline-cache settings already applied elsewhere", e)
-                }
-                persistenceConfigured = true
-            }
-        }
+        /** The Prayer Wall: a public board every HolySteps user reads (RELAY-API.md "boards"). */
+        const val WALL_SECRET = "HOLYSTEPS-PRAYER-WALL-V1"
+        /** Live duels: the lobby where searchers meet (entries live 2 minutes on the server). */
+        const val LOBBY_SECRET = "HOLYSTEPS-DUEL-LOBBY-V1"
     }
 
-    init {
-        ensureOfflinePersistence()
-    }
+    private val app get() = com.holysteps.app.HolyStepsApp.instance
 
     private fun myName(): String = myDisplayName.ifBlank { "A member" }.take(60)
-    private fun currentUid(): String = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+    private fun currentUid(): String = com.holysteps.app.data.relay.LocalIdentity.id(app)
+    private fun now(): Long = com.holysteps.app.data.relay.RelayGroups.now()
 
-    // ── Users (public gamification profile) ─────────────────────────────────
+    // ── Profile: kept on this phone only ────────────────────────────────────
 
-    /** Called from several places (identity bootstrap, duel-rating settlement)
-     *  with a freshly-constructed [PublicUserDoc] that only fills in the
-     *  gamification fields it knows about — isPremium/subscriptionPlan/
-     *  premiumSince/banned/adminGrantedPremium on that object are always their
-     *  Kotlin defaults here, never real values. Passing the *whole data class*
-     *  to `.set(doc, merge())` would still serialize those default values and
-     *  merge-overwrite them onto the document — Firestore's merge only skips
-     *  fields that are genuinely absent from what you hand it, and every
-     *  property of a data class is always present. So this writes an explicit
-     *  field map containing only the five fields this call site actually owns;
-     *  premium fields (written only by the server or a valid license redemption)
-     *  and banned/adminGrantedPremium (owned by the admin console) are left
-     *  completely untouched no matter what [doc] contains. */
+    /** No account and no profile on any server: the name and duel rating stay on this phone (LocalAccount). */
     suspend fun upsertPublicProfile(uid: String, doc: PublicUserDoc, clearOldTotals: Boolean = false) {
-        // Teen Mode (Phase 1): no profile, no name, nothing discoverable. The teen's users doc holds only what the server
-        // writes (age band, plans); publicProfiles is never written (TEEN-CONTRACT §1.1).
-        if (com.holysteps.app.data.TeenMode.isTeen) return
-        db.collection("users").document(uid).set(
-            ProfileFields.privateProfile(doc.displayName, doc.duelRating, doc.lastActiveAt, doc.appVersion, doc.adultConfirmed) +
-                // Step totals and the prayer streak are no longer kept on the account (S15; nothing reads them): the
-                // values earlier versions sent are deleted once (firestore.rules NO_PROFILE_TOTALS needs them gone).
-                (if (clearOldTotals) ProfileFields.OLD_TOTALS.associateWith { FieldValue.delete() } else emptyMap()) +
-                ProfileFields.OLD_PERSONAL.associateWith { FieldValue.delete() },
-            com.google.firebase.firestore.SetOptions.merge()
-        ).await()
-        // The only part of the account other people can read: name + duel rating. Written separately so a problem
-        // here can never stop the private profile above from syncing.
-        try {
-            db.collection("publicProfiles").document(uid).set(
-                mapOf(
-                    "displayName" to doc.displayName.take(100),
-                    "duelRating" to doc.duelRating.coerceIn(100, 3000)
-                ),
-                com.google.firebase.firestore.SetOptions.merge()
-            ).await()
-        } catch (e: Exception) { Log.w(TAG, "publicProfiles sync failed (non-fatal)", e) }
+        com.holysteps.app.data.LocalAccount.setProfile(app, doc.displayName, doc.duelRating)
     }
 
-    fun observeUser(uid: String): Flow<PublicUserDoc?> = docFlow("users", uid, PublicUserDoc::class.java)
+    /** The plans this phone holds (Google Play, checked on the phone; member passes; the free week). */
+    fun observeUser(uid: String): Flow<PublicUserDoc?> = com.holysteps.app.data.LocalAccount.flow(app)
 
-    /** The plan (0-7) a license switches on, read from the license itself; null when it can't be read. */
-    suspend fun licenseTierOf(code: String): Int? = try {
-        db.collection("licenses").document(code).get().await().toObjectSafe(LicenseDoc::class.java)?.tier
-    } catch (e: Exception) { Log.w(TAG, "licenseTierOf failed", e); null }
+    /** Codes no longer exist: plans come from Google Play or a member pass. */
+    suspend fun licenseTierOf(code: String): Int? = null
 
-    /** Another player's public profile (name + duel rating). Null when they have none yet or it can't be read. */
-    suspend fun readPublicProfileOnce(uid: String): PublicProfileDoc? = try {
-        db.collection("publicProfiles").document(uid).get().await().toObjectSafe(PublicProfileDoc::class.java)
-    } catch (e: Exception) { Log.w(TAG, "readPublicProfileOnce failed", e); null }
+    /** Another player's name and rating come with the duel itself (lobby entry); there are no public profiles. */
+    suspend fun readPublicProfileOnce(uid: String): PublicProfileDoc? =
+        lobbyEntries().firstOrNull { it.uid == uid }?.let { PublicProfileDoc(it.displayName, it.rating) }
 
-    // ── Legal consent ──────────────────────────────────────────────────────
+    // ── Legal consent: a record on this phone ────────────────────────────────
 
-    /** Saves which version of the Terms + Privacy Policy this account accepted. Returns true when it is stored. */
-    suspend fun recordLegalConsent(uid: String, version: String, appVersion: String): Boolean = try {
-        db.collection("consents").document(uid).set(
-            mapOf("uid" to uid, "version" to version, "acceptedAt" to System.currentTimeMillis(), "appVersion" to appVersion)
-        ).await()
-        true
-    } catch (e: Exception) { Log.w(TAG, "recordLegalConsent failed (will retry next launch)", e); false }
-
-    // ── Account deletion ────────────────────────────────────────────────────
-
-    /** Files this account's deletion request (one per account; the server deletes the account at once, AccountDeletion).
-     *  firestore.rules makes it create-only, so a second attempt is denied, which just means one already exists. */
-    suspend fun requestAccountDeletion(uid: String, appVersion: String): Boolean {
-        val ref = db.collection("deletionRequests").document(uid)
-        return try {
-            ref.set(mapOf("uid" to uid, "requestedAt" to System.currentTimeMillis(), "appVersion" to appVersion)).await()
-            true
-        } catch (e: Exception) {
-            Log.w(TAG, "requestAccountDeletion: checking for an existing request", e)
-            hasDeletionRequest(uid)
-        }
+    suspend fun recordLegalConsent(uid: String, version: String, appVersion: String): Boolean {
+        com.holysteps.app.data.Consents.recordTerms(app, version)
+        return true
     }
 
-    suspend fun hasDeletionRequest(uid: String): Boolean =
-        try { db.collection("deletionRequests").document(uid).get().await().exists() } catch (e: Exception) { false }
+    // ── "Delete my data": everything is on this phone ────────────────────────
 
-    // ── Licenses (admin-issued comp/gift access codes) ──────────────────────
+    suspend fun requestAccountDeletion(uid: String, appVersion: String): Boolean = true
+    suspend fun hasDeletionRequest(uid: String): Boolean = false
 
-    /** Attempts to redeem [code] for [uid]: a single atomic transaction that
-     *  both consumes one redemption on /licenses/{code} and grants comp
-     *  access on /users/{uid}. There's no Cloud Functions backend, so
-     *  firestore.rules — not this function — is what actually enforces "not
-     *  revoked / not expired / under capacity / not already redeemed by this
-     *  account"; this does the same checks locally first purely to return a
-     *  specific, friendly [LicenseRedeemResult] instead of a raw permission
-     *  error, and Firestore will reject the write regardless if the rule's
-     *  own check (re-evaluated against whatever the document actually holds
-     *  at commit time) disagrees — e.g. if two devices race to redeem the
-     *  last slot of a capacity-limited code. */
-    suspend fun redeemLicenseCode(code: String, uid: String, appVersion: String = ""): LicenseRedeemResult {
-        val trimmed = code.trim().uppercase()
-        if (trimmed.isBlank()) return LicenseRedeemResult.NotFound
-        val result = try {
-            db.runTransaction { tx ->
-                val licRef = db.collection("licenses").document(trimmed)
-                val lic = tx.get(licRef).toObjectSafe(LicenseDoc::class.java)
-                    ?: return@runTransaction LicenseRedeemResult.NotFound
-                if (lic.revoked) return@runTransaction LicenseRedeemResult.Revoked
-                if (lic.expiresAt != 0L && lic.expiresAt <= System.currentTimeMillis())
-                    return@runTransaction LicenseRedeemResult.Expired
-                if (uid in lic.redeemedByUids) return@runTransaction LicenseRedeemResult.AlreadyRedeemed
-                if (lic.intendedUid.isNotBlank() && lic.intendedUid != uid) return@runTransaction LicenseRedeemResult.WrongAccount
-                if (lic.redemptionCount >= lic.maxRedemptions) return@runTransaction LicenseRedeemResult.Full
+    // ── Codes: retired (plans come from Google Play or a member pass) ───────
 
-                val userRef = db.collection("users").document(uid)
-                val user = tx.get(userRef).toObjectSafe(PublicUserDoc::class.java) ?: PublicUserDoc()
-                val now = System.currentTimeMillis()
-                val account = com.holysteps.app.data.WebStore.Account(
-                    isPremium = user.isPremium, adminGrantedPremium = user.adminGrantedPremium,
-                    redeemedLicenseCode = user.redeemedLicenseCode, subscriptionTier = user.subscriptionTier,
-                    premiumExpiresAt = user.premiumExpiresAt, playExpiresAt = user.playExpiresAt,
-                    trialUsedAt = user.trialUsedAt
-                )
-                val days = lic.premiumDurationDays.coerceIn(0L, 36_500L).toInt()
+    suspend fun redeemLicenseCode(code: String, uid: String, appVersion: String = ""): LicenseRedeemResult =
+        com.holysteps.app.data.EntStore.redeemPass(app, code)
 
-                // A term code goes to the four plans' end dates: each plan it gives (its own list, or what an older
-                // tier covered) runs its days from now, or from that plan's end (or an older license's) if later.
-                // firestore.rules' isValidPlanRedemptionTerms re-derives these exact dates, so a patched client can't
-                // claim more days or a plan that wasn't paid for.
-                if (days > 0) {
-                    val plans = com.holysteps.app.data.WebStore.licensePlans(lic.plans, lic.tier)
-                    val outcome = com.holysteps.app.data.WebStore.planEndsAfterLicense(account, user.planEnds(), plans, days, now)
-                    val ok = when (outcome) {
-                        is com.holysteps.app.data.WebStore.PlanOutcome.Lifetime -> return@runTransaction LicenseRedeemResult.Lifetime
-                        is com.holysteps.app.data.WebStore.PlanOutcome.NoPlans -> return@runTransaction LicenseRedeemResult.NotFound
-                        is com.holysteps.app.data.WebStore.PlanOutcome.Ok -> outcome
-                    }
-                    tx.update(licRef, mapOf("redemptionCount" to lic.redemptionCount + 1, "redeemedByUids" to FieldValue.arrayUnion(uid)))
-                    tx.set(
-                        userRef,
-                        ok.plans.associate { com.holysteps.app.data.WebStore.endField(it) to ok.ends[it] } + ("planLicenseCode" to trimmed),
-                        com.google.firebase.firestore.SetOptions.merge()
-                    )
-                    return@runTransaction LicenseRedeemResult.PlansOn(ok.plans, ok.ends, ok.activeUntil, ok.stacked,
-                        seats = lic.maxRedemptions.coerceAtLeast(1), seatsUsed = lic.redemptionCount + 1, label = lic.planLabel, planId = lic.planId)
-                }
+    // ── Invite codes: the invite itself carries the key; nothing is looked up ──
 
-                // A permanent comp code (no days) keeps granting permanent access on the older fields, by the older
-                // rule (isValidLicenseRedemptionTerms), which older app versions read too.
-                if (lic.plans != null) return@runTransaction LicenseRedeemResult.NotFound
-                val ok = when (val outcome = com.holysteps.app.data.WebStore.planAfterLicense(account, com.holysteps.app.data.WebStore.License(lic.tier, 0), now)) {
-                    is com.holysteps.app.data.WebStore.Outcome.Ok -> outcome
-                    else -> return@runTransaction LicenseRedeemResult.Lifetime
-                }
-                val premiumExpiresAt = ok.expiresAt
-
-                tx.update(
-                    licRef,
-                    mapOf(
-                        "redemptionCount" to lic.redemptionCount + 1,
-                        "redeemedByUids" to FieldValue.arrayUnion(uid)
-                    )
-                )
-                tx.set(
-                    userRef,
-                    mapOf(
-                        "isPremium" to true,
-                        "subscriptionPlan" to "license",
-                        "subscriptionTier" to ok.tier,
-                        "premiumSince" to (if (ok.extended && user.premiumSince > 0) user.premiumSince else now),
-                        "adminGrantedPremium" to true,
-                        "redeemedLicenseCode" to trimmed,
-                        "premiumExpiresAt" to premiumExpiresAt
-                    ),
-                    com.google.firebase.firestore.SetOptions.merge()
-                )
-                LicenseRedeemResult.Success(ok.tier, premiumExpiresAt, ok.extended)
-            }.await()
-        } catch (e: Exception) {
-            Log.w(TAG, "redeemLicenseCode failed", e)
-            LicenseRedeemResult.Error(e.message ?: "Something went wrong.")
-        }
-        logLicenseRedemptionAttempt(uid, trimmed, result.logOutcome, appVersion)
-        return result
-    }
-
-    /** Append-only event a client writes on every redeemLicenseCode() attempt,
-     *  success or failure — this is what gives the admin console's
-     *  Devices/Abuse views real signal (e.g. the same code hitting "full" or
-     *  "alreadyRedeemed" repeatedly from different uids is exactly what
-     *  sharing a single-device code looks like). Never read back by the app
-     *  itself and never gates anything, so it fails open: a dropped log
-     *  write never blocks or alters the real redemption outcome above. */
-    private suspend fun logLicenseRedemptionAttempt(uid: String, code: String, outcome: String, appVersion: String) {
-        try {
-            db.collection("licenseRedemptionLog").add(
-                mapOf(
-                    "uid" to uid,
-                    "code" to code,
-                    "outcome" to outcome,
-                    "appVersion" to appVersion,
-                    "at" to System.currentTimeMillis()
-                )
-            ).await()
-        } catch (e: Exception) {
-            Log.w(TAG, "logLicenseRedemptionAttempt failed (non-fatal)", e)
-        }
-    }
-
-    // ── Invite codes ─────────────────────────────────────────────────────────
-
-    /**
-     * The v2 invite (CONTRACT.md 2.2): `{v: 2, type, targetId, createdAt, exp}` and no creator uid. firestore.rules let
-     * only the target's holder publish it (a partner link's or pair's owner, a church's owner or leader), and only the
-     * code the target itself stores as inviteCode, so the target must already carry the code (or be changed in the
-     * same batch). exp (TTL) is at most 30 days; [refreshInviteCode] keeps a long-lived code alive.
-     */
-    fun inviteV2Fields(type: String, targetId: String): Map<String, Any> = mapOf(
-        "v" to 2, "type" to type, "targetId" to targetId, "createdAt" to System.currentTimeMillis(), "exp" to sealedGroups.exp(30.0))
-
-    suspend fun createInviteCode(code: String, type: String, targetId: String) {
-        db.collection("inviteCodes").document(code).set(inviteV2Fields(type, targetId)).await()
-    }
-
-    private val refreshedInvites = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-
-    /**
-     * Once per app run: a v2 code that is past a third of its life gets exp pushed forward, and one the TTL policy has
-     * already removed is published again (the target still names it). An old-shape code (no exp) never expires and is
-     * left alone. Best effort; a failure just leaves it for next time.
-     */
-    suspend fun refreshInviteCode(code: String, type: String, targetId: String) {
-        if (code.isBlank() || !refreshedInvites.add("$type/$targetId/$code")) return
-        val ref = db.collection("inviteCodes").document(code)
-        runCatching {
-            val snap = ref.get().await()
-            when {
-                !snap.exists() -> ref.set(inviteV2Fields(type, targetId)).await()
-                snap.contains("createdBy") -> Unit
-                (snap.getTimestamp("exp")?.toDate()?.time ?: 0L) - System.currentTimeMillis() < 20L * 86_400_000L ->
-                    ref.update("exp", sealedGroups.exp(30.0)).await()
-            }
-        }.onFailure { refreshedInvites.remove("$type/$targetId/$code"); Log.w(TAG, "refreshInviteCode", it) }
-    }
-
-    /** The invite behind a code, or null if there is no such code. Throws when it can't be checked (offline, say), so
-     *  "no connection" is never reported to the person as "that code doesn't exist". */
-    /** The code as stored: a whole invite link (a scanned QR, a pasted message) works as well as the bare code. Joining
-     *  a group writes it as joinCode, which firestore.rules checks against the group's current invite code. */
+    suspend fun createInviteCode(code: String, type: String, targetId: String) = Unit
+    suspend fun refreshInviteCode(code: String, type: String, targetId: String) = Unit
     fun cleanInviteCode(code: String): String = com.holysteps.app.data.InviteLinks.codeFrom(code).trim().uppercase()
+    /** Codes alone no longer find anything: a full invite (CODE-SECRET or link) is needed. */
+    suspend fun resolveInviteCode(code: String): InviteCodeDoc? = null
 
-    suspend fun resolveInviteCode(code: String): InviteCodeDoc? {
-        val clean = cleanInviteCode(code)
-        if (clean.isBlank() || clean.contains('/') || clean.length > 40) return null
-        return db.collection("inviteCodes").document(clean).get().await().toObjectSafe(InviteCodeDoc::class.java)
-    }
+    // ── Leagues (random weekly cohorts) ─────────────────────────────────────
+    // The server's matchmaker hands out a cohort secret for (tier, week) from memory; the cohort is a board where each
+    // member posts a nickname and step totals. Rows live 8 days; the matchmaker keeps nothing.
 
-    // ── Leagues (random-cohort step/workout leagues) ────────────────────────
+    private fun leagueBoard(leagueId: String) =
+        com.holysteps.app.data.relay.RelayBoard.get(app, "league:$leagueId", com.holysteps.app.data.SealedKeys.str(app, "league:$leagueId") ?: leagueId, 8)
 
-    /** Finds an open league at [tier] for [weekStart] with room, or creates a new one. */
     suspend fun findOrCreateLeague(uid: String, tier: Int, weekStart: String, capacity: Int): String {
-        val candidates = db.collection("leagues")
-            .whereEqualTo("tier", tier)
-            .whereEqualTo("weekStart", weekStart)
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .limit(15)
-            .get().await()
-        for (doc in candidates.documents) {
-            val league = doc.toObjectSafe(LeagueDoc::class.java) ?: continue
-            if (uid in league.memberUids) return doc.id
-            if (league.memberUids.size < capacity) {
-                db.collection("leagues").document(doc.id)
-                    .update("memberUids", FieldValue.arrayUnion(uid)).await()
-                return doc.id
-            }
+        com.holysteps.app.data.SealedKeys.str(app, "leagueWeek:$tier:$weekStart")?.let { return it }
+        // A cohort is a public board for (tier, week, bucket); the bucket is picked here at random, so cohorts stay small.
+        val bucket = java.security.SecureRandom().nextInt(LEAGUE_BUCKETS)
+        val secret = com.holysteps.app.data.relay.RelayApi.leagueCohortSecret(tier, weekStart, bucket)
+        val id = com.holysteps.app.data.relay.RelayCrypto.box(secret, 0).groupId()
+        com.holysteps.app.data.SealedKeys.setStr(app, "league:$id", secret)
+        com.holysteps.app.data.SealedKeys.setStr(app, "leagueMeta:$id", org.json.JSONObject().put("tier", tier).put("weekStart", weekStart).put("createdAt", now()).toString())
+        com.holysteps.app.data.SealedKeys.setStr(app, "leagueWeek:$tier:$weekStart", id)
+        return id
+    }
+
+    private fun leagueRows(leagueId: String, items: Map<String, org.json.JSONObject>): List<Pair<String, LeagueMemberDoc>> =
+        items.values.filter { it.optString("t") == "row" }.mapNotNull { o ->
+            val u = o.optString("from").ifBlank { return@mapNotNull null }
+            u to LeagueMemberDoc(o.optString("displayName").take(40), o.optLong("steps").coerceIn(0, 2_000_000), o.optInt("workouts").coerceIn(0, 200), o.optLong("joinedAt"))
         }
-        val newDoc = db.collection("leagues").document()
-        newDoc.set(LeagueDoc(tier = tier, weekStart = weekStart, memberUids = listOf(uid), createdAt = System.currentTimeMillis())).await()
-        return newDoc.id
+
+    fun observeLeague(leagueId: String): Flow<LeagueDoc?> = boardFlow(leagueBoard(leagueId)).map { items ->
+        val meta = com.holysteps.app.data.SealedKeys.str(app, "leagueMeta:$leagueId")?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: return@map null
+        LeagueDoc(meta.optInt("tier", DEFAULT_LEAGUE_TIER), meta.optString("weekStart"), (leagueRows(leagueId, items).map { it.first } + currentUid()).distinct(), meta.optLong("createdAt"))
     }
 
-    fun observeLeague(leagueId: String): Flow<LeagueDoc?> = docFlow("leagues", leagueId, LeagueDoc::class.java)
-
-    /** [sig]: this app's signature over the row when the phone holds a signing key (see StepTrust), else null. */
+    /** [sig]: a Play Integrity check travels with each put instead (RelayApi). */
     suspend fun upsertLeagueMember(leagueId: String, uid: String, member: LeagueMemberDoc, sig: String? = null) {
-        val row = mapOf("displayName" to member.displayName, "steps" to member.steps, "workouts" to member.workouts, "joinedAt" to member.joinedAt)
-        db.collection("leagues").document(leagueId).collection("members").document(uid).set(if (sig == null) row else row + ("sig" to sig)).await()
+        leagueBoard(leagueId).put(org.json.JSONObject().put("t", "row").put("id", "row:$uid").put("from", uid).put("ah", uid)
+            .put("displayName", member.displayName).put("steps", member.steps).put("workouts", member.workouts).put("joinedAt", member.joinedAt), 8L * 86_400)
     }
 
-    /** Takes this account's row out of a league (the rules let a member delete only their own row). */
     suspend fun removeLeagueMember(leagueId: String, uid: String) {
-        db.collection("leagues").document(leagueId).collection("members").document(uid).delete().await()
+        leagueBoard(leagueId).put(org.json.JSONObject().put("t", "tomb").put("id", "row:$uid").put("ah", uid), 8L * 86_400)
     }
 
-    /**
-     * Leaves a league (opt-out, LeagueConsent): this account's row (name and steps) is deleted, then its uid is taken off
-     * the league's member list (firestore.rules allows exactly that: removing only yourself). The row goes first and
-     * must succeed; the member list is best-effort (already off it, or a league from an older week).
-     */
-    suspend fun leaveLeague(leagueId: String, uid: String) {
-        removeLeagueMember(leagueId, uid)
-        try {
-            db.collection("leagues").document(leagueId).update("memberUids", FieldValue.arrayRemove(uid)).await()
-        } catch (e: Exception) { Log.w(TAG, "leaveLeague: memberUids (non-fatal)", e) }
-    }
+    suspend fun leaveLeague(leagueId: String, uid: String) { removeLeagueMember(leagueId, uid) }
 
-    /** The person's league choice on their own account (users/{uid}.leagueOptIn), which firestore.rules checks. */
-    suspend fun setLeagueOptIn(uid: String, optedIn: Boolean) {
-        db.collection("users").document(uid).set(mapOf(ProfileFields.LEAGUE_OPT_IN to optedIn), com.google.firebase.firestore.SetOptions.merge()).await()
-    }
+    /** The league choice stays on this phone (LeagueConsent). */
+    suspend fun setLeagueOptIn(uid: String, optedIn: Boolean) = Unit
 
     fun observeLeagueMembers(leagueId: String): Flow<List<Pair<String, LeagueMemberDoc>>> =
-        collectionFlow(db.collection("leagues").document(leagueId).collection("members"), LeagueMemberDoc::class.java)
+        boardFlow(leagueBoard(leagueId)).map { leagueRows(leagueId, it) }
 
-    /** One-shot read, used to compute promotion/relegation when a week rolls over. */
-    suspend fun readLeagueMembersOnce(leagueId: String): List<Pair<String, LeagueMemberDoc>> =
-        db.collection("leagues").document(leagueId).collection("members").get().await()
-            .documents.mapNotNull { d -> d.toObjectSafe(LeagueMemberDoc::class.java)?.let { d.id to it } }
+    suspend fun readLeagueMembersOnce(leagueId: String): List<Pair<String, LeagueMemberDoc>> {
+        val b = leagueBoard(leagueId); runCatching { b.sync() }
+        return leagueRows(leagueId, b.items.value)
+    }
+
+    /** A board's items, fetched now and every 20 seconds while a screen shows it. */
+    private fun boardFlow(b: com.holysteps.app.data.relay.RelayBoard, everyMs: Long = 20_000L): Flow<Map<String, org.json.JSONObject>> =
+        kotlinx.coroutines.flow.channelFlow {
+            launch { while (true) { runCatching { b.sync() }; kotlinx.coroutines.delay(everyMs) } }
+            b.items.collect { send(it) }
+        }
 
     // ── Sealed groups (subpoena-free, 1.4.392; CONTRACT.md 2.1-2.4 and 5) ─────
     // Every group below lives in sg/{gid}: names, what people write and even the kind of group are sealed on the
     // phones (SealedGroups). The ids the screens see are sealed-group ids. Old groups (faithLeagues, cycleCircles...)
     // are moved over on first open by the member's phone (moveMyLegacy*), their own plaintext then deleted.
 
-    private val app get() = com.holysteps.app.HolyStepsApp.instance
-    private val sealedGroups by lazy { SealedGroups(db, app) }
+    private val sealedGroups by lazy { SealedGroups(app) }
     private val movedThisRun = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /** What the person shares: CODE-SECRET for the current key, or the bare code while this phone has no key yet. */
@@ -499,19 +234,7 @@ class FirebaseRepository {
             list.map { g -> FaithLeagueSummary(g.gid, if (g.meta == null) WAITING_NAME else g.name, type(g), g.memberUids.size) }
         }
 
-    /** Moves each old group of [col] this account is in, once per app run. [one] does the feature's own part. */
-    private suspend fun moveLegacy(col: String, uid: String, one: suspend (DocumentSnapshot) -> Unit) {
-        if (!movedThisRun.add("$col|$uid")) return
-        val docs = runCatching { db.collection(col).whereArrayContains("memberUids", uid).get().await().documents }.getOrElse { movedThisRun.remove("$col|$uid"); return }
-        // The privacy promise mentions older plain-text group posts only while this account still has old groups (a
-        // church itself isn't one: it stays where it is).
-        if (col != "churches") com.holysteps.app.data.PrivacyPromise.setLegacyFound(app, col, docs.isNotEmpty())
-        for (d in docs) runCatching { one(d) }.onFailure { Log.w(TAG, "moveLegacy $col/${d.id}", it) }
-    }
 
-    private fun <T> Flow<T>.movingLegacy(block: suspend () -> Unit): Flow<T> = onStart {
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { block() } }
-    }
 
     private fun json(vararg pairs: Pair<String, Any?>) = org.json.JSONObject().also { o -> pairs.forEach { (k, v) -> if (v != null) o.put(k, v) } }
 
@@ -538,7 +261,7 @@ class FirebaseRepository {
     }.onStart { runCatching { openedGroup(groupId, currentUid()) } }
 
     fun observeMyFaithLeagues(uid: String): Flow<List<FaithLeagueSummary>> =
-        summaries(uid, "faith") { it.meta?.optString("type").orEmpty().ifBlank { "SMALL_GROUP" } }.movingLegacy { moveMyLegacyFaith(uid) }
+        summaries(uid, "faith") { it.meta?.optString("type").orEmpty().ifBlank { "SMALL_GROUP" } }
 
     private fun statsId(gid: String, uid: String) = sealedGroups.tag(gid, "stats", uid)
     private fun missionId(gid: String, uid: String) = sealedGroups.tag(gid, "mission", uid)
@@ -581,251 +304,6 @@ class FirebaseRepository {
     fun observeMissionSteps(groupId: String): Flow<List<Pair<String, MissionStepDoc>>> =
         sealedGroups.observeState(groupId).map { m -> statesOf(m, "mission", groupId).map { it.optString("uid") to com.holysteps.app.data.DocJson.fromJson(it, MissionStepDoc::class.java) } }
 
-    private suspend fun moveMyLegacyFaith(uid: String) = moveLegacy("faithLeagues", uid) { d ->
-        val old = d.toObjectSafe(FaithLeagueDoc::class.java) ?: return@moveLegacy
-        val gid = sealedGroups.moveLegacy("faithLeagues", d.id, uid, "faith", "FAITH", 1, old.createdBy) {
-            com.holysteps.app.data.DocJson.toJson(old, skip = setOf("memberUids", "inviteCode", "createdBy")) to json("name" to myName())
-        } ?: return@moveLegacy
-        if (!com.holysteps.app.data.SealedKeys.hasAny(app, gid) || sealedGroups.read(gid)?.meta == null) return@moveLegacy
-        if (sealedGroups.readMembers(gid)[uid]?.data == null) runCatching { sealedGroups.writeCard(gid, uid, json("name" to myName())) }
-        val ref = db.collection("faithLeagues").document(d.id)
-        runCatching { ref.collection("weeklyStats").document(uid).get().await().toObjectSafe(FaithLeagueWeeklyStatDoc::class.java) }.getOrNull()?.let {
-            upsertFaithLeagueWeeklyStat(gid, uid, it); runCatching { ref.collection("weeklyStats").document(uid).delete().await() }
-        }
-        runCatching { ref.collection("missionSteps").document(uid).get().await().toObjectSafe(MissionStepDoc::class.java) }.getOrNull()?.let {
-            upsertMissionSteps(gid, uid, it); runCatching { ref.collection("missionSteps").document(uid).delete().await() }
-        }
-    }
-
-    // ── Scripture Memory Duels ───────────────────────────────────────────────
-
-    suspend fun enterDuelQueue(entry: DuelQueueDoc) {
-        db.collection("duelQueue").document(entry.uid).set(entry).await()
-    }
-
-    suspend fun leaveDuelQueue(uid: String) {
-        try { db.collection("duelQueue").document(uid).delete().await() } catch (_: Exception) {}
-    }
-
-    suspend fun readDuelQueue(excludingUid: String): List<DuelQueueDoc> =
-        // Asked by time, so old entries left behind can't fill the list and hide the people searching now.
-        db.collection("duelQueue").whereGreaterThan("queuedAt", System.currentTimeMillis() - DUEL_QUEUE_FRESH_MS).limit(50).get().await()
-            .documents.mapNotNull { it.toObjectSafe(DuelQueueDoc::class.java) }
-            // Only people searching right now: a searcher refreshes queuedAt every few seconds, so an entry left behind
-            // by a closed app or a lost connection drops out instead of matching someone with a player who never answers.
-            .filter { it.uid.isNotBlank() && it.uid != excludingUid && System.currentTimeMillis() - it.queuedAt < DUEL_QUEUE_FRESH_MS }
-
-    suspend fun createDuel(doc: DuelDoc, rounds: List<DuelRoundDoc>): String {
-        val ref = db.collection("duels").document()
-        ref.set(doc).await()
-        rounds.forEachIndexed { i, r ->
-            ref.collection("rounds").document(i.toString()).set(r).await()
-        }
-        return ref.id
-    }
-
-    /** My current non-completed duel, if any (I'm either player1 or player2), with its id. */
-    fun observeMyActiveDuelWithId(uid: String): Flow<Pair<String, DuelDoc>?> = callbackFlow {
-        // Two listeners (I'm player1, or I'm player2) instead of one OR query — the OR shape is rejected the same way the
-        // partner-links one was. Each is player{N}Uid + status, served by the composite indexes in firestore.indexes.json.
-        // Only an ACTIVE duel from the last 15 minutes counts: an old one the other player abandoned used to pull the
-        // person back into a game no one would ever answer.
-        val byP1 = HashMap<String, DuelDoc>()
-        val byP2 = HashMap<String, DuelDoc>()
-        fun emitBest() {
-            val fresh = (byP1 + byP2).entries.filter { System.currentTimeMillis() - it.value.createdAt < DUEL_STALE_MS }
-            trySend(fresh.maxByOrNull { it.value.createdAt }?.let { it.key to it.value })
-        }
-        val col = db.collection("duels")
-        val active = DuelStatus.ACTIVE.name
-        val regP1 = col.whereEqualTo("player1Uid", uid).whereEqualTo("status", active).limit(5).addSnapshotListener { snap, err ->
-            if (err != null) { Log.w(TAG, "observeMyActiveDuelWithId(p1)", err); emitBest(); return@addSnapshotListener }
-            byP1.clear(); snap?.documents?.forEach { d -> d.toObjectSafe(DuelDoc::class.java)?.let { byP1[d.id] = it } }
-            emitBest()
-        }
-        val regP2 = col.whereEqualTo("player2Uid", uid).whereEqualTo("status", active).limit(5).addSnapshotListener { snap, err ->
-            if (err != null) { Log.w(TAG, "observeMyActiveDuelWithId(p2)", err); emitBest(); return@addSnapshotListener }
-            byP2.clear(); snap?.documents?.forEach { d -> d.toObjectSafe(DuelDoc::class.java)?.let { byP2[d.id] = it } }
-            emitBest()
-        }
-        awaitClose { regP1.remove(); regP2.remove() }
-    }
-
-    fun observeDuel(duelId: String): Flow<DuelDoc?> = docFlow("duels", duelId, DuelDoc::class.java)
-
-    /** A duel someone just started with me as player 2. Two equality filters only, so it needs no composite index
-     *  (the combined "player1 or player2" listener can fail for lack of one, leaving the second phone searching). */
-    suspend fun findNewDuelAsPlayer2(uid: String): Pair<String, DuelDoc>? =
-        db.collection("duels").whereEqualTo("player2Uid", uid).whereEqualTo("status", DuelStatus.ACTIVE.name).limit(20).get().await()
-            .documents.mapNotNull { d -> d.toObjectSafe(DuelDoc::class.java)?.let { d.id to it } }
-            .filter { System.currentTimeMillis() - it.second.createdAt < DUEL_STALE_MS }
-            .maxByOrNull { it.second.createdAt }
-
-    /** One duel read by its id (allowed for its two players). */
-    suspend fun readDuelOnce(duelId: String): DuelDoc? =
-        db.collection("duels").document(duelId).get().await().toObjectSafe(DuelDoc::class.java)
-
-    /** Ends a duel for both players; the server only lets a player of an active duel do this, and only name themselves. */
-    suspend fun abandonDuel(duelId: String, uid: String) {
-        db.collection("duels").document(duelId).update(mapOf("status" to DuelStatus.ABANDONED.name, "endedBy" to uid)).await()
-    }
-
-    fun observeDuelRounds(duelId: String): Flow<List<DuelRoundDoc>> = callbackFlow {
-        val reg = db.collection("duels").document(duelId).collection("rounds").orderBy("__name__")
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "observeDuelRounds", err); trySend(emptyList()); return@addSnapshotListener }
-                trySend(snap?.documents?.mapNotNull { it.toObjectSafe(DuelRoundDoc::class.java) } ?: emptyList())
-            }
-        awaitClose { reg.remove() }
-    }
-
-    /** Records this player's own answer for a round. Only their side's two fields are written, so it can never
-     *  overwrite the opponent's answer (and the rules would refuse it if it tried). */
-    suspend fun writeDuelAnswer(duelId: String, roundIndex: Int, isPlayer1: Boolean, answerMs: Long, correct: Int) {
-        val side = if (isPlayer1) "player1" else "player2"
-        db.collection("duels").document(duelId).collection("rounds").document(roundIndex.toString())
-            .update(mapOf("${side}AnswerMs" to answerMs, "${side}Correct" to correct)).await()
-    }
-
-    suspend fun updateDuel(duelId: String, updates: Map<String, Any>) {
-        db.collection("duels").document(duelId).update(updates).await()
-    }
-
-    // ── Duel challenges (DUEL-CHALLENGE-CONTRACT.md; shareable, played any time) ──────────────────────────────────
-    // `dc/{cid}` holds a mode, a size, a count, times and a random hash; `dc/{cid}/results/{pid}` one score per player.
-    // No account id, code, question or plaintext name is written: names are sealed with a key made from the code. The
-    // live matchmaking duels and their ratings are separate collections that this section never reads or writes.
-
-    /** What reading one challenge gave: the challenge, "no such challenge", or "couldn't reach it" (offline, no cache). */
-    sealed class DcRead {
-        data class Found(val challenge: com.holysteps.app.data.DcChallenge) : DcRead()
-        object NotFound : DcRead()
-        object Offline : DcRead()
-    }
-
-    /** What happened to a result's batch: posted, accepted for later (offline queue), or refused for good. */
-    enum class DcPost { POSTED, QUEUED, REJECTED }
-
-    private fun dcNow() = runCatching { com.holysteps.app.data.PlanClock.now() }.getOrDefault(System.currentTimeMillis())
-    private fun dcTs(ms: Long) = com.google.firebase.Timestamp(java.util.Date(ms))
-
-    private fun dcParse(code: String, d: DocumentSnapshot): com.holysteps.app.data.DcChallenge? {
-        if (!d.exists()) return null
-        val mode = d.getString("mode")?.takeIf { it in com.holysteps.app.data.DuelChallenge.MODES } ?: return null
-        val key = com.holysteps.app.data.PairCrypto.key(code, com.holysteps.app.data.DuelChallenge.keyDoc(d.id))
-        val cn = com.holysteps.app.data.PairCrypto.open(key, d.getString("box"), com.holysteps.app.data.DuelChallenge.docPath(d.id))?.optString("cn").orEmpty()
-        return com.holysteps.app.data.DcChallenge(d.id, mode, (d.getLong("pv") ?: 1L).toInt(), (d.getLong("max") ?: 0L).toInt(),
-            (d.getLong("players") ?: 0L).toInt(), d.getTimestamp("exp")?.toDate()?.time ?: 0L, cn)
-    }
-
-    /** Makes the challenge document. The name is sealed; returns the `exp` (ms) written. */
-    suspend fun createDuelChallenge(code: String, mode: String, max: Int, hostName: String, creatorToken: String): Long {
-        val dc = com.holysteps.app.data.DuelChallenge
-        val cid = dc.cid(code)
-        val key = com.holysteps.app.data.PairCrypto.key(code, dc.keyDoc(cid))
-        val box = com.holysteps.app.data.PairCrypto.seal(key, org.json.JSONObject().put("cn", hostName), dc.docPath(cid))
-        val now = dcNow()
-        val expMs = dc.expFor(now)
-        val fields = dc.challengeFields(mode, max, dc.ah(creatorToken), box, now, expMs).toMutableMap<String, Any>()
-        fields["exp"] = dcTs(expMs)
-        db.collection("dc").document(cid).set(fields).await()
-        return expMs
-    }
-
-    /** One read of a challenge (the cache answers offline when the phone has seen it). */
-    suspend fun getDuelChallenge(code: String): DcRead {
-        val cid = com.holysteps.app.data.DuelChallenge.cid(code)
-        return try {
-            val snap = db.collection("dc").document(cid).get().await()
-            dcParse(code, snap)?.let { DcRead.Found(it) } ?: DcRead.NotFound
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (_: Exception) { DcRead.Offline }
-    }
-
-    /** The challenge document, live (players, size, exp). Null while it can't be read. */
-    fun observeDuelChallenge(code: String): Flow<com.holysteps.app.data.DcChallenge?> = callbackFlow {
-        val cid = com.holysteps.app.data.DuelChallenge.cid(code)
-        val reg = db.collection("dc").document(cid).addSnapshotListener { snap, err ->
-            if (err != null) { Log.w(TAG, "observeDuelChallenge: ${err.code}"); return@addSnapshotListener }
-            trySend(snap?.let { dcParse(code, it) })
-        }
-        awaitClose { reg.remove() }
-    }
-
-    /** The leaderboard, live: shown rows only (`hid == false`), best score first, then the quicker time; up to 50. */
-    fun observeDuelResults(code: String): Flow<List<com.holysteps.app.data.DuelChallenge.Row>> = callbackFlow {
-        val dc = com.holysteps.app.data.DuelChallenge
-        val cid = dc.cid(code)
-        val key = com.holysteps.app.data.PairCrypto.key(code, dc.keyDoc(cid))
-        val reg = db.collection("dc").document(cid).collection("results").whereEqualTo("hid", false)
-            .orderBy("s", Query.Direction.DESCENDING).orderBy("ms", Query.Direction.ASCENDING).limit(50)
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "observeDuelResults: ${err.code}"); return@addSnapshotListener }
-                val now = dcNow()
-                val rows = snap?.documents.orEmpty().mapNotNull { d ->
-                    // TTL can lag a day: a row past its `exp` is ignored.
-                    if ((d.getTimestamp("exp")?.toDate()?.time ?: Long.MAX_VALUE) <= now) return@mapNotNull null
-                    val name = com.holysteps.app.data.PairCrypto.open(key, d.getString("box"), dc.resultPath(cid, d.id))?.optString("n").orEmpty()
-                    com.holysteps.app.data.DuelChallenge.Row(d.id, (d.getLong("s") ?: 0L).toInt(), d.getLong("ms") ?: 0L, (d.getLong("c") ?: 0L).toInt(), d.getBoolean("t") ?: false, name, d.getLong("at") ?: 0L)
-                }
-                trySend(dc.sortRows(rows))
-            }
-        awaitClose { reg.remove() }
-    }
-
-    /** True/false when the phone can tell whether this player's result is already on the server; null when it can't. */
-    suspend fun duelResultExists(cid: String, pid: String): Boolean? = try {
-        db.collection("dc").document(cid).collection("results").document(pid).get().await().exists()
-    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-
-    /**
-     * Posts one result: the result document and the challenge's counter (+1) in ONE batch (the hard cap without a
-     * query). Offline, Firestore keeps the batch and sends it later: this returns QUEUED after a short wait, and
-     * [onSettled] tells the final outcome when the batch finishes. A refusal (full, closed, already there) is REJECTED.
-     */
-    suspend fun postDuelResult(
-        code: String, expMs: Long, name: String, s: Int, ms: Long, c: Int, playerToken: String, onSettled: (DcPost) -> Unit,
-    ): DcPost {
-        val dc = com.holysteps.app.data.DuelChallenge
-        val cid = dc.cid(code)
-        val pid = dc.pid(cid, playerToken)
-        val key = com.holysteps.app.data.PairCrypto.key(code, dc.keyDoc(cid))
-        val box = com.holysteps.app.data.PairCrypto.seal(key, org.json.JSONObject().put("n", name), dc.resultPath(cid, pid))
-        val fields = dc.resultFields(false, s, ms, c, box, dcNow(), expMs).toMutableMap<String, Any>()
-        fields["exp"] = dcTs(expMs)
-        val dcRef = db.collection("dc").document(cid)
-        val task = db.batch()
-            .set(dcRef.collection("results").document(pid), fields)
-            .update(dcRef, mapOf("players" to FieldValue.increment(1), "last" to pid))
-            .commit()
-        fun outcome(t: com.google.android.gms.tasks.Task<Void>): DcPost {
-            if (t.isSuccessful) return DcPost.POSTED
-            val code2 = (t.exception as? com.google.firebase.firestore.FirebaseFirestoreException)?.code
-            return when (code2) {
-                com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED,
-                com.google.firebase.firestore.FirebaseFirestoreException.Code.FAILED_PRECONDITION,
-                com.google.firebase.firestore.FirebaseFirestoreException.Code.ALREADY_EXISTS,
-                com.google.firebase.firestore.FirebaseFirestoreException.Code.NOT_FOUND -> DcPost.REJECTED
-                else -> DcPost.QUEUED
-            }
-        }
-        task.addOnCompleteListener { onSettled(outcome(it)) }
-        return try {
-            kotlinx.coroutines.withTimeout(6_000L) { task.await() }
-            DcPost.POSTED
-        } catch (e: kotlinx.coroutines.TimeoutCancellationException) { DcPost.QUEUED }
-        catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (_: Exception) { outcome(task) }
-    }
-
-    /** Host only: hides one player's row for everyone. The creator token goes in a create-only proof in the same batch. */
-    suspend fun hideDuelResult(cid: String, pid: String, creatorToken: String) {
-        val dcRef = db.collection("dc").document(cid)
-        db.batch()
-            .set(dcRef.collection("proofs").document(pid), mapOf("t" to creatorToken))
-            .update(dcRef.collection("results").document(pid), "hid", true)
-            .commit().await()
-    }
 
     // ── Family Faith Relay ───────────────────────────────────────────────────
     // Sealed: the family's name in meta; baton order, holder and streak in one state doc; the baton log as items (30 days).
@@ -856,7 +334,7 @@ class FirebaseRepository {
         }.onStart { runCatching { openedGroup(familyId, currentUid()) } }
 
     fun observeMyFamilyRelays(uid: String): Flow<List<FaithLeagueSummary>> =
-        summaries(uid, "family") { "relay" }.movingLegacy { moveMyLegacyRelays(uid) }
+        summaries(uid, "family") { "relay" }
 
     /** The baton fields (currentHolderIndex, streakDays, lastBatonPassAt, lastBatonPassDate) or the name. */
     suspend fun updateFamilyRelay(familyId: String, updates: Map<String, Any>) {
@@ -879,155 +357,6 @@ class FirebaseRepository {
             items.map { com.holysteps.app.data.DocJson.fromJson(it.data, BatonLogEntryDoc::class.java) }.sortedByDescending { it.passedAt }
         }
 
-    private suspend fun moveMyLegacyRelays(uid: String) = moveLegacy("familyRelays", uid) { d ->
-        val old = d.toObjectSafe(FamilyRelayDoc::class.java) ?: return@moveLegacy
-        val myName = old.memberNames.getOrNull(old.memberUids.indexOf(uid)).orEmpty().ifBlank { myName() }
-        val gid = sealedGroups.moveLegacy("familyRelays", d.id, uid, "family", "RELAY", 2, old.createdBy) {
-            json("name" to old.name, "createdAt" to old.createdAt) to json("name" to myName)
-        } ?: return@moveLegacy
-        if (sealedGroups.read(gid)?.meta == null) return@moveLegacy
-        if (sealedGroups.readMembers(gid)[uid]?.data == null) runCatching { sealedGroups.writeCard(gid, uid, json("name" to myName)) }
-        val sid = batonId(gid) ?: return@moveLegacy
-        if (sealedGroups.readState(gid)[sid] == null) {
-            sealedGroups.setState(gid, sid, json("t" to "baton", "order" to org.json.JSONArray(old.memberUids), "currentHolderIndex" to old.currentHolderIndex,
-                "streakDays" to old.streakDays, "lastBatonPassAt" to old.lastBatonPassAt, "lastBatonPassDate" to old.lastBatonPassDate), 400.0)
-            val log = runCatching { d.reference.collection("batonLog").orderBy("passedAt", Query.Direction.DESCENDING).limit(30).get().await().documents }.getOrDefault(emptyList())
-            for (e in log) e.toObjectSafe(BatonLogEntryDoc::class.java)?.let { b ->
-                sealedGroups.copyLegacyItem(gid, "baton", e.id, com.holysteps.app.data.DocJson.toJson(b), b.passedAt, 30.0, mine = false)
-            }
-        }
-    }
-
-    // ── Active Partner Coaching ──────────────────────────────────────────────
-
-    suspend fun createPartnerLink(uid: String, ownerName: String): Pair<String, String> {
-        val ref = db.collection("partnerLinks").document()
-        val code = com.holysteps.app.data.generateInviteCode("LINK")
-        ref.set(
-            PartnerLinkDoc(
-                // Names are sealed in cards/{uid} with the pairing key (1.4.392); the link holds none.
-                ownerUid = uid, ownerName = "", partnerUid = "", status = "PENDING",
-                inviteCode = code, createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()
-            )
-        ).await()
-        createInviteCode(code, "partnerLink", ref.id)
-        pendingCardName[ref.id] = ownerName
-        return ref.id to code
-    }
-
-    /** Names waiting for the pairing key to be stored on this phone (it is, right after create/accept). */
-    private val pendingCardName = java.util.concurrent.ConcurrentHashMap<String, String>()
-
-    /** This person's sealed name card on a partner link (PairCrypto key), and the plaintext names blanked. */
-    private suspend fun sealPartnerNames(linkId: String, uid: String, doc: PartnerLinkDoc) {
-        val key = com.holysteps.app.data.PairKeys.key(app, linkId) ?: return
-        val ref = db.collection("partnerLinks").document(linkId)
-        val name = pendingCardName[linkId] ?: (if (doc.ownerUid == uid) doc.ownerName else doc.partnerName).ifBlank { myName() }
-        val card = ref.collection("cards").document(uid)
-        if (runCatching { card.get().await().exists() }.getOrDefault(true).not()) {
-            runCatching { card.set(mapOf("v" to 2, "kid" to 0, "box" to com.holysteps.app.data.PairCrypto.seal(key, json("name" to name), "partnerLinks/$linkId/cards/$uid"),
-                "at" to System.currentTimeMillis())).await(); pendingCardName.remove(linkId) }
-        }
-        if (doc.ownerName.isNotEmpty() || doc.partnerName.isNotEmpty())
-            runCatching { ref.update(mapOf("ownerName" to "", "partnerName" to "", "updatedAt" to System.currentTimeMillis())).await() }
-    }
-
-    private suspend fun partnerCardNames(linkId: String): Map<String, String> {
-        val key = com.holysteps.app.data.PairKeys.key(app, linkId) ?: return emptyMap()
-        return runCatching { db.collection("partnerLinks").document(linkId).collection("cards").get().await().documents.associate { d ->
-            d.id to com.holysteps.app.data.PairCrypto.open(key, d.getString("box"), "partnerLinks/$linkId/cards/${d.id}")?.optString("name").orEmpty() } }.getOrDefault(emptyMap())
-    }
-
-    suspend fun acceptPartnerLink(uid: String, partnerName: String, code: String): String? {
-        val invite = resolveInviteCode(code) ?: return null
-        if (invite.type != "partnerLink") return null
-        db.collection("partnerLinks").document(invite.targetId)
-            .update(mapOf("partnerUid" to uid, "partnerName" to "", "status" to "ACCEPTED", "updatedAt" to System.currentTimeMillis()))
-            .await()
-        pendingCardName[invite.targetId] = partnerName
-        return invite.targetId
-    }
-
-    fun observeMyPartnerLinks(uid: String): Flow<List<Pair<String, PartnerLinkDoc>>> = callbackFlow {
-        // Two single-field listeners (she owns a link, or she's the partner on one) instead of one OR query. An OR query
-        // paired with the "uid in [ownerUid, partnerUid]" read rule isn't provably safe to Firestore, so it's rejected as
-        // a list — and because the old listener swallowed that error, the screen spun forever. Each equality query here is
-        // allowed by the rule and needs no composite index; on error we still emit so the UI never hangs on a spinner.
-        val byOwner = HashMap<String, PartnerLinkDoc>()
-        val byPartner = HashMap<String, PartnerLinkDoc>()
-        val names = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
-        fun emitMerged() {
-            val merged = LinkedHashMap<String, PartnerLinkDoc>()
-            merged.putAll(byOwner); merged.putAll(byPartner)
-            trySend(merged.map { (id, d) ->
-                val n = names[id].orEmpty()
-                id to d.copy(ownerName = n[d.ownerUid]?.takeIf { it.isNotBlank() } ?: d.ownerName, partnerName = n[d.partnerUid]?.takeIf { it.isNotBlank() } ?: d.partnerName)
-            })
-            // Seal my name and read theirs (names live only in the sealed cards).
-            for ((id, d) in merged) launch {
-                runCatching { sealPartnerNames(id, uid, d) }
-                val got = partnerCardNames(id)
-                if (got.isNotEmpty() && got != names[id]) { names[id] = got; emitMerged() }
-            }
-        }
-        val col = db.collection("partnerLinks")
-        val regOwner = col.whereEqualTo("ownerUid", uid).addSnapshotListener { snap, err ->
-            if (err != null) { Log.w(TAG, "observeMyPartnerLinks(owner)", err); emitMerged(); return@addSnapshotListener }
-            byOwner.clear(); snap?.documents?.forEach { d -> d.toObjectSafe(PartnerLinkDoc::class.java)?.let { byOwner[d.id] = it } }
-            emitMerged()
-        }
-        val regPartner = col.whereEqualTo("partnerUid", uid).addSnapshotListener { snap, err ->
-            if (err != null) { Log.w(TAG, "observeMyPartnerLinks(partner)", err); emitMerged(); return@addSnapshotListener }
-            byPartner.clear(); snap?.documents?.forEach { d -> d.toObjectSafe(PartnerLinkDoc::class.java)?.let { byPartner[d.id] = it } }
-            emitMerged()
-        }
-        awaitClose { regOwner.remove(); regPartner.remove() }
-    }
-
-    suspend fun updatePartnerLinkStatus(linkId: String, status: String) {
-        db.collection("partnerLinks").document(linkId)
-            .update(mapOf("status" to status, "updatedAt" to System.currentTimeMillis())).await()
-    }
-
-    // The tip and any numbers she chose to share are sealed with the pairing key (see PairCrypto): Firestore only
-    // ever holds the sealed box and when it was written.
-    private fun tipContext(linkId: String, dateKey: String) = "holysteps-tip-v1|$linkId|$dateKey"
-
-    suspend fun writeDailyTip(linkId: String, dateKey: String, tip: PartnerDailyTipDoc, key: ByteArray) {
-        val o = org.json.JSONObject()
-            .put("tipText", tip.tipText).put("cyclePhaseLabel", tip.cyclePhaseLabel).put("sharePredictions", tip.sharePredictions)
-            .put("daysToPeriod", tip.daysToPeriod).put("fertileLevel", tip.fertileLevel).put("pregnancyWeek", tip.pregnancyWeek)
-        db.collection("partnerLinks").document(linkId).collection("dailyTips").document(dateKey)
-            .set(mapOf("box" to com.holysteps.app.data.PairCrypto.seal(key, o, tipContext(linkId, dateKey)), "generatedAt" to tip.generatedAt,
-                "exp" to sealedGroups.exp(30.0))).await()
-    }
-
-    private fun openTip(linkId: String, d: com.google.firebase.firestore.DocumentSnapshot, key: ByteArray): PartnerDailyTipDoc? {
-        val o = com.holysteps.app.data.PairCrypto.open(key, d.getString("box"), tipContext(linkId, d.id)) ?: return null
-        return PartnerDailyTipDoc(
-            tipText = o.optString("tipText"), cyclePhaseLabel = o.optString("cyclePhaseLabel"),
-            generatedAt = d.getLong("generatedAt") ?: 0L, sharePredictions = o.optBoolean("sharePredictions"),
-            daysToPeriod = o.optInt("daysToPeriod", -1), fertileLevel = o.optString("fertileLevel"), pregnancyWeek = o.optInt("pregnancyWeek"))
-    }
-
-    fun observeDailyTip(linkId: String, dateKey: String, key: ByteArray): Flow<PartnerDailyTipDoc?> = callbackFlow {
-        val reg = db.collection("partnerLinks").document(linkId).collection("dailyTips").document(dateKey)
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "observeDailyTip", err); trySend(null); return@addSnapshotListener }
-                trySend(snap?.takeIf { it.exists() }?.let { openTip(linkId, it, key) })
-            }
-        awaitClose { reg.remove() }
-    }
-
-    fun observeTipHistory(linkId: String, key: ByteArray, limit: Long = 14): Flow<List<PartnerDailyTipDoc>> = callbackFlow {
-        val reg = db.collection("partnerLinks").document(linkId).collection("dailyTips")
-            .orderBy("generatedAt", Query.Direction.DESCENDING).limit(limit)
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "observeTipHistory", err); trySend(emptyList()); return@addSnapshotListener }
-                trySend(snap?.documents?.mapNotNull { openTip(linkId, it, key) } ?: emptyList())
-            }
-        awaitClose { reg.remove() }
-    }
 
     // ── Cycle Circles ─────────────────────────────────────────────────────────
     // Sealed: the circle's name in meta; posts as items (90 days). A named post carries the author's uid and name
@@ -1045,7 +374,7 @@ class FirebaseRepository {
     }
 
     fun observeMyCycleCircles(uid: String): Flow<List<FaithLeagueSummary>> =
-        summaries(uid, "cycle") { "circle" }.movingLegacy { moveMyLegacyCircles(uid) }
+        summaries(uid, "cycle") { "circle" }
 
     fun observeCycleCircle(circleId: String): Flow<CycleCircleDoc?> =
         kotlinx.coroutines.flow.combine(sealedGroups.observe(circleId), sealedGroups.observeMembers(circleId)) { g, cards ->
@@ -1084,33 +413,6 @@ class FirebaseRepository {
 
     suspend fun deletePost(circleId: String, postId: String) { sealedGroups.deleteItem(circleId, postId) }
 
-    private suspend fun moveMyLegacyCircles(uid: String) = moveLegacy("cycleCircles", uid) { d ->
-        val old = d.toObjectSafe(CycleCircleDoc::class.java) ?: return@moveLegacy
-        val myName = old.memberNames.getOrNull(old.memberUids.indexOf(uid)).orEmpty().ifBlank { myName() }
-        val gid = sealedGroups.moveLegacy("cycleCircles", d.id, uid, "cycle", "CIRCLE", 1, old.moderatorUid) {
-            json("name" to old.name, "createdAt" to old.createdAt) to json("name" to myName)
-        } ?: return@moveLegacy
-        if (sealedGroups.read(gid)?.meta == null) return@moveLegacy
-        if (sealedGroups.readMembers(gid)[uid]?.data == null) runCatching { sealedGroups.writeCard(gid, uid, json("name" to myName)) }
-        val mineAnon = runCatching { d.reference.collection("postOwners").whereEqualTo("uid", uid).get().await().documents.map { it.id }.toSet() }.getOrDefault(emptySet())
-        val named = runCatching { d.reference.collection("posts").whereEqualTo("authorUid", uid).get().await().documents }.getOrDefault(emptyList())
-        val anon = mineAnon.mapNotNull { id -> runCatching { d.reference.collection("posts").document(id).get().await() }.getOrNull()?.takeIf { it.exists() } }
-        val posts = named + anon
-        for (p in posts) {
-            val post = p.toObjectSafe(CycleCirclePostDoc::class.java) ?: continue
-            // Each author moves their own posts (keeping the token that lets them delete it); others' wait for them.
-            val mine = post.authorUid == uid || p.id in mineAnon
-            if (post.hidden || !mine) continue
-            val box = if (post.pseudonym.isNotBlank()) json("pseudonym" to post.pseudonym, "text" to post.text, "createdAt" to post.createdAt, "flagged" to post.flagged)
-                else json("authorUid" to post.authorUid, "authorName" to post.authorName, "text" to post.text, "createdAt" to post.createdAt, "flagged" to post.flagged)
-            sealedGroups.copyLegacyItem(gid, "post", p.id, box, post.createdAt, 90.0, mine)
-            // My own plaintext goes once it is sealed in the new circle (the purge removes the rest later).
-            if (mine && com.holysteps.app.data.SealedKeys.flag(app, "copied:$gid/${p.id}")) {
-                runCatching { p.reference.delete().await() }
-                if (p.id in mineAnon) runCatching { d.reference.collection("postOwners").document(p.id).delete().await() }
-            }
-        }
-    }
 
     // ── Habit Circles ─────────────────────────────────────────────────────────
     // Sealed: the habit, name, emoji and the rest of HabitCircleDoc in meta; each member's card (name, figure);
@@ -1137,10 +439,10 @@ class FirebaseRepository {
         return try {
             val gid = sealedGroups.join(uid, inv, com.holysteps.app.data.DocJson.toJson(HabitMemberDoc(displayName, System.currentTimeMillis(), figure)).put("name", displayName), "habit")
             if (gid == null) HabitJoinResult.NotFound else HabitJoinResult.Joined(gid)
-        } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+        } catch (e: com.holysteps.app.data.relay.RelayApi.RelayError) {
             Log.w(TAG, "joinHabitCircleByCode", e)
-            if (e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) HabitJoinResult.Full else HabitJoinResult.Failed
-        }
+            if (e.code == 409) HabitJoinResult.Full else HabitJoinResult.Failed
+        } catch (e: Exception) { Log.w(TAG, "joinHabitCircleByCode", e); HabitJoinResult.Failed }
     }
 
     /**
@@ -1212,7 +514,7 @@ class FirebaseRepository {
         sealedGroups.observeMine(uid, "habit").map { list ->
             list.mapNotNull { g -> g.meta?.let { m -> g.gid to com.holysteps.app.data.DocJson.fromJson(m, HabitCircleDoc::class.java,
                 mapOf("memberUids" to g.memberUids, "inviteCode" to shareable(g), "ownerUid" to g.ownerUid)) } }.sortedBy { it.second.createdAt }
-        }.movingLegacy { moveMyLegacyHabits(uid) }
+        }
 
     fun observeHabitMembers(circleId: String): Flow<Map<String, HabitMemberDoc>> =
         sealedGroups.observeMembers(circleId).map { cards ->
@@ -1248,9 +550,7 @@ class FirebaseRepository {
     /** One check-in per member per day (the item id is an opaque tag of date and member). False if it already existed. */
     suspend fun habitCheckIn(circleId: String, checkin: HabitCheckinDoc): Boolean {
         val id = checkinItemId(circleId, checkin.date, checkin.uid) ?: return false
-        val ref = db.collection("sg").document(circleId).collection("items").document(id)
-        val exists = try { ref.get().await().exists() } catch (_: Exception) { false }
-        if (exists) return false
+        if (com.holysteps.app.data.relay.RelayGroups.get(app, circleId)?.items?.containsKey(id) == true) return false
         sealedGroups.addItem(circleId, "checkin", com.holysteps.app.data.DocJson.toJson(checkin), checkinTtl(circleId), authorToken = true, id = id)
         return true
     }
@@ -1264,352 +564,10 @@ class FirebaseRepository {
     suspend fun sendHabitCheer(circleId: String, cheer: HabitCheerDoc) {
         // One cheer per sender → recipient per day (the item id), so it can't be spammed.
         val id = sealedGroups.tag(circleId, "cheer", cheer.date, cheer.fromUid, cheer.toUid) ?: return
-        val ref = db.collection("sg").document(circleId).collection("items").document(id)
-        if (runCatching { ref.get().await().exists() }.getOrDefault(false)) return
+        if (com.holysteps.app.data.relay.RelayGroups.get(app, circleId)?.items?.containsKey(id) == true) return
         sealedGroups.addItem(circleId, "cheer", com.holysteps.app.data.DocJson.toJson(cheer), 7.0, authorToken = false, id = id)
     }
 
-    private suspend fun moveMyLegacyHabits(uid: String) = moveLegacy("habitCircles", uid) { d ->
-        val old = d.toObjectSafe(HabitCircleDoc::class.java) ?: return@moveLegacy
-        val me = runCatching { d.reference.collection("members").document(uid).get().await().toObjectSafe(HabitMemberDoc::class.java) }.getOrNull()
-            ?: HabitMemberDoc(myName(), System.currentTimeMillis(), 0)
-        val card = com.holysteps.app.data.DocJson.toJson(me).put("name", me.displayName)
-        val gid = sealedGroups.moveLegacy("habitCircles", d.id, uid, "habit", "HABIT", 0, old.ownerUid) {
-            com.holysteps.app.data.DocJson.toJson(old, skip = habitSkip) to card
-        } ?: return@moveLegacy
-        if (sealedGroups.read(gid)?.meta == null) return@moveLegacy
-        if (sealedGroups.readMembers(gid)[uid]?.data == null) runCatching { sealedGroups.writeCard(gid, uid, card) }
-        val ttl = checkinTtl(gid)
-        val since = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(System.currentTimeMillis() - ((ttl - 30) * 86_400_000L).toLong()))
-        // My own check-ins (with their notes) move into the sealed circle, then the plaintext goes.
-        val mine = runCatching { d.reference.collection("checkins").whereEqualTo("uid", uid).get().await().documents }.getOrDefault(emptyList())
-        for (c in mine) {
-            val ci = c.toObjectSafe(HabitCheckinDoc::class.java) ?: continue
-            if (ci.date >= since) {
-                val id = checkinItemId(gid, ci.date, uid) ?: continue
-                val ref = db.collection("sg").document(gid).collection("items").document(id)
-                if (!runCatching { ref.get().await().exists() }.getOrDefault(false))
-                    sealedGroups.addItem(gid, "checkin", com.holysteps.app.data.DocJson.toJson(ci), ttl, authorToken = true, id = id)
-            }
-            runCatching { c.reference.delete().await() }
-        }
-        runCatching { d.reference.collection("progress").document(uid).get().await().toObjectSafe(com.holysteps.app.data.HabitProgressDoc::class.java) }.getOrNull()?.let {
-            setHabitProgress(gid, uid, it); runCatching { d.reference.collection("progress").document(uid).delete().await() }
-        }
-    }
-
-    // ── Accountability partner ────────────────────────────────────────────────
-    // Two people, one pairing document, one small "shares" document each (only the items that person chose to
-    // show), and a short message feed. See AccountabilityPartner.kt and the accountabilityPairs rules.
-
-    sealed class PartnerJoinResult {
-        data class Joined(val pairId: String) : PartnerJoinResult()
-        object NotFound : PartnerJoinResult()
-        object Own : PartnerJoinResult()
-        /** Already paired, or the invitation was ended — the rules answer both the same way. */
-        object Unavailable : PartnerJoinResult()
-        object Failed : PartnerJoinResult()
-    }
-
-    private fun pairs() = db.collection("accountabilityPairs")
-
-    suspend fun createPartnerPair(uid: String): Pair<String, String> {
-        val ref = pairs().document()
-        val code = com.holysteps.app.data.generateInviteCode("PAIR")
-        ref.set(mapOf("memberUids" to listOf(uid), "ownerUid" to uid, "inviteCode" to code, "createdAt" to System.currentTimeMillis())).await()
-        try {
-            createInviteCode(code, "accountabilityPair", ref.id)
-        } catch (e: Exception) {
-            runCatching { ref.delete().await() }   // a pair nobody can join is no use; don't leave it behind
-            throw e
-        }
-        return ref.id to code
-    }
-
-    suspend fun joinPartnerPairByCode(uid: String, code: String): PartnerJoinResult {
-        val invite = resolveInviteCode(code) ?: return PartnerJoinResult.NotFound
-        if (invite.type != "accountabilityPair") return PartnerJoinResult.NotFound
-        // v2 invites name no creator: "your own code" is a pair this person already reads and is alone in.
-        if (invite.createdBy == uid) return PartnerJoinResult.Own
-        val ref = pairs().document(invite.targetId)
-        val members = try {
-            ref.get().await().toObjectSafe(com.holysteps.app.data.PairDoc::class.java)?.memberUids
-        } catch (_: Exception) { null }       // not a member yet: the rules don't let non-members read it
-        if (members != null && members == listOf(uid)) return PartnerJoinResult.Own
-        if (members?.contains(uid) == true) return PartnerJoinResult.Joined(invite.targetId)
-        return try {
-            ref.update("memberUids", FieldValue.arrayUnion(uid)).await()
-            PartnerJoinResult.Joined(invite.targetId)
-        } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
-            Log.w(TAG, "joinPartnerPairByCode", e)
-            if (e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED ||
-                e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.NOT_FOUND) PartnerJoinResult.Unavailable
-            else PartnerJoinResult.Failed
-        }
-    }
-
-    /** Removes this person's shared data, then leaves. The last person out also clears the messages and the pairing. */
-    suspend fun leavePartnerPair(uid: String, pairId: String) {
-        val ref = pairs().document(pairId)
-        runCatching { ref.collection("shares").document(uid).delete().await() }
-        val doc = try { ref.get().await().toObjectSafe(com.holysteps.app.data.PairDoc::class.java) }
-        catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
-            if (e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) return   // already gone / not a member
-            throw e
-        }
-        if (doc == null) return
-        if (doc.memberUids.all { it == uid }) {
-            runCatching { ref.collection("messages").get().await().documents.forEach { it.reference.delete().await() } }
-            ref.delete().await()
-        } else {
-            ref.update("memberUids", FieldValue.arrayRemove(uid)).await()
-        }
-    }
-
-    fun observePartnerPair(pairId: String): Flow<com.holysteps.app.data.PairDoc?> = callbackFlow {
-        val reg = pairs().document(pairId).addSnapshotListener { snap, err ->
-            if (err != null) {
-                Log.w(TAG, "observePartnerPair", err)
-                // Losing access means the pairing was ended (or this person was removed from it).
-                if ((err as? com.google.firebase.firestore.FirebaseFirestoreException)?.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) trySend(null)
-                return@addSnapshotListener
-            }
-            trySend(snap?.takeIf { it.exists() }?.toObjectSafe(com.holysteps.app.data.PairDoc::class.java))
-        }
-        awaitClose { reg.remove() }
-    }
-
-    // What partners share and say is sealed with the pairing key from the invite (see PairCrypto). Firestore keeps
-    // the sealed box, who wrote it and when; never the name, the numbers, the kind of message or its words.
-    private fun shareContext(pairId: String, uid: String) = "holysteps-share-v1|$pairId|$uid"
-    private fun messageContext(pairId: String, id: String) = "holysteps-msg-v1|$pairId|$id"
-
-    fun observePartnerShares(pairId: String, key: ByteArray): Flow<Map<String, com.holysteps.app.data.PartnerShareDoc>> = callbackFlow {
-        val reg = pairs().document(pairId).collection("shares").addSnapshotListener { snap, err ->
-            if (err != null) { Log.w(TAG, "observePartnerShares", err); trySend(emptyMap()); return@addSnapshotListener }
-            trySend(snap?.documents?.mapNotNull { d ->
-                val o = com.holysteps.app.data.PairCrypto.open(key, d.getString("box"), shareContext(pairId, d.id)) ?: return@mapNotNull null
-                d.id to com.holysteps.app.data.PartnerShareDoc(
-                    displayName = o.optString("displayName"), updatedAt = d.getLong("updatedAt") ?: 0L,
-                    streakStart = if (o.has("streakStart")) o.getLong("streakStart") else null,
-                    lastCheckIn = o.optString("lastCheckIn").takeIf { it.isNotBlank() })
-            }?.toMap() ?: emptyMap())
-        }
-        awaitClose { reg.remove() }
-    }
-
-    private fun openMessage(pairId: String, d: com.google.firebase.firestore.DocumentSnapshot, key: ByteArray): com.holysteps.app.data.PartnerMessageDoc? {
-        val o = com.holysteps.app.data.PairCrypto.open(key, d.getString("box"), messageContext(pairId, d.id)) ?: return null
-        return com.holysteps.app.data.PartnerMessageDoc(fromUid = d.getString("fromUid").orEmpty(), kind = o.optString("kind"),
-            text = o.optString("text"), createdAt = d.getLong("createdAt") ?: 0L)
-    }
-
-    fun observePartnerMessages(pairId: String, key: ByteArray): Flow<List<com.holysteps.app.data.PartnerMessageDoc>> = callbackFlow {
-        val reg = pairs().document(pairId).collection("messages")
-            .orderBy("createdAt", Query.Direction.DESCENDING).limit(com.holysteps.app.data.PARTNER_FEED_SIZE.toLong())
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "observePartnerMessages", err); trySend(emptyList()); return@addSnapshotListener }
-                trySend(snap?.documents?.mapNotNull { openMessage(pairId, it, key) } ?: emptyList())
-            }
-        awaitClose { reg.remove() }
-    }
-
-    /** Replaces this person's shared document, so anything they switched off disappears from it. */
-    suspend fun publishPartnerShare(pairId: String, uid: String, fields: Map<String, Any>, key: ByteArray) {
-        val o = org.json.JSONObject(); fields.filterKeys { it != "updatedAt" }.forEach { (k, v) -> o.put(k, v) }
-        pairs().document(pairId).collection("shares").document(uid)
-            .set(mapOf("box" to com.holysteps.app.data.PairCrypto.seal(key, o, shareContext(pairId, uid)), "updatedAt" to (fields["updatedAt"] ?: System.currentTimeMillis()))).await()
-    }
-
-    suspend fun deletePartnerShare(pairId: String, uid: String) {
-        pairs().document(pairId).collection("shares").document(uid).delete().await()
-    }
-
-    /** One message per sender, kind and hour (the document id), so a partner can't be flooded. Returns false if one
-     *  of this kind was already sent this hour. */
-    suspend fun sendPartnerMessage(pairId: String, msg: com.holysteps.app.data.PartnerMessageDoc, key: ByteArray): Boolean {
-        val id = com.holysteps.app.data.partnerMessageId(msg.fromUid, com.holysteps.app.data.PairCrypto.tag(key, msg.kind), msg.createdAt)
-        val ref = pairs().document(pairId).collection("messages").document(id)
-        val box = com.holysteps.app.data.PairCrypto.seal(key, org.json.JSONObject().put("kind", msg.kind).put("text", msg.text), messageContext(pairId, id))
-        return try {
-            ref.set(mapOf("fromUid" to msg.fromUid, "box" to box, "createdAt" to msg.createdAt, "exp" to sealedGroups.exp(30.0))).await()
-            true
-        } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
-            if (e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) false else throw e
-        }
-    }
-
-    /** Messages newer than [sinceMs], for the background check. */
-    suspend fun partnerMessagesSince(pairId: String, sinceMs: Long, key: ByteArray): List<com.holysteps.app.data.PartnerMessageDoc> =
-        pairs().document(pairId).collection("messages")
-            .whereGreaterThan("createdAt", sinceMs).orderBy("createdAt").limit(20).get().await()
-            .documents.mapNotNull { openMessage(pairId, it, key) }
-
-    // ── Testimony & Prayer Wall (public feed) ───────────────────────────────────
-
-    fun observeTestimonies(limit: Long = 100): Flow<List<Pair<String, TestimonyPostDoc>>> = callbackFlow {
-        val reg = db.collection("testimonies")
-            .orderBy("createdAt", Query.Direction.DESCENDING).limit(limit)
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "observeTestimonies", err); trySend(emptyList()); return@addSnapshotListener }
-                trySend(snap?.documents?.mapNotNull { d -> d.toObjectSafe(TestimonyPostDoc::class.java)?.let { d.id to it } } ?: emptyList())
-            }
-        awaitClose { reg.remove() }
-    }
-
-    // Subpoena-free (1.4.392, CONTRACT.md 2.4-2.5): the wall stores no author uid and no who-prays-for-what. Which posts
-    // and comments are mine, and which I pray for, is known only to this phone (SealedKeys, in the encrypted backup);
-    // the post carries only the hash of a random token this phone keeps, which is the proof for edits and deletes.
-
-    private val wallLocal = kotlinx.coroutines.flow.MutableStateFlow(0)
-    private fun wallChanged() { wallLocal.value = wallLocal.value + 1 }
-    private fun postPath(id: String) = "testimonies/$id"
-    private fun commentPath(postId: String, id: String) = "testimonies/$postId/comments/$id"
-
-    fun observeMyTestimonyIds(uid: String): Flow<Set<String>> = wallLocal.map {
-        com.holysteps.app.data.SealedKeys.tokenPaths(app, "testimonies/").map { it.removePrefix("testimonies/") }.filter { '/' !in it }.toSet()
-    }.onStart { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runCatching { adoptMyWallPosts(uid) } } }
-
-    fun observeMyPraying(uid: String): Flow<Set<String>> = wallLocal.map { com.holysteps.app.data.SealedKeys.praying(app) }
-
-    fun observeMyCommentIds(uid: String, postId: String): Flow<Set<String>> = wallLocal.map {
-        com.holysteps.app.data.SealedKeys.tokenPaths(app, "testimonies/$postId/comments/").map { it.substringAfterLast('/') }.toSet()
-    }
-
-    /**
-     * Moves this account's old wall trail to the phone (CONTRACT.md 2.5 "Adopting"): each post and comment it wrote gets
-     * a token kept here and the post its hash, and the owner record that named the account is deleted in the same batch.
-     * The old "praying for" list comes to the phone and is deleted from the server.
-     */
-    private suspend fun adoptMyWallPosts(uid: String) {
-        if (uid.isBlank() || !movedThisRun.add("wall|$uid")) return
-        val exp = sealedGroups.exp(90.0)
-        for (o in runCatching { db.collection("testimonyOwners").whereEqualTo("uid", uid).limit(500).get().await().documents }.getOrDefault(emptyList())) {
-            val path = postPath(o.id)
-            val t = com.holysteps.app.data.SealedKeys.token(app, path) ?: com.holysteps.app.data.SealedKeys.newAuthorToken(app, path)
-            val ok = runCatching {
-                db.batch().update(db.collection("testimonies").document(o.id), mapOf("v" to 2, "ah" to com.holysteps.app.data.SealedCrypto.authorHash(t), "exp" to exp,
-                    "authorKey" to FieldValue.delete(), "authorUid" to FieldValue.delete())).delete(o.reference).commit().await()
-            }.isSuccess
-            // The post itself is gone: only its owner record is left to delete.
-            if (!ok) runCatching { o.reference.delete().await(); com.holysteps.app.data.SealedKeys.forgetToken(app, path) }
-        }
-        for (o in runCatching { db.collection("commentOwners").whereEqualTo("uid", uid).limit(500).get().await().documents }.getOrDefault(emptyList())) {
-            val postId = o.getString("postId") ?: continue
-            val path = commentPath(postId, o.id)
-            val t = com.holysteps.app.data.SealedKeys.token(app, path) ?: com.holysteps.app.data.SealedKeys.newAuthorToken(app, path)
-            val ok = runCatching {
-                db.batch().update(db.collection("testimonies").document(postId).collection("comments").document(o.id), mapOf("v" to 2,
-                    "ah" to com.holysteps.app.data.SealedCrypto.authorHash(t), "exp" to sealedGroups.exp(90.0), "authorKey" to FieldValue.delete(), "authorUid" to FieldValue.delete()))
-                    .delete(o.reference).commit().await()
-            }.isSuccess
-            if (!ok) runCatching { o.reference.delete().await(); com.holysteps.app.data.SealedKeys.forgetToken(app, path) }
-        }
-        val praying = runCatching { db.collection("testimonyPraying").document(uid).collection("posts").limit(500).get().await().documents }.getOrDefault(emptyList())
-        if (praying.isNotEmpty()) {
-            com.holysteps.app.data.SealedKeys.setPraying(app, com.holysteps.app.data.SealedKeys.praying(app) + praying.map { it.id })
-            for (p in praying) runCatching { p.reference.delete().await() }
-        }
-        wallChanged()
-    }
-
-    /** How long this Firebase account has existed; reports from accounts under three days old don't count
-     *  toward hiding a post (firestore.rules accountOlderThanDays). */
-    fun accountAgeMs(): Long {
-        val created = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.metadata?.creationTimestamp ?: return 0L
-        return (System.currentTimeMillis() - created).coerceAtLeast(0L)
-    }
-
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun createTestimony(uid: String, post: TestimonyPostDoc) {
-        val postRef = db.collection("testimonies").document()
-        val t = com.holysteps.app.data.SealedKeys.newAuthorToken(app, postPath(postRef.id))
-        postRef.set(wallPostFields(post, com.holysteps.app.data.SealedCrypto.authorHash(t), sealedGroups.exp(90.0))).await()
-        wallChanged()
-    }
-
-    suspend fun deleteTestimony(postId: String) {
-        val postRef = db.collection("testimonies").document(postId)
-        val t = com.holysteps.app.data.SealedKeys.token(app, postPath(postId))
-        if (t != null) {
-            db.batch().set(db.collection("wallAuth").document(postId).collection("p").document("d"), mapOf("t" to t)).delete(postRef).commit().await()
-        } else {
-            // An old post this account still owns by its owner record (not adopted yet).
-            try { db.runBatch { batch -> batch.delete(postRef); batch.delete(db.collection("testimonyOwners").document(postId)) }.await() }
-            catch (e: Exception) { postRef.delete().await() }
-        }
-        com.holysteps.app.data.SealedKeys.forgetToken(app, postPath(postId)); wallChanged()
-    }
-
-    suspend fun setTestimonyAnswered(postId: String, answered: Boolean, note: String) {
-        val postRef = db.collection("testimonies").document(postId)
-        val t = com.holysteps.app.data.SealedKeys.token(app, postPath(postId))
-        if (t == null) { postRef.update(mapOf("answered" to answered, "answeredNote" to note)).await(); return }
-        val ev = (postRef.get().await().getLong("ev") ?: 0L) + 1
-        db.batch().update(postRef, mapOf("answered" to answered, "answeredNote" to note, "ev" to ev))
-            .set(db.collection("wallAuth").document(postId).collection("p").document(ev.toString()), mapOf("t" to t)).commit().await()
-    }
-
-    /** "I'm praying": the count moves by one; who prays is kept only on this phone. */
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun togglePraying(postId: String, uid: String, currentlyPraying: Boolean) {
-        val mine = com.holysteps.app.data.SealedKeys.praying(app)
-        if (currentlyPraying && postId !in mine) return
-        db.collection("testimonies").document(postId).update("prayingCount", FieldValue.increment(if (currentlyPraying) -1 else 1)).await()
-        com.holysteps.app.data.SealedKeys.setPraying(app, if (currentlyPraying) mine - postId else mine + postId)
-        wallChanged()
-    }
-
-    /** A Report button's report, for the HolySteps team's moderation queue (firestore.rules: create-only; only the
-     *  server reads contentReports). [fields] come from ContentReports.fields. */
-    suspend fun fileReport(fields: Map<String, Any>) {
-        db.collection("contentReports").add(fields + ("createdAt" to FieldValue.serverTimestamp())).await()
-    }
-
-    /** No per-account report record any more: the report itself (contentReports) reaches the team, who hide posts. */
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun reportTestimony(postId: String, uid: String, counts: Boolean) = Unit
-
-    fun observeTestimonyComments(postId: String, limit: Long = 200): Flow<List<Pair<String, TestimonyCommentDoc>>> = callbackFlow {
-        val reg = db.collection("testimonies").document(postId).collection("comments")
-            .orderBy("createdAt", Query.Direction.ASCENDING).limit(limit)
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "observeTestimonyComments", err); trySend(emptyList()); return@addSnapshotListener }
-                trySend(snap?.documents?.mapNotNull { d -> d.toObjectSafe(TestimonyCommentDoc::class.java)?.let { d.id to it } } ?: emptyList())
-            }
-        awaitClose { reg.remove() }
-    }
-
-    /** The comment (v2: the token's hash, an expiry no later than the post's) and the post's counter in one batch. */
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun addTestimonyComment(uid: String, postId: String, comment: TestimonyCommentDoc) {
-        val postRef = db.collection("testimonies").document(postId)
-        val commentRef = postRef.collection("comments").document()
-        val t = com.holysteps.app.data.SealedKeys.newAuthorToken(app, commentPath(postId, commentRef.id))
-        val postExp = runCatching { postRef.get().await().getTimestamp("exp") }.getOrNull()
-        val mine = sealedGroups.exp(90.0)
-        val exp = if (postExp != null && postExp < mine) postExp else mine
-        db.runBatch { batch ->
-            batch.set(commentRef, mapOf("v" to 2, "ah" to com.holysteps.app.data.SealedCrypto.authorHash(t), "authorName" to (if (comment.anonymous) "" else comment.authorName),
-                "anonymous" to comment.anonymous, "text" to comment.text, "createdAt" to comment.createdAt, "flagged" to comment.flagged, "exp" to exp))
-            batch.update(postRef, mapOf("commentCount" to FieldValue.increment(1), "lastCommentId" to commentRef.id))
-        }.await()
-        wallChanged()
-    }
-
-    /** [mine]: the caller wrote it (proved with its token); otherwise the caller owns an old post. */
-    suspend fun deleteTestimonyComment(postId: String, commentId: String, mine: Boolean) {
-        val postRef = db.collection("testimonies").document(postId)
-        val commentRef = postRef.collection("comments").document(commentId)
-        val t = com.holysteps.app.data.SealedKeys.token(app, commentPath(postId, commentId))
-        db.runBatch { batch ->
-            batch.delete(commentRef)
-            if (t != null) batch.set(db.collection("wallAuth").document(postId).collection("c").document(commentId), mapOf("t" to t))
-            else if (mine) batch.delete(db.collection("commentOwners").document(commentId))
-            batch.update(postRef, mapOf("commentCount" to FieldValue.increment(-1), "lastCommentId" to commentId))
-        }.await()
-        com.holysteps.app.data.SealedKeys.forgetToken(app, commentPath(postId, commentId)); wallChanged()
-    }
 
     // ── Reading together (Bible reading plans shared with friends) ──────────────
     // Sealed: name, plan and start in meta; each reader's card (name, joined); the days done in state; reflections
@@ -1640,7 +598,6 @@ class FirebaseRepository {
 
     fun observeMyReadingGroups(uid: String): Flow<List<Pair<String, com.holysteps.app.data.ReadingGroupDoc>>> =
         sealedGroups.observeMine(uid, "reading").map { list -> list.mapNotNull { g -> readingDoc(g)?.let { g.gid to it } } }
-            .movingLegacy { moveMyLegacyReading(uid) }
 
     fun observeReadingMembers(groupId: String): Flow<List<Pair<String, com.holysteps.app.data.ReadingMemberDoc>>> =
         kotlinx.coroutines.flow.combine(sealedGroups.observeMembers(groupId), sealedGroups.observeState(groupId)) { cards, state ->
@@ -1677,432 +634,675 @@ class FirebaseRepository {
         sealedGroups.leave(groupId, uid)
     }
 
-    private suspend fun moveMyLegacyReading(uid: String) = moveLegacy("readingGroups", uid) { d ->
-        val old = d.toObjectSafe(com.holysteps.app.data.ReadingGroupDoc::class.java) ?: return@moveLegacy
-        val me = runCatching { d.reference.collection("members").document(uid).get().await().toObjectSafe(com.holysteps.app.data.ReadingMemberDoc::class.java) }.getOrNull()
-        val myName = me?.displayName.orEmpty().ifBlank { myName() }
-        val card = json("name" to myName, "displayName" to myName, "joinedAt" to (me?.joinedAt ?: System.currentTimeMillis()))
-        val gid = sealedGroups.moveLegacy("readingGroups", d.id, uid, "reading", "READ", 1, old.ownerUid) {
-            json("name" to old.name, "planId" to old.planId, "startDate" to old.startDate, "createdAt" to old.createdAt) to card
-        } ?: return@moveLegacy
-        if (sealedGroups.read(gid)?.meta == null) return@moveLegacy
-        if (sealedGroups.readMembers(gid)[uid]?.data == null) runCatching { sealedGroups.writeCard(gid, uid, card) }
-        if (me != null) saveReadingProgress(gid, uid, me)
-        // My reflections are kept on this phone (LegacyArchive) and move into the sealed group, then their plaintext goes.
-        val notes = runCatching { d.reference.collection("notes").whereEqualTo("uid", uid).get().await().documents }.getOrDefault(emptyList())
-        for (n in notes) {
-            val note = n.toObjectSafe(com.holysteps.app.data.ReadingNoteDoc::class.java) ?: continue
-            com.holysteps.app.data.LegacyArchive.save(app, n.reference.path, "readingGroups/${d.id}", "note",
-                "${old.name} · day ${note.day}", note.text, note.createdAt)
-            val flag = "copied:$gid/${n.id}"
-            if (!com.holysteps.app.data.SealedKeys.flag(app, flag)) {
-                sealedGroups.addItem(gid, "note", com.holysteps.app.data.DocJson.toJson(note), 90.0)
-                com.holysteps.app.data.SealedKeys.setFlag(app, flag)
-            }
-            runCatching { n.reference.delete().await() }
-        }
+
+    // ── Scripture Memory Duels (live) ───────────────────────────────────────
+    // Searchers meet on the lobby board (entries live 2 minutes on the server). A duel itself is a 2-member relay group
+    // whose secret is the duel id that the starter writes into the matched entry; rounds and answers are its state.
+    // The duel id travels on the public lobby, so a live duel is private from the server, not from other searchers
+    // (answers and scores only).
+
+    private fun lobby() = com.holysteps.app.data.relay.RelayBoard.get(app, "duel-lobby", LOBBY_SECRET, 1)
+
+    private fun lobbyEntries(): List<DuelQueueDoc> = lobby().items.value.values.filter { it.optString("t") == "q" }.map { o ->
+        com.holysteps.app.data.DocJson.fromJson(o, DuelQueueDoc::class.java)
     }
 
-    // ── Church (a church space with the week's sermon) ──────────────────────────
+    suspend fun enterDuelQueue(entry: DuelQueueDoc) {
+        lobby().put(com.holysteps.app.data.DocJson.toJson(entry).put("t", "q").put("id", "q:${entry.uid}").put("ah", entry.uid), 120)
+    }
 
-    suspend fun createChurch(uid: String, displayName: String, name: String): Pair<String, String> {
-        val ref = db.collection("churches").document()
-        val code = com.holysteps.app.data.generateInviteCode("CHURCH")
+    suspend fun leaveDuelQueue(uid: String) {
+        runCatching { lobby().put(org.json.JSONObject().put("t", "tomb").put("id", "q:$uid").put("ah", uid), 120) }
+    }
+
+    suspend fun readDuelQueue(excludingUid: String): List<DuelQueueDoc> {
+        runCatching { lobby().sync() }
         val now = System.currentTimeMillis()
-        // The church itself (seats, plan, leaders, sermons) stays readable to its members as before; every name is in
-        // the church's sealed side (below), so the member list here holds no names.
-        ref.set(mapOf("name" to name, "ownerUid" to uid, "adminUids" to listOf(uid), "memberUids" to listOf(uid), "inviteCode" to code, "createdAt" to now)).await()
-        ref.collection("members").document(uid).set(mapOf("displayName" to "", "joinedAt" to now)).await()
-        createInviteCode(code, "church", ref.id)
-        // Its sealed side (names, care, buddies), reached by members through sgMove/churches/{id}, as on iPhone.
-        runCatching { churchSealed(ref.id, uid, displayName, name) }.onFailure { Log.w(TAG, "church sealed side", it) }
-        return ref.id to code
+        return lobbyEntries().filter { it.uid.isNotBlank() && it.uid != excludingUid && now - it.queuedAt < DUEL_QUEUE_FRESH_MS }
     }
 
-    /** Makes or joins the church's sealed group through its sgMove pointer; the key comes by keyring when joining. */
-    private suspend fun churchSealed(churchId: String, uid: String, displayName: String, churchName: String): String? {
-        val gid = sealedGroups.moveLegacy("churches", churchId, uid, "church", "CHURCH", 0, "") {
-            json("name" to churchName, "churchId" to churchId) to json("name" to displayName)
-        } ?: return null
-        com.holysteps.app.data.SealedKeys.setStr(app, "church:$churchId", gid)
-        if (sealedGroups.read(gid)?.meta != null && sealedGroups.readMembers(gid)[uid]?.data == null) runCatching { sealedGroups.writeCard(gid, uid, json("name" to displayName)) }
+    private val sealedDuels by lazy { SealedGroups(app) }
+    private fun duelGid(duelId: String) = com.holysteps.app.data.relay.RelayCrypto.box(duelId, 0).groupId()
+
+    /** The duel id is the duel's secret (26 characters); its group is made here and joined by the other player. */
+    suspend fun createDuel(doc: DuelDoc, rounds: List<DuelRoundDoc>): String {
+        val duelId = com.holysteps.app.data.relay.RelayCrypto.newSecret()
+        val c = sealedDuels.create(currentUid(), "duel", "DUEL", json("name" to "duel"), json("name" to myName()), gate = 0, secretIn = duelId)
+        sealedDuels.setState(c.gid, "duel", com.holysteps.app.data.DocJson.toJson(doc), 1.0)
+        rounds.forEachIndexed { i, r -> sealedDuels.setState(c.gid, "r:$i", com.holysteps.app.data.DocJson.toJson(r), 1.0) }
+        com.holysteps.app.data.SealedKeys.setStr(app, "duel:$duelId", c.gid)
+        return duelId
+    }
+
+    private suspend fun ensureDuelJoined(duelId: String): String? {
+        com.holysteps.app.data.SealedKeys.str(app, "duel:$duelId")?.let { if (com.holysteps.app.data.relay.RelayGroups.get(app, it) != null) return it }
+        if (duelId.length != com.holysteps.app.data.relay.RelayCrypto.SECRET_CHARS) return null
+        val gid = sealedDuels.join(currentUid(), SealedGroups.Invite("DUEL", duelId, duelGid(duelId), 0), json("name" to myName()), "duel") ?: return null
+        com.holysteps.app.data.SealedKeys.setStr(app, "duel:$duelId", gid)
         return gid
     }
 
-    /** The church's sealed group id on this phone (null until it has been made or joined here). */
-    private fun churchGid(churchId: String): String? = com.holysteps.app.data.SealedKeys.str(app, "church:$churchId")
-
-    suspend fun joinChurchByCode(uid: String, displayName: String, code: String): String? {
-        val invite = resolveInviteCode(code) ?: return null
-        if (invite.type != "church") return null
-        val ref = db.collection("churches").document(invite.targetId)
-        ref.update(mapOf("memberUids" to FieldValue.arrayUnion(uid), "joinCode" to cleanInviteCode(code))).await()
-        ref.collection("members").document(uid)
-            .set(mapOf("displayName" to "", "joinedAt" to System.currentTimeMillis()), com.google.firebase.firestore.SetOptions.merge()).await()
-        runCatching { churchSealed(invite.targetId, uid, displayName, "") }.onFailure { Log.w(TAG, "church sealed join", it) }
-        return invite.targetId
+    /** The duel doc: its first state plus each later field change (fields are written one by one, newest wins). */
+    private fun duelOf(state: Map<String, org.json.JSONObject>): DuelDoc? {
+        val base = state["duel"] ?: return null
+        val o = org.json.JSONObject(base.toString())
+        state.filterKeys { it.startsWith("f:") }.forEach { (k, v) -> o.put(k.removePrefix("f:"), v.opt("v")) }
+        return com.holysteps.app.data.DocJson.fromJson(o, DuelDoc::class.java)
     }
 
-    /** The Church Cup board: churches ranked by their members' average challenge steps (written by the server). */
-    fun observeCupStandings(): Flow<com.holysteps.app.data.CupStandings?> =
-        docFlow("cupStandings", "current", com.holysteps.app.data.CupStandings::class.java)
-
-    fun observeChurch(churchId: String): Flow<com.holysteps.app.data.ChurchDoc?> =
-        docFlow("churches", churchId, com.holysteps.app.data.ChurchDoc::class.java)
-
-    fun observeMyChurches(uid: String): Flow<List<Pair<String, com.holysteps.app.data.ChurchDoc>>> = callbackFlow {
-        val reg = db.collection("churches").whereArrayContains("memberUids", uid)
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "observeMyChurches", err); trySend(emptyList()); return@addSnapshotListener }
-                val list = snap?.documents?.mapNotNull { d -> d.toObjectSafe(com.holysteps.app.data.ChurchDoc::class.java)?.let { d.id to it } } ?: emptyList()
-                trySend(list)
-            }
-        awaitClose { reg.remove() }
-    }.movingLegacy { moveMyLegacyChurches(uid) }
-
-    fun observeChurchMembers(churchId: String): Flow<List<Pair<String, com.holysteps.app.data.ChurchMemberDoc>>> {
-        val members = collectionFlow(db.collection("churches").document(churchId).collection("members"), com.holysteps.app.data.ChurchMemberDoc::class.java)
-        val gid = churchGid(churchId) ?: return members
-        // Names come from the sealed cards; an older member doc may still carry one.
-        return kotlinx.coroutines.flow.combine(members, sealedGroups.observeMembers(gid), sealedGroups.observeState(gid)) { list, cards, state ->
-            val ms = statesOf(state, "member", gid).associateBy { it.optString("uid") }
-            list.map { (u, m) ->
-                val st = ms[u]
-                u to m.copy(displayName = cardName(cards[u]).ifBlank { m.displayName },
-                    sermonId = st?.optString("sermonId") ?: m.sermonId, sermonDays = st?.optInt("sermonDays", m.sermonDays) ?: m.sermonDays,
-                    path = st?.optInt("path", m.path) ?: m.path)
-            }
-        }.onStart { runCatching { openedGroup(gid, currentUid()) } }
-    }
-
-    /** The church's sermons, newest first (the latest 52, about a year of Sundays). */
-    fun observeSermons(churchId: String): Flow<List<Pair<String, com.holysteps.app.data.SermonDoc>>> = callbackFlow {
-        val reg = db.collection("churches").document(churchId).collection("sermons")
-            .orderBy("date", Query.Direction.DESCENDING).limit(52)
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.w(TAG, "observeSermons", err); trySend(emptyList()); return@addSnapshotListener }
-                trySend(snap?.documents?.mapNotNull { d -> d.toObjectSafe(com.holysteps.app.data.SermonDoc::class.java)?.let { d.id to it } } ?: emptyList())
-            }
-        awaitClose { reg.remove() }
-    }
-
-    /** Posts a new sermon ([sermonId] blank) or saves changes to one. */
-    suspend fun saveSermon(churchId: String, sermonId: String, sermon: com.holysteps.app.data.SermonDoc) {
-        val col = db.collection("churches").document(churchId).collection("sermons")
-        if (sermonId.isBlank()) col.add(sermon).await() else col.document(sermonId).set(sermon).await()
-    }
-
-    suspend fun deleteSermon(churchId: String, sermonId: String) {
-        db.collection("churches").document(churchId).collection("sermons").document(sermonId).delete().await()
-    }
-
-    suspend fun setChurchLeaders(churchId: String, adminUids: List<String>) {
-        db.collection("churches").document(churchId).update("adminUids", adminUids).await()
-    }
-
-    /** A leader links (or, with "", unlinks) the church plan's code. The code goes in private/plan (leaders only,
-     *  firestore.rules); the church doc keeps only planLinked, and loses any older planCode, in the same batch. */
-    suspend fun setChurchPlanCode(churchId: String, code: String) {
-        val church = db.collection("churches").document(churchId)
-        db.runBatch { batch ->
-            batch.set(church.collection("private").document("plan"), mapOf("planCode" to code))
-            batch.update(church, mapOf("planLinked" to code.isNotBlank(), "planCode" to FieldValue.delete()))
-        }.await()
-    }
-
-    /** A leader starts a church challenge, or ends it ([challenge] null). */
-    suspend fun setChurchChallenge(churchId: String, challenge: com.holysteps.app.data.ChurchChallenge?) {
-        val ref = db.collection("churches").document(churchId)
-        if (challenge == null) ref.update("challenge", FieldValue.delete()).await()
-        else ref.update("challenge", mapOf("title" to challenge.title, "goalSteps" to challenge.goalSteps,
-            "startDate" to challenge.startDate, "endDate" to challenge.endDate, "createdBy" to challenge.createdBy,
-            "groups" to challenge.groups, "cup" to challenge.cup)).await()
-    }
-
-    /**
-     * This member's step totals for the church (only while they count their steps for it). [sig]: this app's signature
-     * over the totals when the phone holds a signing key (see StepTrust); without one, an earlier signature is removed.
-     */
-    suspend fun updateChurchMemberSteps(churchId: String, uid: String, share: Boolean, weekKey: String, weekSteps: Long, challengeKey: String, challengeSteps: Long, sig: String? = null) {
-        db.collection("churches").document(churchId).collection("members").document(uid).update(mapOf(
-            "shareSteps" to share, "weekKey" to weekKey, "weekSteps" to weekSteps,
-            "challengeKey" to challengeKey, "challengeSteps" to challengeSteps, "stepsAt" to System.currentTimeMillis(),
-            "sig" to (sig ?: FieldValue.delete())
-        )).await()
-    }
-
-    // ── Church care (see data/ChurchCare.kt) ────────────────────────────────
-
-    private fun church(churchId: String) = db.collection("churches").document(churchId)
-
-    /** The sermon week a member is following and the days of it they did: sealed in the church's private side. */
-    suspend fun setSermonWeek(churchId: String, uid: String, sermonId: String, days: Int) =
-        setMemberState(churchId, uid) { it.put("sermonId", sermonId).put("sermonDays", days.coerceIn(0, 31)) }
-
-    /** A new member's first steps (NewcomerPath bits), sealed as above. */
-    suspend fun setNewcomerPath(churchId: String, uid: String, path: Int) = setMemberState(churchId, uid) { it.put("path", path.coerceIn(0, 7)) }
-
-    private suspend fun setMemberState(churchId: String, uid: String, change: (org.json.JSONObject) -> Unit) {
-        val gid = churchGid(churchId) ?: return
-        val sid = sealedGroups.tag(gid, "member", uid) ?: return
-        val cur = sealedGroups.readState(gid)[sid] ?: json("from" to uid, "uid" to uid)
-        change(cur)
-        sealedGroups.setState(gid, sid, cur, 400.0)
-        // An older member row still carrying these goes plain-free.
-        runCatching { church(churchId).collection("members").document(uid).update(mapOf("sermonId" to FieldValue.delete(), "sermonDays" to FieldValue.delete(), "path" to FieldValue.delete())).await() }
-    }
-
-    fun observeMyCare(churchId: String, uid: String): Flow<com.holysteps.app.data.ChurchCareDoc?> {
-        val gid = churchGid(churchId) ?: return kotlinx.coroutines.flow.flowOf(null)
-        return sealedGroups.observeState(gid).map { m -> careId(gid, uid)?.let { m[it] }?.let { com.holysteps.app.data.DocJson.fromJson(it, com.holysteps.app.data.ChurchCareDoc::class.java) } }
-    }
-
-    private fun careId(gid: String, uid: String) = sealedGroups.tag(gid, "care", uid)
-
-    /** Everyone who opted in to being checked on (the screens show it to leaders only). */
-    fun observeChurchCare(churchId: String): Flow<List<Pair<String, com.holysteps.app.data.ChurchCareDoc>>> {
-        val gid = churchGid(churchId) ?: return kotlinx.coroutines.flow.flowOf(emptyList())
-        return sealedGroups.observeState(gid).map { m -> statesOf(m, "care", gid).map { it.optString("uid") to com.holysteps.app.data.DocJson.fromJson(it, com.holysteps.app.data.ChurchCareDoc::class.java) } }
-    }
-
-    /** A member's own choice and the day they were last here, sealed in the church's private side. */
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun setMyCare(churchId: String, uid: String, optIn: Boolean, name: String, lastActive: String, exists: Boolean) {
-        val gid = churchGid(churchId) ?: return
-        val sid = careId(gid, uid) ?: return
-        val cur = sealedGroups.readState(gid)[sid] ?: json()
-        sealedGroups.setState(gid, sid, cur.put("from", uid).put("uid", uid).put("optIn", optIn).put("name", name.take(160)).put("lastActive", lastActive), 60.0)
-    }
-
-    suspend fun markCareChecked(churchId: String, memberUid: String, byUid: String, day: String) {
-        val gid = churchGid(churchId) ?: return
-        val sid = careId(gid, memberUid) ?: return
-        val cur = sealedGroups.readState(gid)[sid] ?: return
-        sealedGroups.setState(gid, sid, cur.put("checkedAt", day).put("checkedBy", byUid), 60.0)
-    }
-
-    /** The care buddy pairings this account can see: all of them for a leader, otherwise the ones they are in. */
-    fun observeBuddies(churchId: String, uid: String, leader: Boolean): Flow<List<Pair<String, com.holysteps.app.data.CareBuddyDoc>>> {
-        val gid = churchGid(churchId) ?: return kotlinx.coroutines.flow.flowOf(emptyList())
-        return sealedGroups.observeState(gid).map { m ->
-            m.filterValues { it.optString("t") == "buddy" }.map { (sid, o) -> sid to com.holysteps.app.data.DocJson.fromJson(o, com.holysteps.app.data.CareBuddyDoc::class.java) }
-                .filter { leader || it.second.has(uid) }
+    private fun localDuels(): List<Pair<String, DuelDoc>> {
+        val all = com.holysteps.app.data.relay.RelayGroups.groups.value.values.filter { it.kind == "duel" }
+        return all.mapNotNull { g ->
+            val id = com.holysteps.app.data.SealedKeys.secret(app, g.gid, 0) ?: return@mapNotNull null
+            duelOf(g.state.mapValues { it.value.optJSONObject("data") ?: org.json.JSONObject() })?.let { id to it }
         }
     }
 
+    /** My current non-completed duel, if any, with its id. */
+    fun observeMyActiveDuelWithId(uid: String): Flow<Pair<String, DuelDoc>?> {
+        com.holysteps.app.data.relay.RelayGroups.load(app)
+        return sealedDuels.observeMine(uid, "duel").map {
+            localDuels().filter { (_, d) -> d.status == DuelStatus.ACTIVE.name && (d.player1Uid == uid || d.player2Uid == uid) &&
+                System.currentTimeMillis() - d.createdAt < DUEL_STALE_MS }.maxByOrNull { it.second.createdAt }
+        }
+    }
+
+    fun observeDuel(duelId: String): Flow<DuelDoc?> = kotlinx.coroutines.flow.flow {
+        val gid = ensureDuelJoined(duelId) ?: run { emit(null); return@flow }
+        emitAll(sealedDuels.observeState(gid).map { duelOf(it) })
+    }
+
+    /** A duel someone just started with me as player 2: its id is in their lobby entry, matched to me. */
+    suspend fun findNewDuelAsPlayer2(uid: String): Pair<String, DuelDoc>? {
+        runCatching { lobby().sync() }
+        val invite = lobbyEntries().filter { it.matchedUid == uid && it.duelId.length == com.holysteps.app.data.relay.RelayCrypto.SECRET_CHARS }
+            .maxByOrNull { it.queuedAt } ?: return null
+        val gid = ensureDuelJoined(invite.duelId) ?: return null
+        sealedDuels.touch(gid)
+        val d = duelOf(sealedDuels.readState(gid)) ?: return null
+        return if (d.player2Uid == uid && d.status == DuelStatus.ACTIVE.name) invite.duelId to d else null
+    }
+
+    suspend fun readDuelOnce(duelId: String): DuelDoc? {
+        val gid = ensureDuelJoined(duelId) ?: return null
+        sealedDuels.touch(gid)
+        return duelOf(sealedDuels.readState(gid))
+    }
+
+    suspend fun abandonDuel(duelId: String, uid: String) {
+        updateDuel(duelId, mapOf("status" to DuelStatus.ABANDONED.name, "endedBy" to uid))
+    }
+
+    fun observeDuelRounds(duelId: String): Flow<List<DuelRoundDoc>> = kotlinx.coroutines.flow.flow {
+        val gid = ensureDuelJoined(duelId) ?: run { emit(emptyList()); return@flow }
+        emitAll(sealedDuels.observeState(gid).map { st ->
+            st.keys.filter { it.startsWith("r:") && it.count { c -> c == ':' } == 1 }.sortedBy { it.removePrefix("r:").toIntOrNull() ?: 0 }.map { k ->
+                val o = org.json.JSONObject(st[k].toString())
+                for (side in listOf("player1", "player2")) st["$k:$side"]?.let { a -> o.put("${side}AnswerMs", a.optLong("ms")).put("${side}Correct", a.optInt("c")) }
+                com.holysteps.app.data.DocJson.fromJson(o, DuelRoundDoc::class.java)
+            }
+        })
+    }
+
+    /** This player's own answer for a round: its own state entry, so it never overwrites the opponent's. */
+    suspend fun writeDuelAnswer(duelId: String, roundIndex: Int, isPlayer1: Boolean, answerMs: Long, correct: Int) {
+        val gid = ensureDuelJoined(duelId) ?: return
+        val side = if (isPlayer1) "player1" else "player2"
+        sealedDuels.setState(gid, "r:$roundIndex:$side", json("ms" to answerMs, "c" to correct), 1.0)
+    }
+
+    suspend fun updateDuel(duelId: String, updates: Map<String, Any>) {
+        val gid = ensureDuelJoined(duelId) ?: return
+        for ((k, v) in updates) sealedDuels.setState(gid, "f:$k", json("v" to v), 1.0)
+    }
+
+    // ── Duel challenges (shareable, played any time) ────────────────────────
+    // Each challenge is a board whose secret comes from its code: the host's challenge item and one result per player.
+
+    sealed class DcRead {
+        data class Found(val challenge: com.holysteps.app.data.DcChallenge) : DcRead()
+        object NotFound : DcRead()
+        object Offline : DcRead()
+    }
+
+    enum class DcPost { POSTED, QUEUED, REJECTED }
+
+    private fun dcBoard(code: String): com.holysteps.app.data.relay.RelayBoard {
+        val cid = com.holysteps.app.data.DuelChallenge.cid(code)
+        com.holysteps.app.data.SealedKeys.setStr(app, "dccode:$cid", code)
+        return com.holysteps.app.data.relay.RelayBoard.get(app, "dc:$cid", "HOLYSTEPS-DC|$code", com.holysteps.app.data.DuelChallenge.OPEN_DAYS + 1)
+    }
+
+    private fun dcParse(code: String, items: Map<String, org.json.JSONObject>): com.holysteps.app.data.DcChallenge? {
+        val m = items["meta"] ?: return null
+        val mode = m.optString("mode").takeIf { it in com.holysteps.app.data.DuelChallenge.MODES } ?: return null
+        val players = items.values.count { it.optString("t") == "res" }
+        return com.holysteps.app.data.DcChallenge(com.holysteps.app.data.DuelChallenge.cid(code), mode, m.optInt("pv", 1), m.optInt("max"), players, m.optLong("expMs"), m.optString("cn"))
+    }
+
+    suspend fun createDuelChallenge(code: String, mode: String, max: Int, hostName: String, creatorToken: String): Long {
+        val dc = com.holysteps.app.data.DuelChallenge
+        val expMs = dc.expFor(now())
+        val ok = dcBoard(code).put(org.json.JSONObject().put("t", "meta").put("id", "meta").put("mode", mode).put("pv", dc.POOL_VERSION).put("max", max)
+            .put("cn", hostName).put("expMs", expMs).put("ah", dc.ah(creatorToken)), (expMs - now()) / 1000)
+        if (!ok) throw IllegalStateException("Couldn't reach HolySteps. Try again.")
+        return expMs
+    }
+
+    suspend fun getDuelChallenge(code: String): DcRead {
+        val b = dcBoard(code)
+        val before = b.items.value
+        runCatching { b.sync() }
+        val found = dcParse(code, b.items.value)
+        return when {
+            found != null -> DcRead.Found(found)
+            before.isEmpty() && !com.holysteps.app.data.ConnectivityObserver.isOnlineNow(app) -> DcRead.Offline
+            else -> DcRead.NotFound
+        }
+    }
+
+    fun observeDuelChallenge(code: String): Flow<com.holysteps.app.data.DcChallenge?> = boardFlow(dcBoard(code)).map { dcParse(code, it) }
+
+    fun observeDuelResults(code: String): Flow<List<com.holysteps.app.data.DuelChallenge.Row>> = boardFlow(dcBoard(code)).map { items ->
+        val hostAh = items["meta"]?.optString("ah").orEmpty()
+        val hidden = items.values.filter { it.optString("t") == "hide" && hostAh.isNotBlank() &&
+            com.holysteps.app.data.DuelChallenge.ah(it.optString("proof")) == hostAh }.map { it.optString("pid") }.toSet()
+        com.holysteps.app.data.DuelChallenge.sortRows(items.values.filter { it.optString("t") == "res" && it.optString("pid") !in hidden }.map { o ->
+            com.holysteps.app.data.DuelChallenge.Row(o.optString("pid"), o.optInt("s"), o.optLong("ms"), o.optInt("c"), false, o.optString("n"), o.optLong("at"))
+        }).take(50)
+    }
+
+    suspend fun duelResultExists(cid: String, pid: String): Boolean? = null
+
+    suspend fun postDuelResult(code: String, expMs: Long, name: String, s: Int, ms: Long, c: Int, playerToken: String, onSettled: (DcPost) -> Unit): DcPost {
+        val dc = com.holysteps.app.data.DuelChallenge
+        val b = dcBoard(code)
+        val cur = dcParse(code, b.items.value)
+        if (cur != null && cur.max > 0 && cur.players >= cur.max) { onSettled(DcPost.REJECTED); return DcPost.REJECTED }
+        val pid = dc.pid(dc.cid(code), playerToken)
+        val ok = b.put(org.json.JSONObject().put("t", "res").put("id", "res:$pid").put("pid", pid).put("s", s).put("ms", ms).put("c", c)
+            .put("n", name).put("ah", dc.ah(playerToken)), ((expMs - now()) / 1000).coerceAtLeast(60))
+        val r = if (ok) DcPost.POSTED else DcPost.QUEUED
+        onSettled(r)
+        return r
+    }
+
+    suspend fun hideDuelResult(cid: String, pid: String, creatorToken: String) {
+        val code = com.holysteps.app.data.SealedKeys.str(app, "dccode:$cid") ?: return
+        dcBoard(code).put(org.json.JSONObject().put("t", "hide").put("id", "hide:$pid").put("pid", pid).put("proof", creatorToken))
+    }
+
+    // ── Active Partner Coaching (a 2-member relay group keyed by the pairing secret) ──
+
+    private val pairGroups by lazy { SealedGroups(app) }
+
+    /** Makes the pairing with [secret] (made on this phone; it also seals the tips). Returns (link id, code). */
+    suspend fun createPartnerLink(uid: String, ownerName: String, secret: String): Pair<String, String> {
+        val code = com.holysteps.app.data.generateInviteCode("LINK")
+        val c = pairGroups.create(uid, "partner", "LINK", json("name" to "partner", "createdAt" to now(), "status" to "PENDING"), json("name" to ownerName),
+            gate = 0, secretIn = secret, codeIn = code)
+        return c.gid to code
+    }
+
+    suspend fun acceptPartnerLink(uid: String, partnerName: String, code: String, secret: String): String? {
+        val gid = pairGroups.join(uid, SealedGroups.Invite(code, secret, null, null), json("name" to partnerName), "partner") ?: return null
+        pairGroups.setState(gid, "status", json("status" to "ACCEPTED", "updatedAt" to now()), 400.0)
+        return gid
+    }
+
+    private fun partnerDoc(g: SealedGroups.Group, cards: Map<String, SealedGroups.Card>, state: Map<String, org.json.JSONObject>): PartnerLinkDoc {
+        val partner = g.memberUids.firstOrNull { it != g.ownerUid }.orEmpty()
+        val status = state["status"]?.optString("status")?.ifBlank { null } ?: if (partner.isBlank()) "PENDING" else "ACCEPTED"
+        return PartnerLinkDoc(g.ownerUid, cardName(cards[g.ownerUid]), partner, cardName(cards[partner]), status, g.inviteCode,
+            g.meta?.optLong("createdAt") ?: g.at, state["status"]?.optLong("updatedAt") ?: g.at)
+    }
+
+    fun observeMyPartnerLinks(uid: String): Flow<List<Pair<String, PartnerLinkDoc>>> =
+        pairGroups.observeMine(uid, "partner").map { list ->
+            list.map { g ->
+                val gl = com.holysteps.app.data.relay.RelayGroups.get(app, g.gid)
+                val cards = gl?.cards.orEmpty().mapValues { (u, c) -> SealedGroups.Card(u, c.optJSONObject("data"), c.optString("pub"), 0) }
+                val st = gl?.state.orEmpty().mapValues { it.value.optJSONObject("data") ?: org.json.JSONObject() }
+                g.gid to partnerDoc(g, cards, st)
+            }
+        }
+
+    suspend fun updatePartnerLinkStatus(linkId: String, status: String) {
+        pairGroups.setState(linkId, "status", json("status" to status, "updatedAt" to now()), 400.0)
+    }
+
+    private fun tipContext(linkId: String, dateKey: String) = "holysteps-tip-v1|$linkId|$dateKey"
+
+    /** The tip is sealed again with the pairing key inside the relay message, as before. */
+    suspend fun writeDailyTip(linkId: String, dateKey: String, tip: PartnerDailyTipDoc, key: ByteArray) {
+        val o = org.json.JSONObject()
+            .put("tipText", tip.tipText).put("cyclePhaseLabel", tip.cyclePhaseLabel).put("sharePredictions", tip.sharePredictions)
+            .put("daysToPeriod", tip.daysToPeriod).put("fertileLevel", tip.fertileLevel).put("pregnancyWeek", tip.pregnancyWeek)
+        pairGroups.addItem(linkId, "tip", json("box" to com.holysteps.app.data.PairCrypto.seal(key, o, tipContext(linkId, dateKey)), "date" to dateKey,
+            "generatedAt" to tip.generatedAt), 30.0, id = "tip-$dateKey")
+    }
+
+    private fun openTip(linkId: String, it: SealedGroups.Item, key: ByteArray): PartnerDailyTipDoc? {
+        val date = it.data.optString("date")
+        val o = com.holysteps.app.data.PairCrypto.open(key, it.data.optString("box"), tipContext(linkId, date)) ?: return null
+        return PartnerDailyTipDoc(o.optString("tipText"), o.optString("cyclePhaseLabel"), it.data.optLong("generatedAt"), o.optBoolean("sharePredictions"),
+            o.optInt("daysToPeriod", -1), o.optString("fertileLevel"), o.optInt("pregnancyWeek"))
+    }
+
+    fun observeDailyTip(linkId: String, dateKey: String, key: ByteArray): Flow<PartnerDailyTipDoc?> =
+        pairGroups.observeItems(linkId, "tip", 60).map { items -> items.firstOrNull { it.data.optString("date") == dateKey }?.let { openTip(linkId, it, key) } }
+
+    fun observeTipHistory(linkId: String, key: ByteArray, limit: Long = 14): Flow<List<PartnerDailyTipDoc>> =
+        pairGroups.observeItems(linkId, "tip", 60).map { items -> items.mapNotNull { openTip(linkId, it, key) }.sortedByDescending { it.generatedAt }.take(limit.toInt()) }
+
+    // ── Accountability partner (a 2-member relay group) ─────────────────────
+
+    sealed class PartnerJoinResult {
+        data class Joined(val pairId: String) : PartnerJoinResult()
+        object NotFound : PartnerJoinResult()
+        object Own : PartnerJoinResult()
+        object Unavailable : PartnerJoinResult()
+        object Failed : PartnerJoinResult()
+    }
+
+    suspend fun createPartnerPair(uid: String, secret: String): Pair<String, String> {
+        val code = com.holysteps.app.data.generateInviteCode("PAIR")
+        val c = pairGroups.create(uid, "pair", "PAIR", json("name" to "pair", "createdAt" to now()), json("name" to myName()), gate = 0, secretIn = secret, codeIn = code)
+        return c.gid to code
+    }
+
+    suspend fun joinPartnerPairByCode(uid: String, code: String, secret: String): PartnerJoinResult {
+        val gidGuess = com.holysteps.app.data.relay.RelayCrypto.box(secret, 0).groupId()
+        com.holysteps.app.data.relay.RelayGroups.get(app, gidGuess)?.let { g ->
+            if (g.members == listOf(uid)) return PartnerJoinResult.Own
+            if (uid in g.members) return PartnerJoinResult.Joined(gidGuess)
+        }
+        return try {
+            val gid = pairGroups.join(uid, SealedGroups.Invite(code, secret, null, null), json("name" to myName()), "pair")
+            if (gid == null) PartnerJoinResult.NotFound else PartnerJoinResult.Joined(gid)
+        } catch (e: com.holysteps.app.data.relay.RelayApi.RelayError) {
+            if (e.code == 409) PartnerJoinResult.Unavailable else PartnerJoinResult.Failed
+        } catch (e: Exception) { PartnerJoinResult.Failed }
+    }
+
+    suspend fun leavePartnerPair(uid: String, pairId: String) {
+        runCatching { pairGroups.deleteState(pairId, "share:$uid") }
+        pairGroups.leave(pairId, uid)
+    }
+
+    fun observePartnerPair(pairId: String): Flow<com.holysteps.app.data.PairDoc?> = pairGroups.observe(pairId).map { g ->
+        g?.let { com.holysteps.app.data.PairDoc(it.memberUids, it.ownerUid, it.inviteCode, it.meta?.optLong("createdAt") ?: it.at) }
+    }
+
+    private fun shareContext(pairId: String, uid: String) = "holysteps-share-v1|$pairId|$uid"
+    private fun messageContext(pairId: String, id: String) = "holysteps-msg-v1|$pairId|$id"
+
+    fun observePartnerShares(pairId: String, key: ByteArray): Flow<Map<String, com.holysteps.app.data.PartnerShareDoc>> =
+        pairGroups.observeState(pairId).map { st ->
+            st.filterKeys { it.startsWith("share:") }.mapNotNull { (k, v) ->
+                val u = k.removePrefix("share:")
+                val o = com.holysteps.app.data.PairCrypto.open(key, v.optString("box"), shareContext(pairId, u))
+                    ?: com.holysteps.app.data.PairIdAlias.old(app, pairId, u)?.let { old -> com.holysteps.app.data.PairCrypto.open(key, v.optString("box"), shareContext(pairId, old)) }
+                    ?: return@mapNotNull null
+                u to com.holysteps.app.data.PartnerShareDoc(o.optString("displayName"), v.optLong("updatedAt"),
+                    if (o.has("streakStart")) o.getLong("streakStart") else null, o.optString("lastCheckIn").takeIf { it.isNotBlank() })
+            }.toMap()
+        }
+
+    private fun openMessage(pairId: String, it: SealedGroups.Item, key: ByteArray): com.holysteps.app.data.PartnerMessageDoc? {
+        val o = com.holysteps.app.data.PairCrypto.open(key, it.data.optString("box"), messageContext(pairId, it.id)) ?: return null
+        return com.holysteps.app.data.PartnerMessageDoc(it.data.optString("fromUid"), o.optString("kind"), o.optString("text"), it.data.optLong("createdAt"))
+    }
+
+    fun observePartnerMessages(pairId: String, key: ByteArray): Flow<List<com.holysteps.app.data.PartnerMessageDoc>> =
+        pairGroups.observeItems(pairId, "msg", com.holysteps.app.data.PARTNER_FEED_SIZE.toLong()).map { items -> items.mapNotNull { openMessage(pairId, it, key) } }
+
+    suspend fun publishPartnerShare(pairId: String, uid: String, fields: Map<String, Any>, key: ByteArray) {
+        val o = org.json.JSONObject(); fields.filterKeys { it != "updatedAt" }.forEach { (k, v) -> o.put(k, v) }
+        pairGroups.setState(pairId, "share:$uid", json("box" to com.holysteps.app.data.PairCrypto.seal(key, o, shareContext(pairId, uid)),
+            "updatedAt" to (fields["updatedAt"] ?: System.currentTimeMillis())), 400.0)
+    }
+
+    suspend fun deletePartnerShare(pairId: String, uid: String) { pairGroups.deleteState(pairId, "share:$uid") }
+
+    /** One message per sender, kind and hour (the item id). False if one of this kind was already sent this hour. */
+    suspend fun sendPartnerMessage(pairId: String, msg: com.holysteps.app.data.PartnerMessageDoc, key: ByteArray): Boolean {
+        val id = com.holysteps.app.data.partnerMessageId(msg.fromUid, com.holysteps.app.data.PairCrypto.tag(key, msg.kind), msg.createdAt)
+        if (com.holysteps.app.data.relay.RelayGroups.get(app, pairId)?.items?.containsKey(id) == true) return false
+        val box = com.holysteps.app.data.PairCrypto.seal(key, org.json.JSONObject().put("kind", msg.kind).put("text", msg.text), messageContext(pairId, id))
+        pairGroups.addItem(pairId, "msg", json("fromUid" to msg.fromUid, "box" to box, "createdAt" to msg.createdAt), 30.0, id = id)
+        return true
+    }
+
+    /** Messages newer than [sinceMs], for the background check. */
+    suspend fun partnerMessagesSince(pairId: String, sinceMs: Long, key: ByteArray): List<com.holysteps.app.data.PartnerMessageDoc> {
+        runCatching { com.holysteps.app.data.relay.RelayGroups.sync(app, pairId) }
+        return pairGroups.observeItems(pairId, "msg", 50).first().mapNotNull { openMessage(pairId, it, key) }.filter { it.createdAt > sinceMs }.sortedBy { it.createdAt }
+    }
+
+    // ── Prayer Wall (a public board: ciphertext on the server for 7 days, history on the phones for 90) ──
+
+    private fun wall() = com.holysteps.app.data.relay.RelayBoard.get(app, "prayer-wall", WALL_SECRET, 90)
+    private val wallLocal = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private fun wallChanged() { wallLocal.value = wallLocal.value + 1 }
+    private fun postPath(id: String) = "testimonies/$id"
+    private fun commentPath(postId: String, id: String) = "testimonies/$postId/comments/$id"
+
+    private fun wallPosts(items: Map<String, org.json.JSONObject>, limit: Long): List<Pair<String, TestimonyPostDoc>> {
+        val praying = items.values.filter { it.optString("t") == "pray" }.groupBy { it.optString("post") }
+        val comments = items.values.filter { it.optString("t") == "c" }.groupBy { it.optString("post") }
+        val answers = items.values.filter { it.optString("t") == "ans" }.associateBy { it.optString("post") }
+        return items.values.filter { it.optString("t") == "post" }.map { o ->
+            val id = o.optString("id")
+            val ans = answers[id]?.takeIf { it.optString("ah") == o.optString("ah") }
+            val pr = praying[id].orEmpty().sumOf { it.optInt("d", 1) }.coerceAtLeast(0)
+            id to TestimonyPostDoc(authorName = o.optString("authorName"), anonymous = o.optBoolean("anonymous"), type = o.optString("type"),
+                text = o.optString("text").take(600), createdAt = o.optLong("createdAt"), prayingCount = pr.toLong(),
+                commentCount = comments[id].orEmpty().size.toLong(), flagged = o.optBoolean("flagged"),
+                answered = ans?.optBoolean("answered") ?: false, answeredNote = ans?.optString("note").orEmpty())
+        }.sortedByDescending { it.second.createdAt }.take(limit.toInt())
+    }
+
+    fun observeTestimonies(limit: Long = 100): Flow<List<Pair<String, TestimonyPostDoc>>> = boardFlow(wall(), 30_000L).map { wallPosts(it, limit) }
+
+    fun observeMyTestimonyIds(uid: String): Flow<Set<String>> = wallLocal.map {
+        com.holysteps.app.data.SealedKeys.tokenPaths(app, "testimonies/").map { it.removePrefix("testimonies/") }.filter { '/' !in it }.toSet()
+    }
+
+    fun observeMyPraying(uid: String): Flow<Set<String>> = wallLocal.map { com.holysteps.app.data.SealedKeys.praying(app) }
+
+    fun observeMyCommentIds(uid: String, postId: String): Flow<Set<String>> = wallLocal.map {
+        com.holysteps.app.data.SealedKeys.tokenPaths(app, "testimonies/$postId/comments/").map { it.substringAfterLast('/') }.toSet()
+    }
+
+    /** Without accounts there is no account age; reports count the same for everyone. */
+    fun accountAgeMs(): Long = Long.MAX_VALUE / 4
+
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun createTestimony(uid: String, post: TestimonyPostDoc) {
+        val id = com.holysteps.app.data.relay.RelayCrypto.newItemId().take(20)
+        val t = com.holysteps.app.data.SealedKeys.newAuthorToken(app, postPath(id))
+        val o = org.json.JSONObject(wallPostFields(post, com.holysteps.app.data.SealedCrypto.authorHash(t), now() + 90L * 86_400_000L)).put("t", "post").put("id", id)
+        if (!wall().put(o)) throw IllegalStateException("Couldn't reach HolySteps. Your post is saved and will be sent when you're online.")
+        wallChanged()
+    }
+
+    suspend fun deleteTestimony(postId: String) {
+        val t = com.holysteps.app.data.SealedKeys.token(app, postPath(postId))
+        if (t != null) wall().put(org.json.JSONObject().put("t", "tomb").put("id", postId).put("ah", com.holysteps.app.data.SealedCrypto.authorHash(t)))
+        com.holysteps.app.data.SealedKeys.forgetToken(app, postPath(postId)); wallChanged()
+    }
+
+    suspend fun setTestimonyAnswered(postId: String, answered: Boolean, note: String) {
+        val t = com.holysteps.app.data.SealedKeys.token(app, postPath(postId)) ?: return
+        wall().put(org.json.JSONObject().put("t", "ans").put("id", "ans:$postId").put("post", postId).put("answered", answered).put("note", note.take(300))
+            .put("ah", com.holysteps.app.data.SealedCrypto.authorHash(t)))
+    }
+
+    /** "I'm praying": +1 or -1 on the board; who prays is kept only on this phone. */
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun togglePraying(postId: String, uid: String, currentlyPraying: Boolean) {
+        val mine = com.holysteps.app.data.SealedKeys.praying(app)
+        if (currentlyPraying && postId !in mine) return
+        wall().put(org.json.JSONObject().put("t", "pray").put("id", "pray:" + com.holysteps.app.data.relay.RelayCrypto.newItemId().take(16)).put("post", postId)
+            .put("d", if (currentlyPraying) -1 else 1))
+        com.holysteps.app.data.SealedKeys.setPraying(app, if (currentlyPraying) mine - postId else mine + postId)
+        wallChanged()
+    }
+
+    /** A Report button's report: the item goes to the moderators' queue (v2/report), with no reporter id. */
+    suspend fun fileReport(fields: Map<String, Any>) {
+        val o = org.json.JSONObject(); fields.forEach { (k, v) -> o.put(k, v.toString()) }
+        // The reported item is hidden here at once; the moderators' copy goes sealed to their key (RELAY-API.md "reports").
+        fields["refPath"]?.toString()?.substringAfterLast('/')?.let { wall().hideLocally(it) }
+        com.holysteps.app.data.relay.ContentReports.send(app, o)
+    }
+
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun reportTestimony(postId: String, uid: String, counts: Boolean) = Unit
+
+    fun observeTestimonyComments(postId: String, limit: Long = 200): Flow<List<Pair<String, TestimonyCommentDoc>>> = boardFlow(wall(), 30_000L).map { items ->
+        items.values.filter { it.optString("t") == "c" && it.optString("post") == postId }.map { o ->
+            o.optString("id").substringAfterLast(':') to TestimonyCommentDoc(authorName = o.optString("authorName"), anonymous = o.optBoolean("anonymous"),
+                text = o.optString("text").take(600), createdAt = o.optLong("createdAt"), flagged = o.optBoolean("flagged"))
+        }.sortedBy { it.second.createdAt }.take(limit.toInt())
+    }
+
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun addTestimonyComment(uid: String, postId: String, comment: TestimonyCommentDoc) {
+        val id = com.holysteps.app.data.relay.RelayCrypto.newItemId().take(20)
+        val t = com.holysteps.app.data.SealedKeys.newAuthorToken(app, commentPath(postId, id))
+        wall().put(org.json.JSONObject().put("t", "c").put("id", "c:$id").put("post", postId).put("authorName", if (comment.anonymous) "" else comment.authorName)
+            .put("anonymous", comment.anonymous).put("text", comment.text.take(600)).put("createdAt", comment.createdAt).put("flagged", comment.flagged)
+            .put("ah", com.holysteps.app.data.SealedCrypto.authorHash(t)))
+        wallChanged()
+    }
+
+    suspend fun deleteTestimonyComment(postId: String, commentId: String, mine: Boolean) {
+        val t = com.holysteps.app.data.SealedKeys.token(app, commentPath(postId, commentId)) ?: return
+        wall().put(org.json.JSONObject().put("t", "tomb").put("id", "c:$commentId").put("ah", com.holysteps.app.data.SealedCrypto.authorHash(t)))
+        com.holysteps.app.data.SealedKeys.forgetToken(app, commentPath(postId, commentId)); wallChanged()
+    }
+
+    // ── Church (a church space: a relay group of up to 200 members) ─────────
+    // Name, leaders, challenge and center in the meta; each member's card; sermons as items; steps, care, buddies and
+    // prayer squares as state. The church id is the group id.
+
+    private val churches by lazy { SealedGroups(app) }
+
+    suspend fun createChurch(uid: String, displayName: String, name: String): Pair<String, String> {
+        val c = churches.create(uid, "church", "CHURCH", json("name" to name, "createdAt" to now()), json("name" to displayName, "joinedAt" to now()), gate = 0)
+        churches.setAdmins(c.gid, listOf(uid))
+        com.holysteps.app.data.SealedKeys.setStr(app, "church:${c.gid}", c.gid)
+        return c.gid to c.invite
+    }
+
+    private fun churchGid(churchId: String): String? = churchId.takeIf { com.holysteps.app.data.relay.RelayGroups.get(app, it) != null }
+
+    suspend fun joinChurchByCode(uid: String, displayName: String, code: String): String? {
+        val inv = SealedGroups.parseInvite(code, "CHURCH") ?: return null
+        val gid = churches.join(uid, inv, json("name" to displayName, "joinedAt" to now()), "church") ?: return null
+        com.holysteps.app.data.SealedKeys.setStr(app, "church:$gid", gid)
+        return gid
+    }
+
+    private fun cupBoard() = com.holysteps.app.data.relay.RelayBoard.get(app, "church-cup", "HOLYSTEPS-CHURCH-CUP-V1", 14)
+
+    /** The Church Cup board: each church's leader posts its average; every phone ranks them. */
+    fun observeCupStandings(): Flow<com.holysteps.app.data.CupStandings?> = boardFlow(cupBoard(), 60_000L).map { items ->
+        val rows = items.values.filter { it.optString("t") == "cup" }.map { o ->
+            com.holysteps.app.data.CupRow(o.optString("id"), o.optString("name").take(60), o.optLong("avg"), o.optLong("total"), o.optInt("walkers"),
+                o.optString("start"), o.optString("end"))
+        }.sortedByDescending { it.avgSteps }
+        if (rows.isEmpty()) null else com.holysteps.app.data.CupStandings(items.values.maxOf { it.optLong("at") }, java.time.LocalDate.now().toString(), rows)
+    }
+
+    private fun churchDoc(g: SealedGroups.Group): com.holysteps.app.data.ChurchDoc? = g.meta?.let { m ->
+        com.holysteps.app.data.ChurchDoc(name = m.optString("name"), ownerUid = g.ownerUid, adminUids = g.adminUids.ifEmpty { listOf(g.ownerUid) },
+            memberUids = g.memberUids, inviteCode = shareable(g), createdAt = m.optLong("createdAt"),
+            planLinked = m.optBoolean("planLinked"),
+            challenge = m.optJSONObject("challenge")?.let { com.holysteps.app.data.DocJson.fromJson(it, com.holysteps.app.data.ChurchChallenge::class.java) },
+            center = m.optJSONObject("center")?.let { com.holysteps.app.data.ChurchCenter(it.optDouble("lat"), it.optDouble("lon")) })
+    }
+
+    fun observeChurch(churchId: String): Flow<com.holysteps.app.data.ChurchDoc?> =
+        churches.observe(churchId).map { g -> g?.let { churchDoc(it) } }.onStart { runCatching { openedGroup(churchId, currentUid()) } }
+
+    fun observeMyChurches(uid: String): Flow<List<Pair<String, com.holysteps.app.data.ChurchDoc>>> =
+        churches.observeMine(uid, "church").map { list -> list.mapNotNull { g -> churchDoc(g)?.let { g.gid to it } } }
+
+    fun observeChurchMembers(churchId: String): Flow<List<Pair<String, com.holysteps.app.data.ChurchMemberDoc>>> =
+        kotlinx.coroutines.flow.combine(churches.observeMembers(churchId), churches.observeState(churchId)) { cards, state ->
+            val ms = statesOf(state, "member", churchId).associateBy { it.optString("uid") }
+            cards.map { (u, c) ->
+                val st = ms[u]
+                val steps = state["steps:$u"]
+                u to com.holysteps.app.data.ChurchMemberDoc(displayName = cardName(c), joinedAt = c.data?.optLong("joinedAt") ?: 0L,
+                    shareSteps = steps?.optBoolean("shareSteps") ?: false, weekKey = steps?.optString("weekKey").orEmpty(), weekSteps = steps?.optLong("weekSteps") ?: 0L,
+                    challengeKey = steps?.optString("challengeKey").orEmpty(), challengeSteps = steps?.optLong("challengeSteps") ?: 0L, stepsAt = steps?.optLong("stepsAt") ?: 0L,
+                    sermonId = st?.optString("sermonId").orEmpty(), sermonDays = st?.optInt("sermonDays") ?: 0, path = st?.optInt("path") ?: 0)
+            }
+        }
+
+    fun observeSermons(churchId: String): Flow<List<Pair<String, com.holysteps.app.data.SermonDoc>>> =
+        churches.observeItems(churchId, "sermons", 200).map { items ->
+            items.map { it.id to com.holysteps.app.data.DocJson.fromJson(it.data, com.holysteps.app.data.SermonDoc::class.java) }
+                .sortedByDescending { it.second.date }.take(52)
+        }
+
+    /** Posts a new sermon ([sermonId] blank) or saves changes to one (same id). Members keep sermons for a year. */
+    suspend fun saveSermon(churchId: String, sermonId: String, sermon: com.holysteps.app.data.SermonDoc) {
+        churches.addItem(churchId, "sermons", com.holysteps.app.data.DocJson.toJson(sermon), 380.0, id = sermonId.ifBlank { null })
+    }
+
+    suspend fun deleteSermon(churchId: String, sermonId: String) { churches.deleteItem(churchId, sermonId) }
+
+    suspend fun setChurchLeaders(churchId: String, adminUids: List<String>) { churches.setAdmins(churchId, adminUids) }
+
+    /** Church plans are member passes from the buyer's phone now (EntStore); a church only shows that it has one. */
+    suspend fun setChurchPlanCode(churchId: String, code: String) {
+        churches.updateMeta(churchId) { it.put("planLinked", code.isNotBlank()) }
+    }
+
+    suspend fun setChurchChallenge(churchId: String, challenge: com.holysteps.app.data.ChurchChallenge?) {
+        churches.updateMeta(churchId) { m ->
+            if (challenge == null) m.remove("challenge") else m.put("challenge", com.holysteps.app.data.DocJson.toJson(challenge))
+        }
+    }
+
+    suspend fun updateChurchMemberSteps(churchId: String, uid: String, share: Boolean, weekKey: String, weekSteps: Long, challengeKey: String, challengeSteps: Long, sig: String? = null) {
+        churches.setState(churchId, "steps:$uid", json("shareSteps" to share, "weekKey" to weekKey, "weekSteps" to weekSteps.coerceIn(0, com.holysteps.app.data.ChurchStats.MAX_WEEK_STEPS),
+            "challengeKey" to challengeKey, "challengeSteps" to challengeSteps.coerceIn(0, com.holysteps.app.data.ChurchStats.MAX_CHALLENGE_STEPS), "stepsAt" to now()), 60.0)
+        postCupRow(churchId)
+    }
+
+    /** A leader's phone posts the church's Cup row (name, average, total, walkers) while a cup challenge runs. */
+    private suspend fun postCupRow(churchId: String) = runCatching {
+        val g = churches.read(churchId) ?: return@runCatching
+        val me = currentUid()
+        val doc = churchDoc(g) ?: return@runCatching
+        val ch = doc.challenge ?: return@runCatching
+        if (!ch.cup || !doc.isLeader(me)) return@runCatching
+        val st = churches.readState(churchId)
+        val walkers = g.memberUids.mapNotNull { st["steps:$it"] }.filter { it.optBoolean("shareSteps") && it.optString("challengeKey").isNotBlank() }
+        val total = walkers.sumOf { it.optLong("challengeSteps") }
+        val key = com.holysteps.app.data.Vault.hex(com.holysteps.app.data.Vault.sha256("cup|$churchId".toByteArray())).take(20)
+        cupBoard().put(json("t" to "cup", "id" to key, "name" to doc.name, "avg" to if (walkers.isEmpty()) 0L else total / walkers.size, "total" to total,
+            "walkers" to walkers.size, "start" to ch.startDate, "end" to ch.endDate, "ah" to key), 7L * 86_400)
+    }
+
+    private suspend fun setMemberState(churchId: String, uid: String, change: (org.json.JSONObject) -> Unit) {
+        val sid = churches.tag(churchId, "member", uid) ?: return
+        val cur = churches.readState(churchId)[sid] ?: json("from" to uid, "uid" to uid)
+        change(cur)
+        churches.setState(churchId, sid, cur, 400.0)
+    }
+
+    suspend fun setSermonWeek(churchId: String, uid: String, sermonId: String, days: Int) =
+        setMemberState(churchId, uid) { it.put("sermonId", sermonId).put("sermonDays", days.coerceIn(0, 31)) }
+
+    suspend fun setNewcomerPath(churchId: String, uid: String, path: Int) = setMemberState(churchId, uid) { it.put("path", path.coerceIn(0, 7)) }
+
+    private fun careId(gid: String, uid: String) = churches.tag(gid, "care", uid)
+
+    fun observeMyCare(churchId: String, uid: String): Flow<com.holysteps.app.data.ChurchCareDoc?> =
+        churches.observeState(churchId).map { m -> careId(churchId, uid)?.let { m[it] }?.let { com.holysteps.app.data.DocJson.fromJson(it, com.holysteps.app.data.ChurchCareDoc::class.java) } }
+
+    fun observeChurchCare(churchId: String): Flow<List<Pair<String, com.holysteps.app.data.ChurchCareDoc>>> =
+        churches.observeState(churchId).map { m -> statesOf(m, "care", churchId).map { it.optString("uid") to com.holysteps.app.data.DocJson.fromJson(it, com.holysteps.app.data.ChurchCareDoc::class.java) } }
+
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun setMyCare(churchId: String, uid: String, optIn: Boolean, name: String, lastActive: String, exists: Boolean) {
+        val sid = careId(churchId, uid) ?: return
+        val cur = churches.readState(churchId)[sid] ?: json()
+        churches.setState(churchId, sid, cur.put("from", uid).put("uid", uid).put("optIn", optIn).put("name", name.take(160)).put("lastActive", lastActive), 60.0)
+    }
+
+    suspend fun markCareChecked(churchId: String, memberUid: String, byUid: String, day: String) {
+        val sid = careId(churchId, memberUid) ?: return
+        val cur = churches.readState(churchId)[sid] ?: return
+        churches.setState(churchId, sid, cur.put("checkedAt", day).put("checkedBy", byUid), 60.0)
+    }
+
+    fun observeBuddies(churchId: String, uid: String, leader: Boolean): Flow<List<Pair<String, com.holysteps.app.data.CareBuddyDoc>>> =
+        churches.observeState(churchId).map { m ->
+            m.filterValues { it.optString("t") == "buddy" }.map { (sid, o) -> sid to com.holysteps.app.data.DocJson.fromJson(o, com.holysteps.app.data.CareBuddyDoc::class.java) }
+                .filter { leader || it.second.has(uid) }
+        }
+
     suspend fun createBuddies(churchId: String, doc: com.holysteps.app.data.CareBuddyDoc) {
-        val gid = churchGid(churchId) ?: return
-        val sid = sealedGroups.tag(gid, "buddy", java.util.UUID.randomUUID().toString()) ?: return
-        sealedGroups.setState(gid, sid, com.holysteps.app.data.DocJson.toJson(doc.copy(aName = doc.aName.take(160), bName = doc.bName.take(160), callWeeks = 0L, lastCall = "")).put("t", "buddy"), 400.0)
+        val sid = churches.tag(churchId, "buddy", java.util.UUID.randomUUID().toString()) ?: return
+        churches.setState(churchId, sid, com.holysteps.app.data.DocJson.toJson(doc.copy(aName = doc.aName.take(160), bName = doc.bName.take(160), callWeeks = 0L, lastCall = "")).put("t", "buddy"), 400.0)
     }
 
     suspend fun markBuddyCall(churchId: String, pairId: String, callWeeks: Long, day: String) {
-        val gid = churchGid(churchId) ?: return
-        val cur = sealedGroups.readState(gid)[pairId] ?: return
-        sealedGroups.setState(gid, pairId, cur.put("callWeeks", callWeeks).put("lastCall", day), 400.0)
+        val cur = churches.readState(churchId)[pairId] ?: return
+        churches.setState(churchId, pairId, cur.put("callWeeks", callWeeks).put("lastCall", day), 400.0)
     }
 
-    suspend fun endBuddies(churchId: String, pairId: String) {
-        val gid = churchGid(churchId) ?: return
-        sealedGroups.deleteState(gid, pairId)
-    }
+    suspend fun endBuddies(churchId: String, pairId: String) { churches.deleteState(churchId, pairId) }
 
     suspend fun setChurchCenter(churchId: String, center: com.holysteps.app.data.ChurchCenter) {
-        church(churchId).update("center", mapOf("lat" to center.lat, "lon" to center.lon)).await()
+        churches.updateMeta(churchId) { it.put("center", json("lat" to center.lat, "lon" to center.lon)) }
     }
 
+    /** Each member's walks per square are their own state entry; the map adds them up. */
     fun observePrayerSquares(churchId: String): Flow<List<Pair<String, com.holysteps.app.data.PrayerSquareDoc>>> =
-        collectionFlow(church(churchId).collection("prayerSquares"), com.holysteps.app.data.PrayerSquareDoc::class.java)
+        churches.observeState(churchId).map { m ->
+            m.filterKeys { it.startsWith("sq:") }.entries.groupBy { it.key.removePrefix("sq:").substringBefore('|') }.map { (sq, list) ->
+                sq to com.holysteps.app.data.PrayerSquareDoc(list.sumOf { it.value.optLong("walks") }, list.maxOf { it.value.optString("lastDay") })
+            }
+        }
 
-    /** Adds one prayer walk to each square it crossed. Each square is its own small transaction, so one busy square
-     *  never holds up the rest. Returns how many squares were added to. */
     suspend fun addPrayerWalk(churchId: String, squares: Collection<String>, day: String): Int {
+        val me = currentUid()
+        val st = churches.readState(churchId)
         var added = 0
         for (sq in squares) {
-            val ref = church(churchId).collection("prayerSquares").document(sq)
-            try {
-                db.runTransaction { tx ->
-                    val cur = tx.get(ref)
-                    val walks = if (cur.exists()) (cur.getLong("walks") ?: 0L) + 1 else 1L
-                    tx.set(ref, mapOf("walks" to walks, "lastDay" to day))
-                }.await()
-                added++
-            } catch (e: Exception) { Log.w(TAG, "addPrayerWalk $sq", e) }
+            val sid = "sq:$sq|$me"
+            val walks = (st[sid]?.optLong("walks") ?: 0L) + 1
+            runCatching { churches.setState(churchId, sid, json("walks" to walks, "lastDay" to day), 400.0); added++ }
         }
         return added
     }
 
-    /** A license, read to show a church plan's seats (any signed-in account may read one by its code). */
-    /** True when [uid] bought a Church plan: their plan code is a church code whose first seat is theirs. */
-    suspend fun isChurchPlanBuyer(uid: String): Boolean = try {
-        val code = db.collection("users").document(uid).get().await().getString("planLicenseCode").orEmpty()
-        if (code.isBlank()) false else {
-            val lic = readLicense(code)
-            lic != null && !lic.revoked && lic.planId.startsWith("church") && lic.redeemedByUids.firstOrNull() == uid
-        }
-    } catch (e: Exception) { Log.w(TAG, "isChurchPlanBuyer", e); false }
+    /** A church plan's buyer holds it on their phone (EntStore); members get passes from that phone. */
+    suspend fun isChurchPlanBuyer(uid: String): Boolean = com.holysteps.app.data.EntStore.ownsSeats(app)
+    suspend fun churchPlanCode(churchId: String): String = ""
+    suspend fun readLicense(code: String): LicenseDoc? = null
 
-    /** The church plan code a church's leaders linked ("" when none, or when this account can't read it). */
-    suspend fun churchPlanCode(churchId: String): String = try {
-        // Leaders read it from private/plan; an older church still has it on the church doc.
-        val priv = runCatching { db.collection("churches").document(churchId).collection("private").document("plan").get().await() }.getOrNull()
-        if (priv != null && priv.exists()) priv.getString("planCode").orEmpty()
-        else db.collection("churches").document(churchId).get().await().getString("planCode").orEmpty()
-    } catch (e: Exception) { Log.w(TAG, "churchPlanCode", e); "" }
-
-    suspend fun readLicense(code: String): LicenseDoc? = try {
-        db.collection("licenses").document(code).get().await().toObjectSafe(LicenseDoc::class.java)
-    } catch (e: Exception) { Log.w(TAG, "readLicense failed", e); null }
-
-    suspend fun renameChurch(churchId: String, name: String) {
-        db.collection("churches").document(churchId).update("name", name).await()
-    }
+    suspend fun renameChurch(churchId: String, name: String) { churches.updateMeta(churchId) { it.put("name", name) } }
 
     suspend fun leaveChurch(churchId: String, uid: String) {
-        val ref = db.collection("churches").document(churchId)
-        try { ref.collection("members").document(uid).delete().await() } catch (e: Exception) { Log.w(TAG, "leaveChurch member", e) }
-        churchGid(churchId)?.let { gid ->
-            careId(gid, uid)?.let { runCatching { sealedGroups.deleteState(gid, it) } }
-            runCatching { sealedGroups.leave(gid, uid) }
-            com.holysteps.app.data.SealedKeys.setStr(app, "church:$churchId", null)
-        }
-        ref.update("memberUids", FieldValue.arrayRemove(uid)).await()
+        careId(churchId, uid)?.let { runCatching { churches.deleteState(churchId, it) } }
+        runCatching { churches.deleteState(churchId, "steps:$uid") }
+        churches.leave(churchId, uid)
+        com.holysteps.app.data.SealedKeys.setStr(app, "church:$churchId", null)
     }
 
-    /** Only the person who started it can close a church space (its sealed side goes with it). */
+    /** Closing a church space: the mailbox closes and every phone drops it at its next fetch. */
     suspend fun deleteChurch(churchId: String) {
-        churchGid(churchId)?.let { gid -> runCatching { db.collection("sg").document(gid).delete().await() } }
-        db.collection("churches").document(churchId).delete().await()
+        churches.relayBox(churchId)?.let { runCatching { com.holysteps.app.data.relay.RelayApi.close(it) } }
+        com.holysteps.app.data.relay.RelayGroups.forget(app, churchId)
     }
 
-    /** The owner takes a member out of the church: a new church code, and the sealed side's key rotates with it. */
-    private suspend fun removeChurchMember(churchId: String, ownerUid: String, memberUid: String): String {
-        val ref = db.collection("churches").document(churchId)
-        db.runTransaction { tx ->
-            val snap = tx.get(ref)
-            @Suppress("UNCHECKED_CAST") val uids = (snap.get("memberUids") as? List<String>).orEmpty()
-            if (memberUid !in uids || memberUid == ownerUid) return@runTransaction null
-            tx.update(ref, mapOf("memberUids" to uids.filter { it != memberUid }))
-            null
-        }.await()
-        runCatching { ref.collection("members").document(memberUid).delete().await() }
-        val code = com.holysteps.app.data.generateInviteCode("CHURCH")
-        // One batch: firestore.rules publish a v2 code only when the church names it as its inviteCode.
-        db.batch().update(ref, "inviteCode", code)
-            .set(db.collection("inviteCodes").document(code), inviteV2Fields("church", churchId))
-            .commit().await()
-        val gid = churchGid(churchId) ?: return code
-        runCatching { sealedGroups.remove(gid, memberUid, ownerUid) }
-        return code
-    }
-
-    /**
-     * A church made before 1.4.392 gets its sealed side from the first member who opens it with this version; the others
-     * join it with the church's code (sgMove pointer) and get the key wrapped to their phone. Then this member's care
-     * record (and, for a leader, the buddy pairings) move in, and their plaintext goes.
-     */
-    private suspend fun moveMyLegacyChurches(uid: String) = moveLegacy("churches", uid) { d ->
-        val church = d.toObjectSafe(com.holysteps.app.data.ChurchDoc::class.java) ?: return@moveLegacy
-        // My own sermon comments are kept on this phone first, whatever happens next (the server purge deletes the old
-        // copies after the forced-update date). Other members' comments are theirs and are not copied.
-        val myComments = runCatching { archiveMySermonComments(d, uid) }.getOrDefault(emptyList())
-        val myName = runCatching { d.reference.collection("members").document(uid).get().await().getString("displayName") }.getOrNull().orEmpty().ifBlank { myName() }
-        val gid = churchSealed(d.id, uid, myName, church.name)
-        val g = gid ?: return@moveLegacy
-        if (sealedGroups.read(g)?.meta == null) return@moveLegacy
-        if (sealedGroups.readMembers(g)[uid]?.data == null) runCatching { sealedGroups.writeCard(g, uid, json("name" to myName)) }
-        runCatching { d.reference.collection("care").document(uid).get().await() }.getOrNull()?.takeIf { it.exists() }?.let { c ->
-            val care = c.toObjectSafe(com.holysteps.app.data.ChurchCareDoc::class.java) ?: return@let
-            careId(g, uid)?.let { sid -> sealedGroups.setState(g, sid, com.holysteps.app.data.DocJson.toJson(care).put("from", uid).put("uid", uid), 60.0) }
-            runCatching { c.reference.delete().await() }
-        }
-        // Then they move into the church's sealed group (channel "sermon:{id}", as on iPhone), and their plaintext and my
-        // sermon reactions go.
-        for ((ref, sermonId, c) in myComments) {
-            sealedGroups.copyLegacyItem(g, "sermon:$sermonId", ref.id, json("from" to uid, "name" to c.name.ifBlank { myName }, "text" to c.text),
-                c.at, 90.0, mine = true)
-            if (com.holysteps.app.data.SealedKeys.flag(app, "copied:$g/${ref.id}")) runCatching { ref.delete().await() }
-        }
-        runCatching {
-            for (s in d.reference.collection("sermons").get().await().documents)
-                runCatching { s.reference.collection("reactions").document(uid).delete().await() }
-        }
-        if (uid in church.adminUids || uid == church.ownerUid) {
-            val buddies = runCatching { d.reference.collection("buddies").get().await().documents }.getOrDefault(emptyList())
-            for (b in buddies) {
-                val doc = b.toObjectSafe(com.holysteps.app.data.CareBuddyDoc::class.java) ?: continue
-                val sid = sealedGroups.tag(g, "buddy", b.id) ?: continue
-                sealedGroups.setState(g, sid, com.holysteps.app.data.DocJson.toJson(doc).put("t", "buddy"), 400.0)
-                runCatching { b.reference.delete().await() }
-            }
-        }
-    }
-
-    /** Copies this member's own old sermon comments onto the phone; returns them (ref, sermon id, comment) for the move. */
-    private suspend fun archiveMySermonComments(d: DocumentSnapshot, uid: String): List<Triple<com.google.firebase.firestore.DocumentReference, String, com.holysteps.app.data.SermonCommentDoc>> {
-        val out = mutableListOf<Triple<com.google.firebase.firestore.DocumentReference, String, com.holysteps.app.data.SermonCommentDoc>>()
-        for (s in d.reference.collection("sermons").get().await().documents) {
-            val title = s.getString("title").orEmpty().ifBlank { "Sermon" }
-            val mine = runCatching { s.reference.collection("comments").whereEqualTo("uid", uid).get().await().documents }.getOrDefault(emptyList())
-            for (c in mine) {
-                val doc = c.toObjectSafe(com.holysteps.app.data.SermonCommentDoc::class.java) ?: continue
-                com.holysteps.app.data.LegacyArchive.save(app, c.reference.path, "churches/${d.id}", "sermonComment", title, doc.text, doc.at)
-                out += Triple(c.reference, s.id, doc)
-            }
-        }
-        return out
-    }
-
-    // ── Generic helpers ───────────────────────────────────────────────────────
-
-    private fun <T> docFlow(collection: String, id: String, clazz: Class<T>, subPath: String? = null): Flow<T?> = callbackFlow {
-        val ref = if (subPath != null) db.collection(subPath).document(id) else db.collection(collection).document(id)
-        val reg = ref.addSnapshotListener { snap, err ->
-            // Emit null on error (not a silent return) so a screen waiting on this never hangs on a spinner.
-            if (err != null) { Log.w(TAG, "docFlow($collection/$id)", err); trySend(null); return@addSnapshotListener }
-            trySend(if (snap != null && snap.exists()) snap.toObjectSafe(clazz) else null)
-        }
-        awaitClose { reg.remove() }
-    }
-
-    private fun <T> collectionFlow(ref: com.google.firebase.firestore.CollectionReference, clazz: Class<T>): Flow<List<Pair<String, T>>> = callbackFlow {
-        val reg = ref.addSnapshotListener { snap, err ->
-            // Emit empty on error (not a silent return) so a list screen waiting on this never hangs on a spinner.
-            if (err != null) { Log.w(TAG, "collectionFlow", err); trySend(emptyList()); return@addSnapshotListener }
-            trySend(snap?.documents?.mapNotNull { d -> d.toObjectSafe(clazz)?.let { d.id to it } } ?: emptyList())
-        }
-        awaitClose { reg.remove() }
-    }
+    private suspend fun removeChurchMember(churchId: String, ownerUid: String, memberUid: String): String =
+        churches.remove(churchId, memberUid, ownerUid) ?: ""
 }
 
-/** How recently a searcher must have refreshed its place in the duel queue to be matched. */
+/** How recently a searcher must have refreshed its place in the duel lobby to be matched. */
 private const val DUEL_QUEUE_FRESH_MS = 20_000L
-
+/** How many cohorts a league tier is split into each week (LEAGUE_CAPACITY each, about). */
+private const val LEAGUE_BUCKETS = 8
 /** A duel older than this that never finished is treated as over. */
 private const val DUEL_STALE_MS = 15 * 60_000L
 
-/**
- * The fields the app writes on users/{uid} (owner-only). Pure, so the S15 rule is tested on a computer
- * (PrivacyGuardsTest): no step totals or prayer streak, ever.
- */
+/** Kept for callers: nothing is written to any account any more (local-only). */
 object ProfileFields {
     const val LEAGUE_OPT_IN = "leagueOptIn"
-    /** Sent by versions before Dec 2026; now deleted once and never sent again. */
     val OLD_TOTALS = listOf("weeklySteps", "prayerStreak")
-
-    /**
-     * [adultConfirmed]: the person's own 18+ statement from the birth year on this phone (the year itself stays here).
-     * It gates public community posting and live voice, as on iPhone (AdultCommunityAccess). Every caller passes it, so a
-     * write for another reason (a duel rating) never resets it.
-     */
-    /** Subpoena-free (1.4.392): the account doc holds no name and no "last active" time (CONTRACT.md 2.9). */
     @Suppress("UNUSED_PARAMETER")
     fun privateProfile(displayName: String, duelRating: Int, lastActiveAt: Long, appVersion: String, adultConfirmed: Boolean = false): Map<String, Any> = mapOf(
-        "duelRating" to duelRating,
-        "appVersion" to appVersion,
-        "adultConfirmed" to adultConfirmed
-    )
-
-    /** What earlier versions wrote and new ones remove from the account doc. */
+        "duelRating" to duelRating, "appVersion" to appVersion, "adultConfirmed" to adultConfirmed)
     val OLD_PERSONAL = listOf("displayName", "lastActiveAt")
 }

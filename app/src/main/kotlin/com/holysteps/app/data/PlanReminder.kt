@@ -170,10 +170,8 @@ object PlanReminder {
         if (plans.isEmpty()) return true   // an older single plan or license: its date moves only on the server
         val fresh = try {
             kotlinx.coroutines.withTimeoutOrNull(15_000L) {
-                val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return@withTimeoutOrNull null
-                com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("users").document(uid)
-                    .get(com.google.firebase.firestore.Source.SERVER).await()
-                    .toObject(com.holysteps.app.data.PublicUserDoc::class.java)
+                // The plans on this phone (Google Play checked here, member passes): no account to ask.
+                com.holysteps.app.data.LocalAccount.read(ctx).toDoc()
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
         return PlanRenewal.stillEnded(plans, endsAt, source, fresh?.planEnds(), PlanRenewal.boolMap(fresh?.renewsPlans))

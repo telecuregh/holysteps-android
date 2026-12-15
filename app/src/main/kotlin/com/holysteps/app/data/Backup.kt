@@ -531,7 +531,7 @@ object Backup {
             val today = todayString()
             val running = if ((p[PrefKeys.LAST_STEP_DATE] ?: "") == today) p[PrefKeys.TODAY_STEPS] ?: 0 else 0
             // They are this account's to prove: whoever is signed in now (a sign-in just before the restore included).
-            runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()?.let { p[PrefKeys.STEPS_OWNER] = it }
+            runCatching { com.holysteps.app.data.relay.LocalIdentity.id(app) }.getOrNull()?.let { p[PrefKeys.STEPS_OWNER] = it }
             p[PrefKeys.RESTORED_STEPS] = JSONObject().put("h", history).put("u", p[PrefKeys.UNCOUNTED_STEPS] ?: "").put("sig", snapshot.optString("stepsSig")).toString()
             p[PrefKeys.UNCOUNTED_STEPS] = serializeStepHistory(GroupSteps.disown(parseStepHistory(history).let { h -> h + (today to maxOf(h[today] ?: 0, running)) },
                 parseStepLedger(p[PrefKeys.BG_STEP_LEDGER] ?: "")))

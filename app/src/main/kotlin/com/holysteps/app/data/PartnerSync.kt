@@ -72,7 +72,7 @@ object PartnerSync {
         appContext?.holyDataStore?.data?.first()?.contentMode()?.isFaith ?: true
     } catch (_: Exception) { true }
 
-    fun uid(): String? = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
+    fun uid(): String? = appContext?.let { com.holysteps.app.data.relay.LocalIdentity.id(it) }
 
     @OptIn(FlowPreview::class)
     fun init(ctx: Context) {
@@ -121,8 +121,8 @@ object PartnerSync {
         if (!awaitReady()) { lastInviteProblem = InviteProblem.NOT_READY; return null }
         if (FreedomStore.state.value.partner != null) { lastInviteProblem = InviteProblem.ALREADY_PAIRED; return null }
         return try {
-            val (id, code) = repo.createPartnerPair(me)
             val secret = PairCrypto.newSecret()
+            val (id, code) = repo.createPartnerPair(me, secret)
             val invite = PairCrypto.invite(code, secret)   // the secret never goes to the server
             FreedomStore.update { it.copy(partner = template.copy(pairId = id, inviteCode = invite, secret = secret)) }
             publishNow()
@@ -143,7 +143,7 @@ object PartnerSync {
         if (!awaitReady() || FreedomStore.state.value.partner != null) return FirebaseRepository.PartnerJoinResult.Failed
         val (lookup, secret) = PairCrypto.split(code, "PAIR") ?: return FirebaseRepository.PartnerJoinResult.NotFound
         val result = try {
-            repo.joinPartnerPairByCode(me, lookup)
+            repo.joinPartnerPairByCode(me, lookup, secret)
         } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "join failed", e); FirebaseRepository.PartnerJoinResult.Failed }
         if (result is FirebaseRepository.PartnerJoinResult.Joined) {
             FreedomStore.update { it.copy(partner = template.copy(pairId = result.pairId, inviteCode = "", secret = secret)) }

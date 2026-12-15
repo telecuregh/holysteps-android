@@ -24,7 +24,8 @@ object PairCrypto {
     /** The Firestore code and the secret from what the partner typed or scanned, or null if it isn't a full invite. */
     fun split(input: String, prefix: String): Pair<String, String>? {
         val clean = input.uppercase(java.util.Locale.ROOT).filter { it.isLetterOrDigit() || it == '-' }
-        val m = Regex("^($prefix-[A-Z2-9]{10})-?([A-Z2-9]{$SECRET_CHARS})$").find(clean) ?: return null
+        // 16 characters (older invites) or 26 (relay groups, 130 bits).
+        val m = Regex("^($prefix-[A-Z2-9]{10})-?([A-Z2-9]{$SECRET_CHARS}|[A-Z2-9]{26})$").find(clean) ?: return null
         return m.groupValues[1] to m.groupValues[2]
     }
 

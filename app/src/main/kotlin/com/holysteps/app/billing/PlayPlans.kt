@@ -41,11 +41,4 @@ object PlayPlans {
     /** True when Play sells [item] (so the paywall can show or hide its card in Play Billing mode). */
     fun sells(item: WebStore.Item): Boolean = forItem(item) != null
 
-    /**
-     * The account id passed to Play with each purchase (BillingFlowParams.setObfuscatedAccountId), so the server can tell
-     * which HolySteps account bought it without Google seeing the uid. Must match playAccountIdFor in playPlansCore.ts.
-     */
-    fun obfuscatedAccountId(uid: String): String =
-        java.security.MessageDigest.getInstance("SHA-256").digest("holysteps-play:$uid".toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
 }

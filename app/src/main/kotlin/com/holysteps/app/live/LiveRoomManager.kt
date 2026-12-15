@@ -11,8 +11,6 @@ import android.media.AudioManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import com.holysteps.app.data.PushRegistry
 import com.twilio.audioswitch.AudioDevice
 import io.livekit.android.AudioOptions
@@ -106,7 +104,7 @@ object LiveRoomManager {
     private var room: Room? = null
     private var eventsJob: Job? = null
     private var stepsJob: Job? = null
-    private var docListener: ListenerRegistration? = null
+    private var docListener: kotlinx.coroutines.Job? = null
     private var speaking: Set<String> = emptySet()
     private val steps = mutableMapOf<String, Long>()
     private val reactionThrottle = Throttle(LiveRules.REACTION_MIN_GAP_MS)
@@ -146,7 +144,7 @@ object LiveRoomManager {
     private fun notice(text: String) = _ui.update { it.copy(notice = text, noticeId = noticeIds.incrementAndGet()) }
     fun clearNotice() = _ui.update { it.copy(notice = null) }
 
-    private fun myUid(): String = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+    private fun myUid(): String = if (::app.isInitialized) com.holysteps.app.data.relay.LocalIdentity.id(app) else ""
 
     // ── Starting, joining, leaving ───────────────────────────────────────────
 
@@ -286,7 +284,7 @@ object LiveRoomManager {
     private fun cleanup(release: Boolean) {
         eventsJob?.cancel(); eventsJob = null
         stopSteps()
-        docListener?.remove(); docListener = null
+        docListener?.cancel(); docListener = null; roomJob?.cancel(); roomJob = null
         speaking = emptySet()
         hostMuted.clear()
         LiveStudy.reset()
@@ -317,20 +315,20 @@ object LiveRoomManager {
 
     // ── Following the room ───────────────────────────────────────────────────
 
+    private var roomJob: kotlinx.coroutines.Job? = null
+
     private fun listenToDoc(group: LiveGroup, rid: String) {
-        docListener?.remove()
-        // A sealed group's room is under sg/{gid}/liveRooms, or (started by an old app) under the old group.
-        val regs = group.roomCollections.map { path -> FirebaseFirestore.getInstance().collection(path).document(rid)
-            .addSnapshotListener { snap, err ->
-                if (err != null || snap == null || !snap.exists()) return@addSnapshotListener
-                val data = snap.data ?: return@addSnapshotListener
-                val info = LiveRoomInfo.from(snap.id, data)?.let { LiveSealedTitle.apply(if (::app.isInitialized) app else null, group, it, data) } ?: return@addSnapshotListener
+        roomJob?.cancel()
+        if (!::app.isInitialized) return
+        roomJob = scope.launch {
+            LiveApi.rooms(app, group.id).collect { list ->
+                val info = list.firstOrNull { it.id == rid } ?: return@collect
                 val me = _ui.value.me
                 _ui.update { it.copy(info = info, title = info.title, myRole = info.roleOf(me)) }
                 if (info.status == LiveStatus.ENDED && _ui.value.inRoom) ended("This room has ended.", canRejoin = false)
                 else refresh()
-            } }
-        docListener = ListenerRegistration { regs.forEach { it.remove() } }
+            }
+        }
     }
 
     private fun onEvent(r: Room, e: RoomEvent) {

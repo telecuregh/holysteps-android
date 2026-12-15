@@ -15,8 +15,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.ForegroundInfo
-import com.google.firebase.messaging.FirebaseMessagingService
-import com.google.firebase.messaging.RemoteMessage
 import com.holysteps.app.MainActivity
 import com.holysteps.app.R
 
@@ -174,27 +172,6 @@ object SafetyNotifier {
             .build()
         // Only used by WorkManager to run an urgent job on Android 10 and older; newer versions run it without a service.
         return ForegroundInfo(SYNC_ID, n)
-    }
-}
-
-/** Receives the push messages the HolySteps server sends for the safety circle, and the push address changing. */
-class HolyStepsMessagingService : FirebaseMessagingService() {
-    override fun onNewToken(token: String) {
-        SafetyManager.onNewToken(applicationContext, token)
-    }
-
-    override fun onMessageReceived(message: RemoteMessage) {
-        val d = message.data
-        when (d["type"]) {
-            "safety" -> SafetyNotifier.showAlert(applicationContext, d)
-            "room" -> com.holysteps.app.live.LiveNotifier.show(applicationContext, d)
-            "duel" -> DuelAlerts.show(applicationContext, d)
-            // Account-security notices (someone asked for your recovery code, someone tried to use your recovery
-            // email). The server sends a notification block, which the SDK draws by itself only while the app is in
-            // the background — with the app open this handler is the only chance to show it, and these are exactly the
-            // messages that must not be missed.
-            else -> message.notification?.let { SafetyNotifier.showSecurityNotice(applicationContext, it.title, it.body) }
-        }
     }
 }
 

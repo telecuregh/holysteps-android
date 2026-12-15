@@ -81,7 +81,7 @@ object Referral {
         if (TeenMode.isTeen) return@withContext Redeemed(false, message = "Friend codes aren't part of Teen Mode.")
         val clean = cleanCode(typed)
         if (clean.length < 4) return@withContext Redeemed(false, message = "That code isn't valid.")
-        val token = idToken() ?: return@withContext Redeemed(false, message = "Sign in to use a friend's code.")
+        val token = idToken() ?: return@withContext Redeemed(false, message = "Friend rewards are paused for now. Your friend's link still brings you to HolySteps.")
         val body = JSONObject().put("code", clean).put("platform", "android").toString()
         val (code, text) = call(URL_REDEEM, "POST", body, token)
             ?: return@withContext Redeemed(false, message = "Couldn't reach HolySteps. Try again in a moment.")
@@ -90,9 +90,8 @@ object Referral {
         else Redeemed(false, message = j?.optString("error")?.takeIf { it.isNotBlank() } ?: "Couldn't apply the code right now. Try again in a moment.")
     }
 
-    private suspend fun idToken(): String? = runCatching {
-        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
-    }.getOrNull()
+    /** No accounts (local-only): friend rewards need one, so they are paused; the share link itself still works. */
+    private suspend fun idToken(): String? = null
 
     private fun call(url: String, method: String, body: String?, token: String): Pair<Int, String>? = runCatching {
         val u = URL(url)

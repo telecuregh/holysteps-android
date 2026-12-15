@@ -26,12 +26,13 @@ object AiAvailability {
         "GF", "GP", "MQ", "RE", "YT", "MF", "AX", "GI",
     )
 
-    fun regionBlocked(country: String?): Boolean = country?.trim()?.uppercase()?.let { it in EEA_UK_CH } ?: false
+    /** No region gate anywhere (owner decision 8, Dec 15): AI is for paid adults in every country. Kept for callers. */
+    @Suppress("UNUSED_PARAMETER")
+    fun regionBlocked(country: String?): Boolean = false
 
     /** Why chat can't run, or null when it can. [providerOk] is the server's answer (null: not known). */
     fun block(teen: Boolean, country: String?, providerOk: Boolean?): Block? = when {
-        teen -> Block.TEEN
-        regionBlocked(country) -> Block.REGION
+        teen || KidsMode.active -> Block.TEEN
         providerOk != true -> Block.PAUSED
         else -> null
     }

@@ -308,7 +308,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
      * of the signed-in account. Moving from monthly to yearly on the same plan, or from one plan up to Complete, replaces
      * the old subscription (the unused time is credited), so nobody pays twice.
      */
-    fun launchPlanPurchase(activity: Activity, item: com.holysteps.app.data.WebStore.Item, accountId: String) {
+    fun launchPlanPurchase(activity: Activity, item: com.holysteps.app.data.WebStore.Item) {
         val found = planOffer(item)
         if (found == null) {
             emitFailed("That plan isn't available from Google Play yet. Try again in a moment.")
@@ -323,7 +323,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             .setProductDetailsParamsList(listOf(
                 BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(pd).setOfferToken(offer.offerToken).build()
             ))
-        if (accountId.isNotBlank()) builder.setObfuscatedAccountId(accountId)
+        // No account id goes to Play (local-only decision 1): the purchase is checked on this phone, not tied to an account.
         if (oldToken != null) {
             builder.setSubscriptionUpdateParams(
                 BillingFlowParams.SubscriptionUpdateParams.newBuilder()
@@ -479,6 +479,8 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             if (active.isEmpty()) {
                 ownedPlans = emptyMap()
                 playRenews = emptyMap()
+                // Play answered: this Google account owns no plan now. The plans from Play end on this phone.
+                _events.emit(PurchaseEvent.PlayPlansOwned(emptyList(), fresh = false))
                 _events.emit(if (explicit) PurchaseEvent.NoActiveEntitlement else PurchaseEvent.Lapsed)
                 return
             }

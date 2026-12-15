@@ -75,8 +75,8 @@ private fun Context.openMap(lat: Double, lng: Double, label: String) {
 /** The person's own emergency number; with none set, the dialer opens empty so they dial their local number. */
 private fun Context.dial(number: String) = launchSafely(if (number.isBlank()) Intent(Intent.ACTION_DIAL) else Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
 
-private fun Context.textCircle(body: String) =
-    launchSafely(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).putExtra("sms_body", body))
+/** Opens the messaging app with the text ready for the person's chosen contacts (SafetySms); they tap Send. */
+private fun Context.textCircle(body: String) = com.holysteps.app.data.SafetySms.open(this, body)
 
 private fun notificationsOn(ctx: Context): Boolean =
     (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
@@ -714,6 +714,9 @@ fun SafetyScreen(state: AppState, onBack: () -> Unit, onUpgrade: () -> Unit = {}
             }
             Spacer(Modifier.height(12.dp))
 
+            SmsContactsCard()
+            Spacer(Modifier.height(12.dp))
+
             SCard(border = SosRed.copy(alpha = 0.5f)) {
                 STitle("SOS")
                 SBody(SafetyText.SOS_HELP, TextSecondary)
@@ -816,5 +819,39 @@ private fun WalkerCard(w: SafetyWalk, trail: List<RoutePoint>, now: Long, ctx: C
         }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = { ctx.openMap(w.lat, w.lng, w.name) }, shape = RoundedCornerShape(12.dp)) { Text("Open in Maps") }
+    }
+}
+
+/** Who gets the SOS and missed-timer texts: up to 5 people, kept only on this phone (SafetySms). */
+@Composable
+private fun SmsContactsCard() {
+    val ctx = LocalContext.current
+    var list by remember { mutableStateOf(com.holysteps.app.data.SafetySms.contacts(ctx)) }
+    var name by remember { mutableStateOf("") }
+    var number by remember { mutableStateOf("") }
+    SCard {
+        STitle("Who gets my safety texts")
+        SBody(com.holysteps.app.data.SafetySms.EXPLAIN, TextMuted, 12)
+        Spacer(Modifier.height(8.dp))
+        list.forEachIndexed { i, c ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Text("${c.name.ifBlank { "Contact" }} · ${c.number}", color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    list = list.filterIndexed { j, _ -> j != i }
+                    com.holysteps.app.data.SafetySms.setContacts(ctx, list)
+                }) { Text("Remove") }
+            }
+        }
+        if (list.size < 5) {
+            OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = number, onValueChange = { number = it.take(16) }, label = { Text("Mobile number") }, singleLine = true,
+                modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                isError = number.isNotBlank() && SafetyLogic.cleanEmergencyNumber(number) == null)
+            Spacer(Modifier.height(6.dp))
+            Button(enabled = SafetyLogic.cleanEmergencyNumber(number) != null, onClick = {
+                val next = list + com.holysteps.app.data.SafetySms.Contact(name, number)
+                if (com.holysteps.app.data.SafetySms.setContacts(ctx, next)) { list = com.holysteps.app.data.SafetySms.contacts(ctx); name = ""; number = "" }
+            }) { Text("Add") }
+        }
     }
 }

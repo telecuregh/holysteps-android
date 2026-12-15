@@ -2,8 +2,6 @@ package com.holysteps.app.data
 
 import android.content.Context
 import android.util.Base64
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -55,7 +53,7 @@ object ContentKeys {
     }
 
     private suspend fun fetch(app: Context): ByteArray? = withContext(Dispatchers.IO) {
-        val token = runCatching { Firebase.auth.currentUser?.getIdToken(false)?.await()?.token }.getOrNull() ?: return@withContext null
+        val token = ContentPass.get(app) ?: return@withContext null
         val (code, text) = runCatching { get(token) }.getOrNull() ?: return@withContext null
         when (code) {
             200 -> {
@@ -82,7 +80,7 @@ object ContentKeys {
         try {
             c.requestMethod = "GET"; c.instanceFollowRedirects = false
             c.connectTimeout = 15_000; c.readTimeout = 20_000
-            c.setRequestProperty("Authorization", "Bearer $idToken")
+            c.setRequestProperty("X-HS-Pass", idToken)
             val code = c.responseCode
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(8 * 1024) } ?: ""
             return code to text

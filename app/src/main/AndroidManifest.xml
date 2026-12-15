@@ -244,19 +244,7 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
-        <!-- Push: Walk Safety alerts from the person's safety circle (SOS, missed safe-walk timer) and Live Rooms alerts
-             ("live now" in a group). Push is switched on only for people who use one of those (see PushRegistry), so it
-             is off by default here. -->
-        <meta-data
-            android:name="firebase_messaging_auto_init_enabled"
-            android:value="false" />
-        <service
-            android:name=".data.HolyStepsMessagingService"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
-            </intent-filter>
-        </service>
+        <!-- No push (local-only decision 6): every notification is made on this phone. -->
         <!-- The "I'm okay" button on the safe-walk timer notification. -->
         <receiver
             android:name=".data.SafetyActionReceiver"

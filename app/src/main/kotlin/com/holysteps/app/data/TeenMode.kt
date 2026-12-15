@@ -101,8 +101,12 @@ object TeenMode {
      * signed in to an account gets 409 `teen_needs_anonymous`: [needsSignOut] turns on, and the app offers to sign out.
      */
     suspend fun syncBand(ctx: Context) = withContext(Dispatchers.IO) {
-        val b = _band.value ?: return@withContext
+        // Local-only (contract 9a(4)): the age band stays only on this phone. Nothing is sent.
         val p = prefs(ctx)
+        p.edit().putBoolean(K_SENT, true).apply()
+        return@withContext
+        @Suppress("UNREACHABLE_CODE")
+        val b = _band.value ?: return@withContext
         if (p.getBoolean(K_SENT, false)) return@withContext
         val user = FirebaseAuth.getInstance().currentUser ?: return@withContext
         if (b == AgeBand.TEEN && !user.isAnonymous) { _needsSignOut.value = true; return@withContext }
@@ -147,7 +151,7 @@ object TeenMode {
     suspend fun signOutForTeenMode(ctx: Context) = withContext(Dispatchers.IO) {
         runCatching { FirebaseAuth.getInstance().signOut() }
         Account.forgetForTeenMode(ctx)
-        runCatching { FirebaseAuth.getInstance().signInAnonymously().await() }
+        // No new sign-in: HolySteps has no accounts.
         _needsSignOut.value = false
         prefs(ctx).edit().putBoolean(K_SENT, false).apply()
         syncBand(ctx)
@@ -190,7 +194,7 @@ object TeenMode {
     suspend fun redeemYouthCode(ctx: Context, raw: String): Youth = withContext(Dispatchers.IO) {
         val code = TeenLocal.normalizeYouthCode(raw) ?: return@withContext Youth.NotFound
         val first = !TeenLocal.youthCodes(ctx).any { it.code == code } && TeenLocal.firstRedeem(ctx, code)
-        val signedIn = FirebaseAuth.getInstance().currentUser != null
+        val signedIn = false   // no accounts: the code is checked with nothing that identifies the teen
         val (status, text) = call("$BASE/youth-codes/redeem", JSONObject().put("code", code).put("first", first && signedIn), bearer = signedIn)
             ?: return@withContext Youth.Offline
         if (status == 404) return@withContext Youth.NotFound
@@ -212,6 +216,13 @@ object TeenMode {
     suspend fun familySeat(code: String): Seat = withContext(Dispatchers.IO) {
         val c = code.trim().uppercase().take(64)
         if (c.isBlank()) return@withContext Seat.Refused("not_found")
+        // Local-only: a seat is the payer's invite to their seat mailbox (EntStore); the plan is checked with no account.
+        when (val r = EntStore.joinSeat(com.holysteps.app.HolyStepsApp.instance, code.trim())) {
+            is com.holysteps.app.firebase.LicenseRedeemResult.PlansOn -> return@withContext Seat.Applied(r.activeUntil)
+            is com.holysteps.app.firebase.LicenseRedeemResult.Error -> return@withContext Seat.Applied(0L)
+            else -> return@withContext Seat.Refused("not_found")
+        }
+        @Suppress("UNREACHABLE_CODE")
         val (status, text) = call("$BASE/teen/family-seat", JSONObject().put("code", c), bearer = true) ?: return@withContext Seat.Offline
         val j = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
         when {

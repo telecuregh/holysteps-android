@@ -8,8 +8,6 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.messaging.FirebaseMessaging
 import com.holysteps.app.MainActivity
 import com.holysteps.app.R
 import com.holysteps.app.i18n.tr
@@ -45,10 +43,7 @@ object DuelAlerts {
     fun setEnabled(ctx: Context, on: Boolean) {
         val app = ctx.applicationContext
         prefs(app).edit().putBoolean("on", on).apply()
-        runCatching {
-            if (on) { PushRegistry.want(app, REASON, true); FirebaseMessaging.getInstance().subscribeToTopic(TOPIC) }
-            else { FirebaseMessaging.getInstance().unsubscribeFromTopic(TOPIC); PushRegistry.want(app, REASON, false) }
-        }
+        // No push topic (local-only): "someone wants a duel" shows only while HolySteps is open (the lobby board).
     }
 
     /** The short tag the server puts on an alert in place of the account id, so a phone can skip its own search. */
@@ -61,24 +56,13 @@ object DuelAlerts {
         val now = System.currentTimeMillis()
         if (now - p.getLong("announcedAt", 0L) < ANNOUNCE_GAP_MS) return
         p.edit().putLong("announcedAt", now).apply()
-        scope.launch(Dispatchers.IO) {
-            runCatching {
-                val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: return@runCatching
-                val c = URL(URL_SEEKING).openConnection() as HttpURLConnection
-                try {
-                    c.requestMethod = "POST"; c.connectTimeout = 8000; c.readTimeout = 8000; c.doOutput = true
-                    c.setRequestProperty("Authorization", "Bearer $token"); c.setRequestProperty("Content-Type", "application/json")
-                    c.outputStream.use { it.write("{}".toByteArray()) }
-                    c.responseCode
-                } finally { c.disconnect() }
-            }
-        }
+        // Searching puts an entry on the lobby board; phones that have the Duels screen open see it. Nothing else is sent.
     }
 
     /** A push of type "duel" arrived. */
     fun show(ctx: Context, d: Map<String, String>) {
         if (!enabled(ctx)) return
-        val me = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+        val me = com.holysteps.app.data.relay.LocalIdentity.id(ctx)
         if (me.isNotBlank() && d["from"] == tag(me)) return
         val hour = LocalTime.now().hour
         if (hour >= 22 || hour < 7) return

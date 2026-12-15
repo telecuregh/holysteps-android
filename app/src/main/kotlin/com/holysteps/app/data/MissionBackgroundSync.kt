@@ -75,7 +75,7 @@ object MissionBackgroundSync {
         if (AppIntegrity.tampered) return
         val missions = load(ctx)
         if (missions.isEmpty()) return
-        val uid = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull() ?: return
+        val uid = com.holysteps.app.data.relay.LocalIdentity.id(ctx)
         val today = todayString()
         val byDay = readByDay(ctx).toMutableMap()
         if (todayFloor > (byDay[today] ?: 0)) byDay[today] = todayFloor
@@ -95,8 +95,7 @@ object MissionBackgroundSync {
                 }
                 p.edit().putLong(K_SENT + m.groupId, sent).apply()
             } catch (e: Exception) {
-                val denied = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code ==
-                    com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED
+                val denied = com.holysteps.app.data.relay.RelayGroups.get(ctx, m.groupId) == null
                 // Left the group, or the mission changed: stop sending for it until the app notes it again.
                 if (denied) forget(ctx, m.groupId)
             }

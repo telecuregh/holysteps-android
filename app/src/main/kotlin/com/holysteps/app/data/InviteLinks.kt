@@ -61,7 +61,7 @@ object InviteLinks {
 
     /** CODE-SECRET (a prefixed code with a 16-character secret after it) split in two, or null. */
     fun sealedParts(c: String): Pair<String, String>? {
-        val m = Regex("^([A-Z]+-[A-Z2-9]{10})-([A-Z2-9]{${PairCrypto.SECRET_CHARS}})$").find(c.trim().uppercase()) ?: return null
+        val m = Regex("^([A-Z]+-[A-Z2-9]{10})-([A-Z2-9]{${PairCrypto.SECRET_CHARS}}|[A-Z2-9]{26})$").find(c.trim().uppercase()) ?: return null
         return m.groupValues[1] to m.groupValues[2]
     }
 

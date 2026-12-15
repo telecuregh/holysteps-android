@@ -519,15 +519,11 @@ object VoicePacks {
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "HolySteps-Android")
             // Narration for paid sessions is only served to signed-in accounts with a plan.
-            if ("/voice/" in url && !url.endsWith("index.json")) idToken()?.let { setRequestProperty("Authorization", "Bearer $it") }
+            if ("/voice/" in url && !url.endsWith("index.json")) idToken()?.let { setRequestProperty("X-HS-Pass", it) }
         }
 
     /** The account's sign-in token (called on a download thread, never the main one), or null when signed out. */
-    private fun idToken(): String? = try {
-        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.let {
-            com.google.android.gms.tasks.Tasks.await(it, 10, java.util.concurrent.TimeUnit.SECONDS)?.token
-        }
-    } catch (_: Exception) { null }
+    private fun idToken(): String? = try { com.holysteps.app.data.ContentPass.blocking(com.holysteps.app.HolyStepsApp.instance) } catch (_: Exception) { null }
 
     private const val INDEX_TTL_MS = 6 * 60 * 60 * 1000L
     private val SAFE_NAME = Regex("""^[a-z0-9_]+\.[0-9a-f]{12}\.(pack|json)$""")

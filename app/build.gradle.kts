@@ -225,8 +225,6 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:34.17.0"))
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-auth")
-    // Walk Safety: push alerts from the circle (SOS, safe-walk timer). The server sends them; see HolyStepsMessagingService.
-    implementation("com.google.firebase:firebase-messaging")
     // Crashlytics — free on Spark plan. Auto-initializes via its own
     // ContentProvider, so it's already installed and catching uncaught
     // exceptions before MainActivity/AppViewModel ever run — including a

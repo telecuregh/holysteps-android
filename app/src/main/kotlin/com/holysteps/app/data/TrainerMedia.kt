@@ -42,11 +42,8 @@ data class TrainerClip(
  */
 fun addHolyStepsSignIn(c: java.net.HttpURLConnection) {
     if (c.url.host != "holysteps.org") return
-    runCatching {
-        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.let { u ->
-            com.google.android.gms.tasks.Tasks.await(u.getIdToken(false), 10, java.util.concurrent.TimeUnit.SECONDS)?.token
-        }
-    }.getOrNull()?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+    // No accounts: the plan pass (ContentPass) opens paid media; nothing that names a person or a phone.
+    runCatching { ContentPass.blocking(com.holysteps.app.HolyStepsApp.instance) }.getOrNull()?.let { c.setRequestProperty("X-HS-Pass", it) }
 }
 
 const val TRAINER_CATALOG_URL = "https://holysteps.org/holysteps/api/trainer-media"

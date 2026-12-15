@@ -29,7 +29,7 @@ object AppLinks {
      * turned back into the account id; the server, which knows the ids, can match it to credit a referral.
      */
     fun refCode(): String = runCatching {
-        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return ""
+        val uid = com.holysteps.app.data.relay.LocalIdentity.id(com.holysteps.app.HolyStepsApp.instance)
         java.security.MessageDigest.getInstance("SHA-256").digest("holysteps-ref:$uid".toByteArray())
             .joinToString("") { "%02x".format(it) }.take(10).uppercase(java.util.Locale.US)
     }.getOrDefault("")

@@ -1,10 +1,10 @@
 package com.holysteps.app.live
 
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.map
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -35,7 +35,7 @@ data class LiveJoin(val rid: String, val url: String, val token: String, val rol
     }
 }
 
-/** POST /holysteps/api/rooms, signed in with the person's Firebase account. */
+/** Live Rooms' calls, local-only: the group's relay capability, never a sign-in. */
 object LiveApi {
     private const val API = "https://holysteps.org/holysteps/api/rooms"
     private const val HOST = "holysteps.org"
@@ -60,42 +60,50 @@ object LiveApi {
         return j
     }
 
+    /**
+     * Local-only (contract 6.7): `POST v2/rooms` with the group's relay mailbox and live capability instead of a
+     * sign-in. The server checks the capability, gives a LiveKit token with a random identity and keeps the room only
+     * while it runs. When the answer carries the room's state, it goes to the group (sealed) so members see it listed.
+     */
     suspend fun call(body: JSONObject): LiveResult = withContext(Dispatchers.IO) {
-        for (attempt in 0..1) {
-            val user = FirebaseAuth.getInstance().currentUser ?: return@withContext LiveResult.NotSignedIn
-            val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
-                ?: return@withContext LiveResult.Offline
-            val (code, text) = try { post(body.toString(), token) } catch (e: CancellationException) { throw e } catch (_: Exception) { return@withContext LiveResult.Offline }
-            val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
-            when {
-                code in 200..299 -> return@withContext LiveResult.Ok(json)
-                code == 401 && attempt == 0 -> continue                   // stale sign-in token: refresh once
-                code == 503 && json.optString("code").isNotBlank() ->       // the server's own "voice unavailable" answer
-                    return@withContext LiveResult.Rejected(code, json.optString("code"), json.optString("error", "Live rooms aren't available right now."), json)
-                code >= 500 -> return@withContext LiveResult.Offline
-                else -> return@withContext LiveResult.Rejected(code, json.optString("code"), json.optString("error", "Something went wrong. Try again."), json)
+        val app = com.holysteps.app.HolyStepsApp.instance
+        val gid = body.optString("gid")
+        val box = com.holysteps.app.data.relay.RelayGroups.get(app, gid)?.let { com.holysteps.app.data.relay.RelayGroups.box(app, it) }
+            ?: return@withContext LiveResult.Rejected(404, "no_group", "This group isn't on this phone yet. Open it once and try again.", JSONObject())
+        val out = JSONObject(body.toString()).apply { remove("gid"); remove("gt"); remove("lgt"); remove("lgid") }
+            .put("mb", box.mb).put("l", box.live).put("me", com.holysteps.app.data.relay.LocalIdentity.id(app))
+        val headers = HashMap<String, String>()
+        com.holysteps.app.data.relay.IntegrityPass.get(app)?.let { headers["X-HS-Integrity"] = it }
+        val r = try { com.holysteps.app.data.net.Net.post("v2/rooms", out.toString(), headers) } catch (e: CancellationException) { throw e } catch (_: Exception) { return@withContext LiveResult.Offline }
+        val json = try { JSONObject(r.body) } catch (_: Exception) { JSONObject() }
+        when {
+            r.code in 200..299 -> {
+                json.optJSONObject("room")?.let { room ->
+                    val rid = json.optString("rid").ifBlank { body.optString("rid") }
+                    if (rid.isNotBlank()) runCatching { com.holysteps.app.firebase.SealedGroups(app).setState(gid, "room:$rid", room, 1.0) }
+                }
+                LiveResult.Ok(json)
             }
+            r.code == 503 && json.optString("code").isNotBlank() ->
+                LiveResult.Rejected(r.code, json.optString("code"), json.optString("error", "Live rooms aren't available right now."), json)
+            r.code >= 500 || r.code == 404 && json.optString("code").isBlank() -> LiveResult.Offline
+            else -> LiveResult.Rejected(r.code, json.optString("code"), json.optString("error", "Something went wrong. Try again."), json)
         }
-        LiveResult.NotSignedIn
     }
 
-    private fun post(body: String, idToken: String): Pair<Int, String> {
-        val u = URL(API)
-        require(u.protocol == "https" && u.host == HOST) { "blocked host" }
-        val c = u.openConnection() as HttpURLConnection
-        try {
-            c.requestMethod = "POST"
-            c.instanceFollowRedirects = false
-            c.connectTimeout = 12_000
-            c.readTimeout = 20_000
-            c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json")
-            c.setRequestProperty("Authorization", "Bearer $idToken")
-            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = c.responseCode
-            val stream = if (code in 200..299) c.inputStream else c.errorStream
-            return code to (stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(32 * 1024) } ?: "")
-        } finally { c.disconnect() }
+    /** A group's rooms, from its sealed state (the host's phone keeps them there). */
+    fun rooms(ctx: android.content.Context, gid: String): kotlinx.coroutines.flow.Flow<List<LiveRoomInfo>> =
+        com.holysteps.app.firebase.SealedGroups(ctx).observeState(gid).map { st ->
+            st.filterKeys { it.startsWith("room:") }.mapNotNull { (k, o) -> LiveRoomInfo.from(k.removePrefix("room:"), toMap(o)) }
+        }
+
+    fun toMap(o: JSONObject): Map<String, Any?> = o.keys().asSequence().associateWith { k ->
+        when (val v = o.opt(k)) {
+            is JSONObject -> toMap(v)
+            is org.json.JSONArray -> (0 until v.length()).map { v.opt(it).let { x -> if (x is JSONObject) toMap(x) else x } }
+            JSONObject.NULL -> null
+            else -> v
+        }
     }
 
     /** A message for the person when a call didn't go through. */
