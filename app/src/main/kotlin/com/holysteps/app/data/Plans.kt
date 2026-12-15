@@ -376,6 +376,20 @@ fun UserProfile.hasPaid(feature: Feature, now: Long = PlanClock.now()): Boolean 
     return if (feature.needsAll) running.containsAll(Plan.ALL) else feature.plans.any { it in running }
 }
 
+/**
+ * Until when [feature] stays open for this person, for things that run later without the app open (a reminder that
+ * picks a session): 0 when it isn't open now, Long.MAX_VALUE when it doesn't end on a date (free, an older tier or a
+ * grant without one), otherwise the end of the plan (or, for Complete-only features, the plans) that opens it.
+ */
+fun UserProfile.accessUntil(feature: Feature, now: Long = PlanClock.now()): Long {
+    if (!canUse(feature, now)) return 0L
+    if (feature.name in PlanOverrides.free || feature == Feature.BIBLE_AUDIO ||
+        (feature in FREE_LIKE_BIBLE_APPS && feature.name !in PlanOverrides.paid) || planRank() >= feature.minTier.rank) return Long.MAX_VALUE
+    val running = runningPlans(now)
+    return if (feature.needsAll) Plan.ALL.minOf { planEnds[it] }
+    else feature.plans.filter { it in running }.maxOfOrNull { planEnds[it] } ?: 0L
+}
+
 /** Habit circles this person may lead: 1 free; 3 with any plan or Plus; 5 with Family (older tier); 10 with Complete or Maximum. */
 fun UserProfile.habitCircleLimit(now: Long = PlanClock.now()): Int {
     val byTier = when {

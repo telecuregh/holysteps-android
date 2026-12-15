@@ -419,9 +419,19 @@ fun FaithScreen(
                 ToolItem(Icons.Default.Groups, HarmonyRingMind, "Youth group code", "Your group's plan. Your leader never sees your name.") { onNavigate("teen_youth") },
             ), visible = 4)
         } else {
+            // A church comes with Complete (or a seat on a church's plan). Without it the tile isn't shown, except for
+            // someone who has had a church: theirs is kept, so the tile stays, locked, until a plan opens it again.
+            val churchCtx = androidx.compose.ui.platform.LocalContext.current
+            val canChurch = state.user.canUse(Feature.CHURCH)
+            LaunchedEffect(canChurch) { if (canChurch) com.holysteps.app.data.ChurchMemory.markHad(churchCtx) }
+            val churchTile = com.holysteps.app.data.ChurchMemory.tile(canChurch, remember(canChurch) { com.holysteps.app.data.ChurchMemory.had(churchCtx) })
             ToolSection("Community", listOfNotNull(
-                // A church comes with Complete (or a seat on a church's plan); without it, it isn't shown.
-                if (state.user.canUse(Feature.CHURCH)) ToolItem(Icons.Default.Church, HarmonyPeachItalic, "My church", "Follow the sermon: passages and outline") { onNavigate("church") } else null,
+                when (churchTile) {
+                    com.holysteps.app.data.ChurchMemory.Tile.OPEN -> ToolItem(Icons.Default.Church, HarmonyPeachItalic, "My church", "Follow the sermon: passages and outline") { onNavigate("church") }
+                    com.holysteps.app.data.ChurchMemory.Tile.LOCKED -> ToolItem(Icons.Default.Church, HarmonyPeachItalic, "My church", com.holysteps.app.data.ChurchMemory.LOCKED_SUB,
+                        null, locked = Feature.CHURCH.lockLabel(), lockedFor = Feature.CHURCH) { onNavigate("church") }
+                    com.holysteps.app.data.ChurchMemory.Tile.HIDDEN -> null
+                },
                 ToolItem(Icons.Default.Favorite, HarmonyRingCycle, "Prayer Wall", "Testimonies, requests and today's question") { onNavigate("testimony_wall") },
                 ToolItem(Icons.Default.Groups, HarmonyRingFaith, "Faith Leagues", "Weekly board with your group") { onNavigate("faith_leagues") },
                 ToolItem(Icons.Default.FlashOn, HarmonyPeachItalic, "Scripture Duels", "Head-to-head verse recall") { onNavigate("duels") }

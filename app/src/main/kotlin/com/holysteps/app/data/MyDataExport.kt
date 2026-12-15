@@ -20,7 +20,7 @@ import java.util.zip.ZipOutputStream
  */
 object MyDataExport {
     const val FILES_ORDER = "README.txt,all.json,steps.csv,walks.csv,prayers.csv,journal.csv,devotional_progress.csv,bible_progress.csv," +
-        "cycle.csv,symptoms.csv,mood.csv,workouts.csv,mens_health.csv,groups.csv,settings.json"
+        "cycle.csv,symptoms.csv,mood.csv,workouts.csv,mens_health.csv,body_energy.csv,baby.csv,groups.csv,settings.json"
 
     /** Header rows, US English. */
     val HEADERS = mapOf(
@@ -35,6 +35,8 @@ object MyDataExport {
         "mood.csv" to "date,mood_1_to_5",
         "workouts.csv" to "date,type,detail",
         "mens_health.csv" to "item,value",
+        "body_energy.csv" to "date,energy_1_to_5,pain_1_to_5,sleep_1_to_5,mood_1_to_5,flare,symptoms,hot_flashes,stiff_minutes,dose_taken,note",
+        "baby.csv" to "entry_id,baby,kind,started_at,ended_at,left_seconds,right_seconds,ml,ml_2,milk,diaper,weight_g,length_mm,head_mm,note",
         "groups.csv" to "group_id,share_my_numbers",
     )
 
@@ -54,6 +56,7 @@ object MyDataExport {
         "program_done", "program_dates", "form_coach_log_json", "chat_history_json", "wellness_chat_history_json", "checkin_history_json",
         "coach_log_json", "service_log_json", "challenges_json", "named_stressors_json", "activity_log", "postpartum_checks", "kids_profiles",
         "cycle_prediction_json", "cycle_signs", "headache_log", "symptoms_today", "flow_today", "memorized_verses", "quiz_log",
+        "body_days",
     )
 
     /** The zip's files, in order, each with its UTF-8 bytes. [cycleOnly]: just the cycle areas (Cycle's own button). */
@@ -79,6 +82,9 @@ object MyDataExport {
         if (!cycleOnly) {
             csv["workouts.csv"] = workouts(main, shared)
             csv["mens_health.csv"] = mensHealth(shared)
+            // Body & energy and the baby tracker: readable after a plan ends too, not only inside all.json.
+            csv["body_energy.csv"] = bodyEnergy(main)
+            csv["baby.csv"] = baby(readable(snapshot.optJSONObject("baby")))
             csv["groups.csv"] = groupIds.map { listOf(it, (shared.optJSONObject("group_sharing")?.optBoolean("share_numbers") ?: false).toString()) }
         }
 
@@ -217,6 +223,23 @@ object MyDataExport {
         }.toList()
     }
 
+    private fun bodyEnergy(m: JSONObject): List<List<String>> =
+        BodyEnergy.parse(m.optString("body_days")).map { d ->
+            fun r(v: Int) = if (v > 0) v.toString() else ""
+            listOf(d.date, r(d.energy), r(d.pain), r(d.sleep), r(d.mood), d.flare.toString(), d.symptoms.sorted().joinToString("; "),
+                if (d.hotFlashes >= 0) d.hotFlashes.toString() else "", if (d.stiffMinutes >= 0) d.stiffMinutes.toString() else "",
+                d.dose?.toString() ?: "", d.note)
+        }.sortedBy { it[0] }
+
+    private fun baby(b: JSONObject): List<List<String>> {
+        val names = BabyLog.parseBabies(b.optString("babies")).associate { it.id to it.name }
+        return BabyLog.parse(b.optString("entries")).map { e ->
+            fun n(v: Int) = if (v > 0) v.toString() else ""
+            listOf(e.id, names[e.babyId] ?: "", e.kind.label.lowercase(), iso(e.start), iso(e.end), n(e.leftSec), n(e.rightSec),
+                n(e.ml), n(e.ml2), e.milk?.label?.lowercase() ?: "", e.diaper?.label?.lowercase() ?: "", n(e.weightG), n(e.lengthMm), n(e.headMm), e.note)
+        }
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────
 
     /** The snapshot's typed values (["s", "text"], ["i", 3] …) as plain JSON, with secrets left out and JSON text opened. */
@@ -276,6 +299,8 @@ object MyDataExport {
             "mood.csv" to "Your mood check-ins (1 to 5).",
             "workouts.csv" to "Workouts and strength sets you logged.",
             "mens_health.csv" to "Your checkups and self-checks.",
+            "body_energy.csv" to "Your Body & energy days.",
+            "baby.csv" to "Your baby tracker: feeds, sleep, diapers and growth.",
             "groups.csv" to "The groups this phone is part of.",
             "settings.json" to "Your settings.",
         )
@@ -292,6 +317,8 @@ object MyDataExport {
             "mood.csv" to "Cómo te sentiste (de 1 a 5).",
             "workouts.csv" to "Los entrenamientos y series de fuerza que registraste.",
             "mens_health.csv" to "Tus chequeos y autoexámenes.",
+            "body_energy.csv" to "Tus días de Cuerpo y energía.",
+            "baby.csv" to "Tu registro del bebé: tomas, sueño, pañales y crecimiento.",
             "groups.csv" to "Los grupos de los que este teléfono forma parte.",
             "settings.json" to "Tus ajustes.",
         )

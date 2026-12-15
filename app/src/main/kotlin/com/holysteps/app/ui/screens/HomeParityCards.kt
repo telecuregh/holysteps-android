@@ -375,7 +375,7 @@ fun RhythmSessionCard(state: AppState, onNavigate: (String) -> Unit) {
     val declarationPlans by DeclarationPlanner.plans.collectAsState()
     val premiumOk = state.user.canUse(Feature.SANCTUARY_FULL)
     val faith = state.user.contentMode.isFaith
-    remember(premiumOk) { ListenPlanner.remember(context, state.user.contentMode.isFaith, premiumOk); 0 }
+    remember(premiumOk) { ListenPlanner.remember(context, state.user.contentMode.isFaith, premiumOk, state.user.accessUntil(Feature.SANCTUARY_FULL)); 0 }
     // (journey, emoji, label) of what is due now.
     val due = remember(uses, plans, declarationPlans, faith, premiumOk) {
         ListenPlanner.dueOnHome(context, uses)?.let { j ->

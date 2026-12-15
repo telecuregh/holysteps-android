@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "required_keys_sha256": "5c5189b9394484e7d347196f4bb753d5ca586df8b4af1c1f3586eff0d88e5c9c",
+  "required_keys_sha256": "ba172fbd731ec94a7c4f7a4c3c7a610bcae6fc27817961302719c2b809fb8c1b",
   "packs": {
     "en": {
       "status": "source",
@@ -9,14 +9,14 @@
     "es-419": {
       "status": "complete",
       "asset": "es-419.json",
-      "asset_sha256": "e990834f99e357958a5e17e504ff501cc8ae65c2fe67bfa6a284d6ef512e0135",
+      "asset_sha256": "67043599cf6be5805f671e90217bec14cd73eb064438df4a908614d061eec278",
       "certificate": "certificates/es-419.json",
       "certificate_sha256": "ceed9de062f5886b599eaad93f725d8a24cb1b8d7a6d4cb4ebc88ea7ff4ac2c4",
-      "strings": 15162,
+      "strings": 15164,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 178,
+        "strings": 180,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -24,14 +24,14 @@
     "de": {
       "status": "complete",
       "asset": "de.json",
-      "asset_sha256": "2d9376d5e0b1d6c32bc1357b6cdd159d46689821ed80570c763d4d0599455220",
+      "asset_sha256": "b27beee429b3a3c8c1a6fb432a1282d9de002a61fb51919b89123a4d79c93c48",
       "certificate": "certificates/de.json",
       "certificate_sha256": "6e5cf57b71561ef854b328ce9ff8c14470eabe492f9051844e752a662659a8a4",
-      "strings": 15162,
+      "strings": 15164,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 178,
+        "strings": 180,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
@@ -39,14 +39,14 @@
     "es-ES": {
       "status": "complete",
       "asset": "es-ES.json",
-      "asset_sha256": "1596a04bcb811531b36d8e15a5ef733318b718cd606e159689f18949156e805e",
+      "asset_sha256": "ea52391220d306090eac177913b4ea64d4c3a0ddd93af194ac87353acbd35825",
       "certificate": "certificates/es-ES.json",
       "certificate_sha256": "b88d1efc9272e6809a64e3a306cf714e01128d33faeb66e4d6ec3f22d344e2f0",
-      "strings": 15162,
+      "strings": 15164,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 178,
+        "strings": 180,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -66,14 +66,14 @@
     "it": {
       "status": "complete",
       "asset": "it.json",
-      "asset_sha256": "47639ba0736472d31e653db53c7de5dcac6146abce423799989db86d1b9ca8c5",
+      "asset_sha256": "c279318ff695e4cff7aa8839feb67b126cd9936ae0dc59ce3d263eaaeff24977",
       "certificate": "certificates/it.json",
       "certificate_sha256": "8b02d6c0b2423ce83a7868b26497c0fb088d71a49ae661425dd8508454891526",
-      "strings": 15162,
+      "strings": 15164,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 178,
+        "strings": 180,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
@@ -259,7 +259,9 @@
       "Tap to keep it going. Subscribed on the website? Check the card on file at holysteps.org/manage.",
       "Everything you saved is still here, and it all comes back the moment you pick a plan again. If a payment didn't go through, update it in your Google Play subscriptions. Tap to see the plans.",
       "Everything you saved is still here, and it all comes back the moment you pick a plan again. If a payment didn't go through, update it in your App Store subscriptions. Tap to see the plans.",
-      "Everything you saved is still here, and it all comes back the moment you pick a plan again. Tap to see the plans."
+      "Everything you saved is still here, and it all comes back the moment you pick a plan again. Tap to see the plans.",
+      "Download my whole journal",
+      "Your church is kept. Complete opens it again."
     ]
   }
 }

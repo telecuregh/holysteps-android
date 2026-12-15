@@ -156,6 +156,7 @@ class OwnBackupTest {
             .put("program_dates", t("s", "2026-12-01|2026-12-03"))
             .put("step_goal", t("i", 8000)).put("theme_mode", t("s", "dark"))
             .put("wall_key", t("s", "SECRET-WALL")).put("kids_pin_hash", t("s", "SECRET-PIN"))
+            .put("body_days", t("s", com.holysteps.app.data.BodyEnergy.serialize(listOf(com.holysteps.app.data.BodyEnergy.Day("2026-12-09", energy = 2, pain = 3, flare = true)))))
         val shared = JSONObject()
             .put("cycle_log", JSONObject().put("mood", t("s", "2026-12-09,4;2026-12-10,2")))
             .put("body_basics", JSONObject().put("lifts", t("s", JSONArray().put(JSONObject().put("d", "2026-12-02").put("e", "Squat")
@@ -166,6 +167,9 @@ class OwnBackupTest {
             .put("hs_pairkeys", JSONObject().put("doc", t("s", "SECRET-PAIR")))
         return JSONObject().put("v", 1).put("createdAt", 1765468800000L).put("app", "1.4.430").put("main", main).put("shared", shared)
             .put("stepsSig", "SECRET-SIG").put("walks", JSONObject().put("w1.rt", "AAAA"))
+            .put("baby", JSONObject()
+                .put("babies", t("s", com.holysteps.app.data.BabyLog.serializeBabies(listOf(com.holysteps.app.data.BabyLog.Baby("b1", "Ana", "2026-10-01", com.holysteps.app.data.BabyLog.Sex.UNSET)))))
+                .put("entries", t("s", com.holysteps.app.data.BabyLog.serialize(listOf(com.holysteps.app.data.BabyLog.Entry("e1", "b1", com.holysteps.app.data.BabyLog.Kind.BOTTLE, 1765468800000L, ml = 90))))))
     }
 
     private fun unzip(bytes: ByteArray): LinkedHashMap<String, String> {
@@ -181,8 +185,13 @@ class OwnBackupTest {
         val allowed = MyDataExport.FILES_ORDER.split(',').toSet()
         assertTrue(files.keys.toString(), files.keys.all { it in allowed })
         for (f in listOf("README.txt", "all.json", "steps.csv", "walks.csv", "prayers.csv", "journal.csv", "devotional_progress.csv",
-            "bible_progress.csv", "cycle.csv", "symptoms.csv", "mood.csv", "workouts.csv", "mens_health.csv", "groups.csv", "settings.json"))
+            "bible_progress.csv", "cycle.csv", "symptoms.csv", "mood.csv", "workouts.csv", "mens_health.csv", "body_energy.csv", "baby.csv",
+            "groups.csv", "settings.json"))
             assertTrue("missing $f", f in files)
+        // Body & energy and the baby tracker are readable after a plan ends (plan-lapse L2), not only inside all.json.
+        assertTrue(files["body_energy.csv"]!!.contains("2026-12-09,2,3,,,true,"))
+        assertTrue(files["baby.csv"]!!.contains("e1,Ana,bottle,2025-12-11T16:00:00Z,,,,90,"))
+        assertFalse(JSONObject(files["settings.json"]!!).has("body_days"))
         for ((name, header) in MyDataExport.HEADERS) assertEquals(name, header, files.getValue(name).lineSequence().first())
         assertEquals("date,steps\n2026-12-09,4200\n2026-12-10,8100\n", files["steps.csv"])
         assertTrue(files["walks.csv"]!!.contains("w1,2025-12-11T16:00:00Z,2025-12-11T16:30:00Z,outdoor,free,1700,2400,3100,4.80,120,2"))

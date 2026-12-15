@@ -165,6 +165,12 @@ private fun JournalListView(
                         Spacer(Modifier.height(4.dp))
                         Text("Free shows your last $JOURNAL_FREE_DAYS days. Everything you wrote is safe on this phone, and any plan opens your whole journal.",
                             color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
+                        // The whole journal is always theirs to take: Download my data has every entry (journal.csv).
+                        var showDownload by remember { mutableStateOf(false) }
+                        TextButton(onClick = { showDownload = true }, contentPadding = PaddingValues(0.dp)) {
+                            Text(JOURNAL_DOWNLOAD_ALL, color = PurpleText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (showDownload) DownloadMyDataDialog(onDismiss = { showDownload = false })
                     }
                 }
             }
@@ -439,3 +445,6 @@ private fun JournalEntryDetailView(entry: JournalEntry, onBack: () -> Unit, view
         }
     }
 }
+
+/** On the free app's "older entries" card: every entry, old ones included, is in Download my data (journal.csv). */
+internal const val JOURNAL_DOWNLOAD_ALL = "Download my whole journal"

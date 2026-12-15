@@ -78,9 +78,12 @@ object ListenPlanner {
     }
 
     /** What the background reminder needs to pick like the screen does (kept fresh whenever Listen opens). */
-    fun remember(ctx: Context, faith: Boolean, premiumOk: Boolean) {
-        prefs(ctx).edit().putBoolean("faith", faith).putBoolean("premiumOk", premiumOk).apply()
+    fun remember(ctx: Context, faith: Boolean, premiumOk: Boolean, premiumUntil: Long = Long.MAX_VALUE) {
+        prefs(ctx).edit().putBoolean("faith", faith).putBoolean("premiumOk", premiumOk).putLong("premiumUntil", premiumUntil).apply()
     }
+
+    /** Pure: the full library counts for a reminder only while the plan that opened it hasn't ended (no stale "yes"). */
+    internal fun premiumStillOk(saved: Boolean, until: Long, now: Long): Boolean = saved && now < until
 
     /** Called when a session starts playing, so it isn't picked again soon. Declarations keep their own list. */
     fun heard(ctx: Context, journeyId: String) {
@@ -125,7 +128,8 @@ object ListenPlanner {
     /** Today's session for a part of the day: picked once, then the same all day. */
     fun todayPick(ctx: Context, slot: Slot, today: LocalDate = LocalDate.now()): SanctuaryJourney? {
         val p = prefs(ctx)
-        val faith = p.getBoolean("faith", true); val premiumOk = p.getBoolean("premiumOk", false)
+        val faith = p.getBoolean("faith", true)
+        val premiumOk = premiumStillOk(p.getBoolean("premiumOk", false), p.getLong("premiumUntil", Long.MAX_VALUE), PlanClock.now())
         val saved = p.getString("pick_${slot.name}", null)?.split("|")
         if (saved != null && saved.size == 2 && saved[0] == today.toString()) {
             sanctuaryJourneyById(saved[1])?.takeIf { it.moment == slot.moment && (premiumOk || !it.premium) && (!TeenMode.isTeen || TeenProfile.allowsSession(it.id)) }?.let { return it }

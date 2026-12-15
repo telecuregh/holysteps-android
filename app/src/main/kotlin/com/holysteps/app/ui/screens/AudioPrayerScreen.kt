@@ -282,7 +282,7 @@ private fun BreathNow(state: AppState, faith: Boolean, onOpen: (SanctuaryJourney
 private fun ListenForYou(actions: SanctuaryActions, state: AppState, moments: List<SanctuaryMoment>, faith: Boolean, style: FigureStyle, onOpen: (SanctuaryJourney) -> Unit) {
     val context = LocalContext.current
     val premiumOk = state.user.canUse(Feature.SANCTUARY_FULL)
-    LaunchedEffect(faith, premiumOk) { ListenPlanner.init(context); ListenPlanner.remember(context, faith, premiumOk) }
+    LaunchedEffect(faith, premiumOk) { ListenPlanner.init(context); ListenPlanner.remember(context, faith, premiumOk, state.user.accessUntil(Feature.SANCTUARY_FULL)) }
     val plans by ListenPlanner.plans.collectAsState()
 
     SanctuarySection("Your daily rhythm")
