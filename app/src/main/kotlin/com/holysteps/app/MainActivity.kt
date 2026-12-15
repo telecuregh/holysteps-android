@@ -211,7 +211,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     override fun onStart() {
         super.onStart()
-        com.holysteps.app.data.FeatureUse.appForeground()   // "opened the app" and the live view (if the console has them on)
+        com.holysteps.app.data.FeatureUse.appForeground()   // anonymous daily counts (no id), sent once a day
+        com.holysteps.app.data.AppLock.onForeground(this)  // the optional app lock (Profile → Privacy)
         vm.setStepPermission(hasStepPermission())   // re-checked every time: the user may have changed it in Settings
         registerStepSensor()
         vm.refreshDay()
@@ -236,7 +237,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             dayReceiverRegistered = false
         }
         sensorManager?.unregisterListener(this)
-        com.holysteps.app.data.FeatureUse.appBackground()   // "closed the app", leave the live view, send what's waiting
+        com.holysteps.app.data.FeatureUse.appBackground()
+        com.holysteps.app.data.AppLock.onBackground()
         // Flush the newest reading so steps taken since the last throttled update aren't lost when the
         // app goes to the background.
         if (latestSensorTotal > lastForwardedSteps) {

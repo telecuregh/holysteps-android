@@ -6835,6 +6835,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *  post earns no points or celebration. */
     fun postTestimony(type: TestimonyType, text: String, anonymous: Boolean, afterCrisisCard: Boolean = false) {
         if (!afterCrisisCard && holdForCrisisCard(text) { postTestimony(type, text, anonymous, afterCrisisCard = true) }) return
+        // B4: the first post asks once whether the person understands the wall is public.
+        if (!Consents.allowed(getApplication(), Consents.WALL)) { Consents.wallAsk.value = { postTestimony(type, text, anonymous, afterCrisisCard = true) }; return }
         if (needsAdultCommunity()) return
         if (needsPlanForGroups()) return
         val uid = _state.value.firebaseUid.ifBlank { return }

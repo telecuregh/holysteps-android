@@ -182,7 +182,7 @@ object FeatureUse {
         if (p.getString("sentOn", "") == today.toString()) return
         val ver = version(com.holysteps.app.BuildConfig.VERSION_NAME) ?: return
         val os = android.os.Build.VERSION.RELEASE.substringBefore('.').filter { it.isDigit() }.take(2).ifBlank { "0" }
-        val cc = runCatching { AiAvailability.country(ctx) }.getOrNull()?.uppercase()?.takeIf { Regex("^[A-Z]{2}$").matches(it) }
+        val cc = runCatching { StoreRegion.country(ctx) }.getOrNull()?.uppercase()?.takeIf { Regex("^[A-Z]{2}$").matches(it) }
             ?: java.util.Locale.getDefault().country.uppercase().takeIf { Regex("^[A-Z]{2}$").matches(it) } ?: "ZZ"
         val paid = LocalAccount.read(ctx).toDoc().planEnds().active(PlanClock.now()).isNotEmpty()
         val e = p.edit()

@@ -615,6 +615,10 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable("her_cycle") { SkyGlass { com.holysteps.app.ui.screens.SupportHerCycleScreen(state, onBack = { navController.popBackStack() }) } }
                 composable("men_care") { SkyGlass { com.holysteps.app.ui.screens.MenCareScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("women_care") { SkyGlass { com.holysteps.app.ui.screens.WomenCareScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }
+                composable("local_privacy") { SkyGlass { com.holysteps.app.ui.screens.LocalPrivacyScreen(teen = isTeen, faith = state.user.contentMode.isFaith,
+                    onSetWellness = { vm.setContentMode(com.holysteps.app.data.ContentMode.WELLNESS) }, onOpenLock = { go("app_lock") }, onBack = { navController.popBackStack() }) } }
+                composable("app_lock") { SkyGlass { com.holysteps.app.ui.screens.AppLockSettingsScreen(onBackup = { go("backup") }, onBack = { navController.popBackStack() }) } }
+                composable("imprint") { SkyGlass { com.holysteps.app.ui.screens.ImprintScreen(onBack = { navController.popBackStack() }) } }
                 composable("trust") { SkyGlass { com.holysteps.app.ui.screens.TrustScreen(onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("preg_tools") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.PregnancyToolsScreen(onBack = { navController.popBackStack() }) } } }
                 composable("symptom_severity") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.SeverityScreen(periodStarts = state.periodStarts + state.user.lastPeriodStart, onBack = { navController.popBackStack() }) } } }
@@ -931,6 +935,12 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             }
 
             if (state.hasCompletedOnboarding) PremiumGlass { SafetyOverlayHost(state) }
+            if (state.hasCompletedOnboarding && !inKids && !state.showPaywall) com.holysteps.app.ui.screens.LocalOnlyNotices()
+            if (state.hasCompletedOnboarding && !inKids) {
+                com.holysteps.app.ui.screens.AreaConsentGate(currentEntry?.destination?.route, teen = isTeen, onLeave = { navController.popBackStack() })
+                if (!isTeen) com.holysteps.app.ui.screens.FaithConsentGate(state.user.contentMode.isFaith, onWellness = { vm.setContentMode(com.holysteps.app.data.ContentMode.WELLNESS) })
+            }
+            com.holysteps.app.ui.screens.AppLockGate(onRestoreBackup = { go("backup") })
 
             // No paid streak repair in Teen Mode: grace days are automatic and free.
             if (state.showStreakShieldStore && !isTeen) {

@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.updateAndGet
@@ -630,7 +631,7 @@ object SafetyManager {
             }.onStart { emit(SafetyUi(loaded = false)) }
     }
 
-    private fun <T> Flow<T>.kotlinxDistinct(): Flow<T> = kotlinx.coroutines.flow.distinctUntilChanged(this)
+    private fun <T> Flow<T>.kotlinxDistinct(): Flow<T> = this.distinctUntilChanged()
 
     // ── Storage on the phone ─────────────────────────────────────────────────
 

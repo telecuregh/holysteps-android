@@ -997,6 +997,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             SettingsItem("🤝", "Our promises to you", "Privacy, billing and cancelling in plain words", PurplePrimary, onClick = { onNavigate("trust") })
             SettingsItem("📋", "Terms of Service", "", TextMuted, onClick = { onNavigate("legal/terms") })
             SettingsItem("🔒", "Privacy Policy", "", TextMuted, onClick = { onNavigate("legal/privacy") })
+            SettingsItem("🏛️", "Imprint", "Legal notice (Impressum)", TextMuted, onClick = { onNavigate("imprint") })
         }
 
         Spacer(Modifier.height(16.dp))
@@ -1005,6 +1006,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         if (profileTab == 0) {
         SectionHeader("Your data")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsItem("🛡️", "Privacy", "Consents, usage counts and the app lock", PurplePrimary, onClick = { onNavigate("local_privacy") })
             // The privacy promise (owner wording, 1.4.392): true for this version, which keeps health on the phone and
             // seals group posts, names and Walk Safety so only members can read them.
             Text(com.holysteps.app.data.PrivacyPromise.text(androidx.compose.ui.platform.LocalContext.current), color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))

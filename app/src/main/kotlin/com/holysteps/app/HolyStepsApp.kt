@@ -27,18 +27,15 @@ class HolyStepsApp : Application() {
     }
 
     private fun startApp() {
-        com.holysteps.app.security.AppCheckSetup.install(this)   // Firebase App Check (monitor mode), before any Firebase call
         com.holysteps.app.i18n.I18n.init(this)
         com.holysteps.app.data.TeenMode.init(this)   // Teen Mode's age band (notifications, widget and screens read it)
         com.holysteps.app.data.FaithFamilyFlag.load(this)
         com.holysteps.app.data.FaithFamily.init(this) // My Faith Family: the tree on this phone (no account, no server list)
-        com.holysteps.app.data.FeatureUse.init(this)   // what gets used and what breaks (only while the console allows it)
-        com.holysteps.app.data.AppTelemetry.init(this) // this install's hello and screen timeline (see the Privacy Policy)
+        com.holysteps.app.data.FeatureUse.init(this)   // anonymous daily usage counts (no id; off in Teen Mode and Kids Profiles)
+        com.holysteps.app.data.AppTelemetry.init(this) // retired: clears what older versions kept
         com.holysteps.app.data.AppIntegrity.check(this)
         // Backup runs by itself every hour while it's on (a phone on the old daily schedule moves to hourly here).
         if (com.holysteps.app.data.Backup.cloudOn(this)) com.holysteps.app.data.Backup.schedule(this)
-        // The plan-recovery record: owed calls and the weekly refresh (never in Teen Mode, never blocking).
-        com.holysteps.app.data.PlanRecord.ensure(this)
         // Teen Mode: no own backup either; the backup file is removed so Android's backup carries nothing of a teen's.
         if (com.holysteps.app.data.TeenMode.isTeen) runCatching { com.holysteps.app.data.OwnBackup.removeForTeenMode(this) }
         // Own backup: also written when the app goes to the background (nothing is written when nothing changed).
@@ -79,6 +76,7 @@ class HolyStepsApp : Application() {
         com.holysteps.app.data.MorningStretch.createChannel(this)
         com.holysteps.app.data.ScriptureWidget.init(this)
         com.holysteps.app.data.ReminderChannels.createAll(this)
+        startLocalOnly()
         AppUpdater.init(this)
         AppUpdater.checkIfDue()
         // Every reminder is armed again at each start: a force-stop, deep sleep or a revoked exact-alarm permission
@@ -88,5 +86,22 @@ class HolyStepsApp : Application() {
         }
         // The watch app follows Faith in Fitness (and the language): it hears the level from here.
         com.holysteps.app.data.WearSync.start(this, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
+    }
+
+    /**
+     * Local-only (LOCAL-ONLY-CONTRACT): the relay client (never in Teen Mode or a Kids Profile), its background fetch,
+     * the integrity pass for relay and AI calls, and the one-time move of an old signed-in account onto this phone.
+     */
+    private fun startLocalOnly() {
+        val app = this
+        com.holysteps.app.data.relay.RelayApi.appContext = app
+        com.holysteps.app.data.relay.RelayGroups.allowed = { !com.holysteps.app.data.TeenMode.isTeen && !com.holysteps.app.data.KidsMode.active }
+        if (!com.holysteps.app.data.TeenMode.isTeen) com.holysteps.app.data.relay.RelayWorker.schedule(app) else com.holysteps.app.data.relay.RelayWorker.cancel(app)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { com.holysteps.app.data.LocalOnlyMigration.run(app) }
+            runCatching { com.holysteps.app.data.relay.RelayGroups.syncAll(app) }
+            runCatching { com.holysteps.app.data.EntStore.renewGrants(app) }
+            runCatching { com.holysteps.app.data.EntStore.refreshMember(app) }
+        }
     }
 }

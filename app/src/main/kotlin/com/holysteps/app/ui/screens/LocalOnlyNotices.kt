@@ -1,0 +1,200 @@
+package com.holysteps.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.holysteps.app.data.Consents
+import com.holysteps.app.data.FeatureUse
+import com.holysteps.app.data.LocalOnlyMigration
+import com.holysteps.app.ui.premium.Text
+import com.holysteps.app.ui.theme.BgDark
+import com.holysteps.app.ui.theme.TextMuted
+import com.holysteps.app.ui.theme.TextPrimary
+
+/**
+ * One-time local-only notices, one at a time: the move from the old account, the anonymous usage counts notice (with
+ * "Turn off"), and the Prayer Wall's first-post consent (B4). Each shows once.
+ */
+@Composable
+fun LocalOnlyNotices() {
+    val ctx = LocalContext.current
+    var moved by remember { mutableStateOf(LocalOnlyMigration.noticeDue(ctx)) }
+    var counts by remember { mutableStateOf(FeatureUse.noticeDue(ctx)) }
+    val wall by Consents.wallAsk.collectAsState()
+    val m = moved
+    val w = wall
+    when {
+        w != null -> ConsentDialog(Consents.WALL_TITLE, Consents.WALL_BODY, Consents.WALL_YES, Consents.NOT_NOW,
+            onYes = { Consents.set(ctx, Consents.WALL, true); Consents.wallAsk.value = null; w() },
+            onNo = { Consents.wallAsk.value = null })
+        m != null -> AlertDialog(
+            onDismissRequest = { LocalOnlyMigration.noticeShown(ctx); moved = null },
+            title = { Text("Your data stays on this phone") },
+            text = { Text(m) },
+            confirmButton = { TextButton(onClick = { LocalOnlyMigration.noticeShown(ctx); moved = null }) { Text("OK") } },
+        )
+        counts -> AlertDialog(
+            onDismissRequest = { FeatureUse.noticeShown(ctx); counts = false },
+            text = { Text(FeatureUse.NOTICE) },
+            confirmButton = { TextButton(onClick = { FeatureUse.noticeShown(ctx); counts = false }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = { FeatureUse.setOn(ctx, false); FeatureUse.noticeShown(ctx); counts = false }) { Text(FeatureUse.NOTICE_OFF) } },
+        )
+    }
+}
+
+/** One purpose, equal-weight buttons, nothing pre-ticked; closing it means No (CONSENT-TEXTS rules). */
+@Composable
+fun ConsentDialog(title: String, body: String, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onNo,
+        title = { Text(title) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(body, fontSize = 15.sp) } },
+        confirmButton = { OutlinedButton(onClick = onYes) { Text(yes) } },
+        dismissButton = { OutlinedButton(onClick = onNo) { Text(no) } },
+    )
+}
+
+/**
+ * B1 at first use of a wellness area: shown over the area's screen until the person answers. "Not now" leaves the area.
+ * [teen]: the teen variant.
+ */
+@Composable
+fun AreaConsentGate(route: String?, teen: Boolean, onLeave: () -> Unit) {
+    val ctx = LocalContext.current
+    val area = Consents.areaForRoute(route) ?: return
+    var answered by remember(area.id) { mutableStateOf(Consents.allowed(ctx, Consents.areaKey(area.id))) }
+    if (answered) return
+    ConsentDialog(Consents.title(area, teen), Consents.body(area, teen), Consents.yes(area, teen), Consents.NOT_NOW,
+        onYes = { Consents.set(ctx, Consents.areaKey(area.id), true); answered = true },
+        onNo = { onLeave() })
+}
+
+/** B2: Faith mode asks once; "Use Wellness mode instead" switches the app's mode. */
+@Composable
+fun FaithConsentGate(faith: Boolean, onWellness: () -> Unit) {
+    val ctx = LocalContext.current
+    var decided by remember { mutableStateOf(Consents.get(ctx, Consents.FAITH) != null) }
+    if (!faith || decided) return
+    ConsentDialog(Consents.FAITH_TITLE, Consents.FAITH_BODY, Consents.FAITH_YES, Consents.FAITH_NO,
+        onYes = { Consents.set(ctx, Consents.FAITH, true); decided = true },
+        onNo = { Consents.set(ctx, Consents.FAITH, false); decided = true; onWellness() })
+}
+
+/**
+ * Profile → Privacy (IN-APP-STRINGS 7, B6, U2, L1): the header, the consents with their switches, usage counts and
+ * the app lock.
+ */
+@Composable
+fun LocalPrivacyScreen(teen: Boolean, faith: Boolean, onSetWellness: () -> Unit, onOpenLock: () -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    var refresh by remember { mutableStateOf(0) }
+    var askDelete by remember { mutableStateOf<Consents.Area?>(null) }
+    Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.height(36.dp))
+        TextButton(onClick = onBack) { Text("Back") }
+        Text("Privacy", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("HolySteps has no accounts. Your logs are on this phone, encrypted with keys that stay here, and our servers don't keep them. Group messages are end-to-end encrypted; Prayer Wall posts are public.", color = TextMuted, fontSize = 13.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(Consents.SCREEN_TITLE, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(Consents.SCREEN_INTRO, color = TextMuted, fontSize = 12.sp)
+        @Suppress("UNUSED_EXPRESSION") refresh
+        for (a in Consents.AREAS) {
+            val rec = Consents.get(ctx, Consents.areaKey(a.id))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(a.name, color = TextPrimary, fontSize = 14.sp)
+                    if (rec?.on == true) Text("Allowed ${rec.day}", color = TextMuted, fontSize = 11.sp)
+                }
+                Switch(checked = rec?.on == true, onCheckedChange = { on ->
+                    Consents.set(ctx, Consents.areaKey(a.id), on); refresh++
+                    if (!on) askDelete = a
+                })
+            }
+        }
+        if (!teen) {
+            val f = Consents.get(ctx, Consents.FAITH)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Faith mode", color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Switch(checked = faith && f?.on == true, onCheckedChange = { on ->
+                    Consents.set(ctx, Consents.FAITH, on); refresh++
+                    if (!on) onSetWellness()
+                })
+            }
+            val wl = Consents.get(ctx, Consents.WALL)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Prayer Wall posts", color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Switch(checked = wl?.on == true, onCheckedChange = { on -> Consents.set(ctx, Consents.WALL, on); refresh++ })
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Usage counts", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        if (teen || com.holysteps.app.data.KidsMode.active) Text("Not sent in Teen Mode or Kids Profiles.", color = TextMuted, fontSize = 12.sp)
+        else {
+            val on = FeatureUse.isOn(ctx)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (on) "On. Anonymous daily totals of which features are opened. No ID, nothing you log." else "Off. Nothing is sent.",
+                    color = TextMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Switch(checked = on, onCheckedChange = { FeatureUse.setOn(ctx, it); refresh++ })
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Lock HolySteps", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (com.holysteps.app.data.AppLock.enabled(ctx)) "On." else "Off. Anyone who can unlock this phone can open HolySteps.", color = TextMuted, fontSize = 12.sp)
+        Button(onClick = onOpenLock) { Text("Lock settings") }
+    }
+    askDelete?.let { a ->
+        AlertDialog(onDismissRequest = { askDelete = null }, text = { Text(Consents.DELETE_ASK) },
+            confirmButton = { if (a.id == "cycle") TextButton(onClick = { Consents.deleteAreaData(ctx, a.id); askDelete = null }) { Text(Consents.DELETE) } },
+            dismissButton = { TextButton(onClick = { askDelete = null }) { Text(Consents.KEEP) } })
+    }
+}
+
+
+/** Settings → About → Imprint (Impressum, DDG § 5): placeholders the owner fills in are marked {LIKE THIS}. */
+@Composable
+fun ImprintScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(36.dp))
+        TextButton(onClick = onBack) { Text("Back") }
+        Text(ImprintText.TITLE, color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        for (l in ImprintText.LINES) Text(l, color = TextPrimary, fontSize = 14.sp)
+    }
+}
+
+object ImprintText {
+    const val TITLE = "Imprint"
+    val LINES = listOf(
+        "AMDAN HOLDINGS LLC",
+        "{ADDRESS}",
+        "Springfield, MA {ZIP}",
+        "United States",
+        "Represented by: Samuel Amoah Danquah",
+        "Email: support@holysteps.org",
+        "Responsible for content: Samuel Amoah Danquah, address above",
+    )
+}
