@@ -446,7 +446,7 @@ object HealthHelper {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, com.holysteps.app.i18n.tr("Health helper"), NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CHANNEL_ID, com.holysteps.app.i18n.tr("Wellness helper"), NotificationManager.IMPORTANCE_DEFAULT)
                 .apply { description = com.holysteps.app.i18n.tr("Medicine, sitting, wind-down and water reminders you turned on") })
         val b = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)

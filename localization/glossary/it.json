@@ -618,7 +618,6 @@
     "Walk-Run Intervals": "Intervalli camminata-corsa",
     "Whither Thou Goest": "Dove tu andrai",
     "Wind-down reminder": "Promemoria per rilassarsi",
-    "Your health helper": "Il tuo assistente per la salute",
     "memorize scripture": "memorizzare le Scritture",
     "🌹 Log period start": "🌹 Registra inizio mestruazioni",
     "16. Indemnification": "16. Manleva",
@@ -706,7 +705,6 @@
     "🤢 Period-time GI upset": "🤢 Disturbi gastrointestinali durante le mestruazioni",
     ")} cheered you on today": ")} ha fatto il tifo per te oggi",
     "Achievements 🏅  {0}/{1}": "Traguardi 🏅  {0}/{1}",
-    "Clear the health helper": "Cancella l'assistente per la salute",
     "Every feature explained": "Ogni funzionalità spiegata",
     "Let's set up your cycle": "Configuriamo il tuo ciclo",
     "No topic matches “{0}”.": "Nessun argomento corrisponde a “{0}”.",
@@ -716,7 +714,6 @@
     "👑 Unlock cycle insights": "👑 Sblocca gli approfondimenti sul ciclo",
     "Calm prompts as you walk": "Suggerimenti rilassanti mentre cammini",
     "Cast every worry on Him.": "Affida a Lui ogni preoccupazione.",
-    "Clear the health helper?": "Cancellare l'assistente per la salute?",
     "Hear today's declaration": "Ascolta la dichiarazione di oggi",
     "Join this week's league?": "Vuoi unirti alla lega di questa settimana?",
     "Logged — see your trends": "Registrato — vedi i tuoi andamenti",
@@ -969,6 +966,9 @@
     "Insights appear after about {0} logged urges or slips, or ten days of check-ins. Each time an urge hits, log it from “I need help now”, with what set it off. Check in each evening, even on good days.": "Le analisi compaiono dopo circa {0} impulsi o ricadute registrati, oppure dopo dieci giorni di check-in. Ogni volta che arriva un impulso, registralo da “Ho bisogno di aiuto adesso”, indicando cosa lo ha scatenato. Fai il check-in ogni sera, anche nelle giornate positive.",
     "Solo decision-making is a vulnerability, not a strength. Wise men surround themselves with counsel — not yes-men, but truth-tellers who will speak honestly because they care deeply. Accountability is not shame; it is scaffolding.": "Prendere decisioni da soli è una vulnerabilità, non un punto di forza. Gli uomini saggi si circondano di consiglieri — non persone che dicono sempre di sì, ma persone sincere che parlano con franchezza perché hanno davvero a cuore il loro bene. Essere responsabili davanti agli altri non è motivo di vergogna; è un sostegno.",
     "Tired, lonely, stressed, angry and bored are the five moods that most often sit underneath a craving. The habit works because it offers fast relief from them. If you can name the real need, you can meet it in a way that does not leave you feeling worse afterward.": "Stanchezza, solitudine, stress, rabbia e noia sono i cinque stati d'animo che più spesso si celano dietro un desiderio compulsivo. L'abitudine funziona perché offre un rapido sollievo da queste emozioni. Se riesci a riconoscere il vero bisogno, puoi soddisfarlo in un modo che non ti faccia sentire peggio in seguito.",
-    "Put the phone down at night. Those aren't small things. Honestly, they're holy things. Third... talk to your soul with God's Word. Do what the psalmist did. Say it out loud: \"Why art thou cast down, O my soul? Hope thou in God.\" Pick one verse this week and keep it close. Write it on your mirror. Say it in the morning and again at night. Maybe let it be Isaiah forty-one, verse ten: \"Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness.\"": "Metti via il telefono la sera. Non sono cose da poco. In tutta sincerità, sono cose sante. Terzo... parla alla tua anima con la Parola di Dio. Fa' ciò che fece il salmista. Dillo ad alta voce: \"Perché ti abbatti, anima mia? Spera in Dio.\" Scegli un versetto questa settimana e tienilo vicino. Scrivilo sullo specchio. Ripetilo al mattino e di nuovo alla sera. Potrebbe essere Isaia quarantuno, versetto dieci: \"Non temere, perché io sono con te; non smarrirti, perché io sono il tuo Dio; io ti fortifico, io ti soccorro, io ti sostengo con la destra della mia giustizia.\""
+    "Put the phone down at night. Those aren't small things. Honestly, they're holy things. Third... talk to your soul with God's Word. Do what the psalmist did. Say it out loud: \"Why art thou cast down, O my soul? Hope thou in God.\" Pick one verse this week and keep it close. Write it on your mirror. Say it in the morning and again at night. Maybe let it be Isaiah forty-one, verse ten: \"Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness.\"": "Metti via il telefono la sera. Non sono cose da poco. In tutta sincerità, sono cose sante. Terzo... parla alla tua anima con la Parola di Dio. Fa' ciò che fece il salmista. Dillo ad alta voce: \"Perché ti abbatti, anima mia? Spera in Dio.\" Scegli un versetto questa settimana e tienilo vicino. Scrivilo sullo specchio. Ripetilo al mattino e di nuovo alla sera. Potrebbe essere Isaia quarantuno, versetto dieci: \"Non temere, perché io sono con te; non smarrirti, perché io sono il tuo Dio; io ti fortifico, io ti soccorro, io ti sostengo con la destra della mia giustizia.\"",
+    "Your wellness helper": "Il tuo assistente per il benessere",
+    "Clear the wellness helper": "Cancella l'assistente per il benessere",
+    "Clear the wellness helper?": "Cancellare l'assistente per il benessere?"
   }
 }

@@ -56,7 +56,7 @@ private fun languageGateCopy(choice: I18n.Choice): LanguageGateCopy = when (choi
     )
     else -> LanguageGateCopy(
         "Choose your language",
-        "Setup, health guidance, and faith content will use this language. You can change it later in Profile.",
+        "Setup, wellness guidance, and faith content will use this language. You can change it later in Profile.",
         "Recommended for your device",
         "Continue",
     )

@@ -329,7 +329,6 @@
     "Gentle Return": "Retorno gradual",
     "Hair shedding": "Queda de cabelo",
     "Hair thinning": "Afinamento dos cabelos",
-    "Health helper": "Assistente de saúde",
     "I already did": "Já fiz",
     "Journal Entry": "Registro no diário",
     "Jumping jacks": "Polichinelos",
@@ -468,7 +467,6 @@
     "Reclined butterfly": "Borboleta reclinada",
     "Review the pattern": "Revisar o padrão",
     "That was a preview": "Essa foi uma prévia",
-    "Your health helper": "Seu assistente de saúde",
     "memorize scripture": "memorizar as Escrituras",
     "{0} set · {1} reps": "{0} série · {1} repetições",
     "🌹 Log period start": "🌹 Registrar início da menstruação",
@@ -531,7 +529,6 @@
     "🤢 Period-time GI upset": "🤢 Desconforto gastrointestinal menstrual",
     ")} cheered you on today": ")} incentivou você hoje",
     "Achievements 🏅  {0}/{1}": "Conquistas 🏅  {0}/{1}",
-    "Clear the health helper": "Limpar o assistente de saúde",
     "Every feature explained": "Todos os recursos explicados",
     "From last week's sermon": "Do sermão da semana passada",
     "Let's make it with you.": "Vamos fazer isso com você.",
@@ -541,7 +538,6 @@
     "One baton, passed daily": "Um bastão, passado diariamente",
     "Afternoons (noon–5 p.m.)": "Tardes (meio-dia–17h)",
     "Cast every worry on Him.": "Entregue a Ele toda preocupação.",
-    "Clear the health helper?": "Limpar o assistente de saúde?",
     "Complete runs until {0}.": "O Complete vai até {0}.",
     "Goodnight, little lambs.": "Boa noite, cordeirinhos.",
     "Hear today's declaration": "Ouvir a declaração de hoje",
@@ -669,6 +665,10 @@
     "Freedom is for love and service. Use the time and energy you've reclaimed to serve someone else, and you'll find the old habit has less room.": "A liberdade serve ao amor e ao serviço. Use o tempo e a energia que recuperou para ajudar outra pessoa, e o antigo hábito terá menos espaço.",
     "Take therefore no thought for the morrow: for the morrow shall take thought for the things of itself. Sufficient unto the day is the evil thereof.": "Portanto, não se preocupem com o amanhã, pois o amanhã trará suas próprias preocupações. Basta a cada dia o seu próprio mal.",
     "Paul wrote this from prison. Rejoicing in the Lord isn't pretending everything is fine; it's remembering who is with you when it isn't. That kind of joy can walk through anything.": "Paulo escreveu isso da prisão. Alegrar-se no Senhor não é fingir que tudo está bem; é lembrar quem está com você quando não está. Esse tipo de alegria atravessa qualquer situação.",
-    "Insights appear after about {0} logged urges or slips, or ten days of check-ins. Each time an urge hits, log it from “I need help now”, with what set it off. Check in each evening, even on good days.": "Os insights aparecem após cerca de {0} impulsos ou recaídas registrados, ou dez dias de check-ins. Sempre que surgir um impulso, registre-o em “Preciso de ajuda agora” e informe o que o provocou. Faça check-in todas as noites, mesmo nos dias bons."
+    "Insights appear after about {0} logged urges or slips, or ten days of check-ins. Each time an urge hits, log it from “I need help now”, with what set it off. Check in each evening, even on good days.": "Os insights aparecem após cerca de {0} impulsos ou recaídas registrados, ou dez dias de check-ins. Sempre que surgir um impulso, registre-o em “Preciso de ajuda agora” e informe o que o provocou. Faça check-in todas as noites, mesmo nos dias bons.",
+    "Wellness helper": "Assistente de bem-estar",
+    "Your wellness helper": "Seu assistente de bem-estar",
+    "Clear the wellness helper": "Limpar o assistente de bem-estar",
+    "Clear the wellness helper?": "Limpar o assistente de bem-estar?"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "required_keys_sha256": "7abb051b21e3160b62a3e19e385b6a00638345e5b3ff2e13bcf9266be86ee076",
+  "required_keys_sha256": "901be83ddb337c9a76da35d8de24ef7754350231b43521ab5c50aaa0615d42ff",
   "packs": {
     "en": {
       "status": "source",
@@ -9,14 +9,14 @@
     "es-419": {
       "status": "complete",
       "asset": "es-419.json",
-      "asset_sha256": "91e8cdf8a431edb44d2c2db031e2f3388a281d912b5a1fd0355f5291cfeca121",
+      "asset_sha256": "f048213b04e0b6baa3f46779ca23ab7378193d977a4cfb4ab064b429851664a6",
       "certificate": "certificates/es-419.json",
       "certificate_sha256": "ceed9de062f5886b599eaad93f725d8a24cb1b8d7a6d4cb4ebc88ea7ff4ac2c4",
-      "strings": 15153,
+      "strings": 15151,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 117,
+        "strings": 167,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -24,14 +24,14 @@
     "de": {
       "status": "complete",
       "asset": "de.json",
-      "asset_sha256": "4dde5c93303b0609167cf02f02b14dff89a22d112b723822c3a5ee2c06601ce5",
+      "asset_sha256": "9f90418b256c21f948cafd2bbcaa178554c95c2e32b840cc69aa439e22cea61e",
       "certificate": "certificates/de.json",
       "certificate_sha256": "6e5cf57b71561ef854b328ce9ff8c14470eabe492f9051844e752a662659a8a4",
-      "strings": 15153,
+      "strings": 15151,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 117,
+        "strings": 167,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
@@ -39,14 +39,14 @@
     "es-ES": {
       "status": "complete",
       "asset": "es-ES.json",
-      "asset_sha256": "0b548377be89dc8af46481d4a9f7da287c381a8d8062a430548084adda3c52a1",
+      "asset_sha256": "f24984464d7ea058097bed1a269d73bb8261cee57d0efd75d1f01b8ee4ecbf1f",
       "certificate": "certificates/es-ES.json",
       "certificate_sha256": "b88d1efc9272e6809a64e3a306cf714e01128d33faeb66e4d6ec3f22d344e2f0",
-      "strings": 15153,
+      "strings": 15151,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 117,
+        "strings": 167,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -66,21 +66,21 @@
     "it": {
       "status": "complete",
       "asset": "it.json",
-      "asset_sha256": "9c235db1fe187274b727a0d475fe97dc152ef615c8393821fb4e3a488094e3c6",
+      "asset_sha256": "23d72172e92749fd6b558c9d7dbe75f3271d7c1b5ae77633ab4be6a8f173d5a6",
       "certificate": "certificates/it.json",
       "certificate_sha256": "8b02d6c0b2423ce83a7868b26497c0fb088d71a49ae661425dd8508454891526",
-      "strings": 15153,
+      "strings": 15151,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 117,
+        "strings": 167,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
     }
   },
   "pending_review": {
-    "reason": "Strings added by release-next (own backup, step milestones, walk auto-pause) after the last certification. The shipped certificates still describe the previous asset hashes; run tools/i18n_pipeline.py generate/review/certify and tools/i18n_release.py integrate to replace these values and close this list.",
+    "reason": "Strings added by release-next (own backup, step milestones, walk auto-pause) after the last certification. The shipped certificates still describe the previous asset hashes; run tools/i18n_pipeline.py generate/review/certify and tools/i18n_release.py integrate to replace these values and close this list. Also: the wellness-wording sweep (Dec 15) renamed product-describing \"health\" lines (plan, section and feature names) to \"wellness\" and hand-wrote their de/it/es values; those lines are listed here too.",
     "keys": [
       "Back up automatically to this phone and my cloud",
       "Your backup is locked with your recovery code and saved on this phone, in your Google account's backup, and in a folder you choose. HolySteps' server doesn't keep it.",
@@ -198,7 +198,57 @@
       "Distance estimated from steps and stride. Active calories, counted while you move.",
       "Paused · not moving",
       "Not moving. The walk clock and calories carry on when you walk again.",
-      "Turn on Physical activity for HolySteps so it can tell when you stop."
+      "Turn on Physical activity for HolySteps so it can tell when you stop.",
+      "About you, headaches, your wellness profile and birth control",
+      "Check in daily to unlock Life & Wellness Trends",
+      "Check your Men's Wellness view",
+      "Check your men's wellness view",
+      "Clear the wellness helper",
+      "Clear the wellness helper?",
+      "Combine training, recovery and age-aware checkups.",
+      "Complete, Choose 2, Faith, Fitness, Women's Wellness, Men's Wellness, Couple and Family are billed through your Apple ID at the price shown and renew automatically for the same length unless you turn off auto-renew at least 24 hours before the current period ends. Manage or cancel any time in Settings on your iPhone, under your name then Subscriptions.",
+      "Cycle & women's wellness",
+      "Cycle insights, trends and the men's wellness plan",
+      "Each medicine at its own times, with a Taken button. Set them up in Wellness helper.",
+      "Life & Wellness Trends",
+      "Life & Wellness Trends →",
+      "Life and Wellness Trends",
+      "Life and Wellness Trends with 90-day charts",
+      "Living with PCOS or endometriosis? Personalize your tracker in Profile → Wellness Profile.",
+      "Living with PCOS, endometriosis, PMDD, thyroid or another condition? Personalize your tracker in Profile → Wellness Profile.",
+      "Medicine reminders are in Wellness helper (they learn when you really take each one).",
+      "Men's Strength and Wellness",
+      "Men's Wellness",
+      "Men's Wellness plan",
+      "Men's wellness",
+      "Open wellness helper",
+      "See age-aware checkups, energy and practical wellness guidance.",
+      "See every pattern with the Women's Wellness plan",
+      "See your full Life and Wellness Trends:\n90-day charts and every insight.",
+      "Share your summary for your doctor",
+      "Strength and wellness for every stage",
+      "Summary for my doctor",
+      "Summary for your doctor",
+      "The Women's Wellness plan adds every phase insight and a 90-day report.",
+      "The men's wellness plan",
+      "The men's wellness plan and weekly whole-person report",
+      "The men's wellness plan comes with any plan.",
+      "The men's wellness plan is part of the Wellness plan.",
+      "Today's verse or a wellness log",
+      "Wellness Profile",
+      "Wellness helper",
+      "Wellness profile",
+      "Women's Wellness",
+      "Women's Wellness plan",
+      "Your devotional and prayer tools stay available without changing this wellness guidance.",
+      "Your full Life and Wellness Trends\ncome with the Cycle or Wellness plan.",
+      "Your wellness helper",
+      "• Cycle and period dates and related wellness-profile settings; vitality and men’s-wellness logs.",
+      "⚡ Men's Wellness",
+      "👑 Last night's sleep, your resting heart rate and what they mean for today come with the Fitness or Men's Wellness plan.",
+      "👑 See your whole plan: every move, meal and mindset idea, each day. Comes with Men's Wellness.",
+      "🩺 For your wellness profile",
+      "🩺 Wellness helper"
     ]
   }
 }

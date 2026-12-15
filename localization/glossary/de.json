@@ -160,7 +160,6 @@
     "Trying to conceive": "Kinderwunsch",
     "What did they eat?": "Was haben sie gegessen?",
     "Whither Thou Goest": "Wohin du gehst",
-    "Your health helper": "Dein Gesundheitsbegleiter",
     "go gently tomorrow": "Gehe morgen behutsam vor",
     "memorize scripture": "Bibelverse auswendig lernen",
     "resting heart rate": "Ruhepuls",
@@ -511,7 +510,6 @@
     "👑 Unlock calm insights": "👑 Einblicke in deine Entspannung freischalten",
     ")} cheered you on today": ")} hat dich heute angefeuert",
     "Achievements 🏅  {0}/{1}": "Erfolge 🏅  {0}/{1}",
-    "Clear the health helper": "Gesundheitsassistenten zurücksetzen",
     "Every feature explained": "Alle Funktionen erklärt",
     "Faith in your workouts?": "Glaube beim Training?",
     "Feelings are not orders": "Gefühle sind keine Befehle",
@@ -523,7 +521,6 @@
     "💓 Check your calm first": "💓 Prüfe zuerst deine innere Ruhe",
     " · {0} mornings in a row": " · {0} Morgen in Folge",
     "Cast every worry on Him.": "Wirf all deine Sorgen auf ihn.",
-    "Clear the health helper?": "Gesundheitsassistenten zurücksetzen?",
     "Complete runs until {0}.": "Complete läuft bis {0}.",
     "Hear today's declaration": "Heutige Glaubenserklärung anhören",
     "Heaviness and depression": "Seelische Schwere und Depression",
@@ -683,6 +680,9 @@
     "Paul wrote this from prison. Rejoicing in the Lord isn't pretending everything is fine; it's remembering who is with you when it isn't. That kind of joy can walk through anything.": "Paulus schrieb dies im Gefängnis. Sich im Herrn zu freuen bedeutet nicht, vorzutäuschen, dass alles gut ist. Es bedeutet, sich daran zu erinnern, wer bei dir ist, wenn nicht alles gut ist. Eine solche Freude kann alles durchstehen.",
     "The Lord is not slack concerning his promise, as some men count slackness; but is longsuffering to us-ward, not willing that any should perish, but that all should come to repentance.": "Der Herr ist mit seiner Verheißung nicht langsam, auch wenn manche das für Langsamkeit halten. Er ist geduldig mit uns und will nicht, dass jemand verloren geht, sondern dass alle zur Umkehr kommen.",
     "Look at the counter in Freedom. Three weeks of days are three weeks of mornings without a hangover, of money kept, of keeping your word to yourself. Give that its due before you move on.": "Sieh auf den Zähler in Freedom. Drei Wochen gezählter Tage sind drei Wochen mit Morgen ohne Kater, mit gespartem Geld und damit, dass du dein Wort dir selbst gegenüber gehalten hast. Erkenne das gebührend an, bevor du weitermachst.",
-    "Starting this needs a HolySteps plan on this iPhone's account. Open Profile → Plans to start one or redeem a code.": "Um dies zu starten, brauchst du einen HolySteps-Tarif für das Konto auf diesem iPhone. Öffne Profil → Tarife, um einen Tarif abzuschließen oder einen Code einzulösen."
+    "Starting this needs a HolySteps plan on this iPhone's account. Open Profile → Plans to start one or redeem a code.": "Um dies zu starten, brauchst du einen HolySteps-Tarif für das Konto auf diesem iPhone. Öffne Profil → Tarife, um einen Tarif abzuschließen oder einen Code einzulösen.",
+    "Your wellness helper": "Dein Wellness-Assistent",
+    "Clear the wellness helper": "Wellness-Assistenten zurücksetzen",
+    "Clear the wellness helper?": "Wellness-Assistenten zurücksetzen?"
   }
 }

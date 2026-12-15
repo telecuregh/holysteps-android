@@ -109,7 +109,7 @@ fun MyRemindersScreen(onBack: () -> Unit, onNavigate: (String) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("💊 Medicine reminders", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Each medicine at its own times, with a Taken button. Set them up in Health Helper.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text("Each medicine at its own times, with a Taken button. Set them up in Wellness Helper.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
                 }
                 Text("→", color = HarmonyPeachItalic, fontSize = 18.sp)
             }

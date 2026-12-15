@@ -619,7 +619,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                 if (conditions.isEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Living with PCOS, endometriosis, PMDD, thyroid or another condition? Personalize your tracker in Profile → Health Profile.",
+                        "Living with PCOS, endometriosis, PMDD, thyroid or another condition? Personalize your tracker in Profile → Wellness Profile.",
                         color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp,
                         modifier = Modifier.clickable { onNavigate("profile") }
                     )
@@ -649,7 +649,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             var moreToday by rememberSaveable { mutableStateOf(false) }
             MoreEntry(
                 title = if (moreToday) "Show less" else "More for today",
-                sub = "About you, headaches, your health profile and birth control",
+                sub = "About you, headaches, your wellness profile and birth control",
                 open = moreToday,
             ) { moreToday = !moreToday }
             if (moreToday) {
@@ -1036,7 +1036,7 @@ private fun PerinatalPlanTab(goal: CycleGoal, faith: Boolean, onNavigate: (Strin
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
         ) { Text(if (pregnant) "Open pregnancy tools" else "Open new-parent support", fontWeight = FontWeight.Bold) }
-        if (faith) Text("Your devotional and prayer tools stay available without changing this health guidance.",
+        if (faith) Text("Your devotional and prayer tools stay available without changing this wellness guidance.",
             color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 10.dp))
     }
     Text("General wellness education only. Your obstetric, midwifery or postpartum care team should guide medical decisions.",
@@ -1825,7 +1825,7 @@ private fun HealthProfileCareCard(conditions: Set<GynCondition>) {
         modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
         glow = HarmonyRingCycle
     ) {
-        Text("🩺 For your health profile", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("🩺 For your wellness profile", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         notes.forEach { (c, note) ->
             Spacer(Modifier.height(8.dp))
             Text("${c.emoji} ${c.label}", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

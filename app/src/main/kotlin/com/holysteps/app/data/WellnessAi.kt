@@ -11,8 +11,8 @@ internal fun wellnessChatPrompt(user: UserProfile, healthOn: Boolean = false): S
     val sharedGoals = user.goals - FREEDOM_GOAL
     val goalsCtx = if (sharedGoals.isNotEmpty()) "Their goals: ${sharedGoals.joinToString("; ")}." else ""
     val genderCtx = when (user.gender) {
-        UserGender.FEMALE -> "The user is a woman looking for practical guidance on walking, fitness, sleep, stress and women's health." + AiHealthContext.lifeStageClause(user.lifeStage, healthOn)
-        UserGender.MALE -> "The user is a man looking for practical guidance on walking, fitness, sleep, stress, focus and men's health."
+        UserGender.FEMALE -> "The user is a woman looking for practical guidance on walking, fitness, sleep, stress and women's wellness." + AiHealthContext.lifeStageClause(user.lifeStage, healthOn)
+        UserGender.MALE -> "The user is a man looking for practical guidance on walking, fitness, sleep, stress, focus and men's wellness."
         UserGender.UNSET -> "The user is looking for practical guidance on walking, fitness, sleep, stress and wellbeing."
     }
     return """You are the HolySteps Coach: an AI fitness and wellbeing coach inside the HolySteps app. Follow the guidance an experienced personal trainer and health coach would use.

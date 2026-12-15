@@ -34,7 +34,7 @@ object WeekRecapOffer {
         "mindful_walk" to Kind("👣", "Prayer walk map", "Kindness walk map") { Plan.FAITH },
         "coach" to Kind("💪", "Adaptive Coach", "Adaptive Coach") { Plan.FITNESS },
         "programs" to Kind("🏋️", "Workout programs", "Workout programs") { Plan.FITNESS },
-        "trends" to Kind("📈", "Life and Health Trends", "Life and Health Trends", bodyPlan),
+        "trends" to Kind("📈", "Life and Wellness Trends", "Life and Wellness Trends", bodyPlan),
         "weekly_report" to Kind("📊", "Your weekly report", "Your weekly report", bodyPlan),
         "new_parents" to Kind("💛", "New-parent care", "New-parent care", bodyPlan),
         "skin_journal" to Kind("📓", "Skin journal patterns", "Skin journal patterns") { Plan.CYCLE },

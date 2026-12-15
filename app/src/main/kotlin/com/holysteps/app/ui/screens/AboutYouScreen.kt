@@ -144,7 +144,7 @@ fun AboutYouScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String
         ToolSection("Look deeper", listOfNotNull(
             ToolItem(Icons.Default.Insights, HarmonyGoldEdge, "Your Daily Truth", "One useful next step") { onNavigate("daily_truth") },
             ToolItem(Icons.Default.Summarize, HarmonyPeachItalic, "Your week", "Body, sleep, mind and ${if (faith) "faith" else "peace"} together") { onNavigate("weekly_report") },
-            ToolItem(Icons.Default.ShowChart, HarmonyRingFaith, "Life & health trends", "Mood, energy and sleep over time") { onNavigate("trends") },
+            ToolItem(Icons.Default.ShowChart, HarmonyRingFaith, "Life & wellness trends", "Mood, energy and sleep over time") { onNavigate("trends") },
             ToolItem(Icons.Default.Bolt, HarmonyRingBody, "Body energy", "How ready your body is today") { onNavigate("body") },
             if (isFemale && !postMeno) ToolItem(Icons.Default.Insights, HarmonyRingCycle, "Cycle insights", "Predictions and your patterns") { onNavigate("cycle") } else null,
         ))

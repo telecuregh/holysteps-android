@@ -68,11 +68,11 @@ internal fun webPaywallMessage(reason: PaywallReason, faith: Boolean, user: User
     PaywallReason.CYCLE_INSIGHTS, PaywallReason.CYCLE_EXPORT -> "Every cycle phase insight and your doctor report\nare part of the ${user?.nameOf(Plan.CYCLE) ?: "Cycle"} plan."
     PaywallReason.PARTNER_COACHING -> "Partner coaching is part of the Cycle and Wellness plans."
     PaywallReason.TRENDS -> when (user?.gender) {
-        UserGender.FEMALE -> "Your full Life and Health Trends\ncome with the ${user.nameOf(Plan.CYCLE)} plan."
-        UserGender.MALE -> "Your full Life and Health Trends\ncome with the Wellness plan."
-        else -> "Your full Life and Health Trends\ncome with the Cycle or Wellness plan."
+        UserGender.FEMALE -> "Your full Life and Wellness Trends\ncome with the ${user.nameOf(Plan.CYCLE)} plan."
+        UserGender.MALE -> "Your full Life and Wellness Trends\ncome with the Wellness plan."
+        else -> "Your full Life and Wellness Trends\ncome with the Cycle or Wellness plan."
     }
-    PaywallReason.MENS_HEALTH -> "The men's health plan is part of the Wellness plan."
+    PaywallReason.MENS_HEALTH -> "The men's wellness plan is part of the Wellness plan."
     PaywallReason.MENS_MIND_AUDIO -> "The full Men's Mental Health audio library\nis part of the Wellness plan. Two of each stay free."
     PaywallReason.WOMEN_MIND_AUDIO -> "The full Women's Mental Health audio library\nis part of the Cycle plan. Two of each stay free."
     PaywallReason.PRAYER_WALK_MAP -> if (faith) "The Prayer walk map is part of the Faith plan:\na short prayer for each place you pass." else "The Kindness walk map is part of the Stillness plan:\na kind wish for each place you pass."

@@ -356,7 +356,7 @@ fun CheckInHomeCard(state: AppState, onCheckIn: () -> Unit, onTrends: () -> Unit
             }
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (streak > 0) "🔥 $streak-day check-in streak — keep it going" else "Check in daily to unlock Life & Health Trends",
+                    if (streak > 0) "🔥 $streak-day check-in streak — keep it going" else "Check in daily to unlock Life & Wellness Trends",
                     color = TextMuted, fontSize = 12.sp, modifier = Modifier.weight(1f)
                 )
                 Button(onClick = onCheckIn, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary))) {
@@ -391,7 +391,7 @@ fun CheckInHomeCard(state: AppState, onCheckIn: () -> Unit, onTrends: () -> Unit
                     Text("Edit check-in", color = PurpleText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clickable { onCheckIn() })
                     Spacer(Modifier.weight(1f))
-                    Text("Life & Health Trends →", color = PurpleText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Life & Wellness Trends →", color = PurpleText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -421,7 +421,7 @@ fun TrendsScreen(state: AppState, onBack: () -> Unit, onCheckIn: () -> Unit, onP
             SceneScrim()
             HeroBackButton(onBack)
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-                Text("Life & Health Trends", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+                Text("Life & Wellness Trends", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 24.sp)
                 Text(if (state.user.contentMode.isFaith) "How your body, mind and faith move together" else "How your body and mind move together", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
             }
         }

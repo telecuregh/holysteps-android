@@ -135,7 +135,7 @@ fun MenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> U
     val year = MenCare.birthYear(ctx, state.user.birthYear)
     val p = MenCare.profile(ctx, state.user.birthYear)
 
-    DetailScreen("🛡️ MEN'S HEALTH", "Checkups & self-checks", "What's due for your age, private on your phone. Information, not a diagnosis — your doctor knows your full picture.", PurplePrimary, onBack) {
+    DetailScreen("🛡️ MEN'S WELLNESS", "Checkups & self-checks", "What's due for your age, private on your phone. Information, not a diagnosis — your doctor knows your full picture.", PurplePrimary, onBack) {
         EmergencyCard()
 
         // About you
@@ -417,7 +417,7 @@ fun WomenCareScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () ->
     val year = MenCare.birthYear(ctx, state.user.birthYear)
     val p = MenCare.profile(ctx, state.user.birthYear)
 
-    DetailScreen("🌸 WOMEN'S HEALTH", "Checkups & self-checks", "What's due for your age, private on your phone. Information, not a diagnosis — your doctor knows your full picture.", PinkCycle, onBack) {
+    DetailScreen("🌸 WOMEN'S WELLNESS", "Checkups & self-checks", "What's due for your age, private on your phone. Information, not a diagnosis — your doctor knows your full picture.", PinkCycle, onBack) {
         EmergencyCard()
 
         GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {

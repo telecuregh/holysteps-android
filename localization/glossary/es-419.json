@@ -658,7 +658,6 @@
     "I am done chasing.": "Ya no voy a perseguir.",
     "Tap Start to begin": "Toca Empezar para comenzar",
     "Time for a feed? 🍼": "¿Hora de una toma? 🍼",
-    "Your health helper": "Tu asistente de salud",
     "single-leg stretch": "estiramiento de una pierna",
     "16. Indemnification": "16. Indemnización",
     "Baby feed reminders": "Recordatorios de tomas del bebé",
@@ -713,7 +712,6 @@
     "you did a calm session": "hiciste una sesión de calma",
     "🙏 Prayed · tap to undo": "🙏 Oración hecha · toca para deshacer",
     ")} cheered you on today": ")} te animó hoy",
-    "Clear the health helper": "Borrar el asistente de salud",
     "Every feature explained": "Cada función explicada",
     "Faith in your workouts?": "¿Fe en tus entrenamientos?",
     "Let's make it with you.": "Hagámoslo contigo.",
@@ -726,7 +724,6 @@
     " · {0} mornings in a row": " · {0} mañanas seguidas",
     "Afternoons (noon–5 p.m.)": "Tardes (mediodía a 5 p. m.)",
     "Cast every worry on Him.": "Echa sobre Él toda tu ansiedad.",
-    "Clear the health helper?": "¿Borrar el asistente de salud?",
     "Complete runs until {0}.": "Complete dura hasta el {0}.",
     "Hear today's declaration": "Escuchar la declaración de hoy",
     "Period expected tomorrow": "El periodo se espera mañana",
@@ -1068,6 +1065,9 @@
     "Each kind is asked for only when you turn on the feature that uses it.": "Cada tipo de dato se solicita solo cuando activas la función que lo usa.",
     "{0} check-ins. Averages out of 5: mood {1}, energy {2}, clarity {3}, peace {4}": "{0} registros. Promedios sobre 5: ánimo {1}, energía {2}, claridad {3}, paz {4}",
     "Starting this needs a HolySteps plan on this iPhone's account. Open Profile → Plans to start one or redeem a code.": "Para iniciar esto, necesitas un plan de HolySteps en la cuenta de este iPhone. Abre Perfil → Planes para contratar uno o canjear un código.",
-    "Your period history can come with you, so your predictions start from what you've already logged. Nothing is uploaded: the file is read on this phone.": "Puedes traer contigo tu historial menstrual para que las predicciones partan de lo que ya registraste. No se sube nada: el archivo se lee en este teléfono."
+    "Your period history can come with you, so your predictions start from what you've already logged. Nothing is uploaded: the file is read on this phone.": "Puedes traer contigo tu historial menstrual para que las predicciones partan de lo que ya registraste. No se sube nada: el archivo se lee en este teléfono.",
+    "Your wellness helper": "Tu asistente de bienestar",
+    "Clear the wellness helper": "Borrar el asistente de bienestar",
+    "Clear the wellness helper?": "¿Borrar el asistente de bienestar?"
   }
 }

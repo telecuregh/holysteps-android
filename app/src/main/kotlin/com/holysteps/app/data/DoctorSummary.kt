@@ -253,7 +253,7 @@ object DoctorSummary {
             }
         }
         newPage()
-        line(tr("Health summary for your doctor"), title, gap = 6f)
+        line(tr("Summary for your doctor"), title, gap = 6f)
         val name = s.user.name.ifBlank { "" }
         line((if (name.isNotEmpty()) "$name · " else "") + tr("Last {0} days").replace("{0}", days.toString()) +
             " (${shortDate(shiftDate(today, -(days - 1)))} – ${shortDate(today)}, ${LocalDate.now().year})", body)
@@ -292,6 +292,6 @@ object DoctorSummary {
         val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = android.content.ClipData.newRawUri("", uri)
-        ctx.startActivity(Intent.createChooser(send, tr("Share your health summary")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        ctx.startActivity(Intent.createChooser(send, tr("Share your summary for your doctor")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

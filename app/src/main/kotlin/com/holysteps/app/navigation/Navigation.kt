@@ -75,7 +75,7 @@ sealed class Screen(val route: String, val label: String) {
     object TestimonyWall : Screen("testimony_wall", "Testimony & Prayer Wall")
     object Coach        : Screen("coach", "Daily Coach")
     object CoachRoutine : Screen("coach_routine/{id}", "Workout")
-    object Trends       : Screen("trends", "Life & Health Trends")
+    object Trends       : Screen("trends", "Life & Wellness Trends")
     object Vitality     : Screen("vitality", "Vitality")
     object NewParents   : Screen("new_parents", "New parents")
     object HabitCircles : Screen("habit_circles", "Habit Circles")

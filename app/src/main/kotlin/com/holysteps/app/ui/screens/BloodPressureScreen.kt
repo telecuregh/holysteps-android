@@ -226,7 +226,7 @@ private fun RemindersTab(context: android.content.Context, r: BloodPressure.Remi
         LinearProgressIndicator(progress = { ((am.coerceAtMost(7) + pm.coerceAtMost(7)) / 14f) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
     }
     Spacer(Modifier.height(12.dp))
-    Text("Medicine reminders are in Health helper (they learn when you really take each one).", color = TextMuted, fontSize = 12.sp)
+    Text("Medicine reminders are in Wellness helper (they learn when you really take each one).", color = TextMuted, fontSize = 12.sp)
 }
 
 @Composable

@@ -42,8 +42,8 @@ object OutcomeJourneys {
             OutcomeJourneyStep("severity", "Track symptom severity", "Rate pain and mood consistently for a clearer pattern.", "symptom_severity"),
             OutcomeJourneyStep("trends", "Review the pattern", "See how cycle, mood, sleep and energy move together.", "trends"),
         )),
-        OutcomeJourney("mens_strength", "💪", "Men's Strength and Wellness", "Combine training, recovery and preventive health.", 28, listOf(
-            OutcomeJourneyStep("health", "Check your Men's Wellness view", "See age-aware checkups, energy and practical health guidance.", "mens_health"),
+        OutcomeJourney("mens_strength", "💪", "Men's Strength and Wellness", "Combine training, recovery and age-aware checkups.", 28, listOf(
+            OutcomeJourneyStep("health", "Check your Men's Wellness view", "See age-aware checkups, energy and practical wellness guidance.", "mens_health"),
             OutcomeJourneyStep("strength", "Record your starting strength", "Log sets and reps so improvement becomes visible.", "strength_log"),
             OutcomeJourneyStep("program", "Choose a workout program", "Follow a structured plan that can adapt to your readiness.", "programs"),
             OutcomeJourneyStep("body", "Notice recovery signals", "Track energy, pain and rest days before the next session.", "body"),

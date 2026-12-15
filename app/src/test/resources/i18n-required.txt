@@ -1397,7 +1397,7 @@ Check in (10 seconds) and today's plan adapts to how you actually feel.
 Check in again
 Check in again in a week or two.
 Check in daily to log how you feel.
-Check in daily to unlock Life & Health Trends
+Check in daily to unlock Life & Wellness Trends
 Check in each day; some habits check in automatically when you finish them.
 Check in now
 Check in now ›
@@ -3043,8 +3043,8 @@ Health Connect isn't available here (it doesn't work in work profiles).
 Health Connect needs Android 9 or later.
 Health Connect refused every read
 Health Connect, heart rate and sleep
-Health Profile
-Health profile
+Wellness Profile
+Wellness profile
 Healthy fats — avocado, nuts, olive oil
 Hear Him
 Heart
@@ -4025,11 +4025,11 @@ Lie down, legs resting up the wall. Arms open, palms up.
 Lie on your left side, knees bent. Open your top arm across like a book.
 Lie on your side, lift the top leg slowly.
 Lie still. Let the floor hold you. Be still, and know that He is God.
-Life & Health Trends
-Life & Health Trends →
+Life & Wellness Trends
+Life & Wellness Trends →
 Life Stage
-Life and Health Trends
-Life and Health Trends with 90-day charts
+Life and Wellness Trends
+Life and Wellness Trends with 90-day charts
 Life insights
 Life stage changed? Update it in Profile
 Lift your hips, then lift one foot at a time without dropping.
@@ -4088,7 +4088,7 @@ Live room in progress
 Live rooms
 Live · updated {0}
 Living Faith Graph · written by AI for your day · tap to refresh
-Living with PCOS or endometriosis? Personalize your tracker in Profile → Health Profile.
+Living with PCOS or endometriosis? Personalize your tracker in Profile → Wellness Profile.
 Living with chronic pain or fatigue? Get a step goal that learns your safe level and adjusts each morning. Rest days keep your streak.
 Living with menopause, arthritis, thyroid or chronic pain?
 Lo, children are an heritage of the LORD: and the fruit of the womb is his reward.
@@ -6207,7 +6207,7 @@ See what the other plans add
 See what's in it ›
 See which notes come with which part of your cycle.
 See your form in real time
-See your full Life and Health Trends:\n90-day charts and every insight.
+See your full Life and Wellness Trends:\n90-day charts and every insight.
 See your heart settle as you pray
 See your heart settle on the camera
 Seek Him First
@@ -6819,7 +6819,7 @@ Strength & healing
 Strength Builder
 Strength and balance at every age. Keep moving, gently and often.
 Strength and dignity are her clothing. She laughs at the time to come.
-Strength and health for every stage
+Strength and wellness for every stage
 Strength and honour are her clothing; and she shall rejoice in time to come.
 Strength day — muscle and bone respond to regular, progressive loading.
 Strength days
@@ -7307,9 +7307,9 @@ The loop starts in the Chamonix valley with Western Europe's highest peak toweri
 The lost sheep
 The lowest point on the whole trail sits close to here, within sight of the Hudson.
 The mark of a righteous man is not that he never falls — it is that he always rises. Failure is not the end of your story; giving up is. God's grace is not shocked by your falls. It is positioned to help you rise every time.
-The men's health plan
-The men's health plan comes with any plan.
-The men's health plan is part of the Wellness plan.
+The men's wellness plan
+The men's wellness plan comes with any plan.
+The men's wellness plan is part of the Wellness plan.
 The microphone is busy. Close other apps using it and try again.
 The mocker
 The model of greatness in God's kingdom is upside-down from the world's model. The greatest man is not the one with the most power, but the one who serves most faithfully. Jesus — Lord of everything — washed feet.
@@ -8881,7 +8881,7 @@ Your first entry awaits
 Your first name
 Your first prenatal tests may be around now.
 Your fruitful years
-Your full Life and Health Trends\ncome with the Cycle or Wellness plan.
+Your full Life and Wellness Trends\ncome with the Cycle or Wellness plan.
 Your gift code will come by email after you pay.
 Your goals don't need perfect conditions. They need you, showing up.
 Your groups
@@ -9529,7 +9529,7 @@ your usual wind-down
 “Just one more bet to win it back” may be the most expensive sentence in gambling. Money chased this way sprouts wings and flies away. The only way to stop losing is to stop playing. Accepting a loss hurts, but chasing it hurts far more.
 “The LORD will give strength to his people. The LORD will bless his people with peace.” — Psalm 29:11 (WEB)
 “Whatever you do, work heartily, as for the Lord.” — Colossians 3:23 (WEB)
-• Cycle and period dates and related health-profile settings; vitality and men’s-health logs.
+• Cycle and period dates and related wellness-profile settings; vitality and men’s-wellness logs.
 • Daily dose: taken on {0} of {1} days logged
 • Diapers: {0} wet, {1} dirty
 • Encrypted backup (optional, off until you turn it on in Profile → Backup & restore): the app makes a copy of its data on your phone, including your settings and logs (cycle and pregnancy, Body & energy, journals, prayer lists or intentions, the baby tracker and your walks), and Freedom only if you switch that on separately. It encrypts the copy on your phone with a key made from a 24-character recovery code that only you are shown (AES-256-GCM), and sends us only the encrypted file. We keep that file, its size, when it was saved, and a one-way hash of your account ID so each account keeps a single backup; we never receive the recovery code or the key, so we cannot read the backup, and we cannot recover it if you lose the code. The app saves a new backup about once a day. To restore on a new phone, you enter the recovery code.
@@ -10030,7 +10030,7 @@ Calm check, bedtime stories and breathing insights
 Bible bedtime stories and night prayers
 Bedtime stories, wind-downs and sleep insights
 Family Faith Relay for your household
-The men's health plan and weekly whole-person report
+The men's wellness plan and weekly whole-person report
 Unlimited Faith Chat, whenever you need guidance
 FREE FOR 7 DAYS
 WITH A PLAN
@@ -10414,7 +10414,7 @@ Half an hour in. A few sips now keeps you going.
 Time to start winding down 🌙
 Screens down soon. A night prayer or a sleep story helps you get to bed on time.
 Screens down soon. A wind-down or a sleep story helps you get to bed on time.
-Health helper
+Wellness helper
 Medicine, sitting, wind-down and water reminders you turned on
 Time for {0} 💊
 Average steps a day: {0} ({1} days with steps)
@@ -10437,12 +10437,12 @@ With aura: {0} · Took medicine for it: {1}
 Often before a headache: {0} ({1}% vs {2}% of other days)
 Medicines with reminders
 {0}: {1} · marked taken on {2} days
-Health summary for your doctor
+Summary for your doctor
 Last {0} days
 Made by the HolySteps app from what this person logged and, if connected, their watch. It is not a diagnosis.
 Nothing was logged in these days yet.
 Notes for the visit:
-Share your health summary
+Share your summary for your doctor
 You've had a heavy couple of weeks
 You don't have to carry it alone. Tap for ways to get support today.
 Take it easy today
@@ -10450,12 +10450,12 @@ A few low days this week
 Be gentle with yourself. A short walk, a prayer or a call with a friend can help.
 Be gentle with yourself. A short walk or a call with a friend can help.
 What helps you
-Your health helper
+Your wellness helper
 Patterns from your days, medicine reminders and a summary for your doctor
-Open health helper
-Clear the health helper?
+Open wellness helper
+Clear the wellness helper?
 Your medicines, their reminders and the helper's settings are removed from this phone. Your check-ins and other logs stay.
-🩺 Health helper
+🩺 Wellness helper
 Learned from your own days, kept on this phone. It never diagnoses anything: for anything that worries you, see your doctor.
 💛 You've had a heavy couple of weeks
 Your check-ins have been low for a while. That's worth talking about with someone: a friend, your doctor, a counselor or your pastor.
@@ -10504,7 +10504,7 @@ Notice low check-ins over a week or more and offer support. Only shown here and 
 A one- or two-page PDF of your steps, sleep, heart rate, check-ins, cycle, headaches and medicines, with room for notes. Made on this phone; you choose who gets it.
 Last 30 days
 Last 90 days
-Clear the health helper
+Clear the wellness helper
 Add a reminder
 Edit reminder
 Name (for example, Vitamin D)
@@ -11397,7 +11397,7 @@ More options (optional)
 How you heard about us, bringing data from another app, and backup
 Choose Faith or Wellness above
 New parents, sharing and loss
-About you, headaches, your health profile and birth control
+About you, headaches, your wellness profile and birth control
 Signs, history and cycle facts
 Fertility signs, your period history, what's normal, and cycle facts
 Mental health
@@ -11937,7 +11937,7 @@ This season
 Turn offers of help into meals, chores and rest
 Use the private new-parent check-in. If you might harm yourself or the baby, call emergency help now and tell someone you trust.
 Walking, mobility and light strength can be enough. Stop and get medical advice for pain, bleeding, dizziness, fluid leakage, chest pain or trouble breathing.
-Your devotional and prayer tools stay available without changing this health guidance.
+Your devotional and prayer tools stay available without changing this wellness guidance.
 Your mood and sense of safety are part of recovery.
 Your postpartum recovery plan
 Your pregnancy plan
@@ -12046,8 +12046,8 @@ Track symptom severity
 Rate pain and mood consistently for a clearer pattern.
 Review the pattern
 See how cycle, mood, sleep and energy move together.
-Combine training, recovery and preventive health.
-See age-aware checkups, energy and practical health guidance.
+Combine training, recovery and age-aware checkups.
+See age-aware checkups, energy and practical wellness guidance.
 Record your starting strength
 Log sets and reps so improvement becomes visible.
 Choose a workout program
@@ -12248,7 +12248,7 @@ Lock the Cycle tab
 Log the result you read, so you remember the dates.
 Lost your recovery code? Use your recovery email
 Measured at home, kept on this phone.
-Medicine reminders are in Health helper (they learn when you really take each one).
+Medicine reminders are in Wellness helper (they learn when you really take each one).
 Mental health talks
 Missed doses go with higher readings for you. Reminders can help; never change a dose without your doctor.
 Most likely between
@@ -12716,7 +12716,6 @@ I read today
 In quietness
 License code
 Luteal Phase
-Men's health
 Next up: {0}
 Post request
 Read today ✓
@@ -12806,7 +12805,7 @@ Slow your mind
 Stop the plan?
 Take your time
 The vulnerable
-Women's Health
+Women's Wellness
 Your step goal
 average period
 {0} min breast
@@ -12970,7 +12969,7 @@ The free plan keeps
 Undo: I didn't slip
 What Scripture says
 Women's Bible study
-Women's Health plan
+Women's Wellness plan
 Your moment for you
 from 1 logged cycle
 the longest for {0}
@@ -13030,7 +13029,7 @@ A new sermon every {0}
 A short guided session
 Anxiety, in 90 Seconds
 Backing up this phone…
-Cycle & women's health
+Cycle & women's wellness
 Cycle length: {0} days
 Invite a family member
 It grew a little more.
@@ -13106,7 +13105,6 @@ In the Lions' Den (Remix)
 It Is Well With Your Soul
 Know your body: testicles
 Logged today: pain {0}/10
-Men's Strength and Health
 Mood {0}/27 · Worry {1}/6
 Read it and make it yours
 Share how I use HolySteps
@@ -13151,7 +13149,7 @@ What did God do? (optional)
 🥚 Know your body: testicles
 A new week is a fresh start.
 Allow heart rate variability
-Check your men's health view
+Check your men's wellness view
 Go a little lower if you can
 Goal reached! +20 pts earned
 How Christians understand it
@@ -13170,7 +13168,7 @@ One streak. The whole family.
 Pray for your family by name.
 Start the one-year plan today
 Sung hymns and country gospel
-Today's verse or a health log
+Today's verse or a wellness log
 What did they eat? (optional)
 What do you think set it off?
 7 questions, 1 minute, private
@@ -13323,7 +13321,7 @@ Nothing about your cycle is shared with anyone.
 This is a screening, not a diagnosis (AUDIT-C).
 Walking goals, workouts, and faith on the move.
 Average cycle: {0} days · from {1} logged cycles
-Cycle insights, trends and the men's health plan
+Cycle insights, trends and the men's wellness plan
 Dates alone can't tell you that any day is safe.
 HolySteps also tries again by itself every hour.
 Salvation · Genesis 3 · John 3:16 · Acts 2 and 8
@@ -13848,7 +13846,7 @@ Clue: tap the menu (☰), then Settings, "Download my data" and "Request data". 
 Code accepted. Waiting for her to confirm it's you. Tips start once she does.
 Coming from another app? Bring your periods, journal, baby log or streak with you
 compared with your usual
-Complete, Choose 2, Faith, Fitness, Women's Health, Men's Health, Couple and Family are billed through your Apple ID at the price shown and renew automatically for the same length unless you turn off auto-renew at least 24 hours before the current period ends. Manage or cancel any time in Settings on your iPhone, under your name then Subscriptions.
+Complete, Choose 2, Faith, Fitness, Women's Wellness, Men's Wellness, Couple and Family are billed through your Apple ID at the price shown and renew automatically for the same length unless you turn off auto-renew at least 24 hours before the current period ends. Manage or cancel any time in Settings on your iPhone, under your name then Subscriptions.
 confidence
 Confirm I'm 18 or older
 Confirm new password
@@ -13926,7 +13924,7 @@ Duel ended
 Duration: {0} hours
 Each chapter opens in the HolySteps Bible.
 Each kind is asked for only when you turn on the feature that uses it.
-Each medicine at its own times, with a Taken button. Set them up in Health helper.
+Each medicine at its own times, with a Taken button. Set them up in Wellness helper.
 Earlier
 Email recovery is off.
 Email recovery is on
@@ -14026,7 +14024,7 @@ Headache on
 Headache or migraine today? Log it
 Headaches & migraines
 headaches on {0}% vs {1}%
-Health summary for my doctor
+Summary for my doctor
 Heavy flow logged on {0} days
 Height {0} ft {1} in
 Her code ended. Ask her for a new one.
@@ -14146,7 +14144,7 @@ Listen now
 listened
 Listening since
 Live · {0} km
-Living with PCOS, endometriosis, PMDD, thyroid or another condition? Personalize your tracker in Profile → Health Profile.
+Living with PCOS, endometriosis, PMDD, thyroid or another condition? Personalize your tracker in Profile → Wellness Profile.
 Loading the App Store price…
 Log headaches to see if they line up with your period.
 Log how you feel for {0} days
@@ -14179,7 +14177,7 @@ Medicine
 Men are 2–3x more likely than women to have sleep apnea. Untreated, it raises heart disease and diabetes risk.
 Men process loss differently — often through action and silence rather than tears. Both are valid.
 Men's close friendships decline sharply after 30. By 45, many men have no close male friend at all. This costs lives.
-Men's Health plan
+Men's Wellness plan
 Men's Mental Health
 Messages show up when you open this screen. This isn't an emergency line. If you need someone now, call your trusted person. In a crisis, call your local emergency number or reach out to a crisis line where you live.
 Migraine
@@ -14410,7 +14408,7 @@ second trimester
 See all plans
 See all ›
 See and unblock people you've blocked
-See every pattern with the Women's Health plan
+See every pattern with the Women's Wellness plan
 See how your heart rate variability compares on days you pray or read the Bible and days you don't.
 See my result
 Send code
@@ -14557,7 +14555,7 @@ The room has ended.
 The service didn't answer. Try again in a moment.
 The walk has ended. You covered {0} of {1} km.
 the week before
-The Women's Health plan adds every phase insight and a 90-day report.
+The Women's Wellness plan adds every phase insight and a 90-day report.
 them
 These are predictions from her last period, every cycle varies.
 These can be signs of heavy menstrual bleeding:
@@ -14913,9 +14911,9 @@ Your {0}-day prayer streak ends tonight
 🏆 WEEKLY LEAGUE
 🏋️ FITNESS
 👑 1 older entry
-👑 Last night's sleep, your resting heart rate and what they mean for today come with the Fitness or Men's Health plan.
+👑 Last night's sleep, your resting heart rate and what they mean for today come with the Fitness or Men's Wellness plan.
 👑 Plans made for you
-👑 See your whole plan: every move, meal and mindset idea, each day. Comes with Men's Health.
+👑 See your whole plan: every move, meal and mindset idea, each day. Comes with Men's Wellness.
 👑 {0} older entries
 👣 Today: {0} steps
 👶 NEW PARENTS
@@ -14950,7 +14948,7 @@ Your {0}-day prayer streak ends tonight
 🧠
 🧠 FITNESS
 🧠 MIND
-🩺 For your health profile
+🩺 For your wellness profile
 {0} · built from {1} of 4 available signal areas · see why
 {0}h
 {0}h {1}m

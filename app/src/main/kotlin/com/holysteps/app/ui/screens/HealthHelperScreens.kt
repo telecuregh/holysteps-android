@@ -52,9 +52,9 @@ fun HealthHelperHomeCard(state: AppState, onNavigate: (String) -> Unit) {
         mood == HealthHelper.MoodLevel.GENTLE -> Triple("🌤️", "A few low days this week", if (faith) "Be gentle with yourself. A short walk, a prayer or a call with a friend can help." else "Be gentle with yourself. A short walk or a call with a friend can help.")
         whole != null -> Triple("🧩", whole!!.title, whole!!.detail)
         pattern != null -> Triple("🔎", "What helps you", pattern.text)
-        else -> Triple("🩺", "Your health helper", "Patterns from your days, medicine reminders and a summary for your doctor")
+        else -> Triple("🩺", "Your wellness helper", "Patterns from your days, medicine reminders and a summary for your doctor")
     }
-    GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clickable(onClickLabel = "Open health helper") { onNavigate("health_helper") },
+    GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clickable(onClickLabel = "Open wellness helper") { onNavigate("health_helper") },
         color = if (easy != null || mood != HealthHelper.MoodLevel.NONE) HhAmber else BgSurface) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(emoji, fontSize = 26.sp)
@@ -91,7 +91,7 @@ fun HealthHelperScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
     if (logHeadache) HeadacheDialog(initial = null, onSave = { viewModel.logHeadache(it); logHeadache = false }, onDelete = null, onDismiss = { logHeadache = false })
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },
-        title = { Text("Clear the health helper?") },
+        title = { Text("Clear the wellness helper?") },
         text = { Text("Your medicines, their reminders and the helper's settings are removed from this phone. Your check-ins and other logs stay.") },
         confirmButton = { TextButton(onClick = { HealthHelper.clearAll(ctx); confirmClear = false }) { Text("Clear") } },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
@@ -104,7 +104,7 @@ fun HealthHelperScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
             Column {
                 Text("‹ Back", color = HhTeal, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = com.holysteps.app.ui.components.BackTap.modifier(onBack))
                 Spacer(Modifier.height(6.dp))
-                Text("🩺 Health helper", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                Text("🩺 Wellness helper", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Learned from your own days, kept on this phone. It never diagnoses anything: for anything that worries you, see your doctor.",
                     color = Color(0xFFCCFBF1), fontSize = 13.sp, lineHeight = 19.sp)
             }
@@ -260,7 +260,7 @@ fun HealthHelperScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
             }
         }
 
-        TextButton(onClick = { confirmClear = true }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Clear the health helper", color = TextMuted) }
+        TextButton(onClick = { confirmClear = true }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Clear the wellness helper", color = TextMuted) }
     }
 }
 

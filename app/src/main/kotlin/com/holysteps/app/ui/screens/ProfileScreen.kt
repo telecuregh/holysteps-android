@@ -269,7 +269,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
     }
     if (showHealthDialog) {
         MultiChoiceDialog(
-            title = "Health profile",
+            title = "Wellness profile",
             subtitle = "Optional. It adds matching symptoms to your log, tips and gentler workouts where they help. Kept on this phone only, never shared, and never a diagnosis.",
             options = HealthProfile.offered(state.user.gender).map { "${it.emoji}  ${it.label} — ${it.description}" },
             selected = HealthProfile.offered(state.user.gender).withIndex().filter { it.value in state.user.cycleConditions }.map { it.index }.toSet(),
@@ -731,7 +731,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                     onClick = { showPeriodLenDialog = true })
             }
             val conditions = state.user.cycleConditions
-            SettingsItem("🩺", "Health Profile",
+            SettingsItem("🩺", "Wellness Profile",
                 if (conditions.isEmpty()) "Optional — conditions you live with" else conditions.joinToString(", ") { it.label },
                 Color(0xFFEC4899), onClick = { showHealthDialog = true })
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).defaultMinSize(minHeight = 48.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -5098,8 +5098,8 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         val sharedGoals = user.goals - FREEDOM_GOAL
         val goalsCtx = if (sharedGoals.isNotEmpty()) "Their goals: ${sharedGoals.joinToString("; ")}." else ""
         val genderCtx = when (user.gender) {
-            UserGender.FEMALE -> "The user is a woman seeking faith-based guidance on her spiritual walk, women's health, and Christian living." + AiHealthContext.lifeStageClause(user.lifeStage, healthOn)
-            UserGender.MALE   -> "The user is a man seeking faith-based guidance on his spiritual walk, men's health, purpose, and Christian living."
+            UserGender.FEMALE -> "The user is a woman seeking faith-based guidance on her spiritual walk, women's wellness, and Christian living." + AiHealthContext.lifeStageClause(user.lifeStage, healthOn)
+            UserGender.MALE   -> "The user is a man seeking faith-based guidance on his spiritual walk, men's wellness, purpose, and Christian living."
             UserGender.UNSET  -> "The user is seeking faith-based guidance on their spiritual walk and Christian living."
         }
         val traditionCtx = when (user.faithTradition) {
