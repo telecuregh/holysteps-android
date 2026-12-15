@@ -17,7 +17,7 @@ object WearFaith {
 
     private const val PREFS = "phone_settings"
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = WearPrefs.of(ctx, PREFS)
 
     /** "FULL", "LIGHT" or "OFF"; "OFF" until the phone has said otherwise. */
     fun level(ctx: Context): String = prefs(ctx).getString(KEY_LEVEL, null) ?: "OFF"

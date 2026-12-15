@@ -10,6 +10,8 @@ plugins {
 }
 
 android {
+    // Encrypted SharedPreferences core, shared with the phone app (app/src/sealedcore).
+    sourceSets["main"].kotlin.srcDir("../app/src/sealedcore/kotlin")
     namespace = "com.holysteps.app.wear"
     compileSdk = 35
     defaultConfig {
