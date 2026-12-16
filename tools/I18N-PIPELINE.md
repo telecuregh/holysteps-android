@@ -99,6 +99,32 @@ python3 scripts/check-localization-references.py
 pack hash, key set, placeholder, review count, or terminology result is invalid. Keep the preview and verification steps
 in release logs. `verify` without `--require-all` checks the currently released subset and is safe during generation.
 
+## Human specialist review (de, it, es-419, es-ES)
+
+The shipped German, Italian and both Spanish packs are **reviewed line by line by human localization specialists,
+not machine-certified**. Their certificates say so (`review.method: human-specialist`, `machine_certified: false`)
+and `packs.json` records `"review": "human-specialist"` with the review record. Each pack's record lives in
+`localization/reviews/<locale>.json` (reviewers, date, scope, passes) and the style guide it was reviewed against in
+`localization/style/` (`de.md`, `it.md`, `es.md`). After editing a reviewed pack, update its record, then:
+
+```bash
+python3 tools/i18n_pipeline.py attest de            # binds the shipped asset + record; same gates as certify
+python3 tools/i18n_release.py integrate de --apply  # updates the certificate copy and packs.json
+python3 tools/i18n_release.py verify
+```
+
+`attest` runs every automated gate of `certify` except model review batches: complete key set, placeholders,
+markup, newlines and the glossary. The release check refuses a human-review certificate whose record changed after
+attestation. `pending_review` in `packs.json` is emptied by `integrate` only when every complete pack carries a
+certificate for the current inventory.
+
+### Placeholders
+
+Every gate (pipeline `validate`/`certify`/`attest`, release `integrate`/`audit`, and `I18nTest`) checks three kinds:
+positional `{0}` and Java format specifiers (`%,d`, `%.1f`, `%s`) must keep their exact count; named placeholders
+(`{name}`, `{place}`, `{e}`) must all be kept and none invented or translated (`{nome}` is a defect), though a
+language may use a pronoun for a repeated name. Percent signs in prose ("22% fewer falls") are not specifiers.
+
 ## GitHub continuation
 
 `.github/workflows/localization.yml` resumes the fully local pipeline every day.
