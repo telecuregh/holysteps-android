@@ -191,7 +191,7 @@ object ReminderChannels {
             nm.createNotificationChannel(android.app.NotificationChannel(id, com.holysteps.app.i18n.tr(name), importance)
                 .apply { description = com.holysteps.app.i18n.tr(desc) })
         }
-        ch(CYCLE_CARE, "Care reminders", "Pill, product-change and health check-in reminders, and cycle updates", android.app.NotificationManager.IMPORTANCE_HIGH)
+        ch(CYCLE_CARE, "Care reminders", "Pill, product-change and check-in reminders, and cycle updates", android.app.NotificationManager.IMPORTANCE_HIGH)
         ch(SELF_CARE, "Self-care reminders", "Water, moving and wind-down reminders you turned on", android.app.NotificationManager.IMPORTANCE_DEFAULT)
         ch(BODY_DOSE, "Dose reminders", "Your daily dose reminder", android.app.NotificationManager.IMPORTANCE_HIGH)
         ch(RHYTHMS, "Rhythm reminders", "A nudge before something you usually do", android.app.NotificationManager.IMPORTANCE_DEFAULT)

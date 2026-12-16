@@ -225,7 +225,7 @@ internal fun freeFeatures(faith: Boolean): List<Pair<String, String>> = buildLis
         add("🏠" to "The home screen widget, with a reflection for your morning, afternoon and evening")
     }
     add("📓" to "Journal and daily check-ins, showing your last 7 days")
-    add("🌸" to "Period tracking (the deeper cycle insights are in the Cycle plan)")
+    add("🌸" to "Period tracking (the deeper cycle insights are in the Women's Wellness plan)")
     add("⏰" to "Period product and birth control reminders, with missed-pill help and heavy-bleeding warning signs")
     add("🛡️" to "Men's checkups, vaccines and monthly self-checks for your age")
     add("👶" to "Baby safety guidance")

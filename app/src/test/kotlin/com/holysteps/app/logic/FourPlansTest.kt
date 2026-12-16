@@ -64,7 +64,7 @@ class FourPlansTest {
         assertEquals(Plan.FAITH, PaywallReason.HYMNS.suggestedPlan(free))
         assertEquals(Plan.CYCLE, PaywallReason.BABY_TRACKER.suggestedPlan(UserProfile(gender = UserGender.FEMALE)))
         assertEquals(Plan.WELLNESS, PaywallReason.BODY_ENERGY.suggestedPlan(UserProfile(gender = UserGender.MALE)))
-        assertEquals("Cycle or Wellness", Feature.BABY_TRACKER.planLabel(true, webStore = true))
+        assertEquals("Women's Wellness or Wellness", Feature.BABY_TRACKER.planLabel(true, webStore = true))
     }
 
     @Test fun freeShowsAWeekOfJournalAndThreeFullDevotionalDays() {
@@ -122,7 +122,7 @@ class FourPlansTest {
         Feature.entries.forEach { assertEquals(it.name, it in FREE_LIKE_BIBLE_APPS, all.canUse(it, now + 2 * d)) }
         assertEquals(HABIT_CIRCLE_FREE_LIMIT, all.habitCircleLimit(now + 2 * d))
         assertEquals("Free", all.planName(now + 2 * d))
-        assertEquals("Faith + Cycle", user(PlanEnds(faith = now + d, cycle = now + d)).planName(now))
+        assertEquals("Faith + Women's Wellness", user(PlanEnds(faith = now + d, cycle = now + d)).planName(now))
         assertEquals(HABIT_CIRCLE_PLUS_LIMIT, user(PlanEnds(cycle = now + d)).habitCircleLimit(now))
     }
 
@@ -283,7 +283,7 @@ class FourPlansTest {
         assertNull(PaywallReason.AI_CHAT_LIMIT.suggestedPlan(him))
         assertEquals("Fitness", Feature.WALK_PLUS.planLabel(true, webStore = true))
         assertEquals("Fit", Feature.WALK_PLUS.planLabel(true, webStore = false))
-        assertEquals("Cycle or Wellness", Feature.TRENDS.planLabel(true, webStore = true))
+        assertEquals("Women's Wellness or Wellness", Feature.TRENDS.planLabel(true, webStore = true))
         assertEquals("Complete", Feature.HABIT_TEMPLATES.planLabel(true, webStore = true))
         assertEquals("Stillness", Plan.FAITH.nameFor(false))
     }

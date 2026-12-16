@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "required_keys_sha256": "0c71d6a717606dd8a960bf3bb1969d25598cdab1a0c43111c839d4cd2c9adde2",
+  "required_keys_sha256": "8014c162150b42789d52305f641eea416d882b088db0a9774991c660f11ce33d",
   "packs": {
     "en": {
       "status": "source",
@@ -9,14 +9,14 @@
     "es-419": {
       "status": "complete",
       "asset": "es-419.json",
-      "asset_sha256": "3690137ffc6f21da492eed6d262a8be320fb303a1a4e0a8917717760c5e3176e",
+      "asset_sha256": "22da49eda5d92af5b2016ce05eba684599beb03db7f17a0a20004ea61d22b924",
       "certificate": "certificates/es-419.json",
       "certificate_sha256": "ceed9de062f5886b599eaad93f725d8a24cb1b8d7a6d4cb4ebc88ea7ff4ac2c4",
-      "strings": 15262,
+      "strings": 15272,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 278,
+        "strings": 289,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -24,14 +24,14 @@
     "de": {
       "status": "complete",
       "asset": "de.json",
-      "asset_sha256": "a6eec23d9af70e7660ef5ec750cfd727487f80026073f940c1e46101e1c7d5c4",
+      "asset_sha256": "6493f015ea3cd800e6e0a8dc03807f94c4d8775c02617e060b14ff8240d9cff4",
       "certificate": "certificates/de.json",
       "certificate_sha256": "6e5cf57b71561ef854b328ce9ff8c14470eabe492f9051844e752a662659a8a4",
-      "strings": 15262,
+      "strings": 15272,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 278,
+        "strings": 289,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
@@ -39,14 +39,14 @@
     "es-ES": {
       "status": "complete",
       "asset": "es-ES.json",
-      "asset_sha256": "a6cb0aa1c7f633cec917f5988790e5b6c05eea0edb0242bf8eb8b1f20ac5ee7c",
+      "asset_sha256": "e57d03ae45594dbff19011fc08dc15c2c3f47fb73263b40c3fe8a9704f4b60fc",
       "certificate": "certificates/es-ES.json",
       "certificate_sha256": "b88d1efc9272e6809a64e3a306cf714e01128d33faeb66e4d6ec3f22d344e2f0",
-      "strings": 15262,
+      "strings": 15272,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 278,
+        "strings": 289,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -66,14 +66,14 @@
     "it": {
       "status": "complete",
       "asset": "it.json",
-      "asset_sha256": "2e3e9f4b77da55f50c5947a54ef89b0ce855f7de41edf53b6fa56caf87dc39b2",
+      "asset_sha256": "a336622b0a739db3bb0d29be94d733a9ee187aa2bba53a02a52bb9bb1b5be6bf",
       "certificate": "certificates/it.json",
       "certificate_sha256": "8b02d6c0b2423ce83a7868b26497c0fb088d71a49ae661425dd8508454891526",
-      "strings": 15262,
+      "strings": 15272,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 278,
+        "strings": 289,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
@@ -359,7 +359,18 @@
       "Your answers say this has been very heavy. Support from a doctor usually makes a big difference, and you shouldn't have to carry this alone.",
       "Many new parents have weeks like this. It's common after a birth, it isn't a failure, and support helps.",
       "Worry check-ins (0-21)",
-      "Alcohol check-ins (0-12)"
+      "Alcohol check-ins (0-12)",
+      "Your faith information",
+      "Joining or starting a church space stores your church membership with HolySteps, and Prayer Wall posts and comments can be read by our team. Both say something about your faith. We use them only to run these features, never sell them, and never use them for ads. You can take this back any time in Profile.",
+      "I agree",
+      "Faith features consent",
+      "Given. Church spaces and the Prayer Wall can store your faith information. Tap to take it back.",
+      "Not given. You'll be asked before you join a church or post on the Prayer Wall.",
+      "Period tracking (the deeper cycle insights are in the Women's Wellness plan)",
+      "Every cycle phase insight and your doctor report\nare part of the Women's Wellness plan.",
+      "The full Women's Mental Health audio library\nis part of the Women's Wellness plan. Two of each stay free.",
+      "Pill, product-change and check-in reminders, and cycle updates",
+      "Partner coaching is part of the Women's Wellness and Wellness plans."
     ]
   }
 }
