@@ -78,6 +78,21 @@ class LocalProviderTests(unittest.TestCase):
         errors = pipeline.validate_map("de", bad)
         self.assertTrue(any("placeholder/markup/newline mismatch" in e for e in errors))
 
+    def test_validation_rejects_translated_named_placeholder_or_changed_format(self):
+        self.assertTrue(pipeline.validate_map("it", {"Lord, bless {name} in {place}": "Signore, benedici {nome} a {place}"}))
+        self.assertTrue(pipeline.validate_map("it", {"Lord, bless {name} in {place}": "Signore, benedici {name} a luogo"}))
+        self.assertTrue(pipeline.validate_map("de", {"You walked %,d steps": "Du bist %d Schritte gegangen"}))
+        self.assertTrue(pipeline.validate_map("de", {"%.1f km today": "Heute km"}))
+        # A pronoun may stand in for a repeated name, and percentages are not format specifiers.
+        self.assertEqual([], pipeline.validate_map("es-419", {"{name} prays; keep {name} close": "{name} ora; mantenlo cerca"}))
+        self.assertEqual([], pipeline.validate_map("de", {"22% fewer falls": "22 % weniger Stürze"}))
+
+    def test_named_placeholders_and_formats_are_protected_from_translation(self):
+        seen = []
+        out = pipeline.translate_preserving("Bless {name}: %,d steps", lambda v: seen.append(v) or v.upper())
+        self.assertIn("{name}", out); self.assertIn("%,d", out)
+        self.assertNotIn("{name}", "".join(seen)); self.assertNotIn("%,d", "".join(seen))
+
     def test_review_issue_field_variants_become_safe_corrections(self):
         result = {"issues": [
             {"key": "Prayer", "suggested_translation": "Gebet"},

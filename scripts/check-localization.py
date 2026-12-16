@@ -49,10 +49,14 @@ def check_android_pack(locale: str, required: list[str], manifest: dict) -> tupl
         return 0, len(required), 0
     missing = [text for text in required if text not in pack]
     blank = [text for text in required if text in pack and not str(pack[text]).strip()]
-    placeholder = re.compile(r"\{\d+\}")
+    # Positional {0} and format specifiers (%,d, %.1f) keep their count; named {name}/{place} must all be kept.
+    positional = re.compile(r"\{\d+\}|%(?:\d+\$)?[-#+0,(]*\d*(?:\.\d+)?[sdfeEgGxXc@](?![A-Za-z])")
+    named = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
+    def signature(value: str):
+        return sorted(positional.findall(value)), sorted(set(named.findall(value)))
     bad_placeholders = [
         text for text in required
-        if text in pack and sorted(placeholder.findall(text)) != sorted(placeholder.findall(str(pack[text])))
+        if text in pack and signature(text) != signature(str(pack[text]))
     ]
     # Source-identical text is treated as an English fallback unless AI-specialist evidence has
     # explicitly approved that exact string (brand names and true cognates are

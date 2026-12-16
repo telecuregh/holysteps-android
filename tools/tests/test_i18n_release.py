@@ -56,5 +56,33 @@ class IntegrationTests(unittest.TestCase):
             )
 
 
+class HumanReviewTests(unittest.TestCase):
+    def test_human_review_is_recorded_as_not_machine_certified(self):
+        cert = {"review": {"method": "human-specialist", "machine_certified": False}}
+        self.assertEqual("human-specialist", release.review_kind(cert))
+        self.assertEqual("certificate-gated-local-ai", release.review_kind({"review_batches": 3}))
+
+    def test_named_placeholders_are_part_of_the_release_check(self):
+        self.assertNotEqual(release.placeholders("Bless {name}"), release.placeholders("Benedici {nome}"))
+        self.assertNotEqual(release.placeholders("%,d steps"), release.placeholders("%d passi"))
+        self.assertEqual(release.placeholders("{name} and {name}"), release.placeholders("{name} y él"))
+
+    def test_pending_review_closes_only_when_every_complete_pack_is_certified_for_this_inventory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            required = Path(directory) / "req.txt"; required.write_text("One\n", "utf-8")
+            original = release.REQUIRED
+            try:
+                release.REQUIRED = required
+                inventory = hashlib.sha256(required.read_bytes()).hexdigest()
+                manifest = {"pending_review": {"keys": ["One"]},
+                            "packs": {"en": {"status": "source"}, "de": {"status": "complete", "asset_sha256": "a"}}}
+                release.close_pending_review(manifest, {"de": (b"", b"", {"required_keys_sha256": "old", "pack_sha256": "a"})})
+                self.assertEqual(["One"], manifest["pending_review"]["keys"])
+                release.close_pending_review(manifest, {"de": (b"", b"", {"required_keys_sha256": inventory, "pack_sha256": "a"})})
+                self.assertEqual([], manifest["pending_review"]["keys"])
+            finally:
+                release.REQUIRED = original
+
+
 if __name__ == "__main__":
     unittest.main()

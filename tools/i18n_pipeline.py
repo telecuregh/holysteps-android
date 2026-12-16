@@ -20,8 +20,13 @@ LOCALES = {
     "pt-BR": "Brazilian Portuguese", "fr": "French", "fil": "Filipino", "it": "Italian (Italy)",
 }
 PH = re.compile(r"\{\d+\}")
+# Named placeholders ({name}, {place}, {e}) are filled by the app after lookup; a pack that translates them
+# ({nome}, luogo) shows a literal brace or drops the person's name. Java format specifiers (%,d, %.1f, %s) are
+# filled by String.format; changing one loses the thousands separator or crashes with a format exception.
+NAMED_PH = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
+FORMAT_PH = re.compile(r"%(?:\d+\$)?[-#+0,(]*\d*(?:\.\d+)?[sdfeEgGxXc@](?![A-Za-z])")
 MARKUP = re.compile(r"</?[A-Za-z][^>]*>|https?://\S+|\[[^]]+\]\([^)]+\)|`[^`]+`")
-PROTECTED = re.compile(r"(\{\d+\}|</?[A-Za-z][^>]*>|https?://\S+|\[[^]]+\]\([^)]+\)|`[^`]+`|HolySteps)")
+PROTECTED = re.compile(r"(\{\d+\}|\{[A-Za-z_][A-Za-z0-9_]*\}|%(?:\d+\$)?[-#+0,(]*\d*(?:\.\d+)?[sdfeEgGxXc@](?![A-Za-z])|</?[A-Za-z][^>]*>|https?://\S+|\[[^]]+\]\([^)]+\)|`[^`]+`|HolySteps)")
 # Small CPU-capable OPUS-MT/Marian checkpoints. Regional Spanish variants deliberately share the generic model;
 # they remain distinct packs and cannot certify until the locale-specific independent review passes.
 MARIAN_MODELS = {
@@ -120,7 +125,11 @@ def apply_glossary_label_corrections(locale: str, pack: dict[str,str]) -> dict[s
     return corrections
 
 def signatures(s: str):
-    return sorted(PH.findall(s)), sorted(MARKUP.findall(s)), s.count("\n")
+    """What a translation must keep. Positional {0} and format specifiers keep their exact count (each is one
+    argument). A named placeholder must be kept and none invented, but a language may name the person once and use
+    a pronoun after that, so for named ones only the set has to match."""
+    return (sorted(PH.findall(s)), sorted(FORMAT_PH.findall(s)), sorted(set(NAMED_PH.findall(s))),
+            sorted(MARKUP.findall(s)), s.count("\n"))
 
 def issue_corrections(result: dict, batch_keys: set[str]) -> dict[str, str]:
     """Accept common reviewer field names while never allowing an unknown source key."""
@@ -857,12 +866,55 @@ def certify(locale: str, batch_size: int):
     cert={"schema":SCHEMA,"locale":locale,"pack_sha256":sha(pack_p.read_bytes()),"required_keys_sha256":sha(REQUIRED.read_bytes()),"strings":len(pack),"review_batches":expected,"terminology":terminology,"certified_at":int(time.time())}
     atomic(d/"certificate.json",json.dumps(cert,indent=2)+"\n"); print(json.dumps(cert))
 
+HUMAN_REVIEWS = ROOT / "localization/reviews"
+
+def attest(locale: str, pack_path: Path | None = None):
+    """Certificate for a pack that professional human localizers reviewed line by line.
+
+    This is not machine certification and does not pretend to be: there are no model review batches. The
+    certificate binds the exact pack bytes and source inventory to the signed review record in
+    localization/reviews/<locale>.json (who reviewed, against which style guide, which lines) and repeats every
+    automated gate machine certification uses: complete key set, placeholders (positional, named and format
+    specifiers), markup, newlines and the glossary.
+    """
+    d,work_pack,_,_=paths(locale)
+    source=pack_path or (ASSETS/f"{locale}.json")
+    pack_bytes=Path(source).read_bytes(); pack=json.loads(pack_bytes)
+    errs=validate_map(locale,pack,complete=True)
+    if errs: raise SystemExit("NOT ATTESTED: "+"; ".join(errs[:10]))
+    record_path=HUMAN_REVIEWS/f"{locale}.json"
+    record=load_json(record_path,None)
+    if not isinstance(record,dict): raise SystemExit(f"NOT ATTESTED: {record_path.relative_to(ROOT)} does not exist")
+    problems=[]
+    if record.get("locale")!=locale: problems.append("review record locale mismatch")
+    if record.get("method")!="human-specialist": problems.append("review record method must be human-specialist")
+    if record.get("machine_certified") is not False: problems.append("review record must state machine_certified: false")
+    if record.get("scope")!="all-lines": problems.append("review record must cover all lines")
+    if not record.get("reviewers"): problems.append("review record names no reviewers")
+    guide=record.get("style_guide","")
+    if not guide or not (ROOT/guide).is_file(): problems.append("review record style guide missing")
+    if problems: raise SystemExit("NOT ATTESTED: "+"; ".join(problems))
+    terminology=glossary_qa(locale,pack)
+    if terminology["checked"] <= 0 or terminology["violations"]:
+        raise SystemExit(f'NOT ATTESTED: glossary checked={terminology["checked"]}, violations={terminology["violations"]}, unresolved={terminology["unresolved"]}')
+    placeholders={"positional":sum(len(PH.findall(k)) for k in pack),"named":sum(len(NAMED_PH.findall(k)) for k in pack),
+                  "format":sum(len(FORMAT_PH.findall(k)) for k in pack),"mismatches":0}
+    cert={"schema":SCHEMA,"locale":locale,"pack_sha256":sha(pack_bytes),"required_keys_sha256":sha(REQUIRED.read_bytes()),
+          "strings":len(pack),"review":{"method":"human-specialist","machine_certified":False,
+          "record":str(record_path.relative_to(ROOT)),"record_sha256":sha(record_path.read_bytes()),
+          "reviewers":record["reviewers"],"style_guide":guide,"reviewed_on":record.get("reviewed_on")},
+          "placeholders":placeholders,"terminology":terminology,"certified_at":int(time.time())}
+    atomic(work_pack,pack_bytes.decode("utf-8"))
+    atomic(d/"certificate.json",json.dumps(cert,ensure_ascii=False,indent=2)+"\n"); print(json.dumps(cert,ensure_ascii=False))
+
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument("action",choices=["generate","validate","review","certify"]); ap.add_argument("locale",choices=LOCALES); ap.add_argument("--batch-size",type=int,default=40); ap.add_argument("--limit",type=int,default=0); ap.add_argument("--delay",type=float,default=0,help="seconds to pause between accepted generation batches"); ap.add_argument("--provider",choices=["gemini","marian"],default="marian",help="generation provider; default is fully local Marian"); ap.add_argument("--review-provider",choices=["m2m100","multilingual","gemini"],default="m2m100",help="independent review provider; multilingual scores source/target directly and uses M2M100 only for low-scoring repairs")
+    ap=argparse.ArgumentParser(); ap.add_argument("action",choices=["generate","validate","review","certify","attest"]); ap.add_argument("locale",choices=LOCALES); ap.add_argument("--batch-size",type=int,default=40); ap.add_argument("--limit",type=int,default=0); ap.add_argument("--delay",type=float,default=0,help="seconds to pause between accepted generation batches"); ap.add_argument("--provider",choices=["gemini","marian"],default="marian",help="generation provider; default is fully local Marian"); ap.add_argument("--review-provider",choices=["m2m100","multilingual","gemini"],default="m2m100",help="independent review provider; multilingual scores source/target directly and uses M2M100 only for low-scoring repairs")
+    ap.add_argument("--pack",help="attest: the human-reviewed pack to bind (default: the shipped asset)")
     a=ap.parse_args()
     if a.action=="generate": generate(a.locale,a.batch_size,a.limit,a.delay,a.provider)
     elif a.action=="review": review(a.locale,a.batch_size,a.limit,a.delay,a.review_provider)
     elif a.action=="certify": certify(a.locale,a.batch_size)
+    elif a.action=="attest": attest(a.locale,Path(a.pack) if a.pack else None)
     else:
         errs=validate_map(a.locale,load_json(paths(a.locale)[1],{}),complete=True)
         print("valid" if not errs else "\n".join(errs)); raise SystemExit(bool(errs))

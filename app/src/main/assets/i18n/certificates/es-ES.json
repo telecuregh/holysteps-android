@@ -1,17 +1,33 @@
 {
   "schema": 1,
   "locale": "es-ES",
-  "pack_sha256": "a3074a852b8180e9e68c3e3a8ee34952357437ae4e2c2fbe4f2e206b5a47d18c",
-  "required_keys_sha256": "2c110e82dc4b8dd8f5dc43318ed75de42b580eb6f6b0f991bddba936d7a1f6eb",
-  "strings": 15036,
-  "review_batches": 188,
+  "pack_sha256": "13a369e5a5953e66edd9c0b7d61edd3d6ce88daeca28728556a728b858812dc5",
+  "required_keys_sha256": "a78fc57f9aeb38379d3b48b1be89e6953b7cdb79859253718c6dcfe4d607ec52",
+  "strings": 15404,
+  "review": {
+    "method": "human-specialist",
+    "machine_certified": false,
+    "record": "localization/reviews/es-ES.json",
+    "record_sha256": "23ae9130f810eaeee21056ad8e8afcdcae559c477040edda2b17859ab72063d7",
+    "reviewers": [
+      "HolySteps localization specialists: Spanish (Spain), tú form"
+    ],
+    "style_guide": "localization/style/es.md",
+    "reviewed_on": "2026-12-15"
+  },
+  "placeholders": {
+    "positional": 1971,
+    "named": 172,
+    "format": 44,
+    "mismatches": 0
+  },
   "terminology": {
     "glossaryFile": "localization/glossary/seed.json",
-    "checked": 897,
-    "occurrenceChecked": 897,
+    "checked": 970,
+    "occurrenceChecked": 970,
     "enforcedChecked": 7,
     "violations": 0,
     "unresolved": []
   },
-  "certified_at": 1797355074
+  "certified_at": 1797385235
 }

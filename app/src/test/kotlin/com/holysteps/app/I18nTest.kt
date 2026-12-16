@@ -88,11 +88,14 @@ class I18nTest {
         assertEquals("", I18n.aiInstructionFor("en"))
     }
 
-    /** Both certified regional Spanish tables cover every app line and preserve placeholders. */
-    @Test fun shippedSpanishTablesAreCompleteAndSafe() {
-        val ph = Regex("""\{\d+\}""")
+    /**
+     * Every shipped pack covers every app line and keeps its placeholders: positional {0}, named {name}/{place}
+     * (filled after lookup; a translated "{nome}" would show as text) and format specifiers like %,d and %.1f.
+     */
+    @Test fun shippedTablesAreCompleteAndSafe() {
+        val ph = Regex("""\{\d+\}|\{[A-Za-z_][A-Za-z0-9_]*\}|%(?:\d+\$)?[-#+0,(]*\d*(?:\.\d+)?[sdfeEgGxXc@](?![A-Za-z])""")
         val required = (File("src/test/resources/i18n-required.txt").takeIf { it.exists() } ?: File("app/src/test/resources/i18n-required.txt"))
-        for (locale in listOf("es-419", "es-ES")) {
+        for (locale in listOf("de", "es-419", "es-ES", "it")) {
             val asset = File("src/main/assets/i18n/$locale.json").takeIf { it.exists() }
                 ?: File("app/src/main/assets/i18n/$locale.json")
             val translations = JSONObject(asset.readText())
