@@ -281,8 +281,8 @@ fun MenMoodScreen(faith: Boolean, onBack: () -> Unit, gender: UserGender = UserG
         Spacer(Modifier.height(10.dp))
         if (scale == 1) { Gad7Check(faith, age); return@DetailScreen }
         if (scale == 2) { AuditCCheck(gender, pregnant); return@DetailScreen }
-        last?.let { (d, s) -> Text("Last full check-in (PHQ-9) ${date(d)}: ${PHQ.band(s)} ($s of 27)", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
-        last2?.let { (d, s) -> Text("Last quick check-in (PHQ-2) ${date(d)}: $s of 6", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
+        last?.let { (d, s) -> Text("Last full check-in ${date(d)}: ${WellnessCheckIn.moodLabel(s)} ($s of 27)", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
+        last2?.let { (d, s) -> Text("Last quick check-in ${date(d)}: $s of 6", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
         Spacer(Modifier.height(8.dp))
         for (i in 0 until shown) {
             GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
@@ -312,16 +312,16 @@ fun MenMoodScreen(faith: Boolean, onBack: () -> Unit, gender: UserGender = UserG
             GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
                 if (!full) {
                     Text("✓ Doing okay", color = GreenText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Nothing here points to depression right now. Check in again next month — or any time things feel heavy.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text("Nothing here stands out right now. Check in again next month, or any time things feel heavy.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
                 } else {
-                    Text("${PHQ.band(s)} · $s of 27", color = if (s >= 10) Amber else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("${WellnessCheckIn.moodLabel(s)} · $s of 27", color = if (s >= 10) Amber else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text(when {
-                        s >= 20 -> "This is a lot to carry. Please see a doctor or counselor this week — depression at this level responds well to treatment."
-                        s >= 10 -> "This suggests depression that's worth treating. Book a visit with your doctor or a counselor, and tell someone you trust."
-                        s >= 5 -> "Some mild symptoms. Sleep, movement, sunlight and time with people help. If it lasts or grows, talk to your doctor."
-                        else -> "Few symptoms right now. Keep doing what's working."
+                        s >= 20 -> "This is a lot to carry. Please see a doctor or counselor this week; support helps, and you don't have to carry this alone."
+                        s >= 10 -> "This has been a heavy stretch. It's worth talking with your doctor or a counselor, and telling someone you trust."
+                        s >= 5 -> "Some harder days. Sleep, movement, sunlight and time with people help. If it lasts or grows, talk to your doctor."
+                        else -> "Mostly okay right now. Keep doing what's working."
                     }, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
-                    Text("This is a screening, not a diagnosis (PHQ-9).", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text(WellnessCheckIn.NOTE, color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -360,10 +360,10 @@ private fun Gad7Check(faith: Boolean, age: Int?) {
     }
     saved?.let { s ->
         GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-            Text("${GAD7.band(s)} · $s of ${GAD7.MAX}", color = if (GAD7.worthFollowUp(s)) Amber else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("${WellnessCheckIn.worryLabel(s)} · $s of ${GAD7.MAX}", color = if (GAD7.worthFollowUp(s)) Amber else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(GAD7.advice(s), color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
             if ((age ?: 0) >= 65) Text("At 65 and over, worry can also come from health changes or medicines. Mention it at your next visit.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
-            Text("This is a screening, not a diagnosis (GAD-7).", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(WellnessCheckIn.NOTE, color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         }
         Spacer(Modifier.height(10.dp))
         if (faith) Text("\"Cast all your anxiety on him because he cares for you.\" — 1 Peter 5:7", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 20.dp))
@@ -397,7 +397,7 @@ private fun AuditCCheck(gender: UserGender, pregnant: Boolean) {
         GlassCard(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
             Text("${AuditC.band(s, gender)} · $s of ${AuditC.MAX}", color = if (AuditC.positive(s, gender) || (pregnant && s > 0)) Amber else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(AuditC.advice(s, gender, pregnant), color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
-            Text("This is a screening, not a diagnosis (AUDIT-C).", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(WellnessCheckIn.NOTE, color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
         }
         Spacer(Modifier.height(10.dp))
     }

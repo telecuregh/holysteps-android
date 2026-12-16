@@ -352,8 +352,10 @@ fun FaithScreen(
                 ToolItem(Icons.Default.Book, HarmonyRingBody, "Faith Journal", if (state.journalEntries.isEmpty()) "Write your first entry today" else "${state.journalEntries.size} ${if (state.journalEntries.size == 1) "entry" else "entries"}", null, onNavigateToJournal),
                 ToolItem(Icons.Default.EditNote, HarmonyRingFaith, "Sermon notes", "Private notes, kept on this phone", null) { onNavigate("sermon_notes") },
                 if (state.aiFeaturesOn && !teen) ToolItem(Icons.Default.Forum, HarmonyPeachItalic, "Faith Chat",
-                    if (state.user.canUse(Feature.AI_UNLIMITED)) "Ask anything about faith" else "${state.freeAiQueriesLeft} free questions left",
-                    if (state.user.canUse(Feature.AI_UNLIMITED)) null else "FREE", onNavigateToChat) else null
+                    "Ask anything about faith", null,
+                    // Chat comes with a plan: locked, with the usual upgrade prompt, on the free app.
+                    locked = if (state.user.canUse(Feature.AI_UNLIMITED)) null else Feature.AI_UNLIMITED.lockLabel(), lockedFor = Feature.AI_UNLIMITED,
+                    onClick = onNavigateToChat) else null
             ))
             Spacer(Modifier.height(16.dp))
         }

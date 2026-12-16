@@ -1119,7 +1119,7 @@ private fun SeasonMoreTab(viewModel: AppViewModel, state: AppState, onNavigate: 
             Spacer(Modifier.height(14.dp))
             ToolSection("Baby and body", listOf(
                 ToolItem(Icons.Default.ChildCare, Color(0xFF38BDF8), "Baby log", "Feeds, sleep, diapers and growth") { onNavigate("baby") },
-                ToolItem(Icons.Default.Thermostat, Color(0xFFF97316), "Temperature", "Fever guidance and a private log") { onNavigate("temperature") },
+                ToolItem(Icons.Default.Thermostat, Color(0xFFF97316), "Temperature log", "A private log, with when to call the doctor") { onNavigate("temperature") },
                 ToolItem(Icons.Default.Restaurant, GreenPrimary, "Food & water", "Hydration and regular meals during recovery") { onNavigate("food_water") },
                 ToolItem(Icons.Default.Checklist, Color(0xFFF9A8D4), "Medicines & supplements", "Keep recovery medicines and vitamins on schedule") { onNavigate("health_helper") },
             ))

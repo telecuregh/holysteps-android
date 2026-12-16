@@ -762,8 +762,8 @@ data class AppState(
     val sanctuaryVoice: String = "",            // chosen Kokoro narrator id ("" = Grace); never a phone voice
     /** "Use AI features" (Profile), off until the person turns it on. Off: no chat, no AI-written notes, nothing sent to the AI service. */
     val aiFeaturesOn: Boolean = false,
-    /** Why AI chat can't run right now (Teen Mode, region, paused), or null; see AiAvailability. */
-    val aiBlock: AiAvailability.Block? = AiAvailability.Block.PAUSED,
+    /** Why AI chat can't run right now (Teen Mode, a child's space, no paid plan), or null; see AiAvailability. */
+    val aiBlock: AiAvailability.Block? = null,
     /** "Use my health info in coaching": a separate consent, off by default. Off: no cycle, mood, journal, prayer or ring data in AI prompts. */
     val aiHealthContext: Boolean = false,
     /** "Use my data with AI" (AiDataUse), off by default. Off: typed chat only; no profile, steps or walks, no AI-written notes. */

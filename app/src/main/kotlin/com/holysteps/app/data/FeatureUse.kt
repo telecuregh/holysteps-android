@@ -182,7 +182,10 @@ object FeatureUse {
         if (p.getString("sentOn", "") == today.toString()) return
         val ver = version(com.holysteps.app.BuildConfig.VERSION_NAME) ?: return
         val os = android.os.Build.VERSION.RELEASE.substringBefore('.').filter { it.isDigit() }.take(2).ifBlank { "0" }
-        val cc = runCatching { StoreRegion.country(ctx) }.getOrNull()?.uppercase()?.takeIf { Regex("^[A-Z]{2}$").matches(it) }
+        // Country (METRICS-API cc): the SIM's or network's country, else the device region, else "ZZ".
+        val tm = runCatching { ctx.getSystemService(android.telephony.TelephonyManager::class.java) }.getOrNull()
+        val cc = listOfNotNull(runCatching { tm?.simCountryIso }.getOrNull(), runCatching { tm?.networkCountryIso }.getOrNull())
+            .map { it.uppercase() }.firstOrNull { Regex("^[A-Z]{2}$").matches(it) }
             ?: java.util.Locale.getDefault().country.uppercase().takeIf { Regex("^[A-Z]{2}$").matches(it) } ?: "ZZ"
         val paid = LocalAccount.read(ctx).toDoc().planEnds().active(PlanClock.now()).isNotEmpty()
         val e = p.edit()

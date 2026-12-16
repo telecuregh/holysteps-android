@@ -380,10 +380,10 @@ object Numbers {
                 perinatal && (sys >= 160 || dia >= 110) -> Verdict(Band.URGENT, "Very high for pregnancy or after birth. Call your doctor, midwife or labor and delivery now. Call your local emergency number if you also have a severe headache, vision changes, chest pain, trouble breathing, confusion or a seizure.")
                 perinatal && (sys >= 140 || dia >= 90) -> Verdict(Band.HIGH, "High for pregnancy or after birth. Call your doctor or midwife today, and sooner if you have a headache, vision changes, belly pain or swelling of the face or hands.")
                 sys > 180 || dia > 120 -> Verdict(Band.URGENT, "Very high. If you also have chest pain, shortness of breath, weakness or trouble speaking, call your local emergency number. Otherwise, wait a few minutes, check again, and call your doctor today.")
-                sys >= 140 || dia >= 90 -> Verdict(Band.HIGH, "High (stage 2). See your doctor soon.")
-                sys >= 130 || dia >= 80 -> Verdict(Band.HIGH, "High (stage 1). Worth talking to your doctor.")
-                sys >= 120 -> Verdict(Band.WATCH, "Elevated. Walking, less salt and less alcohol help.")
-                else -> Verdict(Band.GOOD, "Normal.")
+                sys >= 140 || dia >= 90 -> Verdict(Band.HIGH, "In the 140/90-or-higher reference range. See your doctor soon.")
+                sys >= 130 || dia >= 80 -> Verdict(Band.HIGH, "In the 130/80-or-higher reference range. Worth talking to your doctor.")
+                sys >= 120 -> Verdict(Band.WATCH, "In the 120–129 reference range. Walking, less salt and less alcohol help.")
+                else -> Verdict(Band.GOOD, "Under 120/80.")
             }
         }
         BodyBasics.NumberKind.RHR -> when {
@@ -401,8 +401,8 @@ object Numbers {
             v < (if (male) 40 else 50) -> Verdict(Band.WATCH, "Low. Exercise is one of the best ways to raise it.")
             else -> Verdict(Band.GOOD, "Fine.")
         }
-        BodyBasics.NumberKind.GLUCOSE -> when { v >= 126 -> Verdict(Band.HIGH, "In the diabetes range. See your doctor."); v >= 100 -> Verdict(Band.WATCH, "In the prediabetes range. Walking after meals helps."); else -> Verdict(Band.GOOD, "Normal.") }
-        BodyBasics.NumberKind.A1C -> when { v >= 6.5 -> Verdict(Band.HIGH, "In the diabetes range. See your doctor."); v >= 5.7 -> Verdict(Band.WATCH, "In the prediabetes range."); else -> Verdict(Band.GOOD, "Normal.") }
+        BodyBasics.NumberKind.GLUCOSE -> when { v >= 126 -> Verdict(Band.HIGH, "In the diabetes range. See your doctor."); v >= 100 -> Verdict(Band.WATCH, "In the prediabetes range. Walking after meals helps."); else -> Verdict(Band.GOOD, "Under 120/80.") }
+        BodyBasics.NumberKind.A1C -> when { v >= 6.5 -> Verdict(Band.HIGH, "In the diabetes range. See your doctor."); v >= 5.7 -> Verdict(Band.WATCH, "In the prediabetes range."); else -> Verdict(Band.GOOD, "Under 120/80.") }
         BodyBasics.NumberKind.WAIST -> if (v > (if (male) 40 else 35)) Verdict(Band.WATCH, "Above ${if (male) 40 else 35} inches, which raises heart and diabetes risk.") else Verdict(Band.GOOD, "In a healthy range.")
         BodyBasics.NumberKind.WEIGHT -> bmi(v, heightCm)?.let { b ->
             val t = "%.1f".format(Locale.US, b)

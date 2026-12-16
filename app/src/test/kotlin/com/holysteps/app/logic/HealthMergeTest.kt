@@ -78,7 +78,7 @@ class HealthMergeTest {
         assertTrue(text, text.contains("One reading can't tell"))
         // A week of sittings: the average decides.
         val week = (0 until 7).flatMap { d -> listOf(0L, 12 * 3_600_000L).map { h -> BloodPressure.Reading(now - d * 86_400_000L - h - 60_000L, 134, 84) } }
-        assertTrue(BloodPressure.summary(week, false, now)!!.contains("stage 1 high"))
+        assertTrue(BloodPressure.summary(week, false, now)!!.contains("130–139 / 80–89 range"))
         // In pregnancy a high reading is said at once.
         assertTrue(BloodPressure.summary(one, perinatal = true, now = now)!!.contains("pregnancy"))
     }

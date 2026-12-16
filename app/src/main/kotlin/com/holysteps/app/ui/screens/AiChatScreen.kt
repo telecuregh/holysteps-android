@@ -44,10 +44,11 @@ import com.holysteps.app.ui.theme.*
 @Composable
 fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}, onBack: (() -> Unit)? = null) {
     if (!state.aiFeaturesOn) { AiTurnedOff(state.user.contentMode.isFaith, onTurnOn = { viewModel.setAiFeatures(true) }); return }
-    // Teen Mode, a country where AI isn't offered yet, or AI paused until a paid no-training provider is on: nothing is
-    // sent, and the screen says why (AiAvailability). Checked again each time chat opens.
-    LaunchedEffect(Unit) { viewModel.refreshAiAvailability() }
-    state.aiBlock?.let { AiBlocked(it); return }
+    // Teen Mode, a child's space, or the free app (chat comes with a plan): nothing is sent, and the screen says why,
+    // with the usual upgrade prompt for the free app (AiAvailability).
+    val aiBlock = com.holysteps.app.data.AiAvailability.block(com.holysteps.app.data.TeenMode.isTeen, com.holysteps.app.data.KidsMode.active,
+        state.user.canUse(Feature.AI_UNLIMITED))
+    aiBlock?.let { b -> AiBlocked(b, onPlans = { viewModel.showPaywall(com.holysteps.app.data.PaywallReason.AI_CHAT_LIMIT) }); return }
     // 18+ only: the birth year is asked once (one given in Profile or before a stake is reused).
     val aiYear = remember(state.user.birthYear) { viewModel.aiBirthYear() }
     if (aiYear == 0) { AiAgeQuestion(onSave = { viewModel.setAiBirthYear(it) }); return }
@@ -101,8 +102,7 @@ fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) 
                 Spacer(Modifier.height(4.dp))
                 Text("Ask Anything", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (state.user.canUse(Feature.AI_UNLIMITED)) (if (faith) "Unlimited faith guidance" else "Unlimited coaching")
-                    else if (state.freeAiQueriesLeft == 1) "1 free question remaining today" else "${state.freeAiQueriesLeft} free questions remaining today",
+                    if (faith) "Unlimited faith guidance" else "Unlimited coaching",
                     color = if (state.user.canUse(Feature.AI_UNLIMITED)) GreenPrimary else TextMuted,
                     fontSize = 12.sp
                 )
@@ -416,15 +416,17 @@ private fun AiTurnedOff(faith: Boolean, onTurnOn: () -> Unit) {
 
 /** Chat can't run here now (AiAvailability): why, and that nothing is sent. */
 @Composable
-private fun AiBlocked(block: com.holysteps.app.data.AiAvailability.Block) {
+private fun AiBlocked(block: com.holysteps.app.data.AiAvailability.Block, onPlans: () -> Unit) {
     Column(Modifier.fillMaxSize().background(BgDark).padding(horizontal = 28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(com.holysteps.app.data.AiAvailability.title(block), color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(com.holysteps.app.data.AiAvailability.message(block), color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.height(8.dp))
-        Text(com.holysteps.app.data.AiDisclosure.ON_PHONE, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (block == com.holysteps.app.data.AiAvailability.Block.PLAN) {
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onPlans) { Text("See plans") }
+        }
     }
 }
 

@@ -34,15 +34,15 @@ fun EpdsCard(onNavigate: (String) -> Unit) {
     if (open) EpdsDialog(onDone = { c -> Epds.save(ctx, c); justSaved = c; open = false }, onDismiss = { open = false })
 
     Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BgSurface).padding(14.dp)) {
-        Text("Edinburgh check-in (EPDS)", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Text("10 questions about the past 7 days, the scale many doctors and midwives use after a birth. Private, on your phone.",
+        Text("New-parent mood check-in", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text("10 questions about how you've felt over the past 7 days. Private, on your phone.",
             color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
         last?.let { c ->
             val b = Epds.band(c.total)
             Spacer(Modifier.height(10.dp))
             Text("${c.date} · ${c.total} of 30 · ${b.headline}", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text(b.advice, color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
-            Text("A screening, not a diagnosis.", color = TextMuted, fontSize = 11.sp)
+            Text(com.holysteps.app.data.WellnessCheckIn.NOTE, color = TextMuted, fontSize = 11.sp)
             if (c.selfHarm) {
                 Spacer(Modifier.height(8.dp))
                 com.holysteps.app.ui.components.CrisisCard(onSafetyPlan = { onNavigate(com.holysteps.app.data.CrisisWords.SAFETY_PLAN_ROUTE) })
@@ -51,7 +51,7 @@ fun EpdsCard(onNavigate: (String) -> Unit) {
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { open = true }, colors = ButtonDefaults.buttonColors(containerColor = EpdsRose)) {
-                Text(if (last == null) "Start EPDS" else "Take it again", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(if (last == null) "Start the check-in" else "Take it again", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.weight(1f))
             if (checks.isNotEmpty()) TextButton(onClick = { Epds.clear(ctx); justSaved = null }) { Text("Delete", color = TextMuted, fontSize = 12.sp) }

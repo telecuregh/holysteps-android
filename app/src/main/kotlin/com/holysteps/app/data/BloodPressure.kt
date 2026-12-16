@@ -113,7 +113,7 @@ object BloodPressure {
         val s = sittings(list); val last = s.lastOrNull() ?: return null
         alert(list, perinatal, now)?.takeIf { it.level == Numbers.Band.URGENT || (perinatal && it.level == Numbers.Band.HIGH) }?.let { return it.words }
         val week = window(s, 7, now); val avg = average(week)
-        return if (avg != null && week.size >= 6) "Your 7-day home average is ${avg.sys}/${avg.dia} from ${avg.sittings} sittings: ${category(avg.sys, avg.dia).lowercase()}."
+        return if (avg != null && week.size >= 6) "Your 7-day home average is ${avg.sys}/${avg.dia} from ${avg.sittings} sittings (${range(avg.sys, avg.dia)})."
             else "Last: ${last.sys}/${last.dia}. One reading can't tell your blood pressure: for 7 days, sit 5 minutes and take 2 readings each morning and evening. Your average shows here and in Blood pressure."
     }
 
@@ -143,6 +143,18 @@ object BloodPressure {
 
     fun window(s: List<Sitting>, days: Int, endMs: Long = System.currentTimeMillis()) = s.filter { it.atMs > endMs - days * 86_400_000L && it.atMs <= endMs }
 
+    /**
+     * The AHA reference range an AVERAGE falls in, in neutral words (review M1: no "stage" labels, never for one
+     * reading), for conversations with a doctor. [category] keeps the guideline's names for the thresholds only.
+     */
+    fun range(sys: Int, dia: Int): String = when {
+        sys > 180 || dia > 120 -> "Above 180/120 range"
+        sys >= 140 || dia >= 90 -> "140/90 or higher range"
+        sys >= 130 || dia >= 80 -> "130–139 / 80–89 range"
+        sys >= 120 -> "120–129 / under 80 range"
+        else -> "Under 120/80 range"
+    }
+
     fun category(sys: Int, dia: Int): String = when {
         sys > 180 || dia > 120 -> "Severe"
         sys >= 140 || dia >= 90 -> "Stage 2 high"
@@ -169,9 +181,9 @@ object BloodPressure {
         val avg = average(week)
         if (avg != null && week.size >= 6) {
             if (avg.sys >= 140 || avg.dia >= 90) return Alert(Numbers.Band.HIGH, "Your 7-day average is ${avg.sys}/${avg.dia}",
-                "That's stage 2 high at home. Make an appointment with your doctor soon and bring this report.")
+                "That's in the 140/90-or-higher reference range at home. Make an appointment with your doctor soon and bring this report.")
             if (avg.sys >= 130 || avg.dia >= 80) return Alert(Numbers.Band.HIGH, "Your 7-day average is ${avg.sys}/${avg.dia}",
-                "That's stage 1 high at home (130/80 or more). Talk with your doctor; walking, less salt and less alcohol all lower it.")
+                "That's in the 130/80-or-higher reference range at home. Talk with your doctor; walking, less salt and less alcohol all lower it.")
         }
         val recent = average(window(s, 14, now)); val before = average(window(s, 14, now - 14 * 86_400_000L))
         if (recent != null && before != null && recent.sittings >= 6 && before.sittings >= 6 && recent.sys - before.sys >= 7 && recent.sys >= 125)
@@ -204,7 +216,7 @@ object BloodPressure {
         val fmt = java.time.format.DateTimeFormatter.ofPattern("EEE MMM d, h:mm a", java.util.Locale.US)
         return buildString {
             appendLine("Home blood pressure report (HolySteps)")
-            listOf(7, 30).forEach { d -> average(window(s, d))?.let { a -> appendLine("${d}-day average: ${a.sys}/${a.dia} mmHg from ${a.sittings} sittings (${category(a.sys, a.dia)})") } }
+            listOf(7, 30).forEach { d -> average(window(s, d))?.let { a -> appendLine("${d}-day average: ${a.sys}/${a.dia} mmHg from ${a.sittings} sittings (${range(a.sys, a.dia)})") } }
             average(window(s, 30).filter { it.morning })?.let { appendLine("Morning average (30 days): ${it.sys}/${it.dia}") }
             average(window(s, 30).filter { !it.morning })?.let { appendLine("Evening average (30 days): ${it.sys}/${it.dia}") }
             if (meds.isNotEmpty()) appendLine("Medicines: " + meds.joinToString { it.name })

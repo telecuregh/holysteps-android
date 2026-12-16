@@ -130,7 +130,7 @@ fun PostpartumScreen(
                     DailyMoodCard(role, onFullCheck = { checking = true })
                     Spacer(Modifier.height(12.dp))
                     CheckCard(state, role, justSaved, onStart = { checking = true }, onDelete = { confirmDelete = true })
-                    // PHQ-9 item 9 above "Not at all": the crisis card, whatever the total.
+                    // The self-harm question (item 9) above "Not at all": the crisis card, whatever the total.
                     val lastCheck = justSaved?.takeIf { it.role == role } ?: state.postpartumChecks.lastOrNull { it.role == role }
                     if (lastCheck?.selfHarm == true) {
                         Spacer(Modifier.height(10.dp))
@@ -151,7 +151,7 @@ fun PostpartumScreen(
                     ToolItem(Icons.Default.HealthAndSafety, Crisis, "Safety plan", "Ready for the hardest moments") { onNavigate("np_safety") },
                     ToolItem(Icons.Default.Forum, Color(0xFFF59E0B), "New parent circle", "A private group with parents you know") { onNavigate("cycle_circles") },
                     ToolItem(Icons.Default.ChildCare, Color(0xFF38BDF8), "Baby log", "Feeds, sleep and diapers") { onOpenBaby() },
-                    ToolItem(Icons.Default.Thermostat, Color(0xFFF97316), "Temperature", "Fever check for you or your baby") { onNavigate("temperature") },
+                    ToolItem(Icons.Default.Thermostat, Color(0xFFF97316), "Temperature log", "For you or your baby") { onNavigate("temperature") },
                 ))
                 Spacer(Modifier.height(16.dp))
                 SectionHeader("Free help, any time")
@@ -234,10 +234,8 @@ private fun CheckCard(state: AppState, role: Postpartum.Role, justSaved: Postpar
         Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BgSurface)
             .border(1.dp, Rose.copy(alpha = 0.3f), RoundedCornerShape(16.dp)).padding(14.dp)
     ) {
-        Text(
-            "11 quick questions about the last two weeks (the PHQ-9 and GAD-2 that many doctors use after a birth). About 2 minutes, private, and you can show the result to your doctor.",
-            color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp
-        )
+        Text("11 quick questions about the last two weeks. About 2 minutes, private on your phone.", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+        Text(com.holysteps.app.data.WellnessCheckIn.NOTE, color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
         last?.let { c ->
             val r = Postpartum.result(c)
             Spacer(Modifier.height(12.dp))
@@ -281,7 +279,7 @@ private fun ResultBlock(c: Postpartum.Check, r: Postpartum.Result) {
             .border(1.dp, tone.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(12.dp)
     ) {
         Text(r.headline, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text("${ppDate(c.date)} · Mood ${c.depression}/27 (${r.level.label.lowercase()}) · Worry ${c.anxiety}/6${if (r.anxious) " (high)" else ""}",
+        Text("${ppDate(c.date)} · Mood ${c.depression}/27 · Worry ${c.anxiety}/6",
             color = TextMuted, fontSize = 11.sp)
         Spacer(Modifier.height(6.dp))
         r.advice.forEach { Text("• $it", color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 2.dp)) }

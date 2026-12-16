@@ -165,7 +165,7 @@ private fun MindMerged(viewModel: AppViewModel, state: AppState, hub: String, on
     if (women && tab == 1) {
         MindSectionHeader("Check-ins", "Private, on your phone. Nothing is shared.")
         MoodCheckRow(onNavigate)
-        CheckInRow("🤱", "Postpartum check-in", "The Edinburgh (EPDS) and PHQ-9 check-ins, tips, and help for you and your partner") {
+        CheckInRow("🤱", "Postpartum check-in", "Mood check-ins, tips, and help for you and your partner") {
             onNavigate(com.holysteps.app.navigation.Screen.NewParents.route)
         }
     } else if (!women && tab == 1 && faith) {

@@ -245,6 +245,11 @@
             android:foregroundServiceType="mediaPlayback" />
 
         <!-- No push (local-only decision 6): every notification is made on this phone. -->
+        <!-- Crash reports only after the person says yes (CrashReports): off until then, never in Teen Mode or a
+             child's space. -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
         <!-- The "I'm okay" button on the safe-walk timer notification. -->
         <receiver
             android:name=".data.SafetyActionReceiver"

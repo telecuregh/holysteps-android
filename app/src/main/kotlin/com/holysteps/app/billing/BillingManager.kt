@@ -9,7 +9,6 @@ import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.ConsumeParams
-import com.android.billingclient.api.GetBillingConfigParams
 import com.android.billingclient.api.InAppMessageParams
 import com.android.billingclient.api.InAppMessageResult
 import com.android.billingclient.api.PendingPurchasesParams
@@ -154,12 +153,6 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                     scope.launch {
                         refreshProductDetails()
                         restorePurchases()
-                    }
-                    // Play's billing country: where AI is offered (AiAvailability); kept on the phone only.
-                    runCatching {
-                        billingClient.getBillingConfigAsync(GetBillingConfigParams.newBuilder().build()) { r, config ->
-                            if (r.responseCode == BillingClient.BillingResponseCode.OK) com.holysteps.app.data.StoreRegion.save(appContext, config?.countryCode)
-                        }
                     }
                     pendingMessageActivity?.get()?.let { a ->
                         a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) showPaymentMessages(a) }

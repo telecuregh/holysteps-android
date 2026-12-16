@@ -169,8 +169,10 @@ fun MindScreen(
         Spacer(Modifier.height(14.dp))
         ToolSection("Reflect and grow", listOfNotNull(
             if (state.aiFeaturesOn) ToolItem(Icons.Default.Forum, HarmonyPeachItalic, "Coach Chat",
-                if (unlimited) "Unlimited questions" else if (state.freeAiQueriesLeft > 0) "${state.freeAiQueriesLeft} free questions left" else "Unlimited with Premium",
-                if (unlimited) null else "👑", onNavigateToChat) else null,
+                "Unlimited questions", null,
+                // Chat comes with a plan: locked, with the usual upgrade prompt, on the free app.
+                locked = if (unlimited) null else Feature.AI_UNLIMITED.lockLabel(false), lockedFor = Feature.AI_UNLIMITED,
+                onClick = onNavigateToChat) else null,
             ToolItem(Icons.Default.Book, HarmonyRingBody, "Journal", if (state.journalEntries.isEmpty()) "Write your first entry today" else "${state.journalEntries.size} ${if (state.journalEntries.size == 1) "entry" else "entries"} · daily prompt", null, onNavigateToJournal),
             ToolItem(Icons.Default.Checklist, HarmonyRingFaith, "Intentions", "${state.prayerRequests.size - achieved} in progress · $achieved achieved") { onNavigate("prayer_list") },
             ToolItem(Icons.Default.DirectionsWalk, HarmonyRingBody, "Mindful Walk", "Prompts for calm and focus", null) { onNavigate("mindful_walk") }

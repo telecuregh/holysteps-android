@@ -2755,8 +2755,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun redeemForChatQuestions(cost: Int = 150, questions: Int = 3): Boolean {
-        // Points are never spent on chat that can't be used (Teen Mode has no AI; smart features off sends nothing).
-        if (TeenMode.isTeen || !_state.value.aiFeaturesOn) return false
+        // Points are never spent on chat that can't be used (Teen Mode has no AI; smart features off sends nothing;
+        // chat is for paid plans only, which already have unlimited questions).
+        if (TeenMode.isTeen || !_state.value.aiFeaturesOn || !_state.value.user.canUse(Feature.AI_UNLIMITED)) return false
         if (_state.value.user.rewardPoints < cost) return false
         viewModelScope.launch {
             dataStore.edit { prefs ->
@@ -3234,8 +3235,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Someone writing about suicide or self-harm is never stopped by the chat limit, never charged a question,
         // and always sees the crisis line, even offline.
         val crisis = looksLikeCrisis(userText)
-        // Paid plans only (owner decision 8): no free questions; the free tier gets the normal upgrade prompt.
-        if (!crisis && !current.user.canUse(Feature.AI_UNLIMITED)) {
+        // Chat is for paid plans only (owner, Dec 15): the free app gets the usual upgrade prompt.
+        if (!crisis && !AiAvailability.paidChat(current.user.canUse(Feature.AI_UNLIMITED))) {
             _state.update { it.copy(showPaywall = true, paywallReason = PaywallReason.AI_CHAT_LIMIT) }
             return
         }
@@ -3245,7 +3246,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val updatedHistory = current.chatHistory + userMsg + (if (crisis) listOf(crisisNote()) else emptyList())
 
         // In a crisis with no way to reach the AI (offline, or out of free questions), answer with the crisis line now.
-        if (crisis && (current.isOffline || (!current.user.canUse(Feature.AI_UNLIMITED) && current.freeAiQueriesLeft <= 0))) {
+        if (crisis && (current.isOffline || !current.user.canUse(Feature.AI_UNLIMITED))) {
             _state.update { it.copy(chatHistory = updatedHistory) }
             return
         }
@@ -5126,12 +5127,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) {
             // The person turned AI off (Profile): nothing leaves the phone, whoever asks.
             if (!_state.value.aiFeaturesOn) throw Exception("AI features are turned off in Profile.")
-            // Paid plans only (owner decision 8): the free tier gets the normal upgrade prompt, nothing is sent.
-            if (!_state.value.user.canUse(Feature.AI_UNLIMITED)) {
-                _state.update { it.copy(showPaywall = true, paywallReason = PaywallReason.AI_CHAT_LIMIT) }
-                throw AiProxy.NeedsPlan(AiProxy.PLAN_REQUIRED)
-            }
-            // Teen Mode, a country where AI isn't offered yet, or AI paused until a paid no-training provider is on.
+            // Teen Mode, a child's space, or the free app (chat is for paid plans): nothing is sent.
             val block = refreshAiAvailability()
             if (block != null) throw AiProxy.Unavailable(AiAvailability.message(block))
             // 18+ only (asked once before the first chat; the server checks it again). Nothing is sent otherwise.
@@ -5143,20 +5139,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ?: throw Exception("Chat is unavailable right now. Please try again in a moment.")
         }
 
-    /**
-     * Whether chat may run now, and why not (AiAvailability): Teen Mode, the store country, and whether the server's
-     * AI runs on a paid provider that can't train on what's sent. Also kept in state for the chat screen.
-     */
-    suspend fun refreshAiAvailability(): AiAvailability.Block? = withContext(Dispatchers.IO) {
-        val app = getApplication<android.app.Application>()
+    /** Whether chat may run now, and why not (AiAvailability): Teen Mode, a child's space, or no paid plan. */
+    fun refreshAiAvailability(): AiAvailability.Block? {
         val block = AiAvailability.block(
             teen = TeenMode.isTeen,
-            country = StoreRegion.country(app),
-            // Teen Mode and the region don't need the server's answer: nothing goes out for them.
-            providerOk = if (TeenMode.isTeen || AiAvailability.regionBlocked(StoreRegion.country(app))) null else AiStatus.paidNoTraining(),
+            kids = KidsMode.active,
+            paid = _state.value.user.canUse(Feature.AI_UNLIMITED),
         )
         _state.update { if (it.aiBlock == block) it else it.copy(aiBlock = block) }
-        block
+        return block
     }
 
     // ══════════════════════════════════════════════════════════════════════════

@@ -88,7 +88,7 @@ fun BloodPressureScreen(state: AppState, onBack: () -> Unit, onNavigate: (String
                 else -> ReportTab(context, readings, meds, onNavigate)
             }
             Spacer(Modifier.height(16.dp))
-            Text("Home readings help your doctor; they don't diagnose. Categories follow the 2025 AHA/ACC guideline. In an emergency, call your local emergency number.",
+            Text("Home readings help your doctor; they don't diagnose. The ranges are reference ranges from the AHA, for conversations with your doctor. In an emergency, call your local emergency number.",
                 color = TextSubtle, fontSize = 11.sp, lineHeight = 15.sp)
             Spacer(Modifier.height(40.dp))
         }
@@ -105,7 +105,7 @@ private fun LogTab(context: android.content.Context, readings: List<BloodPressur
         GlassCard(Modifier.fillMaxWidth()) {
             Text("This week at home", color = TextMuted, fontSize = 12.sp)
             Text("${it.sys}/${it.dia}", color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text("${BloodPressure.category(it.sys, it.dia)} · ${it.sittings} sittings", color = TextSecondary, fontSize = 13.sp)
+            Text("${BloodPressure.range(it.sys, it.dia)} · ${it.sittings} sittings", color = TextSecondary, fontSize = 13.sp)
         }
         Spacer(Modifier.height(12.dp))
     }
@@ -146,7 +146,8 @@ private fun LogTab(context: android.content.Context, readings: List<BloodPressur
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(java.time.Instant.ofEpochMilli(x.atMs).atZone(java.time.ZoneId.systemDefault()).format(fmt), color = TextMuted, fontSize = 12.sp)
-                    Text(BloodPressure.category(x.sys, x.dia) + if (x.count > 1) " · average of ${x.count}" else "", color = TextSubtle, fontSize = 11.sp)
+                    // One sitting is never labeled (review M1): only averages get a reference range.
+                    if (x.count > 1) Text("Average of ${x.count}", color = TextSubtle, fontSize = 11.sp)
                 }
                 Text("${x.sys}/${x.dia}" + (x.pulse?.let { "  ♥$it" } ?: ""), color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text("  ✕", color = TextSubtle, fontSize = 13.sp, modifier = Modifier.clickable {
@@ -165,7 +166,7 @@ private fun TrendsTab(sittings: List<BloodPressure.Sitting>, week: BloodPressure
             GlassCard(Modifier.weight(1f)) {
                 Text(label, color = TextMuted, fontSize = 12.sp)
                 Text(a?.let { "${it.sys}/${it.dia}" } ?: "—", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(a?.let { BloodPressure.category(it.sys, it.dia) } ?: "", color = TextSecondary, fontSize = 12.sp)
+                Text(a?.let { BloodPressure.range(it.sys, it.dia) } ?: "", color = TextSecondary, fontSize = 12.sp)
             }
         }
     }
