@@ -125,6 +125,7 @@ fun LeaguesScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 LeagueRow(rank = index + 1, standing = s, total = leagues.standings.size,
                     sameName = leagues.standings.count { it.displayName == s.displayName } > 1)
             }
+            if (!leagues.askKeep) item { LeagueCodeCard(viewModel) }
             if (!leagues.askKeep) item { LeagueSettings(leagues, onShowName = { viewModel.setLeagueShowName(it) }, onLeave = { viewModel.leaveLeague() }) }
             item { Spacer(Modifier.height(80.dp)) }
         }
@@ -228,5 +229,32 @@ private fun LeagueRow(rank: Int, standing: LeagueStanding, total: Int, sameName:
             Text("${standing.steps} steps · ${standing.workouts} active days", color = TextMuted, fontSize = 11.sp)
         }
         Text("${standing.score}", color = if (inPromoZone) GreenText else TextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+    }
+}
+
+/** The league code: only people who have it can read this league (its key is made from the code on the phones). */
+@Composable
+private fun LeagueCodeCard(viewModel: AppViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val code = remember { viewModel.myLeagueCode() }
+    var input by remember { mutableStateOf("") }
+    var bad by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text("League code", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text("Only people with this code see your league. Share it with friends to compete together.", color = TextMuted, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("LEAGUE-$code", color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            TextButton(onClick = {
+                val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, "Join my HolySteps league: in HolySteps, open Leagues and enter LEAGUE-$code")
+                runCatching { ctx.startActivity(android.content.Intent.createChooser(i, null)) }
+            }) { Text("Share") }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(value = input, onValueChange = { input = it; bad = false }, label = { Text("Join with a code") }, singleLine = true,
+                isError = bad, modifier = Modifier.weight(1f))
+            TextButton(onClick = { if (viewModel.joinLeagueCode(input)) input = "" else bad = true }) { Text("Join") }
+        }
+        if (bad) Text("That code isn't right. Check it and try again.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
     }
 }

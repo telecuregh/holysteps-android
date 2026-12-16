@@ -126,20 +126,16 @@ data class RouteBounds(val minLat: Double, val maxLat: Double, val minLon: Doubl
 }
 
 /**
- * Where map tiles come from. The app asks HolySteps' own server first (it keeps each tile for a week and shares it, so
- * the map service sees one request per tile instead of one per phone); if that can't be reached, the phone asks
- * OpenStreetMap directly, within its tile policy (identifying User-Agent, two downloads at a time, local caching).
- * Only the tile number is ever sent, never the route or the person.
+ * Where map tiles come from: only HolySteps' own server (it keeps each tile for a week and shares it, so the map service
+ * sees one request per tile from our server, never a phone's address). The phone never asks OpenStreetMap directly
+ * (SUBPOENA-EXPOSURE A5). Only the tile number is ever sent, never the route or the person.
  */
 object MapTiles {
     const val PROXY_HOST = "holysteps.org"
     const val PROXY_BASE = "https://holysteps.org/holysteps/api/tiles"
-    const val OSM_HOST = "tile.openstreetmap.org"
-    const val OSM_BASE = "https://tile.openstreetmap.org"
     const val ATTRIBUTION = "© OpenStreetMap contributors"
     const val MAX_TILE_BYTES = 400_000
     fun proxyUrl(t: MapMath.TileId) = "$PROXY_BASE/${t.z}/${t.x}/${t.y}.png"
-    fun osmUrl(t: MapMath.TileId) = "$OSM_BASE/${t.z}/${t.x}/${t.y}.png"
     fun key(t: MapMath.TileId) = "${t.z}_${t.x}_${t.y}"
 
     /** A PNG starts with these eight bytes. Anything else (an error page from a captive portal, say) is not a tile. */

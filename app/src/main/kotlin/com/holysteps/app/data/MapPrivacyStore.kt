@@ -44,9 +44,7 @@ object MapPrivacyStore {
         _state.value = s
         runCatching {
             val f = file(ctx); f.parentFile?.mkdirs()
-            val tmp = File(f.parentFile, "$FILE.tmp")
-            LocalCrypto.writeText(tmp, WalkPrivacy.serialize(s))
-            if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) tmp.delete() }
+            LocalCrypto.writeText(f, WalkPrivacy.serialize(s))   // atomic; kept in memory if it can't be sealed now
         }
     }
 

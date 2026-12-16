@@ -18,8 +18,9 @@ import org.json.JSONObject
  * - On by default in every country; "Share anonymous usage counts" in Profile → Privacy turns it off and deletes the
  *   waiting counts. A one-time notice on first launch says so, with a "Turn off" button.
  * - Never counted at all in Teen Mode or while a Kids Profile is open.
- * - Never anything a person writes or logs: only that a feature was used. The whole Cycle area is one coarse counter,
- *   `cycle_opened`; other wellness logs are `wellness_opened`.
+ * - Never anything a person writes or logs: only that a feature was used.
+ * - Wellness areas (owner decision Dec 15): only "opened", as a 0/1 flag per area per day ([AREA_FLAGS]: Cycle, baby,
+ *   Freedom, other wellness), never how often, never a sub-feature or anything logged inside them.
  * - Problem codes (an audio file that failed) stay on the phone for "Share with support"; they are never sent.
  */
 object FeatureUse {
@@ -48,6 +49,13 @@ object FeatureUse {
         "backup_made", "backup_restored", "web_linked", "paywall_viewed", "purchase_made", "purchase_restored",
     )
 
+    /** Wellness areas: at most once a day each (0/1), never a count of opens and never anything inside them. */
+    val AREA_FLAGS: Set<String> = setOf("cycle_opened", "baby_opened", "freedom_opened", "wellness_opened")
+
+    /** Feature-use keys from inside a wellness area: never counted (only the area's "opened" flag, from its screen). */
+    private val AREA_KEY_PREFIXES = listOf("cycle", "period", "fertil", "preg", "baby", "np_", "new_parent", "postpartum", "freedom",
+        "women", "men_care", "wellness", "health", "body", "mood", "sleep", "headache", "migraine", "symptom", "temp", "bp_", "epds", "skin", "med")
+
     private val CYCLE_ROUTES = setOf("cycle", "cycle_log", "cycle_headaches", "cycle_circles", "symptom_severity", "her_cycle", "partner_coaching",
         "preg_tools", "teen_cycle", "women_care")
 
@@ -59,9 +67,9 @@ object FeatureUse {
             base in CYCLE_ROUTES -> "cycle_opened"
             base.startsWith("baby") || base.startsWith("np_") || base == "new_parents" -> "baby_opened"
             base.startsWith("freedom") -> "freedom_opened"
+            ScreenKeys.isHealthBase(base) -> "wellness_opened"   // before journal/trends: nothing inside an area by name
             base.contains("journal") -> "journal_opened"
             base == "trends" || base == "weekly_report" -> "trends_opened"
-            ScreenKeys.isHealthBase(base) -> "wellness_opened"
             base.startsWith("bible") -> "bible_read"
             base == "devotionals" || base == "journeys" -> "devotional_opened"
             base == "testimonies" -> "prayer_wall_opened"
@@ -81,6 +89,8 @@ object FeatureUse {
     fun counterForUse(key: String): String? {
         val k = key.lowercase()
         return when {
+            k in AREA_FLAGS -> null                                    // only from opening the area's screen
+            AREA_KEY_PREFIXES.any { k.startsWith(it) } -> null         // nothing inside a wellness area
             k in ALLOWED -> k
             k == "listen_bible" -> "bible_read"
             k.startsWith("listen_sermon") -> "sermon_played"
@@ -144,7 +154,8 @@ object FeatureUse {
         val p = prefs(c)
         val o = runCatching { JSONObject(p.getString("d:$day", "{}")) }.getOrDefault(JSONObject())
         if (!o.has(name) && o.length() >= MAX_NAMES) return
-        o.put(name, (o.optInt(name) + 1).coerceAtMost(CAP))
+        if (name in AREA_FLAGS && o.has(name)) return                     // a 0/1 flag per area per day
+        o.put(name, if (name in AREA_FLAGS) 1 else (o.optInt(name) + 1).coerceAtMost(CAP))
         p.edit().putString("d:$day", o.toString()).apply()
     }
 
@@ -159,8 +170,17 @@ object FeatureUse {
     /** Pure: the batch for one finished day (tested: no identifier of any kind). */
     fun batch(day: String, ver: String, os: String, cc: String, paid: Boolean, counts: Map<String, Int>): JSONObject {
         val c = JSONObject()
-        for ((k, v) in counts) if (k in ALLOWED) c.put(k, v.coerceIn(0, CAP))
+        for ((k, v) in counts) if (k in ALLOWED) c.put(k, if (k in AREA_FLAGS) v.coerceIn(0, 1) else v.coerceIn(0, CAP))
         return JSONObject().put("day", day).put("app", "android").put("ver", ver).put("os", os).put("cc", cc).put("plan", if (paid) "paid" else "free").put("counts", c)
+    }
+
+    /**
+     * Pure: the country (METRICS-API `cc`): the Play billing country, else the device's locale region, else "ZZ". Never
+     * the SIM, the network or the connection. Tested.
+     */
+    fun country(playCountry: String?, localeRegion: String?): String {
+        val ok = Regex("^[A-Z]{2}$")
+        return listOfNotNull(playCountry, localeRegion).map { it.trim().uppercase(java.util.Locale.US) }.firstOrNull { ok.matches(it) } ?: "ZZ"
     }
 
     /** Pure: the app version in the server's format (digits.digits[.digits]), or null. */
@@ -181,11 +201,7 @@ object FeatureUse {
         if (p.getString("sentOn", "") == today.toString()) return
         val ver = version(com.holysteps.app.BuildConfig.VERSION_NAME) ?: return
         val os = android.os.Build.VERSION.RELEASE.substringBefore('.').filter { it.isDigit() }.take(2).ifBlank { "0" }
-        // Country (METRICS-API cc): the SIM's or network's country, else the device region, else "ZZ".
-        val tm = runCatching { ctx.getSystemService(android.telephony.TelephonyManager::class.java) }.getOrNull()
-        val cc = listOfNotNull(runCatching { tm?.simCountryIso }.getOrNull(), runCatching { tm?.networkCountryIso }.getOrNull())
-            .map { it.uppercase() }.firstOrNull { Regex("^[A-Z]{2}$").matches(it) }
-            ?: java.util.Locale.getDefault().country.uppercase().takeIf { Regex("^[A-Z]{2}$").matches(it) } ?: "ZZ"
+        val cc = country(com.holysteps.app.billing.PurchaseRegion.playCountry, java.util.Locale.getDefault().country)
         val paid = LocalAccount.read(ctx).toDoc().planEnds().active(PlanClock.now()).isNotEmpty()
         val e = p.edit()
         for (k in p.all.keys.filter { it.startsWith("d:") || it.startsWith("wait:") }) {

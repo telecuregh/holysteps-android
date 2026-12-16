@@ -1,6 +1,5 @@
 package com.holysteps.app.data
 
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
@@ -46,7 +45,7 @@ object WebStakes {
 
     private suspend fun call(method: String, url: String, body: JSONObject?): Out = withContext(Dispatchers.IO) {
         for (attempt in 0..1) {
-            val user = FirebaseAuth.getInstance().currentUser ?: return@withContext Out.Err("Your account isn't ready yet. Try again in a moment.")
+            val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext Out.Err("Your account isn't ready yet. Try again in a moment.")
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                 ?: return@withContext Out.Err("You're offline. Connect and try again.")
             val (code, text) = try {

@@ -157,7 +157,8 @@ object Account {
     val status: StateFlow<Status> = _status.asStateFlow()
 
     private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
-    private val auth get() = FirebaseAuth.getInstance()
+    /** No accounts (local-only): the old sign-in exists only until the one-time move runs (FirebaseGate). */
+    private val auth: FirebaseAuth? get() = FirebaseGate.auth(com.holysteps.app.HolyStepsApp.instance)
 
     fun username(ctx: Context): String? = prefs(ctx).getString(K_USER, null)
 
@@ -167,7 +168,7 @@ object Account {
     fun refresh(ctx: Context) {
         val p = prefs(ctx)
         val user = p.getString(K_USER, null)
-        val current = auth.currentUser
+        val current = auth?.currentUser
         val signedIn = user != null && current != null && !current.isAnonymous && current.email == AccountRules.email(user)
         val fp = p.getString(K_CODE_FP, null)
         val code = Backup.recoveryCode(ctx)
@@ -184,10 +185,10 @@ object Account {
         // Ask the server whether the account still exists. Without this a deleted or disabled account looked signed in
         // until its sign-in expired (up to an hour), and the screen offered nothing to clear it off the phone.
         // Only a definite "no such user" signs out; offline or any other error changes nothing.
-        auth.currentUser?.takeIf { !it.isAnonymous }?.let { u ->
+        auth?.currentUser?.takeIf { !it.isAnonymous }?.let { u ->
             try { u.reload().await() }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: FirebaseAuthInvalidUserException) { runCatching { auth.signOut() } }
+            catch (_: FirebaseAuthInvalidUserException) { runCatching { auth?.signOut() } }
             catch (_: Exception) { }
         }
         refresh(ctx)
@@ -212,7 +213,7 @@ object Account {
             AccountRules.usernameProblem(username)?.let { return@withContext fail(it) }
             AccountRules.passwordProblem(password, username)?.let { return@withContext fail(it) }
             if (!ConnectivityObserver.isOnlineNow(ctx)) return@withContext fail(OFFLINE)
-            val user = auth.currentUser ?: return@withContext fail("Couldn't reach HolySteps. Check your connection and try again.")
+            val user = auth?.currentUser ?: return@withContext fail("Couldn't reach HolySteps. Check your connection and try again.")
             if (!user.isAnonymous) return@withContext fail("This phone is already signed in to an account.")
 
             // Backup first: the account is how a new phone finds it.
@@ -234,7 +235,7 @@ object Account {
                 else -> serverProblem(created)
             })
             try {
-                val signedIn = auth.signInWithEmailAndPassword(AccountRules.email(username), d.signInPassword).await().user
+                val signedIn = (auth ?: throw IllegalStateException(NO_ACCOUNTS)).signInWithEmailAndPassword(AccountRules.email(username), d.signInPassword).await().user
                     ?: return@withContext fail("The account was created, but sign-in didn't finish. Try signing in again.")
                 if (signedIn.uid != user.uid) return@withContext fail("Couldn't keep this phone's account data. Contact support before trying again.")
                 signedIn.getIdToken(true).await()             // the next requests carry the account's name
@@ -290,7 +291,7 @@ object Account {
         withContext(Dispatchers.IO) {
             val username = AccountRules.normalizeUsername(usernameInput)
             val code = Vault.normalizeRecoveryCode(codeInput) ?: return@withContext SignIn.Failed(BAD_CODE)
-            val current = auth.currentUser
+            val current = auth?.currentUser
             if (current == null || current.isAnonymous || current.email != AccountRules.email(username)) return@withContext SignIn.Failed("Sign in again first.")
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, password) }
             // Is it really this account's code? Its backup answers to it (or the account has none).
@@ -327,7 +328,7 @@ object Account {
             val code = Vault.normalizeRecoveryCode(codeInput) ?: return@withContext SignIn.Failed(BAD_CODE)
             AccountRules.passwordProblem(newPassword, username)?.let { return@withContext SignIn.Failed(it) }
             if (!ConnectivityObserver.isOnlineNow(ctx)) return@withContext SignIn.Failed(OFFLINE)
-            if (auth.currentUser == null) return@withContext SignIn.Failed(NO_ACCOUNTS)
+            if (auth?.currentUser == null) return@withContext SignIn.Failed(NO_ACCOUNTS)
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, newPassword) }
             val body = JSONObject().put("username", username).put("reset", AccountRules.resetProof(code)).put("password", d.signInPassword)
             val r = Vault.request("POST", "/account/reset", mapOf("Content-Type" to "application/json"), body.toString().toByteArray(Charsets.UTF_8))
@@ -352,7 +353,7 @@ object Account {
     suspend fun changePassword(ctx: Context, oldPassword: String, newPassword: String): Result<Unit> = lock.withLock {
         withContext(Dispatchers.IO) {
             val username = username(ctx) ?: return@withContext fail("You're not signed in.")
-            val user = auth.currentUser?.takeIf { !it.isAnonymous } ?: return@withContext fail("Sign in again first.")
+            val user = auth?.currentUser?.takeIf { !it.isAnonymous } ?: return@withContext fail("Sign in again first.")
             AccountRules.passwordProblem(newPassword, username)?.let { return@withContext fail(it) }
             if (newPassword == oldPassword) return@withContext fail("Choose a password you haven't used here.")
             if (!ConnectivityObserver.isOnlineNow(ctx)) return@withContext fail(OFFLINE)
@@ -377,7 +378,7 @@ object Account {
     suspend fun reseal(ctx: Context, password: String): Result<Unit> = lock.withLock {
         withContext(Dispatchers.IO) {
             val username = username(ctx) ?: return@withContext fail("You're not signed in.")
-            val user = auth.currentUser?.takeIf { !it.isAnonymous } ?: return@withContext fail("Sign in again first.")
+            val user = auth?.currentUser?.takeIf { !it.isAnonymous } ?: return@withContext fail("Sign in again first.")
             val code = Backup.recoveryCode(ctx) ?: return@withContext fail("Turn backup on first.")
             if (!ConnectivityObserver.isOnlineNow(ctx)) return@withContext fail(OFFLINE)
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, password) }
@@ -415,7 +416,7 @@ object Account {
     }
 
     fun signOutAndErase(ctx: Context) {
-        runCatching { auth.signOut() }
+        runCatching { auth?.signOut() }
         val am = ctx.getSystemService(android.app.ActivityManager::class.java)
         if (am?.clearApplicationUserData() != true) {
             // Very rare (a device policy forbids it). Fall back to forgetting the account on this phone.
@@ -448,8 +449,8 @@ object Account {
 
     /** Null on success, otherwise what to show. */
     private suspend fun signInWith(ctx: Context, username: String, d: AccountRules.Derived): String? = try {
-        auth.signInWithEmailAndPassword(AccountRules.email(username), d.signInPassword).await()
-        auth.currentUser?.getIdToken(true)?.await()
+        (auth ?: throw IllegalStateException(NO_ACCOUNTS)).signInWithEmailAndPassword(AccountRules.email(username), d.signInPassword).await()
+        auth?.currentUser?.getIdToken(true)?.await()
         prefs(ctx).edit().putString(K_USER, username).apply()
         null
     } catch (e: Exception) {

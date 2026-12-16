@@ -59,7 +59,7 @@ class WalkMapStoreInsightsTest {
         val b = RouteBounds.of(listOf(RoutePoint(10.0, 20.0)))!!
         assertTrue(b.maxLat > b.minLat && b.maxLon > b.minLon)
         assertNull(RouteBounds.of(emptyList()))
-        assertEquals("https://tile.openstreetmap.org/15/16371/10895.png", MapTiles.osmUrl(MapMath.TileId(15, 16371, 10895)))
+        assertEquals("https://holysteps.org/holysteps/api/tiles/15/16371/10895.png", MapTiles.proxyUrl(MapMath.TileId(15, 16371, 10895)))
     }
 
     // ── Storage ───────────────────────────────────────────────────────────

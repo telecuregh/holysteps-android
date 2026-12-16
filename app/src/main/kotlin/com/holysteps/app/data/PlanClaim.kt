@@ -126,8 +126,8 @@ object PlanClaim {
     /** Reads this account's /users doc from the server, so the live listener (AppViewModel) shows the plan at once. */
     private fun refreshPlanFromServer() {
         runCatching {
-            val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return
-            val task = com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("users").document(uid)
+            val uid = com.holysteps.app.data.FirebaseGate.currentUser()?.uid ?: return
+            val task = (com.holysteps.app.data.FirebaseGate.firestore(com.holysteps.app.HolyStepsApp.instance) ?: return).collection("users").document(uid)
                 .get(com.google.firebase.firestore.Source.SERVER)
             com.google.android.gms.tasks.Tasks.await(task, 15, java.util.concurrent.TimeUnit.SECONDS)
         }

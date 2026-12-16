@@ -11,9 +11,7 @@ class MapStabilityTest {
     @Test fun tileUrlsAreHttpsAndOnKnownHosts() {
         val t = MapMath.TileId(16, 32743, 21790)
         assertEquals("https://holysteps.org/holysteps/api/tiles/16/32743/21790.png", MapTiles.proxyUrl(t))
-        assertEquals("https://tile.openstreetmap.org/16/32743/21790.png", MapTiles.osmUrl(t))
         assertTrue(MapTiles.PROXY_BASE.startsWith("https://${MapTiles.PROXY_HOST}/"))
-        assertTrue(MapTiles.OSM_BASE.startsWith("https://${MapTiles.OSM_HOST}"))
         assertEquals("16_32743_21790", MapTiles.key(t))
     }
 

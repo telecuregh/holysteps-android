@@ -1,7 +1,6 @@
 package com.holysteps.app.data
 
 import android.content.Context
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -108,7 +107,7 @@ object TeenMode {
         @Suppress("UNREACHABLE_CODE")
         val b = _band.value ?: return@withContext
         if (p.getBoolean(K_SENT, false)) return@withContext
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext
+        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext
         if (b == AgeBand.TEEN && !user.isAnonymous) { _needsSignOut.value = true; return@withContext }
         val body = JSONObject().put("band", b.server).put("src", p.getString(K_SRC, "gate"))
         val (code, text) = call("$BASE/teen/age-band", body, bearer = true) ?: return@withContext
@@ -149,7 +148,7 @@ object TeenMode {
      * phone is erased. The old account stays as it was on the server (a parent can ask support to delete it).
      */
     suspend fun signOutForTeenMode(ctx: Context) = withContext(Dispatchers.IO) {
-        runCatching { FirebaseAuth.getInstance().signOut() }
+        runCatching { com.holysteps.app.data.FirebaseGate.auth(com.holysteps.app.HolyStepsApp.instance)?.signOut() }
         Account.forgetForTeenMode(ctx)
         // No new sign-in: HolySteps has no accounts.
         _needsSignOut.value = false
@@ -235,7 +234,7 @@ object TeenMode {
     /** POSTs [body] as JSON; returns (status, text) or null when the server can't be reached. */
     internal fun call(url: String, body: JSONObject, bearer: Boolean): Pair<Int, String>? {
         val token = if (!bearer) null else runCatching {
-            com.google.android.gms.tasks.Tasks.await(FirebaseAuth.getInstance().currentUser!!.getIdToken(false))?.token
+            com.google.android.gms.tasks.Tasks.await(com.holysteps.app.data.FirebaseGate.currentUser()!!.getIdToken(false))?.token
         }.getOrNull()
         if (bearer && token == null) return null
         return try {

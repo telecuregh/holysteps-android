@@ -1,6 +1,5 @@
 package com.holysteps.app.data
 
-import com.google.firebase.auth.FirebaseAuth
 import com.holysteps.app.BuildConfig
 import com.holysteps.app.firebase.FirebaseRepository
 import kotlinx.coroutines.CancellationException
@@ -94,7 +93,7 @@ object AccountDeletion {
         _status.value = Status.Sending
         scope.launch {
             // The token is taken before the account can go.
-            val token = try { FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            val token = try { com.holysteps.app.data.FirebaseGate.currentUser()?.getIdToken(false)?.await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             val filed = withTimeoutOrNull(15_000) { repo.requestAccountDeletion(uid, BuildConfig.VERSION_NAME) } == true
             if (!filed) { _status.value = Status.Failed(message(Outcome.FAILED)); return@launch }
             // My Faith Family (TREE-CONTRACT §3.11): the parent slot first (best effort, 5 s), then the tree on this phone.

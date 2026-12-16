@@ -89,6 +89,7 @@ class PlaintextScanTest {
         val reviewed = mapOf(
             "SealedStore.kt" to "the encrypted store's own (sealed) writes",
             "SealedFiles.kt" to "sealed writes",
+            "AppLock.kt" to "the app-lock marker: an empty file that holds nothing (fail closed if the sealed settings can't be read)",
             "LocalCrypto.kt" to "sealed writes",
             "FreedomStore.kt" to "sealed with its own Keystore key",
             "WalkCardMap.kt" to "public map tiles",

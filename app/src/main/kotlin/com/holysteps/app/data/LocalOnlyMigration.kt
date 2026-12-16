@@ -64,7 +64,11 @@ object LocalOnlyMigration {
     suspend fun run(ctx: Context): Step {
         val app = ctx.applicationContext
         if (done(app)) return Step.DONE
-        val user = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+        // Firebase is opened only for a phone an older version left signed in (FirebaseGate); a fresh install never is.
+        val persisted = FirebaseGate.hasPersistedUser(java.io.File(app.applicationInfo.dataDir, "shared_prefs"))
+        if (!persisted) { p(app).edit().putBoolean(K_DONE, true).apply(); return Step.NOT_NEEDED }
+        if (!FirebaseGate.needed(app)) return Step.NOT_NEEDED   // a Kids Profile or Teen Mode: later
+        val user = FirebaseGate.currentUser(app)
         if (user == null) { p(app).edit().putBoolean(K_DONE, true).apply(); return Step.NOT_NEEDED }
         val uid = user.uid
         val token = runCatching { user.getIdToken(true).await().token }.getOrNull()
@@ -76,8 +80,7 @@ object LocalOnlyMigration {
                 Export.RETRY -> { ErrorLog.record("migrate_export_${code ?: 0}"); return Step.NOT_NEEDED }
                 Export.SAVED -> {
                     val f = java.io.File(app.filesDir, "server-export.hsx")
-                    LocalCrypto.writeText(f, body)
-                    if (LocalCrypto.readText(f) != body) return Step.NOT_NEEDED
+                    if (!LocalCrypto.writeText(f, body) || LocalCrypto.readText(f) != body) return Step.NOT_NEEDED   // only saved sealed counts
                     p(app).edit().putBoolean("exported", true).commit()
                 }
             }
@@ -114,6 +117,7 @@ object LocalOnlyMigration {
     }
 
     private suspend fun signOutForGood(app: Context) {
+        if (!FirebaseGate.isOpen) return   // never opened in this process: nothing to sign out of
         runCatching { FirebaseAuth.getInstance().signOut() }
         runCatching { FirebaseFirestore.getInstance().terminate().await(); FirebaseFirestore.getInstance().clearPersistence().await() }
     }
@@ -157,7 +161,7 @@ object LocalOnlyMigration {
 
     private suspend fun pull(ctx: Context, uid: String): Boolean {
         oldUid = uid
-        val db = FirebaseFirestore.getInstance()
+        val db = FirebaseGate.firestore(ctx) ?: return false
         val users = db.collection("users").document(uid).get(Source.SERVER).await()
         val pub = runCatching { db.collection("publicProfiles").document(uid).get(Source.SERVER).await() }.getOrNull()
         pullAccount(ctx, users, pub)

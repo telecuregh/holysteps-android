@@ -165,6 +165,19 @@ fun LocalPrivacyScreen(teen: Boolean, faith: Boolean, onSetWellness: () -> Unit,
         }
         Spacer(Modifier.height(6.dp))
         Text(com.holysteps.app.data.AiDisclosure.NEUTRAL, color = TextMuted, fontSize = 12.sp)
+        if (!teen && !com.holysteps.app.data.KidsMode.active) {
+            // My authorizations: the signed AI Chat authorization (A5a v3), revocable here.
+            val day = com.holysteps.app.data.AiAuthorization.signedDay(ctx, com.holysteps.app.data.AiAuthorization.CHAT)
+            val inForce = com.holysteps.app.data.AiAuthorization.allowed(ctx, com.holysteps.app.data.AiAuthorization.CHAT)
+            Text("My authorizations", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("AI Chat", color = TextPrimary, fontSize = 14.sp)
+                    Text(if (inForce && day != null) "Signed $day, ends ${com.holysteps.app.data.AiAuthorization.expiryOf(day)}" else "Not signed", color = TextMuted, fontSize = 11.sp)
+                }
+                if (inForce) TextButton(onClick = { com.holysteps.app.data.AiAuthorization.revoke(ctx, com.holysteps.app.data.AiAuthorization.CHAT); refresh++ }) { Text("Revoke") }
+            }
+        }
         Text("Usage counts", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         if (teen || com.holysteps.app.data.KidsMode.active) Text("Not sent in Teen Mode or Kids Profiles.", color = TextMuted, fontSize = 12.sp)
         else {

@@ -142,10 +142,16 @@ object SealedKeys {
         val pub = p.getString("me:pub", null)
         val priv = LocalCrypto.openString(p.getString("me:priv", null))
         if (pub != null && priv != null) return SealedCrypto.KeyPair(pub, Base64.getDecoder().decode(priv))
+        // The key is this phone's member id in every group (RelaySign): never replace a stored one that merely can't be
+        // opened right now (a Keystore hiccup), or the phone would silently become someone else.
+        if (pub != null) throw IllegalStateException("The identity key can't be opened right now.")
         val kp = SealedCrypto.newKeyPair()
         p.edit().putString("me:pub", kp.pub).putString("me:priv", LocalCrypto.sealString(Base64.getEncoder().encodeToString(kp.priv))).commit()
         return kp
     }
+
+    /** This phone's public identity key (made on first use); needs no Keystore to read once made. */
+    @Synchronized fun myPub(ctx: Context): String = prefs(ctx).getString("me:pub", null) ?: myKeyPair(ctx).pub
 
     // Author tokens: "t:<doc path>" → token.
     fun newAuthorToken(ctx: Context, path: String): String {

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +54,10 @@ fun AiChatScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) 
     val aiYear = remember(state.user.birthYear) { viewModel.aiBirthYear() }
     if (aiYear == 0) { AiAgeQuestion(onSave = { viewModel.setAiBirthYear(it) }); return }
     if (!com.holysteps.app.data.AiAge.adult(aiYear)) { AiUnder18(); return }
+    // The signed authorization (IN-APP-STRINGS A5a auth.ai.chat.v3) before anything is sent; asked again after a year.
+    val authCtx = androidx.compose.ui.platform.LocalContext.current
+    var authorized by remember { mutableStateOf(com.holysteps.app.data.AiAuthorization.allowed(authCtx, com.holysteps.app.data.AiAuthorization.CHAT)) }
+    if (!authorized) { AiAuthorizationSheet(com.holysteps.app.data.AiAuthorization.CHAT, onSigned = { authorized = true }, onNotNow = { onBack?.invoke() ?: onNavigate("home") }); return }
     // No memory between chats (teen legal package §4.2; the 2027 companion-chatbot laws): each time chat opens it starts
     // empty. Going to a verse and back keeps this chat (the flag survives in the back stack); nothing is saved.
     var started by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -457,5 +462,27 @@ private fun AiUnder18() {
         Spacer(Modifier.height(8.dp))
         Text(com.holysteps.app.data.AiAge.UNDER_18, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/** A signed AI authorization (A5a / A5b v3): the full text, a name-or-initials field and the date. Nothing is sent. */
+@Composable
+fun AiAuthorizationSheet(key: String, onSigned: () -> Unit, onNotNow: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val today = remember { java.time.LocalDate.now().toString() }
+    val t = remember(key) { com.holysteps.app.data.AiAuthorization.textNow(key, com.holysteps.app.data.AiAuthorization.expiryOf(today)) }
+    var sig by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 24.dp, vertical = 48.dp)) {
+        androidx.compose.material3.Text(t.title, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        androidx.compose.material3.Text(t.body, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(value = sig, onValueChange = { sig = it.take(80) }, singleLine = true, label = { androidx.compose.material3.Text(t.signLabel) })
+        androidx.compose.material3.Text(today, color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = onNotNow) { androidx.compose.material3.Text(t.notNow) }
+            Button(enabled = sig.isNotBlank(), onClick = { if (com.holysteps.app.data.AiAuthorization.sign(ctx, key, sig)) onSigned() }) { androidx.compose.material3.Text(t.sign) }
+        }
     }
 }

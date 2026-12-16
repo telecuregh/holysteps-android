@@ -27,8 +27,8 @@ class HolyStepsApp : Application() {
     }
 
     private fun startApp() {
-        com.holysteps.app.security.AppCheckSetup.install(this)   // Firebase App Check (monitor mode), before any Firebase call
-        com.holysteps.app.data.LocalOnlyMigration.memoryOnlyFirestore()   // no plain on-disk Firestore cache (local-only)
+        // No Firebase Auth, Firestore or App Check at launch: FirebaseGate opens them only for the one-time move of a phone
+        // an older version left signed in (never on a fresh install, in Teen Mode or a Kids Profile).
         // Personal data on the phone is encrypted (SealedPrefs, SealedFiles): open the stores in the background, and seal
         // anything an older version left plain.
         com.holysteps.app.data.SealedPrefs.prewarm(this)

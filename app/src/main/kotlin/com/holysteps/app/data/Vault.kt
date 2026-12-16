@@ -197,7 +197,7 @@ object Vault {
     }
 
     private fun idToken(): String? = try {
-        val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+        val auth = com.holysteps.app.data.FirebaseGate.auth(com.holysteps.app.HolyStepsApp.instance) ?: throw IllegalStateException("no account")
         // A brand-new install (restoring on a new phone) may not have its own sign-in yet: the app starts one at launch,
         // so wait briefly for it, then start one here. Before, the restore failed with "Not signed in yet".
         var user = auth.currentUser

@@ -576,7 +576,7 @@ object Backup {
             val dir = File(app.filesDir, "walks").apply { mkdirs() }
             for (name in walks.keys()) {
                 if (!Regex("""^[A-Za-z0-9_\-]{1,60}\.(rt|pr)$""").matches(name)) continue
-                runCatching { File(dir, name).writeBytes(LocalCrypto.seal(LocalCrypto.open(android.util.Base64.decode(walks.optString(name), android.util.Base64.NO_WRAP)))) }
+                runCatching { LocalCrypto.writeBytes(File(dir, name), LocalCrypto.open(android.util.Base64.decode(walks.optString(name), android.util.Base64.NO_WRAP))) }
             }
         }
         snapshot.optString("mapPrivacy").takeIf { it.isNotBlank() }?.let { runCatching { MapPrivacyStore.restoreText(app, it) } }

@@ -131,16 +131,18 @@ class PrivacyGuardsTest {
         val m = src("ui/screens/WalkMap.kt")
         assertFalse(m.contains("getIdToken"))
         assertFalse(m.contains("\"Authorization\""))
-        assertTrue(m.contains("X-Firebase-AppCheck"))
+        // No token of any kind, and only our own proxy (SUBPOENA-EXPOSURE A5): OpenStreetMap never sees the phone.
+        assertFalse(m.contains("X-Firebase-AppCheck"))
+        assertFalse(m.contains("openstreetmap.org"))
     }
 
     // ── S14: App Check ships (monitor mode) ──────────────────────────────────────────────────────────────────────
 
     @Test fun appCheckIsInstalledFirst() {
         val gradle = (File("build.gradle.kts").takeIf { it.exists() && it.readText().contains("android {") } ?: File("app/build.gradle.kts")).readText()
-        // App Check stays the first startup step (local-crypto); relay and AI calls also carry the Play Integrity pass
-        // (IntegrityPass), and no push library is left.
-        assertTrue(body("HolyStepsApp.kt", "startApp").substringAfter("{").trimStart().startsWith("com.holysteps.app.security.AppCheckSetup.install(this)"))
+        // App Check is no longer installed at startup: only FirebaseGate installs it, for the one-time move (never on a
+        // fresh install or in a Kids Profile). Relay and AI calls carry the Play Integrity pass; no push library is left.
+        assertFalse(body("HolyStepsApp.kt", "startApp").contains("AppCheckSetup.install"))
         assertFalse(gradle.contains("firebase-messaging"))
         assertTrue(src("data/relay/RelayApi.kt").contains("headers[\"X-HS-Integrity\"]"))
     }

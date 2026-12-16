@@ -53,10 +53,16 @@ object RelayApi {
         call("join", JSONObject().put("mb", b.mb).put("r", b.read).put("rt", readerTag)).optLong("since", 0L)
 
     /** Puts sealed boxes (16 at most per call), each with its server lifetime in seconds (7 days at most). */
-    suspend fun put(b: RelayCrypto.Box, boxes: List<Pair<String, Long>>): List<Long> {
+    suspend fun put(b: RelayCrypto.Box, boxes: List<Pair<String, Long>>, ah: List<String?>? = null): List<Long> {
         val out = ArrayList<Long>()
-        for (chunk in boxes.chunked(16)) {
-            val arr = JSONArray(); chunk.forEach { (box, ttl) -> arr.put(JSONObject().put("box", box).put("ttl", ttl)) }
+        for ((ci, chunk) in boxes.chunked(16).withIndex()) {
+            val arr = JSONArray()
+            chunk.forEachIndexed { i, (box, ttl) ->
+                val o = JSONObject().put("box", box).put("ttl", ttl)
+                // The board author cap's hash (RELAY-API "Boards v1 / author cap"): lets only the author delete it early.
+                ah?.getOrNull(ci * 16 + i)?.let { o.put("ah", it) }
+                arr.put(o)
+            }
             val j = call("put", JSONObject().put("mb", b.mb).put("w", b.write).put("items", arr))
             j.optJSONArray("seqs")?.let { a -> for (i in 0 until a.length()) out += a.optLong(i) }
         }
@@ -86,13 +92,19 @@ object RelayApi {
         call("leave", JSONObject().put("mb", b.mb).put("r", b.read).put("rt", readerTag))
     }
 
+    /** Deletes one public-board item early with its author cap ([ac] hashes to the `ah` it was put with). */
+    suspend fun unput(b: RelayCrypto.Box, seq: Long, ac: String) {
+        call("unput", JSONObject().put("mb", b.mb).put("seq", seq).put("ac", ac))
+    }
+
     suspend fun close(b: RelayCrypto.Box) { call("close", JSONObject().put("mb", b.mb).put("w", b.write)) }
 
     /**
-     * Live duels and league cohorts meet on public boards ([RelayBoard]); there is no matchmaker on the server.
-     * A league cohort is the board for (tier, week, bucket), the bucket picked at random on the phone.
+     * A league's board secret for one week: made from the secret league code (shared only by invite), never from public
+     * values, so neither the server nor strangers can read it (RELAY-API "Leagues v1 / league code"; policy N6).
      */
-    fun leagueCohortSecret(tier: Int, weekStart: String, bucket: Int): String = "holysteps-public-v1:leagues/$tier/$weekStart/$bucket"
+    fun leagueSecret(code: String, weekStart: String): String = "holysteps-league-v1|$code|$weekStart"
+
 }
 
 /**

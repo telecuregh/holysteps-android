@@ -98,7 +98,7 @@ object WalkFiles {
         if (!isSafeWalkId(id)) return emptyList()
         return runCatching {
             val f = File(dir(ctx), "$id.rt")
-            if (f.exists()) parseRoute(LocalCrypto.readText(f)) else emptyList()
+            if (LocalCrypto.exists(f)) parseRoute(LocalCrypto.readText(f)) else emptyList()
         }.getOrDefault(emptyList())
     }
 
@@ -107,7 +107,7 @@ object WalkFiles {
         if (!isSafeWalkId(id)) return emptyList()
         return runCatching {
             val f = File(dir(ctx), "$id.pr")
-            if (f.exists() && f.length() < 768_000) PrayerLog.parse(LocalCrypto.readText(f)) else emptyList()
+            if (LocalCrypto.exists(f) && (!f.exists() || f.length() < 768_000)) PrayerLog.parse(LocalCrypto.readText(f)) else emptyList()
         }.getOrDefault(emptyList())
     }
 
@@ -116,15 +116,11 @@ object WalkFiles {
         if (!isSafeWalkId(record.id)) return@withContext false
         runCatching {
             if (prayed.isNotEmpty()) {
-                val tmp = File(dir(ctx), "${record.id}.prtmp")
-                LocalCrypto.writeText(tmp, PrayerLog.serialize(prayed))
-                if (!tmp.renameTo(File(dir(ctx), "${record.id}.pr"))) tmp.delete()
+                LocalCrypto.writeText(File(dir(ctx), "${record.id}.pr"), PrayerLog.serialize(prayed))
             }
             val withRoute = record.hasRoute && route.size >= 2
             if (withRoute) {
-                val tmp = File(dir(ctx), "${record.id}.tmp")
-                LocalCrypto.writeText(tmp, serializeRoute(route))
-                if (!tmp.renameTo(File(dir(ctx), "${record.id}.rt"))) { tmp.delete(); error("rename failed") }
+                LocalCrypto.writeText(File(dir(ctx), "${record.id}.rt"), serializeRoute(route))   // atomic; kept in memory if not sealable now
             }
             val toWrite = if (withRoute) record else record.copy(hasRoute = false)
             val dropped = ArrayList<String>()
@@ -133,7 +129,7 @@ object WalkFiles {
                 dropped += gone
                 prefs[PrefKeys.WALK_RECORDS] = serializeWalkRecords(list)
             }
-            dropped.forEach { runCatching { File(dir(ctx), "$it.rt").delete(); File(dir(ctx), "$it.pr").delete() } }
+            dropped.forEach { runCatching { LocalCrypto.delete(File(dir(ctx), "$it.rt")); LocalCrypto.delete(File(dir(ctx), "$it.pr")) } }
         }.isSuccess
     }
 
@@ -141,7 +137,7 @@ object WalkFiles {
         ctx.holyDataStore.edit { prefs ->
             prefs[PrefKeys.WALK_RECORDS] = serializeWalkRecords(parseWalkRecords(prefs[PrefKeys.WALK_RECORDS] ?: "[]").filter { it.id != id })
         }
-        if (isSafeWalkId(id)) runCatching { File(dir(ctx), "$id.rt").delete(); File(dir(ctx), "$id.pr").delete() }
+        if (isSafeWalkId(id)) runCatching { LocalCrypto.delete(File(dir(ctx), "$id.rt")); LocalCrypto.delete(File(dir(ctx), "$id.pr")) }
         Unit
     }
 

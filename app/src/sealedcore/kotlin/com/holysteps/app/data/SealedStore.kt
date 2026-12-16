@@ -145,6 +145,8 @@ class SealedSharedPreferences(
         try {
             file.parentFile?.mkdirs()
             val bytes = sealer.seal(encode(snapshot))
+            // Never plaintext on disk: a sealer that couldn't seal fails the write, and the data stays in memory (retried).
+            if (!sealer.isSealed(bytes)) return false
             val tmp = File(file.parentFile, file.name + ".tmp")
             FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
             if (!tmp.renameTo(file)) { file.delete(); if (!tmp.renameTo(file)) { tmp.delete(); return false } }
@@ -162,9 +164,21 @@ class SealedSharedPreferences(
         if (ok) {
             written = maxOf(written, gen)
             if (legacyPending) dropLegacyIfSaved(snap)
+            failures = 0
+            StorageHealth.set("prefs:$name", false)
+        } else {
+            // The Keystore couldn't seal it: keep everything in memory, tell the person, and try again with growing pauses.
+            StorageHealth.set("prefs:$name", true)
+            val delay = StorageHealth.retryDelayMs(failures++)
+            StorageHealth.schedule(delay) { WRITER.execute { flush() } }
         }
         ok
     }
+
+    @Volatile private var failures = 0
+
+    /** True when changes are only in memory because the last write couldn't be sealed. */
+    val unsaved: Boolean get() = synchronized(lock) { generation > written }
 
     // ── SharedPreferences ───────────────────────────────────────────────────
 
@@ -322,4 +336,81 @@ class SealedSharedPreferences(
         private fun sameContent(a: Map<String, Any?>, b: Map<String, Any?>): Boolean =
             a.keys == b.keys && a.all { (k, v) -> sameValue(v, b[k]) }
     }
+}
+
+/**
+ * Whether anything personal is waiting in memory because the Keystore couldn't seal it (SECURITY-REVIEW 14: never write
+ * plaintext instead). The app shows a notice while [unsaved] is true; every source retries on its own.
+ */
+object StorageHealth {
+    private val bad = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    @Volatile var listener: ((Boolean) -> Unit)? = null
+
+    val unsaved: Boolean get() = bad.isNotEmpty()
+
+    fun set(source: String, failing: Boolean) {
+        val changed = if (failing) bad.add(source) else bad.remove(source)
+        if (changed) listener?.invoke(bad.isNotEmpty())
+    }
+
+    /** Pauses between tries: 2 s, 10 s, 30 s, 1 min, then every 5 minutes. */
+    fun retryDelayMs(failures: Int): Long = when (failures) { 0 -> 2_000L; 1 -> 10_000L; 2 -> 30_000L; 3 -> 60_000L; else -> 300_000L }
+
+    private val timer by lazy {
+        java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "sealed-retry").apply { isDaemon = true } }
+    }
+
+    fun schedule(delayMs: Long, r: () -> Unit) { timer.schedule({ runCatching(r) }, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS) }
+}
+
+/**
+ * Writes sealed files. When the Keystore can't seal, nothing is written: the bytes are kept in memory (readers get them
+ * from [pending]), the notice is shown, and the write is retried with growing pauses until it succeeds.
+ */
+class SealedFileWriter(private val sealer: ByteSealer, private val schedule: (Long, () -> Unit) -> Unit = StorageHealth::schedule) {
+    private val pending = LinkedHashMap<String, Pair<File, ByteArray>>()
+    private var failures = 0
+    private var retryQueued = false
+
+    /** Returns true when [plain] reached the disk sealed; false when it is kept in memory for now. */
+    fun write(f: File, plain: ByteArray): Boolean {
+        val ok = tryWrite(f, plain)
+        synchronized(this) {
+            if (ok) pending.remove(f.path) else pending[f.path] = f to plain.copyOf()
+            update()
+        }
+        return ok
+    }
+
+    /** The newest bytes for [f] still waiting in memory, or null. */
+    fun pending(f: File): ByteArray? = synchronized(this) { pending[f.path]?.second?.copyOf() }
+
+    fun hasPending(): Boolean = synchronized(this) { pending.isNotEmpty() }
+
+    /** Drops what waits for [f] (the file was deleted on purpose). */
+    fun forget(f: File) = synchronized(this) { pending.remove(f.path); update() }
+
+    fun retryNow() {
+        val todo = synchronized(this) { retryQueued = false; pending.values.toList() }
+        for ((f, b) in todo) {
+            if (tryWrite(f, b)) synchronized(this) { if (pending[f.path]?.second === b) pending.remove(f.path) }
+        }
+        synchronized(this) { update() }
+    }
+
+    private fun update() {
+        StorageHealth.set("files", pending.isNotEmpty())
+        if (pending.isEmpty()) { failures = 0; return }
+        if (!retryQueued) { retryQueued = true; schedule(StorageHealth.retryDelayMs(failures++)) { retryNow() } }
+    }
+
+    private fun tryWrite(f: File, plain: ByteArray): Boolean = try {
+        val bytes = sealer.seal(plain)
+        if (!sealer.isSealed(bytes)) false else {
+            f.parentFile?.mkdirs()
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
+            if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) { tmp.delete(); false } else true } else true
+        }
+    } catch (e: Exception) { false }
 }

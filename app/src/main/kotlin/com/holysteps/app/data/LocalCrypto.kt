@@ -73,11 +73,15 @@ object LocalCrypto {
 
     fun isSealed(b: ByteArray): Boolean = b.size >= MAGIC.size + IV + 16 && b.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)
 
-    /** Encrypts [plain]. If this phone's Keystore can't be used at all, the data is kept as it was rather than lost. */
-    fun seal(plain: ByteArray): ByteArray = runCatching {
+    /**
+     * Encrypts [plain]; a Keystore that is only busy for a moment is waited out. **Throws** when it can't be used: the
+     * caller keeps the data in memory and tries again ([files], SealedSharedPreferences, the DataStore serializer), and
+     * plaintext is never written instead (SECURITY-REVIEW 14).
+     */
+    fun seal(plain: ByteArray): ByteArray = CryptoRetry.attempt(RETRY_PAUSES_MS, reset = { cached = null }) {
         val c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, key())
         MAGIC + c.iv + c.doFinal(plain)
-    }.getOrElse { plain }
+    }
 
     /** Pauses before each new try when the Keystore briefly can't answer (right after a restart, for example): at most about a second in all. */
     private val RETRY_PAUSES_MS = longArrayOf(0, 250, 700)
@@ -95,13 +99,29 @@ object LocalCrypto {
         }
     }
 
-    fun readText(f: File): String = String(open(f.readBytes()), Charsets.UTF_8)
-    fun writeText(f: File, text: String) = f.writeBytes(seal(text.toByteArray(Charsets.UTF_8)))
+    /** True while changes wait in memory because the Keystore couldn't seal them (the app shows a notice). */
+    val unsaved = kotlinx.coroutines.flow.MutableStateFlow(false)
+    init { StorageHealth.listener = { unsaved.value = it } }
 
-    /** For values kept in SharedPreferences: sealed and base64'd, with a prefix so older plain values still read. */
+    /** Sealed file writes: kept in memory and retried when the Keystore can't seal, never written plain. */
+    val files = SealedFileWriter(KeystoreSealer)
+
+    fun readBytes(f: File): ByteArray = files.pending(f) ?: open(f.readBytes())
+    fun readText(f: File): String = String(readBytes(f), Charsets.UTF_8)
+    /** Returns false when the text is only in memory for now (the notice shows; it is saved on a later try). */
+    fun writeText(f: File, text: String): Boolean = files.write(f, text.toByteArray(Charsets.UTF_8))
+    fun writeBytes(f: File, bytes: ByteArray): Boolean = files.write(f, bytes)
+    fun exists(f: File): Boolean = f.exists() || files.pending(f) != null
+    fun delete(f: File): Boolean { files.forget(f); return f.delete() }
+
+    /**
+     * For values kept inside a sealed store (SealedPrefs): sealed again and base64'd, with a prefix so older plain values
+     * still read. If the Keystore can't seal it, the value goes in unsealed, but only into the sealed store, whose own
+     * write then fails and keeps it in memory until the Keystore answers: it never reaches the disk in the clear.
+     */
     fun sealString(plain: String): String {
-        val s = seal(plain.toByteArray(Charsets.UTF_8))
-        return if (isSealed(s)) "hse1:" + android.util.Base64.encodeToString(s, android.util.Base64.NO_WRAP) else plain
+        val s = runCatching { seal(plain.toByteArray(Charsets.UTF_8)) }.getOrNull() ?: return plain
+        return "hse1:" + android.util.Base64.encodeToString(s, android.util.Base64.NO_WRAP)
     }
 
     fun openString(stored: String?): String? {
@@ -110,8 +130,12 @@ object LocalCrypto {
     }
 }
 
-/** The Preferences format DataStore already uses, sealed with [LocalCrypto]. Reads the older plain files too. */
-private object SealedPreferencesSerializer : OkioSerializer<Preferences> {
+/**
+ * The Preferences format DataStore already uses, sealed with [LocalCrypto]. Reads the older plain files too.
+ * When the Keystore can't seal, the file's current (sealed) bytes are written back unchanged, so DataStore keeps the
+ * new values in memory while nothing new reaches the disk; [onSealFailed] then schedules a retry that rewrites them.
+ */
+private class SealedPreferencesSerializer(private val file: () -> File, private val onSeal: (ok: Boolean) -> Unit) : OkioSerializer<Preferences> {
     override val defaultValue: Preferences get() = emptyPreferences()
 
     override suspend fun readFrom(source: BufferedSource): Preferences {
@@ -126,7 +150,10 @@ private object SealedPreferencesSerializer : OkioSerializer<Preferences> {
     override suspend fun writeTo(t: Preferences, sink: BufferedSink) {
         val buf = Buffer()
         PreferencesSerializer.writeTo(t, buf)
-        sink.write(LocalCrypto.seal(buf.readByteArray()))
+        val sealed = runCatching { LocalCrypto.seal(buf.readByteArray()) }.getOrNull()
+        if (sealed != null && LocalCrypto.isSealed(sealed)) { sink.write(sealed); onSeal(true); return }
+        sink.write(runCatching { file().takeIf { it.isFile }?.readBytes() }.getOrNull() ?: ByteArray(0))
+        onSeal(false)
     }
 }
 
@@ -164,10 +191,23 @@ internal object SealedStores {
             val app = ctx.applicationContext
             val file = app.preferencesDataStoreFile(name)
             val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+            var storeRef: DataStore<Preferences>? = null
+            var failures = 0
+            var retryQueued = false
+            val serializer = SealedPreferencesSerializer({ file }) { ok ->
+                StorageHealth.set("ds:$name", !ok)
+                if (ok) { failures = 0; return@SealedPreferencesSerializer }
+                if (retryQueued) return@SealedPreferencesSerializer
+                retryQueued = true
+                StorageHealth.schedule(StorageHealth.retryDelayMs(failures++)) {
+                    retryQueued = false
+                    storeRef?.let { st -> scope.launch { runCatching { st.edit { it[SEALED_MARK] = (it[SEALED_MARK] ?: 0) + 1 } } } }
+                }
+            }
             val store = DataStoreFactory.create(
                 storage = OkioStorage(
                     fileSystem = FileSystem.SYSTEM,
-                    serializer = SealedPreferencesSerializer,
+                    serializer = serializer,
                     producePath = { file.absolutePath.toPath() },
                 ),
                 // If the file still can't be opened after waiting out a Keystore hiccup (for example the key was wiped), start
@@ -175,6 +215,7 @@ internal object SealedStores {
                 corruptionHandler = ReplaceFileCorruptionHandler { UnreadableCopy.keep(file); emptyPreferences() },
                 scope = scope,
             )
+            storeRef = store
             UnreadableCopy.recoverInto(store, file, scope)
             sealIfPlain(store, file, scope)
             store

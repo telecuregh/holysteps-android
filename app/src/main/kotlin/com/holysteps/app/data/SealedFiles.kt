@@ -19,8 +19,9 @@ object SealedFiles {
     val NO_BACKUP_DIRS = listOf("places")
     private const val SHARE_KEEP_MS = 60L * 60 * 1000
 
-    fun write(f: File, bytes: ByteArray) = writeWith(KeystoreSealer, f, bytes)
-    fun read(f: File): ByteArray = LocalCrypto.open(f.readBytes())
+    /** Kept in memory and retried if the Keystore can't seal it now; never written plain (LocalCrypto.files). */
+    fun write(f: File, bytes: ByteArray) { LocalCrypto.writeBytes(f, bytes) }
+    fun read(f: File): ByteArray = LocalCrypto.readBytes(f)
 
     /** Startup, off the main thread: seals anything still plain in the personal folders and clears old share files. */
     fun sweep(ctx: Context) {
@@ -38,7 +39,9 @@ object SealedFiles {
     internal fun writeWith(sealer: ByteSealer, f: File, bytes: ByteArray) {
         f.parentFile?.mkdirs()
         val tmp = File(f.parentFile, f.name + ".tmp")
-        FileOutputStream(tmp).use { it.write(sealer.seal(bytes)); it.fd.sync() }
+        val sealed = sealer.seal(bytes)
+        if (!sealer.isSealed(sealed)) throw java.io.IOException("Couldn't seal ${f.name}")   // never plaintext on disk
+        FileOutputStream(tmp).use { it.write(sealed); it.fd.sync() }
         if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) { tmp.delete(); throw java.io.IOException("Couldn't save ${f.name}") } }
     }
 

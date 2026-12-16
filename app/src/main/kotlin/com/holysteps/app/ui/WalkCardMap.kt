@@ -38,8 +38,7 @@ object WalkCardMap {
     @Volatile private var templateAt = 0L
 
     private fun userAgent(ctx: Context): String {
-        val v = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "1"
-        return "HolySteps-Android/$v (walk share card)"
+        return "HolySteps"   // generic: no version, no platform (SUBPOENA-EXPOSURE A5)
     }
 
     private fun get(ctx: Context, url: String, max: Int): ByteArray? = runCatching {

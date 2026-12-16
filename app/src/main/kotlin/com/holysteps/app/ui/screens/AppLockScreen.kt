@@ -40,6 +40,10 @@ object AppLockText {
     const val OPT_PASSWORD = "Use a HolySteps password"
     const val BACKUP_FIRST = "Save a backup first? If something goes wrong with the lock, your backup file is how you get your data back."
     const val PW_WARN_TITLE = "If you forget this password, we can't reset it"
+    const val TOO_MANY = "Too many wrong tries. Try again in {0}."
+    const val UNREADABLE = "Your lock settings can't be read right now, so HolySteps stays locked. Unlock with your phone's fingerprint, face or passcode, or restore from your backup file."
+    const val UNREADABLE_NO_DEVICE_LOCK = "Your lock settings can't be read right now, so HolySteps stays locked. Restart the app to try again, or restore from your backup file with your recovery code."
+    const val PW_MIN = "New HolySteps password (6+ characters)"
     const val PW_WARN = "HolySteps will ask for this password every time it opens. HolySteps doesn't have it and can't recover it.\n\nIf you forget it, you can still restore everything from your backup file with your recovery code. Without a backup, that data is lost."
 }
 
@@ -82,26 +86,44 @@ fun AppLockGate(onRestoreBackup: () -> Unit) {
     var pw by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     var forgot by remember { mutableStateOf(false) }
-    val device = AppLock.mode(ctx) == AppLock.MODE_DEVICE
+    val mode = AppLock.mode(ctx)
+    val unreadable = mode == AppLock.MODE_UNREADABLE
+    // Settings unreadable: fail closed. The phone's own lock may open it, but only if the phone has one.
+    val deviceSecure = remember { ctx.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true }
+    val device = mode == AppLock.MODE_DEVICE || (unreadable && deviceSecure)
     val ask = rememberDeviceAuth(onSuccess = { AppLock.unlocked() }, onFail = {})
     LaunchedEffect(device) { if (device) ask() }
+    var waitMs by remember { mutableStateOf(AppLock.waitMs(ctx)) }
+    LaunchedEffect(waitMs) { if (waitMs > 0) { kotlinx.coroutines.delay(1000); waitMs = AppLock.waitMs(ctx) } }
     Column(Modifier.fillMaxSize().background(BgDark).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text("🔒", fontSize = 44.sp)
         Spacer(Modifier.height(12.dp))
         Text(AppLockText.TITLE, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
-        if (device) Button(onClick = ask) { Text(AppLockText.UNLOCK) }
+        if (unreadable) {
+            Text(if (deviceSecure) AppLockText.UNREADABLE else AppLockText.UNREADABLE_NO_DEVICE_LOCK, color = TextMuted, fontSize = 13.sp)
+            Spacer(Modifier.height(12.dp))
+            if (deviceSecure) Button(onClick = ask) { Text(AppLockText.UNLOCK) }
+            TextButton(onClick = { forgot = true }) { Text("Restore from backup") }
+        } else if (device) Button(onClick = ask) { Text(AppLockText.UNLOCK) }
         else {
             OutlinedTextField(value = pw, onValueChange = { pw = it; wrong = false }, label = { Text(AppLockText.PASSWORD) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), isError = wrong)
-            if (wrong) Text(AppLockText.WRONG, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+            if (waitMs > 0) Text(com.holysteps.app.i18n.tr(AppLockText.TOO_MANY).replace("{0}", "${(waitMs + 999) / 1000} s"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+            else if (wrong) Text(AppLockText.WRONG, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
-            Button(onClick = { if (AppLock.checkPassword(ctx, pw)) { pw = ""; AppLock.unlocked() } else wrong = true }) { Text(AppLockText.UNLOCK) }
+            Button(enabled = waitMs == 0L, onClick = {
+                when (val r = AppLock.tryPassword(ctx, pw)) {
+                    AppLock.Attempt.Ok -> { pw = ""; AppLock.unlocked() }
+                    AppLock.Attempt.Wrong -> wrong = true
+                    is AppLock.Attempt.Wait -> { wrong = true; waitMs = r.ms }
+                }
+            }) { Text(AppLockText.UNLOCK) }
             TextButton(onClick = { forgot = true }) { Text(AppLockText.FORGOT) }
         }
     }
     if (forgot) AlertDialog(onDismissRequest = { forgot = false }, text = { Text(AppLockText.FORGOT_BODY) },
-        confirmButton = { TextButton(onClick = { forgot = false; AppLock.disable(ctx); onRestoreBackup() }) { Text("Restore from backup") } },
+        confirmButton = { TextButton(onClick = { forgot = false; AppLock.startRestoreOnly(); onRestoreBackup() }) { Text("Restore from backup") } },
         dismissButton = { TextButton(onClick = { forgot = false }) { Text("Try again") } })
 }
 
@@ -139,7 +161,24 @@ fun AppLockSettingsScreen(onBackup: () -> Unit, onBack: () -> Unit) {
     }
     if (pwWarn) AlertDialog(onDismissRequest = { pwWarn = false }, title = { Text(AppLockText.PW_WARN_TITLE) },
         text = { Column { Text(AppLockText.PW_WARN); Spacer(Modifier.height(8.dp))
-            OutlinedTextField(value = pw, onValueChange = { pw = it }, label = { Text("New HolySteps password (4+ characters)") }, singleLine = true, visualTransformation = PasswordVisualTransformation()) } },
-        confirmButton = { TextButton(enabled = pw.length >= 4, onClick = { if (AppLock.enablePassword(ctx, pw)) { mode = AppLock.mode(ctx); pw = ""; pwWarn = false } }) { Text("I understand, set password") } },
+            OutlinedTextField(value = pw, onValueChange = { pw = it }, label = { Text(AppLockText.PW_MIN) }, singleLine = true, visualTransformation = PasswordVisualTransformation()) } },
+        confirmButton = { TextButton(enabled = AppLock.passwordOk(pw), onClick = { if (AppLock.enablePassword(ctx, pw)) { mode = AppLock.mode(ctx); pw = ""; pwWarn = false } }) { Text("I understand, set password") } },
         dismissButton = { TextButton(onClick = { pwWarn = false; pw = "" }) { Text("Cancel") } })
 }
+
+/**
+ * Shown while changes wait in memory because the phone's secure storage (Keystore) couldn't encrypt them: they are never
+ * written unencrypted, and are saved by themselves as soon as it answers (SECURITY-REVIEW 14).
+ */
+@Composable
+fun StorageNotice() {
+    val unsaved by com.holysteps.app.data.LocalCrypto.unsaved.collectAsState()
+    if (!unsaved) return
+    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
+        Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium, tonalElevation = 4.dp) {
+            Text(STORAGE_NOTICE, color = MaterialTheme.colorScheme.onErrorContainer, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
+        }
+    }
+}
+
+const val STORAGE_NOTICE = "Some changes aren't saved yet: your phone's secure storage isn't answering. They're kept while HolySteps is open and saved encrypted as soon as it answers. Please don't close HolySteps for now."

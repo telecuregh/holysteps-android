@@ -23,16 +23,23 @@ object LocalIdentity {
     private const val FILE = "hs_identity"
     @Volatile private var cached: String? = null
 
+    /**
+     * This phone's member id: the hash of its P-256 identity key (RelaySign.idOf), so every message's `from` can be
+     * checked against its signature. Not linkable to a person; kept (sealed) with the key and in the encrypted backup.
+     */
     fun id(ctx: Context): String {
         cached?.let { return it }
         synchronized(this) {
             cached?.let { return it }
-            val p = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
-            val id = p.getString("id", null) ?: Vault.hex(Vault.randomBytes(10)).also { p.edit().putString("id", it).commit() }
+            val id = RelaySign.idOf(SealedKeys.myPub(ctx)) ?: throw IllegalStateException("No identity key.")
             cached = id
             return id
         }
     }
+
+    /** The random id this phone used before ids were key hashes (null when it never had one): its groups move over with `was`. */
+    fun legacyId(ctx: Context): String? =
+        com.holysteps.app.data.SealedPrefs.of(ctx, FILE).getString("id", null)?.takeIf { it != id(ctx) }
 
     /** The seed for this phone's reader tags (one per mailbox, unlinkable across mailboxes). */
     fun readerSeed(ctx: Context): String {
@@ -65,13 +72,14 @@ data class LocalGroup(
     val closed: Boolean = false,
     val removed: Boolean = false,
     val snapFor: Set<String> = emptySet(),      // members this phone already sent a snapshot for
+    val metaAt: Long = 0,                       // `at` of the last meta applied (older or replayed metas are ignored)
 ) {
     fun toJson(): JSONObject = JSONObject().put("gid", gid).put("kind", kind).put("epoch", epoch).put("owner", owner)
         .put("admins", JSONArray(admins)).put("members", JSONArray(members)).put("code", inviteCode).put("gate", gate)
         .put("meta", meta ?: JSONObject.NULL).put("at", at).put("cap", cap)
         .put("cards", JSONObject(cards as Map<*, *>)).put("items", JSONObject(items as Map<*, *>)).put("state", JSONObject(state as Map<*, *>))
         .put("tombs", JSONArray(tombs.toList())).put("seq", lastSeq).put("closed", closed).put("removed", removed)
-        .put("snapFor", JSONArray(snapFor.toList()))
+        .put("snapFor", JSONArray(snapFor.toList())).put("metaAt", metaAt)
 
     companion object {
         private fun strs(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.optString(it) }.filter { it.isNotBlank() }
@@ -84,7 +92,7 @@ data class LocalGroup(
             gate = j.optInt("gate"), meta = j.optJSONObject("meta"), at = j.optLong("at"), cap = j.optInt("cap", 50),
             cards = objs(j.optJSONObject("cards")), items = objs(j.optJSONObject("items")), state = objs(j.optJSONObject("state")),
             tombs = strs(j.optJSONArray("tombs")).toSet(), lastSeq = j.optLong("seq"), closed = j.optBoolean("closed"),
-            removed = j.optBoolean("removed"), snapFor = strs(j.optJSONArray("snapFor")).toSet(),
+            removed = j.optBoolean("removed"), snapFor = strs(j.optJSONArray("snapFor")).toSet(), metaAt = j.optLong("metaAt"),
         )
     }
 
@@ -102,6 +110,8 @@ data class LocalGroup(
  */
 object RelayModel {
     const val MAX_SNAPSHOT_ITEMS = 40
+    /** Item fields that name the author: always set to the proven sender. */
+    val AUTHOR_FIELDS = listOf("from", "authorUid", "fromUid")
 
     data class Effect(val group: LocalGroup?, val rekey: JSONObject? = null, val sendSnapshotFor: String? = null)
 
@@ -110,12 +120,19 @@ object RelayModel {
         val at = m.optLong("at", now)
         return when (m.optString("t")) {
             "card" -> {
-                val card = JSONObject().put("data", m.optJSONObject("data") ?: JSONObject()).put("pub", m.optString("pub")).put("kid", g.epoch)
-                // A member who moved from the old account names their old id once ("was"): they take its place.
+                // `from` is proven by the signature (RelaySign.open): the card's key must be the one the id is the hash of,
+                // so a member's key can never be swapped. A phone with a new key is a new member (re-invite).
+                val pub = m.optString("pub")
+                if (!RelaySign.verifiedCard(from, pub)) return Effect(g)
+                val held = g.cards[from]?.optString("pub").orEmpty()
+                if (held.isNotBlank() && held != pub) return Effect(g)
+                val card = JSONObject().put("data", m.optJSONObject("data") ?: JSONObject()).put("pub", pub).put("kid", g.epoch)
+                // A member moving from an older id (a migrated account or a pre-v1 random id) names it once ("was"). Only
+                // honoured when the old id's card holds this same key: nobody can claim someone else's place.
                 val was = m.optString("was")
-                if (was.isNotBlank() && was != from && was in g.members) {
+                if (was.isNotBlank() && was != from && was in g.members && g.cards[was]?.optString("pub") == pub) {
                     val swap = { u: String -> if (u == was) from else u }
-                    return Effect(g.copy(members = g.members.map(swap).distinct(), owner = swap(g.owner), admins = g.admins.map(swap),
+                    return Effect(g.copy(members = g.members.map(swap).distinct(), owner = swap(g.owner), admins = g.admins.map(swap).distinct(),
                         cards = (g.cards - was) + (from to card)))
                 }
                 val isNew = from !in g.members
@@ -127,17 +144,23 @@ object RelayModel {
                 Effect(ng, sendSnapshotFor = snap)
             }
             "meta" -> {
-                // Only a steward (or the very first meta, from the creator) may change the name, owner and leaders.
+                // Only a steward (or the very first meta, from the creator) may change the name; only the current owner may
+                // change the owner or the leaders. Older or replayed metas are ignored.
                 if (g.meta != null && !g.isSteward(from)) return Effect(g)
+                if (g.meta != null && at <= g.metaAt) return Effect(g)
                 val meta = m.optJSONObject("meta") ?: return Effect(g)
                 val owner = m.optString("owner").ifBlank { g.owner }
                 val admins = m.optJSONArray("admins")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: g.admins
-                Effect(g.copy(meta = meta, owner = owner, admins = admins, kind = meta.optString("kind").ifBlank { g.kind }, at = maxOf(g.at, at)))
+                if (g.meta != null && (owner != g.owner || admins.toSet() != g.admins.toSet()) && from != g.owner) return Effect(g)
+                Effect(g.copy(meta = meta, owner = owner, admins = admins, kind = meta.optString("kind").ifBlank { g.kind }, at = maxOf(g.at, at), metaAt = at))
             }
             "post" -> {
                 val id = m.optString("id")
                 if (id.isBlank() || id in g.tombs) return Effect(g)
-                val it = JSONObject().put("ch", m.optString("ch")).put("data", m.optJSONObject("data") ?: JSONObject())
+                // The author is the proven sender: nobody can put words in someone else's mouth.
+                val data = JSONObject((m.optJSONObject("data") ?: JSONObject()).toString())
+                for (k in AUTHOR_FIELDS) if (data.has(k)) data.put(k, from)
+                val it = JSONObject().put("ch", m.optString("ch")).put("data", data)
                     .put("at", at).put("from", from).put("exp", m.optLong("exp", at + 400L * 86_400_000L)).put("mine", from == me)
                 Effect(g.copy(items = g.items + (id to it), at = maxOf(g.at, at)))
             }
@@ -156,7 +179,12 @@ object RelayModel {
                     .put("exp", m.optLong("exp", at + 400L * 86_400_000L))
                 Effect(g.copy(state = g.state + (sid to s)))
             }
-            "unstate" -> Effect(g.copy(state = g.state - m.optString("sid")))
+            "unstate" -> {
+                val sid = m.optString("sid")
+                val prev = g.state[sid] ?: return Effect(g)
+                if (prev.optString("from") != from && !g.isSteward(from)) return Effect(g)
+                Effect(g.copy(state = g.state - sid))
+            }
             "leave" -> {
                 val rest = g.members - from
                 if (rest.isEmpty()) return Effect(g.copy(members = rest))
@@ -165,6 +193,7 @@ object RelayModel {
             "remove" -> {
                 val who = m.optString("member")
                 if (!g.isSteward(from) || who.isBlank()) return Effect(g)
+                if ((who == g.owner || who in g.admins) && from != g.owner) return Effect(g)
                 if (who == me) return Effect(g.copy(removed = true, members = g.members - who))
                 Effect(g.copy(members = g.members - who, cards = g.cards - who, admins = g.admins - who))
             }
@@ -179,11 +208,16 @@ object RelayModel {
         val meta = s.optJSONObject("meta")
         val roster = s.optJSONObject("roster")
         val members = roster?.optJSONArray("members")?.let { a -> (0 until a.length()).map { a.optString(it) } }
+        // Cards must hash to their id. Cards of older ids (migrated accounts) can't, so they are kept only to match a later
+        // signed `was`, never to wrap a rekey to (RelayGroups.rekey wraps only to verified cards).
         val cards = s.optJSONObject("cards")?.let { c -> c.keys().asSequence().mapNotNull { k -> c.optJSONObject(k)?.let { k to it } }.toMap() }.orEmpty()
+            .filter { (k, v) -> RelaySign.verifiedCard(k, v.optString("pub")) || k.length != 20 }
         val state = s.optJSONObject("state")?.let { c -> c.keys().asSequence().mapNotNull { k -> c.optJSONObject(k)?.let { k to it } }.toMap() }.orEmpty()
         val items = s.optJSONObject("items")?.let { c -> c.keys().asSequence().mapNotNull { k -> c.optJSONObject(k)?.let { k to it.put("mine", it.optString("from") == me) } }.toMap() }.orEmpty()
         val takeMeta = g.meta == null && meta != null
-        val newMembers = (members.orEmpty() + g.members).distinct().filter { it.isNotBlank() }
+        // The roster is taken only by a phone that has no meta yet (trust on first use); members already holding the
+        // group learn of newcomers from their own signed cards.
+        val newMembers = (if (takeMeta) members.orEmpty() + g.members else g.members).distinct().filter { it.isNotBlank() }
         return g.copy(
             meta = if (takeMeta) meta else g.meta,
             kind = if (takeMeta) meta!!.optString("kind").ifBlank { g.kind } else g.kind,
@@ -206,7 +240,8 @@ object RelayModel {
                 .put("cards", JSONObject(g.cards as Map<*, *>))
                 .put("state", JSONObject(g.state as Map<*, *>))
                 .put("items", JSONObject(recent.associate { (k, v) -> k to JSONObject(v.toString()).apply { remove("mine") } } as Map<*, *>))
-            if (o.toString().length < RelayCrypto.MAX_SNAPSHOT - 1024 || n == 0) return o
+            // Measured as it travels: the JSON text inside the signed envelope (quotes escaped) plus the key and signature.
+            if (JSONObject().put("m", o.toString()).toString().length + 400 < RelayCrypto.MAX_SNAPSHOT - 1024 || n == 0) return o
             n /= 2
         }
     }
@@ -256,15 +291,13 @@ object RelayGroups {
         load(ctx)
         if (g.removed) { forget(ctx, g.gid); return }
         val f = file(ctx, g.gid)
-        val tmp = File(f.parentFile, f.name + ".tmp")
-        LocalCrypto.writeText(tmp, g.toJson().toString())
-        if (!tmp.renameTo(f)) { LocalCrypto.writeText(f, g.toJson().toString()); tmp.delete() }
+        LocalCrypto.writeText(f, g.toJson().toString())   // atomic; kept in memory and retried if it can't be sealed now
         _groups.value = _groups.value + (g.gid to g)
     }
 
     fun forget(ctx: Context, gid: String) {
         load(ctx)
-        file(ctx, gid).delete()
+        LocalCrypto.delete(file(ctx, gid))
         SealedKeys.forget(ctx, gid)
         _groups.value = _groups.value - gid
     }
@@ -297,7 +330,11 @@ object RelayGroups {
         val b = box(ctx, g) ?: return false
         val pending = Outbox.list(ctx, gid)
         if (pending.isEmpty()) return true
-        val sealed = pending.mapNotNull { (id, m) -> RelayCrypto.seal(b, JSONObject(m.toString()).put("_id", id), if (m.optString("t") == "snap") RelayCrypto.MAX_SNAPSHOT else max)?.let { it to 7L * 86_400 } }
+        val kp = runCatching { SealedKeys.myKeyPair(ctx) }.getOrNull() ?: return false   // can't sign now: keep them queued
+        val sealed = pending.mapNotNull { (id, m) ->
+            val env = RelaySign.sign(kp.priv, kp.pub, b.mb, JSONObject(m.toString()).put("_id", id))
+            RelayCrypto.seal(b, env, if (m.optString("t") == "snap") RelayCrypto.MAX_SNAPSHOT else max)?.let { it to 7L * 86_400 }
+        }
         return try {
             RelayApi.put(b, sealed)
             Outbox.remove(ctx, gid, pending.map { it.first }.toSet())
@@ -383,7 +420,8 @@ object RelayGroups {
         val secret = RelayCrypto.newSecret()
         for (m in cur.members) {
             if (m == me) continue
-            val pub = cur.cards[m]?.optString("pub")?.takeIf { it.length == 88 } ?: continue
+            // Only to verified cards (the key the member id is the hash of); others need a new invite.
+            val pub = cur.cards[m]?.optString("pub")?.takeIf { RelaySign.verifiedCard(m, it) } ?: continue
             val w = SealedCrypto.wrap(secret, pub, gid, kid, m, "relay/$gid/rekey/$kid") ?: continue
             send(ctx, gid, JSONObject().put("t", "rekey").put("to", m).put("kid", kid).put("epk", w.first).put("box", w.second))
         }
@@ -421,7 +459,9 @@ object RelayGroups {
             var g = get(ctx, gid) ?: return 0
             for (it in got) {
                 maxSeq = maxOf(maxSeq, it.seq)
-                val msg = RelayCrypto.open(b, it.box) ?: continue
+                val env = RelayCrypto.open(b, it.box) ?: continue
+                // Unsigned, badly signed, or `from` not the signer's id: dropped (RELAY-API "Message types v1 / signing").
+                val msg = (RelaySign.open(b.mb, env) as? RelaySign.Result.Ok)?.msg ?: continue
                 if (msg.optString("from") == me && msg.optString("t") != "snap") continue   // my own, applied when sent
                 if (msg.optString("t") == "snap" && g.meta == null) msg.optString("gid").takeIf { it.isNotBlank() && it != gid }?.let { renameTo = it }
                 val eff = RelayModel.apply(g, msg, me, now())
@@ -446,7 +486,7 @@ object RelayGroups {
         for (e in 0..g.epoch) SealedKeys.secret(ctx, from, e)?.let { SealedKeys.put(ctx, to, e, it) }
         Outbox.list(ctx, from).forEach { (_, m) -> Outbox.add(ctx, to, m) }
         Outbox.clear(ctx, from)
-        file(ctx, from).delete()
+        LocalCrypto.delete(file(ctx, from))
         _groups.value = _groups.value - from
         SealedKeys.forget(ctx, from)
         SealedKeys.setStr(ctx, "kind:$to", g.kind)
@@ -469,9 +509,24 @@ object RelayGroups {
     /** Fetches every group; used on app open and by [RelayWorker]. Returns the number of new messages from others. */
     suspend fun syncAll(ctx: Context): Int {
         load(ctx)
+        runCatching { moveLegacyId(ctx) }
         var n = 0
         for (gid in _groups.value.keys.toList()) n += runCatching { sync(ctx, gid) }.getOrDefault(0)
         return n
+    }
+
+    /**
+     * Before member ids were key hashes this phone had a random id. In each group that still lists it, the phone re-sends
+     * its card with `was` = that id; the old card carries the same key, so every phone accepts the move.
+     */
+    suspend fun moveLegacyId(ctx: Context) {
+        val old = LocalIdentity.legacyId(ctx) ?: return
+        val me = LocalIdentity.id(ctx)
+        for (g in _groups.value.values.toList()) {
+            if (old !in g.members || me in g.members) continue
+            val data = g.cards[old]?.optJSONObject("data") ?: JSONObject()
+            runCatching { send(ctx, g.gid, JSONObject().put("t", "card").put("data", data).put("pub", SealedKeys.myPub(ctx)).put("was", old)) }
+        }
     }
 
     /** Pending messages for each group, kept (sealed) until the server has them, so nothing written offline is lost. */

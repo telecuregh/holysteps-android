@@ -11,7 +11,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Firebase App Check: Firestore, Auth and our own server can tell requests from the real HolySteps app on a real phone
- * apart from scripts using the public Firebase key (security audit S4). Installed first thing at start-up.
+ * apart from scripts using the public Firebase key (security audit S4). Installed only by [com.holysteps.app.data.FirebaseGate],
+ * when the one-time local-only move still needs the old account; never at start-up, in Teen Mode or a Kids Profile.
  *
  *  - Store builds (release, Play, Galaxy): Play Integrity.
  *  - Debug builds: the debug provider, which exists only in debug builds (debugImplementation) and is loaded by name,
@@ -31,7 +32,8 @@ object AppCheckSetup {
             FirebaseApp.initializeApp(app) ?: return
             val appCheck = FirebaseAppCheck.getInstance()
             appCheck.installAppCheckProviderFactory(debugFactory() ?: PlayIntegrityAppCheckProviderFactory.getInstance())
-            appCheck.setTokenAutoRefreshEnabled(true)
+            // No standing refresh: a token is fetched only when the one-time move makes a Firebase call (FirebaseGate).
+            appCheck.setTokenAutoRefreshEnabled(false)
             installed = true
         }
     }

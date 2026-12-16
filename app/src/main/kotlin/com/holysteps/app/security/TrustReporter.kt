@@ -4,8 +4,6 @@ import com.holysteps.app.data.sealedPrefs
 import android.annotation.SuppressLint
 import android.content.Context
 import android.provider.Settings
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import com.holysteps.app.data.AppIntegrity
 import com.holysteps.app.data.MissionBackgroundSync
 import com.holysteps.app.data.PrefKeys
@@ -89,7 +87,7 @@ object TrustReporter {
                 (now - p.getLong(K_PROOF, 0L) !in 0 until PROOF_MS && now - p.getLong(K_PROOF_TRY, 0L) !in 0 until PROOF_RETRY_MS)
             if (!force && !notable && !proofDue && sinceSent in 0 until HEARTBEAT_MS) return
 
-            val idToken = runCatching { Firebase.auth.currentUser?.getIdToken(false)?.await()?.token }.getOrNull() ?: return
+            val idToken = runCatching { com.holysteps.app.data.FirebaseGate.currentUser()?.getIdToken(false)?.await()?.token }.getOrNull() ?: return
             // Only for someone whose steps count somewhere (a league they joined, a shared church total, a mission) or who
             // asked for this check (a money challenge): one rounded weekly number, never a daily step history (S15).
             val unverified = if (force || com.holysteps.app.data.StepSharing.needed(app))

@@ -94,6 +94,14 @@ class FirebaseRepository {
             "v" to 3, "ah" to ah, "authorName" to (if (post.anonymous) "" else post.authorName), "anonymous" to post.anonymous, "type" to post.type,
             "text" to post.text.take(600), "createdAt" to post.createdAt, "exp" to expMs, "flagged" to post.flagged)
 
+        /** Pure: the league code in [input] (`LEAGUE-<code>`, a join link with k=, or the bare 26 characters). Tested. */
+        fun leagueCodeFrom(input: String): String? {
+            val t = input.trim()
+            val raw = Regex("[#&?]k=([A-Za-z0-9]+)").find(t)?.groupValues?.get(1) ?: t.uppercase().removePrefix("LEAGUE-").removePrefix("LEAGUE")
+            val c = raw.uppercase().filter { !it.isWhitespace() && it != '-' }
+            return c.takeIf { it.length == com.holysteps.app.data.relay.RelayCrypto.SECRET_CHARS && it.all { ch -> ch in "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" } }
+        }
+
         /** The Prayer Wall: a public board every HolySteps user reads (RELAY-API.md "boards"). */
         const val WALL_SECRET = "HOLYSTEPS-PRAYER-WALL-V1"
         /** Live duels: the lobby where searchers meet (entries live 2 minutes on the server). */
@@ -155,15 +163,28 @@ class FirebaseRepository {
     private fun leagueBoard(leagueId: String) =
         com.holysteps.app.data.relay.RelayBoard.get(app, "league:$leagueId", com.holysteps.app.data.SealedKeys.str(app, "league:$leagueId") ?: leagueId, 8)
 
+    /**
+     * This phone's league code (RELAY-API "Leagues v1 / league code"): 26 random characters, shared only by invite. The
+     * week's board key is made from it on the phones, so neither our server nor strangers can read the league.
+     */
+    fun myLeagueCode(): String = com.holysteps.app.data.SealedKeys.str(app, "leagueCode")
+        ?: com.holysteps.app.data.relay.RelayCrypto.newSecret().also { com.holysteps.app.data.SealedKeys.setStr(app, "leagueCode", it) }
+
+    /** Joins a friend's league from their code (LEAGUE-<code>, a link, or the bare code); false when it isn't one. */
+    fun setLeagueCode(input: String): Boolean {
+        val code = leagueCodeFrom(input) ?: return false
+        com.holysteps.app.data.SealedKeys.setStr(app, "leagueCode", code)
+        return true
+    }
+
+    @Suppress("UNUSED_PARAMETER")
     suspend fun findOrCreateLeague(uid: String, tier: Int, weekStart: String, capacity: Int): String {
-        com.holysteps.app.data.SealedKeys.str(app, "leagueWeek:$tier:$weekStart")?.let { return it }
-        // A cohort is a public board for (tier, week, bucket); the bucket is picked here at random, so cohorts stay small.
-        val bucket = java.security.SecureRandom().nextInt(LEAGUE_BUCKETS)
-        val secret = com.holysteps.app.data.relay.RelayApi.leagueCohortSecret(tier, weekStart, bucket)
+        val code = myLeagueCode()
+        val secret = com.holysteps.app.data.relay.RelayApi.leagueSecret(code, weekStart)
         val id = com.holysteps.app.data.relay.RelayCrypto.box(secret, 0).groupId()
         com.holysteps.app.data.SealedKeys.setStr(app, "league:$id", secret)
-        com.holysteps.app.data.SealedKeys.setStr(app, "leagueMeta:$id", org.json.JSONObject().put("tier", tier).put("weekStart", weekStart).put("createdAt", now()).toString())
-        com.holysteps.app.data.SealedKeys.setStr(app, "leagueWeek:$tier:$weekStart", id)
+        if (com.holysteps.app.data.SealedKeys.str(app, "leagueMeta:$id") == null)
+            com.holysteps.app.data.SealedKeys.setStr(app, "leagueMeta:$id", org.json.JSONObject().put("tier", tier).put("weekStart", weekStart).put("createdAt", now()).toString())
         return id
     }
 
@@ -180,12 +201,12 @@ class FirebaseRepository {
 
     /** [sig]: a Play Integrity check travels with each put instead (RelayApi). */
     suspend fun upsertLeagueMember(leagueId: String, uid: String, member: LeagueMemberDoc, sig: String? = null) {
-        leagueBoard(leagueId).put(org.json.JSONObject().put("t", "row").put("id", "row:$uid").put("from", uid).put("ah", uid)
+        leagueBoard(leagueId).putMine(org.json.JSONObject().put("t", "row").put("id", "row:$uid").put("from", uid)
             .put("displayName", member.displayName).put("steps", member.steps).put("workouts", member.workouts).put("joinedAt", member.joinedAt), 8L * 86_400)
     }
 
     suspend fun removeLeagueMember(leagueId: String, uid: String) {
-        leagueBoard(leagueId).put(org.json.JSONObject().put("t", "tomb").put("id", "row:$uid").put("ah", uid), 8L * 86_400)
+        leagueBoard(leagueId).tombMine("row:$uid", 8L * 86_400)
     }
 
     suspend fun leaveLeague(leagueId: String, uid: String) { removeLeagueMember(leagueId, uid) }
@@ -647,12 +668,18 @@ class FirebaseRepository {
         com.holysteps.app.data.DocJson.fromJson(o, DuelQueueDoc::class.java)
     }
 
+    /** One lobby item id per search (a tombed id stays tombed on every phone), under this phone's author cap. */
+    private fun lobbyId(uid: String): String = com.holysteps.app.data.SealedKeys.str(app, "lobbyEntry")
+        ?: "q:$uid:${com.holysteps.app.data.relay.RelayCrypto.newItemId().take(8)}".also { com.holysteps.app.data.SealedKeys.setStr(app, "lobbyEntry", it) }
+
     suspend fun enterDuelQueue(entry: DuelQueueDoc) {
-        lobby().put(com.holysteps.app.data.DocJson.toJson(entry).put("t", "q").put("id", "q:${entry.uid}").put("ah", entry.uid), 120)
+        lobby().putMine(com.holysteps.app.data.DocJson.toJson(entry).put("t", "q").put("id", lobbyId(entry.uid)).apply { remove("ah") }, 120)
     }
 
     suspend fun leaveDuelQueue(uid: String) {
-        runCatching { lobby().put(org.json.JSONObject().put("t", "tomb").put("id", "q:$uid").put("ah", uid), 120) }
+        val id = com.holysteps.app.data.SealedKeys.str(app, "lobbyEntry") ?: return
+        com.holysteps.app.data.SealedKeys.setStr(app, "lobbyEntry", null)
+        runCatching { lobby().tombMine(id, 120) }
     }
 
     suspend fun readDuelQueue(excludingUid: String): List<DuelQueueDoc> {
@@ -991,15 +1018,13 @@ class FirebaseRepository {
     private fun wallPosts(items: Map<String, org.json.JSONObject>, limit: Long): List<Pair<String, TestimonyPostDoc>> {
         val praying = items.values.filter { it.optString("t") == "pray" }.groupBy { it.optString("post") }
         val comments = items.values.filter { it.optString("t") == "c" }.groupBy { it.optString("post") }
-        val answers = items.values.filter { it.optString("t") == "ans" }.associateBy { it.optString("post") }
         return items.values.filter { it.optString("t") == "post" }.map { o ->
             val id = o.optString("id")
-            val ans = answers[id]?.takeIf { it.optString("ah") == o.optString("ah") }
             val pr = praying[id].orEmpty().sumOf { it.optInt("d", 1) }.coerceAtLeast(0)
             id to TestimonyPostDoc(authorName = o.optString("authorName"), anonymous = o.optBoolean("anonymous"), type = o.optString("type"),
                 text = o.optString("text").take(600), createdAt = o.optLong("createdAt"), prayingCount = pr.toLong(),
                 commentCount = comments[id].orEmpty().size.toLong(), flagged = o.optBoolean("flagged"),
-                answered = ans?.optBoolean("answered") ?: false, answeredNote = ans?.optString("note").orEmpty())
+                answered = o.optBoolean("answered"), answeredNote = o.optString("answeredNote").take(300))
         }.sortedByDescending { it.second.createdAt }.take(limit.toInt())
     }
 
@@ -1021,22 +1046,33 @@ class FirebaseRepository {
     @Suppress("UNUSED_PARAMETER")
     suspend fun createTestimony(uid: String, post: TestimonyPostDoc) {
         val id = com.holysteps.app.data.relay.RelayCrypto.newItemId().take(20)
-        val t = com.holysteps.app.data.SealedKeys.newAuthorToken(app, postPath(id))
-        val o = org.json.JSONObject(wallPostFields(post, com.holysteps.app.data.SealedCrypto.authorHash(t), now() + 7L * 86_400_000L)).put("t", "post").put("id", id)
-        if (!wall().put(o)) throw IllegalStateException("Couldn't reach HolySteps. Your post is saved and will be sent when you're online.")
+        com.holysteps.app.data.SealedKeys.newAuthorToken(app, postPath(id))   // marks the post as this phone's
+        // The author cap (RelayBoard.putMine) replaces the "ah" placeholder: only its hash is published.
+        val o = org.json.JSONObject(wallPostFields(post, "", now() + 7L * 86_400_000L)).put("t", "post").put("id", id).apply { remove("ah") }
+        if (!wall().putMine(o)) throw IllegalStateException("Couldn't reach HolySteps. Your post is saved and will be sent when you're online.")
         wallChanged()
+    }
+
+    /** Posts made before author caps published ah = H(token): their cap chain is token with N = 1. */
+    private fun adoptLegacyCap(id: String, token: String) {
+        val held = wall().items.value[id]?.optString("ah").orEmpty()
+        if (held == com.holysteps.app.data.SealedCrypto.authorHash(token)) com.holysteps.app.data.relay.BoardCap.adopt(app, "prayer-wall", id, token, 1)
     }
 
     suspend fun deleteTestimony(postId: String) {
         val t = com.holysteps.app.data.SealedKeys.token(app, postPath(postId))
-        if (t != null) wall().put(org.json.JSONObject().put("t", "tomb").put("id", postId).put("ah", com.holysteps.app.data.SealedCrypto.authorHash(t)))
+        if (t != null) { adoptLegacyCap(postId, t); wall().tombMine(postId) }
         com.holysteps.app.data.SealedKeys.forgetToken(app, postPath(postId)); wallChanged()
     }
 
     suspend fun setTestimonyAnswered(postId: String, answered: Boolean, note: String) {
         val t = com.holysteps.app.data.SealedKeys.token(app, postPath(postId)) ?: return
-        wall().put(org.json.JSONObject().put("t", "ans").put("id", "ans:$postId").put("post", postId).put("answered", answered).put("note", note.take(300))
-            .put("ah", com.holysteps.app.data.SealedCrypto.authorHash(t)))
+        // An edit of the post itself, under its author cap (a separate "ans" item could be forged by anyone).
+        val cur = wall().items.value[postId] ?: return
+        adoptLegacyCap(postId, t)
+        val o = org.json.JSONObject(cur.toString()).put("answered", answered).put("answeredNote", note.take(300)).put("at", now())
+        o.remove("ah"); o.remove("n")
+        wall().putMine(o)
     }
 
     /** "I'm praying": +1 or -1 on the board; who prays is kept only on this phone. */
@@ -1071,16 +1107,16 @@ class FirebaseRepository {
     @Suppress("UNUSED_PARAMETER")
     suspend fun addTestimonyComment(uid: String, postId: String, comment: TestimonyCommentDoc) {
         val id = com.holysteps.app.data.relay.RelayCrypto.newItemId().take(20)
-        val t = com.holysteps.app.data.SealedKeys.newAuthorToken(app, commentPath(postId, id))
-        wall().put(org.json.JSONObject().put("t", "c").put("id", "c:$id").put("post", postId).put("authorName", if (comment.anonymous) "" else comment.authorName)
-            .put("anonymous", comment.anonymous).put("text", comment.text.take(600)).put("createdAt", comment.createdAt).put("flagged", comment.flagged)
-            .put("ah", com.holysteps.app.data.SealedCrypto.authorHash(t)))
+        com.holysteps.app.data.SealedKeys.newAuthorToken(app, commentPath(postId, id))
+        wall().putMine(org.json.JSONObject().put("t", "c").put("id", "c:$id").put("post", postId).put("authorName", if (comment.anonymous) "" else comment.authorName)
+            .put("anonymous", comment.anonymous).put("text", comment.text.take(600)).put("createdAt", comment.createdAt).put("flagged", comment.flagged))
         wallChanged()
     }
 
     suspend fun deleteTestimonyComment(postId: String, commentId: String, mine: Boolean) {
         val t = com.holysteps.app.data.SealedKeys.token(app, commentPath(postId, commentId)) ?: return
-        wall().put(org.json.JSONObject().put("t", "tomb").put("id", "c:$commentId").put("ah", com.holysteps.app.data.SealedCrypto.authorHash(t)))
+        adoptLegacyCap("c:$commentId", t)
+        wall().tombMine("c:$commentId")
         com.holysteps.app.data.SealedKeys.forgetToken(app, commentPath(postId, commentId)); wallChanged()
     }
 
@@ -1187,8 +1223,11 @@ class FirebaseRepository {
         val walkers = g.memberUids.mapNotNull { st["steps:$it"] }.filter { it.optBoolean("shareSteps") && it.optString("challengeKey").isNotBlank() }
         val total = walkers.sumOf { it.optLong("challengeSteps") }
         val key = com.holysteps.app.data.Vault.hex(com.holysteps.app.data.Vault.sha256("cup|$churchId".toByteArray())).take(20)
-        cupBoard().put(json("t" to "cup", "id" to key, "name" to doc.name, "avg" to if (walkers.isEmpty()) 0L else total / walkers.size, "total" to total,
-            "walkers" to walkers.size, "start" to ch.startDate, "end" to ch.endDate, "ah" to key), 7L * 86_400)
+        // Any of the church's leaders may post its row: a cap only members can make (from the church id, which is never
+        // published), stepped by the hour (RelayBoard.putMine shared).
+        val cap = com.holysteps.app.data.relay.BoardCap.h("hs-cup-cap-v1|$churchId")
+        cupBoard().putMine(json("t" to "cup", "id" to key, "name" to doc.name, "avg" to if (walkers.isEmpty()) 0L else total / walkers.size, "total" to total,
+            "walkers" to walkers.size, "start" to ch.startDate, "end" to ch.endDate), 7L * 86_400, shared = cap)
     }
 
     private suspend fun setMemberState(churchId: String, uid: String, change: (org.json.JSONObject) -> Unit) {
@@ -1293,7 +1332,6 @@ class FirebaseRepository {
 /** How recently a searcher must have refreshed its place in the duel lobby to be matched. */
 private const val DUEL_QUEUE_FRESH_MS = 20_000L
 /** How many cohorts a league tier is split into each week (LEAGUE_CAPACITY each, about). */
-private const val LEAGUE_BUCKETS = 8
 /** A duel older than this that never finished is treated as over. */
 private const val DUEL_STALE_MS = 15 * 60_000L
 

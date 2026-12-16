@@ -2,8 +2,6 @@ package com.holysteps.app.data
 
 import android.content.Context
 import android.os.Build
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -65,7 +63,11 @@ object ComputerLink {
     private const val MAX_POSTS = 40
     private const val BUFFER_HIGH = 1L shl 20
 
-    val STUN = listOf("stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302")
+    /**
+     * Our own STUN server (coturn on the HolySteps server, no logs; SUBPOENA-EXPOSURE A4), never Google's: a STUN
+     * server sees both phones' addresses at link time. The server's /sync/ice answer, when it has one, comes first.
+     */
+    val STUN = listOf("stun:holysteps.org:3478")
 
     // The words people see. Kept here so every failure reads the same, and so the Spanish table can cover them.
     const val ERR_DIRECT = "Couldn't connect directly. Try both on the same Wi-Fi."
@@ -433,7 +435,7 @@ object ComputerLink {
 
         private class Reply(val code: Int, val body: String)
 
-        /** Short-lived TURN credentials if the server offers them; the public STUN list otherwise (404 included). */
+        /** Short-lived TURN credentials if the server offers them; our own STUN server otherwise (404 included). */
         suspend fun iceServers(): List<PeerConnection.IceServer> {
             val fallback = STUN.map { PeerConnection.IceServer.builder(it).createIceServer() }
             val r = runCatching { call("GET", "ice", null, readTimeoutMs = 5_000) }.getOrNull() ?: return fallback
@@ -477,7 +479,7 @@ object ComputerLink {
             if (r.code != 403 && r.code != 401) return@withContext r
             var last: Reply = r
             for (attempt in 0..1) {
-                val user = Firebase.auth.currentUser
+                val user = com.holysteps.app.data.FirebaseGate.currentUser()
                 if (user == null || user.isAnonymous) return@withContext last
                 val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                     ?: return@withContext last

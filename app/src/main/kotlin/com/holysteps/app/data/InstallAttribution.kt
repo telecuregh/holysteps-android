@@ -153,7 +153,7 @@ object InstallAttribution {
         }
         // The friend's code from the link: through the referral program, once, when there is an account.
         val ref = Referral.cleanCode((tags["r"] ?: tags["ref"]).orEmpty())
-        if (ref.length >= 4 && !p.getBoolean(K_REF_DONE, false) && com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) {
+        if (ref.length >= 4 && !p.getBoolean(K_REF_DONE, false) && com.holysteps.app.data.FirebaseGate.currentUser() != null) {
             val r = Referral.redeem(ref)
             // Applied or refused for good (own code, already used): settled. Offline: tried again next start.
             if (r.ok || !r.message.startsWith("Couldn't")) p.edit().putBoolean(K_REF_DONE, true).apply()

@@ -79,12 +79,12 @@ object SkinStore {
         val bmp = if (rot == 0f) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rot) }, true)
         // Kept encrypted (LocalCrypto); the camera's temporary file is deleted below.
         val jpeg = java.io.ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
-        File(dir(ctx), SkinJournal.fileFor(date)).writeBytes(com.holysteps.app.data.LocalCrypto.seal(jpeg))
+        com.holysteps.app.data.LocalCrypto.writeBytes(File(dir(ctx), SkinJournal.fileFor(date)), jpeg)
         true
     } catch (_: Exception) { false } finally { tmp.delete() }
 
     fun thumb(ctx: Context, e: SkinJournal.Entry, px: Int): Bitmap? = try {
-        val bytes = com.holysteps.app.data.LocalCrypto.open(File(dir(ctx), e.file).readBytes())   // older photos are plain
+        val bytes = com.holysteps.app.data.LocalCrypto.readBytes(File(dir(ctx), e.file))   // older photos are plain
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
         var s = 1

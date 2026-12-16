@@ -71,11 +71,18 @@ internal object WearSealer : ByteSealer {
 
     override fun isSealed(data: ByteArray) = data.size >= MAGIC.size + IV + 16 && data.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)
 
-    /** If the Keystore can't be used at all, the data is kept as it was rather than lost (sealed on a later write). */
-    override fun seal(plain: ByteArray): ByteArray = runCatching {
-        val c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, key())
-        MAGIC + c.iv + c.doFinal(plain)
-    }.getOrElse { plain }
+    /** Throws when the Keystore can't be used: the store keeps the data in memory and retries; never plaintext on disk. */
+    override fun seal(plain: ByteArray): ByteArray {
+        var last: Exception? = null
+        for (pause in longArrayOf(0, 250, 700)) {
+            if (pause > 0) Thread.sleep(pause)
+            try {
+                val c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, key())
+                return MAGIC + c.iv + c.doFinal(plain)
+            } catch (e: Exception) { last = e; cached = null }
+        }
+        throw last ?: IllegalStateException("Couldn't seal.")
+    }
 
     override fun open(data: ByteArray): ByteArray {
         if (!isSealed(data)) return data

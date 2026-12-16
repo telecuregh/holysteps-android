@@ -437,7 +437,7 @@ object EnvLog {
         val conn = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 8_000; readTimeout = 8_000
             // The weather service refuses Android's default "Dalvik/…" identity (403); a named one is accepted.
-            setRequestProperty("User-Agent", "HolySteps/${com.holysteps.app.BuildConfig.VERSION_NAME} (Android)")
+            setRequestProperty("User-Agent", "HolySteps")   // generic (SUBPOENA-EXPOSURE A5); the place is already rounded
             setRequestProperty("Accept", "application/json")
         }
         val body = try {

@@ -5390,6 +5390,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loadLeague()
     }
 
+    /** This phone's league code, to share with friends (only people with it can read the league). */
+    fun myLeagueCode(): String = repo.myLeagueCode()
+
+    /** Joins a friend's league with their code; the standings move over now. False when the code isn't valid. */
+    fun joinLeagueCode(code: String): Boolean {
+        if (!repo.setLeagueCode(code)) return false
+        _leagues.update { it.copy(loading = true, standings = emptyList()) }
+        loadLeague()
+        return true
+    }
+
     /** Shows the person's name, or their nickname again, in the league from the next update. */
     fun setLeagueShowName(showName: Boolean) {
         val ctx = getApplication<android.app.Application>()

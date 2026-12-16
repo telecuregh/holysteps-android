@@ -146,27 +146,34 @@ class LocalOnlyTest {
         JSONObject().put("name", "G").put("kind", "faith"), 0, 50, emptyMap(), emptyMap(), emptyMap())
 
     @Test fun groupMessagesApplyTheSameEverywhere() {
-        var g = group()
-        g = RelayModel.apply(g, JSONObject().put("t", "card").put("from", "b").put("data", JSONObject().put("name", "Bea")).put("pub", "p"), "a", 1).group!!
-        assertEquals(listOf("a", "b"), g.members)
-        g = RelayModel.apply(g, JSONObject().put("t", "post").put("from", "b").put("id", "i1").put("ch", "post").put("data", JSONObject().put("text", "hi")).put("at", 5), "a", 6).group!!
+        // Member ids are the hash of each phone's key (RelaySign); `from` here is what a verified envelope carried.
+        val ka = com.holysteps.app.data.SealedCrypto.newKeyPair(); val kb = com.holysteps.app.data.SealedCrypto.newKeyPair()
+        val kc = com.holysteps.app.data.SealedCrypto.newKeyPair()
+        val a = com.holysteps.app.data.relay.RelaySign.idOf(ka.pub)!!; val b = com.holysteps.app.data.relay.RelaySign.idOf(kb.pub)!!
+        val c = com.holysteps.app.data.relay.RelaySign.idOf(kc.pub)!!
+        var g = group(a).copy(cards = mapOf(a to JSONObject().put("pub", ka.pub)))
+        g = RelayModel.apply(g, JSONObject().put("t", "card").put("from", b).put("data", JSONObject().put("name", "Bea")).put("pub", kb.pub), a, 1).group!!
+        assertEquals(listOf(a, b), g.members)
+        g = RelayModel.apply(g, JSONObject().put("t", "post").put("from", b).put("id", "i1").put("ch", "post").put("data", JSONObject().put("text", "hi")).put("at", 5), a, 6).group!!
         assertTrue("i1" in g.items)
         // Only the author or a steward may delete; someone else's tomb is ignored.
-        assertTrue("i1" in RelayModel.apply(g, JSONObject().put("t", "tomb").put("from", "c").put("id", "i1"), "a", 7).group!!.items)
-        assertFalse("i1" in RelayModel.apply(g, JSONObject().put("t", "tomb").put("from", "b").put("id", "i1"), "a", 7).group!!.items)
+        assertTrue("i1" in RelayModel.apply(g, JSONObject().put("t", "tomb").put("from", c).put("id", "i1"), a, 7).group!!.items)
+        assertFalse("i1" in RelayModel.apply(g, JSONObject().put("t", "tomb").put("from", b).put("id", "i1"), a, 7).group!!.items)
         // A member who isn't a steward can't rename the group.
-        assertEquals("G", RelayModel.apply(g, JSONObject().put("t", "meta").put("from", "b").put("meta", JSONObject().put("name", "Mine")), "a", 8).group!!.meta!!.optString("name"))
-        assertEquals("New", RelayModel.apply(g, JSONObject().put("t", "meta").put("from", "a").put("meta", JSONObject().put("name", "New")), "a", 8).group!!.meta!!.optString("name"))
+        assertEquals("G", RelayModel.apply(g, JSONObject().put("t", "meta").put("from", b).put("at", 8).put("meta", JSONObject().put("name", "Mine")), a, 8).group!!.meta!!.optString("name"))
+        assertEquals("New", RelayModel.apply(g, JSONObject().put("t", "meta").put("from", a).put("at", 8).put("meta", JSONObject().put("name", "New")), a, 8).group!!.meta!!.optString("name"))
         // A newcomer is answered with a snapshot (once).
-        val eff = RelayModel.apply(g, JSONObject().put("t", "card").put("from", "c").put("pub", "q"), "a", 9)
-        assertEquals("c", eff.sendSnapshotFor)
-        // Someone who moved from the old account takes their old id's place.
-        val moved = RelayModel.apply(g, JSONObject().put("t", "card").put("from", "b2").put("was", "b").put("pub", "p"), "a", 10).group!!
-        assertEquals(listOf("a", "b2"), moved.members)
+        val eff = RelayModel.apply(g, JSONObject().put("t", "card").put("from", c).put("pub", kc.pub), a, 9)
+        assertEquals(c, eff.sendSnapshotFor)
+        // Someone who moved from an older id with the same key takes its place.
+        val legacy = "0123456789abcdef0123"
+        val g2 = g.copy(members = listOf(a, legacy), cards = g.cards - b + (legacy to JSONObject().put("pub", kb.pub)))
+        val moved = RelayModel.apply(g2, JSONObject().put("t", "card").put("from", b).put("was", legacy).put("pub", kb.pub), a, 10).group!!
+        assertEquals(listOf(a, b), moved.members)
         // The owner leaving hands the group on.
-        assertEquals("b", RelayModel.apply(g, JSONObject().put("t", "leave").put("from", "a"), "b", 11).group!!.owner)
+        assertEquals(b, RelayModel.apply(g, JSONObject().put("t", "leave").put("from", a), b, 11).group!!.owner)
         // A steward removing me marks the group removed here.
-        assertTrue(RelayModel.apply(g, JSONObject().put("t", "remove").put("from", "a").put("member", "b"), "b", 12).group!!.removed)
+        assertTrue(RelayModel.apply(g, JSONObject().put("t", "remove").put("from", a).put("member", b), b, 12).group!!.removed)
     }
 
     @Test fun aSnapshotRebuildsTheGroupForANewcomer() {

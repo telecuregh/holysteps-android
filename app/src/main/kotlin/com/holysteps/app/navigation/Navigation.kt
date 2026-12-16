@@ -360,6 +360,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     // Rhythms: each screen opened is one of the things HolySteps learns routines from (on this phone only). A route
     // with arguments ("sanctuary/{id}") is filled in, so each session counts as itself.
     LaunchedEffect(currentEntry) {
+        com.holysteps.app.data.AppLock.onRoute(currentEntry?.destination?.route)
         val e = currentEntry ?: return@LaunchedEffect
         var r = e.destination.route ?: return@LaunchedEffect
         Regex("""\{([A-Za-z0-9_]+)\}""").findAll(r).toList().forEach { m -> r = r.replace(m.value, e.arguments?.getString(m.groupValues[1]) ?: "") }
@@ -966,6 +967,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 com.holysteps.app.ui.screens.AreaConsentGate(currentEntry?.destination?.route, teen = isTeen, onLeave = { navController.popBackStack() })
                 if (!isTeen) com.holysteps.app.ui.screens.FaithConsentGate(state.user.contentMode.isFaith, onWellness = { vm.setContentMode(com.holysteps.app.data.ContentMode.WELLNESS) })
             }
+            com.holysteps.app.ui.screens.StorageNotice()
             com.holysteps.app.ui.screens.AppLockGate(onRestoreBackup = { go("backup") })
 
             // No paid streak repair in Teen Mode: grace days are automatic and free.

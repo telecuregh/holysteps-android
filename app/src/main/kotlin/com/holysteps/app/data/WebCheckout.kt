@@ -1,6 +1,5 @@
 package com.holysteps.app.data
 
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
@@ -41,7 +40,7 @@ object WebCheckout {
         val body = JSONObject().put("planId", planId).put("mode", if (faith) "faith" else "wellness").put("gift", gift)
             .apply { if (!playToken.isNullOrBlank()) put("playToken", playToken) }.toString()
         for (attempt in 0..1) {
-            val user = FirebaseAuth.getInstance().currentUser
+            val user = com.holysteps.app.data.FirebaseGate.currentUser()
                 ?: return@withContext Result.Unlinked(plain, "Your account isn't ready yet, so your code will come by email.")
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                 ?: return@withContext Result.Unlinked(plain, "You're offline, so your code will come by email.")
@@ -118,7 +117,7 @@ object WebCheckout {
     /** POSTs [body] signed in as this account, refreshing the sign-in once if the server says it's stale. */
     private suspend fun authedPost(url: String, body: String): Call {
         for (attempt in 0..1) {
-            val user = FirebaseAuth.getInstance().currentUser ?: return Call.Failed("Your account isn't ready yet. Try again in a moment.")
+            val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return Call.Failed("Your account isn't ready yet. Try again in a moment.")
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                 ?: return Call.Failed("You're offline. Connect and try again.")
             val (status, text) = try { post(url, body, token) } catch (e: CancellationException) { throw e } catch (_: Exception) {
@@ -144,7 +143,7 @@ object WebCheckout {
     /** Whether the free week can start for this account on this phone (POST /holysteps/api/trial/status; nothing is
      *  started). Null when there's no answer (offline, server busy): the app then offers nothing and asks again later. */
     suspend fun trialStatus(deviceHash: String): TrialStatus? = withContext(Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext null
+        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext null
         val token = try { user.getIdToken(false).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             ?: return@withContext null
         val (code, text) = try { post(WebStore.TRIAL_URL.replace("/trial/start", "/trial/status"), JSONObject().put("device", deviceHash).toString(), token) }
@@ -161,7 +160,7 @@ object WebCheckout {
     suspend fun startTrial(deviceHash: String): TrialResult = withContext(Dispatchers.IO) {
         val body = JSONObject().put("device", deviceHash).toString()
         for (attempt in 0..1) {
-            val user = FirebaseAuth.getInstance().currentUser
+            val user = com.holysteps.app.data.FirebaseGate.currentUser()
                 ?: return@withContext TrialResult.Failed("Your account isn't ready yet. Try again in a moment.")
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                 ?: return@withContext TrialResult.Failed("You're offline. Connect and try again.")
@@ -188,7 +187,7 @@ object WebCheckout {
 
     /** Redeems a license key on the HolySteps server for this account (POST /holysteps/api/license/redeem). */
     suspend fun redeemLicense(code: String): ServerRedeem = withContext(Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext ServerRedeem.Failed("Your account is still being set up. Wait a moment and try again.")
+        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext ServerRedeem.Failed("Your account is still being set up. Wait a moment and try again.")
         val body = JSONObject().put("code", code).toString()
         for (attempt in 0..1) {
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
@@ -212,7 +211,7 @@ object WebCheckout {
      * plan's code, which only the church's leaders can see, and checks this account belongs to the church.
      */
     suspend fun takeChurchSeat(churchId: String): ServerRedeem = withContext(Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext ServerRedeem.Failed("Your account is still being set up. Wait a moment and try again.")
+        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext ServerRedeem.Failed("Your account is still being set up. Wait a moment and try again.")
         val body = JSONObject().put("churchId", churchId).toString()
         for (attempt in 0..1) {
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
@@ -236,7 +235,7 @@ object WebCheckout {
      * the code only for the church's leaders. Success(null): no plan linked. Failure: the server couldn't be reached.
      */
     suspend fun churchPlanStatus(churchId: String): kotlin.Result<ChurchPlanInfo?> = withContext(Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext kotlin.Result.failure(Exception("Not signed in."))
+        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext kotlin.Result.failure(Exception("Not signed in."))
         val body = JSONObject().put("churchId", churchId).toString()
         for (attempt in 0..1) {
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
@@ -264,7 +263,7 @@ object WebCheckout {
 
     /** A church leader puts the church's name on its linked plan ([clear]: takes it off). Returns the name, or the error. */
     suspend fun nameChurchPlan(churchId: String, clear: Boolean): kotlin.Result<String> = withContext(Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext kotlin.Result.failure(Exception("Your account is still being set up."))
+        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext kotlin.Result.failure(Exception("Your account is still being set up."))
         val body = JSONObject().put("churchId", churchId).put("clear", clear).toString()
         for (attempt in 0..1) {
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
@@ -284,7 +283,7 @@ object WebCheckout {
      *  Best-effort: leaving the church still succeeds even if this can't reach the server (a retry/webhook isn't
      *  needed — the seat just stays used until next time). */
     suspend fun leaveChurchSeat(churchId: String): kotlin.Result<Unit> = withContext(Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext kotlin.Result.failure(Exception("Not signed in."))
+        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext kotlin.Result.failure(Exception("Not signed in."))
         val body = JSONObject().put("churchId", churchId).toString()
         for (attempt in 0..1) {
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
@@ -304,7 +303,7 @@ object WebCheckout {
 
     /** A church leader asks to make the church plan bigger. The buyer is emailed a link to confirm and pay. */
     suspend fun requestChurchUpgrade(churchId: String, seats: Int): kotlin.Result<UpgradeSent> = withContext(Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext kotlin.Result.failure(Exception("Your account is still being set up."))
+        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext kotlin.Result.failure(Exception("Your account is still being set up."))
         val body = JSONObject().put("churchId", churchId).put("seats", seats).toString()
         for (attempt in 0..1) {
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
@@ -322,7 +321,7 @@ object WebCheckout {
 
     /** Someone on a Couple plan asks to move up to Family. The buyer is emailed a link to confirm and pay. */
     suspend fun requestCoupleUpgrade(): kotlin.Result<UpgradeSent> = withContext(Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext kotlin.Result.failure(Exception("Your account is still being set up."))
+        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext kotlin.Result.failure(Exception("Your account is still being set up."))
         for (attempt in 0..1) {
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                 ?: return@withContext kotlin.Result.failure(Exception("You're offline. Connect and try again."))
@@ -345,7 +344,7 @@ object WebCheckout {
 
     /** A one-time code to read to HolySteps support (POST /holysteps/api/support-code). Null when it can't be fetched. */
     suspend fun supportCode(): SupportCode? = withContext(Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext null
+        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext null
         for (attempt in 0..1) {
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return@withContext null
             val (status, text) = try { post("${WebStore.SITE}/holysteps/api/support-code", "{}", token) } catch (e: CancellationException) { throw e } catch (_: Exception) { return@withContext null }
@@ -363,7 +362,7 @@ object WebCheckout {
     data class Believer(val number: Int, val total: Int, val name: String)
 
     suspend fun believerNumber(ctx: android.content.Context): Believer? = withContext(Dispatchers.IO) {
-        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext null
+        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext null
         val p = ctx.applicationContext.sealedPrefs("believer")
         val cached = p.getInt("n_${user.uid}", 0)
         for (attempt in 0..1) {

@@ -354,14 +354,16 @@ private object TileStore {
         TileCachePolicy.selectPrune(files.filterNot { it.path.endsWith(".tmp") }, System.currentTimeMillis()).forEach { File(it).delete() }
     }
 
+    /**
+     * Only through HolySteps' own tile proxy (SUBPOENA-EXPOSURE A5): OpenStreetMap never sees this phone's address or
+     * which squares it looks at. If the proxy can't be reached, the map waits (cached tiles still show).
+     */
     private fun download(id: MapMath.TileId): Fetched {
         val now = System.currentTimeMillis()
-        if (now >= proxySkipUntil) {
-            val r = get(MapTiles.proxyUrl(id), MapTiles.PROXY_HOST)
-            if (r is Fetched.Got || r is Fetched.Limited || r is Fetched.Bad) return r
-            proxySkipUntil = now + PROXY_SKIP_MS                                   // our server is having trouble; go direct for a while
-        }
-        return get(MapTiles.osmUrl(id), MapTiles.OSM_HOST)
+        if (now < proxySkipUntil) return Fetched.Down
+        val r = get(MapTiles.proxyUrl(id), MapTiles.PROXY_HOST)
+        if (r is Fetched.Down) proxySkipUntil = now + PROXY_SKIP_MS                  // our server is having trouble; try again shortly
+        return r
     }
 
     private fun get(url: String, host: String): Fetched {
@@ -370,13 +372,10 @@ private object TileStore {
             if (c.url.protocol != "https" || c.url.host != host) return Fetched.Bad
             c.instanceFollowRedirects = false
             c.connectTimeout = 8_000; c.readTimeout = 10_000
-            // OpenStreetMap requires an identifying User-Agent.
-            c.setRequestProperty("User-Agent", "HolySteps/${BuildConfig.VERSION_NAME} (Android; https://holysteps.org)")
+            // A generic identity (no version): the proxy identifies HolySteps to OpenStreetMap itself. No token of any
+            // kind: which map squares are fetched must not be linkable to a person (they trace a walk).
+            c.setRequestProperty("User-Agent", "HolySteps")
             c.setRequestProperty("Accept", "image/png")
-            // Our tile server serves new tiles only to the real HolySteps app (so it can't be used as a free map
-            // service). It gets an App Check token, never the account's sign-in token: which map squares are fetched
-            // must not be linkable to a person (they trace a walk). OpenStreetMap itself gets neither.
-            if (host == MapTiles.PROXY_HOST) tileToken()?.let { c.setRequestProperty("X-Firebase-AppCheck", it) }
             when (val code = c.responseCode) {
                 200 -> {
                     if (c.contentLength > MapTiles.MAX_TILE_BYTES) return Fetched.Bad
@@ -390,16 +389,6 @@ private object TileStore {
         } catch (_: Exception) {
             Fetched.Down
         } finally { c.disconnect() }
-    }
-
-    /**
-     * This app's App Check token (not linked to the account), reused for a few minutes (tiles come in bursts). Called on
-     * a download thread. Never the Firebase sign-in token.
-     */
-    @Volatile private var token: Pair<String, Long>? = null
-    private fun tileToken(): String? {
-        token?.let { (t, at) -> if (System.currentTimeMillis() - at < 5 * 60_000L) return t }
-        return com.holysteps.app.security.AppCheckSetup.tokenBlocking()?.also { token = it to System.currentTimeMillis() }
     }
 
     private fun java.io.InputStream.readNBytesCapped(limit: Int): ByteArray {

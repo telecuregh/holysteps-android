@@ -1,7 +1,5 @@
 package com.holysteps.app.data
 
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
 import org.json.JSONObject
@@ -34,7 +32,7 @@ object Entitlements {
             purchases.take(5).forEach { (id, tok) -> arr.put(JSONObject().put("productId", id).put("purchaseToken", tok)) }
         }).toString()
         for (attempt in 0..1) {
-            val token = try { Firebase.auth.currentUser?.getIdToken(attempt == 1)?.await()?.token } catch (_: Exception) { null }
+            val token = try { com.holysteps.app.data.FirebaseGate.currentUser()?.getIdToken(attempt == 1)?.await()?.token } catch (_: Exception) { null }
                 ?: return Result.Unavailable
             val (code, text) = try { post(body, token) } catch (_: Exception) { return Result.Unavailable }
             when (code) {
@@ -59,7 +57,7 @@ object Entitlements {
             purchases.take(5).forEach { (id, tok) -> arr.put(JSONObject().put("productId", id).put("purchaseToken", tok)) }
         }).toString()
         for (attempt in 0..1) {
-            val token = try { Firebase.auth.currentUser?.getIdToken(attempt == 1)?.await()?.token } catch (_: Exception) { null }
+            val token = try { com.holysteps.app.data.FirebaseGate.currentUser()?.getIdToken(attempt == 1)?.await()?.token } catch (_: Exception) { null }
                 ?: return PlayPlansAnswer(Result.Unavailable)
             val (code, text) = try { post(body, token, URL_PLAY_PLANS) } catch (_: Exception) { return PlayPlansAnswer(Result.Unavailable) }
             when (code) {
