@@ -64,6 +64,9 @@ object LiveApi {
     // The room's link (rc + hp) lives in the group's sealed state "room:<rid>", so only members can join. The host's
     // P-256 private key stays sealed on the host's phone. Speaker grants travel in the group's sealed state too.
 
+    /** This phone's LiveKit identity in each room it joined (an "invite to speak" grant is keyed by it). */
+    private val lastIdentity = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private fun b64u(b: ByteArray) = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(b)
 
     /** Pure (tested): the LiveKit room name the server derives from the link. */
@@ -135,7 +138,8 @@ object LiveApi {
             if (host != null) { req.put("role", "host").put("proof", proof(host, name, today())); pass = com.holysteps.app.data.ContentPass.get(app) }
             else {
                 pass = null
-                val g = o.optString("grant").ifBlank { state["grant:$rid:$me"]?.optString("grant").orEmpty() }
+                val mine = listOfNotNull(me, lastIdentity[rid])
+                val g = o.optString("grant").ifBlank { mine.firstNotNullOfOrNull { state["grant:$rid:$it"]?.optString("grant")?.takeIf { x -> x.isNotBlank() } }.orEmpty() }
                 if (g.isNotBlank()) req.put("role", "speaker").put("grant", g) else req.put("role", "listener")
             }
             val (code, j) = post("token", req, pass) ?: return LiveResult.Offline
@@ -144,6 +148,7 @@ object LiveApi {
                 val again = post("token", req) ?: return LiveResult.Offline
                 if (again.first in 200..299) LiveResult.Ok(joinJson(rid, o, again.second)) else rejected(again.first, again.second)
             } else rejected(code, j)
+            j.optString("identity").takeIf { it.isNotBlank() }?.let { lastIdentity[rid] = it }
             return LiveResult.Ok(joinJson(rid, o, j))
         }
 
