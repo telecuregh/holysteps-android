@@ -31,6 +31,23 @@ CHOICES = {
     "it": ("IT", "Italiano"),
 }
 PH = re.compile(r"\{\d+\}")
+NAMED_PH = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
+FORMAT_PH = re.compile(r"%(?:\d+\$)?[-#+0,(]*\d*(?:\.\d+)?[sdfeEgGxXc@](?![A-Za-z])")
+HUMAN = "human-specialist"
+
+
+def placeholders(s: str):
+    """Positional {0} and format specifiers keep their count; named placeholders ({name}, {place}) must all be kept
+    and none invented, though a language may use a pronoun for a repeated name."""
+    return sorted(PH.findall(s)), sorted(FORMAT_PH.findall(s)), sorted(set(NAMED_PH.findall(s)))
+
+
+def review_kind(cert: dict) -> str:
+    """'human-specialist' for packs professional localizers reviewed line by line, else machine evidence."""
+    review = cert.get("review")
+    if isinstance(review, dict) and review.get("method") == HUMAN:
+        return HUMAN
+    return "certificate-gated-local-ai"
 
 
 def sha(data: bytes) -> str:
@@ -65,16 +82,44 @@ def certified(locale: str) -> tuple[bytes, bytes, dict]:
     if cert.get("required_keys_sha256") != sha(REQUIRED.read_bytes()): problems.append("required inventory hash differs from certificate")
     if cert.get("strings") != len(pack): problems.append("certificate string count mismatch")
     if set(pack) != set(keys): problems.append(f"pack key set differs (expected {len(keys)}, got {len(pack)})")
-    if not isinstance(cert.get("review_batches"), int) or cert.get("review_batches", 0) <= 0: problems.append("no certified review batches")
+    if review_kind(cert) == HUMAN:
+        review = cert["review"]
+        record = ROOT / str(review.get("record", ""))
+        if review.get("machine_certified") is not False: problems.append("human review certificate claims machine certification")
+        if not review.get("reviewers"): problems.append("human review certificate names no reviewers")
+        if not record.is_file() or sha(record.read_bytes()) != review.get("record_sha256"): problems.append("human review record missing or changed since attestation")
+    elif not isinstance(cert.get("review_batches"), int) or cert.get("review_batches", 0) <= 0: problems.append("no certified review batches")
     terminology = cert.get("terminology", {})
     if terminology.get("violations") != 0 or terminology.get("checked", 0) <= 0: problems.append("terminology certificate did not pass")
     for key in set(pack) & set(keys):
         value = pack[key]
         if not isinstance(value, str) or not value.strip(): problems.append(f"blank/non-string value: {key[:80]}"); break
-        if sorted(PH.findall(key)) != sorted(PH.findall(value)): problems.append(f"placeholder mismatch: {key[:80]}"); break
+        if placeholders(key) != placeholders(value): problems.append(f"placeholder mismatch: {key[:80]}"); break
     if problems:
         raise ValueError(f"{locale}: " + "; ".join(problems))
     return pack_bytes, cert_bytes, cert
+
+
+def close_pending_review(manifest: dict, validated: dict) -> None:
+    """Lines added after the last certification wait in pending_review. Once every complete pack carries a
+    certificate for the current inventory (so every line was reviewed), nothing is pending any more."""
+    pending = manifest.get("pending_review")
+    if not pending:
+        return
+    inventory = sha(REQUIRED.read_bytes())
+    for locale, entry in manifest["packs"].items():
+        if entry.get("status") != "complete":
+            continue
+        if locale in validated:
+            cert = validated[locale][2]
+        else:
+            cert_path = ASSETS / entry.get("certificate", "")
+            if not cert_path.is_file():
+                return
+            cert = load(cert_path)
+        if cert.get("required_keys_sha256") != inventory or cert.get("pack_sha256") != entry.get("asset_sha256"):
+            return
+    manifest["pending_review"] = {"keys": []}
 
 
 def atomic(path: Path, data: bytes) -> None:
@@ -117,16 +162,21 @@ def integrate(locales: list[str], apply: bool) -> None:
     source = I18N.read_text("utf-8")
     updated_source = update_i18n(source, locales)
     for locale, (pack_bytes, cert_bytes, cert) in validated.items():
-        manifest["packs"][locale] = {
+        entry = {
             "status": "complete",
             "asset": f"{locale}.json",
             "asset_sha256": sha(pack_bytes),
             "certificate": f"certificates/{locale}.json",
             "certificate_sha256": sha(cert_bytes),
             "strings": cert["strings"],
-            "review_batches": cert["review_batches"],
-            "review": "certificate-gated-local-ai",
+            "review": review_kind(cert),
         }
+        if review_kind(cert) == HUMAN:
+            entry["machine_certified"] = False
+            entry["review_record"] = cert["review"]["record"]
+        else:
+            entry["review_batches"] = cert["review_batches"]
+        manifest["packs"][locale] = entry
     ready = {"en"} | {key for key, value in manifest["packs"].items() if value.get("status") == "complete"}
     # Existing ready entries must still point to real, hash-matching assets.
     for locale in ready - {"en"}:
@@ -134,6 +184,7 @@ def integrate(locales: list[str], apply: bool) -> None:
         data = validated[locale][0] if locale in validated else (ASSETS / entry["asset"]).read_bytes()
         if sha(data) != entry.get("asset_sha256"):
             raise ValueError(f"{locale}: ready asset hash mismatch")
+    close_pending_review(manifest, validated)
     print("would integrate:" if not apply else "integrating:", ", ".join(locales))
     if not apply:
         return
@@ -151,7 +202,8 @@ def audit() -> int:
     for locale in CHOICES:
         try:
             _, _, cert = certified(locale)
-            print(f"{locale}: certificate valid ({cert['strings']} strings, {cert['review_batches']} review batches)")
+            detail = "human specialist review" if review_kind(cert) == HUMAN else f"{cert['review_batches']} review batches"
+            print(f"{locale}: certificate valid ({cert['strings']} strings, {detail})")
         except Exception as exc:
             failed = True
             print(str(exc))
@@ -182,6 +234,8 @@ def verify(require_all: bool) -> int:
         asset = ASSETS / entry.get("asset", "")
         if not asset.is_file() or sha(asset.read_bytes()) != entry.get("asset_sha256"):
             problems.append(f"{locale}: missing or hash-mismatched release asset")
+        if entry.get("pending_review"):
+            problems.append(f"{locale}: pack still has lines pending review")
         cert_name = entry.get("certificate")
         if cert_name:
             cert_path = ASSETS / cert_name
