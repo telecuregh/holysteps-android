@@ -8,7 +8,6 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.holysteps.app.R
-import com.holysteps.app.data.relay.RelayPrefs
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -26,7 +25,7 @@ object SafetySms {
 
     data class Contact(val name: String, val number: String)
 
-    private fun p(ctx: Context) = RelayPrefs.of(ctx, FILE)
+    private fun p(ctx: Context) = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
 
     fun contacts(ctx: Context): List<Contact> = runCatching {
         val a = JSONArray(p(ctx).getString("contacts", "[]"))

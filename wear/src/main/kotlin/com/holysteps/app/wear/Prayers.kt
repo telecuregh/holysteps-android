@@ -120,7 +120,7 @@ object Prayers {
     fun lineOfDay(faith: Boolean, lang: String): String = (if (faith) VERSES[dayIndex(VERSES.size)] else ENCOURAGEMENT[dayIndex(ENCOURAGEMENT.size)]).of(lang)
 
     private fun today() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("pray", Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = WearPrefs.of(ctx, "pray")
 
     fun done(ctx: Context): Set<String> = prefs(ctx).let { p -> if (p.getString("day", "") == today()) p.getStringSet("done", emptySet())!! else emptySet() }
 

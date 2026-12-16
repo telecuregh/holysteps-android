@@ -25,7 +25,7 @@ object DailyVerseText {
     /** Today's verse as already worked out for [translationId], or null when it hasn't been yet. KJV is always [kjv]. */
     fun cached(ctx: Context, translationId: String, kjv: DailyVerse): DailyVerse? {
         if (translationId.isBlank() || translationId == "KJV") return kjv
-        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.sealedPrefs(PREFS)
         if (p.getString("key", null) != key(translationId, kjv)) return null
         val text = p.getString("text", null).orEmpty()
         val ref = p.getString("ref", null).orEmpty()
@@ -45,7 +45,7 @@ object DailyVerseText {
             }.getOrNull()
         }
         // Remember only a real answer, or that the Bible is on the phone but has no safe match; a missing file is asked again.
-        if (found != null || onPhone != null) ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (found != null || onPhone != null) ctx.sealedPrefs(PREFS).edit()
             .putString("key", key(translationId, kjv)).putString("text", found?.text ?: "").putString("ref", found?.reference ?: "").apply()
         return found ?: kjv
     }

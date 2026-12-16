@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import com.holysteps.app.ui.premium.Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -351,7 +352,7 @@ fun HomeShortcuts(state: AppState, onNavigate: (String) -> Unit) {
 }
 
 private fun shortcutKeys(ctx: android.content.Context, state: AppState, a: Rhythms.Analysis?): List<String> {
-    val p = ctx.applicationContext.getSharedPreferences("home_shortcuts", android.content.Context.MODE_PRIVATE)
+    val p = ctx.applicationContext.sealedPrefs("home_shortcuts")
     val today = java.time.LocalDate.now().toString()
     val kept = p.getString("list", null)?.split(',')?.filter { it.isNotBlank() }.orEmpty()
     if (p.getString("day", "") == today && kept.isNotEmpty()) return kept

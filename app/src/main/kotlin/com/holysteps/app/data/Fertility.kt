@@ -47,9 +47,9 @@ object Fertility {
     /** The switch's state for every screen that shows it, so the cards on the Cycle tab always agree. */
     val avoidingFlow: kotlinx.coroutines.flow.StateFlow<Boolean?> = _avoiding
     fun avoiding(ctx: android.content.Context): Boolean = _avoiding.value
-        ?: ctx.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getBoolean("avoiding", false).also { _avoiding.value = it }
+        ?: ctx.applicationContext.sealedPrefs(PREFS).getBoolean("avoiding", false).also { _avoiding.value = it }
     fun setAvoiding(ctx: android.content.Context, on: Boolean) {
-        ctx.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean("avoiding", on).apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putBoolean("avoiding", on).apply()
         _avoiding.value = on
     }
 

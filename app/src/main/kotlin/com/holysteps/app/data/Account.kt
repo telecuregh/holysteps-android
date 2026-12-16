@@ -156,7 +156,7 @@ object Account {
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
     private val auth get() = FirebaseAuth.getInstance()
 
     fun username(ctx: Context): String? = prefs(ctx).getString(K_USER, null)

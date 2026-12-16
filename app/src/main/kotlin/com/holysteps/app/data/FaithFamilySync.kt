@@ -78,7 +78,7 @@ object FaithFamilySync {
 
     // ── On the phone ─────────────────────────────────────────────────────────
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     /** May this phone make any family call now? Not in Teen Mode, a Kids profile, or with the switch off. */
     fun allowed(): Boolean = FaithFamily.active()

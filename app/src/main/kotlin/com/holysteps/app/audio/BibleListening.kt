@@ -1,5 +1,6 @@
 package com.holysteps.app.audio
 
+import com.holysteps.app.data.sealedPrefs
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -94,7 +95,7 @@ object BibleListening {
     /** Verses heard in the current preview (kept across pause and resume). */
     private var previewHeard = 0
 
-    private fun previewPrefs(ctx: Context) = ctx.getSharedPreferences("bible_listening", Context.MODE_PRIVATE)
+    private fun previewPrefs(ctx: Context) = ctx.sealedPrefs("bible_listening")
     private fun today() = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
 
     /** Preview verses left today. */

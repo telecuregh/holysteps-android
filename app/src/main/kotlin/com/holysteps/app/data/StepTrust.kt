@@ -34,7 +34,7 @@ object StepTrust {
     /** What the rules allow an account they know nothing about. */
     fun openAllowance(nowMs: Long): Int = if (nowMs < GRACE_END_MS) FULL else LIMITED
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     /** Keeps the server's answer. [key] null: this answer carried none, so an earlier one stays (it is still the server's). */
     fun save(ctx: Context, cap: Int, tier: String, key: String?, nowMs: Long = System.currentTimeMillis()) {

@@ -17,7 +17,7 @@ object PlanOverridesLoader {
     private val known = Feature.entries.map { it.name }.toSet()
 
     fun init(ctx: Context) {
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         PlanOverrides.free = p.getStringSet("free", emptySet()).orEmpty().filter { it in known }.toSet()
         PlanOverrides.paid = p.getStringSet("paid", emptySet()).orEmpty().filter { it in known }.toSet()
         DuelChallengeFlag.load(ctx)
@@ -56,10 +56,10 @@ object DuelChallengeFlag {
     @Volatile var on: Boolean = true
         private set
 
-    fun load(ctx: Context) { on = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", true) }
+    fun load(ctx: Context) { on = ctx.applicationContext.sealedPrefs(PREFS).getBoolean("on", true) }
 
     fun set(ctx: Context, value: Boolean) {
         on = value
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", value).apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putBoolean("on", value).apply()
     }
 }

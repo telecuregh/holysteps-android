@@ -1,7 +1,6 @@
 package com.holysteps.app.data
 
 import android.content.Context
-import com.holysteps.app.data.relay.RelayPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
@@ -48,7 +47,7 @@ object LocalAccount {
         }
     }
 
-    private fun prefs(ctx: Context) = RelayPrefs.of(ctx, FILE)
+    private fun prefs(ctx: Context) = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
 
     @Synchronized fun read(ctx: Context): Snapshot =
         runCatching { Snapshot.fromJson(JSONObject(prefs(ctx).getString(K, null) ?: "{}")) }.getOrDefault(Snapshot())

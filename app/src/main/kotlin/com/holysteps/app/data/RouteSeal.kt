@@ -17,7 +17,7 @@ object RouteSeal {
     private const val PREFS = "route_seal"
 
     private fun key(ctx: Context): ByteArray {
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         p.getString("k", null)?.let { s -> return s.chunked(2).map { it.toInt(16).toByte() }.toByteArray() }
         val k = ByteArray(32).also { SecureRandom().nextBytes(it) }
         p.edit().putString("k", k.joinToString("") { "%02x".format(it) }).apply()

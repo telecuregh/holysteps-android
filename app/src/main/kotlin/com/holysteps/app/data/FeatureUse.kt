@@ -3,7 +3,6 @@ package com.holysteps.app.data
 import android.content.Context
 import android.os.Bundle
 import com.holysteps.app.data.net.Net
-import com.holysteps.app.data.relay.RelayPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -100,7 +99,7 @@ object FeatureUse {
     /** Never in Teen Mode or a child's space: nothing is even counted there. */
     private val quiet: Boolean get() = KidsMode.active || TeenMode.isTeen
 
-    private fun prefs(ctx: Context) = RelayPrefs.of(ctx, PREFS)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) {
         val c = ctx.applicationContext

@@ -27,6 +27,12 @@ class HolyStepsApp : Application() {
     }
 
     private fun startApp() {
+        com.holysteps.app.security.AppCheckSetup.install(this)   // Firebase App Check (monitor mode), before any Firebase call
+        com.holysteps.app.data.LocalOnlyMigration.memoryOnlyFirestore()   // no plain on-disk Firestore cache (local-only)
+        // Personal data on the phone is encrypted (SealedPrefs, SealedFiles): open the stores in the background, and seal
+        // anything an older version left plain.
+        com.holysteps.app.data.SealedPrefs.prewarm(this)
+        com.holysteps.app.data.SealedFiles.sweep(this)
         com.holysteps.app.i18n.I18n.init(this)
         com.holysteps.app.data.TeenMode.init(this)   // Teen Mode's age band (notifications, widget and screens read it)
         com.holysteps.app.data.CrashReports.apply(this)   // crash reports only with the person's yes (off by default)

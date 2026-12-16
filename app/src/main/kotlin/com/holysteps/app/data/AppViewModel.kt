@@ -6344,7 +6344,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** This person's random pseudonym in [circleId] (made once, kept on this phone). */
     fun circlePseudonym(circleId: String): String {
         val uid = _state.value.firebaseUid
-        val p = getApplication<Application>().getSharedPreferences("circle_pseudonyms", android.content.Context.MODE_PRIVATE)
+        val p = getApplication<Application>().sealedPrefs("circle_pseudonyms")
         val key = "$uid:$circleId"
         p.getString(key, null)?.let { return it }
         val bytes = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }

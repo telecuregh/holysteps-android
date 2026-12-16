@@ -97,7 +97,7 @@ object Habits {
         scheduleNudge(now + 60_000)
     }
 
-    private fun prefs() = ctx?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs() = ctx?.sealedPrefs(PREFS)
 
     fun setEnabled(on: Boolean) {
         _enabled.value = on

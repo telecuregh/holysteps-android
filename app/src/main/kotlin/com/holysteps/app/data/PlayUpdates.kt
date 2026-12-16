@@ -40,7 +40,7 @@ object PlayUpdates {
         if (BuildConfig.STORE != "play") return
         val manager = runCatching { AppUpdateManagerFactory.create(activity) }.getOrNull() ?: return
         val launcher = activity.registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { }
-        val prefs = activity.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        val prefs = activity.sealedPrefs(PREFS)
         var offered = false
         var restartAsked = false
 

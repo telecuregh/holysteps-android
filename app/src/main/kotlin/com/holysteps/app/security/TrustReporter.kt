@@ -1,5 +1,6 @@
 package com.holysteps.app.security
 
+import com.holysteps.app.data.sealedPrefs
 import android.annotation.SuppressLint
 import android.content.Context
 import android.provider.Settings
@@ -58,7 +59,7 @@ object TrustReporter {
 
     /** Keeps a finding (a flag's name) until a report has carried it, so it outlives the walk that saw it. */
     fun note(ctx: Context, flag: String) {
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         synchronized(this) { p.edit().putStringSet(K_FLAGS, (p.getStringSet(K_FLAGS, emptySet()) ?: emptySet()) + flag).apply() }
     }
 
@@ -73,7 +74,7 @@ object TrustReporter {
         if (!lock.tryLock()) return
         try {
             val app = ctx.applicationContext
-            val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val p = app.sealedPrefs(PREFS)
             val now = System.currentTimeMillis()
             val sinceSent = now - p.getLong(K_SENT, 0L)
             if (!force && sinceSent in 0 until MIN_GAP_MS) return

@@ -58,7 +58,7 @@ object OwnBackup {
     val status: StateFlow<Status> = _status.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun privateFile(ctx: Context): File = File(File(ctx.applicationContext.filesDir, OwnBackupFile.DIR), OwnBackupFile.NAME)
 

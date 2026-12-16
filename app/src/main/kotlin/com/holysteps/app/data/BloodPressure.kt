@@ -53,7 +53,7 @@ object BloodPressure {
     private val _reminders = MutableStateFlow(Reminders())
     val reminders: StateFlow<Reminders> = _reminders.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     @Volatile private var loaded = false
 

@@ -1,7 +1,6 @@
 package com.holysteps.app.data
 
 import android.content.Context
-import com.holysteps.app.data.relay.RelayPrefs
 import org.json.JSONObject
 
 /**
@@ -78,7 +77,7 @@ object Consents {
 
     // ── Records ─────────────────────────────────────────────────────────────
 
-    private fun p(ctx: Context) = RelayPrefs.of(ctx, FILE)
+    private fun p(ctx: Context) = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
 
     data class Record(val on: Boolean, val day: String)
 

@@ -1,5 +1,6 @@
 package com.holysteps.app.health
 
+import com.holysteps.app.data.sealedPrefs
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -51,7 +52,7 @@ object HealthSync {
     private val lock = Mutex()
     @Volatile private var loaded = false
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(FILE)
 
     /** Health Connect exists from Android 9; on 9–13 it is a separate app, on 14 and later part of Android. */
     @get:androidx.annotation.ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)

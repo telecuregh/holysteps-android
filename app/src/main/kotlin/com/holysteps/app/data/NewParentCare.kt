@@ -62,7 +62,7 @@ object NewParentCare {
     val plan: StateFlow<Map<String, String>> = _plan.asStateFlow()
     @Volatile private var loaded = false
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) {
         if (loaded) return

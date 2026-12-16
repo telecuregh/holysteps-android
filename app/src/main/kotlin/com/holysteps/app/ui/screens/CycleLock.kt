@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.ComponentName
@@ -40,9 +41,9 @@ object CycleLock {
     private const val RELOCK_MS = 2 * 60_000L
     @Volatile private var unlockedAt = 0L
 
-    fun enabled(ctx: Context): Boolean = runCatching { ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", false) }.getOrDefault(false)
+    fun enabled(ctx: Context): Boolean = runCatching { ctx.applicationContext.sealedPrefs(PREFS).getBoolean("on", false) }.getOrDefault(false)
     fun setEnabled(ctx: Context, on: Boolean) {
-        runCatching { ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply() }
+        runCatching { ctx.applicationContext.sealedPrefs(PREFS).edit().putBoolean("on", on).apply() }
         if (!on) unlockedAt = 0L
     }
     fun isUnlocked(): Boolean = unlockedAt != 0L && SystemClock.elapsedRealtime() - unlockedAt < RELOCK_MS

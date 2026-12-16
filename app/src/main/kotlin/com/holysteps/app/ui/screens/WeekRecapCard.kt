@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +24,7 @@ import com.holysteps.app.ui.theme.*
 @Composable
 internal fun WeekRecapCard(state: AppState, uses: List<Habits.Use>, onSeePlans: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { context.getSharedPreferences("week_recap", android.content.Context.MODE_PRIVATE) }
+    val prefs = remember { context.sealedPrefs("week_recap") }
     var closed by remember { mutableStateOf(prefs.getBoolean("closed", false)) }
     if (closed) return
     val user = state.user

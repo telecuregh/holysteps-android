@@ -159,7 +159,7 @@ object PregnancyLoss {
     @Volatile var pausing: Boolean = false
         private set
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) = runCatching {
         val p = prefs(ctx)

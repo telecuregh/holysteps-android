@@ -56,7 +56,7 @@ object TeenMode {
     private val _needsSignOut = MutableStateFlow(false)
     val needsSignOut: StateFlow<Boolean> = _needsSignOut.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) {
         if (loaded) return

@@ -52,7 +52,7 @@ object NightSession {
         SanctuaryEngine.onStopped = { id, line, lines, finished -> onStopped(id, line, lines, finished) }
     }
 
-    private fun prefs() = ctx?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs() = ctx?.sealedPrefs(PREFS)
 
     fun setAutoListen(on: Boolean) {
         _autoListen.value = on

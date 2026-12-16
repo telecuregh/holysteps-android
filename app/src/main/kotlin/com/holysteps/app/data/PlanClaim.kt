@@ -46,7 +46,7 @@ object PlanClaim {
     private val lock = Mutex()
     @Volatile private var memoryPending: String? = null   // in case this phone's Keystore can't seal it
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun refresh(ctx: Context) {
         val p = prefs(ctx)

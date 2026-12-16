@@ -103,7 +103,7 @@ object EnvLog {
 
     fun init(ctx: Context) {
         if (loaded) return
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         _days.value = parseDays(LocalCrypto.openString(p.getString("days", null)))
         loaded = true
     }
@@ -196,7 +196,7 @@ object EnvLog {
         val cut = LocalDate.now().minusDays(KEEP_DAYS).toString()
         val kept = days.filterKeys { it >= cut }
         _days.value = kept
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("days", LocalCrypto.sealString(serializeDays(kept))).apply()
+        app.sealedPrefs(PREFS).edit().putString("days", LocalCrypto.sealString(serializeDays(kept))).apply()
 
         val now = Now(
             pressure = forecast?.pressureNow ?: sensorP,
@@ -254,8 +254,8 @@ object EnvLog {
 
     // ── Noise around you (opt-in) ────────────────────────────────────────────
 
-    fun noiseOn(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("noise_on", false)
-    fun setNoiseOn(ctx: Context, on: Boolean) { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("noise_on", on).apply() }
+    fun noiseOn(ctx: Context): Boolean = ctx.sealedPrefs(PREFS).getBoolean("noise_on", false)
+    fun setNoiseOn(ctx: Context, on: Boolean) { ctx.sealedPrefs(PREFS).edit().putBoolean("noise_on", on).apply() }
 
     /**
      * Listens for 3 seconds and keeps one number: the loudest tenth of a second, roughly in dB. Nothing is recorded or
@@ -264,7 +264,7 @@ object EnvLog {
     private fun sampleNoise(ctx: Context, force: Boolean = false): Int? {
         if (!noiseOn(ctx)) return null
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return null
-        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.sealedPrefs(PREFS)
         val last = p.getLong("noise_at", 0L)
         if (!force && System.currentTimeMillis() - last < 60 * 60_000L) return null
         val rate = SleepSounds.SAMPLE_RATE
@@ -301,7 +301,7 @@ object EnvLog {
         val d = days[today] ?: Day(today)
         days[today] = d.copy(noiseMax = maxOf(d.noiseMax ?: 0, v))
         _days.value = days
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("days", LocalCrypto.sealString(serializeDays(days))).apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putString("days", LocalCrypto.sealString(serializeDays(days))).apply()
         _now.value = (_now.value ?: Now()).copy(noise = v)
         v
     }
@@ -329,7 +329,7 @@ object EnvLog {
 
     // Barometer samples (time, hPa) for the last 3 days, used when there's no forecast.
     private fun samples(ctx: Context): List<Pair<Long, Double>> {
-        val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("samples", null).orEmpty()
+        val raw = ctx.sealedPrefs(PREFS).getString("samples", null).orEmpty()
         return raw.split("|").mapNotNull { s ->
             val i = s.indexOf(','); if (i <= 0) null else {
                 val t = s.substring(0, i).toLongOrNull(); val v = s.substring(i + 1).toDoubleOrNull()
@@ -341,7 +341,7 @@ object EnvLog {
     private fun addSample(ctx: Context, atMs: Long, hpa: Double) {
         val cut = atMs - 3 * 24 * 3_600_000L
         val list = (samples(ctx) + (atMs to hpa)).filter { it.first >= cut }.takeLast(200)
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        ctx.sealedPrefs(PREFS).edit()
             .putString("samples", list.joinToString("|") { "${it.first},${"%.2f".format(java.util.Locale.US, it.second)}" }).apply()
     }
 
@@ -393,7 +393,7 @@ object EnvLog {
 
     @android.annotation.SuppressLint("MissingPermission")
     private suspend fun place(ctx: Context): Pair<Double, Double>? {
-        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.sealedPrefs(PREFS)
         if (hasLocation(ctx)) {
             val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             var best: android.location.Location? = runCatching {
@@ -491,7 +491,7 @@ object EnvLog {
     }.getOrDefault(emptyMap())
 
     fun clear(ctx: Context) {
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().clear().apply()
         _days.value = emptyMap(); _now.value = null
     }
 
@@ -503,7 +503,7 @@ object EnvLog {
         if (HeadacheTracker.entries.value.size < 2) return
         val falling = (now.change24 ?: 0.0) <= -FALL_HPA || (now.next12 ?: 0.0) <= -FALL_HPA
         if (!falling) return
-        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.sealedPrefs(PREFS)
         val today = LocalDate.now().toString()
         if (p.getString("warned", null) == today) return
         if (Build.VERSION.SDK_INT >= 33 &&

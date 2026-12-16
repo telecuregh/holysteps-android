@@ -84,7 +84,7 @@ object AppUpdater {
     /** versionCode whose Home banner the person dismissed (the Profile row still shows it). */
     val dismissedCode: StateFlow<Int> = _dismissedCode.asStateFlow()
 
-    private val prefs get() = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs get() = app.sealedPrefs(PREFS)
     private val installedCode get() = BuildConfig.VERSION_CODE
 
     fun init(application: Application) {

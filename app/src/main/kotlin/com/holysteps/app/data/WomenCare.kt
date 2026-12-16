@@ -74,7 +74,7 @@ object PeriodCare {
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
     private fun bump() { _version.value++ }
     private fun today() = LocalDate.now().toString()
 
@@ -318,7 +318,7 @@ object BirthControl {
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version
     private fun bump() { _version.value++ }
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
     private fun todayEpoch() = LocalDate.now().toEpochDay()
 
     fun method(ctx: Context) = runCatching { BcMethod.valueOf(LocalCrypto.openString(prefs(ctx).getString("bc_method", "NONE")) ?: "NONE") }.getOrDefault(BcMethod.NONE)

@@ -23,15 +23,15 @@ enum class Persona(val emoji: String, val label: String, val blurb: String) {
 object Engagement {
     private const val PREFS = "engagement"
     fun persona(ctx: Context): Persona =
-        runCatching { Persona.valueOf(ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("persona", "UNSET")!!) }
+        runCatching { Persona.valueOf(ctx.applicationContext.sealedPrefs(PREFS).getString("persona", "UNSET")!!) }
             .getOrDefault(Persona.UNSET)
     fun setPersona(ctx: Context, p: Persona) {
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("persona", p.name).apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putString("persona", p.name).apply()
     }
 
     /** Everything picked in "What brings you here?", in the order chosen (several are allowed, like iOS). */
     fun personas(ctx: Context): List<Persona> {
-        val saved = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("personas", "").orEmpty()
+        val saved = ctx.applicationContext.sealedPrefs(PREFS).getString("personas", "").orEmpty()
             .split(',').mapNotNull { n -> runCatching { Persona.valueOf(n) }.getOrNull() }.filter { it != Persona.UNSET }
         return saved.ifEmpty { persona(ctx).takeIf { it != Persona.UNSET }?.let { listOf(it) } ?: emptyList() }
     }
@@ -39,7 +39,7 @@ object Engagement {
     /** Saves every pick; the first one is the persona that decides the opening tab. */
     fun setPersonas(ctx: Context, list: List<Persona>) {
         val clean = list.filter { it != Persona.UNSET }
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        ctx.applicationContext.sealedPrefs(PREFS).edit()
             .putString("personas", clean.joinToString(",") { it.name })
             .putString("persona", (clean.firstOrNull() ?: Persona.UNSET).name).apply()
     }

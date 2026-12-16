@@ -74,7 +74,7 @@ object BodyBasics {
     val tracks: StateFlow<Map<String, Set<Int>>> = _tracks.asStateFlow()
     @Volatile private var loaded = false
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) {
         if (loaded) return

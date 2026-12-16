@@ -21,8 +21,8 @@ object AppTelemetry {
     /** From HolyStepsApp.onCreate. Forgets the install id and any old sharing choice, so nothing can be sent later. */
     fun init(application: Application) {
         runCatching {
-            application.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
-            application.getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+            application.sealedPrefs(PREFS).edit().clear().apply()
+            application.sealedPrefs(SHARE_PREFS).edit().clear().apply()
         }
     }
 

@@ -22,7 +22,7 @@ object SermonReflection {
         "What is one thing you'll do about it this week?",
     )
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     /** Pure: listens to [sermonId] in the last 7 days, and on how many different days. */
     fun listens(uses: List<Habits.Use>, sermonId: String, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): Pair<Int, Int> {

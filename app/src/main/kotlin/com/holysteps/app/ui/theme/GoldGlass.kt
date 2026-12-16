@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.theme
 
+import com.holysteps.app.data.sealedPrefs
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,10 +35,10 @@ object GoldLook {
     private const val K_GOLD = "gold_glass"
     private val _on = MutableStateFlow<Boolean?>(null)
     val on: StateFlow<Boolean?> = _on.asStateFlow()
-    fun isOn(ctx: Context): Boolean = _on.value ?: ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun isOn(ctx: Context): Boolean = _on.value ?: ctx.applicationContext.sealedPrefs(PREFS)
         .getBoolean(K_GOLD, false).also { _on.value = it }
     fun set(ctx: Context, value: Boolean) {
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(K_GOLD, value).apply()
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putBoolean(K_GOLD, value).apply()
         _on.value = value
     }
 }

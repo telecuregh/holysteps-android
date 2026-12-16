@@ -120,7 +120,7 @@ object SafetyManager {
 
     /** The circle's invite as made when it was created or re-keyed (CODE-SECRET), or the code alone. */
     fun shareableInvite(code: String): String =
-        appContext?.let { com.holysteps.app.data.relay.RelayPrefs.of(it, PREFS).getString("invite", null) } ?: code
+        appContext?.let { com.holysteps.app.data.SealedPrefs.of(it, PREFS).getString("invite", null) } ?: code
 
     private suspend fun writeMyCard(cid: String) {
         val me = uid() ?: return
@@ -181,7 +181,7 @@ object SafetyManager {
         update { it.copy(circleId = "", ownerUid = "", sosActive = false, sosAt = 0, checkInPrompt = false, shareNext = false) }
     }
 
-    private fun saveInvite(invite: String) { appContext?.let { com.holysteps.app.data.relay.RelayPrefs.of(it, PREFS).edit().putString("invite", invite).apply() } }
+    private fun saveInvite(invite: String) { appContext?.let { com.holysteps.app.data.SealedPrefs.of(it, PREFS).edit().putString("invite", invite).apply() } }
 
     suspend fun createCircle(): SafetyResult {
         if (TeenMode.isTeen) return SafetyResult.Rejected(403, "teen_restricted", "Walk Safety isn't part of Teen Mode.")
@@ -196,7 +196,7 @@ object SafetyManager {
 
     /** The circle's invite (CODE-SECRET), ready to share; "code" in the answer. */
     suspend fun invite(): SafetyResult {
-        val inv = appContext?.let { com.holysteps.app.data.relay.RelayPrefs.of(it, PREFS).getString("invite", null) }
+        val inv = appContext?.let { com.holysteps.app.data.SealedPrefs.of(it, PREFS).getString("invite", null) }
             ?: return SafetyResult.Rejected(404, "no_invite", "Only the person who started the circle can invite. Ask them for the invite.")
         return SafetyResult.Ok(mapOf("code" to inv))
     }
@@ -482,12 +482,12 @@ object SafetyManager {
     fun setEmergencyNumber(raw: String): Boolean {
         if (raw.isBlank()) {
             // Cleared: no number, so Call opens the phone's dialer empty again.
-            appContext?.let { com.holysteps.app.data.relay.RelayPrefs.of(it, PREFS) }?.edit()?.putBoolean("emergencyNumberChosen", false)?.apply()
+            appContext?.sealedPrefs(PREFS)?.edit()?.putBoolean("emergencyNumberChosen", false)?.apply()
             update { it.copy(emergencyNumber = "") }
             return true
         }
         val n = SafetyLogic.cleanEmergencyNumber(raw) ?: return false
-        appContext?.let { com.holysteps.app.data.relay.RelayPrefs.of(it, PREFS) }?.edit()?.putBoolean("emergencyNumberChosen", true)?.apply()
+        appContext?.sealedPrefs(PREFS)?.edit()?.putBoolean("emergencyNumberChosen", true)?.apply()
         update { it.copy(emergencyNumber = n) }
         return true
     }
@@ -512,13 +512,13 @@ object SafetyManager {
     }
 
     private fun readOutbox(ctx: Context): List<SafetyOp> =
-        SafetyOutbox.decode(com.holysteps.app.data.relay.RelayPrefs.of(ctx, PREFS).getString(OUTBOX_KEY, "[]") ?: "[]")
+        SafetyOutbox.decode(ctx.sealedPrefs(PREFS).getString(OUTBOX_KEY, "[]") ?: "[]")
 
     @SuppressLint("ApplySharedPref")   // on purpose: an SOS must be on disk before anything tries to send it
     private fun writeOutbox(ctx: Context, ops: List<SafetyOp>) {
         val a = SafetyOutbox.encode(ops)
         // commit, not apply: an SOS must be on disk before anything tries to send it.
-        com.holysteps.app.data.relay.RelayPrefs.of(ctx, PREFS).edit().putString(OUTBOX_KEY, a).commit()
+        ctx.sealedPrefs(PREFS).edit().putString(OUTBOX_KEY, a).commit()
     }
 
     /** Adds a call to the outbox and starts sending. Returns its id (null if the app isn't set up yet). */
@@ -641,7 +641,7 @@ object SafetyManager {
     }
 
     private fun save(ctx: Context, l: SafetyLocal) {
-        com.holysteps.app.data.relay.RelayPrefs.of(ctx, PREFS).edit()
+        ctx.sealedPrefs(PREFS).edit()
             .putString("circleId", l.circleId).putString("ownerUid", l.ownerUid).putString("myName", l.myName)
             .putBoolean("sharing", l.sharing).putLong("shareStartedAt", l.shareStartedAt).putLong("shareUntil", l.shareUntil).putLong("dueAt", l.dueAt)
             .putBoolean("checkInPrompt", l.checkInPrompt).putString("promptKind", l.promptKind)
@@ -652,7 +652,7 @@ object SafetyManager {
     }
 
     private fun load(ctx: Context): SafetyLocal {
-        val p = com.holysteps.app.data.relay.RelayPrefs.of(ctx, PREFS)
+        val p = ctx.sealedPrefs(PREFS)
         return SafetyLocal(
             circleId = p.getString("circleId", "") ?: "", ownerUid = p.getString("ownerUid", "") ?: "", myName = p.getString("myName", "") ?: "",
             sharing = p.getBoolean("sharing", false), shareStartedAt = p.getLong("shareStartedAt", 0), shareUntil = p.getLong("shareUntil", 0), dueAt = p.getLong("dueAt", 0),

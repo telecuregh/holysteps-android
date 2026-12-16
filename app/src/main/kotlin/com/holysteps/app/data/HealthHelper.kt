@@ -67,7 +67,7 @@ object HealthHelper {
     private val _taken = MutableStateFlow<List<Taken>>(emptyList())
     val taken: StateFlow<List<Taken>> = _taken.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) {
         val p = prefs(ctx)

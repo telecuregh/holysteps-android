@@ -16,7 +16,7 @@ object LegacyArchive {
 
     data class Entry(val path: String, val group: String, val kind: String, val title: String, val text: String, val at: Long)
 
-    private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun p(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     /** [path]: the old document's path (one entry each, so saving twice changes nothing). [group]: "col/id" of the old group. */
     fun save(ctx: Context, path: String, group: String, kind: String, title: String, text: String, at: Long) {

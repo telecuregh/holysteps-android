@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import com.holysteps.app.data.lockLabel
 import com.holysteps.app.ui.premium.Text
 import android.content.Context
@@ -469,7 +470,7 @@ private fun SpiritIcon(id: Int, tint: Color, size: androidx.compose.ui.unit.Dp) 
 
 /** How you feel after you pray, kept on this phone, and how mood and heart rate variability compare on prayer days. */
 private object SpiritLog {
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("spirit_stress", Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs("spirit_stress")
     fun log(ctx: Context, m: SpiritMood) {
         val day = java.time.LocalDate.now().toString()
         val p = prefs(ctx)

@@ -27,7 +27,7 @@ object LocalIdentity {
         cached?.let { return it }
         synchronized(this) {
             cached?.let { return it }
-            val p = RelayPrefs.of(ctx, FILE)
+            val p = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
             val id = p.getString("id", null) ?: Vault.hex(Vault.randomBytes(10)).also { p.edit().putString("id", it).commit() }
             cached = id
             return id
@@ -36,7 +36,7 @@ object LocalIdentity {
 
     /** The seed for this phone's reader tags (one per mailbox, unlinkable across mailboxes). */
     fun readerSeed(ctx: Context): String {
-        val p = RelayPrefs.of(ctx, FILE)
+        val p = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
         return p.getString("seed", null) ?: Vault.hex(Vault.randomBytes(32)).also { p.edit().putString("seed", it).commit() }
     }
 }
@@ -477,7 +477,7 @@ object RelayGroups {
     /** Pending messages for each group, kept (sealed) until the server has them, so nothing written offline is lost. */
     object Outbox {
         private const val FILE = "hs_relay_outbox"
-        private fun p(ctx: Context) = RelayPrefs.of(ctx, FILE)
+        private fun p(ctx: Context) = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
         @Synchronized fun add(ctx: Context, gid: String, msg: JSONObject) {
             val a = runCatching { JSONArray(p(ctx).getString(gid, "[]")) }.getOrDefault(JSONArray())
             a.put(JSONObject().put("id", RelayCrypto.newItemId()).put("m", msg))

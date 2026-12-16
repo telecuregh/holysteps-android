@@ -53,7 +53,7 @@ object PlanReminder {
     fun sync(ctx: Context, endsAt: Long, planName: String, plans: Set<Plan> = emptySet(),
              source: PlanRenewal.Source = PlanRenewal.Source.OTHER) {
         val app = ctx.applicationContext
-        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = app.sealedPrefs(PREFS)
         val planKeys = plans.joinToString(",") { it.key }
         // Unchanged and still armed: nothing to do. (A restored phone has the saved end date but no alarm yet, so it
         // arms them; that used to return early and leave a restored phone without the reminder.)
@@ -67,14 +67,14 @@ object PlanReminder {
 
     /** The plans the armed reminder is for (empty for an older single plan or license). */
     internal fun savedPlans(ctx: Context): Set<Plan> {
-        val keys = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("plans", "").orEmpty().split(',')
+        val keys = ctx.sealedPrefs(PREFS).getString("plans", "").orEmpty().split(',')
         return Plan.entries.filter { it.key in keys }.toSet()
     }
 
     /** Arms both reminders again from the saved end date (after a reboot, restore or force-stop). */
     fun rearm(ctx: Context) {
         val app = ctx.applicationContext
-        arm(app, app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("ends_at", 0L))
+        arm(app, app.sealedPrefs(PREFS).getLong("ends_at", 0L))
     }
 
     private fun arm(app: Context, endsAt: Long) {
@@ -164,7 +164,7 @@ object PlanReminder {
      * ended (see [PlanRenewal.stillEnded]). Offline or signed out, it answers with no fresh copy.
      */
     internal suspend fun confirmEnded(ctx: Context, endsAt: Long): Boolean {
-        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = ctx.sealedPrefs(PREFS)
         val source = PlanRenewal.Source.of(prefs.getString("source", null))
         val plans = savedPlans(ctx)
         if (plans.isEmpty()) return true   // an older single plan or license: its date moves only on the server
@@ -180,7 +180,7 @@ object PlanReminder {
     /** A reminder came due. A plan can renew after it was set (another phone, the website, the store): before
      *  "ended" the account is read again, and the notice stays quiet if it renewed. */
     suspend fun fire(ctx: Context, endsAt: Long, kind: String) {
-        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = ctx.sealedPrefs(PREFS)
         if (prefs.getLong("ends_at", 0L) != endsAt) return          // renewed or changed since this was set
         if (kind == "ended") {
             if (!confirmEnded(ctx, endsAt)) return
@@ -189,7 +189,7 @@ object PlanReminder {
     }
 
     internal fun post(ctx: Context, endsAt: Long, kind: String) {
-        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = ctx.sealedPrefs(PREFS)
         if (prefs.getLong("ends_at", 0L) != endsAt) return          // renewed or changed since this was set
         val (title, body) = text(kind, prefs.getString("plan", null) ?: "HolySteps", endsAt,
             source = PlanRenewal.Source.of(prefs.getString("source", null)))

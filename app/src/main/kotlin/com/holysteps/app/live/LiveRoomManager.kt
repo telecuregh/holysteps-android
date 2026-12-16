@@ -1,5 +1,6 @@
 package com.holysteps.app.live
 
+import com.holysteps.app.data.sealedPrefs
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -682,7 +683,7 @@ object LiveRoomManager {
 /** Small per-phone choices for live rooms. */
 object LivePrefs {
     private const val FILE = "live_rooms"
-    private fun p(ctx: Context) = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private fun p(ctx: Context) = ctx.sealedPrefs(FILE)
     fun shareSteps(ctx: Context) = p(ctx).getBoolean("share_steps", true)
     fun setShareSteps(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("share_steps", on).apply()
     /** Whether "live now" alerts for this group are on (they are unless the person turned them off). */

@@ -2,7 +2,6 @@ package com.holysteps.app.data
 
 import android.content.Context
 import com.holysteps.app.data.net.Net
-import com.holysteps.app.data.relay.RelayPrefs
 import com.holysteps.app.firebase.LicenseRedeemResult
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,7 +37,7 @@ object EntStore {
     const val OFFLINE_GRACE_MS = 3L * 86_400_000L
     const val GRANT_MS = 8L * 86_400_000L - 3_600_000L
 
-    private fun p(ctx: Context) = RelayPrefs.of(ctx, FILE)
+    private fun p(ctx: Context) = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
 
     // ── Google Play ─────────────────────────────────────────────────────────
 
@@ -236,7 +235,7 @@ object EntStore {
  */
 object ContentPass {
     private const val FILE = "hs_content_pass"
-    private fun p(ctx: Context) = RelayPrefs.of(ctx, FILE)
+    private fun p(ctx: Context) = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
 
     fun put(ctx: Context, pass: String, exp: Long) { p(ctx).edit().putString("pass", pass).putLong("exp", exp).apply() }
     fun forget(ctx: Context) { p(ctx).edit().clear().apply() }
@@ -251,7 +250,7 @@ object ContentPass {
     suspend fun get(ctx: Context): String? {
         cached(ctx)?.let { return it }
         if (KidsMode.active) return null
-        val pr = RelayPrefs.of(ctx, "hs_entitlements")
+        val pr = com.holysteps.app.data.SealedPrefs.of(ctx, "hs_entitlements")
         val play = runCatching { JSONArray(pr.getString("play", "[]")) }.getOrDefault(JSONArray())
         for (i in 0 until play.length()) {
             val o = play.optJSONObject(i) ?: continue

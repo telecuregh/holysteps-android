@@ -1,5 +1,6 @@
 package com.holysteps.app.i18n
 
+import com.holysteps.app.data.sealedPrefs
 import android.content.Context
 import org.json.JSONObject
 import java.util.Locale
@@ -68,13 +69,13 @@ object I18n {
     }
 
     fun choice(ctx: Context): Choice {
-        val k = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_CHOICE, null)
+        val k = ctx.sealedPrefs(PREFS).getString(K_CHOICE, null)
         return Choice.entries.firstOrNull { it.key == k } ?: Choice.SYSTEM
     }
 
     /** False only before the first-run language question has been answered. */
     fun hasExplicitChoice(ctx: Context): Boolean =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(K_CHOICE)
+        ctx.sealedPrefs(PREFS).contains(K_CHOICE)
 
     /** Best supported choice for the phone, shown as the first-run recommendation. */
     fun suggestedChoice(phoneTag: String = Locale.getDefault().toLanguageTag()): Choice =
@@ -82,7 +83,7 @@ object I18n {
 
     /** Saves the choice. The caller restarts the activity so every screen redraws in the new language. */
     fun setChoice(ctx: Context, c: Choice) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(K_CHOICE, c.key).commit()
+        ctx.sealedPrefs(PREFS).edit().putString(K_CHOICE, c.key).commit()
         init(ctx)
     }
 

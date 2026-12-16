@@ -55,7 +55,7 @@ object MorningStretch {
     /** True once the stretch was opened this morning (Home stops offering it). */
     val openedToday: StateFlow<Boolean> = _openedToday.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) {
         val p = prefs(ctx)

@@ -37,7 +37,7 @@ object WorkoutReadiness {
     fun mayStart(status: Status, doneAtMs: Long, nowMs: Long): Boolean =
         (status == Status.CLEAR || status == Status.DOCTOR_OK) && nowMs - doneAtMs < YEAR_MS
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("readiness", Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs("readiness")
     fun status(ctx: Context): Status = runCatching { Status.valueOf(prefs(ctx).getString("status", "NOT_DONE")!!) }.getOrDefault(Status.NOT_DONE)
     fun doneAt(ctx: Context): Long = prefs(ctx).getLong("at", 0L)
     fun mayStart(ctx: Context): Boolean = mayStart(status(ctx), doneAt(ctx), System.currentTimeMillis())

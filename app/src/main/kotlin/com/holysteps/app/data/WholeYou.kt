@@ -89,7 +89,7 @@ object WholeYou {
     private const val PREFS = "whole_you"
 
     fun keepWatchHistory(ctx: Context, s: com.holysteps.app.health.HealthSnapshot) {
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         val sleep = parseMap(LocalCrypto.openString(p.getString("sleep", null))) + s.sleepByDay.filterValues { it > 0 }
         val rhr = parseMap(LocalCrypto.openString(p.getString("rhr", null))) + s.restingHrByDay.filterValues { it in 30..150 }
         val cut = LocalDate.now().minusDays(120).toString()
@@ -98,11 +98,11 @@ object WholeYou {
     }
 
     fun watchHistory(ctx: Context): Pair<Map<String, Int>, Map<String, Int>> {
-        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = ctx.applicationContext.sealedPrefs(PREFS)
         return parseMap(LocalCrypto.openString(p.getString("sleep", null))) to parseMap(LocalCrypto.openString(p.getString("rhr", null)))
     }
 
-    fun clear(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+    fun clear(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS).edit().clear().apply()
 
     private fun parseMap(raw: String?): Map<String, Int> = raw.orEmpty().split("|").mapNotNull {
         val i = it.indexOf('='); if (i <= 0) null else it.substring(i + 1).toIntOrNull()?.let { v -> it.substring(0, i) to v }

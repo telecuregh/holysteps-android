@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,7 +29,7 @@ import java.time.LocalDate
  */
 object PregTools {
     private const val PREFS = "preg_tools"
-    private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun p(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     /** Kick sessions: "date,minutes" for the time it took to reach 10 movements. */
     fun kicks(ctx: Context): List<Pair<String, Int>> = (com.holysteps.app.data.LocalCrypto.openString(p(ctx).getString("kicks", "")) ?: "").split(";").mapNotNull { e -> e.split(",").takeIf { it.size == 2 }?.let { it[1].toIntOrNull()?.let { m -> it[0] to m } } }

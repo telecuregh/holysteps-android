@@ -45,9 +45,9 @@ object MyMusicStore {
     private const val PREFS = "my_music"
     private const val KEY = "tracks"
 
-    fun load(ctx: Context): List<MyTrack> = parseMyTracks(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
+    fun load(ctx: Context): List<MyTrack> = parseMyTracks(ctx.sealedPrefs(PREFS).getString(KEY, null))
 
     fun save(ctx: Context, tracks: List<MyTrack>) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, myTracksToJson(tracks)).apply()
+        ctx.sealedPrefs(PREFS).edit().putString(KEY, myTracksToJson(tracks)).apply()
     }
 }

@@ -37,7 +37,7 @@ object MealWalk {
     private val _settings = MutableStateFlow(DEFAULT)
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) { _settings.value = load(ctx) }
 

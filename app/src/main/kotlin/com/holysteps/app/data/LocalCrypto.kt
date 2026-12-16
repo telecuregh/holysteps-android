@@ -18,6 +18,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okio.Buffer
 import okio.BufferedSink
@@ -175,10 +176,29 @@ internal object SealedStores {
                 scope = scope,
             )
             UnreadableCopy.recoverInto(store, file, scope)
+            sealIfPlain(store, file, scope)
             store
         }
     }
 }
+
+/**
+ * A file still in the older plain format is only sealed when it is next written, which for a store nobody touches could
+ * be never: write it once now (a marker key forces the write; DataStore skips writes that change nothing).
+ */
+private fun sealIfPlain(store: DataStore<Preferences>, file: File, scope: CoroutineScope) {
+    scope.launch {
+        runCatching {
+            if (!file.isFile || file.length() == 0L) return@runCatching
+            val head = file.inputStream().use { s -> ByteArray(minOf(file.length(), 64L).toInt()).also { s.read(it) } }
+            if (LocalCrypto.isSealed(head) || head.size < 4 || head.copyOfRange(0, 4).contentEquals("HSE1".toByteArray())) return@runCatching
+            store.data.first()   // read (and so moved into memory) before the write
+            store.edit { it[SEALED_MARK] = (it[SEALED_MARK] ?: 0) + 1 }
+        }
+    }
+}
+
+private val SEALED_MARK = androidx.datastore.preferences.core.intPreferencesKey("__sealed_once")
 
 /** Retrying for [LocalCrypto]; kept apart from the Keystore so it can be tested on a computer. */
 internal object CryptoRetry {

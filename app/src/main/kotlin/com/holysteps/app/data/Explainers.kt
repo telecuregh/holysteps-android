@@ -226,6 +226,6 @@ object PledgeWords {
 /** Remembers which explainers were already shown so each pops up once only. */
 object ExplainerSeen {
     private const val PREFS = "hs_explainers"
-    fun has(ctx: Context, id: String): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(id, false)
-    fun mark(ctx: Context, id: String) { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(id, true).apply() }
+    fun has(ctx: Context, id: String): Boolean = ctx.sealedPrefs(PREFS).getBoolean(id, false)
+    fun mark(ctx: Context, id: String) { ctx.sealedPrefs(PREFS).edit().putBoolean(id, true).apply() }
 }

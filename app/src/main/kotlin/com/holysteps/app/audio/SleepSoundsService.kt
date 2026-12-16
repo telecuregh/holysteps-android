@@ -1,5 +1,6 @@
 package com.holysteps.app.audio
 
+import com.holysteps.app.data.sealedPrefs
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
@@ -43,12 +44,12 @@ object SleepSoundStore {
     val trackingFlow: StateFlow<SleepSounds.Tracking?> = _tracking.asStateFlow()
 
     /** What to count. Coughs and snoring on by default; changed on the card, used from the next time listening starts. */
-    fun tracking(ctx: Context): SleepSounds.Tracking = _tracking.value ?: ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let {
+    fun tracking(ctx: Context): SleepSounds.Tracking = _tracking.value ?: ctx.sealedPrefs(PREFS).let {
         SleepSounds.Tracking(it.getBoolean(K_COUGH, true), it.getBoolean(K_SNORE, true), it.getBoolean(K_WHEEZE, false), it.getBoolean(K_TALK, true))
     }.also { _tracking.value = it }
 
     fun setTracking(ctx: Context, t: SleepSounds.Tracking) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        ctx.sealedPrefs(PREFS).edit()
             .putBoolean(K_COUGH, t.coughs).putBoolean(K_SNORE, t.snoring).putBoolean(K_WHEEZE, t.wheezing).putBoolean(K_TALK, t.talking).apply()
         _tracking.value = t
     }
@@ -57,8 +58,8 @@ object SleepSoundStore {
      * Whether a few seconds of each cough/snore are saved on the phone so the person can play them back. Off by
      * default: unless the person turns it on, audio is only ever processed in memory and never written anywhere.
      */
-    fun saveClips(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(K_SAVE, false)
-    fun setSaveClips(ctx: Context, on: Boolean) { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(K_SAVE, on).apply() }
+    fun saveClips(ctx: Context): Boolean = ctx.sealedPrefs(PREFS).getBoolean(K_SAVE, false)
+    fun setSaveClips(ctx: Context, on: Boolean) { ctx.sealedPrefs(PREFS).edit().putBoolean(K_SAVE, on).apply() }
 
     /** Folder on the phone where the short clips live. Never leaves the device. */
     fun clipsDir(ctx: Context): java.io.File = java.io.File(ctx.applicationContext.filesDir, CLIP_DIR).apply { mkdirs() }
@@ -67,7 +68,7 @@ object SleepSoundStore {
     @Synchronized fun deleteClip(ctx: Context, path: String) {
         runCatching { java.io.File(path).delete() }
         val list = load(ctx).map { n -> if (n.clips.any { it.path == path }) n.copy(clips = n.clips.filterNot { it.path == path }) else n }
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, SleepSounds.serialize(list)).apply()
+        ctx.sealedPrefs(PREFS).edit().putString(KEY, SleepSounds.serialize(list)).apply()
         _nights.value = list
     }
 
@@ -75,7 +76,7 @@ object SleepSoundStore {
     @Synchronized fun clearClips(ctx: Context) {
         runCatching { clipsDir(ctx).listFiles()?.forEach { it.delete() } }
         val list = load(ctx).map { it.copy(clips = emptyList()) }
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, SleepSounds.serialize(list)).apply()
+        ctx.sealedPrefs(PREFS).edit().putString(KEY, SleepSounds.serialize(list)).apply()
         _nights.value = list
     }
 
@@ -89,18 +90,18 @@ object SleepSoundStore {
     val nights: StateFlow<List<SleepSounds.Night>?> = _nights.asStateFlow()
 
     fun load(ctx: Context): List<SleepSounds.Night> =
-        _nights.value ?: SleepSounds.parse(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)).also { _nights.value = it }
+        _nights.value ?: SleepSounds.parse(ctx.sealedPrefs(PREFS).getString(KEY, null)).also { _nights.value = it }
 
     @Synchronized fun add(ctx: Context, n: SleepSounds.Night) {
         if (n.minutes < SleepSounds.MIN_MINUTES) return
         val list = (load(ctx) + n).takeLast(SleepSounds.MAX_NIGHTS)
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, SleepSounds.serialize(list)).apply()
+        ctx.sealedPrefs(PREFS).edit().putString(KEY, SleepSounds.serialize(list)).apply()
         _nights.value = list
     }
 
     fun clear(ctx: Context) {
         runCatching { clipsDir(ctx).listFiles()?.forEach { it.delete() } }
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).apply()
+        ctx.sealedPrefs(PREFS).edit().remove(KEY).apply()
         _nights.value = emptyList()
     }
 
@@ -276,7 +277,7 @@ class SleepSoundsService : Service() {
     /** Minimal 16-bit PCM mono WAV writer, so a saved clip plays in any media player. */
     private fun writeWavFile(file: java.io.File, data: ShortArray, sampleRate: Int) {
         val byteLen = data.size * 2
-        java.io.FileOutputStream(file).use { fos ->
+        java.io.ByteArrayOutputStream(44 + byteLen).also { fos ->
             val h = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             h.put("RIFF".toByteArray()); h.putInt(36 + byteLen); h.put("WAVE".toByteArray())
             h.put("fmt ".toByteArray()); h.putInt(16); h.putShort(1.toShort()); h.putShort(1.toShort())
@@ -286,7 +287,7 @@ class SleepSoundsService : Service() {
             val bb = java.nio.ByteBuffer.allocate(byteLen).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             for (s in data) bb.putShort(s)
             fos.write(bb.array())
-        }
+        }.toByteArray().let { com.holysteps.app.data.SealedFiles.write(file, it) }   // encrypted on the phone
     }
 
     private fun finishNight() {

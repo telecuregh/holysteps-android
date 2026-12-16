@@ -12,7 +12,6 @@ import com.holysteps.app.data.relay.RelayApi
 import com.holysteps.app.data.relay.RelayCrypto
 import com.holysteps.app.data.relay.RelayGroups
 import com.holysteps.app.data.relay.RelayModel
-import com.holysteps.app.data.relay.RelayPrefs
 import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,7 +39,7 @@ object LocalOnlyMigration {
 
     enum class Step { NOT_NEEDED, PULLED, DELETED, DONE }
 
-    private fun p(ctx: Context) = RelayPrefs.of(ctx, FILE)
+    private fun p(ctx: Context) = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
     fun done(ctx: Context): Boolean = p(ctx).getBoolean(K_DONE, false)
 
     /** Pure: what the export answer means. 410 (or an empty export) = the server already holds nothing. Tested. */
@@ -99,6 +98,19 @@ object LocalOnlyMigration {
         signOutForGood(app)
         p(app).edit().putBoolean(K_DONE, true).putString("notice", MOVED_NOTICE).putLong("at", System.currentTimeMillis()).commit()
         return Step.DONE
+    }
+
+    /**
+     * Firestore is used only for the one-time pull. It must never keep community data in its plain on-disk cache:
+     * memory cache only, set before anything else touches Firestore, and any cache an older version left is cleared.
+     */
+    fun memoryOnlyFirestore() {
+        runCatching {
+            val db = FirebaseFirestore.getInstance()
+            db.firestoreSettings = com.google.firebase.firestore.FirebaseFirestoreSettings.Builder()
+                .setLocalCacheSettings(com.google.firebase.firestore.MemoryCacheSettings.newBuilder().build()).build()
+            db.clearPersistence()   // allowed before first use; removes an older version's plain cache
+        }
     }
 
     private suspend fun signOutForGood(app: Context) {
@@ -320,7 +332,7 @@ object LocalOnlyMigration {
 
 /** An accountability pair's shares were sealed with the member's old uid in their context; this keeps the mapping. */
 object PairIdAlias {
-    private fun p(ctx: Context) = RelayPrefs.of(ctx, "hs_pair_alias")
+    private fun p(ctx: Context) = com.holysteps.app.data.SealedPrefs.of(ctx, "hs_pair_alias")
     fun put(ctx: Context, pairId: String, oldUid: String, newId: String) { p(ctx).edit().putString("$pairId|$newId", oldUid).apply() }
     fun old(ctx: Context, pairId: String, id: String): String? = p(ctx).getString("$pairId|$id", null)
 }

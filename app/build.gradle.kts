@@ -36,6 +36,8 @@ fun releaseCertSha256(): String = try {
 } catch (_: Exception) { "" }
 
 android {
+    // Encrypted SharedPreferences core, shared with the watch app (SealedStore.kt).
+    sourceSets["main"].kotlin.srcDir("src/sealedcore/kotlin")
     namespace = "com.holysteps.app"
     compileSdk = 36
 

@@ -1,5 +1,6 @@
 package com.holysteps.app.blocker
 
+import com.holysteps.app.data.sealedPrefs
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -144,7 +145,7 @@ object SiteBlocker {
         FreedomStore.init(ctx)
         if (withTimeoutOrNull(10_000) { FreedomStore.ready.first { it } } != true) return
         val s = FreedomStore.state.value.block
-        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = ctx.sealedPrefs(PREFS)
         if (!s.enabled) { cancelWatchdog(ctx); prefs.edit().clear().apply(); return }
         val now = System.currentTimeMillis()
         if (!DnsVpnService.running.value && !s.revoked) {

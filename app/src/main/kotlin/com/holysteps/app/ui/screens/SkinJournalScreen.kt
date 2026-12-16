@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.sealedPrefs
 import com.holysteps.app.ui.premium.Text
 import android.content.Context
 import android.graphics.Bitmap
@@ -51,11 +52,11 @@ object SkinStore {
 
     fun dir(ctx: Context) = File(ctx.filesDir, "skin").apply { mkdirs() }
     fun load(ctx: Context): List<SkinJournal.Entry> = entries.value
-        ?: SkinJournal.parse(com.holysteps.app.data.LocalCrypto.openString(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)))
+        ?: SkinJournal.parse(com.holysteps.app.data.LocalCrypto.openString(ctx.sealedPrefs(PREFS).getString(KEY, null)))
             .filter { File(dir(ctx), it.file).exists() }.also { entries.value = it }
 
     fun save(ctx: Context, list: List<SkinJournal.Entry>) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, com.holysteps.app.data.LocalCrypto.sealString(SkinJournal.serialize(list))).apply()
+        ctx.sealedPrefs(PREFS).edit().putString(KEY, com.holysteps.app.data.LocalCrypto.sealString(SkinJournal.serialize(list))).apply()
         entries.value = list
     }
 

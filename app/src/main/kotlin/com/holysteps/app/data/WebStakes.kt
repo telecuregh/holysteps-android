@@ -31,7 +31,7 @@ object WebStakes {
     fun adult(birthYear: Int, thisYear: Int = java.time.LocalDate.now().year): Boolean =
         birthYear in 1900..thisYear && thisYear - birthYear >= MIN_AGE
 
-    private fun prefs(ctx: android.content.Context) = ctx.applicationContext.getSharedPreferences("stakes", android.content.Context.MODE_PRIVATE)
+    private fun prefs(ctx: android.content.Context) = ctx.applicationContext.sealedPrefs("stakes")
     /** The birth year given before the first stake (0 = not asked yet). */
     fun ageYear(ctx: android.content.Context): Int = prefs(ctx).getInt("age_year", 0)
     fun setAgeYear(ctx: android.content.Context, year: Int) { prefs(ctx).edit().putInt("age_year", year).apply() }

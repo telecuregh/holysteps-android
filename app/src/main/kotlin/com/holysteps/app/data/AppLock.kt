@@ -1,7 +1,6 @@
 package com.holysteps.app.data
 
 import android.content.Context
-import com.holysteps.app.data.relay.RelayPrefs
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
@@ -22,7 +21,7 @@ object AppLock {
     @Volatile var backgroundAt = 0L
     val locked = kotlinx.coroutines.flow.MutableStateFlow(false)
 
-    private fun p(ctx: Context) = RelayPrefs.of(ctx, FILE)
+    private fun p(ctx: Context) = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
 
     fun enabled(ctx: Context): Boolean = mode(ctx) != null
     fun mode(ctx: Context): String? = p(ctx).getString("mode", null)

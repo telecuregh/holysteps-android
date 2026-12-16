@@ -59,7 +59,7 @@ object DeclarationPlanner {
     private val _plans = MutableStateFlow<Map<Slot, ListenPlanner.Plan>>(emptyMap())
     val plans: StateFlow<Map<Slot, ListenPlanner.Plan>> = _plans.asStateFlow()
 
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
     fun init(ctx: Context) {
         val p = prefs(ctx)
