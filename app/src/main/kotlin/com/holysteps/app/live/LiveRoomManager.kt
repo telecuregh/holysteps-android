@@ -162,10 +162,8 @@ object LiveRoomManager {
         init(ctx)
         LiveRules.problem(title, startAt, System.currentTimeMillis())?.let { return CreateOutcome.Failed(it) }
         val body = LiveApi.body("create", group).put("kind", kind.code).put("openMic", openMic)
-        // A sealed group's title goes sealed (the server stores only "Live room" and the box); an old group's as typed.
-        val sealedTitle = if (group.sealed) LiveSealedTitle.seal(ctx, group.id, LiveRules.cleanTitle(title)) else null
-        if (sealedTitle != null) body.put("title", "Live room").put("kid", sealedTitle.first).put("box", sealedTitle.second)
-        else body.put("title", LiveRules.cleanTitle(title))
+        // The title stays in the group's end-to-end encrypted state; the server never sees it.
+        body.put("title", LiveRules.cleanTitle(title))
         if (startAt > 0) body.put("startAt", startAt)
         if (startAt == 0L && _ui.value.inRoom) leave()
         return when (val r = LiveApi.call(body)) {

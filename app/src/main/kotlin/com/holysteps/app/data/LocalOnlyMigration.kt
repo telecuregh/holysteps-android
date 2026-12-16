@@ -73,7 +73,7 @@ object LocalOnlyMigration {
             val (code, body) = if (token == null) (401 to "") else runCatching { bearerPost("v2/migrate/export", token) }.getOrElse { null to "" }
             when (exportOutcome(code, body)) {
                 Export.PURGED -> return finishPurged(app)
-                Export.RETRY -> return Step.NOT_NEEDED
+                Export.RETRY -> { ErrorLog.record("migrate_export_${code ?: 0}"); return Step.NOT_NEEDED }
                 Export.SAVED -> {
                     val f = java.io.File(app.filesDir, "server-export.hsx")
                     LocalCrypto.writeText(f, body)

@@ -62,6 +62,8 @@ android {
         // Signing certificates the app accepts. Google Play re-signs apps: put Play's "App signing key certificate"
         // SHA-256 (Play Console → Test and release → App integrity) in local.properties as PLAY_SIGNING_SHA256.
         buildConfigField("String", "SIGNING_SHA256", "\"${releaseCertSha256()}\"")
+        // Play Billing's licensing key (base64 RSA public key) for checking purchase signatures on the phone.
+        buildConfigField("String", "PLAY_LICENSE_KEY", "\"${localProps.getProperty("PLAY_LICENSE_KEY", "").filter { it.isLetterOrDigit() || it == '+' || it == '/' || it == '=' }}\"")
         buildConfigField("String", "PLAY_SIGNING_SHA256", "\"${localProps.getProperty("PLAY_SIGNING_SHA256", "").filter { it.isLetterOrDigit() || it == ':' || it == ',' }}\"")
 
         // No AI keys in any build: chat goes only through HolySteps' server (AiProxy), which holds the keys.

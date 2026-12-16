@@ -30,14 +30,13 @@ object AiAvailability {
     fun message(b: Block): String = when (b) { Block.TEEN, Block.KIDS -> TEEN_BODY; Block.PLAN -> PLAN_BODY }
 }
 
-/** The in-app AI disclosure (Profile and the Privacy summary): accurate to what this version and the server do. */
+/**
+ * The in-app AI disclosure (owner, Dec 15): one neutral line on the Privacy screen and in the policy. The app never
+ * names an AI provider; the chat screen shows no provider text.
+ */
 object AiDisclosure {
-    const val SENDS = "AI chat sends only what you type, through HolySteps' server, to one of our AI providers (OpenAI, Google (Gemini), xAI (Grok), and Groq). No name, profile, steps or health information goes with it."
-    /** The provider HolySteps uses today (the iPhone app's free-tier note). */
-    const val PROVIDER_NOW = "Right now HolySteps uses Gemini's free tier, so Google may keep what is sent and use it to improve its services, and people at Google may read it. Don't type anything you want to keep private."
+    const val NEUTRAL = "AI chat is sent to our AI provider to answer you. HolySteps doesn't keep it."
     const val ON_PHONE = "Daily notes, coach notes, journal reflections and the walk check are written on your phone and are never sent."
-    /** Connecticut (CTDPA) and similar laws: whether personal data trains large language models. */
-    const val TRAINING = "HolySteps doesn't use your personal data to train AI or large language models. What you type in chat may be used by the AI provider to improve its models, as described above."
 
-    fun lines(): List<String> = listOf(SENDS, PROVIDER_NOW, ON_PHONE, TRAINING)
+    fun lines(): List<String> = listOf(NEUTRAL)
 }

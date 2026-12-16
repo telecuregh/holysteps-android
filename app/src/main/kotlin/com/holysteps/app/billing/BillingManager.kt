@@ -129,6 +129,8 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     /** Play plans held now other than Complete (launchPlanPurchase replaces at most one of them when buying Complete). */
     /** Whether each plan bought through Play on this Google account renews by itself (Play's own isAutoRenewing). */
     @Volatile var playRenews: Map<com.holysteps.app.data.Plan, Boolean> = emptyMap()
+    /** Purchase tokens whose Play signature checked out on this phone (PlaySignature). */
+    @Volatile var signedTokens: Set<String> = emptySet()
         private set
 
     fun ownedSinglePlanCount(): Int = ownedPlans.keys.count { it != "plan_complete" }
@@ -370,6 +372,10 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     }
 
     private fun handlePurchase(purchase: Purchase, announcePremium: Boolean = true, fromRestore: Boolean = false) {
+        if (PlaySignature.verify(purchase.originalJson, purchase.signature)) {
+            signedTokens = signedTokens + purchase.purchaseToken
+            runCatching { com.holysteps.app.data.EntStore.noteOrder(appContext, purchase.orderId) }
+        } else com.holysteps.app.data.ErrorLog.record("play_signature_unverified", appContext)
         when (purchase.purchaseState) {
             Purchase.PurchaseState.PENDING -> {
                 scope.launch { _events.emit(PurchaseEvent.Pending) }

@@ -38,7 +38,7 @@ private val MindFreeGreen = Color(0xFFE2BE76)   // one accent: gold (was green)
 private fun hubTint(hub: String) = if (hub == "men") Color(0xFF8B5CF6) else Color(0xFFF472B6)
 private fun hubFeature(hub: String) = if (hub == "men") Feature.MENS_MIND_AUDIO else Feature.WOMEN_MIND_AUDIO
 private fun hubReason(hub: String) = if (hub == "men") PaywallReason.MENS_MIND_AUDIO else PaywallReason.WOMEN_MIND_AUDIO
-private fun hubPlan(hub: String) = if (hub == "men") "Wellness plan" else "Cycle plan"
+private fun hubPlan(hub: String) = if (hub == "men") "Wellness plan" else "Women's Wellness plan"
 
 /** Grace's real pace on these recordings is about 200 words a minute, plus the written pauses. */
 private fun mindMinutes(j: SanctuaryJourney): String {

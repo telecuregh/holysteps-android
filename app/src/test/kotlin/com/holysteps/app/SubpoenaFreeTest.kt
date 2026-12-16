@@ -383,13 +383,11 @@ class SubpoenaFreeTest {
         assertTrue(legal.contains("New app versions don't record who wrote an anonymous post"))
     }
 
-    @Test fun aiProvidersMatchTheWebsite() {
-        // The website's privacy page: "OpenAI, Google (Gemini), xAI (Grok), and Groq".
-        val list = "OpenAI, Google (Gemini), xAI (Grok), and Groq"
-        assertTrue(src("data/LegalText.kt").contains(list))
-        assertTrue(src("data/AiAvailability.kt").contains(list))
-        assertFalse(src("data/LegalText.kt").contains("(Google Gemini and Groq)"))
-        assertFalse(src("data/AiHealthContext.kt").contains("(Google Gemini or Groq"))
+    @Test fun theAppNamesNoAiProvider() {
+        // Owner (Dec 15): the app never names an AI provider; one neutral line only.
+        val all = main("").walkTopDown().filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+        for (name in listOf("OpenAI", "Gemini", "Groq", "xAI", "Grok)")) assertFalse(name, all.contains(name))
+        assertTrue(src("data/LegalText.kt").contains("AiDisclosure.NEUTRAL"))
     }
 
     @Test fun ownOldCommentsAndNotesAreKeptOnThePhone() {

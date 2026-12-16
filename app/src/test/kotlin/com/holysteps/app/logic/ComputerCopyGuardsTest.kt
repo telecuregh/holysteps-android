@@ -83,7 +83,10 @@ class ComputerCopyGuardsTest {
     }
 
     @Test fun tradeMarkedPlanNamesStayRenamed() {
-        assertEquals("Cycle", Plan.CYCLE.displayName)
+        // Owner decision (Dec 15): the Cycle plan is shown as "Women's Wellness" everywhere (product ids unchanged).
+        assertEquals("Women's Wellness", Plan.CYCLE.displayName)
+        assertEquals("Women's Wellness", Plan.CYCLE.calmName)
+        assertEquals("plan_cycle", com.holysteps.app.billing.PlayPlans.forItem(WebStore.ALL_ITEMS.first { it.plans == setOf(Plan.CYCLE) && it.seats == 1 && it.term == WebStore.Term.MONTH })?.first)
         assertFalse(src("navigation/Navigation.kt").contains("\"Women's Health\"") || src("navigation/Navigation.kt").contains("Screen(\"cycle\", \"Women\")"))
     }
 }

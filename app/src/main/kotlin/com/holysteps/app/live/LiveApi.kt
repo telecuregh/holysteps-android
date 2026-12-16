@@ -60,36 +60,150 @@ object LiveApi {
         return j
     }
 
+    // ── Link-based rooms (server rooms.ts; RELAY-API "Live Rooms") ─────────────────────────────────────────────
+    // The room's link (rc + hp) lives in the group's sealed state "room:<rid>", so only members can join. The host's
+    // P-256 private key stays sealed on the host's phone. Speaker grants travel in the group's sealed state too.
+
+    private fun b64u(b: ByteArray) = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(b)
+
+    /** Pure (tested): the LiveKit room name the server derives from the link. */
+    fun roomName(rc: String, hp: String): String =
+        "hs_" + java.security.MessageDigest.getInstance("SHA-256").digest("hs-room-v1|$rc|$hp".toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }.take(40)
+
+    private fun sign(priv: java.security.PrivateKey, text: String): String =
+        b64u(java.security.Signature.getInstance("SHA256withECDSA").run { initSign(priv); update(text.toByteArray(Charsets.US_ASCII)); sign() })
+
+    /** Pure (tested): the host's proof for today (UTC). */
+    fun proof(priv: java.security.PrivateKey, room: String, day: String): String = sign(priv, "hs-room-host|$room|$day")
+
+    /** Pure (tested): a speaker grant, valid for [ms] (at most 6 hours). */
+    fun grant(priv: java.security.PrivateKey, room: String, exp: Long): String {
+        val first = b64u(JSONObject().put("v", 1).put("k", "speak").put("room", room).put("exp", exp).toString().toByteArray(Charsets.UTF_8))
+        return first + "." + sign(priv, first)
+    }
+
+    private fun hostPrefs(ctx: android.content.Context) = ctx.applicationContext.sealedPrefsCompat("hs_live_host")
+    private fun android.content.Context.sealedPrefsCompat(n: String) = com.holysteps.app.data.SealedPrefs.of(this, n)
+
+    private fun hostKey(ctx: android.content.Context, rid: String): java.security.PrivateKey? = runCatching {
+        val s = hostPrefs(ctx).getString(rid, null) ?: return null
+        java.security.KeyFactory.getInstance("EC").generatePrivate(java.security.spec.PKCS8EncodedKeySpec(java.util.Base64.getDecoder().decode(s)))
+    }.getOrNull()
+
+    private fun today() = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString()
+
+    private suspend fun post(route: String, body: JSONObject, pass: String? = null): Pair<Int, JSONObject>? {
+        val app = com.holysteps.app.HolyStepsApp.instance
+        val headers = HashMap(com.holysteps.app.data.net.Net.APP_VERSION)
+        com.holysteps.app.data.relay.IntegrityPass.get(app)?.let { headers["X-HS-Integrity"] = it }
+        if (pass != null) headers["X-HS-Pass"] = pass
+        val r = try { com.holysteps.app.data.net.Net.post("v2/rooms/$route", body.toString(), headers) } catch (e: CancellationException) { throw e } catch (_: Exception) { return null }
+        return r.code to (try { JSONObject(r.body) } catch (_: Exception) { JSONObject() })
+    }
+
+    private fun rejected(code: Int, j: JSONObject): LiveResult = when {
+        code == 503 -> LiveResult.Rejected(code, j.optString("code", "not_configured"), "Live rooms aren't available right now.", j)
+        code == 402 -> LiveResult.Rejected(code, "plan", "Live rooms come with a paid plan.", j)
+        code >= 500 -> LiveResult.Offline
+        else -> LiveResult.Rejected(code, j.optString("code"), "Something went wrong. Try again.", j)
+    }
+
     /**
-     * Local-only (contract 6.7): `POST v2/rooms` with the group's relay mailbox and live capability instead of a
-     * sign-in. The server checks the capability, gives a LiveKit token with a random identity and keeps the room only
-     * while it runs. When the answer carries the room's state, it goes to the group (sealed) so members see it listed.
+     * The room actions the app uses (create, start, cancel, join, hand, invite, mute, remove, end), mapped onto
+     * `v2/rooms/token`, `v2/rooms/admin` and `v2/rooms/end`. No sign-in, no member list on the server.
      */
     suspend fun call(body: JSONObject): LiveResult = withContext(Dispatchers.IO) {
         val app = com.holysteps.app.HolyStepsApp.instance
         val gid = body.optString("gid")
-        val box = com.holysteps.app.data.relay.RelayGroups.get(app, gid)?.let { com.holysteps.app.data.relay.RelayGroups.box(app, it) }
-            ?: return@withContext LiveResult.Rejected(404, "no_group", "This group isn't on this phone yet. Open it once and try again.", JSONObject())
-        val out = JSONObject(body.toString()).apply { remove("gid"); remove("gt"); remove("lgt"); remove("lgid") }
-            .put("mb", box.mb).put("l", box.live).put("me", com.holysteps.app.data.relay.LocalIdentity.id(app))
-        val headers = HashMap<String, String>()
-        com.holysteps.app.data.relay.IntegrityPass.get(app)?.let { headers["X-HS-Integrity"] = it }
-        val r = try { com.holysteps.app.data.net.Net.post("v2/rooms", out.toString(), headers) } catch (e: CancellationException) { throw e } catch (_: Exception) { return@withContext LiveResult.Offline }
-        val json = try { JSONObject(r.body) } catch (_: Exception) { JSONObject() }
-        when {
-            r.code in 200..299 -> {
-                json.optJSONObject("room")?.let { room ->
-                    val rid = json.optString("rid").ifBlank { body.optString("rid") }
-                    if (rid.isNotBlank()) runCatching { com.holysteps.app.firebase.SealedGroups(app).setState(gid, "room:$rid", room, 1.0) }
-                }
-                LiveResult.Ok(json)
+        val groups = com.holysteps.app.firebase.SealedGroups(app)
+        if (com.holysteps.app.data.relay.RelayGroups.get(app, gid) == null)
+            return@withContext LiveResult.Rejected(404, "no_group", "This group isn't on this phone yet. Open it once and try again.", JSONObject())
+        val me = com.holysteps.app.data.relay.LocalIdentity.id(app)
+        val action = body.optString("action")
+        val state = runCatching { groups.readState(gid) }.getOrDefault(emptyMap())
+        val rid = body.optString("rid").ifBlank { if (action == "create") java.util.UUID.randomUUID().toString().replace("-", "").take(16) else "" }
+        val room = state["room:$rid"]
+
+        suspend fun saveRoom(o: JSONObject) = runCatching { groups.setState(gid, "room:$rid", o, if (o.optString("status") == "scheduled") 31.0 else 1.0) }
+
+        suspend fun tokenFor(o: JSONObject, host: java.security.PrivateKey?): LiveResult {
+            val rc = o.optString("rc"); val hp = o.optString("hp")
+            val name = roomName(rc, hp)
+            val req = JSONObject().put("rc", rc).put("hp", hp)
+            val pass: String?
+            if (host != null) { req.put("role", "host").put("proof", proof(host, name, today())); pass = com.holysteps.app.data.ContentPass.get(app) }
+            else {
+                pass = null
+                val g = o.optString("grant").ifBlank { state["grant:$rid:$me"]?.optString("grant").orEmpty() }
+                if (g.isNotBlank()) req.put("role", "speaker").put("grant", g) else req.put("role", "listener")
             }
-            r.code == 503 && json.optString("code").isNotBlank() ->
-                LiveResult.Rejected(r.code, json.optString("code"), json.optString("error", "Live rooms aren't available right now."), json)
-            r.code >= 500 || r.code == 404 && json.optString("code").isBlank() -> LiveResult.Offline
-            else -> LiveResult.Rejected(r.code, json.optString("code"), json.optString("error", "Something went wrong. Try again."), json)
+            val (code, j) = post("token", req, pass) ?: return LiveResult.Offline
+            if (code !in 200..299) return if (code == 403 && host == null && req.optString("role") == "speaker") {
+                req.remove("grant"); req.put("role", "listener")
+                val again = post("token", req) ?: return LiveResult.Offline
+                if (again.first in 200..299) LiveResult.Ok(joinJson(rid, o, again.second)) else rejected(again.first, again.second)
+            } else rejected(code, j)
+            return LiveResult.Ok(joinJson(rid, o, j))
+        }
+
+        when (action) {
+            "create" -> {
+                val kp = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+                hostPrefs(app).edit().putString(rid, java.util.Base64.getEncoder().encodeToString(kp.private.encoded)).apply()
+                val hp = com.holysteps.app.data.EntStore.uncompressed(kp.public as java.security.interfaces.ECPublicKey)
+                val rc = b64u(com.holysteps.app.data.Vault.randomBytes(32))
+                val startAt = body.optLong("startAt")
+                val o = JSONObject().put("rc", rc).put("hp", hp).put("title", body.optString("title")).put("kind", body.optString("kind"))
+                    .put("hostUid", me).put("openMic", body.optBoolean("openMic")).put("status", if (startAt > 0) "scheduled" else "live")
+                    .put("scheduledAt", startAt).put("startedAt", if (startAt > 0) 0L else System.currentTimeMillis())
+                if (body.optBoolean("openMic")) o.put("grant", grant(kp.private, roomName(rc, hp), System.currentTimeMillis() + 6 * 3_600_000L - 60_000L))
+                if (startAt > 0) { saveRoom(o); return@withContext LiveResult.Ok(JSONObject().put("status", "scheduled").put("rid", rid)) }
+                val r = tokenFor(o, kp.private)
+                if (r is LiveResult.Ok) saveRoom(o)
+                r
+            }
+            "start", "join" -> {
+                val o = room ?: return@withContext LiveResult.Rejected(404, "gone", "This room has ended.", JSONObject())
+                val host = hostKey(app, rid)
+                val r = tokenFor(o, host)
+                if (r is LiveResult.Ok && host != null && o.optString("status") != "live") saveRoom(o.put("status", "live").put("startedAt", System.currentTimeMillis()))
+                r
+            }
+            "cancel" -> { runCatching { groups.deleteState(gid, "room:$rid") }; hostPrefs(app).edit().remove(rid).apply(); LiveResult.Ok(JSONObject()) }
+            "end" -> {
+                val o = room; val host = hostKey(app, rid)
+                if (o != null && host != null) post("end", JSONObject().put("rc", o.optString("rc")).put("hp", o.optString("hp"))
+                    .put("proof", proof(host, roomName(o.optString("rc"), o.optString("hp")), today())))
+                if (o != null && host != null) saveRoom(o.put("status", "ended"))
+                hostPrefs(app).edit().remove(rid).apply()
+                LiveResult.Ok(JSONObject())
+            }
+            "mute", "remove" -> {
+                val o = room ?: return@withContext LiveResult.Offline
+                val host = hostKey(app, rid) ?: return@withContext LiveResult.Rejected(403, "not_host", "Only the host can do that.", JSONObject())
+                val (code, j) = post("admin", JSONObject().put("rc", o.optString("rc")).put("hp", o.optString("hp"))
+                    .put("proof", proof(host, roomName(o.optString("rc"), o.optString("hp")), today())).put("action", action)
+                    .put("identity", body.optString("uid"))) ?: return@withContext LiveResult.Offline
+                if (code in 200..299) LiveResult.Ok(j) else rejected(code, j)
+            }
+            "invite" -> {
+                // A speaker grant for the invited person, sealed in the group (they rejoin as a speaker).
+                val o = room ?: return@withContext LiveResult.Offline
+                val host = hostKey(app, rid) ?: return@withContext LiveResult.Rejected(403, "not_host", "Only the host can do that.", JSONObject())
+                val g = grant(host, roomName(o.optString("rc"), o.optString("hp")), System.currentTimeMillis() + 6 * 3_600_000L - 60_000L)
+                runCatching { groups.setState(gid, "grant:$rid:${body.optString("uid")}", JSONObject().put("grant", g), 0.25) }
+                LiveResult.Ok(JSONObject())
+            }
+            else -> LiveResult.Ok(JSONObject())   // hand: raised hands travel as LiveKit data messages between the phones
         }
     }
+
+    /** The answer LiveJoin reads, built from the server's token and the room's sealed details. */
+    private fun joinJson(rid: String, o: JSONObject, t: JSONObject): JSONObject = JSONObject()
+        .put("rid", rid).put("url", t.optString("url")).put("token", t.optString("token")).put("role", t.optString("role", "listener"))
+        .put("title", o.optString("title")).put("kind", o.optString("kind")).put("hostUid", o.optString("hostUid")).put("openMic", o.optBoolean("openMic"))
+        .put("identity", t.optString("identity")).put("room", t.optString("room"))
 
     /** A group's rooms, from its sealed state (the host's phone keeps them there). */
     fun rooms(ctx: android.content.Context, gid: String): kotlinx.coroutines.flow.Flow<List<LiveRoomInfo>> =

@@ -44,45 +44,25 @@ class PlansTest {
     }
 
     @Test fun eachPlanUnlocksItsOwnFeaturesAndEverythingBelow() {
+        // The tier ladder itself (effectiveRank) is unchanged; local-only never opens anything from a stored tier.
         PlanTier.entries.forEach { t ->
+            assertEquals(t.rank, effectiveRank(true, t))
             val u = user(tier = t)
-            Feature.entries.forEach { f ->
-                assertEquals("${t.name}/${f.name} paid", f.minTier.rank <= t.rank, u.hasPaid(f))
-                assertEquals("${t.name}/${f.name}", f.minTier.rank <= t.rank || f in FREE_LIKE_BIBLE_APPS, u.canUse(f))
-            }
-            assertEquals(t.displayName, u.planName())
+            Feature.entries.filter { it.minTier.rank > 0 }.forEach { f -> assertFalse("${t.name}/${f.name}", u.hasPaid(f)) }
         }
-        assertTrue(user(tier = PlanTier.BASIC).canUse(Feature.VERSES_PREMIUM))
-        assertFalse(user(tier = PlanTier.BASIC).canUse(Feature.AI_UNLIMITED))
-        assertTrue(user(tier = PlanTier.PLUS).canUse(Feature.AI_UNLIMITED))
-        assertFalse(user(tier = PlanTier.FAITH).canUse(Feature.FORM_COACH))
-        assertTrue(user(tier = PlanTier.FIT).canUse(Feature.FORM_COACH))
-        assertFalse(user(tier = PlanTier.FIT).canUse(Feature.TRENDS))
-        assertTrue(user(tier = PlanTier.WELLNESS).canUse(Feature.TRENDS))
-        assertFalse(user(tier = PlanTier.WELLNESS).canUse(Feature.FAMILY_RELAY))
-        assertTrue(user(tier = PlanTier.FAMILY).canUse(Feature.FAMILY_RELAY))
     }
 
-    @Test fun oldPremiumCodesAndGrantsKeepEverything() {
-        // premium with no tier: the old single Premium, a license code, or an admin grant
-        Feature.entries.forEach { assertTrue(user(tier = null).canUse(it)) }
-        assertEquals("Maximum", user(tier = null).planName())
-        // a license or grant counts as the plan it names (an admin grant records the top plan)
-        assertEquals(1, user(tier = PlanTier.BASIC, admin = true).planRank())
-        assertEquals(7, user(tier = PlanTier.MAXIMUM, admin = true).planRank())
+    @Test fun oldPremiumCodesAndGrantsOpenNothingInLocalOnly() {
         assertEquals(7, effectiveRank(true, null))
-        // a stale tier on a lapsed account gives nothing
+        assertEquals(0, user(tier = null).planRank())
+        assertEquals(0, user(tier = PlanTier.MAXIMUM, admin = true).planRank())
         assertEquals(0, user(premium = false, tier = PlanTier.MAXIMUM).planRank())
     }
 
     @Test fun habitCircleLimitsRiseWithThePlan() {
         assertEquals(HABIT_CIRCLE_FREE_LIMIT, user(premium = false).habitCircleLimit())
-        assertEquals(HABIT_CIRCLE_FREE_LIMIT, user(tier = PlanTier.BASIC).habitCircleLimit())
-        assertEquals(3, user(tier = PlanTier.PLUS).habitCircleLimit())
-        assertEquals(3, user(tier = PlanTier.WELLNESS).habitCircleLimit())
-        assertEquals(5, user(tier = PlanTier.FAMILY).habitCircleLimit())
-        assertEquals(HABIT_CIRCLE_PREMIUM_LIMIT, user(tier = PlanTier.MAXIMUM).habitCircleLimit())
-        assertEquals(HABIT_CIRCLE_PREMIUM_LIMIT, user(tier = null).habitCircleLimit())
+        // A stored older tier counts for nothing in local-only.
+        assertEquals(HABIT_CIRCLE_FREE_LIMIT, user(tier = PlanTier.MAXIMUM).habitCircleLimit())
     }
 
     @Test fun paywallSuggestsTheCheapestPlanThatHelps() {
@@ -107,30 +87,15 @@ class PlansTest {
     }
 }
 
-/** A license counts as the plan it was bought for; an older code (no plan recorded) or an admin grant is every plan. */
+/** Local-only (owner, Dec 15): an older code, comp or tier flag stored on the phone opens nothing; only Play purchases
+ *  checked with Google, member passes and the free week do (EntitlementGate). */
 class LicensePlansTest {
-    private val olderCode = UserProfile(isPremium = true, adminGrantedPremium = true)
-
-    @Test fun anOlderCodeOrAGrantIsEveryPlan() {
-        assertTrue(olderCode.hasAllPlans())
-        assertEquals(PlanTier.MAXIMUM.rank, olderCode.planRank())
-        Feature.entries.forEach { assertTrue("an older code should include $it", olderCode.canUse(it)) }
-        assertEquals("Maximum", olderCode.planName())
-    }
-
-    @Test fun aPurchasedLicenseIsThePlanItWasBoughtFor() {
-        val family = UserProfile(isPremium = true, adminGrantedPremium = true, subscriptionTier = PlanTier.FAMILY)
-        assertEquals(PlanTier.FAMILY.rank, family.planRank())
-        assertFalse(family.hasAllPlans())
-        assertTrue(family.canUse(Feature.FAMILY_RELAY))
-        Feature.entries.filter { it.minTier.rank > PlanTier.FAMILY.rank }.forEach { assertFalse("Family shouldn't include $it", family.canUse(it)) }
-        assertEquals("Family", family.planName())
-    }
-
-    @Test fun onlyTheTopPlanOrAGrantHasEverything() {
-        assertFalse(UserProfile().hasAllPlans())
-        assertFalse(UserProfile(isPremium = true, subscriptionTier = PlanTier.FAMILY).hasAllPlans())
-        assertTrue(UserProfile(isPremium = true, subscriptionTier = PlanTier.MAXIMUM).hasAllPlans())
-        assertFalse(UserProfile(isPremium = false, adminGrantedPremium = true).hasAllPlans())   // a grant that ended
+    @Test fun storedPremiumFlagsOpenNothing() {
+        for (u in listOf(UserProfile(isPremium = true, adminGrantedPremium = true), UserProfile(isPremium = true, subscriptionTier = PlanTier.MAXIMUM),
+                         UserProfile(isPremium = true, adminGrantedPremium = true, subscriptionTier = PlanTier.FAMILY))) {
+            assertEquals(0, u.planRank())
+            assertFalse(u.hasAllPlans())
+            Feature.entries.filter { it.minTier.rank > 0 }.forEach { assertFalse("$it", u.hasPaid(it)) }
+        }
     }
 }

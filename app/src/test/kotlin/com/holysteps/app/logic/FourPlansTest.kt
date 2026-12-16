@@ -59,12 +59,12 @@ class FourPlansTest {
         assertTrue(free.canUse(Feature.BIBLE_NOTES, now))
         // The whole journal and starting a group come with any plan.
         for (u in listOf(faith, cycle, wellness, fitness)) assertTrue(u.canUse(Feature.JOURNAL_HISTORY, now) && u.canUse(Feature.CREATE_GROUP, now))
-        // Every older tier keeps all of it.
-        moved.forEach { assertTrue(it.name, user(premium = true, tier = PlanTier.BASIC).canUse(it, now)) }
+        // Local-only: a stored older tier opens none of it.
+        moved.forEach { assertFalse(it.name, user(premium = true, tier = PlanTier.BASIC).canUse(it, now)) }
         assertEquals(Plan.FAITH, PaywallReason.HYMNS.suggestedPlan(free))
         assertEquals(Plan.CYCLE, PaywallReason.BABY_TRACKER.suggestedPlan(UserProfile(gender = UserGender.FEMALE)))
         assertEquals(Plan.WELLNESS, PaywallReason.BODY_ENERGY.suggestedPlan(UserProfile(gender = UserGender.MALE)))
-        assertEquals("Cycle or Wellness", Feature.BABY_TRACKER.planLabel(true, webStore = true))
+        assertEquals("Women's Wellness or Wellness", Feature.BABY_TRACKER.planLabel(true, webStore = true))
     }
 
     @Test fun freeShowsAWeekOfJournalAndThreeFullDevotionalDays() {
@@ -122,21 +122,17 @@ class FourPlansTest {
         Feature.entries.forEach { assertEquals(it.name, it in FREE_LIKE_BIBLE_APPS, all.canUse(it, now + 2 * d)) }
         assertEquals(HABIT_CIRCLE_FREE_LIMIT, all.habitCircleLimit(now + 2 * d))
         assertEquals("Free", all.planName(now + 2 * d))
-        assertEquals("Faith + Cycle", user(PlanEnds(faith = now + d, cycle = now + d)).planName(now))
+        assertEquals("Faith + Women's Wellness", user(PlanEnds(faith = now + d, cycle = now + d)).planName(now))
         assertEquals(HABIT_CIRCLE_PLUS_LIMIT, user(PlanEnds(cycle = now + d)).habitCircleLimit(now))
     }
 
-    @Test fun anOlderTierStillOpensExactlyWhatItDid() {
-        // Basic (1) never had the Sanctuary, and the four plans don't change that.
-        val basic = user(premium = true, tier = PlanTier.BASIC)
-        assertTrue(basic.canUse(Feature.BIBLE_JOURNEYS, now))
-        assertFalse(basic.canUse(Feature.SANCTUARY_FULL, now))
-        // Features that were free before the four plans stay open for every older tier.
-        assertTrue(basic.canUse(Feature.DEVOTIONAL_PLANS, now) && basic.canUse(Feature.WEARABLE_INSIGHTS, now) && basic.canUse(Feature.MENS_HEALTH, now))
-        assertTrue(user(premium = true, tier = PlanTier.MAXIMUM).canUse(Feature.HABIT_TEMPLATES, now))
-        // An old single Premium (no tier) is everything.
-        Feature.entries.forEach { assertTrue(user(premium = true).canUse(it, now)) }
-        assertEquals(setOf(Plan.FAITH, Plan.FITNESS), user(premium = true, tier = PlanTier.FIT).heldPlans(now))
+    @Test fun anOlderTierFlagOpensNothingInLocalOnly() {
+        // Local-only (owner, Dec 15): only Play purchases checked with Google, member passes and the free week open plans.
+        for (t in listOf(PlanTier.BASIC, PlanTier.MAXIMUM, null)) {
+            val u = user(premium = true, tier = t)
+            assertFalse(u.canUse(Feature.SANCTUARY_FULL, now)); assertFalse(u.canUse(Feature.AI_UNLIMITED, now))
+            assertTrue(u.heldPlans(now).isEmpty())
+        }
     }
 
     @Test fun aLicenseMovesOnlyItsPlansAndStacksOnWhatIsRunning() {
@@ -283,7 +279,7 @@ class FourPlansTest {
         assertNull(PaywallReason.AI_CHAT_LIMIT.suggestedPlan(him))
         assertEquals("Fitness", Feature.WALK_PLUS.planLabel(true, webStore = true))
         assertEquals("Fit", Feature.WALK_PLUS.planLabel(true, webStore = false))
-        assertEquals("Cycle or Wellness", Feature.TRENDS.planLabel(true, webStore = true))
+        assertEquals("Women's Wellness or Wellness", Feature.TRENDS.planLabel(true, webStore = true))
         assertEquals("Complete", Feature.HABIT_TEMPLATES.planLabel(true, webStore = true))
         assertEquals("Stillness", Plan.FAITH.nameFor(false))
     }

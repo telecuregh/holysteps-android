@@ -55,6 +55,12 @@ object AppIntegrity {
         return if (hashes.any { it in allow }) null else "signature"
     }
 
+    /** SHA-256 of this app's signing certificates, lowercase hex (v2/config blocked_builds "cert"). */
+    fun certHashes(ctx: Context): List<String> = runCatching {
+        val md = MessageDigest.getInstance("SHA-256")
+        signingCerts(ctx).map { md.digest(it).joinToString("") { b -> "%02x".format(b) } }
+    }.getOrDefault(emptyList())
+
     @Suppress("DEPRECATION")
     private fun signingCerts(ctx: Context): List<ByteArray> {
         val pm = ctx.packageManager

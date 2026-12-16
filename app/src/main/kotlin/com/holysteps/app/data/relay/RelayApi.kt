@@ -25,6 +25,7 @@ object RelayApi {
         val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             Net.post(if (route.startsWith("v2/")) route else "$BASE/$route", body.toString(), headers)
         }
+        if (r.code !in 200..299) com.holysteps.app.data.ErrorLog.record("relay_${route.substringAfterLast('/')}_${r.code}")
         if (r.code !in 200..299) throw RelayError(r.code, runCatching { JSONObject(r.body).optString("code") }.getOrNull().orEmpty().ifBlank { "http ${r.code}" })
         return runCatching { JSONObject(r.body) }.getOrElse { JSONObject() }
     }
@@ -113,9 +114,10 @@ object IntegrityPass {
                 val nonce = JSONObject(n.body).optString("nonce").ifBlank { return@runCatching null }
                 val token = com.holysteps.app.security.PlayIntegrity.token(ctx, nonce) ?: return@runCatching null
                 val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    Net.post("v2/integrity/android", JSONObject().put("token", token).put("nonce", nonce).toString())
+                    Net.post("v2/integrity/android", JSONObject().put("token", token).put("nonce", nonce).toString(), Net.APP_VERSION)
                 }
-                if (r.code != 200) return@runCatching null
+                if (r.code == 403 && r.body.contains("update_required")) com.holysteps.app.data.AppConfig.serverSaysUpdate()
+                if (r.code != 200) { com.holysteps.app.data.ErrorLog.record("integrity_${r.code}"); return@runCatching null }
                 val j = JSONObject(r.body)
                 pass = j.optString("ipass").ifBlank { null }; exp = j.optLong("exp")
                 pass

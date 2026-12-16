@@ -7,7 +7,7 @@ package com.holysteps.app.data
  *
  * Google Play and the App Store write a subscription's exact end (its renewal moment) as the plan end, so an
  * auto-renewing store plan looks like it is ending every month. The server marks plans that renew
- * (users/{uid}.renewsPlans, from Play autoRenewEnabled, Apple autoRenewStatus and Stripe), and Play on this phone
+ * (renewsPlans in the on-phone plan record, from Play Billing isAutoRenewing on this phone), and Play on this phone
  * reports its own purchases' auto-renewing state; either one is enough to know.
  */
 object PlanRenewal {

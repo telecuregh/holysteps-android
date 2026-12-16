@@ -38,10 +38,10 @@ class CxQuickWinsTest {
         assertEquals("https://holysteps.org/support", SupportLinks.HELP_CENTER_URL)
         assertEquals("HolySteps 1.4.400 · Android 15 · Pixel 8", SupportLinks.deviceLine("1.4.400", "15", "Pixel 8"))
         val profile = src("ui/screens/ProfileScreen.kt")
-        assertTrue(profile.contains("SectionHeader(\"Get help\")"))
+        assertTrue(profile.contains("SectionHeader(\"Help & support\")"))
         assertTrue(profile.contains("SupportLinks.HELP_CENTER, SupportLinks.HELP_CENTER_SUB"))
-        assertTrue(profile.contains("SupportLinks.EMAIL, SupportLinks.EMAIL_SUB"))
-        assertTrue(profile.contains("SupportLinks.emailIntent(profileContext)"))
+        assertTrue(profile.contains("SupportLinks.EMAIL, com.holysteps.app.data.SupportDiagnostics.EMAIL_SUB"))
+        assertTrue(profile.contains("SupportDiagnostics.emailIntent(text)"))
         for (gone in listOf("Calling HolySteps support?", "On a call with HolySteps", "Read this to the person", "read out"))
             assertFalse(gone, profile.contains(gone))
         // Without a name or contact, a report can't be answered: both places say how to get an answer.

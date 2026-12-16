@@ -13,12 +13,14 @@ object Net {
     const val API = "https://$HOST/holysteps/api"
 
     data class Request(val url: String, val body: String, val headers: Map<String, String>, val method: String = "POST")
-    data class Response(val code: Int, val body: String)
+    data class Response(val code: Int, val body: String, val date: Long = 0L)   // date: the server's Date header (ms), 0 if none
 
     fun interface Transport { fun send(r: Request): Response }
 
     /** Header names a request may carry. Nothing here can identify a person or a phone. */
-    val ALLOWED_HEADERS = setOf("Content-Type", "X-HS-Pass", "X-HS-Integrity", "X-HS-App")
+    val ALLOWED_HEADERS = setOf("Content-Type", "X-HS-Pass", "X-HS-Integrity", "X-HS-App", "X-HS-App-Version")
+    /** The marketing version (e.g. 1.4.411), sent on integrity and content-key calls: no id, only for blocked builds. */
+    val APP_VERSION: Map<String, String> get() = mapOf("X-HS-App-Version" to com.holysteps.app.BuildConfig.VERSION_NAME)
 
     /** Body field names that must never appear in anything sent (checked recursively in tests and before sending). */
     val FORBIDDEN_FIELDS = setOf("uid", "userId", "accountId", "obfuscatedAccountId", "deviceId", "device", "installId",
@@ -61,8 +63,8 @@ object Net {
     }
 
     /** GETs [path] under the API (no body; same header rules). */
-    fun get(path: String): Response {
-        val r = Request(if (path.startsWith("https://")) path else "$API/$path", "", emptyMap(), "GET")
+    fun get(path: String, headers: Map<String, String> = emptyMap()): Response {
+        val r = Request(if (path.startsWith("https://")) path else "$API/$path", "", headers, "GET")
         Guard.check(r)
         return transport.send(r)
     }
@@ -81,7 +83,7 @@ object Net {
             if (r.method == "POST") c.outputStream.use { it.write(r.body.toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
             val s = if (code in 200..299) c.inputStream else c.errorStream
-            return Response(code, s?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(256 * 1024) } ?: "")
+            return Response(code, s?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(256 * 1024) } ?: "", c.date)
         } finally { c.disconnect() }
     }
 }

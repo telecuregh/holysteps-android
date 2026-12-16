@@ -15260,6 +15260,16 @@ Your answers say this has been very heavy. Support from a doctor usually makes a
 Many new parents have weeks like this. It's common after a birth, it isn't a failure, and support helps.
 Worry check-ins (0-21)
 Alcohol check-ins (0-12)
+Your faith information
+Joining or starting a church space stores your church membership with HolySteps, and Prayer Wall posts and comments can be read by our team. Both say something about your faith. We use them only to run these features, never sell them, and never use them for ads. You can take this back any time in Profile.
+Faith features consent
+Given. Church spaces and the Prayer Wall can store your faith information. Tap to take it back.
+Not given. You'll be asked before you join a church or post on the Prayer Wall.
+Period tracking (the deeper cycle insights are in the Women's Wellness plan)
+Every cycle phase insight and your doctor report\nare part of the Women's Wellness plan.
+The full Women's Mental Health audio library\nis part of the Women's Wellness plan. Two of each stay free.
+Pill, product-change and check-in reminders, and cycle updates
+Partner coaching is part of the Women's Wellness and Wellness plans.
 status.open
 mode.light
 mode.full
@@ -15381,3 +15391,14 @@ Days you showed up this month: {0}
 Show my monthly count
 I showed up {0} days this month with HolySteps. holysteps.org/get
 I spent time with God {0} days this month. holysteps.org/get
+AI chat is sent to our AI provider to answer you. HolySteps doesn't keep it.
+Only what you type in chat is sent. Your name, birth year, profile, steps and health information don't go with it. Freedom is never sent to AI.
+Please update HolySteps from Google Play
+This version of HolySteps can't use paid features anymore. Your data stays on this phone. Update from Google Play to keep going.
+Help & support
+Copy diagnostic summary
+For a chat app. Only technical details, nothing you wrote. You can read it before you paste it.
+Copied. Paste it in your message to support.
+Opens your email app with a technical summary you can read and change. HolySteps sends nothing itself.
+Live rooms come with a paid plan.
+Only the host can do that.

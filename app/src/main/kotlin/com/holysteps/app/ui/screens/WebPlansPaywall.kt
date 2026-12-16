@@ -65,8 +65,8 @@ internal fun webPaywallMessage(reason: PaywallReason, faith: Boolean, user: User
     PaywallReason.WALK_AI_CHECK -> "A written check on every walk\nis part of the Fitness plan."
     PaywallReason.REAL_STAKES_CHALLENGE -> "Commitment challenges are part of the Fitness plan."
     PaywallReason.WEARABLE_INSIGHTS -> "Sleep and heart insights from your ring or watch\ncome with the Fitness or Wellness plan. Steps stay free."
-    PaywallReason.CYCLE_INSIGHTS, PaywallReason.CYCLE_EXPORT -> "Every cycle phase insight and your doctor report\nare part of the ${user?.nameOf(Plan.CYCLE) ?: "Cycle"} plan."
-    PaywallReason.PARTNER_COACHING -> "Partner coaching is part of the Cycle and Wellness plans."
+    PaywallReason.CYCLE_INSIGHTS, PaywallReason.CYCLE_EXPORT -> "Every cycle phase insight and your doctor report\nare part of the ${user?.nameOf(Plan.CYCLE) ?: "Women's Wellness"} plan."
+    PaywallReason.PARTNER_COACHING -> "Partner coaching is part of the Women's Wellness and Wellness plans."
     PaywallReason.TRENDS -> when (user?.gender) {
         UserGender.FEMALE -> "Your full Life and Wellness Trends\ncome with the ${user.nameOf(Plan.CYCLE)} plan."
         UserGender.MALE -> "Your full Life and Wellness Trends\ncome with the Wellness plan."
@@ -74,7 +74,7 @@ internal fun webPaywallMessage(reason: PaywallReason, faith: Boolean, user: User
     }
     PaywallReason.MENS_HEALTH -> "The men's wellness plan is part of the Wellness plan."
     PaywallReason.MENS_MIND_AUDIO -> "The full Men's Mental Health audio library\nis part of the Wellness plan. Two of each stay free."
-    PaywallReason.WOMEN_MIND_AUDIO -> "The full Women's Mental Health audio library\nis part of the Cycle plan. Two of each stay free."
+    PaywallReason.WOMEN_MIND_AUDIO -> "The full Women's Mental Health audio library\nis part of the Women's Wellness plan. Two of each stay free."
     PaywallReason.PRAYER_WALK_MAP -> if (faith) "The Prayer walk map is part of the Faith plan:\na short prayer for each place you pass." else "The Kindness walk map is part of the Stillness plan:\na kind wish for each place you pass."
     PaywallReason.LIVE_ROOMS -> "Hosting live rooms and group walks\ncomes with every plan. Joining is free."
     PaywallReason.BIBLE_AUDIO -> if (faith) "Listening to the Bible is free, every chapter.\nPlans add the rest of HolySteps." else "Listening is free.\nPlans add the rest of HolySteps."

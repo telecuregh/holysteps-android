@@ -121,7 +121,7 @@ enum class Plan(
         listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans with warm-up and cool-down",
             "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Heart insights from your ring or watch"),
         7.99, 59.99),
-    CYCLE("cycle", "Cycle", "Cycle", "🌸", "For women — know your body and your season", "For women — know your body and your season",
+    CYCLE("cycle", "Women's Wellness", "Women's Wellness", "🌸", "For women — know your body and your season", "For women — know your body and your season",
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Wellness Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
@@ -330,14 +330,15 @@ fun PaywallReason.suggestedPlan(user: UserProfile): Plan? = when (this) {
 fun effectiveRank(isPremium: Boolean, tier: PlanTier?): Int =
     if (!isPremium) 0 else (tier?.rank ?: PlanTier.MAXIMUM.rank)
 
-/** No plan counts on a changed copy of the app, or while the phone is overdue to check in with the server (see PlanClock). */
-private val plansClosed: Boolean get() = AppIntegrity.tampered || PlanClock.locked
+/** No plan counts on a changed copy of the app, while the phone is overdue to check in with the server (see PlanClock),
+ *  or on a build the server has blocked: the one gate is [EntitlementGate]. */
+private val plansClosed: Boolean get() = EntitlementGate.closed
 
 /** A plan's name as this person sees it: "Stillness" for Faith in Wellness mode; every other plan keeps its own name. */
 fun UserProfile.nameOf(p: Plan): String =
     p.nameFor(contentMode.isFaith)
 
-fun UserProfile.planRank(): Int = if (plansClosed) 0 else effectiveRank(isPremium, subscriptionTier)
+fun UserProfile.planRank(): Int = if (plansClosed || !EntitlementGate.legacyTiers) 0 else effectiveRank(isPremium, subscriptionTier)
 
 /** The four plans running on this account now (a free week included). Older tiers aren't in here: see [heldPlans]. */
 fun UserProfile.runningPlans(now: Long = PlanClock.now()): Set<Plan> = if (plansClosed) emptySet() else planEnds.active(now)

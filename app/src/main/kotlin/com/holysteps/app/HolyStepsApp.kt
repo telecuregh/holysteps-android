@@ -101,6 +101,7 @@ class HolyStepsApp : Application() {
      */
     private fun startLocalOnly() {
         val app = this
+        com.holysteps.app.data.ErrorLog.appContext = applicationContext
         com.holysteps.app.data.relay.RelayApi.appContext = app
         com.holysteps.app.data.relay.RelayGroups.allowed = { !com.holysteps.app.data.TeenMode.isTeen && !com.holysteps.app.data.KidsMode.active }
         if (!com.holysteps.app.data.TeenMode.isTeen) com.holysteps.app.data.relay.RelayWorker.schedule(app) else com.holysteps.app.data.relay.RelayWorker.cancel(app)

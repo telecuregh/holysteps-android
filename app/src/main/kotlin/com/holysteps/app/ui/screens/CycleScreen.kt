@@ -146,7 +146,7 @@ private fun FirstCycleReportCard(viewModel: AppViewModel, state: AppState) {
         } else {
             Text("Your first report is ready", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Text("You logged $logged days. Share a summary with your doctor, made on your phone, shared only with the app you pick." +
-                (if (hasPlan) "" else " The Cycle plan adds every phase insight and a 90-day report."),
+                (if (hasPlan) "" else " The Women's Wellness plan adds every phase insight and a 90-day report."),
                 color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(12.dp))
             Button(
@@ -161,7 +161,7 @@ private fun FirstCycleReportCard(viewModel: AppViewModel, state: AppState) {
                     onClick = { viewModel.showPaywall(PaywallReason.CYCLE_INSIGHTS) },
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     shape = RoundedCornerShape(16.dp)
-                ) { Text("See every pattern with the Cycle plan") }
+                ) { Text("See every pattern with the Women's Wellness plan") }
             }
         }
     }

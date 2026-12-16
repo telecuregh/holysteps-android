@@ -82,10 +82,9 @@ object LegalText {
             "Walk pictures you share hide where you start and finish.",
         )),
         LegalSection("AI", listOf(
-            "When you use AI chat, only what you type is sent, through HolySteps' server, to one of our AI providers (OpenAI, Google (Gemini), xAI (Grok), and Groq) to write the reply. Your name, birth year, profile, steps and health information don't go with it, and HolySteps doesn't keep it. Freedom is never sent to AI.",
-            AiDisclosure.PROVIDER_NOW,
+            AiDisclosure.NEUTRAL,
+            "Only what you type in chat is sent. Your name, birth year, profile, steps and health information don't go with it. Freedom is never sent to AI.",
             AiDisclosure.ON_PHONE,
-            AiDisclosure.TRAINING,
             "AI chat comes with a paid plan, and is off in Teen Mode and in Kids profiles.",
         )),
         LegalSection("Your health information", listOf(

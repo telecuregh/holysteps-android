@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "required_keys_sha256": "dc5c85b056f9989e1a2265d6a8bdb638512e7922aaf3ddbec5df581069ec05e9",
+  "required_keys_sha256": "a78fc57f9aeb38379d3b48b1be89e6953b7cdb79859253718c6dcfe4d607ec52",
   "packs": {
     "en": {
       "status": "source",
@@ -9,14 +9,14 @@
     "es-419": {
       "status": "complete",
       "asset": "es-419.json",
-      "asset_sha256": "9ed35eae0e5c4d3827263ab789df691f867316000c94d569abd1f7ffe0d60216",
+      "asset_sha256": "47abb3a6e0533892a5a27a4ccb66daadf5a2d3875b6fa23abe19df6da7fb77fa",
       "certificate": "certificates/es-419.json",
       "certificate_sha256": "ceed9de062f5886b599eaad93f725d8a24cb1b8d7a6d4cb4ebc88ea7ff4ac2c4",
-      "strings": 15383,
+      "strings": 15404,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 399,
+        "strings": 421,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -24,14 +24,14 @@
     "de": {
       "status": "complete",
       "asset": "de.json",
-      "asset_sha256": "ce8368517b719eac8b8585d51c9a9f39d018837f749678298dfc085606db2170",
+      "asset_sha256": "e3c1ff39cd279cb0596d11c0e912ce81f29837128d8d83623f66bdf16bba2870",
       "certificate": "certificates/de.json",
       "certificate_sha256": "6e5cf57b71561ef854b328ce9ff8c14470eabe492f9051844e752a662659a8a4",
-      "strings": 15383,
+      "strings": 15404,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 399,
+        "strings": 421,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
@@ -39,14 +39,14 @@
     "es-ES": {
       "status": "complete",
       "asset": "es-ES.json",
-      "asset_sha256": "6ad562829bbd6a4e31b417474b532b40a01f420af1f0c6711a3a3a63936c96b8",
+      "asset_sha256": "3c3d172117695b3f5b576017fab860a8dccfed34e3afc21ef04817d129fc0d0c",
       "certificate": "certificates/es-ES.json",
       "certificate_sha256": "b88d1efc9272e6809a64e3a306cf714e01128d33faeb66e4d6ec3f22d344e2f0",
-      "strings": 15383,
+      "strings": 15404,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 399,
+        "strings": 421,
         "value_source": "hand-written Spanish from es.json (tu form), not pipeline-generated",
         "certificate_covers_asset": false
       }
@@ -66,21 +66,21 @@
     "it": {
       "status": "complete",
       "asset": "it.json",
-      "asset_sha256": "aab86ced4f18145b427edf5892074aaf75c7ca1a32971e9d00aea010792fb18b",
+      "asset_sha256": "be44ab42c86a8712ae7b1bb84000c12feaf4247c13dfe52814657017112d6bd6",
       "certificate": "certificates/it.json",
       "certificate_sha256": "8b02d6c0b2423ce83a7868b26497c0fb088d71a49ae661425dd8508454891526",
-      "strings": 15383,
+      "strings": 15404,
       "review_batches": 188,
       "review": "certificate-gated-local-ai",
       "pending_review": {
-        "strings": 399,
+        "strings": 421,
         "value_source": "English source text (same as runtime fallback); needs pipeline translation",
         "certificate_covers_asset": false
       }
     }
   },
   "pending_review": {
-    "reason": "Strings added by release-next (own backup, step milestones, walk auto-pause) after the last certification. The shipped certificates still describe the previous asset hashes; run tools/i18n_pipeline.py generate/review/certify and tools/i18n_release.py integrate to replace these values and close this list. Also: the wellness-wording sweep (Dec 15) renamed product-describing \"health\" lines (plan, section and feature names) to \"wellness\" and hand-wrote their de/it/es values; those lines are listed here too. Also: the plan-lapse and privacy fixes (Dec 15) added and renamed lines with hand-written es/de/it values; listed here too. Also: the local-only release (Dec 15) added consent, privacy, app-lock, usage-count, relay, Walk Safety SMS, imprint and teen monthly-count lines and the split keys status.open, mode.light and mode.full, with hand-written es values (from CONSENT-TEXTS.md and IN-APP-STRINGS.md where given); de and it carry the English text except the split keys and Impressum.",
+    "reason": "Strings added by release-next (own backup, step milestones, walk auto-pause) after the last certification. The shipped certificates still describe the previous asset hashes; run tools/i18n_pipeline.py generate/review/certify and tools/i18n_release.py integrate to replace these values and close this list. Also: the wellness-wording sweep (Dec 15) renamed product-describing \"health\" lines (plan, section and feature names) to \"wellness\" and hand-wrote their de/it/es values; those lines are listed here too. Also: the plan-lapse and privacy fixes (Dec 15) added and renamed lines with hand-written es/de/it values; listed here too. Also: the local-only release (Dec 15) added consent, privacy, app-lock, usage-count, relay, Walk Safety SMS, imprint, update-notice, AI-disclosure and teen monthly-count lines and the split keys status.open, mode.light and mode.full, with hand-written es values (from CONSENT-TEXTS.md and IN-APP-STRINGS.md where given); de and it carry the English text except the split keys and Impressum.",
     "keys": [
       "Back up automatically to this phone and my cloud",
       "Your backup is locked with your recovery code and saved on this phone, in your Google account's backup, and in a folder you choose. HolySteps' server doesn't keep it.",
@@ -360,6 +360,17 @@
       "Many new parents have weeks like this. It's common after a birth, it isn't a failure, and support helps.",
       "Worry check-ins (0-21)",
       "Alcohol check-ins (0-12)",
+      "Your faith information",
+      "Joining or starting a church space stores your church membership with HolySteps, and Prayer Wall posts and comments can be read by our team. Both say something about your faith. We use them only to run these features, never sell them, and never use them for ads. You can take this back any time in Profile.",
+      "I agree",
+      "Faith features consent",
+      "Given. Church spaces and the Prayer Wall can store your faith information. Tap to take it back.",
+      "Not given. You'll be asked before you join a church or post on the Prayer Wall.",
+      "Period tracking (the deeper cycle insights are in the Women's Wellness plan)",
+      "Every cycle phase insight and your doctor report\nare part of the Women's Wellness plan.",
+      "The full Women's Mental Health audio library\nis part of the Women's Wellness plan. Two of each stay free.",
+      "Pill, product-change and check-in reminders, and cycle updates",
+      "Partner coaching is part of the Women's Wellness and Wellness plans.",
       "status.open",
       "mode.light",
       "mode.full",
@@ -480,7 +491,18 @@
       "Days you showed up this month: {0}",
       "Show my monthly count",
       "I showed up {0} days this month with HolySteps. holysteps.org/get",
-      "I spent time with God {0} days this month. holysteps.org/get"
+      "I spent time with God {0} days this month. holysteps.org/get",
+      "AI chat is sent to our AI provider to answer you. HolySteps doesn't keep it.",
+      "Only what you type in chat is sent. Your name, birth year, profile, steps and health information don't go with it. Freedom is never sent to AI.",
+      "Please update HolySteps from Google Play",
+      "This version of HolySteps can't use paid features anymore. Your data stays on this phone. Update from Google Play to keep going.",
+      "Help & support",
+      "Copy diagnostic summary",
+      "For a chat app. Only technical details, nothing you wrote. You can read it before you paste it.",
+      "Copied. Paste it in your message to support.",
+      "Opens your email app with a technical summary you can read and change. HolySteps sends nothing itself.",
+      "Live rooms come with a paid plan.",
+      "Only the host can do that."
     ]
   }
 }

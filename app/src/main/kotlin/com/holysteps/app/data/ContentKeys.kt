@@ -1,89 +1,79 @@
 package com.holysteps.app.data
 
 import android.content.Context
-import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
- * The key that decrypts the app's premium content. HolySteps' server (content.ts) hands it over only to an account it
- * judges premium and untampered — so a patched copy that flipped its own isPremium flag never gets it, and the
- * encrypted content stays unreadable on it. Once an entitled phone has the key it is kept, wrapped by the
- * Keystore-backed [Vault], so premium content reads offline afterwards. If the server later finds the copy tampered
- * (or the plan lapsed) it answers 402/403 and the key is dropped, locking premium again at the next daily check.
+ * Keys for the app's paid content (owner, Dec 15; RELAY-API "Paid content (re-lockable)"). Paid files are downloaded
+ * encrypted ([PaidContent]) and opened only with keys from `GET v2/content/keys`, which the server gives only with a
+ * valid plan pass (X-HS-Pass) and a passing Play Integrity check (X-HS-Integrity):
+ * `{v:1, keys:[{kid, plan, key}], current, rotatesAt}`, this month's and last month's keys for the plans in the pass.
+ * Keys are kept sealed; they are dropped when the plan ends or the gate closes (EntitlementGate), when the server
+ * refuses (401/402/403), and replaced when they rotate (asked again after `rotatesAt` or for an unknown kid).
+ * `426 update_required` locks paid features (AppConfig).
  */
 object ContentKeys {
-    private const val URL_KEY = "https://holysteps.org/holysteps/api/content/key"
-    private const val HOST = "holysteps.org"
+    private const val ROUTE = "v2/content/keys"
     private const val PREFS = "content_keys"
-    private const val K_WRAPPED = "wrapped"
-    private const val K_AT = "at"
-    private const val REFRESH_MS = 24L * 60 * 60 * 1000   // re-check entitlement daily while online
+    private const val K_SET = "set"
 
-    @Volatile private var mem: ByteArray? = null
+    data class Key(val kid: String, val plan: String, val key: ByteArray)
+    data class KeySet(val keys: List<Key>, val current: String, val rotatesAt: Long)
+
+    @Volatile private var mem: KeySet? = null
     private val lock = Mutex()
 
     private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
+    private fun unb64u(s: String): ByteArray? = runCatching { java.util.Base64.getUrlDecoder().decode(s.trimEnd('=')) }.getOrNull()
 
-    /** The stored key, no network, or null if none is kept yet. */
-    fun cached(ctx: Context): ByteArray? {
+    /** Pure (tested): the server's answer as a key set (bad keys are skipped). */
+    fun parse(body: String): KeySet? = runCatching {
+        val j = JSONObject(body)
+        val a = j.optJSONArray("keys") ?: return@runCatching null
+        val keys = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { o ->
+            val k = unb64u(o.optString("key")) ?: return@mapNotNull null
+            if (k.size != 32 || o.optString("kid").length != 7) null else Key(o.optString("kid"), o.optString("plan"), k)
+        }
+        KeySet(keys, j.optString("current"), j.optLong("rotatesAt"))
+    }.getOrNull()
+
+    private fun cached(ctx: Context): KeySet? {
+        if (EntitlementGate.closed) return null
         mem?.let { return it }
-        val wrapped = prefs(ctx).getString(K_WRAPPED, null) ?: return null
-        val b64 = Vault.unwrap(wrapped) ?: return null
-        return runCatching { Base64.decode(b64, Base64.NO_WRAP) }.getOrNull()?.also { mem = it }
+        val s = prefs(ctx).getString(K_SET, null) ?: return null
+        return parse(s)?.also { mem = it }
     }
 
-    /** The content key: the cached one, refreshed from the server when old or missing. Null when the account isn't
-     *  entitled (or the server has no key configured). Never throws; offline keeps the last key. */
-    suspend fun key(ctx: Context): ByteArray? {
+    /** The key for [kid] and [plan]: cached, or asked for when missing, rotated or unknown. Null when not entitled. */
+    suspend fun keyFor(ctx: Context, kid: String, plan: String): ByteArray? {
         val app = ctx.applicationContext
-        val have = cached(app)
-        if (have != null && System.currentTimeMillis() - prefs(app).getLong(K_AT, 0L) in 0 until REFRESH_MS) return have
-        return lock.withLock {
-            val again = cached(app)
-            if (again != null && System.currentTimeMillis() - prefs(app).getLong(K_AT, 0L) in 0 until REFRESH_MS) return again
-            fetch(app) ?: again
+        if (EntitlementGate.closed) { clear(app); return null }
+        fun find(s: KeySet?) = s?.keys?.firstOrNull { it.kid == kid && it.plan == plan }?.key
+        val now = PlanClock.now()
+        cached(app)?.let { s -> if (now < s.rotatesAt || s.rotatesAt == 0L) find(s)?.let { return it } }
+        return lock.withLock { fetch(app); find(cached(app)) }
+    }
+
+    private suspend fun fetch(app: Context) = withContext(Dispatchers.IO) {
+        val pass = ContentPass.get(app) ?: run { clear(app); return@withContext }
+        val headers = HashMap(com.holysteps.app.data.net.Net.APP_VERSION).apply {
+            put("X-HS-Pass", pass)
+            com.holysteps.app.data.relay.IntegrityPass.get(app)?.let { put("X-HS-Integrity", it) }
+        }
+        val r = runCatching { com.holysteps.app.data.net.Net.get(ROUTE, headers) }.getOrNull() ?: return@withContext
+        if (r.code != 200) ErrorLog.record("content_keys_${r.code}")
+        when (r.code) {
+            200 -> parse(r.body)?.let { s -> prefs(app).edit().putString(K_SET, r.body).apply(); mem = s }
+            426 -> { AppConfig.serverSaysUpdate(); clear(app) }
+            401, 402, 403 -> clear(app)   // pass expired, no plan, or failed the tamper check: lock paid content now
+            else -> Unit                  // offline / 5xx: keep what we have until the plan ends
         }
     }
 
-    private suspend fun fetch(app: Context): ByteArray? = withContext(Dispatchers.IO) {
-        val token = ContentPass.get(app) ?: return@withContext null
-        val (code, text) = runCatching { get(token) }.getOrNull() ?: return@withContext null
-        when (code) {
-            200 -> {
-                val b64 = runCatching { JSONObject(text).optString("key") }.getOrNull().orEmpty()
-                val raw = runCatching { Base64.decode(b64, Base64.NO_WRAP) }.getOrNull()
-                if (raw == null || raw.size != 32) return@withContext null
-                val wrapped = Vault.wrap(b64) ?: return@withContext null
-                prefs(app).edit().putString(K_WRAPPED, wrapped).putLong(K_AT, System.currentTimeMillis()).apply()
-                mem = raw
-                raw
-            }
-            402, 403 -> { clear(app); null }   // no plan, or a tampered copy: lock premium now
-            else -> null                        // 401 / 404 / 5xx: keep what we have
-        }
-    }
-
-    /** Forget the stored key (sign-out, or the server says this account is no longer entitled). */
-    fun clear(ctx: Context) { mem = null; prefs(ctx).edit().remove(K_WRAPPED).remove(K_AT).apply() }
-
-    private fun get(idToken: String): Pair<Int, String> {
-        val u = URL(URL_KEY)
-        require(u.protocol == "https" && u.host == HOST) { "blocked host" }
-        val c = u.openConnection() as HttpURLConnection
-        try {
-            c.requestMethod = "GET"; c.instanceFollowRedirects = false
-            c.connectTimeout = 15_000; c.readTimeout = 20_000
-            c.setRequestProperty("X-HS-Pass", idToken)
-            val code = c.responseCode
-            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(8 * 1024) } ?: ""
-            return code to text
-        } finally { c.disconnect() }
-    }
+    /** Forget every key (the plan ended, or the server says this copy is no longer entitled). */
+    fun clear(ctx: Context) { mem = null; prefs(ctx).edit().remove(K_SET).apply() }
 }

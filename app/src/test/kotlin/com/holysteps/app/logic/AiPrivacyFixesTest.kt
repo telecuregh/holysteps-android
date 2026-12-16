@@ -68,21 +68,14 @@ class AiPrivacyFixesTest {
 
     // ── H2: the disclosure is accurate (the provider used today); the dead health-context consent is gone ─────────
 
-    @Test fun theDisclosureNamesTheProviderUsedTodayAndWhatItMayDo() {
-        val lines = AiDisclosure.lines().joinToString(" ")
-        assertTrue(lines.contains("Gemini's free tier"))
-        assertTrue(lines.contains("people at Google may read it"))
-        assertTrue(lines.contains("written on your phone and are never sent"))
-        assertTrue(src("ui/screens/ProfileScreen.kt").contains("AiDisclosure.lines().forEach"))
+    @Test fun theDisclosureIsOneNeutralLineOnThePrivacyScreen() {
+        assertEquals(listOf("AI chat is sent to our AI provider to answer you. HolySteps doesn't keep it."), AiDisclosure.lines())
+        assertFalse(src("ui/screens/ProfileScreen.kt").contains("AiDisclosure"))
+        assertTrue(src("ui/screens/LocalOnlyNotices.kt").contains("AiDisclosure.NEUTRAL"))
         val legal = (LegalText.privacy.first { it.heading == "AI" }).body
-        assertTrue(legal.contains(AiDisclosure.PROVIDER_NOW))
+        assertTrue(legal.contains(AiDisclosure.NEUTRAL))
+        assertTrue(legal.contains(AiDisclosure.ON_PHONE))
         assertTrue(legal.contains("AI chat comes with a paid plan, and is off in Teen Mode and in Kids profiles."))
-    }
-
-    @Test fun theAiTrainingStatementIsInTheApp() {
-        assertTrue(AiDisclosure.TRAINING.contains("doesn't use your personal data to train AI or large language models"))
-        assertTrue(LegalText.privacy.flatMap { it.body }.contains(AiDisclosure.TRAINING))
-        assertTrue(AiDisclosure.lines().contains(AiDisclosure.TRAINING))
     }
 
     @Test fun deadHealthContextClaimsAreGone() {

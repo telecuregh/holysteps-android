@@ -103,6 +103,7 @@ class PlaintextScanTest {
             "TrainerMediaViews.kt" to "downloaded trainer images",
             "BabyArt.kt" to "downloaded published art",
             "SermonAudio.kt" to "downloaded sermon audio",
+            "PaidContent.kt" to "paid files, kept as the server's ciphertext (HSE1)",
             "AppUpdater.kt" to "downloaded app update",
             "OwnBackup.kt" to "the backup file, sealed with the recovery code",
             "OwnBackupUi.kt" to "share of the sealed backup file",

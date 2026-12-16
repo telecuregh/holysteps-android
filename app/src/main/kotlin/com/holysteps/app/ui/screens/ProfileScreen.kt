@@ -790,14 +790,6 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         }
         AiFeaturesSwitch(on = state.aiFeaturesOn, faith = state.user.contentMode.isFaith, onChange = { viewModel.setAiFeatures(it) })
         Spacer(Modifier.height(10.dp))
-        // What AI chat sends, the provider used today and what it may do with it, and the AI-training statement
-        // (privacy H2, CTDPA). "Use my data with AI" is gone: nothing but typed chat is ever sent (privacy C2).
-        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            com.holysteps.app.data.AiDisclosure.lines().forEach {
-                Text(it, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
-            }
-        }
-        Spacer(Modifier.height(10.dp))
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val bibleNow = com.holysteps.app.data.Bible.KNOWN.firstOrNull { it.id == state.bibleTranslationId() }
             SettingsItem("📖", "Bible language", bibleNow?.let { "${it.language} · ${it.id}" } ?: "English", Color(0xFF0EA5E9),
@@ -971,14 +963,26 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         if (profileTab == 3) {
         // Getting help (WCAG 3.2.6: in the same place every time): the help center, an email, and the encrypted report.
         // There is no phone line, so nothing here says "call".
-        SectionHeader("Get help")
+        SectionHeader("Help & support")
+        val diagScope = androidx.compose.runtime.rememberCoroutineScope()
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsItem("❓", SupportLinks.HELP_CENTER, SupportLinks.HELP_CENTER_SUB, PurplePrimary, onClick = {
                 runCatching { profileContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SupportLinks.HELP_CENTER_URL))) }
             })
-            SettingsItem("✉️", SupportLinks.EMAIL, SupportLinks.EMAIL_SUB, PurplePrimary, onClick = {
-                val ok = runCatching { profileContext.startActivity(SupportLinks.emailIntent(profileContext)) }.isSuccess
-                if (!ok) android.widget.Toast.makeText(profileContext, com.holysteps.app.i18n.tr(SupportLinks.NO_MAIL_APP), android.widget.Toast.LENGTH_LONG).show()
+            SettingsItem("✉️", SupportLinks.EMAIL, com.holysteps.app.data.SupportDiagnostics.EMAIL_SUB, PurplePrimary, onClick = {
+                diagScope.launch {
+                    val text = com.holysteps.app.data.SupportDiagnostics.summary(com.holysteps.app.data.SupportDiagnostics.collect(profileContext))
+                    val ok = runCatching { profileContext.startActivity(com.holysteps.app.data.SupportDiagnostics.emailIntent(text)) }.isSuccess
+                    if (!ok) android.widget.Toast.makeText(profileContext, com.holysteps.app.i18n.tr(SupportLinks.NO_MAIL_APP), android.widget.Toast.LENGTH_LONG).show()
+                }
+            })
+            SettingsItem("📋", com.holysteps.app.data.SupportDiagnostics.COPY, com.holysteps.app.data.SupportDiagnostics.COPY_SUB, PurplePrimary, onClick = {
+                diagScope.launch {
+                    val text = com.holysteps.app.data.SupportDiagnostics.summary(com.holysteps.app.data.SupportDiagnostics.collect(profileContext))
+                    val cm = profileContext.getSystemService(android.content.ClipboardManager::class.java)
+                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("HolySteps diagnostic summary", text))
+                    android.widget.Toast.makeText(profileContext, com.holysteps.app.i18n.tr(com.holysteps.app.data.SupportDiagnostics.COPIED), android.widget.Toast.LENGTH_LONG).show()
+                }
             })
             SettingsItem("🛟", "Share with support", SupportLinks.REPORT_SUB, PurplePrimary, onClick = { showSupportReport = true })
         }
@@ -1016,6 +1020,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             SettingsItem("📈", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
             SettingsItem("🗺️", "Map privacy", "Hide the start, end and private places on walks you share", PurplePrimary, onClick = { onNavigate("map_privacy") })
             CrashReportsSwitch()
+            FaithConsentSetting()
             SettingsItem(
                 "🗑️", "Delete my account",
                 if (deletion is AccountDeletion.Status.Done) "Account deleted" else "Erase my data from HolySteps",
@@ -1512,6 +1517,25 @@ private fun HomeWidgetSwitch(faith: Boolean) {
 }
 
 /** "Use AI features": one switch for everything an AI writes, with plain words about what it covers. */
+/** The faith-information consent (Connecticut, FaithDataConsent): shows whether it's given, and takes it back. */
+@Composable
+private fun FaithConsentSetting() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var given by remember { mutableStateOf(com.holysteps.app.data.FaithDataConsent.given(ctx)) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface)
+            .clickable(enabled = given) { com.holysteps.app.data.FaithDataConsent.withdraw(ctx); given = false }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(com.holysteps.app.data.FaithDataConsent.SETTING, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (given) com.holysteps.app.data.FaithDataConsent.SETTING_ON else com.holysteps.app.data.FaithDataConsent.SETTING_OFF,
+                color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+    }
+}
+
 /** "Send crash reports" (Your data): off unless the person turns it on; always off in Teen Mode (CrashReports). */
 @Composable
 private fun CrashReportsSwitch() {

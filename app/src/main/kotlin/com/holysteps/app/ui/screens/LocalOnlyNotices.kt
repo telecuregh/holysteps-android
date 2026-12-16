@@ -46,9 +46,21 @@ fun LocalOnlyNotices() {
     var moved by remember { mutableStateOf(LocalOnlyMigration.noticeDue(ctx)) }
     var counts by remember { mutableStateOf(FeatureUse.noticeDue(ctx)) }
     val wall by Consents.wallAsk.collectAsState()
+    val update by com.holysteps.app.data.AppConfig.askUpdate.collectAsState()
     val m = moved
     val w = wall
     when {
+        update -> AlertDialog(
+            onDismissRequest = { com.holysteps.app.data.AppConfig.askUpdate.value = false },
+            title = { Text(com.holysteps.app.data.AppConfig.UPDATE_TITLE) },
+            text = { Text(com.holysteps.app.data.AppConfig.UPDATE_BODY) },
+            confirmButton = { TextButton(onClick = {
+                com.holysteps.app.data.AppConfig.askUpdate.value = false
+                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }) { Text("Update") } },
+            dismissButton = { TextButton(onClick = { com.holysteps.app.data.AppConfig.askUpdate.value = false }) { Text(Consents.NOT_NOW) } },
+        )
         w != null -> ConsentDialog(Consents.WALL_TITLE, Consents.WALL_BODY, Consents.WALL_YES, Consents.NOT_NOW,
             onYes = { Consents.set(ctx, Consents.WALL, true); Consents.wallAsk.value = null; w() },
             onNo = { Consents.wallAsk.value = null })
@@ -152,6 +164,7 @@ fun LocalPrivacyScreen(teen: Boolean, faith: Boolean, onSetWellness: () -> Unit,
             }
         }
         Spacer(Modifier.height(6.dp))
+        Text(com.holysteps.app.data.AiDisclosure.NEUTRAL, color = TextMuted, fontSize = 12.sp)
         Text("Usage counts", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         if (teen || com.holysteps.app.data.KidsMode.active) Text("Not sent in Teen Mode or Kids Profiles.", color = TextMuted, fontSize = 12.sp)
         else {

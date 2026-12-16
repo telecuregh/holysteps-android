@@ -41,26 +41,45 @@ object EntStore {
 
     // ── Google Play ─────────────────────────────────────────────────────────
 
-    data class PlayOwned(val productId: String, val token: String, val autoRenewing: Boolean)
+    /** One Play purchase as Play Billing lists it. [sigOk]: its signature checks out with the app's Play key. */
+    data class PlayOwned(val productId: String, val token: String, val autoRenewing: Boolean, val sigOk: Boolean = false)
 
-    /** Google's live answer for one purchase. */
+    /** Google's live answer for one purchase. [onDevice]: the server's live check isn't set up (503 not_configured). */
     data class Answer(val entitled: Boolean, val expires: Long, val seats: Int = 1, val pass: String? = null, val passExp: Long = 0L,
-                      val ownerCert: String? = null, val onDevice: Boolean = false)
+                      val ownerCert: String? = null, val onDevice: Boolean = false, val renewing: Boolean? = null)
 
-    /** Pure: what the answers (null = couldn't ask) mean for each plan's end. Tested. */
-    fun playEnds(owned: List<PlayOwned>, answers: Map<String, Answer?>, previous: Map<String, Long>, now: Long,
-                 plansOf: (String) -> Set<Plan>): Map<String, Long> {
+    /** What a purchase's end is, and what to remember about it. */
+    data class PlayState(val ends: Map<String, Long>, val confirmed: Map<String, Long>, val firstSeen: Map<String, Long>)
+
+    /**
+     * Pure (tested): each plan's end from Play's list and the server's answers (null = couldn't ask).
+     *  - Google answers entitled → its expiry (remembered as confirmed). The online answer always wins.
+     *  - Google answers not entitled (expired, refunded, revoked) → 0 now, and the confirmed expiry is forgotten.
+     *  - Couldn't ask (offline, server down) → the last confirmed expiry + [OFFLINE_GRACE_MS]; a purchase never yet
+     *    confirmed counts only with a good signature, for [OFFLINE_GRACE_MS] from when this phone first saw it.
+     *  - Live checks not set up on the server → a good signature counts until the next check + grace; a bad or
+     *    missing signature counts for nothing.
+     * [now] is PlanClock time, which never runs backwards.
+     */
+    fun playEnds(owned: List<PlayOwned>, answers: Map<String, Answer?>, confirmed: Map<String, Long>, firstSeen: Map<String, Long>,
+                 now: Long, plansOf: (String) -> Set<Plan>): PlayState {
         val out = HashMap<String, Long>()
+        val conf = HashMap<String, Long>()
+        val seen = HashMap<String, Long>()
         for (o in owned) {
             val a = answers[o.token]
+            val first = firstSeen[o.token]?.takeIf { it in 1..now } ?: now
+            seen[o.token] = first
             val end = when {
-                a == null || a.onDevice -> maxOf(now + OFFLINE_GRACE_MS, plansOf(o.productId).maxOfOrNull { previous[it.key] ?: 0L } ?: 0L)
+                a == null -> confirmed[o.token]?.let { it + OFFLINE_GRACE_MS } ?: if (o.sigOk) first + OFFLINE_GRACE_MS else 0L
+                a.onDevice -> if (o.sigOk) now + OFFLINE_GRACE_MS else 0L
                 !a.entitled -> 0L
-                else -> a.expires
+                else -> a.expires.also { conf[o.token] = it }
             }
+            if (a == null) confirmed[o.token]?.let { conf[o.token] = it }
             for (pl in plansOf(o.productId)) out[pl.key] = maxOf(out[pl.key] ?: 0L, end)
         }
-        return out
+        return PlayState(out, conf, seen)
     }
 
     /** Pure: the body sent to v2/sub/google. Tested (no identifier). */
@@ -69,31 +88,51 @@ object EntStore {
     /** Asks Google, through the server's pass-through check, about one purchase. Null when it couldn't be asked. */
     suspend fun verifyPlay(ctx: Context, token: String): Answer? = runCatching {
         val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Net.post("v2/sub/google", googleBody(token, ownerPub(ctx))) }
+        if (r.date > 0L) PlanClock.onServerTime(r.date)   // the server's clock anchors plan time (H1)
         if (r.code == 503 && r.body.contains("not_configured")) return Answer(true, 0L, onDevice = true)
-        if (r.code !in 200..299) return null
+        if (r.code !in 200..299) { ErrorLog.record("sub_google_${r.code}"); return null }
         val j = JSONObject(r.body)
         Answer(j.optBoolean("entitled"), j.optLong("expires"), j.optInt("seats", 1), j.optString("pass").ifBlank { null }, j.optLong("passExp"),
-            j.optString("ownerCert").ifBlank { null })
+            j.optString("ownerCert").ifBlank { null }, renewing = if (j.has("autoRenewing")) j.optBoolean("autoRenewing") else null)
     }.getOrNull()
+
+    private fun longs(s: String?): Map<String, Long> = runCatching {
+        val o = JSONObject(s ?: "{}"); o.keys().asSequence().associateWith { o.optLong(it) }
+    }.getOrDefault(emptyMap())
+
+    /** The Play order id (GPA.…) of the latest purchase that checked out, for the support summary. */
+    fun orderId(ctx: Context): String? = p(ctx).getString("orderId", null)
+    fun noteOrder(ctx: Context, orderId: String?) { if (!orderId.isNullOrBlank()) p(ctx).edit().putString("orderId", orderId.take(64)).apply() }
+
+    /** When Play was last asked (PlanClock time). */
+    fun lastPlayCheck(ctx: Context): Long = p(ctx).getLong("playCheckedAt", 0L)
 
     /**
      * Brings the Play plans in line with what Play says this phone's Google account owns ([owned] = Play's answer; an
      * empty list means "owns nothing", never "couldn't ask"). Returns each plan's end from Play.
      */
     suspend fun applyPlay(ctx: Context, owned: List<PlayOwned>, plansOf: (String) -> Set<Plan>): Map<String, Long> {
-        val now = PlanClock.now()
         val answers = owned.associate { it.token to verifyPlay(ctx, it.token) }
-        val prev = LocalAccount.read(ctx).play
-        val ends = playEnds(owned, answers, prev, now, plansOf)
-        val renews = owned.flatMap { o -> plansOf(o.productId).map { it.key to o.autoRenewing } }.toMap()
-        LocalAccount.update(ctx) { it.copy(play = ends, renews = renews) }
-        val e = p(ctx).edit().putString("play", JSONArray(owned.map { JSONObject().put("productId", it.productId).put("token", it.token) }).toString())
-        val best = answers.values.filterNotNull().filter { it.pass != null }.maxByOrNull { it.passExp }
-        if (best != null) ContentPass.put(ctx, best.pass!!, best.passExp) else if (owned.isEmpty()) ContentPass.forget(ctx)
+        val now = PlanClock.now()
+        val pref = p(ctx)
+        val st = playEnds(owned, answers, longs(pref.getString("confirmed", null)), longs(pref.getString("firstSeen", null)), now, plansOf)
+        val renews = owned.flatMap { o ->
+            val r = answers[o.token]?.renewing ?: o.autoRenewing
+            plansOf(o.productId).map { it.key to r }
+        }.toMap()
+        LocalAccount.update(ctx) { it.copy(play = st.ends, renews = renews) }
+        val e = pref.edit().putString("play", JSONArray(owned.map { JSONObject().put("productId", it.productId).put("token", it.token) }).toString())
+            .putString("confirmed", JSONObject(st.confirmed as Map<*, *>).toString())
+            .putString("firstSeen", JSONObject(st.firstSeen as Map<*, *>).toString())
+            .putLong("playCheckedAt", now)
+        val best = answers.values.filterNotNull().filter { it.pass != null && it.entitled }.maxByOrNull { it.passExp }
+        if (best != null) ContentPass.put(ctx, best.pass!!, best.passExp)
+        else if (owned.isEmpty() || answers.values.any { it != null && !it.onDevice && !it.entitled }) ContentPass.forget(ctx)
+        if (st.ends.values.none { it > now }) ContentKeys.clear(ctx)   // plan ended or refused: drop the content key
         answers.values.firstNotNullOfOrNull { it?.ownerCert }?.let { e.putString("ownerCert", it) }
         if (owned.isEmpty()) e.remove("ownerCert")
         e.commit()
-        return ends
+        return st.ends
     }
 
     // ── Family and Couple ───────────────────────────────────────────────────

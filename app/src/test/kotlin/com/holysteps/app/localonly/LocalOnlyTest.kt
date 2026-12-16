@@ -1,6 +1,7 @@
 package com.holysteps.app.localonly
 
 import com.holysteps.app.data.AppLock
+import com.holysteps.app.data.hasPaid
 import com.holysteps.app.data.Consents
 import com.holysteps.app.data.EntStore
 import com.holysteps.app.data.FeatureUse
@@ -185,18 +186,126 @@ class LocalOnlyTest {
 
     // ── Plans checked on the phone ──────────────────────────────────────────
 
-    @Test fun playPlansNeverLockOutAPayingPersonOffline() {
-        val now = 1_000_000_000L
-        val owned = listOf(EntStore.PlayOwned("plan_cycle", "t1", true))
-        val plans = { p: String -> if (p == "plan_cycle") setOf(Plan.CYCLE) else emptySet() }
-        assertEquals(now + EntStore.OFFLINE_GRACE_MS, EntStore.playEnds(owned, mapOf("t1" to null), emptyMap(), now, plans)["cycle"])
-        // A later end already known (from Google) is kept while offline.
-        assertEquals(now + 10 * EntStore.OFFLINE_GRACE_MS, EntStore.playEnds(owned, mapOf("t1" to null), mapOf("cycle" to now + 10 * EntStore.OFFLINE_GRACE_MS), now, plans)["cycle"])
-        assertEquals(now + 5_000L, EntStore.playEnds(owned, mapOf("t1" to EntStore.Answer(true, now + 5_000L)), emptyMap(), now, plans)["cycle"])
-        assertEquals(0L, EntStore.playEnds(owned, mapOf("t1" to EntStore.Answer(false, 0)), emptyMap(), now, plans)["cycle"])
-        assertEquals(now + EntStore.OFFLINE_GRACE_MS, EntStore.playEnds(owned, mapOf("t1" to EntStore.Answer(true, 0, onDevice = true)), emptyMap(), now, plans)["cycle"])
+    private val cyclePlans = { p: String -> if (p == "plan_cycle") setOf(Plan.CYCLE) else emptySet() }
+    private val D = 86_400_000L
+
+    @Test fun anOnlineAnswerAlwaysWinsAndAConfirmedPlanLastsTillItsExpiry() {
+        val now = 1_800_000_000_000L
+        val owned = listOf(EntStore.PlayOwned("plan_cycle", "t1", true, sigOk = true))
+        val st = EntStore.playEnds(owned, mapOf("t1" to EntStore.Answer(true, now + 20 * D)), emptyMap(), emptyMap(), now, cyclePlans)
+        assertEquals(now + 20 * D, st.ends["cycle"]); assertEquals(now + 20 * D, st.confirmed["t1"])
         // The body sent for a live check: the token and this phone's grant key, nothing else.
         assertEquals(setOf("token", "ownerPub"), JSONObject(EntStore.googleBody("tok", "pub")).keys().asSequence().toSet())
+    }
+
+    @Test fun expiredOrRefundedLocksAtOnceEvenWithACachedExpiry() {
+        val now = 1_800_000_000_000L
+        val owned = listOf(EntStore.PlayOwned("plan_cycle", "t1", true, sigOk = true))
+        // Refunded/revoked/expired: Google says not entitled. The cached expiry (20 days ahead) doesn't matter.
+        val st = EntStore.playEnds(owned, mapOf("t1" to EntStore.Answer(false, 0)), mapOf("t1" to now + 20 * D), emptyMap(), now, cyclePlans)
+        assertEquals(0L, st.ends["cycle"]); assertFalse(st.confirmed.containsKey("t1"))
+        // Expired: Google's expiry is in the past, so the plan isn't running.
+        val exp = EntStore.playEnds(owned, mapOf("t1" to EntStore.Answer(true, now - 1)), emptyMap(), emptyMap(), now, cyclePlans)
+        assertFalse(com.holysteps.app.data.PlanEnds(cycle = exp.ends["cycle"] ?: 0L).active(now).contains(Plan.CYCLE))
+        // Play no longer lists it at all: no plan.
+        assertTrue(EntStore.playEnds(emptyList(), emptyMap(), mapOf("t1" to now + 20 * D), emptyMap(), now, cyclePlans).ends.isEmpty())
+    }
+
+    @Test fun offlineHonoursTheCachedExpiryPlusThreeDaysThenLocks() {
+        val now = 1_800_000_000_000L
+        val owned = listOf(EntStore.PlayOwned("plan_cycle", "t1", true, sigOk = true))
+        val confirmed = mapOf("t1" to now + 2 * D)
+        // Offline: cached expiry + 3 days, never "now + 3 days" again and again.
+        assertEquals(now + 2 * D + EntStore.OFFLINE_GRACE_MS, EntStore.playEnds(owned, mapOf("t1" to null), confirmed, emptyMap(), now, cyclePlans).ends["cycle"])
+        val later = now + 30 * D
+        val end = EntStore.playEnds(owned, mapOf("t1" to null), confirmed, emptyMap(), later, cyclePlans).ends["cycle"]!!
+        assertTrue("locked after the grace", end < later)
+        // Never confirmed online: a good signature counts for 3 days from when this phone first saw it, then locks.
+        val first = mapOf("t1" to now)
+        assertEquals(now + EntStore.OFFLINE_GRACE_MS, EntStore.playEnds(owned, mapOf("t1" to null), emptyMap(), first, now + D, cyclePlans).ends["cycle"])
+        assertTrue(EntStore.playEnds(owned, mapOf("t1" to null), emptyMap(), first, now + 10 * D, cyclePlans).ends["cycle"]!! < now + 10 * D)
+    }
+
+    @Test fun aBadOrMissingSignatureOpensNothingOnThePhoneAlone() {
+        val now = 1_800_000_000_000L
+        val forged = listOf(EntStore.PlayOwned("plan_cycle", "t1", true, sigOk = false))
+        assertEquals(0L, EntStore.playEnds(forged, mapOf("t1" to null), emptyMap(), emptyMap(), now, cyclePlans).ends["cycle"])
+        assertEquals(0L, EntStore.playEnds(forged, mapOf("t1" to EntStore.Answer(true, 0, onDevice = true)), emptyMap(), emptyMap(), now, cyclePlans).ends["cycle"])
+        // A real RSA signature check (Play's SHA1withRSA over the purchase JSON).
+        val kp = java.security.KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val data = "{\"orderId\":\"GPA.1\",\"purchaseToken\":\"t1\"}"
+        val sig = java.util.Base64.getEncoder().encodeToString(java.security.Signature.getInstance("SHA1withRSA").run { initSign(kp.private); update(data.toByteArray()); sign() })
+        val key = java.util.Base64.getEncoder().encodeToString(kp.public.encoded)
+        assertTrue(com.holysteps.app.billing.PlaySignature.verify(data, sig, key))
+        assertFalse(com.holysteps.app.billing.PlaySignature.verify(data.replace("t1", "t2"), sig, key))
+        assertFalse(com.holysteps.app.billing.PlaySignature.verify(data, sig, ""))   // no key in the build: nothing trusted
+    }
+
+    @Test fun aClockRolledBackDoesNotReopenAnEndedPlan() {
+        val real = 1_800_000_000_000L
+        // The trusted time never runs backwards: a saved later time wins over a phone clock set back a month.
+        val saved = com.holysteps.app.data.PlanClock.Saved(ms = real, elapsed = 0L, boot = 1, syncMs = real)
+        val rolledBack = real - 30 * D
+        assertEquals(real, com.holysteps.app.data.PlanClock.advance(saved, rolledBack, elapsed = 0L, boot = 2))
+        val owned = listOf(EntStore.PlayOwned("plan_cycle", "t1", true, sigOk = true))
+        val st = EntStore.playEnds(owned, mapOf("t1" to null), mapOf("t1" to real - 5 * D), emptyMap(), real, cyclePlans)
+        assertFalse(com.holysteps.app.data.PlanEnds(cycle = st.ends["cycle"]!!).active(real).contains(Plan.CYCLE))
+        // A first-seen time "in the future" (clock moved back after) is not trusted: it restarts from now, not later.
+        val st2 = EntStore.playEnds(owned, mapOf("t1" to null), emptyMap(), mapOf("t1" to real + 100 * D), real, cyclePlans)
+        assertEquals(real + EntStore.OFFLINE_GRACE_MS, st2.ends["cycle"])
+        assertTrue(com.holysteps.app.data.EntitlementGate.recheckDue(lastCheck = real, now = real - D, cameOnline = false))
+    }
+
+    @Test fun oneGateClosesEveryPaidFeature() {
+        val g = com.holysteps.app.data.EntitlementGate
+        assertFalse(g.closedBy(false, false, false))
+        assertTrue(g.closedBy(tampered = true, clockLocked = false, configBlocked = false))   // signature self-check failed
+        assertTrue(g.closedBy(false, true, false)); assertTrue(g.closedBy(false, false, true))
+        assertTrue(g.recheckDue(0L, 1L, false)); assertTrue(g.recheckDue(0L + 1, 1 + g.RECHECK_MS, false))
+        assertFalse(g.recheckDue(1_000L, 2_000L, false)); assertTrue(g.recheckDue(1_000L, 1_000L + g.ONLINE_RECHECK_MIN_MS, true))
+        val plans = src("data/Plans.kt")
+        assertTrue(plans.contains("private val plansClosed: Boolean get() = EntitlementGate.closed"))
+        assertTrue(plans.contains("if (plansClosed || !EntitlementGate.legacyTiers) 0"))
+        // An old "premium" flag opens nothing.
+        assertFalse(com.holysteps.app.data.UserProfile(isPremium = true, subscriptionTier = com.holysteps.app.data.PlanTier.MAXIMUM).hasPaid(com.holysteps.app.data.Feature.AI_UNLIMITED))
+    }
+
+    @Test fun remoteConfigBlocksOldOrListedBuilds() {
+        val c = com.holysteps.app.data.AppConfig
+        val cfg = JSONObject("""{"v":1,"min_version":{"android":"1.4.400","ios":"1.4.0"},"blocked_builds":[{"platform":"android","version_code":431},{"platform":"android","cert":"AB:CD"},{"platform":"ios","version":"1.4.2"}],"integrity_mode":"enforce"}""")
+        assertTrue(c.isBlocked(cfg, 400, "1.4.399"))
+        assertFalse(c.isBlocked(cfg, 500, "1.4.400"))
+        assertTrue(c.isBlocked(cfg, 431, "1.4.431"))
+        assertTrue(c.isBlocked(cfg, 500, "1.4.500", listOf("abcd")))
+        assertFalse(c.isBlocked(JSONObject("""{"blocked_builds":[{"platform":"ios","version":"1.4.2"}]}"""), 500, "1.4.2"))   // the iOS entry isn't ours
+        assertEquals(1, c.compareNames("1.10.0", "1.9.9"))
+    }
+
+    @Test fun paidContentOpensOnlyWithItsKeyPlanAndPath() {
+        val key = ByteArray(32) { it.toByte() }
+        val blob = com.holysteps.app.data.PaidContent.seal("sermon".toByteArray(), key, "c202701", "faith", "s/1.json", ByteArray(12))
+        assertEquals("c202701", com.holysteps.app.data.PaidContent.kidOf(blob))
+        assertEquals("sermon", String(com.holysteps.app.data.PaidContent.open(blob, key, "faith", "s/1.json")!!))
+        assertNull(com.holysteps.app.data.PaidContent.open(blob, key, "cycle", "s/1.json"))
+        assertNull(com.holysteps.app.data.PaidContent.open(blob, ByteArray(32), "faith", "s/1.json"))
+        val keys = com.holysteps.app.data.ContentKeys.parse("""{"v":1,"keys":[{"kid":"c202701","plan":"faith","key":"${RelayCrypto.b64u(key)}"},{"kid":"bad","plan":"x","key":"AA"}],"current":"c202701","rotatesAt":5}""")!!
+        assertEquals(1, keys.keys.size); assertEquals("c202701", keys.current)
+        val ck = src("data/ContentKeys.kt")
+        assertTrue(ck.contains("401, 402, 403 -> clear(app)")); assertTrue(ck.contains("\"v2/content/keys\""))
+        assertTrue(src("data/EntStore.kt").contains("ContentKeys.clear(ctx)"))
+    }
+
+    @Test fun liveRoomsUseTheLinkAndTheHostsKey() {
+        val kp = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        val room = com.holysteps.app.live.LiveApi.roomName("rc", "hp")
+        assertTrue(room.startsWith("hs_") && room.length == 43)
+        val p = com.holysteps.app.live.LiveApi.proof(kp.private, room, "2026-12-15")
+        val ok = java.security.Signature.getInstance("SHA256withECDSA").run { initVerify(kp.public); update("hs-room-host|$room|2026-12-15".toByteArray()); verify(java.util.Base64.getUrlDecoder().decode(p)) }
+        assertTrue(ok)
+        val g = com.holysteps.app.live.LiveApi.grant(kp.private, room, 123L)
+        val body = JSONObject(String(java.util.Base64.getUrlDecoder().decode(g.substringBefore('.'))))
+        assertEquals("speak", body.getString("k")); assertEquals(room, body.getString("room"))
+        assertTrue(src("live/LiveApi.kt").contains("\"v2/rooms/\$route\""))
     }
 
     @Test fun aMemberGrantVerifiesWithThePayersKey() {
@@ -267,7 +376,7 @@ class LocalOnlyTest {
     }
 
     @Test fun noRegionGateForAiAndPaidOnly() {
-        assertNull(com.holysteps.app.data.AiAvailability.block(false, "DE", true))
+        assertNull(com.holysteps.app.data.AiAvailability.block(teen = false, kids = false, paid = true))
         val vm = src("data/AppViewModel.kt")
         assertTrue(vm.contains("if (!crisis && !current.user.canUse(Feature.AI_UNLIMITED)) {"))
         val ai = src("data/AiProxy.kt")
@@ -334,5 +443,29 @@ class LocalOnlyTest {
         val b = RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ23", 0)
         val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(b.kg, "HmacSHA256")) }.doFinal("seal".toByteArray())
         assertTrue(mac.contentEquals(b.itemKey()))
+    }
+
+    // ── Help & support: a diagnostic summary the person sends themselves ──
+
+    @Test fun theSupportSummaryHasOnlyTechnicalFacts() {
+        val d = com.holysteps.app.data.SupportDiagnostics
+        val el = com.holysteps.app.data.ErrorLog
+        assertNull(el.clean("My period is late, pray for Anna in Boston"))   // free text never kept
+        assertEquals("relay_get_403", el.clean("relay_get_403"))
+        var ring = emptyList<Pair<String, Long>>()
+        repeat(30) { ring = el.push(ring, "e$it", it.toLong()) }
+        assertEquals(el.MAX, ring.size); assertEquals("e29", ring.last().first)
+        val f = com.holysteps.app.data.SupportDiagnostics.Facts("1.4.500", 500, "15", "Pixel 9", "en-US",
+            listOf("cycle" to 1_800_000_000_000L), storeVerified = true, orderId = "GPA.1234-5678-9012-34567", teen = false, kids = false,
+            backupOn = true, lastBackup = 1_790_000_000_000L, encryptionOk = true, integrity = "OK",
+            errors = listOf("relay_get_403" to 1_790_000_000_000L, "Anna's journal text" to 1L), serverReachable = true)
+        val t = d.summary(f)
+        assertTrue(t.contains("App: 1.4.500 (build 500)")); assertTrue(t.contains("Play order: GPA.1234-5678-9012-34567"))
+        assertTrue(t.contains("cycle until 2027-01-15")); assertTrue(t.contains("Store verified: yes")); assertTrue(t.contains("relay_get_403"))
+        assertFalse(t.contains("Anna")); assertFalse(t.contains("journal"))
+        assertFalse(d.summary(f.copy(orderId = "not an order")).contains("not an order"))
+        // HolySteps never sends it: only the person's own email app or clipboard.
+        val code = src("data/SupportDiagnostics.kt")
+        assertFalse(code.contains("Net.post")); assertTrue(code.contains("Intent.ACTION_SENDTO"))
     }
 }
