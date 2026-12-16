@@ -115,6 +115,41 @@ class LocalProviderTests(unittest.TestCase):
         finally:
             pipeline.call = old_call
 
+    def test_multilingual_review_uses_roundtrip_to_adjudicate_short_false_negative(self):
+        class Semantic:
+            def score_many(self, _pairs): return [0.62]
+        class Fake:
+            locale = "es-419"
+            semantic = Semantic()
+            def roundtrip_score_many(self, sources, _translations):
+                if sources: self.assert_sources = sources
+                return ["Active minutes"], [0.91]
+            def correction_many(self, _sources):
+                raise AssertionError("an independently approved translation must not be replaced")
+        fake=Fake()
+        result=pipeline.multilingual_review_batch({"Active minutes":"Minutos activos"},fake)
+        self.assertTrue(result["approved"])
+        self.assertEqual({"Active minutes":"Minutos activos"},result["fallbackApprovals"])
+        self.assertEqual(["Active minutes"],fake.assert_sources)
+
+    def test_multilingual_review_repairs_values_rejected_by_both_semantic_gates(self):
+        class Semantic:
+            calls = 0
+            def score_many(self, _pairs):
+                self.calls += 1
+                return [0.2] if self.calls == 1 else [0.9]
+        class Fake:
+            locale = "es-419"
+            semantic = Semantic()
+            def roundtrip_score_many(self, sources, _translations):
+                return (["daily memories"],[0.2]) if sources else ([],[])
+            def correction_many(self, sources):
+                if sources != ["Daily reminder"]: raise AssertionError(sources)
+                return ["Recordatorio diario"]
+        result=pipeline.multilingual_review_batch({"Daily reminder":"Recuerdos diarios"},Fake())
+        self.assertTrue(result["approved"])
+        self.assertEqual("Recordatorio diario",result["corrections"]["Daily reminder"])
+
     def test_curated_short_label_can_pass_when_roundtrip_embeddings_cannot(self):
         class Fake:
             locale = "de"
@@ -158,6 +193,21 @@ class LocalProviderTests(unittest.TestCase):
         self.assertFalse(pipeline.valid_review_evidence({**base,"batchSize":20},"abc",40))
         self.assertTrue(pipeline.valid_review_evidence({**base,"locale":"de","overrideItems":{"AI":"KI"}},"abc"))
         self.assertFalse(pipeline.valid_review_evidence({**base,"locale":"de","overrideItems":{"AI":"AI"}},"abc"))
+
+    def test_multilingual_evidence_requires_auditable_roundtrip_fallback(self):
+        base={"kind":"review","approved":True,"provider":"multilingual","pack_sha256":"abc","batch":0,
+              "batchSize":80,"method":"direct-cross-lingual-semantic","minimumScore":.68,"achievedMinimum":.8,
+              "glossaryFile":"localization/glossary/seed.json","glossaryViolations":0,
+              "model":"sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2@revision",
+              "correctionModel":"facebook/m2m100_418M@revision","correctionModelInvoked":True,
+              "roundtripFallbackModel":"facebook/m2m100_418M@revision",
+              "roundtripFallbackSemanticModel":"sentence-transformers/all-MiniLM-L6-v2@revision",
+              "roundtripFallbackItems":2,"roundtripFallbackMinimum":.68,
+              "roundtripFallbackSetSha256":"fallback","scoredItems":80,
+              "semantic_set_sha256":"direct","overrideItems":{}}
+        self.assertTrue(pipeline.valid_review_evidence(base,"abc",80))
+        self.assertFalse(pipeline.valid_review_evidence({**base,"roundtripFallbackSetSha256":""},"abc",80))
+        self.assertFalse(pipeline.valid_review_evidence({**base,"roundtripFallbackSemanticModel":"unrelated@revision"},"abc",80))
 
     def test_review_rebase_preserves_only_unchanged_valid_batches(self):
         common={"kind":"review","approved":True,"provider":"m2m100","pack_sha256":"old",

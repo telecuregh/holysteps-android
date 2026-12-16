@@ -382,7 +382,12 @@ class MultilingualSemanticScorer:
                 for near,cosine in zip(lexical,cosines)]
 
 class MultilingualReviewProvider:
-    """Scores every source/translation directly and loads M2M100 only when a correction is required."""
+    """Scores every source/translation directly and uses M2M100 for low-score adjudication.
+
+    Short, correct labels can sit just below the direct multilingual cosine threshold.  For those
+    cases the independent M2M100 round-trip plus the English semantic model acts as a second gate;
+    it also remains the correction model when both gates reject the existing translation.
+    """
     def __init__(self, locale: str):
         self.locale=locale; self.provider_name="multilingual"
         self.semantic=MultilingualSemanticScorer()
@@ -396,10 +401,24 @@ class MultilingualReviewProvider:
     def correction_model_evidence(self) -> str:
         return self._corrector.model_evidence if self._corrector else M2M100_MODEL+"@not-invoked"
 
+    @property
+    def fallback_semantic_model_evidence(self) -> str:
+        return (self._corrector.semantic.model_evidence
+                if self._corrector and self._corrector.semantic else SEMANTIC_MODEL+"@not-invoked")
+
+    def _m2m(self):
+        if self._corrector is None: self._corrector=M2M100ReviewProvider(self.locale)
+        return self._corrector
+
+    def roundtrip_score_many(self, sources: list[str], translations: list[str]) -> tuple[list[str],list[float]]:
+        if not sources: return [],[]
+        reviewer=self._m2m()
+        backs=reviewer.backtranslate_many(translations)
+        return backs,reviewer.semantic.score_many(list(zip(sources,backs)))
+
     def correction_many(self,sources: list[str]) -> list[str]:
         if not sources: return []
-        if self._corrector is None: self._corrector=M2M100ReviewProvider(self.locale,load_semantic=False)
-        return self._corrector.correction_many(sources)
+        return self._m2m().correction_many(sources)
 
 class M2M100ReviewProvider:
     """Independent local reviewer/back-translator, distinct from Marian generation."""
@@ -494,7 +513,7 @@ def local_review_batch(items: dict[str,str], reviewer, minimum: float = LOCAL_RE
 
 def multilingual_review_batch(items: dict[str,str], reviewer,
                               minimum: float = MULTILINGUAL_REVIEW_MIN_SCORE) -> dict:
-    """Score all source/target pairs; use M2M100 only to propose repairs for low-scoring pairs."""
+    """Score all pairs directly, then independently round-trip low-scoring pairs before repair."""
     sources=list(items); translations=[items[source] for source in sources]
     pairs=list(zip(sources,translations))
     batch_scores=reviewer.semantic.score_many(pairs)
@@ -504,22 +523,54 @@ def multilingual_review_batch(items: dict[str,str], reviewer,
     failed_sources=[source for source in sources if scores[source]<minimum]
     overrides=short_label_overrides(reviewer.locale)
     override_approvals={source:items[source] for source in failed_sources if overrides.get(source)==items[source]}
-    correction_sources=[source for source in failed_sources if source not in override_approvals]
+    fallback_sources=[source for source in failed_sources if source not in override_approvals]
+    fallback_translations=[items[source] for source in fallback_sources]
+    fallback_backs,fallback_scores=reviewer.roundtrip_score_many(fallback_sources,fallback_translations)
+    fallback_approvals={}
+    fallback_hashes={}
+    for source,back,score in zip(fallback_sources,fallback_backs,fallback_scores):
+        if score>=LOCAL_REVIEW_MIN_SCORE:
+            fallback_approvals[source]=items[source]
+            fallback_hashes[source]=sha(back.encode())
+            scores[source]=score
+    correction_sources=[source for source in fallback_sources if source not in fallback_approvals]
     candidates=reviewer.correction_many(correction_sources) if correction_sources else []
     safe=[(source,candidate) for source,candidate in zip(correction_sources,candidates)
           if not validate_map(reviewer.locale,{source:candidate})]
     candidate_scores=reviewer.semantic.score_many(safe)
     corrections={}
+    direct_corrections=[]
+    fallback_correction_sources=[]
+    fallback_correction_values=[]
     for (source,candidate),candidate_score in zip(safe,candidate_scores):
-        if candidate_score>=minimum and candidate_score>scores[source]:
+        if candidate_score>=minimum:
+            direct_corrections.append((source,candidate,candidate_score))
+        else:
+            fallback_correction_sources.append(source); fallback_correction_values.append(candidate)
+    candidate_backs,candidate_fallback_scores=reviewer.roundtrip_score_many(
+        fallback_correction_sources,fallback_correction_values)
+    fallback_corrections=[(source,candidate,score,back) for source,candidate,score,back in zip(
+        fallback_correction_sources,fallback_correction_values,candidate_fallback_scores,candidate_backs)
+        if score>=LOCAL_REVIEW_MIN_SCORE]
+    for source,candidate,candidate_score in direct_corrections:
+        if candidate_score>scores[source]:
             if candidate!=items[source]: corrections[source]=candidate
             scores[source]=candidate_score
             comparison_hashes[source]=sha((source+"\0"+candidate).encode())
+    for source,candidate,candidate_score,back in fallback_corrections:
+        if candidate_score>scores[source]:
+            if candidate!=items[source]: corrections[source]=candidate
+            scores[source]=candidate_score
+            comparison_hashes[source]=sha((source+"\0"+candidate).encode())
+            fallback_hashes[source]=sha(back.encode())
     failures=[source for source in sources
-              if scores[source]<minimum and source not in corrections and source not in override_approvals]
+              if scores[source]<minimum and source not in corrections and source not in override_approvals
+              and source not in fallback_approvals]
     return {"approved":not failures,"scores":scores,"corrections":corrections,"failures":failures,
             "overrideApprovals":override_approvals,"comparison_hashes":comparison_hashes,"minimum":minimum,
-            "scoredItems":len(pairs),"initialBelowThreshold":len(failed_sources)}
+            "fallbackApprovals":fallback_approvals,"fallback_roundtrip_hashes":fallback_hashes,
+            "fallbackMinimum":LOCAL_REVIEW_MIN_SCORE,"scoredItems":len(pairs),
+            "initialBelowThreshold":len(failed_sources)}
 
 def local_evidence_fields(reviewer, result: dict) -> dict:
     """Provider-specific, certificate-validated evidence for one fully scored batch."""
@@ -528,6 +579,11 @@ def local_evidence_fields(reviewer, result: dict) -> dict:
                 "model":reviewer.model_evidence,
                 "correctionModel":reviewer.correction_model_evidence,
                 "correctionModelInvoked":reviewer.correction_invoked,
+                "roundtripFallbackModel":reviewer.correction_model_evidence,
+                "roundtripFallbackSemanticModel":reviewer.fallback_semantic_model_evidence,
+                "roundtripFallbackItems":len(result["fallback_roundtrip_hashes"]),
+                "roundtripFallbackMinimum":result["fallbackMinimum"],
+                "roundtripFallbackSetSha256":sha(json.dumps(result["fallback_roundtrip_hashes"],sort_keys=True).encode()),
                 "scoredItems":result["scoredItems"],
                 "initialBelowThreshold":result["initialBelowThreshold"],
                 "semantic_set_sha256":sha(json.dumps(result["comparison_hashes"],sort_keys=True).encode())}
@@ -559,11 +615,25 @@ def valid_review_evidence(e: dict, pack_hash: str, batch_size: int | None = None
         correction_valid=(invoked is True and correction_model.startswith(M2M100_MODEL+"@") and
                           not correction_model.endswith("@not-invoked")) or (
                           invoked is False and correction_model==M2M100_MODEL+"@not-invoked")
+        fallback_items=e.get("roundtripFallbackItems")
+        fallback_model=str(e.get("roundtripFallbackModel",""))
+        fallback_semantic=str(e.get("roundtripFallbackSemanticModel",""))
+        fallback_models_present=(fallback_model.startswith(M2M100_MODEL+"@") and
+                                 not fallback_model.endswith("@not-invoked") and
+                                 fallback_semantic.startswith(SEMANTIC_MODEL+"@") and
+                                 not fallback_semantic.endswith("@not-invoked"))
+        fallback_models_absent=(fallback_model==M2M100_MODEL+"@not-invoked" and
+                                fallback_semantic==SEMANTIC_MODEL+"@not-invoked")
+        fallback_valid=(isinstance(fallback_items,int) and not isinstance(fallback_items,bool) and
+                        fallback_items>=0 and e.get("roundtripFallbackMinimum")==LOCAL_REVIEW_MIN_SCORE and
+                        bool(e.get("roundtripFallbackSetSha256")) and
+                        (fallback_models_present if fallback_items>0 else
+                         (fallback_models_present or fallback_models_absent)))
         return (e.get("method")=="direct-cross-lingual-semantic" and scores_are_valid and
                 minimum==MULTILINGUAL_REVIEW_MIN_SCORE and
                 str(e.get("model","")).startswith(MULTILINGUAL_SEMANTIC_MODEL+"@") and
                 correction_valid and isinstance(e.get("scoredItems"),int) and e.get("scoredItems")>0 and
-                common and bool(e.get("semantic_set_sha256")))
+                fallback_valid and common and bool(e.get("semantic_set_sha256")))
     return False
 
 def rebase_unchanged_reviews(evidence: list[dict], old_hash: str, new_hash: str,
