@@ -838,6 +838,18 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 )
             }
 
+            // Faith information (church spaces, Prayer Wall): asked once, right when it's first needed (FaithDataConsent).
+            val faithAsk by vm.faithConsentAsk.collectAsState()
+            if (faithAsk != null) {
+                AlertDialog(
+                    onDismissRequest = { vm.answerFaithConsent(false) },
+                    title = { Text(com.holysteps.app.data.FaithDataConsent.TITLE) },
+                    text = { Text(com.holysteps.app.data.FaithDataConsent.BODY) },
+                    confirmButton = { TextButton(onClick = { vm.answerFaithConsent(true) }) { Text(com.holysteps.app.data.FaithDataConsent.AGREE) } },
+                    dismissButton = { TextButton(onClick = { vm.answerFaithConsent(false) }) { Text(com.holysteps.app.data.FaithDataConsent.DECLINE) } }
+                )
+            }
+
             // Crash reports: off in a child's space; asked once (default off) after onboarding, never in Teen Mode.
             LaunchedEffect(inKids) { com.holysteps.app.data.CrashReports.apply(appContext, kids = inKids) }
             var crashChoice by remember { mutableStateOf(com.holysteps.app.data.CrashReports.choice(appContext)) }

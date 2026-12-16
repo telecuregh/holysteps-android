@@ -6817,8 +6817,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *  UI to show a gentle crisis-resource note alongside it. The writer sees
      *  the private crisis card first (before any plan check), and a flagged
      *  post earns no points or celebration. */
-    fun postTestimony(type: TestimonyType, text: String, anonymous: Boolean, afterCrisisCard: Boolean = false) {
+    fun postTestimony(type: TestimonyType, text: String, anonymous: Boolean, afterCrisisCard: Boolean = false, faithConsentAsked: Boolean = false) {
         if (!afterCrisisCard && holdForCrisisCard(text) { postTestimony(type, text, anonymous, afterCrisisCard = true) }) return
+        // Religious-belief data HolySteps can read: the one-time consent first (FaithDataConsent).
+        if (!faithConsentAsked && !FaithDataConsent.given(getApplication())) {
+            viewModelScope.launch { if (requireFaithConsent()) postTestimony(type, text, anonymous, afterCrisisCard = true, faithConsentAsked = true) }
+            return
+        }
         if (needsAdultCommunity()) return
         if (needsPlanForGroups()) return
         val uid = _state.value.firebaseUid.ifBlank { return }
@@ -6938,9 +6943,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _testimonyWall.update { it.copy(openPostId = "", comments = emptyList()) }
     }
 
-    fun postTestimonyComment(postId: String, text: String, anonymous: Boolean, afterCrisisCard: Boolean = false) {
+    fun postTestimonyComment(postId: String, text: String, anonymous: Boolean, afterCrisisCard: Boolean = false, faithConsentAsked: Boolean = false) {
         // Comments get the same crisis check as posts: the private card first, then (if they choose) the comment.
         if (!afterCrisisCard && holdForCrisisCard(text) { postTestimonyComment(postId, text, anonymous, afterCrisisCard = true) }) return
+        if (!faithConsentAsked && !FaithDataConsent.given(getApplication())) {
+            viewModelScope.launch { if (requireFaithConsent()) postTestimonyComment(postId, text, anonymous, afterCrisisCard = true, faithConsentAsked = true) }
+            return
+        }
         if (needsAdultCommunity()) return
         if (needsPlanForGroups()) return
         val uid = _state.value.firebaseUid.ifBlank { return }
@@ -6970,6 +6979,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val communityCrisis: StateFlow<CommunityCrisisHold?> = _communityCrisis.asStateFlow()
 
     /** True (and the card shown) when [text] has crisis words; [publish] runs only if the person chooses to share. */
+    private val _faithConsentAsk = MutableStateFlow<kotlinx.coroutines.CompletableDeferred<Boolean>?>(null)
+    /** A church join or Prayer Wall post waiting for the one-time faith-information consent (the root dialog answers). */
+    val faithConsentAsk: StateFlow<kotlinx.coroutines.CompletableDeferred<Boolean>?> = _faithConsentAsk.asStateFlow()
+
+    /** True once the person has agreed (asking now if they haven't); false if they said not now. */
+    suspend fun requireFaithConsent(): Boolean {
+        if (FaithDataConsent.given(getApplication())) return true
+        val ask = _faithConsentAsk.value ?: kotlinx.coroutines.CompletableDeferred<Boolean>().also { _faithConsentAsk.value = it }
+        return try { ask.await() } finally { if (_faithConsentAsk.value === ask) _faithConsentAsk.value = null }
+    }
+
+    /** The dialog's answer: [agree] records the consent; either way, the waiting join or post goes on or stops. */
+    fun answerFaithConsent(agree: Boolean) {
+        if (agree) FaithDataConsent.give(getApplication())
+        _faithConsentAsk.value?.complete(agree)
+        _faithConsentAsk.value = null
+    }
+
     private fun holdForCrisisCard(text: String, publish: () -> Unit): Boolean {
         if (text.isBlank() || !CrisisWords.matches(text)) return false
         _communityCrisis.value = CommunityCrisisHold(publish)
@@ -7158,6 +7185,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun createChurch(name: String): String? {
         val uid = _state.value.firebaseUid.ifBlank { notice("Still connecting. Try again in a moment."); return null }
+        if (!requireFaithConsent()) return null   // church membership is religious-belief data (FaithDataConsent)
         if (!_church.value.canStart) { notice("Starting a church space comes with the Church plan. Buy it on holysteps.org, then switch on your seat."); return null }
         val clean = name.trim().take(TogetherLimits.CHURCH_NAME).ifBlank { return null }
         val display = _state.value.firebaseDisplayName.ifBlank { defaultPublicName() }
@@ -7173,6 +7201,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun joinChurchByCode(code: String): String? {
         val uid = _state.value.firebaseUid.ifBlank { notice("Still connecting. Try again in a moment."); return null }
+        if (!requireFaithConsent()) return null   // church membership is religious-belief data (FaithDataConsent)
         val display = _state.value.firebaseDisplayName.ifBlank { defaultPublicName() }
         val complete = _state.value.user.canUse(Feature.CHURCH)
         _church.update { it.copy(busy = true) }

@@ -1014,6 +1014,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             SettingsItem("📈", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
             SettingsItem("🗺️", "Map privacy", "Hide the start, end and private places on walks you share", PurplePrimary, onClick = { onNavigate("map_privacy") })
             CrashReportsSwitch()
+            FaithConsentSetting()
             SettingsItem(
                 "🗑️", "Delete my account",
                 if (deletion is AccountDeletion.Status.Done) "Account deleted" else "Erase my data from HolySteps",
@@ -1510,6 +1511,25 @@ private fun HomeWidgetSwitch(faith: Boolean) {
 }
 
 /** "Use AI features": one switch for everything an AI writes, with plain words about what it covers. */
+/** The faith-information consent (Connecticut, FaithDataConsent): shows whether it's given, and takes it back. */
+@Composable
+private fun FaithConsentSetting() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var given by remember { mutableStateOf(com.holysteps.app.data.FaithDataConsent.given(ctx)) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface)
+            .clickable(enabled = given) { com.holysteps.app.data.FaithDataConsent.withdraw(ctx); given = false }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(com.holysteps.app.data.FaithDataConsent.SETTING, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (given) com.holysteps.app.data.FaithDataConsent.SETTING_ON else com.holysteps.app.data.FaithDataConsent.SETTING_OFF,
+                color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+    }
+}
+
 /** "Send crash reports" (Your data): off unless the person turns it on; always off in Teen Mode (CrashReports). */
 @Composable
 private fun CrashReportsSwitch() {
