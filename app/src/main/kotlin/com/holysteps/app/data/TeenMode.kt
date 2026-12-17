@@ -81,6 +81,7 @@ object TeenMode {
         if (current != b) p.putBoolean(K_SENT, false)
         p.apply()
         _band.value = b
+        if (b == AgeBand.TEEN) LinkedUsage.forget(ctx) else LinkedUsage.recompute()   // a teen band: nothing linked, and the ID is deleted
         return true
     }
 
