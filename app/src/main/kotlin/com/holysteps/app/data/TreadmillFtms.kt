@@ -4,15 +4,6 @@ package com.holysteps.app.data
 // Bluetooth Fitness Machine Service (FTMS 1.0), read only. Pure Kotlin: no Android types, so it is unit-tested on the JVM.
 // Treadmill Data (0x2ACD), Fitness Machine Feature (0x2ACC) and Heart Rate Measurement (0x2A37, a strap or a treadmill that
 // shares one). All values are little-endian. Nothing here ever writes to a machine.
-//
-// PACE VERDICT (checked 2026-12-17): Instantaneous Pace and Average Pace are each ONE byte (uint8), DecimalExponent -1, and the
-// unit in the Bluetooth SIG GATT XML (org.bluetooth.characteristic.treadmill_data, mirrored by oesmith/gatt-xml) is
-// "org.bluetooth.unit.velocity.kilometre_per_minute", described as "Kilometer per minute with a resolution of 0.1". The FTMS 1.0.1
-// text (sections 4.4.1.8, 4.4.1.9) only says the value is "directly related to the speed ... but presented with different units".
-// So the raw value / 10 is kilometers per MINUTE (a speed), NOT minutes per kilometer. 0.1 km/min = 6 km/h steps, far too coarse
-// for walking, and qdomyos-zwift's treadmill parser just skips both bytes (index += 1). Earlier code (and the shared vectors) read
-// raw/10 as min/km, which no source supports. We keep the literal unit (paceKmPerMin) but never display it: the app shows speed
-// and derives min per km from speed itself. Other platforms should match: raw uint8 / 10 = km/min, 0 and 0xFF = not available.
 // ═════════════════════════════════════════════════════════════════════════════
 
 object Ftms {
@@ -33,10 +24,8 @@ data class TreadmillReading(
     val rampDeg: Double? = null,
     val elevGainM: Double? = null,
     val elevLossM: Double? = null,
-    /** Instantaneous Pace exactly as the spec defines it: kilometers PER MINUTE (a speed-like unit), 0.1 resolution. See the verdict at the top of this file. Not shown in the app. */
-    val paceKmPerMin: Double? = null,
-    /** Average Pace, same unit as [paceKmPerMin]. */
-    val avgPaceKmPerMin: Double? = null,
+    /** Instantaneous pace in minutes per kilometer (the machine sends it in tenths); null when standing. */
+    val paceMinPerKm: Double? = null,
     val energyKcal: Int? = null,
     val energyPerHour: Int? = null,
     val heartRate: Int? = null,
@@ -76,7 +65,7 @@ object FtmsParser {
         fun has(bit: Int) = (flags shr bit) and 1 == 1
         var speed: Double? = null; var avg: Double? = null; var dist: Int? = null
         var incline: Double? = null; var ramp: Double? = null; var gain: Double? = null; var loss: Double? = null
-        var pace: Double? = null; var avgPace: Double? = null; var kcal: Int? = null; var kcalH: Int? = null; var hr: Int? = null; var met: Double? = null
+        var pace: Double? = null; var kcal: Int? = null; var kcalH: Int? = null; var hr: Int? = null; var met: Double? = null
         var elapsed: Int? = null; var remaining: Int? = null; var force: Int? = null; var power: Int? = null
         if (!has(0)) { if (!c.need(2)) return null; speed = c.u16() / 100.0 }
         if (has(1)) { if (!c.need(2)) return null; avg = c.u16() / 100.0 }
@@ -94,7 +83,7 @@ object FtmsParser {
             if (l != 0xFFFF) loss = l / 10.0
         }
         if (has(5)) { if (!c.need(1)) return null; val p = c.u8(); if (p != 0xFF && p > 0) pace = p / 10.0 }
-        if (has(6)) { if (!c.need(1)) return null; val p = c.u8(); if (p != 0xFF && p > 0) avgPace = p / 10.0 }
+        if (has(6)) { if (!c.need(1)) return null; c.u8() }
         if (has(7)) {
             if (!c.need(5)) return null
             val total = c.u16(); val perHour = c.u16(); c.u8()
@@ -106,7 +95,7 @@ object FtmsParser {
         if (has(10)) { if (!c.need(2)) return null; val e = c.u16(); if (e != 0xFFFF) elapsed = e }
         if (has(11)) { if (!c.need(2)) return null; val r = c.u16(); if (r != 0xFFFF) remaining = r }
         if (has(12)) { if (!c.need(4)) return null; val f = c.s16(); val p = c.s16(); if (f != 0x7FFF) force = f; if (p != 0x7FFF) power = p }
-        return TreadmillReading(speed, avg, dist, incline, ramp, gain, loss, pace, avgPace, kcal, kcalH, hr, met, elapsed, remaining, force, power)
+        return TreadmillReading(speed, avg, dist, incline, ramp, gain, loss, pace, kcal, kcalH, hr, met, elapsed, remaining, force, power)
     }
 
     /** Heart Rate Measurement (0x2A37): bit 0 of the flags picks an 8 or 16 bit value. Null if short or 0 (not worn). */
