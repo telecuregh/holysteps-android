@@ -59,7 +59,7 @@ object LegalText {
 
     val privacy: List<LegalSection> = listOf(
         LegalSection("The short version", listOf(
-            "We don't sell your information, and there are no ads.",
+            "We never sell your information.",
             PrivacyPromise.BASE,
             PrivacyPromise.CAVEAT,
             "Your health, cycle, mood, journal and walk routes stay on your phone unless you choose to back them up with encryption or to share them.",

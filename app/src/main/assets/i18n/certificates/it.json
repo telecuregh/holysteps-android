@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "locale": "it",
-  "pack_sha256": "e910855c184c903cd345d0371c2b35387382f03f1f175a259293791c923bb229",
-  "required_keys_sha256": "ac63b4ec1cc8214ffb114c4d4123765201dfd353c813b0b4e7540548027a3b41",
-  "strings": 15544,
+  "pack_sha256": "fb23cb31408c3a4b0d7b2815b20ccc1acb63acd61abc9f6ea00c4cade3624988",
+  "required_keys_sha256": "7d5b786f360b62ea1962f11570677584efc3c36c96ab7bec929673124e95a38a",
+  "strings": 15552,
   "review": {
     "method": "human-specialist",
     "machine_certified": false,
     "record": "localization/reviews/it.json",
-    "record_sha256": "2fbdad2a0d9a52437e14c4967ae900ff5ea7122a096892a6f8d2acbf8ed1b909",
+    "record_sha256": "100e6419beef92ac1de3034c1280a7266fcb9f14cd1c9f8ad3ea296fd6a1745c",
     "reviewers": [
       "HolySteps localization specialists: Italian (Italy), tu form"
     ],
@@ -16,18 +16,18 @@
     "reviewed_on": "2026-12-15"
   },
   "placeholders": {
-    "positional": 1976,
+    "positional": 1979,
     "named": 172,
     "format": 44,
     "mismatches": 0
   },
   "terminology": {
     "glossaryFile": "localization/glossary/seed.json",
-    "checked": 971,
-    "occurrenceChecked": 971,
+    "checked": 979,
+    "occurrenceChecked": 979,
     "enforcedChecked": 7,
     "violations": 0,
     "unresolved": []
   },
-  "certified_at": 1797544456
+  "certified_at": 1797544580
 }

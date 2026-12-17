@@ -48,8 +48,8 @@ object Consents {
 
     const val TITLE_T = "Keep your {0} logs on this phone?"
     const val TITLE_TEEN_T = "Keep your {0} notes on this phone?"
-    const val BODY_T = "What: {0}.\n\nWhy: to run {1} for you: {2}.\n\nWhere it goes: it stays on this phone, encrypted. It leaves only if you turn on encrypted backup (locked with your recovery code) or choose to share it, and we'll ask you first. HolySteps never sells it, never uses it for ads, and never sends it to AI.\n\nStop any time: Profile → Privacy → Consents. You can also delete these logs there."
-    const val BODY_TEEN = "They stay only on this phone. HolySteps never gets them, and nobody else sees them, not even your parents, unless you show them. No ads, never sold.\n\nYou can turn this off and delete everything in Teen settings → My data."
+    const val BODY_T = "What: {0}.\n\nWhy: to run {1} for you: {2}.\n\nWhere it goes: it stays on this phone, encrypted. It leaves only if you turn on encrypted backup (locked with your recovery code) or choose to share it, and we'll ask you first. HolySteps never sells it and never sends it to AI.\n\nStop any time: Profile → Privacy → Consents. You can also delete these logs there."
+    const val BODY_TEEN = "They stay only on this phone. HolySteps never gets them, and nobody else sees them, not even your parents, unless you show them. Never sold.\n\nYou can turn this off and delete everything in Teen settings → My data."
     const val YES_T = "Yes, use {0}"
 
     fun title(a: Area, teen: Boolean) = (if (teen) TITLE_TEEN_T else TITLE_T).replace("{0}", a.name)
@@ -58,7 +58,7 @@ object Consents {
     const val NOT_NOW = "Not now"
 
     const val FAITH_TITLE = "Use your faith choices in HolySteps?"
-    const val FAITH_BODY = "Faith mode remembers what you tell us about your faith (your tradition and faith walk) and your prayer, Bible-reading and devotional history, to personalize devotionals, plans and reminders. This is information about your religious beliefs.\n\nIt stays on this phone. It leaves only inside your encrypted backup, or if you share in a group or post on the Prayer Wall, and we'll ask you separately for those. Never sold, never used for ads.\n\nYou can withdraw at any time in Profile → Privacy → Consents. HolySteps then switches to Wellness mode, which has no faith content."
+    const val FAITH_BODY = "Faith mode remembers what you tell us about your faith (your tradition and faith walk) and your prayer, Bible-reading and devotional history, to personalize devotionals, plans and reminders. This is information about your religious beliefs.\n\nIt stays on this phone. It leaves only inside your encrypted backup, or if you share in a group or post on the Prayer Wall, and we'll ask you separately for those. Never sold.\n\nYou can withdraw at any time in Profile → Privacy → Consents. HolySteps then switches to Wellness mode, which has no faith content."
     const val FAITH_YES = "Use Faith mode"
     const val FAITH_NO = "Use Wellness mode instead"
 

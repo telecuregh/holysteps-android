@@ -13,7 +13,7 @@ object FaithDataConsent {
     private const val K_AT = "at"
 
     const val TITLE = "Your faith information"
-    const val BODY = "Joining or starting a church space stores your church membership with HolySteps, and Prayer Wall posts and comments can be read by our team. Both say something about your faith. We use them only to run these features, never sell them, and never use them for ads. You can take this back any time in Profile."
+    const val BODY = "Joining or starting a church space stores your church membership with HolySteps, and Prayer Wall posts and comments can be read by our team. Both say something about your faith. We use them only to run these features and never sell them. You can take this back any time in Profile."
     const val AGREE = "I agree"
     const val DECLINE = "Not now"
     const val SETTING = "Faith features consent"

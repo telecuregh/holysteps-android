@@ -41,7 +41,7 @@ internal fun PrivacyPromiseBar(onMore: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text("Your cycle data is kept on this phone", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text("Never sold, never used for ads. Nothing is shared unless you choose to. Export or delete it anytime.", color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
+            Text("Never sold. Nothing is shared unless you choose to. Export or delete it anytime.", color = TextSecondary, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Text("›", color = TextMuted, fontSize = 18.sp)
     }

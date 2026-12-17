@@ -15542,3 +15542,11 @@ Set it
 Please check the month and year.
 A new sermon comes each week on your sermon day.
 Answers are generated and can be wrong. Check anything important with someone qualified.
+Joining or starting a church space stores your church membership with HolySteps, and Prayer Wall posts and comments can be read by our team. Both say something about your faith. We use them only to run these features and never sell them. You can take this back any time in Profile.
+What: {0}.\n\nWhy: to run {1} for you: {2}.\n\nWhere it goes: it stays on this phone, encrypted. It leaves only if you turn on encrypted backup (locked with your recovery code) or choose to share it, and we'll ask you first. HolySteps never sells it and never sends it to AI.\n\nStop any time: Profile → Privacy → Consents. You can also delete these logs there.
+They stay only on this phone. HolySteps never gets them, and nobody else sees them, not even your parents, unless you show them. Never sold.\n\nYou can turn this off and delete everything in Teen settings → My data.
+Faith mode remembers what you tell us about your faith (your tradition and faith walk) and your prayer, Bible-reading and devotional history, to personalize devotionals, plans and reminders. This is information about your religious beliefs.\n\nIt stays on this phone. It leaves only inside your encrypted backup, or if you share in a group or post on the Prayer Wall, and we'll ask you separately for those. Never sold.\n\nYou can withdraw at any time in Profile → Privacy → Consents. HolySteps then switches to Wellness mode, which has no faith content.
+Never sold. Nothing is shared unless you choose to. Export or delete it anytime.
+We never sell your information.
+We don't sell or share your information.
+For your own motivation only: no real charge happens.
