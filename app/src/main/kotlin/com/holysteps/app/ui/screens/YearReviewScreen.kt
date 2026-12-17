@@ -165,7 +165,7 @@ fun YearReviewHomeCard(state: AppState, onOpen: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(if (faith) "Your Year with God is ready" else "Your year in review is ready", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("Look back on $year: every prayer, step and answer.", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                Text(if (faith) "Look back on $year: every prayer, step and answer." else "Look back on $year: every step, check-in and win.", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
             }
             Text("→", color = Color(0xFFF4D7A8), fontSize = 20.sp)
         }

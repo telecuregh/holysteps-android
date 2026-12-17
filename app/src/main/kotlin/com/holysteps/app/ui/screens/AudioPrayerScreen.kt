@@ -300,7 +300,7 @@ private fun ListenForYou(actions: SanctuaryActions, state: AppState, moments: Li
             Text(sl.moment.emoji, fontSize = 18.sp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(sl.label, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(sl.labelFor(faith), color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 Text(if (plan.on) "Every day at ${minuteLabel(plan.minute)} · tap to change" else "Off", color = TextMuted, fontSize = 11.sp,
                     modifier = Modifier.clickable(enabled = plan.on) {
                         android.app.TimePickerDialog(context, { _, h, m -> ListenPlanner.set(context, sl, true, h * 60 + m) },

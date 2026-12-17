@@ -381,7 +381,7 @@ fun RhythmSessionCard(state: AppState, onNavigate: (String) -> Unit) {
     val due = remember(uses, plans, declarationPlans, faith, premiumOk) {
         ListenPlanner.dueOnHome(context, uses)?.let { j ->
             val slot = ListenPlanner.slotFor(java.time.LocalDateTime.now().hour)
-            Triple(j, slot.moment.emoji, slot.label)
+            Triple(j, slot.moment.emoji, slot.labelFor(faith))
         } ?: DeclarationPlanner.dueOnHome(context, uses, faith, premiumOk)?.let { j ->
             Declarations.slotOf(j.id)?.let { slot -> Triple(j, slot.emoji, slot.label) }
         }

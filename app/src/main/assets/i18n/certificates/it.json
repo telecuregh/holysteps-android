@@ -16,15 +16,15 @@
     "reviewed_on": "2026-12-15"
   },
   "placeholders": {
-    "positional": 1971,
+    "positional": 1973,
     "named": 172,
     "format": 44,
     "mismatches": 0
   },
   "terminology": {
     "glossaryFile": "localization/glossary/seed.json",
-    "checked": 970,
-    "occurrenceChecked": 970,
+    "checked": 972,
+    "occurrenceChecked": 972,
     "enforcedChecked": 7,
     "violations": 0,
     "unresolved": []

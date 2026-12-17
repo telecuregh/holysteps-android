@@ -45,6 +45,9 @@ object ListenPlanner {
         MIDDAY(SanctuaryMoment.MIDDAY, "Midday reset", 12 * 60 + 30, 11 * 60, 17 * 60, "Time for a midday reset"),
         EVENING(SanctuaryMoment.EVENING, "Evening wind-down", 20 * 60 + 30, 17 * 60, 23 * 60 + 30, "Your evening wind-down is ready");
         val workName get() = "listen_${name.lowercase()}"
+        /** Wellness (Faith content off) has no prayer wording: the morning slot is "Morning calm" there. */
+        fun labelFor(faith: Boolean): String = if (faith || this != MORNING) label else "Morning calm"
+        fun notifyTitleFor(faith: Boolean): String = if (faith || this != MORNING) notifyTitle else "Your morning calm is ready"
     }
 
     data class Plan(val on: Boolean, val minute: Int)
@@ -257,7 +260,7 @@ object ListenPlanner {
         if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
         val j = todayPick(ctx, slot) ?: return
         postReminder(ctx, CHANNEL_ID, tr("Daily listening"), "Your morning, midday and evening sessions, at the times you chose",
-            1700 + slot.ordinal, "sanctuary/${j.id}", tr(slot.notifyTitle), "${tr(j.title)} · ${j.minutesLabel}")
+            1700 + slot.ordinal, "sanctuary/${j.id}", tr(slot.notifyTitleFor(p.getBoolean("faith", true))), "${tr(j.title)} · ${j.minutesLabel}")
         p.edit().putString("sent_${slot.name}", today).apply()
     }
 

@@ -11,6 +11,9 @@ enum class Persona(val emoji: String, val label: String, val blurb: String) {
     FITNESS("👣", "Fitness & steps", "Walking goals, workouts, and faith on the move."),
     UNSET("", "", "");
 
+    /** Wellness (Faith content off) has no faith wording: "faith on the move" becomes plain movement there. */
+    fun blurbFor(faith: Boolean): String = if (faith || this != FITNESS) blurb else "Walking goals, workouts, and staying active every day."
+
     /** The bottom tab to open after onboarding, or null for Home. The health tab follows gender, like iOS. */
     fun openingRoute(isMale: Boolean): String? = when (this) {
         CYCLE, MENS_HEALTH -> if (isMale) "mens_health" else "cycle"

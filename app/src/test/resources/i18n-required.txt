@@ -15414,3 +15414,11 @@ Off. Tap to pick topics.
 Shown on the home screen widget with your verse.
 Shown on the home screen widget with your reflection.
 Paying internationally? If your card is declined, you can load money onto a virtual card and use it here. See other ways to pay →
+Walking goals, workouts, and staying active every day.
+Look back on {0}: every prayer, step and answer.
+Look back on {0}: every step, check-in and win.
+every step counts
+Morning calm
+Your morning calm is ready
+Your morning prayer is ready
+Regular
