@@ -112,7 +112,7 @@ object LineIcons {
         "faith", "prayer_list", "pray_about", "breath_prayer" -> Icons.Outlined.VolunteerActivism
         "devotional", "bible", "bible_studies", "bible_walk" -> Icons.Outlined.MenuBook
         "journal", "sermon_notes" -> Icons.Outlined.EditNote
-        "walk", "walk_live", "prayer_walk", "mindful_walk" -> Icons.Outlined.DirectionsWalk
+        "walk", "walk_live", "treadmill", "prayer_walk", "mindful_walk" -> Icons.Outlined.DirectionsWalk
         "checkin" -> Icons.Outlined.Mood
         "cycle", "period_days" -> Icons.Outlined.LocalFlorist
         "sleep" -> Icons.Outlined.Bedtime

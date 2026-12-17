@@ -15426,3 +15426,70 @@ End-to-end encrypted
 Can't decrypt audio from this person
 That invite no longer works. Ask the group for a new one.
 This room couldn't be end-to-end encrypted on this phone, so it didn't open. Open the group once, then try again.
+Treadmill
+Connect your treadmill or enter it yourself.
+Everything stays on your phone. HolySteps only reads from your treadmill and never controls it.
+It is in your walk history and counts toward your week.
+Bluetooth
+Find your treadmill nearby and watch your workout live.
+Nearby devices is off for HolySteps. Allow it in Settings to find your treadmill.
+Scan for treadmills
+No treadmills found. Wake the treadmill (step on the belt or press a key). Many treadmills allow only one connection, so close other apps that use it, then try again.
+Wi-Fi
+A few treadmills share live data on your home network (Wahoo Direct Connect). Most treadmills only use Wi-Fi to talk to their own app: for those, use From an app below.
+Search my network
+Nothing found yet. Your phone and treadmill must be on the same Wi-Fi.
+Bluetooth · strong signal
+Bluetooth · good signal
+Bluetooth · weak signal
+Connecting to
+Connected to
+Disconnected from
+Connected. Start the belt and your numbers appear here.
+Speed
+Incline
+Calories
+Steps (estimated)
+Too little was recorded to save (at least 30 seconds and a few steps of belt).
+HolySteps cannot read workouts yet. Allow it in Health Connect and try again.
+No walks or runs from the last 14 days were found. Finish a workout in your treadmill app, make sure it shares with Health Connect, then try again.
+Without permission to read workouts there is nothing to import.
+From an app
+Peloton, iFit, Kinomap, Zwift, Samsung Health, Garmin and other apps can share a finished workout through Health Connect. Choose one to add it here. HolySteps only reads and never writes.
+Health Connect is not available on this phone. Install or update it from Google Play, or enter your workout yourself below.
+Choose a workout
+Already added
+No distance or steps shared, so it cannot be added.
+Add to my walks
+That workout is too short or has no distance to add.
+Could not save. Try again.
+Enter it yourself
+No connection needed. Type what the treadmill showed.
+Speed (mph)
+Speed (km/h)
+Distance (mi, optional)
+Distance (km, optional)
+Incline (%)
+Enter the minutes, and either the speed or the distance.
+Steps are estimated from the distance and your stride.
+This phone has no Bluetooth Low Energy, which treadmills use. Try From an app, or enter it yourself.
+Allow Nearby devices to find your treadmill.
+Bluetooth is off. Turn it on, then try again.
+Bluetooth is not ready. Turn it off and on, then try again.
+Could not search for treadmills. Try again.
+Could not start the search. Check Bluetooth and try again.
+Allow Nearby devices to connect.
+That treadmill is no longer in range. Search again.
+Could not connect. Try again.
+The treadmill did not answer. Wake it up, close other apps that use it, and try again.
+Could not connect. Wake the treadmill, close other apps that use it, and try again.
+This device does not share treadmill data over Bluetooth. Try From an app or Wi-Fi, or enter it yourself.
+The treadmill disconnected. What was recorded is kept: save it or start over.
+The treadmill disconnected before sending anything. Try again.
+This phone cannot search the network.
+Could not search the network.
+Connected, but this treadmill is not sending data over Wi-Fi yet. Start it, or use Bluetooth or From an app.
+Could not connect over Wi-Fi. Make sure the phone and treadmill are on the same network, or use Bluetooth or From an app.
+Connect by Bluetooth, Wi-Fi or an app
+Connect by Bluetooth, Wi-Fi or an app, or enter it yourself.
+Open Treadmill

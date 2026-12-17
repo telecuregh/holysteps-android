@@ -8,6 +8,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.BasalBodyTemperatureRecord
 import androidx.health.connect.client.records.BodyTemperatureRecord
+import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.MenstruationPeriodRecord
@@ -185,6 +186,41 @@ internal object HealthConnectReader {
     suspend fun revokeAll(ctx: Context) = client(ctx).permissionController.revokeAllPermissions()
 
     private fun perm(k: KClass<out Record>) = HealthPermission.getReadPermission(k)
+
+
+    // ── Treadmill: a workout the treadmill maker's app wrote to Health Connect ─────────────────────────────
+    /** What "From an app" asks to read, only when the person taps it: workouts, their distance and steps, and heart rate. Never written. */
+    val WORKOUT_IMPORT_PERMISSIONS: Set<String> = setOf(perm(ExerciseSessionRecord::class), perm(DistanceRecord::class), perm(StepsRecord::class), perm(HeartRateRecord::class))
+
+    /** Walks, runs and treadmill runs of the last [days] days, newest first, with their distance, steps and heart rate when shared. */
+    suspend fun treadmillWorkouts(ctx: Context, days: Int): List<ImportableWorkout> {
+        val c = client(ctx)
+        val g = c.permissionController.getGrantedPermissions()
+        if (perm(ExerciseSessionRecord::class) !in g) return emptyList()
+        val now = Instant.now()
+        val recs = c.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, TimeRangeFilter.between(now.minusSeconds(days * 86400L), now), ascendingOrder = false, pageSize = 50)).records
+            .filter { it.exerciseType == 79 || it.exerciseType == 56 || it.exerciseType == 57 }
+        return recs.take(20).map { r ->
+            val range = TimeRangeFilter.between(r.startTime, r.endTime)
+            val origin = setOf(r.metadata.dataOrigin)
+            val agg = runCatching {
+                val metrics = buildSet {
+                    if (perm(DistanceRecord::class) in g) add(DistanceRecord.DISTANCE_TOTAL)
+                    if (perm(StepsRecord::class) in g) add(StepsRecord.COUNT_TOTAL)
+                    if (perm(HeartRateRecord::class) in g) { add(HeartRateRecord.BPM_AVG); add(HeartRateRecord.BPM_MAX) }
+                }
+                if (metrics.isEmpty()) null else c.aggregate(AggregateRequest(metrics, range, origin))
+            }.getOrNull()
+            val (name, _) = HealthLogic.exerciseLabel(r.exerciseType)
+            ImportableWorkout(
+                key = r.metadata.id, startMs = r.startTime.toEpochMilli(), endMs = r.endTime.toEpochMilli(),
+                title = r.title?.takeIf { it.isNotBlank() }?.take(40) ?: name, source = HealthLogic.sourceLabel(r.metadata.dataOrigin.packageName),
+                distanceM = agg?.get(DistanceRecord.DISTANCE_TOTAL)?.inMeters?.roundToInt()?.takeIf { it > 0 },
+                steps = agg?.get(StepsRecord.COUNT_TOTAL)?.toInt()?.takeIf { it > 0 },
+                avgHr = agg?.get(HeartRateRecord.BPM_AVG)?.toInt(), maxHr = agg?.get(HeartRateRecord.BPM_MAX)?.toInt()
+            )
+        }
+    }
 
     /** Average and highest heart rate between [startMs] and [endMs] (a walk), or null when nothing was recorded. */
     suspend fun heartRateDuring(ctx: Context, startMs: Long, endMs: Long): Pair<Int, Int>? {

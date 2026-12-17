@@ -97,6 +97,7 @@ sealed class Screen(val route: String, val label: String) {
     object HowItWorks      : Screen("how_it_works", "How HolySteps works")
     object LiveRoom        : Screen("live_room?ct={ct}&cid={cid}&rid={rid}", "Live room")
     object HealthConnect   : Screen("health_connect", "Rings & watches")
+    object Treadmill       : Screen("treadmill", "Treadmill")
     // Teen Mode's fourth tab: My Cycle for girls, Teen Body & Mind for boys.
     object TeenCycle       : Screen("teen_cycle", "My Cycle")
     object TeenBody        : Screen("teen_body", "Body & Mind")
@@ -546,7 +547,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable(Screen.WalkSession.route) {
                     SkyGlass { WalkLiveScreen(vm, state, autoStart = false,
                         onFinished = { id -> navController.navigate("walk_summary/$id") { popUpTo(Screen.WalkSession.route) { inclusive = true } } },
-                        onBack = { navController.popBackStack() }, onOpenSafety = { go(Screen.Safety.route) }) }
+                        onBack = { navController.popBackStack() }, onOpenSafety = { go(Screen.Safety.route) }, onOpenTreadmill = { go(Screen.Treadmill.route) }) }
                 }
                 composable(
                     Screen.WalkLive.route,
@@ -562,7 +563,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                         presetPlan = entry.arguments?.getString("plan").orEmpty(),
                         presetPrayer = entry.arguments?.getString("prayer") == "1",
                         onFinished = { id -> navController.navigate("walk_summary/$id") { popUpTo(Screen.WalkLive.route) { inclusive = true } } },
-                        onBack = { navController.popBackStack() }, onOpenSafety = { go(Screen.Safety.route) }) }
+                        onBack = { navController.popBackStack() }, onOpenSafety = { go(Screen.Safety.route) }, onOpenTreadmill = { go(Screen.Treadmill.route) }) }
                 }
                 composable(Screen.WalkSummary.route) { entry -> SkyGlass {
                     WalkSummaryScreen(vm, state, id = entry.arguments?.getString("id").orEmpty(), onBack = { navController.popBackStack() })
@@ -787,6 +788,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable(Screen.FreedomInsights.route) { SkyGlass {
                     FreedomInsightsScreen(state = state, onBack = { navController.popBackStack() })
                 } }
+                composable(Screen.Treadmill.route) { SkyGlass { TreadmillScreen(vm, state, onBack = { navController.popBackStack() }) } }
                 composable(Screen.HealthConnect.route) { SkyGlass {
                     HealthConnectScreen(
                         onBack = { navController.popBackStack() }, onSync = { force -> vm.syncHealth(force) },

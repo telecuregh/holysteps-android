@@ -23,6 +23,12 @@ import java.time.LocalDate
  * reading, and their two choices (use the wearable's steps; let the AI coach see the numbers). Readings are kept on
  * the phone only. Callers never touch Health Connect classes directly (see HealthConnectReader).
  */
+/** A walk or run another app wrote to Health Connect, ready to be turned into a session. [key] is Health Connect's own id for it. */
+data class ImportableWorkout(
+    val key: String, val startMs: Long, val endMs: Long, val title: String, val source: String,
+    val distanceM: Int?, val steps: Int?, val avgHr: Int?, val maxHr: Int?
+)
+
 object HealthSync {
     private const val TAG = "HealthSync"
     private const val FILE = "health_connect"
@@ -102,6 +108,17 @@ object HealthSync {
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { Log.w("HealthSync", "temperatures: ${e.javaClass.simpleName}"); null }
     }
+    /** What the Treadmill screen's "From an app" card asks to read (workouts, distance, steps, heart rate): read only. */
+    fun workoutImportPermissions(): Set<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HealthConnectReader.WORKOUT_IMPORT_PERMISSIONS else emptySet()
+
+    /** Walks and runs other apps wrote to Health Connect, newest first; null when it isn't allowed or can't be read. */
+    suspend fun treadmillWorkouts(ctx: Context, days: Int = 14): List<ImportableWorkout>? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        return try { HealthConnectReader.treadmillWorkouts(ctx.applicationContext, days) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { Log.w("HealthSync", "treadmillWorkouts: ${e.javaClass.simpleName}"); null }
+    }
+
     /** One-line reason per kind in [kinds], shown before Health Connect's dialog. */
     fun reasons(): List<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) HealthConnectReader.REASONS else emptyList()
 

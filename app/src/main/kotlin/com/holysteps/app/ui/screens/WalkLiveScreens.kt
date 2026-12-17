@@ -115,7 +115,8 @@ fun WalkLiveScreen(
     presetVenue: String = "",
     presetPlan: String = "",
     presetPrayer: Boolean = false,
-    onOpenSafety: () -> Unit = {}
+    onOpenSafety: () -> Unit = {},
+    onOpenTreadmill: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val live by WalkLive.live.collectAsState()
@@ -164,7 +165,7 @@ fun WalkLiveScreen(
 
     Column(Modifier.fillMaxSize().background(BgDark)) {
         if (live.started) RecordingView(live, state, onBack, onOpenSafety)
-        else SetupView(viewModel, state, startError, onBack, presetVenue, presetPlan, presetPrayer, onOpenSafety) { r -> startWithLocation(r) }
+        else SetupView(viewModel, state, startError, onBack, presetVenue, presetPlan, presetPrayer, onOpenSafety, onOpenTreadmill) { r -> startWithLocation(r) }
     }
 }
 
@@ -204,6 +205,7 @@ private fun SetupView(
     viewModel: AppViewModel, state: AppState, error: String, onBack: () -> Unit,
     presetVenue: String, presetPlan: String, presetPrayer: Boolean,
     onOpenSafety: () -> Unit,
+    onOpenTreadmill: () -> Unit,
     onStart: (WalkStart) -> Unit
 ) {
     // A workout that opens the recorder can say where and how; a locked plan is never preselected for someone who cannot use it.
@@ -250,6 +252,21 @@ private fun SetupView(
                     Text(if (v == WalkVenue.OUTDOOR) "Outdoor" else "Indoor", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(if (v == WalkVenue.OUTDOOR) "Live map and distance" else "Treadmill or at home: steps", color = TextMuted, fontSize = 11.sp, textAlign = TextAlign.Center)
                 }
+            }
+        }
+        if (venue == WalkVenue.INDOOR) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(pickFill(GreenPrimary))
+                    .border(1.5.dp, pickRing(GreenPrimary), RoundedCornerShape(14.dp))
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open Treadmill") { onOpenTreadmill() }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Treadmill", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Connect by Bluetooth, Wi-Fi or an app, or enter it yourself.", color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp)
+                }
+                Text("›", color = GoldText, fontSize = 24.sp)
             }
         }
         Spacer(Modifier.height(18.dp))
