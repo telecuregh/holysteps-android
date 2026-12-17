@@ -165,7 +165,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             FaithStage.values().forEach { f ->
                                 OptionRow(f.emoji, f.label, f.description, faithStage == f, PurplePrimary) { faithStage = f }
                             }
-                            SetupHeading("Which tradition feels like home?", "Your Rosary, Jesus Prayer, or scripture-first content will follow this. Change it anytime in Profile.")
+                            SetupHeading("Which tradition feels like home?", "Your prayers and content will follow this. Change it anytime in Profile.")
                             FaithTradition.values().forEach { t ->
                                 OptionRow(t.emoji, t.label, t.description, faithTradition == t, PurplePrimary) { faithTradition = t }
                             }

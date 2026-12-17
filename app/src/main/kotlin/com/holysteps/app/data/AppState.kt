@@ -1470,16 +1470,16 @@ fun computeDailyScore(state: AppState): DailyScoreBreakdown {
 // The keys (CATHOLIC, …) are stored settings and stay as they are; the labels name the practice, never a church.
 enum class FaithTradition(val label: String, val emoji: String, val description: String) {
     CATHOLIC(
-        "Rosary and saints", "📿",
-        "Daily Rosary mystery, saints, and the Hail Mary / Glory Be."
+        "Prayer beads and saints", "📿",
+        "Daily prayer-bead prayers, stories of the saints and short repeated prayers."
     ),
     PROTESTANT(
         "Scripture-first", "📖",
         "Scripture-first prayer with the ACTS model — Adoration, Confession, Thanksgiving, Supplication."
     ),
     ORTHODOX(
-        "Jesus Prayer and saints", "🕯️",
-        "The Jesus Prayer, the Trisagion, and the saints of the Church."
+        "Short prayer and saints", "🕯️",
+        "A short repeated prayer, chants of praise and stories of the saints."
     ),
     NON_DENOMINATIONAL(
         "Simply Christian", "🙏",
