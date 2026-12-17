@@ -72,6 +72,12 @@
       "lines": 2,
       "lines_changed": 2,
       "note": "Machine-written by Claude (AI) as localizer against the same style guide; not reviewed by a human specialist. A native speaker's in-app check is still advised for these lines."
+    },
+    {
+      "name": "Linked usage details: notice, Privacy switch, Support ID (off unless the server allows it): lines added after the review",
+      "lines": 9,
+      "lines_changed": 9,
+      "note": "Machine-written by Claude (AI) as localizer against the same style guide; not reviewed by a human specialist. A native speaker's in-app check is still advised for these lines."
     }
   ],
   "not": "Not machine-certified: no model review batches; the certificate binds this record to the exact pack."

@@ -15526,5 +15526,14 @@
   "The cuff disconnected. Readings it sent are kept here until you leave this screen.": "Il bracciale si è disconnesso. Le misurazioni inviate restano qui finché non esci da questa schermata.",
   "The cuff disconnected before sending a reading. Connect again, then start a measurement.": "Il bracciale si è disconnesso prima di inviare una misurazione. Collegati di nuovo, poi avvia una misurazione.",
   "Hide for today": "Nascondi per oggi",
-  "Short, encouraging messages on your home screen widget and at the top of Home, from the topics you pick. They're picked on this phone, and nothing is sent anywhere.": "Messaggi brevi e incoraggianti nel widget della schermata Home e in cima alla scheda Home, sugli argomenti che scegli. Vengono scelti su questo telefono e non viene inviato nulla."
+  "Short, encouraging messages on your home screen widget and at the top of Home, from the topics you pick. They're picked on this phone, and nothing is sent anywhere.": "Messaggi brevi e incoraggianti nel widget della schermata Home e in cima alla scheda Home, sugli argomenti che scegli. Vengono scelti su questo telefono e non viene inviato nulla.",
+  "Help us improve HolySteps": "Aiutaci a migliorare HolySteps",
+  "Is it OK if HolySteps sends more detailed usage?": "Va bene se HolySteps invia dati d'uso più dettagliati?",
+  "To make the app experience better (fixing problems and deciding what to build next), HolySteps can send which screens and features you open, when, and any errors, tied to a random ID made on this phone. It never includes anything you write or log (no journal entries, health values, names, places or email). We keep it {0} days, then only daily totals. You can turn it off anytime in Profile → Privacy, and Delete my account deletes it.": "Per migliorare l'esperienza dell'app (risolvere problemi e decidere cosa creare dopo), HolySteps può inviare quali schermate e funzioni apri, quando, e gli eventuali errori, collegati a un ID casuale creato su questo telefono. Non include mai nulla di ciò che scrivi o registri (niente voci del diario, valori di salute, nomi, luoghi o email). Lo conserviamo {0} giorni, poi solo totali giornalieri. Puoi disattivarlo in qualsiasi momento in Profilo → Privacy, e «Elimina il mio account» lo elimina.",
+  "Screens and features I use": "Schermate e funzioni che uso",
+  "On. Which screens and features you open, and when, tied to a random ID (not your name or device). Nothing you write or log.": "Attivo. Quali schermate e funzioni apri, e quando, collegate a un ID casuale (non il tuo nome o dispositivo). Nulla di ciò che scrivi o registri.",
+  "Off. Only the anonymous daily counts above, if they're on.": "Disattivato. Solo i conteggi giornalieri anonimi qui sopra, se sono attivi.",
+  "Turn on usage counts first.": "Prima attiva i conteggi d'uso.",
+  "Support ID: {0}": "ID di supporto: {0}",
+  "Share it with support so we can see what went wrong. It's random and isn't your name or device.": "Condividilo con il supporto così possiamo vedere cosa è andato storto. È casuale e non è il tuo nome o dispositivo."
 }

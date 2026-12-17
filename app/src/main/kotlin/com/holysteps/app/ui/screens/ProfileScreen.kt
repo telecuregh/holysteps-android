@@ -115,6 +115,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
     var showScanInvite       by remember { mutableStateOf(false) }
     var redeemPrefill        by remember { mutableStateOf("") }
     var showDeleteDialog     by remember { mutableStateOf(false) }
+    val deleteScope = androidx.compose.runtime.rememberCoroutineScope()
     var showSupportReport    by remember { mutableStateOf(false) }
     if (showSupportReport) SupportReportDialog(state) { showSupportReport = false }
     val deletion by AccountDeletion.status.collectAsState()
@@ -123,7 +124,8 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
     if (showDeleteDialog) {
         DeleteAccountDialog(
             status = deletion,
-            onConfirm = { AccountDeletion.request(state.firebaseUid) },
+            // The linked usage ID is deleted on the server first (up to 4 seconds, then it carries on).
+            onConfirm = { deleteScope.launch { com.holysteps.app.data.LinkedUsage.forgetAndWait(profileContext); AccountDeletion.request(state.firebaseUid) } },
             onDismiss = { showDeleteDialog = false; AccountDeletion.clearError() },
             onManageSubscriptions = {
                 runCatching { profileContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(AccountDeletion.PLAY_SUBSCRIPTIONS_URL))) }
@@ -994,6 +996,15 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                 }
             })
             SettingsItem("🛟", "Share with support", SupportLinks.REPORT_SUB, PurplePrimary, onClick = { showSupportReport = true })
+            // Support ID (linked usage details): only while it is on. Tapping copies it without spaces.
+            val linkedSupportId by com.holysteps.app.data.LinkedUsage.supportId.collectAsState()
+            linkedSupportId?.let { sid ->
+                SettingsItem("🆔", com.holysteps.app.ui.screens.LinkedUsageText.SUPPORT_ID + ": " + sid, com.holysteps.app.ui.screens.LinkedUsageText.SUPPORT_ID_SUB, PurplePrimary, onClick = {
+                    val cm = profileContext.getSystemService(android.content.ClipboardManager::class.java)
+                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("HolySteps support ID", sid.replace(" ", "")))
+                    android.widget.Toast.makeText(profileContext, com.holysteps.app.i18n.tr(com.holysteps.app.ui.screens.LinkedUsageText.COPIED), android.widget.Toast.LENGTH_LONG).show()
+                })
+            }
         }
         Spacer(Modifier.height(16.dp))
         SectionHeader("Talking with HolySteps support?")

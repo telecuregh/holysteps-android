@@ -129,6 +129,7 @@ object FeatureUse {
     fun init(ctx: Context) {
         val c = ctx.applicationContext
         app = c
+        LinkedUsage.init(c)
         // The old per-launch analytics file is dropped (nothing from it is ever sent).
         runCatching { c.deleteSharedPreferences("feature_use") }
         // The install's first local day: kept only to bucket "age" on the batches (never sent as a date).
@@ -157,11 +158,12 @@ object FeatureUse {
         val e = prefs(ctx).edit().putBoolean(K_ON, on)
         if (!on) for (k in prefs(ctx).all.keys) if (k.startsWith("d:") || k.startsWith("v:")) e.remove(k)
         e.apply()
+        if (!on) LinkedUsage.forget(ctx) else LinkedUsage.recompute()   // counts off: the linked ID is deleted on the server and here
     }
 
     /** The one-time first-launch notice: true until it has been shown (never in Teen Mode or a Kids Profile). */
     fun noticeDue(ctx: Context): Boolean = !quiet && !prefs(ctx).getBoolean(K_NOTICE, false)
-    fun noticeShown(ctx: Context) { prefs(ctx).edit().putBoolean(K_NOTICE, true).apply(); step("notice_ok") }   // (no step when counts were turned off first)
+    fun noticeShown(ctx: Context) { prefs(ctx).edit().putBoolean(K_NOTICE, true).apply(); step("notice_ok"); LinkedUsage.recompute() }   // (no step when counts were turned off first)
 
     fun recentProblems(): List<String> = synchronized(problems) { problems.toList() }
 
@@ -173,12 +175,19 @@ object FeatureUse {
     fun open(route: String?, args: Bundle?) {
         val r = route ?: return
         counterForRoute(r)?.let { count(it) }
+        LinkedUsage.screen(r)
         screenOpen(UsageEvents.featureForRoute(r))
     }
 
     fun use(key: String) { counterForUse(key)?.let { count(it) } }
 
     private fun today(): String = java.time.LocalDate.now().toString()
+
+    /** Days since this install's first local day (for the linked usage tenure bucket; never sent as a date). */
+    fun daysSinceSetup(ctx: Context): Double {
+        val first = runCatching { java.time.LocalDate.parse(prefs(ctx).getString(K_FIRST, null)) }.getOrNull() ?: return 0.0
+        return java.time.temporal.ChronoUnit.DAYS.between(first, java.time.LocalDate.now()).toDouble().coerceAtLeast(0.0)
+    }
 
     /** Adds one to [name] for today. */
     fun count(name: String) {
@@ -193,6 +202,7 @@ object FeatureUse {
             o.put(name, if (name in AREA_FLAGS) 1 else (o.optInt(name) + 1).coerceAtMost(CAP))
             p.edit().putString("d:$day", o.toString()).apply()
         }
+        LinkedUsage.record(name)
         UsageEvents.useFeatureForCounter(name)?.let { event("use", it) }
         if (name == "backup_made") step("first_backup")
         if (name == "reminder_set") step("first_reminder")
@@ -216,6 +226,7 @@ object FeatureUse {
         val c = allowedCtx() ?: return
         if (!UsageEvents.allowedEvent(kind, id)) return
         synchronized(lock) { bumpV(c, "e:$kind.$id", UsageEvents.isFlag(kind, id)) }
+        LinkedUsage.featureEvent(kind, id, currentFeature)
     }
 
     private fun readSet(c: Context, key: String): MutableSet<String> = prefs(c).getString(key, "").orEmpty().split(',').filter { it.isNotBlank() }.toMutableSet()
@@ -277,6 +288,7 @@ object FeatureUse {
         if (lockedThisOpen) return
         lockedThisOpen = true
         event("lock", f)
+        LinkedUsage.record("paywall_hit", mapOf("feature" to f))
     }
 
     /** The plans sheet was shown over the current screen; [afterLock]: because a locked thing was tapped (not a plain "see plans"). */
@@ -321,6 +333,7 @@ object FeatureUse {
         val ck = readAt(c, K_CK)?.takeIf { it.size >= 3 } ?: return
         if (System.currentTimeMillis() - (ck[1].toLongOrNull() ?: 0L) > UsageEvents.ATTRIBUTION_MS) return
         event("buy", ck[0]); event("buyplan", ck[2])
+        LinkedUsage.record("upgrade", mapOf("plan" to ck[2], "src" to ck[0]))
         synchronized(lock) { prefs(c).edit().remove(K_CK).apply() }
         step("first_paid")
     }
@@ -345,11 +358,12 @@ object FeatureUse {
     fun appForeground() {
         count("app_opened")
         val c = app ?: return
+        LinkedUsage.flushIfDue()
         if (allowedCtx() != null) { hour(c, "app"); step("first_open") }
         scope.launch { runCatching { sendDue(c) } }
     }
 
-    fun appBackground() = Unit
+    fun appBackground() { LinkedUsage.flushIfDue(force = true) }
 
     /** Pure: the batch for one finished day (tested: no identifier of any kind). [v2]: the stored "e:" / "h:" / "x:" values. */
     fun batch(day: String, ver: String, os: String, cc: String, paid: Boolean, counts: Map<String, Int>,

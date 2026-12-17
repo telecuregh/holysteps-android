@@ -70,6 +70,7 @@ object AppConfig {
         if (r.code != 200) { ErrorLog.record("config_${r.code}"); return }
         val cfg = runCatching { JSONObject(r.body) }.getOrNull() ?: return
         p.edit().putString("cfg", cfg.toString()).apply()
+        LinkedUsage.onConfig(cfg)   // linked usage details: on only when the server says so
         apply(cfg)
     }
 }

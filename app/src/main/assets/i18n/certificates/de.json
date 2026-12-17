@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "locale": "de",
-  "pack_sha256": "b35235b917edbe11212e7760e2717d8214011afb3fa13a3f75a75d2b540747f5",
-  "required_keys_sha256": "44a880f583b9611719072a69f4376ad1b68dfd49f70699e44acd8d9b1656e7e3",
-  "strings": 15528,
+  "pack_sha256": "c8915df537102dbc88d18c9cb34178dfc96f2d7cb8cd7775af1aab00f3d1c99a",
+  "required_keys_sha256": "cc6de7feb7c1724a9547f58afd94ca09b9e4baf379b4b684a4b4463e32449b1d",
+  "strings": 15537,
   "review": {
     "method": "human-specialist",
     "machine_certified": false,
     "record": "localization/reviews/de.json",
-    "record_sha256": "3c9c2563a281745d74dccd6e10afeb27b457724ddc1304393c53bdfbff20afdc",
+    "record_sha256": "d89b0b855392b0ef494decc9d91b6b329ff27a68ebd7880f95d671b3a533de6e",
     "reviewers": [
       "HolySteps localization specialists: German (Germany), du form"
     ],
@@ -16,7 +16,7 @@
     "reviewed_on": "2026-12-15"
   },
   "placeholders": {
-    "positional": 1974,
+    "positional": 1976,
     "named": 172,
     "format": 44,
     "mismatches": 0
@@ -29,5 +29,5 @@
     "violations": 0,
     "unresolved": []
   },
-  "certified_at": 1797543967
+  "certified_at": 1797544322
 }

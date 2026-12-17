@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.holysteps.app.data.Consents
 import com.holysteps.app.data.FeatureUse
+import com.holysteps.app.data.LinkedUsage
 import com.holysteps.app.data.LocalOnlyMigration
 import com.holysteps.app.ui.premium.Text
 import com.holysteps.app.ui.theme.BgDark
@@ -47,6 +48,7 @@ fun LocalOnlyNotices() {
     var counts by remember { mutableStateOf(FeatureUse.noticeDue(ctx)) }
     val wall by Consents.wallAsk.collectAsState()
     val update by com.holysteps.app.data.AppConfig.askUpdate.collectAsState()
+    val linkedDue by LinkedUsage.noticeDue.collectAsState()
     val m = moved
     val w = wall
     when {
@@ -69,6 +71,17 @@ fun LocalOnlyNotices() {
             title = { Text("Your data stays on this phone") },
             text = { Text(m) },
             confirmButton = { TextButton(onClick = { LocalOnlyMigration.noticeShown(ctx); moved = null }) { Text("OK") } },
+        )
+        !counts && linkedDue -> AlertDialog(
+            // Linked usage details: asked once, only while the server allows it. Closing it means No thanks.
+            onDismissRequest = { LinkedUsage.decline(ctx) },
+            title = { Text(LinkedUsageText.TITLE) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(LinkedUsageText.QUESTION, fontWeight = FontWeight.SemiBold)
+                Text(LinkedUsageText.notice(LinkedUsage.keepDays()))
+            } },
+            confirmButton = { TextButton(onClick = { LinkedUsage.accept(ctx) }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = { LinkedUsage.decline(ctx) }) { Text(LinkedUsageText.NO) } },
         )
         counts -> AlertDialog(
             onDismissRequest = { FeatureUse.noticeShown(ctx); counts = false },
@@ -188,6 +201,18 @@ fun LocalPrivacyScreen(teen: Boolean, faith: Boolean, onSetWellness: () -> Unit,
                 Switch(checked = on, onCheckedChange = { FeatureUse.setOn(ctx, it); refresh++ })
             }
         }
+        val linkedShown by LinkedUsage.switchShown.collectAsState()
+        val linkedOn by LinkedUsage.on.collectAsState()
+        if (!teen && !com.holysteps.app.data.KidsMode.active && linkedShown) {
+            val countsOn = FeatureUse.isOn(ctx)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(LinkedUsageText.SWITCH, color = TextPrimary, fontSize = 14.sp)
+                    Text(if (!countsOn) LinkedUsageText.NEEDS_COUNTS else if (linkedOn) LinkedUsageText.ON else LinkedUsageText.OFF, color = TextMuted, fontSize = 12.sp)
+                }
+                Switch(checked = linkedOn, enabled = countsOn, onCheckedChange = { want -> if (want) LinkedUsage.askAgain(ctx) else LinkedUsage.switchOff(ctx); refresh++ })
+            }
+        }
         Spacer(Modifier.height(6.dp))
         Text("Lock HolySteps", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Text(if (com.holysteps.app.data.AppLock.enabled(ctx)) "On." else "Off. Anyone who can unlock this phone can open HolySteps.", color = TextMuted, fontSize = 12.sp)
@@ -223,4 +248,20 @@ object ImprintText {
         "Email: support@holysteps.org",
         "Responsible for content: Samuel Amoah Danquah, address above",
     )
+}
+
+/** The words for linked usage details (the web app's linkedStrings.ts, worded for the phone). Faith-neutral: it shows in Wellness mode too. */
+object LinkedUsageText {
+    const val TITLE = "Help us improve HolySteps"
+    const val QUESTION = "Is it OK if HolySteps sends more detailed usage?"
+    const val NO = "No thanks"
+    const val SWITCH = "Screens and features I use"
+    const val ON = "On. Which screens and features you open, and when, tied to a random ID (not your name or device). Nothing you write or log."
+    const val OFF = "Off. Only the anonymous daily counts above, if they're on."
+    const val NEEDS_COUNTS = "Turn on usage counts first."
+    const val SUPPORT_ID = "Support ID"
+    const val SUPPORT_ID_SUB = "Share it with support so we can see what went wrong. It's random and isn't your name or device."
+    const val COPIED = "Copied. Paste it in your message to support."
+    /** [days] is how long the server keeps events (90 unless the owner sets less). */
+    fun notice(days: Int) = "To make the app experience better (fixing problems and deciding what to build next), HolySteps can send which screens and features you open, when, and any errors, tied to a random ID made on this phone. It never includes anything you write or log (no journal entries, health values, names, places or email). We keep it $days days, then only daily totals. You can turn it off anytime in Profile → Privacy, and Delete my account deletes it."
 }

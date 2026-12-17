@@ -15526,3 +15526,12 @@ The cuff disconnected. Readings it sent are kept here until you leave this scree
 The cuff disconnected before sending a reading. Connect again, then start a measurement.
 Hide for today
 Short, encouraging messages on your home screen widget and at the top of Home, from the topics you pick. They're picked on this phone, and nothing is sent anywhere.
+Help us improve HolySteps
+Is it OK if HolySteps sends more detailed usage?
+To make the app experience better (fixing problems and deciding what to build next), HolySteps can send which screens and features you open, when, and any errors, tied to a random ID made on this phone. It never includes anything you write or log (no journal entries, health values, names, places or email). We keep it {0} days, then only daily totals. You can turn it off anytime in Profile → Privacy, and Delete my account deletes it.
+Screens and features I use
+On. Which screens and features you open, and when, tied to a random ID (not your name or device). Nothing you write or log.
+Off. Only the anonymous daily counts above, if they're on.
+Turn on usage counts first.
+Support ID: {0}
+Share it with support so we can see what went wrong. It's random and isn't your name or device.

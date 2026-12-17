@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "required_keys_sha256": "44a880f583b9611719072a69f4376ad1b68dfd49f70699e44acd8d9b1656e7e3",
+  "required_keys_sha256": "cc6de7feb7c1724a9547f58afd94ca09b9e4baf379b4b684a4b4463e32449b1d",
   "packs": {
     "en": {
       "status": "source",
@@ -9,10 +9,10 @@
     "es-419": {
       "status": "complete",
       "asset": "es-419.json",
-      "asset_sha256": "3e66d567928241521351968c427442dc26f7f8ff4388ad6e0b2aefa608ee64d7",
+      "asset_sha256": "e8ce86b3bc534bd79a9340d8d1b2e4915aa7c96f4f3125e6d3ba350656defc37",
       "certificate": "certificates/es-419.json",
-      "certificate_sha256": "798a2553cb5207560b54891fd72c3ff086c6d35b3fef12b274189667292105f0",
-      "strings": 15528,
+      "certificate_sha256": "2fe619597d1039f10b22f44fbf014e492c10876b5f6a73c10a1654898be937b9",
+      "strings": 15537,
       "review": "human-specialist",
       "machine_certified": false,
       "review_record": "localization/reviews/es-419.json"
@@ -20,10 +20,10 @@
     "de": {
       "status": "complete",
       "asset": "de.json",
-      "asset_sha256": "b35235b917edbe11212e7760e2717d8214011afb3fa13a3f75a75d2b540747f5",
+      "asset_sha256": "c8915df537102dbc88d18c9cb34178dfc96f2d7cb8cd7775af1aab00f3d1c99a",
       "certificate": "certificates/de.json",
-      "certificate_sha256": "35f57d14f75c82b50431a37f724a641af151f392d68c1c8322d23d2d29c86d3e",
-      "strings": 15528,
+      "certificate_sha256": "30fbcb2ae3970974fd9ba2718c86b895343f99d3f0a5b74690128ccaca75a35d",
+      "strings": 15537,
       "review": "human-specialist",
       "machine_certified": false,
       "review_record": "localization/reviews/de.json"
@@ -31,10 +31,10 @@
     "es-ES": {
       "status": "complete",
       "asset": "es-ES.json",
-      "asset_sha256": "0bf37846200c8837eb0532e867db956d8acd33dcfacd5983434cb93ed6c6a7de",
+      "asset_sha256": "b1d0159640fcebff7ff2df3bf056bc0770623b12b1de484b7d9a7050931368e0",
       "certificate": "certificates/es-ES.json",
-      "certificate_sha256": "240dbb8ef2505829b2de69ff0aea06b1d1c551949e1782073dec85f81c7729e2",
-      "strings": 15528,
+      "certificate_sha256": "7e4658963674bdc7d40f53001d1bd888da67a17971ca6381d85889fe6617e0ef",
+      "strings": 15537,
       "review": "human-specialist",
       "machine_certified": false,
       "review_record": "localization/reviews/es-ES.json"
@@ -54,10 +54,10 @@
     "it": {
       "status": "complete",
       "asset": "it.json",
-      "asset_sha256": "3789e0342bb1b46c45ba37a0a70dfd65e1cadb1b3cd20d0562099cd6dab409ca",
+      "asset_sha256": "5ba2b638f016cd31aca6b65d9aaf2efe310f4cf556a72c713c8487a139b8a2ae",
       "certificate": "certificates/it.json",
-      "certificate_sha256": "844d3021f22e2944f25bd52c4283faec382935b13121ee5f42c6d516374124d3",
-      "strings": 15528,
+      "certificate_sha256": "a2a9f333dd9fc8c5f401b6084eadc52f336e3cdf3682bbe9037c21da61c4478e",
+      "strings": 15537,
       "review": "human-specialist",
       "machine_certified": false,
       "review_record": "localization/reviews/it.json"
