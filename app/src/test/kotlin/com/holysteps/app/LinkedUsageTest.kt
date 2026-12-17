@@ -139,4 +139,53 @@ class LinkedUsageTest {
         val leak = JSONObject(good.toString()).also { it.getJSONArray("events").put(JSONObject("""{"n":"journal_opened","t":1,"p":{"s":"Grateful for a quiet morning"}}""")) }
         assertThrows(AssertionError::class.java) { assertClean(leak) }
     }
+
+    // ── The optional name for support ──
+
+    private fun ok(raw: String) = (LinkedRules.checkName(raw) as? LinkedRules.NameCheck.Ok)?.name
+    private fun bad(raw: String) = LinkedRules.checkName(raw) == LinkedRules.NameCheck.Invalid
+
+    @Test fun nameAcceptsPlainNamesInAnyLanguage() {
+        assertEquals("Kofi", ok("  Kofi "))
+        assertEquals("Ana Maria", ok("Ana    Maria"))
+        assertEquals("Zoë", ok("Zoe\u0308"))          // NFC
+        assertEquals("José", ok("Jose\u0301"))
+        assertEquals("Mary-Ann O'Neil", ok("Mary-Ann O'Neil"))
+        assertEquals("Åsa_2", ok("Åsa_2"))
+        assertEquals("李明", ok("李明"))
+        assertEquals("J.R. 5", ok("J.R. 5"))
+    }
+
+    @Test fun nameEmptyClearsAndShortOrLongIsInvalid() {
+        assertEquals(LinkedRules.NameCheck.Empty, LinkedRules.checkName("   "))
+        assertEquals(LinkedRules.NameCheck.Empty, LinkedRules.checkName(null))
+        assertTrue(bad("A"))
+        assertNull(ok("x".repeat(25))); assertTrue(bad("x".repeat(25)))
+        assertEquals("x".repeat(24), ok("x".repeat(24)))
+        assertEquals("ab", ok("ab"))
+    }
+
+    @Test fun nameRejectsContactsLinksAndNumbers() {
+        for (s in listOf("kofi@mail", "http://x.co", "see www.x", "WWW.site", "Kofi 123456", "12345678", "1234 5678", "Kofi!", "Kofi#1", "a/b", "<b>hi</b>", "Kofi\ud83d\ude00"))
+            assertTrue("should reject $s", bad(s))
+        assertEquals("Kofi 12345", ok("Kofi 12345"))
+    }
+
+    @Test fun nameBodyHasOnlyIdAppName() {
+        val b = LinkedRules.namePayload("a".repeat(32), "Kofi")
+        assertEquals(setOf("id", "app", "name"), b.keys().asSequence().toSet())
+        assertEquals("android", b.getString("app"))
+        assertEquals("", LinkedRules.namePayload("a".repeat(32), "").getString("name"))
+        assertFalse(Net.Guard.hasForbidden(b.toString()))
+    }
+
+    @Test fun nameIsNeverSentInTeenOrKidsOrBeforeOk() {
+        // the same gate as the events: no send unless allowed
+        assertFalse(LinkedRules.allowed(true, adult = false, kids = false, countsOn = true, countsNoticeSeen = true, linkedOff = false, okGiven = true))
+        assertFalse(LinkedRules.allowed(true, adult = true, kids = true, countsOn = true, countsNoticeSeen = true, linkedOff = false, okGiven = true))
+        assertFalse(LinkedRules.allowed(true, adult = true, kids = false, countsOn = true, countsNoticeSeen = true, linkedOff = false, okGiven = false))
+        assertFalse(LinkedRules.allowed(true, adult = true, kids = false, countsOn = true, countsNoticeSeen = true, linkedOff = true, okGiven = true))
+        assertFalse(LinkedRules.allowed(false, adult = true, kids = false, countsOn = true, countsNoticeSeen = true, linkedOff = false, okGiven = true))
+        assertTrue(LinkedRules.allowed(true, adult = true, kids = false, countsOn = true, countsNoticeSeen = true, linkedOff = false, okGiven = true))
+    }
 }

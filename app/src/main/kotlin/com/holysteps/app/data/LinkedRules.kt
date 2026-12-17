@@ -125,4 +125,30 @@ object LinkedRules {
     /** Whether the config answer says the feature is on. A missing or unreadable answer is off. */
     fun serverOn(cfg: JSONObject?): Boolean = cfg?.optBoolean("linked_analytics", false) == true
     fun keepDays(cfg: JSONObject?): Int = cfg?.optInt("linked_analytics_days", 90)?.takeIf { it in 14..90 } ?: 90
+
+    // ── The optional name for support (people-contract.md): typed by the person, never read from the phone ──
+
+    sealed interface NameCheck {
+        data class Ok(val name: String) : NameCheck
+        data object Empty : NameCheck     // clears the name
+        data object Invalid : NameCheck
+    }
+
+    /** Same rules as the web and the server: NFC, trimmed, spaces collapsed, 2-24 characters, letters of any language, digits and space . _ - ' only; no @, "://", "www.", 6+ digit run, or all digits. */
+    fun checkName(raw: String?): NameCheck {
+        val n = java.text.Normalizer.normalize(raw.orEmpty(), java.text.Normalizer.Form.NFC).trim().replace(Regex("\\s+"), " ")
+        if (n.isEmpty()) return NameCheck.Empty
+        val cps = n.codePoints().toArray()
+        if (cps.size < 2 || cps.size > 24) return NameCheck.Invalid
+        val lower = n.lowercase()
+        if ("@" in n || "://" in n || "www." in lower) return NameCheck.Invalid
+        if (!cps.all { Character.isLetter(it) || Character.isDigit(it) || Character.getType(it).let { t -> t == Character.NON_SPACING_MARK.toInt() || t == Character.COMBINING_SPACING_MARK.toInt() } || it == ' '.code || it == '.'.code || it == '_'.code || it == '-'.code || it == '\''.code }) return NameCheck.Invalid
+        if (cps.all { Character.isDigit(it) || it == ' '.code }) return NameCheck.Invalid
+        var run = 0
+        for (c in cps) { if (Character.isDigit(c)) { run++; if (run >= 6) return NameCheck.Invalid } else run = 0 }
+        return NameCheck.Ok(n)
+    }
+
+    /** The body for POST v2/la/name: exactly id, app, name ("" clears). */
+    fun namePayload(id: String, name: String): JSONObject = JSONObject().put("id", id).put("app", "android").put("name", name)
 }
