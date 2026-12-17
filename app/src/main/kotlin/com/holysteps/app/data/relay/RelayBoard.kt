@@ -20,7 +20,7 @@ import java.io.File
  * ciphertext keeps it out of server logs and backups, but it is not private from us. The screens say so.
  */
 class RelayBoard(private val ctx: Context, val name: String, secret: String, private val keepMs: Long) {
-    private val box = RelayCrypto.box(secret, 0)
+    private val box = RelayCrypto.box(secret, 0, 0)   // a public board: cap 0
     private val mutex = Mutex()
     private val file = File(File(ctx.applicationContext.filesDir, "relay_boards").apply { mkdirs() },
         Vault.hex(Vault.sha256("board|$name".toByteArray())).take(24) + ".b")

@@ -640,6 +640,11 @@ private fun LiveRoomBody(state: AppState, ui: LiveRoomManager.Ui, onBack: () -> 
                         }
                         Text(ui.title.ifBlank { "Live room" }, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         ui.group?.let { Text("${ui.kind.emoji()} ${ui.kind.label(faith)} · ${it.name}", color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        if (ui.encrypted) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Lock, contentDescription = null, tint = GreenText, modifier = Modifier.size(11.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("End-to-end encrypted", color = GreenText, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                     if (ui.phase == LiveRoomManager.Phase.LIVE) IconButton(onClick = { studySheet = true }) {
                         BadgedBox(badge = {
@@ -876,6 +881,8 @@ private fun PersonTile(p: LivePerson, big: Boolean, reactions: List<LiveRoomMana
         Text(if (p.isMe) "${p.name} (you)" else p.name, color = TextPrimary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         if (p.role == LiveRole.HOST || p.role == LiveRole.COHOST) Text(p.role.label, color = PurpleLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         p.steps?.let { Text("%,d steps".format(Locale.US, it), color = GreenText, fontSize = 11.sp) }
+        if (p.cantDecrypt) Text("Can't decrypt audio from this person", color = LiveRed.readable(), fontSize = 10.sp, lineHeight = 12.sp,
+            maxLines = 3, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 96.dp))
     }
 }
 
@@ -913,6 +920,7 @@ private fun PersonSheet(p: LivePerson, ui: LiveRoomManager.Ui, runs: Boolean, le
                     Text(if (p.isMe) "${p.name} (you)" else p.name, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(p.role.label + (p.steps?.let { " · %,d steps".format(Locale.US, it) } ?: ""), color = TextMuted, fontSize = 12.sp)
                     if (p.mutedByHost) Text("Muted by the host", color = LiveRed.readable(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    if (p.cantDecrypt) Text("Can't decrypt audio from this person", color = LiveRed.readable(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.height(10.dp))

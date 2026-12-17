@@ -299,11 +299,12 @@ object RelayGroups {
         load(ctx)
         LocalCrypto.delete(file(ctx, gid))
         SealedKeys.forget(ctx, gid)
+        RelayClose.dropCaps(ctx, gid)   // pending closes keep their own copy and still run
         _groups.value = _groups.value - gid
     }
 
     fun box(ctx: Context, g: LocalGroup): RelayCrypto.Box? =
-        SealedKeys.secret(ctx, g.gid, g.epoch)?.let { RelayCrypto.box(it, g.epoch) }
+        SealedKeys.secret(ctx, g.gid, g.epoch)?.let { RelayCrypto.box(it, g.epoch, g.cap) }
 
     private fun readerTag(ctx: Context, b: RelayCrypto.Box) = b.readerTag(LocalIdentity.readerSeed(ctx))
 
@@ -340,7 +341,7 @@ object RelayGroups {
             Outbox.remove(ctx, gid, pending.map { it.first }.toSet())
             true
         } catch (e: RelayApi.RelayError) {
-            if (e.code == 404) { runCatching { RelayApi.open(b, g.cap) }; false }
+            if (e.code == 404) { runCatching { RelayApi.open(b, g.cap, oc = RelayClose.cap(ctx, gid, g.epoch)) }; false }
             else { if (e.code == 410) markClosed(ctx, gid); false }
         } catch (e: Exception) { false }
     }
@@ -353,11 +354,11 @@ object RelayGroups {
     suspend fun create(ctx: Context, kind: String, code: String, meta: JSONObject, card: JSONObject, gate: Int, cap: Int,
                        secretIn: String? = null, gidIn: String? = null, epoch: Int = 0): Pair<LocalGroup, String> {
         val secret = secretIn ?: RelayCrypto.newSecret()
-        val b = RelayCrypto.box(secret, epoch)
+        val b = RelayCrypto.box(secret, epoch, cap)
         val gid = gidIn ?: b.groupId()
         val me = LocalIdentity.id(ctx)
         if (allowed() || kind == "seat") {
-            RelayApi.open(b, cap, live = true)
+            RelayApi.open(b, cap, live = true, oc = RelayClose.capFor(ctx, gid, epoch))
             runCatching { RelayApi.join(b, readerTag(ctx, b)) }
         }
         SealedKeys.put(ctx, gid, epoch, secret)
@@ -378,9 +379,9 @@ object RelayGroups {
         if (!allowed() && kind != "seat") return null
         val epochs = epochIn?.let { listOf(it) } ?: (0..12).toList()
         for (e in epochs) {
-            val b = RelayCrypto.box(secret, e)
+            val b = RelayCrypto.box(secret, e, cap)
             val ok = try { RelayApi.join(b, readerTag(ctx, b)); true } catch (x: RelayApi.RelayError) {
-                if (x.code == 404) false else throw x
+                if (x.code == 404 || x.code == 410) false else throw x   // no such mailbox, or closed after a rekey
             }
             if (!ok) continue
             val gid = gidIn ?: b.groupId()
@@ -401,7 +402,7 @@ object RelayGroups {
     suspend fun leave(ctx: Context, gid: String) {
         val g = get(ctx, gid) ?: return
         runCatching { send(ctx, gid, JSONObject().put("t", "leave")) }
-        box(ctx, g)?.let { b -> runCatching { RelayApi.leave(b, readerTag(ctx, b)) }; if (g.members.size <= 1) runCatching { RelayApi.close(b) } }
+        box(ctx, g)?.let { b -> runCatching { RelayApi.leave(b, readerTag(ctx, b)) }; if (g.members.size <= 1) runCatching { RelayApi.close(b, RelayClose.cap(ctx, gid, g.epoch)) } }
         Outbox.clear(ctx, gid)
         forget(ctx, gid)
     }
@@ -418,20 +419,27 @@ object RelayGroups {
         val cur = get(ctx, gid) ?: return null
         val kid = cur.epoch + 1
         val secret = RelayCrypto.newSecret()
+        val wrappedTo = mutableSetOf<String>()
         for (m in cur.members) {
             if (m == me) continue
             // Only to verified cards (the key the member id is the hash of); others need a new invite.
             val pub = cur.cards[m]?.optString("pub")?.takeIf { RelaySign.verifiedCard(m, it) } ?: continue
             val w = SealedCrypto.wrap(secret, pub, gid, kid, m, "relay/$gid/rekey/$kid") ?: continue
             send(ctx, gid, JSONObject().put("t", "rekey").put("to", m).put("kid", kid).put("epk", w.first).put("box", w.second))
+            wrappedTo += m
         }
-        val nb = RelayCrypto.box(secret, kid)
-        RelayApi.open(nb, cur.cap, live = true)
+        // The old mailbox (and so the old invite) closes once everyone the new key went to has moved, or after 7 days.
+        val oldBox = box(ctx, cur)
+        val oldCap = RelayClose.cap(ctx, gid, cur.epoch)
+        if (oldBox != null && oldCap != null) RelayClose.add(ctx, RelayClose.Pending(gid, cur.epoch, oldBox.mb, oldBox.write, oldCap, wrappedTo, now() + RelayClose.GRACE_MS))
+        val nb = RelayCrypto.box(secret, kid, cur.cap)
+        RelayApi.open(nb, cur.cap, live = true, oc = RelayClose.capFor(ctx, gid, kid))
         runCatching { RelayApi.join(nb, readerTag(ctx, nb)) }
         SealedKeys.put(ctx, gid, kid, secret)
         mutex.withLock { save(ctx, cur.copy(epoch = kid, lastSeq = 0, snapFor = emptySet())) }
         send(ctx, gid, JSONObject().put("t", "meta").put("meta", cur.meta ?: JSONObject()).put("owner", cur.owner).put("admins", JSONArray(cur.admins)))
         send(ctx, gid, RelayModel.snapshot(get(ctx, gid)!!, me, now()), RelayCrypto.MAX_SNAPSHOT)
+        runCatching { RelayClose.closeDue(ctx, gid, now()) }
         return secret
     }
 
@@ -454,6 +462,7 @@ object RelayGroups {
         var maxSeq = g0.lastSeq
         val snapshotsFor = mutableListOf<String>()
         val rekeys = mutableListOf<JSONObject>()
+        val cardsFrom = mutableSetOf<String>()
         var renameTo: String? = null
         mutex.withLock {
             var g = get(ctx, gid) ?: return 0
@@ -463,6 +472,7 @@ object RelayGroups {
                 // Unsigned, badly signed, or `from` not the signer's id: dropped (RELAY-API "Message types v1 / signing").
                 val msg = (RelaySign.open(b.mb, env) as? RelaySign.Result.Ok)?.msg ?: continue
                 if (msg.optString("from") == me && msg.optString("t") != "snap") continue   // my own, applied when sent
+                if (msg.optString("t") == "card") cardsFrom += msg.optString("from")      // signed: the sender is proven
                 if (msg.optString("t") == "snap" && g.meta == null) msg.optString("gid").takeIf { it.isNotBlank() && it != gid }?.let { renameTo = it }
                 val eff = RelayModel.apply(g, msg, me, now())
                 g = eff.group ?: g
@@ -473,6 +483,9 @@ object RelayGroups {
             save(ctx, g.copy(lastSeq = maxSeq, closed = g.closed || closed))
         }
         if (maxSeq > g0.lastSeq) runCatching { RelayApi.ack(b, rt, maxSeq) }
+        // A remaining member's card in this (newer) mailbox means they took the rekey: the old mailbox may close.
+        RelayClose.onCards(ctx, gid, g0.epoch, cardsFrom)
+        runCatching { RelayClose.closeDue(ctx, gid, now()) }
         renameTo?.let { rename(ctx, gid, it); return n }
         if (snapshotsFor.isNotEmpty()) get(ctx, gid)?.let { g -> send(ctx, gid, RelayModel.snapshot(g, me, now()), RelayCrypto.MAX_SNAPSHOT) }
         for (r in rekeys) takeRekey(ctx, gid, r)
@@ -500,7 +513,16 @@ object RelayGroups {
         if (kid <= g.epoch) return
         val secret = SealedCrypto.unwrap(SealedKeys.myKeyPair(ctx).priv, r.optString("epk"), r.optString("box"), gid, kid, me, "relay/$gid/rekey/$kid") ?: return
         SealedKeys.put(ctx, gid, kid, secret)
-        val nb = RelayCrypto.box(secret, kid)
+        // An admin rekeyed: if this phone opened the old mailbox (the owner), it closes it by the same rule
+        // (RELAY-API "Invite revocation"): once every other member with a verified card has a card on the new mailbox
+        // (the rekeying steward already has the key), or after 7 days.
+        val oldCap = RelayClose.cap(ctx, gid, g.epoch)
+        val oldBox = box(ctx, g)
+        if (oldCap != null && oldBox != null) {
+            val waiting = g.members.filter { it != me && it != r.optString("from") && g.cards[it]?.optString("pub")?.let { p -> RelaySign.verifiedCard(it, p) } == true }.toSet()
+            RelayClose.add(ctx, RelayClose.Pending(gid, g.epoch, oldBox.mb, oldBox.write, oldCap, waiting, now() + RelayClose.GRACE_MS))
+        }
+        val nb = RelayCrypto.box(secret, kid, g.cap)
         runCatching { RelayApi.join(nb, readerTag(ctx, nb)) }
         mutex.withLock { save(ctx, g.copy(epoch = kid, lastSeq = 0)) }
         send(ctx, gid, JSONObject().put("t", "card").put("data", g.cards[me]?.optJSONObject("data") ?: JSONObject()).put("pub", SealedKeys.myKeyPair(ctx).pub))
@@ -512,6 +534,8 @@ object RelayGroups {
         runCatching { moveLegacyId(ctx) }
         var n = 0
         for (gid in _groups.value.keys.toList()) n += runCatching { sync(ctx, gid) }.getOrDefault(0)
+        // Old mailboxes of groups no longer on this phone (left, or a seat): close them when due, too.
+        if (allowed()) runCatching { RelayClose.closeDue(ctx, null, now()) }
         return n
     }
 

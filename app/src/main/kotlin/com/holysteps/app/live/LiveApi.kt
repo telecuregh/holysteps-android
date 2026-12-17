@@ -20,7 +20,9 @@ sealed class LiveResult {
 }
 
 /** The voice pass the server hands out for joining a room. */
-data class LiveJoin(val rid: String, val url: String, val token: String, val role: LiveRole, val title: String, val kind: LiveKind, val hostUid: String, val openMic: Boolean) {
+data class LiveJoin(val rid: String, val url: String, val token: String, val role: LiveRole, val title: String, val kind: LiveKind, val hostUid: String, val openMic: Boolean,
+                    /** The LiveKit room name (LiveApi.roomName of the room's link): the E2EE key's info. */
+                    val room: String = "") {
     companion object {
         /** The voice connection may only go to our own server. */
         fun from(j: JSONObject): LiveJoin? {
@@ -30,7 +32,7 @@ data class LiveJoin(val rid: String, val url: String, val token: String, val rol
             if (rid.isBlank() || token.length < 20 || !LiveApi.allowedVoiceUrl(url)) return null
             val role = when (j.optString("role")) { "host" -> LiveRole.HOST; "cohost" -> LiveRole.COHOST; "speaker" -> LiveRole.SPEAKER; else -> LiveRole.LISTENER }
             return LiveJoin(rid, url, token, role, LiveRules.cleanTitle(j.optString("title")).ifBlank { "Live room" },
-                LiveKind.fromCode(j.optString("kind")), j.optString("hostUid"), j.optBoolean("openMic", false))
+                LiveKind.fromCode(j.optString("kind")), j.optString("hostUid"), j.optBoolean("openMic", false), j.optString("room"))
         }
     }
 }
@@ -208,7 +210,8 @@ object LiveApi {
     private fun joinJson(rid: String, o: JSONObject, t: JSONObject): JSONObject = JSONObject()
         .put("rid", rid).put("url", t.optString("url")).put("token", t.optString("token")).put("role", t.optString("role", "listener"))
         .put("title", o.optString("title")).put("kind", o.optString("kind")).put("hostUid", o.optString("hostUid")).put("openMic", o.optBoolean("openMic"))
-        .put("identity", t.optString("identity")).put("room", t.optString("room"))
+        // The room name every member computes from the link (never the server's word for it): the E2EE key's info.
+        .put("identity", t.optString("identity")).put("room", roomName(o.optString("rc"), o.optString("hp")))
 
     /** A group's rooms, from its sealed state (the host's phone keeps them there). */
     fun rooms(ctx: android.content.Context, gid: String): kotlinx.coroutines.flow.Flow<List<LiveRoomInfo>> =

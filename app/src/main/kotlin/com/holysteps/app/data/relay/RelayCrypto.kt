@@ -42,12 +42,24 @@ object RelayCrypto {
         fun groupId(): String = Vault.hex(hmac(kg, "gid")).take(20)
     }
 
-    fun box(secret: String, epoch: Int): Box {
+    /**
+     * The mailbox id the server binds to its caps (server relayCore.ts mbFor, SECURITY-REVIEW 2;
+     * relay-protocol-for-phones.md): hex(SHA256("hs-mb-v1|" + cap + "|" + w + "|" + r + "|" + ch))[0:32]. Group and
+     * board mailboxes are opened without a bound close cap, so ch = "" and every member computes the id from the
+     * invite alone. (The Dec 15 form hex(HMAC(Kg, "mbox"))[0:32] is refused by the server: 400 mb_mismatch.)
+     */
+    fun mbFor(cap: Int, w: String, r: String): String =
+        Vault.hex(java.security.MessageDigest.getInstance("SHA-256").digest("hs-mb-v1|$cap|$w|$r|".toByteArray(Charsets.UTF_8))).take(32)
+
+    /** [cap]: the mailbox's reader cap, part of its id: 0 public board, 2 pairs, 200 a church, 50 other groups. */
+    fun box(secret: String, epoch: Int, cap: Int): Box {
         val kg = k(secret, "relay/g@$epoch")
+        val w = b64u(hmac(kg, "write"))
+        val r = b64u(hmac(kg, "read"))
         return Box(
-            mb = Vault.hex(hmac(kg, "mbox")).take(32),
-            write = b64u(hmac(kg, "write")),
-            read = b64u(hmac(kg, "read")),
+            mb = mbFor(cap, w, r),
+            write = w,
+            read = r,
             live = b64u(hmac(kg, "live")),
             kg = kg,
         )

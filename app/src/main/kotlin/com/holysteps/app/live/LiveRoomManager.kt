@@ -19,6 +19,9 @@ import io.livekit.android.ConnectOptions
 import io.livekit.android.LiveKit
 import io.livekit.android.LiveKitOverrides
 import io.livekit.android.RoomOptions
+import io.livekit.android.e2ee.BaseKeyProvider
+import io.livekit.android.e2ee.E2EEOptions
+import io.livekit.android.e2ee.E2EEState
 import io.livekit.android.events.DisconnectReason
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
@@ -91,7 +94,9 @@ object LiveRoomManager {
         val busy: Boolean = false,
         val shareSteps: Boolean = true,
         val myRole: LiveRole = LiveRole.LISTENER,
-        val audioOutputs: List<AudioOutput> = emptyList()
+        val audioOutputs: List<AudioOutput> = emptyList(),
+        /** Audio in this room is end-to-end encrypted (LiveKit E2EE with the group's derived key); shown as a lock. */
+        val encrypted: Boolean = false
     ) {
         val inRoom: Boolean get() = phase == Phase.CONNECTING || phase == Phase.LIVE || phase == Phase.RECONNECTING
         val stepsTogether: Long get() = people.sumOf { it.steps ?: 0L }
@@ -127,13 +132,22 @@ object LiveRoomManager {
     private var liveSince = 0L
     private var peakPeople = 0
     private val hostMuted = mutableSetOf<String>()
+    /** Voice identities whose audio this phone can't decrypt right now (LiveKit E2EE state events). */
+    private val cantDecrypt = mutableSetOf<String>()
+    private var keyProvider: BaseKeyProvider? = null
+    private var keyJob: Job? = null
     private val deviceListener: (List<AudioDevice>, AudioDevice?) -> Unit = { _, _ -> scope.launch { refreshOutputs() } }
 
     fun init(ctx: Context) {
         if (!::app.isInitialized) app = ctx.applicationContext
         LiveStudy.env = {
             val u = _ui.value
-            LiveStudy.Env(u.me, u.info) { uid -> u.people.firstOrNull { it.uid == uid }?.name?.takeIf { it.isNotBlank() } ?: "Someone" }
+            LiveStudy.Env(
+                u.me, u.info,
+                nameOf = { uid -> u.people.firstOrNull { it.uid == uid }?.name?.takeIf { it.isNotBlank() } ?: "Someone" },
+                isHost = { id -> voiceRole(id) == LiveRole.HOST },
+                isLeader = { id -> voiceRole(id).runsRoom },
+            )
         }
         LiveStudy.publisher = { data, to ->
             room?.let { r ->
@@ -146,6 +160,26 @@ object LiveRoomManager {
     fun clearNotice() = _ui.update { it.copy(notice = null) }
 
     private fun myUid(): String = if (::app.isInitialized) com.holysteps.app.data.relay.LocalIdentity.id(app) else ""
+
+    /**
+     * A participant's role by voice identity (or this phone's member id for itself). The host is the participant whose
+     * token carries hs_role=host: only the server can set that attribute, and the identity is random per token, so
+     * group member ids never match it. Co-hosts are the identities the room's sealed state lists (a web host adds
+     * its own). This phone's own role is the one it joined with.
+     */
+    private fun voiceRole(id: String): LiveRole {
+        if (id.isBlank()) return LiveRole.LISTENER
+        val u = _ui.value
+        val r = room
+        if (id == u.me || id == r?.localParticipant?.identity?.value) {
+            return if (LiveE2ee.isHostAttr(r?.localParticipant?.attributes)) LiveRole.HOST else u.myRole
+        }
+        val p = r?.remoteParticipants?.get(Participant.Identity(id))
+        if (p != null && LiveE2ee.isHostAttr(p.attributes)) return LiveRole.HOST
+        val role = u.info?.roleOf(id) ?: LiveRole.LISTENER
+        // A member id that happens to equal the stored hostUid is not a voice identity; only the token marks the host.
+        return if (role == LiveRole.HOST) LiveRole.LISTENER else role
+    }
 
     // ── Starting, joining, leaving ───────────────────────────────────────────
 
@@ -217,15 +251,27 @@ object LiveRoomManager {
         cleanup(release = true)
         leaving = false
         val me = myUid()
+        // End-to-end encryption is not optional: without the group key there is no room, never a plaintext fallback.
+        val kg = LiveE2ee.groupKey(app, group.id)
+        val key = if (kg != null && j.room.isNotBlank()) runCatching { LiveE2ee.roomKey(kg, j.room) }.getOrNull() else null
+        if (key == null) {
+            _ui.value = Ui(phase = Phase.ENDED, group = group, rid = j.rid, title = j.title, kind = j.kind, me = me,
+                endMessage = "This room couldn't be end-to-end encrypted on this phone, so it didn't open. Open the group once, then try again.", canRejoin = true)
+            return
+        }
+        val kp = BaseKeyProvider(enableSharedKey = true)   // LiveKit's default ratchet settings, unchanged (shared spec)
+        kp.setSharedKey(key)
+        keyProvider = kp
         _ui.value = Ui(
             phase = Phase.CONNECTING, group = group, rid = j.rid, title = j.title, kind = j.kind, me = me,
-            canSpeak = j.role.onStage || j.openMic, myRole = j.role, shareSteps = LivePrefs.shareSteps(app)
+            canSpeak = j.role.onStage || j.openMic, myRole = j.role, shareSteps = LivePrefs.shareSteps(app), encrypted = true
         )
         PushRegistry.want(app, PushRegistry.LIVE, true)
         val r = LiveKit.create(
             app,
             RoomOptions(
                 adaptiveStream = false, dynacast = false,
+                e2eeOptions = E2EEOptions(keyProvider = kp),
                 audioTrackCaptureDefaults = LocalAudioTrackOptions(noiseSuppression = true, echoCancellation = true, autoGainControl = true, highPassFilter = true, typingNoiseDetection = true),
                 audioTrackPublishDefaults = AudioTrackPublishDefaults(audioBitrate = AudioPresets.SPEECH.maxBitrate, dtx = true, red = true)
             ),
@@ -242,6 +288,7 @@ object LiveRoomManager {
             h.registerAudioDeviceChangeListener(deviceListener)
         }
         eventsJob = scope.launch { r.events.collect { e -> onEvent(r, e) } }
+        followGroupKey(group.id, j.room, kp)
         LiveRoomService.start(app, j.title, mic = false)
         listenToDoc(group, j.rid)
         try {
@@ -280,7 +327,27 @@ object LiveRoomManager {
         return join(ctx, g, u.rid)
     }
 
+    /**
+     * A rekey during the room (someone removed from the group) changes Kg: members who received the new key switch the
+     * room's shared key to the new derived one. The removed person never gets it, so they stop hearing.
+     */
+    private fun followGroupKey(gid: String, roomName: String, kp: BaseKeyProvider) {
+        keyJob?.cancel()
+        var epoch = com.holysteps.app.data.relay.RelayGroups.get(app, gid)?.epoch
+        keyJob = scope.launch {
+            com.holysteps.app.data.relay.RelayGroups.groups.collect { all ->
+                val e = all[gid]?.epoch ?: return@collect
+                if (e == epoch) return@collect
+                epoch = e
+                val kg = LiveE2ee.groupKey(app, gid) ?: return@collect
+                runCatching { kp.setSharedKey(LiveE2ee.roomKey(kg, roomName)) }.onFailure { Log.w(TAG, "room key update failed") }
+            }
+        }
+    }
+
     private fun cleanup(release: Boolean) {
+        keyJob?.cancel(); keyJob = null
+        cantDecrypt.clear()
         eventsJob?.cancel(); eventsJob = null
         stopSteps()
         docListener?.cancel(); docListener = null; roomJob?.cancel(); roomJob = null
@@ -298,7 +365,7 @@ object LiveRoomManager {
             r.audioSwitchHandler?.unregisterAudioDeviceChangeListener(deviceListener)
             if (release) runCatching { r.release() }
         }
-        if (release) room = null
+        if (release) { room = null; keyProvider = null }
         if (::app.isInitialized) LiveRoomService.stop(app)
     }
 
@@ -342,7 +409,19 @@ object LiveRoomManager {
                 e.participant.identity?.let { id -> sendSteps(listOf(id)) }
                 e.participant.identity?.value?.let { LiveStudy.sendSnapshotTo(it) }
             }
-            is RoomEvent.ParticipantDisconnected -> { e.participant.identity?.value?.let { steps.remove(it) }; refresh() }
+            is RoomEvent.ParticipantDisconnected -> { e.participant.identity?.value?.let { steps.remove(it); cantDecrypt.remove(it) }; refresh() }
+            is RoomEvent.TrackE2EEStateEvent -> {
+                // A frame that can't be decrypted is dropped by LiveKit (never played in the clear); say whose it is.
+                val id = e.participant.identity?.value
+                if (id != null && e.participant !is LocalParticipant) {
+                    when (e.state) {
+                        E2EEState.DECRYPTION_FAILED, E2EEState.MISSING_KEY, E2EEState.INTERNAL_ERROR -> cantDecrypt.add(id)
+                        E2EEState.OK, E2EEState.KEY_RATCHETED -> cantDecrypt.remove(id)
+                        else -> {}
+                    }
+                    refresh()
+                }
+            }
             is RoomEvent.ActiveSpeakersChanged -> {
                 speaking = e.speakers.mapNotNull { it.identity?.value }.toSet()
                 val now = SystemClock.elapsedRealtime()
@@ -366,9 +445,8 @@ object LiveRoomManager {
                     is LiveSignal.Steps -> { steps[from] = s.steps; refresh() }
                     is LiveSignal.Hand -> { if (s.up) handSignals[from] = System.currentTimeMillis() else handSignals.remove(from); refresh() }
                     is LiveSignal.Decline -> {
-                        // Only the room's hosts can send this; ignore it from anyone else.
-                        val role = _ui.value.info?.roleOf(from)
-                        if (role == LiveRole.HOST || role == LiveRole.COHOST) {
+                        // Only the room's hosts can send this (the token's hs_role=host, or a listed co-host); ignore anyone else.
+                        if (voiceRole(from).runsRoom) {
                             if (_ui.value.handUp) raiseHand(false)
                             notice("The host can't bring you on stage right now. You can raise your hand again later.")
                         }
@@ -407,12 +485,12 @@ object LiveRoomManager {
     /** True when someone with a better claim to the floor is talking while my mic is open: the host or a co-host, or whoever started first. */
     private fun mustYield(): Boolean {
         val u = _ui.value
-        val me = u.me
-        if (!u.micOn || me !in speaking || u.myRole == LiveRole.HOST || u.myRole == LiveRole.COHOST) return false
+        // Speaking is reported by voice identity, so compare with this phone's own identity, not its member id.
+        val me = room?.localParticipant?.identity?.value ?: u.me
+        if (!u.micOn || me !in speaking || voiceRole(me).runsRoom) return false
         val mine = speakStart[me] ?: return false
         return (speaking - me).any { other ->
-            val role = u.info?.roleOf(other)
-            if (role == LiveRole.HOST || role == LiveRole.COHOST) true
+            if (voiceRole(other).runsRoom) true
             else {
                 val theirs = speakStart[other] ?: return@any false
                 // A clear head start wins; a dead heat goes to the lower id so both phones agree.
@@ -447,20 +525,19 @@ object LiveRoomManager {
     /** Rebuilds the list of people from the voice connection and the room document. */
     private fun refresh() {
         val r = room ?: return
-        val info = _ui.value.info
-        val me = _ui.value.me
         fun person(p: Participant, isMe: Boolean): LivePerson? {
             val uid = p.identity?.value ?: return null
             return LivePerson(
                 uid = uid,
                 name = (p.name ?: "").trim().take(40).ifBlank { "Member" },
-                role = info?.roleOf(uid) ?: if (uid == _ui.value.info?.hostUid) LiveRole.HOST else LiveRole.LISTENER,
+                role = voiceRole(uid),
                 isMe = isMe,
                 speaking = uid in speaking || p.isSpeaking,
                 micOn = p.isMicrophoneEnabled,
                 mutedByHost = !isMe && uid in hostMuted && !p.isMicrophoneEnabled,
                 handAt = (p.attributes["hand"]?.toLongOrNull() ?: handSignals[uid] ?: 0L).let { at -> if (at > 0 && declinedAt[uid] == at) 0L else at },
-                steps = if (isMe) (if (_ui.value.kind == LiveKind.WALK && _ui.value.shareSteps) myTally.total else null) else steps[uid]
+                steps = if (isMe) (if (_ui.value.kind == LiveKind.WALK && _ui.value.shareSteps) myTally.total else null) else steps[uid],
+                cantDecrypt = !isMe && uid in cantDecrypt
             )
         }
         r.remoteParticipants.values.forEach { p -> if (p.isMicrophoneEnabled) p.identity?.value?.let { hostMuted.remove(it) } }

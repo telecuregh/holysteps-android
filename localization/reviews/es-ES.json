@@ -48,6 +48,12 @@
       "lines": 8,
       "lines_changed": 8,
       "note": "Wellness wording (Rewards tagline, Your Year card, Fitness setup choice, Morning calm, the Wellness level 'Regular'), matching the web app's Spanish. Book names and Save are pinned in the glossary's shortLabels. Translated and corrected by Claude (AI) as localizer against the same style guide. A native speaker's in-app check is still advised for these lines."
+      },
+      {
+      "name": "Live Rooms end-to-end encryption and invite revocation (owner decisions 2026-12-17): lock label, can't-decrypt notice, room-not-encrypted refusal, invite-no-longer-works message",
+      "lines": 4,
+      "lines_changed": 4,
+      "note": "Translated by Claude (AI) as localizer against the same style guide. A native speaker's in-app check is still advised for these lines."
     }
   ],
   "not": "Not machine-certified: no model review batches; the certificate binds this record to the exact pack."

@@ -33,16 +33,20 @@ object RelayApi {
     private fun today(): String = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString()
     @Volatile private var powNeed = 20
 
-    /** Opens a mailbox ([cap] 2-200 readers; 0 = a public board). Already open is fine. */
-    suspend fun open(b: RelayCrypto.Box, cap: Int, live: Boolean = false) {
+    /**
+     * Opens a mailbox ([cap] 2-200 readers; 0 = a public board). Already open is fine. [oc]: the opener's owner close
+     * cap (RelayClose), sent so only this phone can close the mailbox later; the server keeps only its hash.
+     */
+    suspend fun open(b: RelayCrypto.Box, cap: Int, live: Boolean = false, oc: String? = null) {
         val day = today()
         val pow = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { RelayCrypto.solvePow(b.mb, day, powNeed) }
         val body = JSONObject().put("mb", b.mb).put("w", b.write).put("r", b.read).put("cap", cap).put("day", day).put("pow", pow)
         if (live) body.put("l", b.live)
+        if (oc != null && cap > 0) body.put("oc", oc)
         try { call("open", body) } catch (e: RelayError) {
             when {
                 e.code == 409 -> Unit                                            // already there
-                e.code == 403 && e.message == "pow_required" && powNeed < 28 -> { powNeed += 2; open(b, cap, live) }
+                e.code == 403 && e.message == "pow_required" && powNeed < 28 -> { powNeed += 2; open(b, cap, live, oc) }
                 else -> throw e
             }
         }
@@ -97,7 +101,13 @@ object RelayApi {
         call("unput", JSONObject().put("mb", b.mb).put("seq", seq).put("ac", ac))
     }
 
-    suspend fun close(b: RelayCrypto.Box) { call("close", JSONObject().put("mb", b.mb).put("w", b.write)) }
+    /**
+     * Closes a private mailbox for good: `close {mb, c}` with the owner close cap it was opened with (RelayClose).
+     * Without one nobody can close it (the server answers 404 to w or r), so nothing is sent.
+     */
+    suspend fun close(b: RelayCrypto.Box, oc: String?) { if (oc != null) close(b.mb, oc) }
+
+    suspend fun close(mb: String, oc: String) { call("close", JSONObject().put("mb", mb).put("c", oc)) }
 
     /**
      * A league's board secret for one week: made from the secret league code (shared only by invite), never from public

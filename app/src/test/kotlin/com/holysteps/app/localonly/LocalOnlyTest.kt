@@ -48,7 +48,7 @@ class LocalOnlyTest {
         Net.transport = Net.Transport { r -> sent += r; Net.Response(200, """{"seqs":[1],"items":[],"since":0}""") }
         try {
             kotlinx.coroutines.runBlocking {
-                val b = RelayCrypto.box(RelayCrypto.newSecret(), 0)
+                val b = RelayCrypto.box(RelayCrypto.newSecret(), 0, 50)
                 com.holysteps.app.data.relay.RelayApi.join(b, b.readerTag("seed"))
                 com.holysteps.app.data.relay.RelayApi.put(b, listOf(RelayCrypto.seal(b, JSONObject().put("t", "post").put("from", "m1"))!! to 3600L))
                 com.holysteps.app.data.relay.RelayApi.get(b, b.readerTag("seed"), 0)
@@ -115,11 +115,11 @@ class LocalOnlyTest {
     }
 
     @Test fun capsAndBoxesMatchTheServersRules() {
-        val b = RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ23", 0)
+        val b = RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ23", 0, 50)
         assertTrue(Regex("^[0-9a-f]{32}$").matches(b.mb))
         for (cap in listOf(b.write, b.read, b.live, b.readerTag("s"))) assertTrue(cap, Regex("^[A-Za-z0-9_-]{43}$").matches(cap))
         assertFalse(b.write == b.read)
-        assertFalse(b.mb == RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ23", 1).mb)
+        assertFalse(b.mb == RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ23", 1, 50).mb)
         for (size in listOf(10, 900, 3000, 8000)) {
             val sealed = RelayCrypto.seal(b, JSONObject().put("t", "post").put("x", "a".repeat(size)), RelayCrypto.MAX_SNAPSHOT)!!
             val raw = java.util.Base64.getDecoder().decode(sealed)
@@ -127,7 +127,7 @@ class LocalOnlyTest {
             assertEquals("a".repeat(size), RelayCrypto.open(b, sealed)!!.getString("x"))
         }
         assertNull(RelayCrypto.seal(b, JSONObject().put("x", "a".repeat(9000))))   // too big for a normal item
-        assertNull(RelayCrypto.open(RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ24", 0), RelayCrypto.seal(b, JSONObject().put("x", 1))!!))
+        assertNull(RelayCrypto.open(RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ24", 0, 50), RelayCrypto.seal(b, JSONObject().put("x", 1))!!))
     }
 
     @Test fun proofOfWorkMatchesTheServerVectors() {
@@ -447,7 +447,7 @@ class LocalOnlyTest {
     }
 
     @Test fun relayBoxKeyIsHmacOfKgSeal() {
-        val b = RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ23", 0)
+        val b = RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ23", 0, 50)
         val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(b.kg, "HmacSHA256")) }.doFinal("seal".toByteArray())
         assertTrue(mac.contentEquals(b.itemKey()))
     }

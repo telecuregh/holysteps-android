@@ -181,7 +181,7 @@ class FirebaseRepository {
     suspend fun findOrCreateLeague(uid: String, tier: Int, weekStart: String, capacity: Int): String {
         val code = myLeagueCode()
         val secret = com.holysteps.app.data.relay.RelayApi.leagueSecret(code, weekStart)
-        val id = com.holysteps.app.data.relay.RelayCrypto.box(secret, 0).groupId()
+        val id = com.holysteps.app.data.relay.RelayCrypto.box(secret, 0, 0).groupId()
         com.holysteps.app.data.SealedKeys.setStr(app, "league:$id", secret)
         if (com.holysteps.app.data.SealedKeys.str(app, "leagueMeta:$id") == null)
             com.holysteps.app.data.SealedKeys.setStr(app, "leagueMeta:$id", org.json.JSONObject().put("tier", tier).put("weekStart", weekStart).put("createdAt", now()).toString())
@@ -271,7 +271,7 @@ class FirebaseRepository {
     /** Returns the groupId joined, or null if the code doesn't resolve. */
     suspend fun joinFaithLeagueByCode(uid: String, code: String): String? {
         val inv = SealedGroups.parseInvite(code, "FAITH") ?: return null
-        return sealedGroups.join(uid, inv, json("name" to myName()), "faith")
+        return sealedGroups.join(uid, inv, json("name" to myName()), "faith", goneAsError = true)
     }
 
     fun observeFaithLeague(groupId: String): Flow<FaithLeagueDoc?> = sealedGroups.observe(groupId).map { g ->
@@ -339,7 +339,7 @@ class FirebaseRepository {
 
     suspend fun joinFamilyRelayByCode(uid: String, displayName: String, code: String): String? {
         val inv = SealedGroups.parseInvite(code, "RELAY") ?: return null
-        return sealedGroups.join(uid, inv, json("name" to displayName), "family")
+        return sealedGroups.join(uid, inv, json("name" to displayName), "family", goneAsError = true)
     }
 
     fun observeFamilyRelay(familyId: String): Flow<FamilyRelayDoc?> =
@@ -391,7 +391,7 @@ class FirebaseRepository {
 
     suspend fun joinCycleCircleByCode(uid: String, displayName: String, code: String): String? {
         val inv = SealedGroups.parseInvite(code, "CIRCLE") ?: return null
-        return sealedGroups.join(uid, inv, json("name" to displayName), "cycle")
+        return sealedGroups.join(uid, inv, json("name" to displayName), "cycle", goneAsError = true)
     }
 
     fun observeMyCycleCircles(uid: String): Flow<List<FaithLeagueSummary>> =
@@ -445,6 +445,8 @@ class FirebaseRepository {
         object NotFound : HabitJoinResult()
         object Full : HabitJoinResult()
         object Failed : HabitJoinResult()
+        /** The invite's mailbox is closed or gone (the group moved to a new invite). */
+        object Gone : HabitJoinResult()
     }
 
     private val habitSkip = setOf("memberUids", "inviteCode", "ownerUid")
@@ -458,8 +460,9 @@ class FirebaseRepository {
     suspend fun joinHabitCircleByCode(uid: String, displayName: String, figure: Int, code: String): HabitJoinResult {
         val inv = SealedGroups.parseInvite(code, "HABIT") ?: return HabitJoinResult.NotFound
         return try {
-            val gid = sealedGroups.join(uid, inv, com.holysteps.app.data.DocJson.toJson(HabitMemberDoc(displayName, System.currentTimeMillis(), figure)).put("name", displayName), "habit")
+            val gid = sealedGroups.join(uid, inv, com.holysteps.app.data.DocJson.toJson(HabitMemberDoc(displayName, System.currentTimeMillis(), figure)).put("name", displayName), "habit", goneAsError = true)
             if (gid == null) HabitJoinResult.NotFound else HabitJoinResult.Joined(gid)
+        } catch (e: SealedGroups.InviteGone) { HabitJoinResult.Gone
         } catch (e: com.holysteps.app.data.relay.RelayApi.RelayError) {
             Log.w(TAG, "joinHabitCircleByCode", e)
             if (e.code == 409) HabitJoinResult.Full else HabitJoinResult.Failed
@@ -606,7 +609,7 @@ class FirebaseRepository {
     /** The group joined, or null if the code isn't a reading group's. */
     suspend fun joinReadingGroupByCode(uid: String, displayName: String, code: String): String? {
         val inv = SealedGroups.parseInvite(code, "READ") ?: return null
-        return sealedGroups.join(uid, inv, json("name" to displayName, "displayName" to displayName, "joinedAt" to System.currentTimeMillis()), "reading")
+        return sealedGroups.join(uid, inv, json("name" to displayName, "displayName" to displayName, "joinedAt" to System.currentTimeMillis()), "reading", goneAsError = true)
     }
 
     private fun readingDoc(g: SealedGroups.Group): com.holysteps.app.data.ReadingGroupDoc? = g.meta?.let { m ->
@@ -689,7 +692,7 @@ class FirebaseRepository {
     }
 
     private val sealedDuels by lazy { SealedGroups(app) }
-    private fun duelGid(duelId: String) = com.holysteps.app.data.relay.RelayCrypto.box(duelId, 0).groupId()
+    private fun duelGid(duelId: String) = com.holysteps.app.data.relay.RelayCrypto.box(duelId, 0, 0).groupId()
 
     /** The duel id is the duel's secret (26 characters); its group is made here and joined by the other player. */
     suspend fun createDuel(doc: DuelDoc, rounds: List<DuelRoundDoc>): String {
@@ -939,7 +942,7 @@ class FirebaseRepository {
     }
 
     suspend fun joinPartnerPairByCode(uid: String, code: String, secret: String): PartnerJoinResult {
-        val gidGuess = com.holysteps.app.data.relay.RelayCrypto.box(secret, 0).groupId()
+        val gidGuess = com.holysteps.app.data.relay.RelayCrypto.box(secret, 0, 0).groupId()
         com.holysteps.app.data.relay.RelayGroups.get(app, gidGuess)?.let { g ->
             if (g.members == listOf(uid)) return PartnerJoinResult.Own
             if (uid in g.members) return PartnerJoinResult.Joined(gidGuess)
@@ -1137,7 +1140,7 @@ class FirebaseRepository {
 
     suspend fun joinChurchByCode(uid: String, displayName: String, code: String): String? {
         val inv = SealedGroups.parseInvite(code, "CHURCH") ?: return null
-        val gid = churches.join(uid, inv, json("name" to displayName, "joinedAt" to now()), "church") ?: return null
+        val gid = churches.join(uid, inv, json("name" to displayName, "joinedAt" to now()), "church", goneAsError = true) ?: return null
         com.holysteps.app.data.SealedKeys.setStr(app, "church:$gid", gid)
         return gid
     }
@@ -1321,7 +1324,8 @@ class FirebaseRepository {
 
     /** Closing a church space: the mailbox closes and every phone drops it at its next fetch. */
     suspend fun deleteChurch(churchId: String) {
-        churches.relayBox(churchId)?.let { runCatching { com.holysteps.app.data.relay.RelayApi.close(it) } }
+        val epoch = com.holysteps.app.data.relay.RelayGroups.get(app, churchId)?.epoch ?: 0
+        churches.relayBox(churchId)?.let { runCatching { com.holysteps.app.data.relay.RelayApi.close(it, com.holysteps.app.data.relay.RelayClose.cap(app, churchId, epoch)) } }
         com.holysteps.app.data.relay.RelayGroups.forget(app, churchId)
     }
 

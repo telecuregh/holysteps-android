@@ -91,7 +91,7 @@ class SecurityFixesTest {
         assertTrue(RelaySign.open(mb, env) is RelaySign.Result.Ok)
         assertEquals(RelaySign.Result.Bad("bad_signature"), RelaySign.open(vec.getString("otherMb"), env))
         // The envelope still fits a relay item and survives the seal.
-        val b = RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ23", 0)
+        val b = RelayCrypto.box("ABCDEFGHJKLMNPQRSTUVWXYZ23", 0, 50)
         val sealed = RelayCrypto.seal(b, RelaySign.sign(kp.priv, kp.pub, b.mb, JSONObject().put("t", "post").put("from", id)))!!
         assertTrue(RelaySign.open(b.mb, RelayCrypto.open(b, sealed)!!) is RelaySign.Result.Ok)
         val raw = ByteArray(64) { (it * 7 + 1).toByte() }.also { it[0] = 0x80.toByte(); it[32] = 0 }
@@ -232,7 +232,7 @@ class SecurityFixesTest {
     @Test fun leagueKeysComeFromTheSecretCodeOnly() {
         val s1 = RelayApi.leagueSecret("ABCDEFGHJKLMNPQRSTUVWXYZ23", "2026-12-14")
         val s2 = RelayApi.leagueSecret("ZBCDEFGHJKLMNPQRSTUVWXYZ23", "2026-12-14")
-        assertNotEquals(RelayCrypto.box(s1, 0).mb, RelayCrypto.box(s2, 0).mb)
+        assertNotEquals(RelayCrypto.box(s1, 0, 50).mb, RelayCrypto.box(s2, 0, 50).mb)
         assertFalse(src("firebase/FirebaseRepository.kt").contains("leagueCohortSecret"))
         assertFalse(src("data/relay/RelayApi.kt").contains("holysteps-public-v1:leagues"))
         assertEquals("ABCDEFGHJKLMNPQRSTUVWXYZ23", FirebaseRepository.leagueCodeFrom("LEAGUE-ABCDEFGHJKLMNPQRSTUVWXYZ23"))

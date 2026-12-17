@@ -117,9 +117,21 @@ class SealedGroups(private val ctx: Context) {
     /** The invite a person typed or scanned: (code, secret, gid or null, epoch or null). */
     data class Invite(val code: String, val secret: String, val gid: String?, val epoch: Int?)
 
-    /** Joins with [invite]. Returns the gid, or null when no group answers to that invite. */
-    suspend fun join(uid: String, invite: Invite, card: JSONObject, kind: String, inviteDoc: Boolean = true): String? {
-        val gid = RelayGroups.join(ctx, invite.secret, invite.code, kind, card, invite.gid, invite.epoch, capFor(kind)) ?: return null
+    /**
+     * No mailbox answers to a well-formed invite: it was closed after someone was removed (the group moved to a new
+     * invite) or never existed. Shown as "That invite no longer works. Ask the group for a new one."
+     */
+    class InviteGone : Exception("invite_gone") {
+        companion object { const val MESSAGE = "That invite no longer works. Ask the group for a new one." }
+    }
+
+    /**
+     * Joins with [invite]. Returns the gid, or null when no group answers to that invite (with [goneAsError], throws
+     * [InviteGone] instead, so the screen can say the invite no longer works).
+     */
+    suspend fun join(uid: String, invite: Invite, card: JSONObject, kind: String, inviteDoc: Boolean = true, goneAsError: Boolean = false): String? {
+        val gid = RelayGroups.join(ctx, invite.secret, invite.code, kind, card, invite.gid, invite.epoch, capFor(kind))
+            ?: if (goneAsError && RelayGroups.allowed()) throw InviteGone() else return null
         SealedKeys.setStr(ctx, "kind:$gid", kind)
         val g = RelayGroups.get(ctx, gid)
         // A snapshot that says this is another kind of group: step back out.
