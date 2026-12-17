@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "locale": "es-419",
-  "pack_sha256": "b1136ec2468aa69fb81d6034c458ffc4a779b7d920484b371b4a30c6dfdf453b",
-  "required_keys_sha256": "ab652714fce2ebdc820ea9a5baed6b09acc6403ee8379de31dcb907946022ef4",
-  "strings": 15495,
+  "pack_sha256": "8657dc45ef480fb040054aafd67dcd1d1a32d0e3e2e1a96151060558ab492517",
+  "required_keys_sha256": "b8ec3b6449bfd716429daaab4c671a5ead4fc5ed44124f39c2b6a4d5fbba6792",
+  "strings": 15494,
   "review": {
     "method": "human-specialist",
     "machine_certified": false,
@@ -23,11 +23,11 @@
   },
   "terminology": {
     "glossaryFile": "localization/glossary/seed.json",
-    "checked": 972,
-    "occurrenceChecked": 972,
+    "checked": 971,
+    "occurrenceChecked": 971,
     "enforcedChecked": 7,
     "violations": 0,
     "unresolved": []
   },
-  "certified_at": 1797536741
+  "certified_at": 1797539126
 }
