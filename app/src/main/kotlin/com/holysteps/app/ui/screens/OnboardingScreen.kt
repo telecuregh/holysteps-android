@@ -139,7 +139,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                         val opts = Persona.values().filter { it != Persona.UNSET && (it != Persona.FAITH || faith) }
                         SetupHeading("What brings you here?", "Choose all that apply. We'll open HolySteps at your first choice; everything else is one tap away.")
                         opts.forEach { p ->
-                            OptionRow(p.emoji, p.label, p.blurb, p in personas, PurplePrimary) { personas = if (p in personas) personas - p else personas + p }
+                            OptionRow(p.emoji, p.label, p.blurbFor(faith), p in personas, PurplePrimary) { personas = if (p in personas) personas - p else personas + p }
                         }
                     }
                     OnboardingStep.YOU -> StepScaffold(
@@ -403,9 +403,10 @@ private fun WelcomeStep(faith: Boolean, canContinue: Boolean, onNext: () -> Unit
                 color = TextMuted, fontSize = 15.sp, lineHeight = 23.sp, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(24.dp))
-            (if (faith) listOf(
+            // Teen Mode has no AI, so a teen isn't promised Faith Chat: the journal line takes its place.
+            (if (faith) listOfNotNull(
                 "🛤️  Walk real Bible journeys with your steps",
-                "✝️  Faith Chat & guided Prayer",
+                if (com.holysteps.app.data.TeenMode.isTeen) null else "✝️  Faith Chat & guided Prayer",
                 "📝  Prayer list — watch God answer",
                 "📓  Faith Journal + Reflections",
                 "🌸  Cycle-synced faith & wellness"

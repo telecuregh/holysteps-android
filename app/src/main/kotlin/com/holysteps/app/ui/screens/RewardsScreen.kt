@@ -69,7 +69,7 @@ fun RewardsScreen(viewModel: AppViewModel, state: AppState, onBack: (() -> Unit)
             Text("🏆 REWARDS", color = HarmonyAccent, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.4.sp)
             Spacer(Modifier.height(4.dp))
             HarmonyItalicAccent(
-                text = "every faithful step counts",
+                text = if (state.user.contentMode.isFaith) "every faithful step counts" else "every step counts",
                 fontSize = 20,
                 textAlign = TextAlign.Center
             )
