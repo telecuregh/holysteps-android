@@ -39,7 +39,8 @@ import java.util.Locale
  * First-run setup, at most four pages (with the consent, welcome/account and backup screens before it, seven at most):
  * START (Faith or Wellness, what brings you here), YOU (who you are, your name, your season; faith walk and tradition
  * in Faith mode), CYCLE (women who still have periods: last period, cycle and what matters most) and READY (activity,
- * goals and reminder, then the plan). The consent screen before setup is unchanged.
+ * goals, reminder and the optional daily motivation for the home-screen widget, then the plan). The consent screen
+ * before setup is unchanged.
  */
 private enum class OnboardingStep { START, YOU, CYCLE, READY }
 
@@ -74,6 +75,10 @@ fun OnboardingScreen(viewModel: AppViewModel) {
     var faithTradition by remember { mutableStateOf<FaithTradition?>(null) }
     var stepGoal by remember { mutableStateOf(7000) }
     var reminder by remember { mutableStateOf(ReminderTime.MORNING) }
+    // Daily motivation on the home-screen widget: off unless they turn it on and pick topics.
+    var motivationOn by remember { mutableStateOf(false) }
+    var motivationTopics by remember { mutableStateOf(setOf<String>()) }
+    var motivationDialog by remember { mutableStateOf(false) }
 
     val isFemale = selectedGender == UserGender.FEMALE
     // Teen Mode: no life-stage or cycle-goal questions (teens are always cycling; My Cycle asks nothing up front), no
@@ -223,6 +228,17 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             ReminderTime.values().forEach { r ->
                                 OptionRow(r.emoji, r.label, "", reminder == r, PurplePrimary) { reminder = r }
                             }
+                            SetupHeading("Daily motivation on your home screen",
+                                "Optional. Short, encouraging messages on the HolySteps widget, from the topics you pick. Off unless you turn it on.")
+                            val motivationContent = remember { Motivation.content(personaCtx) }
+                            val names = motivationTopicNames(motivationContent, motivationTopics, faith, isTeen)
+                            MotivationRow(on = motivationOn && names.isNotBlank(), topicNames = names, faith = faith,
+                                onClick = { motivationDialog = true }, modifier = Modifier.padding(vertical = 5.dp))
+                            if (motivationDialog) MotivationDialog(
+                                initialOn = motivationOn, initialTopics = motivationTopics, faith = faith, teen = isTeen,
+                                onDismiss = { motivationDialog = false },
+                                onSave = { on, topics -> motivationOn = on; motivationTopics = topics; motivationDialog = false }
+                            )
                             Spacer(Modifier.height(8.dp))
                         },
                         onFinish = {
@@ -251,6 +267,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                                 contentMode = contentMode ?: ContentMode.FAITH
                             )
                             if (faith && fitnessFaith != FitnessFaith.FULL) viewModel.setFitnessFaith(fitnessFaith)
+                            if (motivationOn && motivationTopics.isNotEmpty()) Motivation.saveFromSignup(personaCtx, true, motivationTopics)
                         }
                     )
                 }

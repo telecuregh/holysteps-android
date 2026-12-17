@@ -709,6 +709,8 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         }
         Spacer(Modifier.height(10.dp))
         HomeWidgetSwitch(faith = state.user.contentMode.isFaith)
+        Spacer(Modifier.height(10.dp))
+        MotivationSetting(faith = state.user.contentMode.isFaith)
 
         Spacer(Modifier.height(16.dp))
 
