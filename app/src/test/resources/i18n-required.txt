@@ -15535,3 +15535,10 @@ Off. Only the anonymous daily counts above, if they're on.
 Turn on usage counts first.
 Support ID: {0}
 Share it with support so we can see what went wrong. It's random and isn't your name or device.
+Set your age group
+So HolySteps fits you. We keep only your age group, never your birth date.
+Your age group
+Set it
+Please check the month and year.
+A new sermon comes each week on your sermon day.
+Answers are generated and can be wrong. Check anything important with someone qualified.
