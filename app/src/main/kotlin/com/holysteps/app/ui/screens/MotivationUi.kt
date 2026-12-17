@@ -27,6 +27,7 @@ import com.holysteps.app.data.ScriptureWidget
 import com.holysteps.app.data.TeenMode
 import com.holysteps.app.data.holyDataStore
 import com.holysteps.app.i18n.I18n
+import com.holysteps.app.ui.components.GlassCard
 import com.holysteps.app.ui.theme.*
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -65,7 +66,7 @@ fun MotivationDialog(
         title = { Text("Daily motivation", color = TextPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Short, encouraging messages on your home screen widget, from the topics you pick. They're picked on this phone, and nothing is sent anywhere.",
+                Text("Short, encouraging messages on your home screen widget and at the top of Home, from the topics you pick. They're picked on this phone, and nothing is sent anywhere.",
                     color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -171,4 +172,37 @@ fun MotivationSetting(faith: Boolean) {
             scope.launch { Motivation.saveAndOfferWidget(ctx, on, topics) }
         }
     )
+}
+
+/**
+ * The daily motivation card at the top of Home: today's message from the topics the person picked (the same setting, content
+ * and wording as the home-screen widget; Wellness mode shows no faith topics). Nothing to see when motivation is off, and
+ * "Hide for today" puts it away until tomorrow. Still: no motion.
+ */
+@Composable
+fun MotivationHomeCard(faith: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val band by TeenMode.band.collectAsState()
+    val prefs by remember { ctx.holyDataStore.data.map { Triple(Motivation.isOn(it), Motivation.topics(it), Motivation.cardDismissedDay(it)) } }
+        .collectAsState(initial = Triple(false, emptySet(), null))
+    val content = remember { Motivation.content(ctx) }
+    val day = remember { ScriptureWidget.slotNow(System.currentTimeMillis()).second }
+    val m = Motivation.cardMessage(content, prefs.first, prefs.second, faith, band == AgeBand.TEEN, com.holysteps.app.data.KidsMode.active, day, prefs.third) ?: return
+    val lang = I18n.language
+    GlassCard(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp).fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text("Motivation", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(ScriptureWidget.motivationText(m, lang), color = TextPrimary, fontSize = 16.sp, lineHeight = 23.sp)
+                val ref = ScriptureWidget.motivationRef(m, content, lang)
+                if (ref.isNotBlank()) { Spacer(Modifier.height(4.dp)); Text(ref, color = TextSecondary, fontSize = 12.sp) }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Hide for today", color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { scope.launch { Motivation.dismissCard(ctx, day) } }
+                .padding(vertical = 10.dp, horizontal = 4.dp))
+    }
 }

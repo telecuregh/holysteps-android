@@ -66,6 +66,12 @@
       "lines": 32,
       "lines_changed": 32,
       "note": "Machine-written by Claude (AI) as localizer against the same style guide; not reviewed by a human specialist. A native speaker's in-app check is still advised for these lines."
+    },
+    {
+      "name": "Daily motivation card on Home: lines added after the review",
+      "lines": 2,
+      "lines_changed": 2,
+      "note": "Machine-written by Claude (AI) as localizer against the same style guide; not reviewed by a human specialist. A native speaker's in-app check is still advised for these lines."
     }
   ],
   "not": "Not machine-certified: no model review batches; the certificate binds this record to the exact pack."

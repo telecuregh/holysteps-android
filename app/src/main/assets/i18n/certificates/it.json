@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "locale": "it",
-  "pack_sha256": "12c7ba2f1c7fc59f2e3b7913ca76f582cd694c8342fdaf98043f4db4218d3559",
-  "required_keys_sha256": "fb8dbcdd3479dcbcad87ceb33b361ff6bdb5546a8f40e5350ef5d0fa2d36ad5a",
-  "strings": 15526,
+  "pack_sha256": "3789e0342bb1b46c45ba37a0a70dfd65e1cadb1b3cd20d0562099cd6dab409ca",
+  "required_keys_sha256": "44a880f583b9611719072a69f4376ad1b68dfd49f70699e44acd8d9b1656e7e3",
+  "strings": 15528,
   "review": {
     "method": "human-specialist",
     "machine_certified": false,
     "record": "localization/reviews/it.json",
-    "record_sha256": "d09806439a60fe0292cfa4a5ae6b06a4c57b390283ed77d1a7767418c21b509f",
+    "record_sha256": "d676f81d53b92d0c0ba088ec27a86af41f3781dfc161533dd8a10bde4cdd61d1",
     "reviewers": [
       "HolySteps localization specialists: Italian (Italy), tu form"
     ],
@@ -29,5 +29,5 @@
     "violations": 0,
     "unresolved": []
   },
-  "certified_at": 1797543954
+  "certified_at": 1797543992
 }

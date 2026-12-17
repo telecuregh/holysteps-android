@@ -15524,5 +15524,7 @@
   "The cuff did not accept the connection. Try pairing it in Bluetooth settings, then connect again.": "Die Manschette hat die Verbindung nicht angenommen. Versuche, sie in den Bluetooth-Einstellungen zu koppeln, und verbinde dann erneut.",
   "Could not connect. Switch the cuff on, put it in pairing mode if it has one, close other apps that use it, and try again.": "Verbindung fehlgeschlagen. Schalte die Manschette ein, versetze sie in den Kopplungsmodus, falls vorhanden, schließe andere Apps, die sie nutzen, und versuche es erneut.",
   "The cuff disconnected. Readings it sent are kept here until you leave this screen.": "Die Manschette hat die Verbindung getrennt. Die gesendeten Messwerte bleiben hier, bis du diesen Bildschirm verlässt.",
-  "The cuff disconnected before sending a reading. Connect again, then start a measurement.": "Die Manschette hat die Verbindung getrennt, bevor sie einen Messwert gesendet hat. Verbinde erneut und starte dann eine Messung."
+  "The cuff disconnected before sending a reading. Connect again, then start a measurement.": "Die Manschette hat die Verbindung getrennt, bevor sie einen Messwert gesendet hat. Verbinde erneut und starte dann eine Messung.",
+  "Hide for today": "Für heute ausblenden",
+  "Short, encouraging messages on your home screen widget and at the top of Home, from the topics you pick. They're picked on this phone, and nothing is sent anywhere.": "Kurze, ermutigende Botschaften im Widget auf deinem Startbildschirm und oben auf „Start“, zu den Themen, die du auswählst. Sie werden auf diesem Smartphone ausgewählt, und nichts wird irgendwohin gesendet."
 }
