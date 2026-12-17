@@ -283,6 +283,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         val flowParams = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(paramsBuilder.build()))
             .build()
+        com.holysteps.app.data.FeatureUse.checkoutStarted(tier.skuId)   // anonymous counts: the flow started (by feature and plan group)
         billingClient.launchBillingFlow(activity, flowParams)
     }
 
@@ -327,6 +328,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                     .build()
             )
         }
+        com.holysteps.app.data.FeatureUse.checkoutStarted(pd.productId)   // anonymous counts: the flow started (by feature and plan group)
         billingClient.launchBillingFlow(activity, builder.build())
     }
 
@@ -402,6 +404,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                     }
                 }
                 ownedPlans = ownedPlans + (planSku to purchase.purchaseToken)
+                if (!fromRestore) com.holysteps.app.data.FeatureUse.planBought()   // anonymous counts: credited to the checkout that started it
                 if (!fromRestore) _events.emit(PurchaseEvent.PlayPlansOwned(listOf(planSku to purchase.purchaseToken), fresh = true))
             }
 
@@ -420,6 +423,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                         Log.e(TAG, "acknowledgePurchase error", e)
                     }
                 }
+                if (!fromRestore) com.holysteps.app.data.FeatureUse.planBought()   // anonymous counts
                 if (announcePremium) {
                     val tier = PlanTier.fromSku(subSku)
                     val plan = SubscriptionPlan.entries.firstOrNull { it.skuId == subSku }

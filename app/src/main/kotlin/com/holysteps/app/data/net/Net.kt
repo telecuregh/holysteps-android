@@ -18,7 +18,7 @@ object Net {
     fun interface Transport { fun send(r: Request): Response }
 
     /** Header names a request may carry. Nothing here can identify a person or a phone. */
-    val ALLOWED_HEADERS = setOf("Content-Type", "X-HS-Pass", "X-HS-Integrity", "X-HS-App", "X-HS-App-Version")
+    val ALLOWED_HEADERS = setOf("Content-Type", "X-HS-Pass", "X-HS-Integrity", "X-HS-App", "X-HS-App-Version", "X-HS-Pow")
     /** The marketing version (e.g. 1.4.411), sent on integrity and content-key calls: no id, only for blocked builds. */
     val APP_VERSION: Map<String, String> get() = mapOf("X-HS-App-Version" to com.holysteps.app.BuildConfig.VERSION_NAME)
 
@@ -54,19 +54,28 @@ object Net {
 
     @Volatile var transport: Transport = Transport { r -> http(r) }
 
+    /** Called with the URL of a request that failed (a network error or a 5xx): only the usage counts listen (by route, no address kept). */
+    @Volatile var onFailure: ((String) -> Unit)? = null
+
+    private fun sendWatched(r: Request): Response {
+        val resp = try { transport.send(r) } catch (e: Exception) { runCatching { onFailure?.invoke(r.url) }; throw e }
+        if (resp.code >= 500) runCatching { onFailure?.invoke(r.url) }
+        return resp
+    }
+
     /** POSTs [body] to [path] under the API. Throws on a network failure; the caller decides what that means. */
     fun post(path: String, body: String, headers: Map<String, String> = emptyMap()): Response {
         val r = Request(if (path.startsWith("https://")) path else "$API/$path", body,
             mapOf("Content-Type" to "application/json") + headers)
         Guard.check(r)
-        return transport.send(r)
+        return sendWatched(r)
     }
 
     /** GETs [path] under the API (no body; same header rules). */
     fun get(path: String, headers: Map<String, String> = emptyMap()): Response {
         val r = Request(if (path.startsWith("https://")) path else "$API/$path", "", headers, "GET")
         Guard.check(r)
-        return transport.send(r)
+        return sendWatched(r)
     }
 
     private fun http(r: Request): Response {

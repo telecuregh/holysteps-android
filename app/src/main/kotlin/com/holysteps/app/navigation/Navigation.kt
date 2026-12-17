@@ -224,6 +224,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             // A child's space: on while it is anywhere in the back stack, off again once it isn't (however it was left).
             com.holysteps.app.data.KidsMode.active = com.holysteps.app.data.KidsMode.active && kidsInStack(ctl)
             com.holysteps.app.data.Habits.noteRoute(dest.route)
+            com.holysteps.app.data.FeatureUse.navStarted()   // anonymous counts: the slow-screen clock (nothing is read here)
             // App monitoring: the screen's allowlist key (health screens only ever as "health"), if sharing is on.
             com.holysteps.app.data.AppTelemetry.screen(dest.route, faithForTelemetry) { args?.getString(it) }
             if (dest.route == Screen.CoachRoutine.route && args?.getString("id") == com.holysteps.app.data.MorningStretch.ROUTINE_ID)
@@ -365,6 +366,8 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         var r = e.destination.route ?: return@LaunchedEffect
         Regex("""\{([A-Za-z0-9_]+)\}""").findAll(r).toList().forEach { m -> r = r.replace(m.value, e.arguments?.getString(m.groupValues[1]) ?: "") }
         com.holysteps.app.data.FeatureUse.open(e.destination.route, e.arguments)
+        withFrameNanos { }   // the screen's first frame: slower than 1.5 s after the navigation counts as a slow screen
+        com.holysteps.app.data.FeatureUse.contentShown()
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.holysteps.app.data.Rhythms.recordOpen(appContext, r) } }
     }
     val explainer = com.holysteps.app.data.Explainers.forRoute(currentEntry?.destination?.route, state.user.contentMode, state.user.fitnessFaith)
@@ -932,7 +935,10 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 androidx.activity.compose.BackHandler { vm.dismissPaywall() }
                 PremiumGlass { com.holysteps.app.ui.screens.TeenPlansScreen(vm, state, onNavigate = { vm.dismissPaywall(); go(it) }, onBack = { vm.dismissPaywall() }) }
             } else if (state.showPaywall) {
-                LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("paywall") }
+                LaunchedEffect(Unit) {
+                    com.holysteps.app.data.AppTelemetry.screenKey("paywall")
+                    com.holysteps.app.data.FeatureUse.paywallShown(state.paywallReason != com.holysteps.app.data.PaywallReason.GENERIC)
+                }
                 // The phone's Back button closes the plans sheet instead of leaving it stuck on screen.
                 androidx.activity.compose.BackHandler { vm.dismissPaywall() }
                 PremiumGlass {

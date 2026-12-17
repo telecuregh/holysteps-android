@@ -29,6 +29,8 @@ import com.holysteps.app.ui.theme.*
  */
 @Composable
 fun PlanLockScreen(emoji: String, title: String, planLine: String, points: List<String>, onSeePlans: () -> Unit, onBack: () -> Unit, free: @Composable ColumnScope.() -> Unit = {}) {
+    // Anonymous counts: a plan lock was shown on this feature's screen (once per screen open; nothing in Teen Mode / Kids).
+    androidx.compose.runtime.LaunchedEffect(Unit) { com.holysteps.app.data.FeatureUse.lock() }
     Column(
         Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState())
             .padding(top = 48.dp, start = 20.dp, end = 20.dp, bottom = 40.dp)
