@@ -17,9 +17,8 @@ import java.net.URL
  * passed; never a birth date. Phase 1 teens have **no registered account**: they stay on the anonymous sign-in, with no
  * email, username, profile or discoverability, and are never asked to make an account.
  *
- * The band goes to the server once (POST /holysteps/api/teen/age-band, idempotent, retried on each launch until it
- * gets a 200). The server enforces Teen Mode on its side (403 `teen_restricted`), the app hides everything in
- * [TeenProfile].
+ * The band stays only on this phone (the server's age-band, raise and family-seat routes are retired and answer 410, so the app
+ * never calls them). The app hides everything in [TeenProfile].
  */
 object TeenMode {
     private const val PREFS = "teen_mode"
@@ -104,27 +103,6 @@ object TeenMode {
         val p = prefs(ctx)
         p.edit().putBoolean(K_SENT, true).apply()
         return@withContext
-        @Suppress("UNREACHABLE_CODE")
-        val b = _band.value ?: return@withContext
-        if (p.getBoolean(K_SENT, false)) return@withContext
-        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext
-        if (b == AgeBand.TEEN && !user.isAnonymous) { _needsSignOut.value = true; return@withContext }
-        val body = JSONObject().put("band", b.server).put("src", p.getString(K_SRC, "gate"))
-        val (code, text) = call("$BASE/teen/age-band", body, bearer = true) ?: return@withContext
-        val j = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
-        when {
-            code in 200..299 -> p.edit().putBoolean(K_SENT, true).apply()
-            code == 409 && j.optString("code") == "teen_needs_anonymous" -> _needsSignOut.value = true
-            // The server already holds a different band: a teen band there always wins on this phone (never lowered
-            // by the app, never raised without the 18 check). An adult band there with a teen answer here stays teen
-            // on the phone; HolySteps support marks the account (§2.1).
-            code == 409 && j.optString("code") == "band_locked" -> {
-                if (AgeBand.fromServer(j.optString("ageBand")) == AgeBand.TEEN && b == AgeBand.ADULT) {
-                    p.edit().putString(K_BAND, AgeBand.TEEN.phone).putBoolean(K_SENT, true).apply()
-                    _band.value = AgeBand.TEEN
-                } else p.edit().putBoolean(K_SENT, true).apply()
-            }
-        }
     }
 
     /**
@@ -167,19 +145,21 @@ object TeenMode {
 
     suspend fun raiseToAdult(ctx: Context, birthYear: Int, birthMonth: Int): Raise = withContext(Dispatchers.IO) {
         if (signalSaysMinor) return@withContext Raise.SignalSaysMinor
-        val body = JSONObject().put("birthYear", birthYear).put("birthMonth", birthMonth).put("src", "gate")
-        val (code, _) = call("$BASE/teen/age-band/raise", body, bearer = true) ?: return@withContext Raise.Offline
-        when (code) {
-            in 200..299 -> {
-                prefs(ctx).edit().putString(K_BAND, AgeBand.ADULT.phone).putString(K_DAY, todayString()).putBoolean(K_SENT, true).apply()
-                _band.value = AgeBand.ADULT
-                Raise.Adult
-            }
-            403 -> Raise.NotYet
-            422 -> Raise.Inconsistent
-            else -> Raise.Offline
+        val r = raiseDecision(birthYear, birthMonth, java.time.LocalDate.now().year, java.time.LocalDate.now().monthValue)
+        if (r == Raise.Adult) {
+            prefs(ctx).edit().putString(K_BAND, AgeBand.ADULT.phone).putString(K_DAY, todayString()).putBoolean(K_SENT, true).apply()
+            _band.value = AgeBand.ADULT
         }
+        r
     }
+
+    /** Pure (tested): the 18 re-check on the phone. Same month-and-year rule as the age gate; an impossible date is Inconsistent; the band is never lowered here. */
+    fun raiseDecision(birthYear: Int, birthMonth: Int, todayYear: Int, todayMonth: Int): Raise =
+        when (AgeGate.fromBirth(birthYear, birthMonth, todayYear, todayMonth)) {
+            AgeGate.Outcome.ADULT -> Raise.Adult
+            AgeGate.Outcome.TEEN, AgeGate.Outcome.UNDER_13 -> Raise.NotYet
+            null -> Raise.Inconsistent
+        }
 
     // ── Youth-group codes (§2.5) and Family plan seats (§2.6) ────────────────
 
@@ -220,14 +200,6 @@ object TeenMode {
             is com.holysteps.app.firebase.LicenseRedeemResult.PlansOn -> return@withContext Seat.Applied(r.activeUntil)
             is com.holysteps.app.firebase.LicenseRedeemResult.Error -> return@withContext Seat.Applied(0L)
             else -> return@withContext Seat.Refused("not_found")
-        }
-        @Suppress("UNREACHABLE_CODE")
-        val (status, text) = call("$BASE/teen/family-seat", JSONObject().put("code", c), bearer = true) ?: return@withContext Seat.Offline
-        val j = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
-        when {
-            status in 200..299 && j.optBoolean("applied", true) -> Seat.Applied(j.optLong("activeUntil"))
-            status in 400..499 -> Seat.Refused(j.optString("reason", j.optString("code", "not_found")))
-            else -> Seat.Offline
         }
     }
 
