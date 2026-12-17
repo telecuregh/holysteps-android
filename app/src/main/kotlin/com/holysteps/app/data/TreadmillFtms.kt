@@ -4,6 +4,11 @@ package com.holysteps.app.data
 // Bluetooth Fitness Machine Service (FTMS 1.0), read only. Pure Kotlin: no Android types, so it is unit-tested on the JVM.
 // Treadmill Data (0x2ACD), Fitness Machine Feature (0x2ACC) and Heart Rate Measurement (0x2A37, a strap or a treadmill that
 // shares one). All values are little-endian. Nothing here ever writes to a machine.
+//
+// PACE NOTE (2026-12-17): Instantaneous/Average Pace are one byte (uint8) at 0.1 resolution, read here as value/10 minutes per
+// kilometer, matching the web app and iPhone (owner/coordinator decision). The SIG GATT XML (oesmith/gatt-xml) describes the unit as
+// "kilometre_per_minute" and the FTMS 1.0.1 PDF only says "different units" than speed, so the unit is NOT confirmed; qdomyos-zwift
+// skips both bytes. The app never shows pace (it derives min/km from speed), so this has no visible effect.
 // ═════════════════════════════════════════════════════════════════════════════
 
 object Ftms {

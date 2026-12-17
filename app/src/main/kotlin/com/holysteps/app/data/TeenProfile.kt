@@ -45,7 +45,7 @@ object TeenProfile {
         // Adult health hubs (Men's, Women's checkups, adult mental-health hubs, adult BP).
         "mens_health" to Area.ADULT_HEALTH_HUBS, "men_care" to Area.ADULT_HEALTH_HUBS, "women_care" to Area.ADULT_HEALTH_HUBS,
         "mind" to Area.ADULT_HEALTH_HUBS, "mind_talks" to Area.ADULT_HEALTH_HUBS, "mind_tracks" to Area.ADULT_HEALTH_HUBS,
-        "mind_track" to Area.ADULT_HEALTH_HUBS, "blood_pressure" to Area.ADULT_HEALTH_HUBS, "health_helper" to Area.ADULT_HEALTH_HUBS,
+        "mind_track" to Area.ADULT_HEALTH_HUBS, "blood_pressure" to Area.ADULT_HEALTH_HUBS, "bp_cuff" to Area.ADULT_HEALTH_HUBS, "health_helper" to Area.ADULT_HEALTH_HUBS,
         "bible_hard_days" to Area.ADULT_HEALTH_HUBS,
         // Scored adult scales (PHQ-9, GAD-7, AUDIT-C, EPDS, Calm Check scoring).
         "men_mood" to Area.ADULT_SCALES, "calm_check" to Area.ADULT_SCALES,
@@ -117,7 +117,7 @@ object TeenProfile {
     fun replacement(route: String?, female: Boolean = true): String = when (base(route)) {
         "cycle", "vitality", "cycle_log", "symptom_severity", "temperature" -> if (female) "teen_cycle" else "teen_body"
         "mens_health", "men_care", "women_care", "mind", "mind_talks", "mind_tracks", "mind_track", "men_mood", "calm_check",
-        "blood_pressure", "numbers", "about_you", "daily_truth", "body", "health_helper" -> "teen_body"
+        "blood_pressure", "bp_cuff", "numbers", "about_you", "daily_truth", "body", "health_helper" -> "teen_body"
         "fasting" -> "teen_phone_fast"
         "freedom", "freedom_urge", "freedom_setup", "freedom_slip", "freedom_settings", "freedom_plan", "freedom_insights",
         "freedom_block" -> "teen_freedom"
