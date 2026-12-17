@@ -222,10 +222,46 @@ object ScriptureWidget {
         val app = ctx.applicationContext
         appScope.launch {
             runCatching {
-                app.holyDataStore.data.map { it.contentMode().isFaith to isEnabled(it) }.distinctUntilChanged()
+                // Daily motivation (on/off and topics) redraws it too, including after a restore from a backup.
+                app.holyDataStore.data.map { listOf(it.contentMode().isFaith, isEnabled(it), Motivation.isOn(it), Motivation.topics(it)) }
+                    .distinctUntilChanged()
                     .collect { if (placedCount(app) > 0) updateAll(app) }
             }
         }
+        // Teen Mode turning on or off changes which motivation topics may show.
+        appScope.launch {
+            runCatching {
+                TeenMode.band.map { it == AgeBand.TEEN }.distinctUntilChanged().collect { if (placedCount(app) > 0) updateAll(app) }
+            }
+        }
+    }
+
+    // ─── Daily motivation ──────────────────────────────────────────────────────────────────────
+
+    /** Counts parts of the day: three a day, so every slot of every day has its own number. */
+    internal fun slotIndex(slot: DaySlot, slotDay: Int): Long = slotDay.toLong() * 3 + slot.ordinal
+
+    /**
+     * On the regular widget the motivational message takes turns with the verse (or reflection): every other part of
+     * the day, so each part of the day gets both on alternate days. [motivationCounter] numbers those turns 0, 1, 2…
+     */
+    internal fun motivationTurn(slot: DaySlot, slotDay: Int): Boolean = Math.floorMod(slotIndex(slot, slotDay), 2L) == 1L
+    internal fun motivationCounter(slot: DaySlot, slotDay: Int): Long = Math.floorDiv(slotIndex(slot, slotDay), 2L)
+
+    /** What a widget shows for one part of the day. [motivation] null = exactly today's widget (verse or reflection). */
+    data class Plan(val word: WidgetWord, val motivation: MotivationMessage?, val showsWordToo: Boolean)
+
+    /**
+     * The regular (compact) widget: the verse or reflection, or on a motivation turn the motivational message alone.
+     * The large widget ([large] = true): both, with a new message every part of the day. [topics] are the effective
+     * topics (already filtered for Wellness mode and Teen Mode); empty = motivation off, the widget as before.
+     */
+    internal fun plan(slot: DaySlot, faith: Boolean, slotDay: Int, content: MotivationContent?, topics: List<String>, large: Boolean): Plan {
+        val word = wordFor(slot, faith, slotDay)
+        if (content == null || topics.isEmpty()) return Plan(word, null, true)
+        return if (large) Plan(word, content.pick(topics, slotIndex(slot, slotDay)), true)
+        else if (motivationTurn(slot, slotDay)) Plan(word, content.pick(topics, motivationCounter(slot, slotDay)), false)
+        else Plan(word, null, true)
     }
 
     /** Redraws every placed widget and arms the next 5 AM / noon / 5 PM refresh. */
@@ -235,19 +271,83 @@ object ScriptureWidget {
         if (ids.isEmpty()) { cancelTick(ctx); return }
         val prefs = ctx.holyDataStore.data.first()
         val faith = prefs.contentMode().isFaith
+        TeenMode.init(ctx)
         val (slot, day) = slotNow(System.currentTimeMillis())
-        val w = wordFor(slot, faith, day)
-        val views = RemoteViews(ctx.packageName, com.holysteps.app.R.layout.widget_scripture).apply {
-            setTextViewText(com.holysteps.app.R.id.widget_slot, com.holysteps.app.i18n.tr(slot.label).uppercase())
-            setTextViewText(com.holysteps.app.R.id.widget_kind, com.holysteps.app.i18n.tr(if (faith) "Scripture" else "Reflection").uppercase())
-            setTextViewText(com.holysteps.app.R.id.widget_text, if (faith) "“${com.holysteps.app.i18n.tr(w.text)}”" else com.holysteps.app.i18n.tr(w.text))
-            // QA2: the reference ("Psalm 5:3") and TalkBack's reading stayed in English on a Spanish phone.
-            setTextViewText(com.holysteps.app.R.id.widget_ref, com.holysteps.app.i18n.tr(w.reference))
-            setContentDescription(com.holysteps.app.R.id.widget_root, widgetDescription(slot, faith, w))
-            setOnClickPendingIntent(com.holysteps.app.R.id.widget_root, openApp(ctx))
-        }
+        // Daily motivation: only when turned on with topics, and only topics allowed now (Wellness mode, Teen Mode).
+        val content = if (Motivation.isOn(prefs)) Motivation.content(ctx) else null
+        val topics = content?.effectiveTopics(Motivation.topics(prefs), faith, TeenMode.isTeen).orEmpty()
+        val lang = com.holysteps.app.i18n.I18n.language
+        val compact = compactViews(ctx, slot, faith, plan(slot, faith, day, content, topics, large = false), content, lang)
+        val views = if (Build.VERSION.SDK_INT >= 31 && topics.isNotEmpty()) {
+            // Android 12+: the launcher picks the layout for the widget's size. Small: one text that takes turns.
+            // Large (about 4 x 3 cells and up, 250 x 300 dp): the verse or reflection and the message together.
+            val large = largeViews(ctx, slot, faith, plan(slot, faith, day, content, topics, large = true), content, lang)
+            RemoteViews(mapOf(android.util.SizeF(110f, 70f) to compact, android.util.SizeF(250f, 300f) to large))
+        } else compact
         runCatching { awm.updateAppWidget(ids, views) }
         scheduleTick(ctx)
+    }
+
+    private fun quoted(faith: Boolean, w: WidgetWord) =
+        if (faith) "“${com.holysteps.app.i18n.tr(w.text)}”" else com.holysteps.app.i18n.tr(w.text)
+
+    /** The message in the app's language, in quotes when it is a Bible verse. */
+    internal fun motivationText(m: MotivationMessage, lang: String): String {
+        val t = MotivationContent.text(m.text, lang)
+        return if (m.ref != null) "“$t”" else t
+    }
+
+    /** Under the message: the verse's reference ("Psalm 46:1", in the app's language) or the topic's name. */
+    internal fun motivationRef(m: MotivationMessage, content: MotivationContent?, lang: String): String =
+        m.ref?.let { com.holysteps.app.i18n.tr(MotivationContent.shownRef(it)) }
+            ?: content?.topic(m.topic)?.let { MotivationContent.text(it.label, lang) }.orEmpty()
+
+    private fun compactViews(ctx: Context, slot: DaySlot, faith: Boolean, p: Plan, content: MotivationContent?, lang: String): RemoteViews =
+        RemoteViews(ctx.packageName, com.holysteps.app.R.layout.widget_scripture).apply {
+            val w = p.word
+            val m = p.motivation
+            setTextViewText(com.holysteps.app.R.id.widget_slot, com.holysteps.app.i18n.tr(slot.label).uppercase())
+            if (m == null) {
+                setTextViewText(com.holysteps.app.R.id.widget_kind, com.holysteps.app.i18n.tr(if (faith) "Scripture" else "Reflection").uppercase())
+                setTextViewText(com.holysteps.app.R.id.widget_text, quoted(faith, w))
+                // QA2: the reference ("Psalm 5:3") and TalkBack's reading stayed in English on a Spanish phone.
+                setTextViewText(com.holysteps.app.R.id.widget_ref, com.holysteps.app.i18n.tr(w.reference))
+                setContentDescription(com.holysteps.app.R.id.widget_root, widgetDescription(slot, faith, w))
+            } else {
+                setTextViewText(com.holysteps.app.R.id.widget_kind, com.holysteps.app.i18n.tr("Motivation").uppercase())
+                setTextViewText(com.holysteps.app.R.id.widget_text, motivationText(m, lang))
+                setTextViewText(com.holysteps.app.R.id.widget_ref, motivationRef(m, content, lang))
+                setContentDescription(com.holysteps.app.R.id.widget_root, motivationDescription(slot, m, content, lang))
+            }
+            setOnClickPendingIntent(com.holysteps.app.R.id.widget_root, openApp(ctx))
+        }
+
+    private fun largeViews(ctx: Context, slot: DaySlot, faith: Boolean, p: Plan, content: MotivationContent?, lang: String): RemoteViews =
+        RemoteViews(ctx.packageName, com.holysteps.app.R.layout.widget_scripture_both).apply {
+            val w = p.word
+            setTextViewText(com.holysteps.app.R.id.widget_slot, com.holysteps.app.i18n.tr(slot.label).uppercase())
+            setTextViewText(com.holysteps.app.R.id.widget_kind, com.holysteps.app.i18n.tr(if (faith) "Scripture" else "Reflection").uppercase())
+            setTextViewText(com.holysteps.app.R.id.widget_text, quoted(faith, w))
+            setTextViewText(com.holysteps.app.R.id.widget_ref, com.holysteps.app.i18n.tr(w.reference))
+            setTextViewText(com.holysteps.app.R.id.widget_motivation_kind, com.holysteps.app.i18n.tr("Motivation").uppercase())
+            val m = p.motivation
+            setTextViewText(com.holysteps.app.R.id.widget_motivation_text, m?.let { motivationText(it, lang) }.orEmpty())
+            setTextViewText(com.holysteps.app.R.id.widget_motivation_ref, m?.let { motivationRef(it, content, lang) }.orEmpty())
+            setContentDescription(com.holysteps.app.R.id.widget_root, bothDescription(slot, faith, w, m, content, lang))
+            setOnClickPendingIntent(com.holysteps.app.R.id.widget_root, openApp(ctx))
+        }
+
+    /** TalkBack for the large widget: "Morning · Scripture: … Psalm 5:3. Motivation: … Gratitude. Opens HolySteps." */
+    internal fun bothDescription(slot: DaySlot, faith: Boolean, w: WidgetWord, m: MotivationMessage?, content: MotivationContent?, lang: String): String {
+        val tr = com.holysteps.app.i18n.I18n::tr
+        val motivation = m?.let { "${tr("Motivation")}: ${MotivationContent.text(it.text, lang)} ${motivationRef(it, content, lang)}. " }.orEmpty()
+        return "${tr(slot.label)} · ${tr(if (faith) "Scripture" else "Reflection")}: ${tr(w.text)} ${tr(w.reference)}. $motivation${tr("Opens HolySteps.")}"
+    }
+
+    /** TalkBack for a motivation turn: "Afternoon · Motivation: … Gratitude. Opens HolySteps." */
+    internal fun motivationDescription(slot: DaySlot, m: MotivationMessage, content: MotivationContent?, lang: String): String {
+        val tr = com.holysteps.app.i18n.I18n::tr
+        return "${tr(slot.label)} · ${tr("Motivation")}: ${MotivationContent.text(m.text, lang)} ${motivationRef(m, content, lang)}. ${tr("Opens HolySteps.")}"
     }
 
     /** What TalkBack reads for the widget, in the app's language: "Morning · Scripture: … Psalm 5:3. Opens HolySteps." */

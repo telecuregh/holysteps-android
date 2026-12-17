@@ -146,6 +146,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
+    // Robolectric widget tests (ScriptureWidgetLayoutTest) inflate the real home-screen widget layouts.
+    testOptions { unitTests.isIncludeAndroidResources = true }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
@@ -262,6 +264,8 @@ dependencies {
     // the Android stub jar's version throws in plain JVM tests.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    // Renders the home-screen widget's RemoteViews on the JVM at small and large sizes (no emulator needed).
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }
 
 // A release or Play build without the signing secrets would come out unsigned and without its certificate check;

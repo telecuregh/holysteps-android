@@ -15402,3 +15402,14 @@ Copied. Paste it in your message to support.
 Opens your email app with a technical summary you can read and change. HolySteps sends nothing itself.
 Live rooms come with a paid plan.
 Only the host can do that.
+Daily motivation
+Daily motivation on your home screen
+Optional. Short, encouraging messages on the HolySteps widget, from the topics you pick. Off unless you turn it on.
+Short, encouraging messages on your home screen widget, from the topics you pick. They're picked on this phone, and nothing is sent anywhere.
+Show motivational messages
+Your topics
+Pick at least one topic.
+Faith topics show when Faith content is on.
+Off. Tap to pick topics.
+Shown on the home screen widget with your verse.
+Shown on the home screen widget with your reflection.
