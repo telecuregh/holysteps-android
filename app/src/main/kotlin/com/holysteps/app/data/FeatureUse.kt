@@ -6,6 +6,7 @@ import com.holysteps.app.data.net.Net
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -22,6 +23,9 @@ import org.json.JSONObject
  * - Wellness areas (owner decision Dec 15): only "opened", as a 0/1 flag per area per day ([AREA_FLAGS]: Cycle, baby,
  *   Freedom, other wellness), never how often, never a sub-feature or anything logged inside them.
  * - Problem codes (an audio file that failed) stay on the phone for "Share with support"; they are never sent.
+ * - v2 (analytics-events.md, UsageEvents.kt): feature events ("e:kind.id"), opens by local hour ("h:id.hh"), a crash flag
+ *   ("x:crash") are kept per day in the same sealed store under "v:<day>", and sent as ev / hr / crash, plus seg labels
+ *   worked out at send time (never an id). The same quiet / off checks guard every one of them.
  */
 object FeatureUse {
     const val FLAG = "usage_analytics"
@@ -31,6 +35,11 @@ object FeatureUse {
     private const val MAX_NAMES = 80
     private const val CAP = 999
     private const val KEEP_DAYS = 7
+    private const val K_FIRST = "firstDay"
+    private const val K_SEEN = "seen"
+    private const val K_STEPS = "steps"
+    private const val K_SRC = "src"
+    private const val K_CK = "ck"
 
     const val NOTICE = "HolySteps counts how often features are used, with nothing that identifies you. You can turn this off in Settings."
     const val NOTICE_OFF = "Turn off"
@@ -111,11 +120,31 @@ object FeatureUse {
 
     private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
+    private val lock = Any()
+    /** The feature on screen now (null: none, or a Kids Profile screen). In memory only. */
+    @Volatile private var currentFeature: String? = null
+    @Volatile private var lockedThisOpen = false
+    @Volatile private var navAt = 0L
+
     fun init(ctx: Context) {
         val c = ctx.applicationContext
         app = c
         // The old per-launch analytics file is dropped (nothing from it is ever sent).
         runCatching { c.deleteSharedPreferences("feature_use") }
+        // The install's first local day: kept only to bucket "age" on the batches (never sent as a date).
+        runCatching { val p = prefs(c); if (!p.contains(K_FIRST)) p.edit().putString(K_FIRST, today()).apply() }
+        // A request to holysteps.org that failed (a network error or a 5xx), by route.
+        Net.onFailure = { url -> fail(url) }
+        // An uncaught exception leaves a "crashed on this day" marker (no stack, no message), then the old handler runs.
+        val old = Thread.getDefaultUncaughtExceptionHandler()
+        if (old !is CrashMarker) Thread.setDefaultUncaughtExceptionHandler(CrashMarker(old))
+    }
+
+    private class CrashMarker(val old: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
+        override fun uncaughtException(t: Thread, e: Throwable) {
+            runCatching { crashed() }
+            old?.uncaughtException(t, e)
+        }
     }
 
     /** Kept for the remote-config loader: the console's switch no longer matters (the person's switch does). */
@@ -126,21 +155,26 @@ object FeatureUse {
 
     fun setOn(ctx: Context, on: Boolean) {
         val e = prefs(ctx).edit().putBoolean(K_ON, on)
-        if (!on) for (k in prefs(ctx).all.keys) if (k.startsWith("d:")) e.remove(k)
+        if (!on) for (k in prefs(ctx).all.keys) if (k.startsWith("d:") || k.startsWith("v:")) e.remove(k)
         e.apply()
     }
 
     /** The one-time first-launch notice: true until it has been shown (never in Teen Mode or a Kids Profile). */
     fun noticeDue(ctx: Context): Boolean = !quiet && !prefs(ctx).getBoolean(K_NOTICE, false)
-    fun noticeShown(ctx: Context) { prefs(ctx).edit().putBoolean(K_NOTICE, true).apply() }
+    fun noticeShown(ctx: Context) { prefs(ctx).edit().putBoolean(K_NOTICE, true).apply(); step("notice_ok") }   // (no step when counts were turned off first)
 
     fun recentProblems(): List<String> = synchronized(problems) { problems.toList() }
 
     fun problem(kind: String, detail: String = "") {
         synchronized(problems) { problems += if (detail.isBlank()) kind else "$kind: ${detail.take(80)}"; while (problems.size > 20) problems.removeAt(0) }
+        handledError()   // a handled failure on the screen the person is on (the code and detail stay here, never sent)
     }
 
-    fun open(route: String?, args: Bundle?) { counterForRoute(route ?: return)?.let { count(it) } }
+    fun open(route: String?, args: Bundle?) {
+        val r = route ?: return
+        counterForRoute(r)?.let { count(it) }
+        screenOpen(UsageEvents.featureForRoute(r))
+    }
 
     fun use(key: String) { counterForUse(key)?.let { count(it) } }
 
@@ -150,28 +184,180 @@ object FeatureUse {
     fun count(name: String) {
         val c = app ?: return
         if (quiet || name !in ALLOWED || !isOn(c)) return
-        val day = today()
-        val p = prefs(c)
-        val o = runCatching { JSONObject(p.getString("d:$day", "{}")) }.getOrDefault(JSONObject())
-        if (!o.has(name) && o.length() >= MAX_NAMES) return
-        if (name in AREA_FLAGS && o.has(name)) return                     // a 0/1 flag per area per day
-        o.put(name, if (name in AREA_FLAGS) 1 else (o.optInt(name) + 1).coerceAtMost(CAP))
-        p.edit().putString("d:$day", o.toString()).apply()
+        synchronized(lock) {
+            val day = today()
+            val p = prefs(c)
+            val o = runCatching { JSONObject(p.getString("d:$day", "{}")) }.getOrDefault(JSONObject())
+            if (!o.has(name) && o.length() >= MAX_NAMES) return
+            if (name in AREA_FLAGS && o.has(name)) return                     // a 0/1 flag per area per day
+            o.put(name, if (name in AREA_FLAGS) 1 else (o.optInt(name) + 1).coerceAtMost(CAP))
+            p.edit().putString("d:$day", o.toString()).apply()
+        }
+        UsageEvents.useFeatureForCounter(name)?.let { event("use", it) }
+        if (name == "backup_made") step("first_backup")
+        if (name == "reminder_set") step("first_reminder")
+    }
+
+    // ── v2 events (UsageEvents.kt). Every entry point checks Teen Mode / Kids Profile / the off switch first. ─────
+
+    private fun allowedCtx(): Context? { val c = app ?: return null; return if (quiet || !isOn(c)) null else c }
+
+    /** Adds to today's "v:" store: [key] +1 (or =1 for a flag). Called under [lock]. */
+    private fun bumpV(c: Context, key: String, flag: Boolean) {
+        val p = prefs(c); val k = "v:${today()}"
+        val o = runCatching { JSONObject(p.getString(k, "{}")) }.getOrDefault(JSONObject())
+        if (!o.has(key) && o.length() >= UsageEvents.MAX_EV + UsageEvents.MAX_HR + 1) return
+        o.put(key, if (flag) 1 else (o.optInt(key) + 1).coerceAtMost(UsageEvents.MAX_VALUE))
+        p.edit().putString(k, o.toString()).apply()
+    }
+
+    /** One feature event for today ("e:<kind>.<id>"). Only fixed names from the lists; wellness areas never get "use". */
+    fun event(kind: String, id: String) {
+        val c = allowedCtx() ?: return
+        if (!UsageEvents.allowedEvent(kind, id)) return
+        synchronized(lock) { bumpV(c, "e:$kind.$id", UsageEvents.isFlag(kind, id)) }
+    }
+
+    private fun readSet(c: Context, key: String): MutableSet<String> = prefs(c).getString(key, "").orEmpty().split(',').filter { it.isNotBlank() }.toMutableSet()
+
+    /** A once-per-install milestone (a sealed set of done steps; sent once, on the day it happens). */
+    fun step(id: String) {
+        val c = allowedCtx() ?: return
+        if (id !in UsageEvents.STEPS) return
+        synchronized(lock) {
+            val done = readSet(c, K_STEPS)
+            if (!done.add(id)) return
+            prefs(c).edit().putString(K_STEPS, done.joinToString(",")).apply()
+        }
+        event("step", id)
+    }
+
+    /** A feature's screen was opened: its open, its hour (not for wellness areas), first use and the first-feature steps. */
+    private fun screenOpen(feature: String?) {
+        val prev = currentFeature
+        currentFeature = feature
+        lockedThisOpen = false
+        val c = allowedCtx() ?: return
+        if (feature == null) return
+        event("open", feature)
+        if (feature == "plans") plansOpened(prev)
+        if (feature !in UsageEvents.HEALTH) hour(c, feature)
+        var firstTime = false; var real = 0
+        synchronized(lock) {
+            val seen = readSet(c, K_SEEN)
+            if (seen.add(feature)) { prefs(c).edit().putString(K_SEEN, seen.joinToString(",")).apply(); firstTime = true }
+            real = seen.count { it !in UsageEvents.FRAME }
+        }
+        if (firstTime) {
+            event("first", feature)
+            if (feature !in UsageEvents.FRAME && real >= 1) step("first_feature")
+            if (feature !in UsageEvents.FRAME && real >= 3) step("three_features")
+        }
+    }
+
+    private fun hour(c: Context, id: String) {
+        val hh = "%02d".format(java.time.LocalTime.now().hour)
+        synchronized(lock) { bumpV(c, "h:$id.$hh", false) }
+    }
+
+    /** A navigation just started (the slow-screen clock). */
+    fun navStarted() { navAt = android.os.SystemClock.elapsedRealtime() }
+
+    /** The screen drew its first content: slower than 1.5 s after the navigation counts as a slow screen. */
+    fun contentShown() {
+        val f = currentFeature ?: return
+        val t = navAt.takeIf { it > 0 } ?: return
+        navAt = 0
+        if (android.os.SystemClock.elapsedRealtime() - t > UsageEvents.SLOW_MS) event("slow", f)
+    }
+
+    /** A plan lock was shown on the current screen (once per screen open). */
+    fun lock() {
+        val f = currentFeature ?: return
+        if (lockedThisOpen) return
+        lockedThisOpen = true
+        event("lock", f)
+    }
+
+    /** The plans sheet was shown over the current screen; [afterLock]: because a locked thing was tapped (not a plain "see plans"). */
+    fun paywallShown(afterLock: Boolean) {
+        if (allowedCtx() == null) return
+        if (afterLock) lock()
+        event("open", "plans")
+        plansOpened()
+    }
+
+    /** A handled error shown on [feature]'s screen (the current screen by default). Never a message. */
+    fun handledError(feature: String? = null) {
+        val f = feature ?: currentFeature ?: return
+        event("err", f)
+    }
+
+    /** The Plans screen opened, from the feature shown before it ("profile" from Settings/Profile or when unknown). */
+    fun plansOpened(from: String? = currentFeature) {
+        val c = allowedCtx() ?: return
+        val f = from?.takeIf { it != "plans" && it in UsageEvents.FEATURE_SET } ?: "profile"
+        event("plans", f)
+        synchronized(lock) { prefs(c).edit().putString(K_SRC, "$f|${System.currentTimeMillis()}").apply() }
+        step("first_plans_view")
+    }
+
+    private fun readAt(c: Context, key: String): List<String>? = prefs(c).getString(key, null)?.split('|')?.takeIf { it.size >= 2 }
+
+    /** A purchase flow (the Play sheet) started for [productId]: attributed to the feature that opened Plans (within 2 days). */
+    fun checkoutStarted(productId: String) {
+        val c = allowedCtx() ?: return
+        val now = System.currentTimeMillis()
+        val src = readAt(c, K_SRC)?.let { s -> s[0].takeIf { now - (s[1].toLongOrNull() ?: 0L) < UsageEvents.ATTRIBUTION_MS && it in UsageEvents.FEATURE_SET } } ?: "profile"
+        val g = UsageEvents.planGroupOf(productId)
+        event("checkout", src); event("ckplan", g)
+        synchronized(lock) { prefs(c).edit().putString(K_CK, "$src|$now|$g").apply() }
+        step("first_checkout")
+    }
+
+    /** A purchase completed (not a restore): credited like the checkout that started it, if that was within 2 days. */
+    fun planBought() {
+        val c = allowedCtx() ?: return
+        val ck = readAt(c, K_CK)?.takeIf { it.size >= 3 } ?: return
+        if (System.currentTimeMillis() - (ck[1].toLongOrNull() ?: 0L) > UsageEvents.ATTRIBUTION_MS) return
+        event("buy", ck[0]); event("buyplan", ck[2])
+        synchronized(lock) { prefs(c).edit().remove(K_CK).apply() }
+        step("first_paid")
+    }
+
+    /** A request to holysteps.org failed (network error or 5xx): counted by route only, never the address. */
+    fun fail(url: String) {
+        val r = UsageEvents.routeOf(url) ?: return
+        event("fail", r)
+    }
+
+    /** The app crashed today: a 0/1 marker (no stack, no message, no time). Written at once, since the process is ending. */
+    private fun crashed() {
+        val c = allowedCtx() ?: return
+        synchronized(lock) {
+            val p = prefs(c); val k = "v:${today()}"
+            val o = runCatching { JSONObject(p.getString(k, "{}")) }.getOrDefault(JSONObject())
+            o.put("x:crash", 1)
+            p.edit().putString(k, o.toString()).commit()
+        }
     }
 
     fun appForeground() {
         count("app_opened")
         val c = app ?: return
+        if (allowedCtx() != null) { hour(c, "app"); step("first_open") }
         scope.launch { runCatching { sendDue(c) } }
     }
 
     fun appBackground() = Unit
 
-    /** Pure: the batch for one finished day (tested: no identifier of any kind). */
-    fun batch(day: String, ver: String, os: String, cc: String, paid: Boolean, counts: Map<String, Int>): JSONObject {
+    /** Pure: the batch for one finished day (tested: no identifier of any kind). [v2]: the stored "e:" / "h:" / "x:" values. */
+    fun batch(day: String, ver: String, os: String, cc: String, paid: Boolean, counts: Map<String, Int>,
+              v2: Map<String, Int> = emptyMap(), seg: UsageEvents.Seg? = null): JSONObject {
         val c = JSONObject()
         for ((k, v) in counts) if (k in ALLOWED) c.put(k, if (k in AREA_FLAGS) v.coerceIn(0, 1) else v.coerceIn(0, CAP))
-        return JSONObject().put("day", day).put("app", "android").put("ver", ver).put("os", os).put("cc", cc).put("plan", if (paid) "paid" else "free").put("counts", c)
+        val b = JSONObject().put("day", day).put("app", "android").put("ver", ver).put("os", os).put("cc", cc).put("plan", if (paid) "paid" else "free").put("counts", c)
+        return if (v2.isEmpty() && seg == null) b else UsageEvents.addV2(b, v2, seg)
     }
 
     /**
@@ -188,7 +374,9 @@ object FeatureUse {
 
     /**
      * Sends each finished day (not today), at most once a day, after a random wait of 0-6 hours past midnight that is
-     * picked per day. Days older than 7 days are dropped unsent.
+     * picked per day. Days older than 7 days are dropped unsent. A day is deleted only after the server accepted it (204)
+     * or refused it for good (400); a 403 (integrity or update needed), 429, a 5xx or a network error keeps it for a later
+     * open (analytics-events.md section 0). Sent with the integrity pass (X-HS-Integrity) or else a proof-of-work stamp.
      */
     suspend fun sendDue(ctx: Context) {
         if (quiet || !isOn(ctx)) return
@@ -199,24 +387,46 @@ object FeatureUse {
         val waitMin = p.getInt(waitKey, -1).takeIf { it >= 0 } ?: java.security.SecureRandom().nextInt(360).also { p.edit().putInt(waitKey, it).apply() }
         if (now.hour * 60 + now.minute < waitMin) return
         if (p.getString("sentOn", "") == today.toString()) return
+        if (System.currentTimeMillis() < p.getLong("retryAt", 0L)) return
         val ver = version(com.holysteps.app.BuildConfig.VERSION_NAME) ?: return
         val os = android.os.Build.VERSION.RELEASE.substringBefore('.').filter { it.isDigit() }.take(2).ifBlank { "0" }
         val cc = country(com.holysteps.app.billing.PurchaseRegion.playCountry, java.util.Locale.getDefault().country)
-        val paid = LocalAccount.read(ctx).toDoc().planEnds().active(PlanClock.now()).isNotEmpty()
-        val e = p.edit()
-        for (k in p.all.keys.filter { it.startsWith("d:") || it.startsWith("wait:") }) {
-            val day = k.substringAfter(':')
-            val d = runCatching { java.time.LocalDate.parse(day) }.getOrNull() ?: run { e.remove(k); null } ?: continue
-            if (k.startsWith("wait:")) { if (d.isBefore(today)) e.remove(k); continue }
-            if (!d.isBefore(today)) continue
-            if (d.isBefore(today.minusDays(KEEP_DAYS.toLong()))) { e.remove(k); continue }
-            val o = runCatching { JSONObject(p.getString(k, "{}")) }.getOrDefault(JSONObject())
-            val counts = o.keys().asSequence().associateWith { o.optInt(it) }.filterKeys { it in ALLOWED }
-            if (counts.isEmpty()) { e.remove(k); continue }
-            val r = runCatching { Net.post("metrics/daily", batch(day, ver, os, cc, paid, counts).toString()) }.getOrNull()
-            if (r == null || r.code >= 500) { e.apply(); return }   // retry on a later open
-            e.remove(k)                                              // 204, 400 or 429: done with this day
+        val active = LocalAccount.read(ctx).toDoc().planEnds().active(PlanClock.now())
+        val paid = active.isNotEmpty()
+        val pid = UsageEvents.pidOf(active.map { it.key }.toSet())
+        val mode = runCatching { ContentMode.fromName(ctx.applicationContext.holyDataStore.data.first()[PrefKeys.CONTENT_MODE]) }.getOrDefault(ContentMode.FAITH)
+        val lang = UsageEvents.langOf(java.util.Locale.getDefault().language)
+        val firstDay = p.getString(K_FIRST, null) ?: today.toString()
+        // Days: every "d:" (v1 counters) and "v:" (v2 events) key, each day once.
+        for (k in p.all.keys.filter { it.startsWith("wait:") }) {
+            val d = runCatching { java.time.LocalDate.parse(k.substringAfter(':')) }.getOrNull()
+            if (d == null || d.isBefore(today)) p.edit().remove(k).apply()
         }
-        e.putString("sentOn", today.toString()).apply()
+        val days = p.all.keys.filter { it.startsWith("d:") || it.startsWith("v:") }.map { it.substringAfter(':') }.toSortedSet()
+        var pass: String? = null; var passAsked = false
+        for (day in days) {
+            fun drop() { p.edit().remove("d:$day").remove("v:$day").apply() }
+            val d = runCatching { java.time.LocalDate.parse(day) }.getOrNull() ?: run { drop(); null } ?: continue
+            if (!d.isBefore(today)) continue
+            if (d.isBefore(today.minusDays(KEEP_DAYS.toLong()))) { drop(); continue }
+            val o = runCatching { JSONObject(p.getString("d:$day", "{}")) }.getOrDefault(JSONObject())
+            val counts = o.keys().asSequence().associateWith { o.optInt(it) }.filterKeys { it in ALLOWED }
+            val vo = runCatching { JSONObject(p.getString("v:$day", "{}")) }.getOrDefault(JSONObject())
+            val v2 = vo.keys().asSequence().associateWith { vo.optInt(it) }
+            val body = batch(day, ver, os, cc, paid, counts, v2, UsageEvents.Seg(pid, mode.name.lowercase(), lang, UsageEvents.ageBucket(day, firstDay))).toString()
+            // Nothing a v2 batch could keep (no counters, and no event the server accepts): nothing to send.
+            val b = JSONObject(body)
+            if (counts.isEmpty() && !b.has("ev") && !b.has("hr") && !b.has("crash")) { drop(); continue }
+            if (!passAsked) { passAsked = true; pass = runCatching { com.holysteps.app.data.relay.IntegrityPass.get(ctx) }.getOrNull() }
+            val v = UsageEvents.deliver(pass) { h -> Net.post("metrics/daily", body, h) }
+            when (v) {
+                UsageEvents.Verdict.Delete -> drop()                    // 204 or 400: done with this day
+                UsageEvents.Verdict.KeepStop -> { p.edit().putLong("retryAt", System.currentTimeMillis() + RETRY_MS).apply(); return }
+                else -> { p.edit().putLong("retryAt", System.currentTimeMillis() + RETRY_MS).apply(); return }   // 429, 5xx, network: keep, later open
+            }
+        }
+        p.edit().putString("sentOn", today.toString()).apply()
     }
+
+    private const val RETRY_MS = 20 * 60_000L
 }
