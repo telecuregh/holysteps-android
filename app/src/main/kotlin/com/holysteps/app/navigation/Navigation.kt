@@ -122,19 +122,46 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         return
     }
 
+    // First-run questions (language, age group, setup) are for a NEW install only: FirstRunMigration decides once, from what
+    // the person's own actions left on the phone, and an existing install never sees them again.
+    val gateCtx0 = androidx.compose.ui.platform.LocalContext.current
+    val ageBand by com.holysteps.app.data.TeenMode.band.collectAsState()
+    val install = remember {
+        com.holysteps.app.data.FirstRun.ensure(gateCtx0, com.holysteps.app.data.FirstRunMigration.Signals(
+            onboardingDone = state.hasCompletedOnboarding,
+            termsAccepted = state.legalAcceptedVersion.isNotBlank(),
+            welcomePassed = state.hasSeenAccountPrompt,
+            accountOnPhone = com.holysteps.app.data.Account.username(gateCtx0) != null,
+            ageAnswered = com.holysteps.app.data.TeenMode.band.value != null || com.holysteps.app.data.TeenMode.gateDay(gateCtx0) != null,
+            backupStepDone = !com.holysteps.app.data.Recovery.needsEmailStep(gateCtx0),
+        ))
+    }
     // Language is the first decision on a fresh install. It must precede age, consent and account screens so those
     // important choices are understandable. A concrete choice is suggested from the phone but is never saved silently.
-    val gateCtx0 = androidx.compose.ui.platform.LocalContext.current
-    if (!com.holysteps.app.i18n.I18n.hasExplicitChoice(gateCtx0)) {
+    if (com.holysteps.app.data.FirstRunMigration.showLanguageScreen(install, com.holysteps.app.i18n.I18n.hasExplicitChoice(gateCtx0))) {
         FirstRunLanguageScreen()
         return
     }
 
-    // Teen Mode (ages 13–17): the neutral age gate, at first launch and once for people who had the app before. The
-    // store's signal first (Play Age Signals), the date picker only when Play has no age to share. Only the band is kept.
-    val ageBand by com.holysteps.app.data.TeenMode.band.collectAsState()
-    var ageGateOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ageBand == null) }
-    if (ageGateOpen || com.holysteps.app.data.TeenMode.under13Blocked(gateCtx0)) {
+    // Teen Mode (ages 13–17): the neutral age gate blocks a NEW install only. An existing install without a band is never
+    // blocked: Play's signal is used silently when it exists, otherwise it is asked once, dismissibly (Home, Profile > Teen
+    // Mode), and the adult default stays until answered.
+    var ageTick by remember { mutableIntStateOf(0) }
+    var ageGateOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.holysteps.app.data.FirstRunMigration.blockingAgeGate(install, ageBand != null)) }
+    LaunchedEffect(install, ageBand) {
+        if (!com.holysteps.app.data.FirstRunMigration.trySilentSignal(install, ageBand != null)) return@LaunchedEffect
+        val r = com.holysteps.app.data.AgeSignals.check(gateCtx0, null)
+        val o = com.holysteps.app.data.AgeSignals.outcome(r)
+        com.holysteps.app.data.TeenMode.parentDeclined = (r as? com.holysteps.app.data.AgeSignals.Result.Range)?.declined == true
+        com.holysteps.app.data.TeenMode.signalSaysMinor = o == com.holysteps.app.data.AgeGate.Outcome.TEEN || o == com.holysteps.app.data.AgeGate.Outcome.UNDER_13
+        when (com.holysteps.app.data.FirstRunMigration.silentAction(o)) {
+            com.holysteps.app.data.FirstRunMigration.Silent.SET_TEEN -> com.holysteps.app.data.TeenMode.setBand(gateCtx0, com.holysteps.app.data.AgeBand.TEEN, "store")
+            com.holysteps.app.data.FirstRunMigration.Silent.SET_ADULT -> com.holysteps.app.data.TeenMode.setBand(gateCtx0, com.holysteps.app.data.AgeBand.ADULT, "store")
+            com.holysteps.app.data.FirstRunMigration.Silent.BLOCK_UNDER_13 -> { com.holysteps.app.data.TeenMode.blockUnder13(gateCtx0); ageTick++ }
+            com.holysteps.app.data.FirstRunMigration.Silent.NOTHING -> Unit
+        }
+    }
+    if (ageGateOpen || ageTick >= 0 && com.holysteps.app.data.TeenMode.under13Blocked(gateCtx0)) {
         val activity = gateCtx0 as? android.app.Activity
         SkyGlass { com.holysteps.app.ui.screens.AgeGateScreen(onAdult = { ageGateOpen = false }, onTeen = { ageGateOpen = false },
             onClose = { activity?.finishAffinity() }) }

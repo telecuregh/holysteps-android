@@ -661,6 +661,13 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                         else -> "Sign in to bring your data to any phone, still private"
                     }, PurplePrimary, onClick = { onNavigate("account") })
             }
+            run {
+                val band by com.holysteps.app.data.TeenMode.band.collectAsState()
+                var showAge by rememberSaveable { mutableStateOf(false) }
+                if (band == null && com.holysteps.app.data.FirstRun.install(androidx.compose.ui.platform.LocalContext.current) == com.holysteps.app.data.FirstRunMigration.Install.EXISTING)
+                    SettingsItem("🛡", "Age group", "Set it once so HolySteps fits you. Only your age group is kept", PurplePrimary, onClick = { showAge = true })
+                if (showAge) AgeGroupDialog(onDone = { showAge = false })
+            }
             if (!com.holysteps.app.data.TeenMode.isTeen) SettingsItem("🔒", "Backup & restore", "On this phone and in your own cloud, locked with your recovery code", PurplePrimary, onClick = { onNavigate("backup") })
 
             SettingsItem("💻", "Link a computer", "See your HolySteps in your computer's browser. Your data goes straight there, not through our server", PurplePrimary, onClick = { onNavigate("link_computer") })

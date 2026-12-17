@@ -152,7 +152,7 @@ private fun Para(text: String) {
 
 /** Month and year only, both empty to start. [onSubmit] returns false for an impossible date. */
 @Composable
-private fun BirthPicker(onSubmit: (Int, Int) -> Boolean) {
+internal fun BirthPicker(onSubmit: (Int, Int) -> Boolean) {
     var month by rememberSaveable { mutableStateOf(0) }
     var year by rememberSaveable { mutableStateOf(0) }
     var bad by remember { mutableStateOf(false) }
@@ -179,6 +179,58 @@ private fun BirthPicker(onSubmit: (Int, Int) -> Boolean) {
     TeenButton("Continue", enabled = month != 0 && year != 0) { bad = !onSubmit(year, month) }
     Text("We use this only to set up the right experience, then keep just your age group. Your birth date isn't stored.",
         color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
+}
+
+/**
+ * For an existing install that never answered the age question (it updated from a version before Teen Mode): a card, never a
+ * blocking screen. "Not now" dismisses it for good; Profile keeps an "Age group" entry. Until answered the adult default stays.
+ */
+@Composable
+fun AgeGroupHomeCard(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val band by TeenMode.band.collectAsState()
+    var dismissed by remember { mutableStateOf(FirstRun.ageCardDismissed(ctx)) }
+    var open by remember { mutableStateOf(false) }
+    if (!FirstRunMigration.ageCardDue(FirstRun.install(ctx) ?: FirstRunMigration.Install.NEW, band != null, dismissed)) return
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(NeutralOverlay(0.06f)).padding(16.dp)) {
+        Text("Set your age group", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text("So HolySteps fits you. We keep only your age group, never your birth date.", color = TextMuted, fontSize = 13.sp, lineHeight = 18.sp,
+            modifier = Modifier.padding(top = 4.dp))
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { open = true }) { Text("Set it") }
+            TextButton(onClick = { FirstRun.dismissAgeCard(ctx); dismissed = true }) { Text("Not now", color = PurpleText) }
+        }
+    }
+    if (open) AgeGroupDialog(onDone = { open = false })
+}
+
+/** Month and year, combined with Play's age signal when there is one (the signal wins), then only the age group is kept. */
+@Composable
+fun AgeGroupDialog(onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var note by remember { mutableStateOf<String?>(null) }
+    AlertDialog(onDismissRequest = onDone, title = { Text("Your age group") },
+        text = { Column {
+            BirthPicker { y, m ->
+                val today = LocalDate.now()
+                val typed = AgeGate.fromBirth(y, m, today.year, today.monthValue) ?: return@BirthPicker false
+                scope.launch {
+                    val r = AgeSignals.check(ctx, null)
+                    val signal = AgeSignals.outcome(r)
+                    TeenMode.signalSaysMinor = signal == AgeGate.Outcome.TEEN || signal == AgeGate.Outcome.UNDER_13
+                    when (val o = AgeGate.combine(signal, typed)) {
+                        AgeGate.Outcome.UNDER_13 -> { TeenMode.blockUnder13(ctx); (ctx as? android.app.Activity)?.recreate() }
+                        AgeGate.Outcome.TEEN -> { TeenMode.setBand(ctx, AgeBand.TEEN, "gate"); onDone() }
+                        AgeGate.Outcome.ADULT -> { TeenMode.setBand(ctx, AgeBand.ADULT, "gate"); onDone() }
+                        null -> note = "Please check the month and year."
+                    }
+                }
+                true
+            }
+            note?.let { Text(it, fontSize = 13.sp) }
+        } },
+        confirmButton = { TextButton(onClick = onDone) { Text("Cancel") } })
 }
 
 /** "Teen Mode doesn't use an account": a phone signed in to an account signs out to continue (nothing on it is erased). */

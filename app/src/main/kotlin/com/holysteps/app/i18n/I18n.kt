@@ -77,6 +77,11 @@ object I18n {
     fun hasExplicitChoice(ctx: Context): Boolean =
         ctx.sealedPrefs(PREFS).contains(K_CHOICE)
 
+    /** Existing installs: saves what the person already has (their current choice, Automatic included) as the explicit answer. The language shown does not change. */
+    fun keepCurrentAsChoice(ctx: Context) {
+        ctx.sealedPrefs(PREFS).edit().putString(K_CHOICE, choice(ctx).key).commit()
+    }
+
     /** Best supported choice for the phone, shown as the first-run recommendation. */
     fun suggestedChoice(phoneTag: String = Locale.getDefault().toLanguageTag()): Choice =
         choiceForTag(phoneTag).takeIf { it.contentReady } ?: Choice.EN

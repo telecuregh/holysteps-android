@@ -211,6 +211,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             .verticalScroll(scrollState)
     ) {
         val lightPage = IsLightTheme
+        AgeGroupHomeCard(Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         // The rich looks (Harmony Dark navy, Harmony Light ivory): richer rows, satin gold, navy shades on the photo.
         val richDarkPage = RichDark
         val richLook = RichLook
