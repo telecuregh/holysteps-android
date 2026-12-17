@@ -258,7 +258,7 @@ private fun TeenExplainerBody() {
         "Sleep sounds, music and calm breathing")) }
     TeenCard("How we keep it private") { TeenBullets(listOf(
         "Your cycle, journal and health notes stay on this phone. We never see them.",
-        "No ads. We don't sell or share your information.",
+        "We don't sell or share your information.",
         "You don't need an account, an email or a profile.",
         "Nobody can find you, message you or see your activity.")) }
     TeenCard("What's not in Teen Mode") { TeenBullets(listOf(

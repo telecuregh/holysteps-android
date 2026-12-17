@@ -408,7 +408,7 @@ private fun NewChallengeDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Tracking only — no real charge happens.", color = TextSubtle, fontSize = 11.sp
+                    "For your own motivation only: no real charge happens.", color = TextSubtle, fontSize = 11.sp
                 )
             }
         },
