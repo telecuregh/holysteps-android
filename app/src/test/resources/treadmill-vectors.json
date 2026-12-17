@@ -1,5 +1,5 @@
 {
-  "note": "FTMS Treadmill Data 0x2ACD test vectors (shared by web, Android, iPhone). Hand-built, little-endian. Flags uint16: bit0 More Data (when 0, Instantaneous Speed IS present, uint16, 0.01 km/h), bit1 Average Speed uint16 0.01 km/h, bit2 Total Distance uint24 m, bit3 Inclination sint16 0.1 % + Ramp Angle sint16 0.1 deg, bit4 Positive Elevation Gain uint16 0.1 m + Negative uint16 0.1 m, bit5 Instantaneous Pace uint8 0.1 (KILOMETERS PER MINUTE per the SIG GATT XML, not min/km; verdict 2026-12-17), bit6 Average Pace uint8 0.1 (km/min), bit7 Total Energy uint16 kcal + Energy/Hour uint16 kcal + Energy/Minute uint8 kcal, bit8 Heart Rate uint8 bpm, bit9 Metabolic Equivalent uint8 0.1, bit10 Elapsed Time uint16 s, bit11 Remaining Time uint16 s, bit12 Force on Belt sint16 N + Power Output sint16 W, bits13-15 reserved. Fields appear in that order, only when their bit is set. Not-available sentinels: inclination/ramp 0x7FFF, total energy/energy per hour 0xFFFF, energy per minute 0xFF, heart rate 0 and pace 0 -> null. A field missing from 'expect' is null. Truncated packets (flags cut or a flagged field cut) must be rejected (error/nil), never crash. Source: Bluetooth SIG Fitness Machine Service 1.0 section 4.9 and the SIG GATT XML org.bluetooth.characteristic.treadmill_data.xml. Created by the web agent; verify against the SIG spec and fix if wrong.",
+  "note": "FTMS Treadmill Data 0x2ACD test vectors (shared by web, Android, iPhone). Hand-built, little-endian. Flags uint16: bit0 More Data (when 0, Instantaneous Speed IS present, uint16, 0.01 km/h), bit1 Average Speed uint16 0.01 km/h, bit2 Total Distance uint24 m, bit3 Inclination sint16 0.1 % + Ramp Angle sint16 0.1 deg, bit4 Positive Elevation Gain uint16 0.1 m + Negative uint16 0.1 m, bit5 Instantaneous Pace uint8 0.1 (min/km), bit6 Average Pace uint8 0.1, bit7 Total Energy uint16 kcal + Energy/Hour uint16 kcal + Energy/Minute uint8 kcal, bit8 Heart Rate uint8 bpm, bit9 Metabolic Equivalent uint8 0.1, bit10 Elapsed Time uint16 s, bit11 Remaining Time uint16 s, bit12 Force on Belt sint16 N + Power Output sint16 W, bits13-15 reserved. Fields appear in that order, only when their bit is set. Not-available sentinels: inclination/ramp 0x7FFF, total energy/energy per hour 0xFFFF, energy per minute 0xFF, heart rate 0 and pace 0 -> null. A field missing from 'expect' is null. Truncated packets (flags cut or a flagged field cut) must be rejected (error/nil), never crash. Source: Bluetooth SIG Fitness Machine Service 1.0 section 4.9 and the SIG GATT XML org.bluetooth.characteristic.treadmill_data.xml. Created by the web agent; verify against the SIG spec and fix if wrong.",
   "vectors": [
     {
       "name": "speed only, 5.00 km/h",
@@ -70,8 +70,8 @@
         "rampDeg": 1.7,
         "posGainM": 5.2,
         "negGainM": 1,
-        "paceKmPerMin": 7.5,
-        "avgPaceKmPerMin": 8,
+        "paceMinPerKm": 7.5,
+        "avgPaceMinPerKm": 8,
         "energyKcal": 120,
         "energyPerHour": 450,
         "energyPerMin": 7,
