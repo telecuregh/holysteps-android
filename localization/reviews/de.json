@@ -78,6 +78,12 @@
       "lines": 9,
       "lines_changed": 9,
       "note": "Machine-written by Claude (AI) as localizer against the same style guide; not reviewed by a human specialist. A native speaker's in-app check is still advised for these lines."
+    },
+    {
+      "name": "Spanish, German and Italian for the age-group card, the sermon-day line and the AI answers notice: lines added after the review",
+      "lines": 7,
+      "lines_changed": 7,
+      "note": "Machine-written by Claude (AI) as localizer against the same style guide; not reviewed by a human specialist. A native speaker's in-app check is still advised for these lines."
     }
   ],
   "not": "Not machine-certified: no model review batches; the certificate binds this record to the exact pack."
