@@ -82,7 +82,7 @@ fun BloodPressureScreen(state: AppState, onBack: () -> Unit, onNavigate: (String
                 Spacer(Modifier.height(12.dp))
             }
             when (tab) {
-                0 -> LogTab(context, readings, sittings, week, perinatal)
+                0 -> LogTab(context, onNavigate, readings, sittings, week, perinatal)
                 1 -> TrendsTab(sittings, week, month, medEffect)
                 2 -> RemindersTab(context, reminders, readings)
                 else -> ReportTab(context, readings, meds, onNavigate)
@@ -96,7 +96,7 @@ fun BloodPressureScreen(state: AppState, onBack: () -> Unit, onNavigate: (String
 }
 
 @Composable
-private fun LogTab(context: android.content.Context, readings: List<BloodPressure.Reading>, sittings: List<BloodPressure.Sitting>, week: BloodPressure.Avg?, perinatal: Boolean) {
+private fun LogTab(context: android.content.Context, onNavigate: (String) -> Unit, readings: List<BloodPressure.Reading>, sittings: List<BloodPressure.Sitting>, week: BloodPressure.Avg?, perinatal: Boolean) {
     var sys by rememberSaveable { mutableStateOf("") }
     var dia by rememberSaveable { mutableStateOf("") }
     var pulse by rememberSaveable { mutableStateOf("") }
@@ -109,6 +109,13 @@ private fun LogTab(context: android.content.Context, readings: List<BloodPressur
         }
         Spacer(Modifier.height(12.dp))
     }
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text("Bluetooth cuff", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Text("Have a cuff with Bluetooth? Connect it and its readings come straight here.", color = TextMuted, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = { onNavigate("bp_cuff") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Connect a cuff") }
+    }
+    Spacer(Modifier.height(12.dp))
     GlassCard(Modifier.fillMaxWidth()) {
         Text("Add a reading", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         Text("Take 2 readings 1 minute apart and add both; they count as one sitting.", color = TextMuted, fontSize = 12.sp)
