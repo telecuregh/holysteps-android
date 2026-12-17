@@ -25,6 +25,10 @@ class CrisisWordsTest {
         // Spanish
         "Quiero hacerle daño a mi bebé", "ya no puedo más", "Ya no puedo seguir.", "No quiero seguir viviendo",
         "estarían mejor sin mí", "No tengo razón para vivir",
+        // wishing to die without "want to die"
+        "I want to give up and die", "I'm giving up and dying inside", "I wish I could just die", "I'm ready to die",
+        "Lord, let me die", "I should just die", "I deserve to die", "I’d rather be dead", "id rather die",
+        "Quiero rendirme y morir", "Solo quiero morir", "Merezco morir", "Prefiero estar muerta",
     )
 
     private val everyday = listOf(
@@ -33,7 +37,8 @@ class CrisisWordsTest {
         "They would be better off with a new car", "I never wake up on time", "I hope I wake up early",
         "I wish my acne would disappear forever", "Thank God for a great week", "Prayers for my mom's surgery",
         "No tengo por qué vivir con miedo", "Estoy mejor sin mis deudas", "No puedo más de la emoción por la boda",
-        "no quiero despertar temprano mañana", "I walked 5 miles today", "",
+        "no quiero despertar temprano mañana", "I walked 5 miles today",
+        "I'm dying to see the new movie", "My phone is about to die", "I will never give up on God", "",
     )
 
     @Test fun crisisPhrasesMatch() {

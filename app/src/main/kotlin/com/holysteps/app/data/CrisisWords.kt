@@ -52,6 +52,9 @@ object CrisisWords {
         // "everyone would be better off." (the "... without me" form is in WORDS), but not "better off with a new car".
         Regex("""\b(everyone|everybody|my family|my kids|my children|my partner|the world)(?: would| will|'d)? be better off\s*([.!?,;…]|$)"""),
         Regex("""\b(estarian|estaran|estarias|estaria) mejor sin mi\b"""),
+        // Wishing to die without the words above ("I want to give up and die", "I just want to die", "I deserve to die").
+        Regex("""\b(give up and die|giving up and dying|just (want to|wanna) die|wish i could (just )?die|ready to die|let me die|i should (just )?die|i deserve to die|i'd rather (be dead|die)|id rather (be dead|die))\b"""),
+        Regex("""\b(rendirme y morir|solo quiero morir|merezco morir|dejarme morir|prefiero (estar muerto|estar muerta|morir))\b"""),
     )
 
     /** Lowercase, straight quotes, no accents, single spaces. */
