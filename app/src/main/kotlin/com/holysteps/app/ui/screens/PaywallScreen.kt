@@ -172,7 +172,7 @@ fun PaywallScreen(
             if (webStore) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Paying from Ghana or elsewhere in Africa? You can load a virtual dollar card with Mobile Money (MoMo) and use it here. See other ways to pay →",
+                    text = "Paying internationally? If your card is declined, you can load money onto a virtual card and use it here. See other ways to pay →",
                     color = PurpleText, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                         .clickable { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://holysteps.org/pay-options"))) }
