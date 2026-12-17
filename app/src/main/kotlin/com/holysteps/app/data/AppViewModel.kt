@@ -5462,6 +5462,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** What to tell someone whose join-by-code didn't work. [e] null means the code wasn't found. */
     private fun joinNotice(e: Exception?): String = when {
         e == null -> "No group found for that code. Check it and try again."
+        e is com.holysteps.app.firebase.SealedGroups.InviteGone -> com.holysteps.app.firebase.SealedGroups.InviteGone.MESSAGE
         (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code ==
             com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED -> "That group is full, or isn't taking new members."
         else -> "Couldn't join right now. Check your connection and try again."
@@ -6605,6 +6606,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     celebrate(RewardEvent(points = 0, title = "You joined the circle", emoji = "🤝", big = true))
                 }
                 com.holysteps.app.firebase.FirebaseRepository.HabitJoinResult.NotFound -> habitMessage("No circle found for that code. Check the letters and try again.")
+                com.holysteps.app.firebase.FirebaseRepository.HabitJoinResult.Gone -> habitMessage(com.holysteps.app.firebase.SealedGroups.InviteGone.MESSAGE)
                 com.holysteps.app.firebase.FirebaseRepository.HabitJoinResult.Full ->
                     if (!hasPlan) { habitMessage("Two by Two is free. Other circles need a plan, or this Two by Two already has two people."); showPaywall(PaywallReason.CREATE_GROUP) }
                     else habitMessage("That circle is full.")

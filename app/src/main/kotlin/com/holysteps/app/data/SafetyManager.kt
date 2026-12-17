@@ -210,7 +210,7 @@ object SafetyManager {
             ?: return SafetyResult.Rejected(400, "bad_code", "That invite isn't complete. Ask for the whole invite again.")
         return try {
             val gid = groups.join(me, inv, JSONObject().put("name", _local.value.myName.trim().take(80)), "safety")
-                ?: return SafetyResult.Rejected(404, "not_found", "That invite didn't work. Ask for a new one.")
+                ?: return SafetyResult.Rejected(404, "not_found", com.holysteps.app.firebase.SealedGroups.InviteGone.MESSAGE)
             saveInvite(com.holysteps.app.data.PairCrypto.invite(inv.code, inv.secret))
             joinedCircleLocally(gid, "")
             refreshMembership()

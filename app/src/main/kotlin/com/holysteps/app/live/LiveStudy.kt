@@ -99,10 +99,20 @@ object LiveStudy {
         val sheetOpen: Boolean = false
     )
 
-    /** What this object needs to know about the room right now, supplied by [LiveRoomManager]. */
-    class Env(val me: String, val info: LiveRoomInfo?, val nameOf: (String) -> String)
+    /**
+     * What this object needs to know about the room right now, supplied by [LiveRoomManager]. [isHost] and [isLeader]
+     * take a voice identity (or this phone's member id for itself): the host is the participant whose token carries
+     * hs_role=host (LiveE2ee.HOST_ATTR); co-hosts are the identities the room's state lists (web hosts add theirs).
+     */
+    class Env(
+        val me: String,
+        val info: LiveRoomInfo?,
+        val nameOf: (String) -> String,
+        val isHost: (String) -> Boolean = { uid -> uid.isNotBlank() && uid == info?.hostUid },
+        val isLeader: (String) -> Boolean = { uid -> info?.roleOf(uid).let { it == LiveRole.HOST || it == LiveRole.COHOST } },
+    )
 
-    var env: () -> Env = { Env("", null) { "Someone" } }
+    var env: () -> Env = { Env("", null, { "Someone" }) }
     /** Sends bytes to everyone in the room, or only to [to]. Set by [LiveRoomManager]. */
     var publisher: (ByteArray, List<String>?) -> Unit = { _, _ -> }
 
@@ -123,10 +133,7 @@ object LiveStudy {
         counter = 0
     }
 
-    private fun isLeader(uid: String, e: Env): Boolean {
-        val r = e.info?.roleOf(uid)
-        return r == LiveRole.HOST || r == LiveRole.COHOST
-    }
+    private fun isLeader(uid: String, e: Env): Boolean = e.isHost(uid) || e.isLeader(uid)
 
     private fun newId(me: String): String = "${me.take(8)}${System.currentTimeMillis().toString(36)}${counter++}"
 
@@ -216,7 +223,7 @@ object LiveStudy {
     /** The host brings a newcomer up to date with the passage, notes and chat setting. */
     fun sendSnapshotTo(uid: String) {
         val e = env()
-        if (e.info?.hostUid != e.me) return
+        if (!e.isHost(e.me)) return
         val s = _state.value
         if (s.passage == null && s.notes.isEmpty() && !s.chatOff) return
         publisher(StudySignal.Snapshot(s.passage, s.notes, s.chatOff).encode(), listOf(uid))
@@ -243,7 +250,7 @@ object LiveStudy {
             is StudySignal.Passage -> if (leader) _state.update { it.copy(passage = sig) }
             is StudySignal.PassageClear -> if (leader) _state.update { it.copy(passage = null) }
             is StudySignal.Notes -> if (leader) _state.update { it.copy(notes = sig.text) }
-            is StudySignal.Snapshot -> if (from == e.info?.hostUid) _state.update { it.copy(passage = sig.passage, notes = sig.notes, chatOff = sig.chatOff) }
+            is StudySignal.Snapshot -> if (e.isHost(from)) _state.update { it.copy(passage = sig.passage, notes = sig.notes, chatOff = sig.chatOff) }
             is StudySignal.Question -> addItem(true, Msg(sig.id, from, e.nameOf(from), sig.text, System.currentTimeMillis()), mine = false)
             is StudySignal.Prayer -> addItem(false, Msg(sig.id, from, e.nameOf(from), sig.text, System.currentTimeMillis()), mine = false)
         }

@@ -213,7 +213,9 @@ data class LivePerson(
     /** When they raised their hand (0 if it's down). */
     val handAt: Long = 0L,
     /** Steps taken since they joined a walk room, if they share them. */
-    val steps: Long? = null
+    val steps: Long? = null,
+    /** Their audio can't be decrypted on this phone (LiveKit E2EE reported a failure); never played unencrypted. */
+    val cantDecrypt: Boolean = false
 )
 
 object LiveOrder {

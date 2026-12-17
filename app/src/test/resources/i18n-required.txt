@@ -15422,3 +15422,7 @@ Morning calm
 Your morning calm is ready
 Your morning prayer is ready
 Regular
+End-to-end encrypted
+Can't decrypt audio from this person
+That invite no longer works. Ask the group for a new one.
+This room couldn't be end-to-end encrypted on this phone, so it didn't open. Open the group once, then try again.

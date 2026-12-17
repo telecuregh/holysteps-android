@@ -309,8 +309,8 @@ object LocalOnlyMigration {
         SealedKeys.put(ctx, g.gid, g.epoch, secret)
         SealedKeys.setStr(ctx, "kind:${g.gid}", g.kind)
         RelayGroups.save(ctx, g)
-        val b = RelayCrypto.box(secret, g.epoch)
-        runCatching { RelayApi.open(b, g.cap, live = true) }
+        val b = RelayCrypto.box(secret, g.epoch, g.cap)
+        runCatching { RelayApi.open(b, g.cap, live = true, oc = com.holysteps.app.data.relay.RelayClose.capFor(ctx, g.gid, g.epoch)) }
         runCatching { RelayApi.join(b, b.readerTag(LocalIdentity.readerSeed(ctx))) }
         runCatching { RelayGroups.send(ctx, g.gid, RelayModel.snapshot(g, me, RelayGroups.now()), RelayCrypto.MAX_SNAPSHOT) }
         val myCard = g.cards[me]?.optJSONObject("data") ?: JSONObject().put("name", LocalAccount.read(ctx).displayName)

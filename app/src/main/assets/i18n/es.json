@@ -24277,5 +24277,9 @@
 "Morning calm": "Calma de la mañana",
 "Your morning calm is ready": "Tu calma de la mañana está lista",
 "Your morning prayer is ready": "Tu oración de la mañana está lista",
-"Regular": "Habitual"
+"Regular": "Habitual",
+"End-to-end encrypted": "Cifrado de extremo a extremo",
+"Can't decrypt audio from this person": "No se puede descifrar el audio de esta persona",
+"That invite no longer works. Ask the group for a new one.": "Esa invitación ya no funciona. Pídele una nueva al grupo.",
+"This room couldn't be end-to-end encrypted on this phone, so it didn't open. Open the group once, then try again.": "Esta sala no se pudo cifrar de extremo a extremo en este teléfono, así que no se abrió. Abre el grupo una vez y vuelve a intentarlo."
 }
