@@ -98,6 +98,7 @@ sealed class Screen(val route: String, val label: String) {
     object LiveRoom        : Screen("live_room?ct={ct}&cid={cid}&rid={rid}", "Live room")
     object HealthConnect   : Screen("health_connect", "Rings & watches")
     object Treadmill       : Screen("treadmill", "Treadmill")
+    object BpCuff          : Screen("bp_cuff", "Blood-pressure cuff")
     // Teen Mode's fourth tab: My Cycle for girls, Teen Body & Mind for boys.
     object TeenCycle       : Screen("teen_cycle", "My Cycle")
     object TeenBody        : Screen("teen_body", "Body & Mind")
@@ -656,6 +657,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 composable("symptom_severity") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.SeverityScreen(periodStarts = state.periodStarts + state.user.lastPeriodStart, onBack = { navController.popBackStack() }) } } }
                 composable("cycle_log") { SkyGlass { com.holysteps.app.ui.screens.CycleLockGate { com.holysteps.app.ui.screens.CycleLogScreen(onBack = { navController.popBackStack() }) } } }
                 composable("men_mood") { SkyGlass { com.holysteps.app.ui.screens.MenMoodScreen(faith = state.user.contentMode.isFaith, onBack = { navController.popBackStack() }, gender = state.user.gender, pregnant = state.user.cycleGoal == com.holysteps.app.data.CycleGoal.PREGNANT, age = state.user.birthYear.takeIf { it > 1900 }?.let { java.time.LocalDate.now().year - it }) } }
+                composable(Screen.BpCuff.route) { SkyGlass { com.holysteps.app.ui.screens.BloodPressureCuffScreen(onBack = { navController.popBackStack() }) } }
                 composable("blood_pressure") { SkyGlass { com.holysteps.app.ui.screens.BloodPressureScreen(state, onBack = { navController.popBackStack() }, onNavigate = { navController.navigate(it) }) } }
                 composable("numbers") { SkyGlass { com.holysteps.app.ui.screens.NumbersScreen(state, onBack = { navController.popBackStack() }) } }
                 composable("mind_tracks") { SkyGlass { com.holysteps.app.ui.screens.MindTracksScreen(state, onNavigate = go, onBack = { navController.popBackStack() }) } }

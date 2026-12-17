@@ -63,6 +63,7 @@ object FeatureSearch {
         Item("Bible studies", "61 studies read by Grace: baptism, tithing, prayer, grace, worry, marriage and more", "bible_studies", "📖", faith = true, keywords = "bible study studies lesson tithe tithing giving melchizedek baptism salvation prayer grace faith repentance communion church heaven forgiveness worry fear grief marriage"),
         Item("Bible stories for hard days", "Scripture stories read by Grace about anxiety, grief, burnout, divorce and more", "bible_hard_days", "📖", faith = true, keywords = "bible stories hard days anxiety grief burnout divorce postpartum women men hannah elijah"),
         Item("Blood pressure", "Log readings, see your averages, reminders and when to call the doctor", "blood_pressure", "❤️", keywords = "blood pressure bp hypertension systolic diastolic pulse heart pressure reading cuff"),
+        Item("Blood-pressure cuff", "Connect a Bluetooth cuff and save its readings", "bp_cuff", "❤️", keywords = "blood pressure cuff bluetooth omron connect pair monitor bp"),
         Item("Temperature & fever", "Log a temperature and see when to call the doctor", "temperature", "🌡️", keywords = "temperature fever thermometer hot sick feverish chills baby fever celsius fahrenheit"),
         Item("Headaches & migraines", "Log one and find what sets yours off", "headaches", "🧠", keywords = "headache migraine head pain aura triggers weather pressure"),
         Item("Christian music", "Worship music", "music", "🎶", keywords = "songs worship hymns", faith = true),

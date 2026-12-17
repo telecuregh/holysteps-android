@@ -15492,3 +15492,35 @@ Could not connect over Wi-Fi. Make sure the phone and treadmill are on the same 
 Connect by Bluetooth, Wi-Fi or an app
 Connect by Bluetooth, Wi-Fi or an app, or enter it yourself.
 Open Treadmill
+Blood-pressure cuff
+Connect a Bluetooth cuff and save its readings.
+Everything stays on your phone. HolySteps only reads from your cuff and never controls it.
+Ready. Put the cuff on and start a measurement on the cuff.
+Cuff pressure: {0} mmHg
+Find your cuff
+Switch the cuff on. If it has a Bluetooth or pairing button, press it. Then scan.
+Nearby devices is off for HolySteps. Allow it in Settings to find your cuff.
+Scan for cuffs
+No cuffs found. Switch the cuff on and keep it close. If it has a pairing button, press it. Some cuffs must be paired in your phone's Bluetooth settings first, and many allow only one connection, so close other apps that use it. A cuff that works only with its maker's own app cannot be found here: you can still type your readings in.
+Readings from your cuff
+You moved during this reading, so it may be off. Sit still and take it again.
+The cuff was loose. Fit it snugly on your bare upper arm and take it again.
+The cuff was not at heart level. Rest your arm at heart level and take it again.
+The cuff noticed an uneven pulse. If you see this often, tell your doctor.
+Saved to your blood-pressure log.
+This reading cannot be saved because the numbers are outside what a home cuff normally gives. Take it again.
+Save to my log
+Home readings help your doctor; they don't diagnose. In an emergency, call your local emergency number.
+Bluetooth cuff
+Have a cuff with Bluetooth? Connect it and its readings come straight here.
+Connect a cuff
+This phone has no Bluetooth Low Energy, which blood-pressure cuffs use. You can still type your readings in.
+Allow Nearby devices to find your cuff.
+Could not search for cuffs. Try again.
+That cuff is no longer in range. Search again.
+The cuff did not answer. Switch it on, put it in pairing mode if it has one, and try again.
+This device does not share blood-pressure readings over Bluetooth. Some cuffs only work with their own app: you can still type your readings in.
+The cuff did not accept the connection. Try pairing it in Bluetooth settings, then connect again.
+Could not connect. Switch the cuff on, put it in pairing mode if it has one, close other apps that use it, and try again.
+The cuff disconnected. Readings it sent are kept here until you leave this screen.
+The cuff disconnected before sending a reading. Connect again, then start a measurement.

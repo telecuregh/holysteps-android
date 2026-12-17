@@ -151,7 +151,7 @@ fun TreadmillScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
 // ── Pieces ───────────────────────────────────────────────────────────────────
 
 @Composable
-private fun ConnectCard(title: String, about: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun ConnectCard(title: String, about: String, content: @Composable ColumnScope.() -> Unit) {
     GlassCard(Modifier.fillMaxWidth()) {
         Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
         Spacer(Modifier.height(2.dp))
@@ -162,12 +162,12 @@ private fun ConnectCard(title: String, about: String, content: @Composable Colum
 }
 
 @Composable
-private fun Note(text: String, error: Boolean = false) {
+internal fun Note(text: String, error: Boolean = false) {
     Text(text, color = if (error) Color(0xFFF87171) else TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
 }
 
 @Composable
-private fun ActionButton(label: String, filled: Boolean = true, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun ActionButton(label: String, filled: Boolean = true, enabled: Boolean = true, onClick: () -> Unit) {
     val colors = if (filled) ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
         else ButtonDefaults.outlinedButtonColors(contentColor = GoldText)
     val shape = RoundedCornerShape(14.dp)
