@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -213,6 +214,7 @@ fun LocalPrivacyScreen(teen: Boolean, faith: Boolean, onSetWellness: () -> Unit,
                 Switch(checked = linkedOn, enabled = countsOn, onCheckedChange = { want -> if (want) LinkedUsage.askAgain(ctx) else LinkedUsage.switchOff(ctx); refresh++ })
             }
         }
+        if (!teen && !com.holysteps.app.data.KidsMode.active && linkedShown && linkedOn) LinkedNameField()
         Spacer(Modifier.height(6.dp))
         Text("Lock HolySteps", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Text(if (com.holysteps.app.data.AppLock.enabled(ctx)) "On." else "Off. Anyone who can unlock this phone can open HolySteps.", color = TextMuted, fontSize = 12.sp)
@@ -261,7 +263,41 @@ object LinkedUsageText {
     const val NEEDS_COUNTS = "Turn on usage counts first."
     const val SUPPORT_ID = "Support ID"
     const val SUPPORT_ID_SUB = "Share it with support so we can see what went wrong. It's random and isn't your name or device."
+    const val NAME_LABEL = "Name for support (optional)"
+    const val NAME_HELP = "Only you choose this. It is kept with your random Support ID so we can help you, until you delete it or turn this off."
+    const val NAME_ERROR = "Use 2 to 24 letters, numbers or spaces (. _ - ' are fine). No emails, links or long numbers."
+    const val NAME_SAVED = "Saved."
+    const val NAME_CLEARED = "Name cleared."
+    const val NAME_FAILED = "Couldn't save it. Check your connection and try again."
+    const val SAVE = "Save"
+    const val CLEAR = "Clear"
     const val COPIED = "Copied. Paste it in your message to support."
     /** [days] is how long the server keeps events (90 unless the owner sets less). */
-    fun notice(days: Int) = "To make the app experience better (fixing problems and deciding what to build next), HolySteps can send which screens and features you open, when, and any errors, tied to a random ID made on this phone. It never includes anything you write or log (no journal entries, health values, names, places or email). We keep it $days days, then only daily totals. You can turn it off anytime in Profile → Privacy, and Delete my account deletes it."
+    fun notice(days: Int) = "To make the app experience better (fixing problems and deciding what to build next), HolySteps can send which screens and features you open, when, and any errors, tied to a random ID made on this phone. It never includes anything you write or log (no journal entries, health values, places or email). If you choose to add a name for support, it is kept with the ID too. We keep it $days days, then only daily totals. You can turn it off anytime in Profile → Privacy, and Delete my account deletes it."
+}
+
+/** The optional "Name for support" under the linked switch: typed by the person, checked on the phone with the server's rules. */
+@Composable
+private fun LinkedNameField() {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val saved by LinkedUsage.name.collectAsState()
+    var text by remember(saved) { mutableStateOf(saved.orEmpty()) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var bad by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.material3.OutlinedTextField(text, { text = it.take(40); msg = null; bad = false }, label = { Text(LinkedUsageText.NAME_LABEL) },
+            singleLine = true, isError = bad, supportingText = { Text(if (bad) LinkedUsageText.NAME_ERROR else msg ?: LinkedUsageText.NAME_HELP) }, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { scope.launch {
+                when (LinkedUsage.saveName(ctx, text)) {
+                    LinkedUsage.NameResult.SAVED -> { bad = false; msg = LinkedUsageText.NAME_SAVED }
+                    LinkedUsage.NameResult.CLEARED -> { bad = false; msg = LinkedUsageText.NAME_CLEARED }
+                    LinkedUsage.NameResult.INVALID -> bad = true
+                    LinkedUsage.NameResult.UNAVAILABLE -> { bad = false; msg = LinkedUsageText.NAME_FAILED }
+                }
+            } }) { Text(LinkedUsageText.SAVE) }
+            OutlinedButton(onClick = { scope.launch { text = ""; LinkedUsage.saveName(ctx, ""); bad = false; msg = LinkedUsageText.NAME_CLEARED } }, enabled = saved != null || text.isNotEmpty()) { Text(LinkedUsageText.CLEAR) }
+        }
+    }
 }

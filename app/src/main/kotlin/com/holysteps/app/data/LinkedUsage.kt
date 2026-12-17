@@ -27,6 +27,7 @@ import java.security.SecureRandom
 object LinkedUsage {
     private const val PREFS = "linked_usage"
     private const val K_ID = "id"; private const val K_OK = "ok"; private const val K_OFF = "off"; private const val K_Q = "q"
+    private const val K_NAME = "name"
     private const val K_LAST = "last"; private const val K_SCR = "scr"; private const val K_SCR_AT = "scrAt"
     private const val CHECK_MS = 6 * 3600_000L
     private const val FLUSH_EVERY_MS = 5 * 60_000L
@@ -49,6 +50,9 @@ object LinkedUsage {
     private val _supportId = MutableStateFlow<String?>(null)
     /** The Support ID in groups of four, only while linked details are on. */
     val supportId: StateFlow<String?> = _supportId.asStateFlow()
+    private val _name = MutableStateFlow<String?>(null)
+    /** The name the person chose for support (kept only on this phone and with the ID on the server), or null. */
+    val name: StateFlow<String?> = _name.asStateFlow()
     private val _on = MutableStateFlow(false)
     val on: StateFlow<Boolean> = _on.asStateFlow()
 
@@ -75,6 +79,7 @@ object LinkedUsage {
         _switchShown.value = serverOn && adult && !kids
         val allowed = isAllowed(c)
         _on.value = allowed
+        _name.value = if (allowed) prefs(c).getString(K_NAME, null) else null
         _supportId.value = if (allowed) LinkedRules.supportId(prefs(c).getString(K_ID, null)) else null
     }
 
@@ -248,5 +253,26 @@ object LinkedUsage {
         p.edit().clear().apply()
         if (id != null) deleteRemote(id)
         recompute()
+    }
+
+    enum class NameResult { SAVED, CLEARED, INVALID, UNAVAILABLE }
+
+    /**
+     * Saves (or clears, with "") the optional name for support: POST v2/la/name {id, app, name}. Only for an adult who said OK
+     * with the switch on, and only what the person typed. 404 `off` hides the field; the name is never sent anywhere else.
+     */
+    suspend fun saveName(ctx: Context, raw: String): NameResult {
+        val check = LinkedRules.checkName(raw)
+        if (check is LinkedRules.NameCheck.Invalid) return NameResult.INVALID
+        if (!isAllowed(ctx)) return NameResult.UNAVAILABLE
+        val id = prefs(ctx).getString(K_ID, null) ?: return NameResult.UNAVAILABLE
+        val name = (check as? LinkedRules.NameCheck.Ok)?.name ?: ""
+        val r = runCatching { Net.post("v2/la/name", LinkedRules.namePayload(id, name).toString()) }.getOrNull() ?: return NameResult.UNAVAILABLE
+        return when {
+            r.code == 404 -> { serverOn = false; dropQueueOnly(); recompute(); NameResult.UNAVAILABLE }
+            r.code == 400 -> NameResult.INVALID
+            r.code in 200..299 -> { if (name.isEmpty()) prefs(ctx).edit().remove(K_NAME).apply() else prefs(ctx).edit().putString(K_NAME, name).apply(); recompute(); if (name.isEmpty()) NameResult.CLEARED else NameResult.SAVED }
+            else -> NameResult.UNAVAILABLE
+        }
     }
 }

@@ -15528,7 +15528,7 @@ Hide for today
 Short, encouraging messages on your home screen widget and at the top of Home, from the topics you pick. They're picked on this phone, and nothing is sent anywhere.
 Help us improve HolySteps
 Is it OK if HolySteps sends more detailed usage?
-To make the app experience better (fixing problems and deciding what to build next), HolySteps can send which screens and features you open, when, and any errors, tied to a random ID made on this phone. It never includes anything you write or log (no journal entries, health values, names, places or email). We keep it {0} days, then only daily totals. You can turn it off anytime in Profile → Privacy, and Delete my account deletes it.
+To make the app experience better (fixing problems and deciding what to build next), HolySteps can send which screens and features you open, when, and any errors, tied to a random ID made on this phone. It never includes anything you write or log (no journal entries, health values, places or email). If you choose to add a name for support, it is kept with the ID too. We keep it {0} days, then only daily totals. You can turn it off anytime in Profile → Privacy, and Delete my account deletes it.
 Screens and features I use
 On. Which screens and features you open, and when, tied to a random ID (not your name or device). Nothing you write or log.
 Off. Only the anonymous daily counts above, if they're on.
@@ -15550,3 +15550,8 @@ Never sold. Nothing is shared unless you choose to. Export or delete it anytime.
 We never sell your information.
 We don't sell or share your information.
 For your own motivation only: no real charge happens.
+Name for support (optional)
+Only you choose this. It is kept with your random Support ID so we can help you, until you delete it or turn this off.
+Use 2 to 24 letters, numbers or spaces (. _ - ' are fine). No emails, links or long numbers.
+Name cleared.
+Couldn't save it. Check your connection and try again.
