@@ -23,6 +23,7 @@ object FeatureSearch {
     private val FEATURES = listOf(
         Item("Walk", "Start a walk with a live map and pace coaching", "walk_session", "👣", keywords = "steps fitness run track map"),
         Item("Fitness", "Steps, goals and your week", "walk", "👣", keywords = "steps activity goal"),
+        Item("Treadmill", "Connect by Bluetooth, Wi-Fi or an app", "treadmill", "👣", keywords = "treadmill bluetooth wifi indoor walk run machine"),
         Item("Activity statistics", "Steps by week, month and year", "walk_stats", "📊", keywords = "stats history chart"),
         Item("Prayer Walk", "Pray as you walk", "prayer_walk", "🙏", keywords = "walk pray", faith = true),
         Item("Mindful Walk", "Calm prompts as you walk", "mindful_walk", "👣", keywords = "walk calm", faith = false),

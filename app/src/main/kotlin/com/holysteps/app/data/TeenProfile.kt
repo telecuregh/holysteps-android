@@ -72,7 +72,7 @@ object TeenProfile {
     val OPEN: Set<String> = setOf(
         "local_privacy", "app_lock", "imprint",
         "home", "walk", "faith", "profile", "onboarding", "devotional", "audio", "journal", "rewards", "prayer_list", "verses",
-        "prayer_walk", "mindful_walk", "walk_session", "walk_live", "walk_summary", "walk_stats", "journeys", "form_coach",
+        "prayer_walk", "mindful_walk", "walk_session", "walk_live", "treadmill", "walk_summary", "walk_stats", "journeys", "form_coach",
         "coach_routine", "trends", "sanctuary", "music", "music_mine", "music_hymns", "app_update", "legal", "how_it_works",
         "health_connect", "link_computer", "bring_data", "map_privacy", "outcome_journey", "search", "sleep", "bible",
         "bible_highlights", "weekly_report", "skin_journal", "wake_alarm", "pray_about", "sermon_notes", "morning_light",

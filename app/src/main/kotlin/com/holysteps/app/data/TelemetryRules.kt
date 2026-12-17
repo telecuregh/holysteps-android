@@ -62,7 +62,7 @@ object ScreenKeys {
         "sleep" to "sleep", "breath_pace" to "breathe",
         // Kids profiles are never named (COPPA, teen legal package §4.1): "kids" and "kids_mode" are OTHER.
         "spatial_sanctuary" to "sanctuary",
-        "walk_session" to "walk", "walk_live" to "walk", "walk_summary" to "walk", "walk_stats" to "walk", "step_milestone" to "walk", "walk_tracking" to "walk", "map_privacy" to "walk",
+        "walk_session" to "walk", "walk_live" to "walk", "treadmill" to "walk", "walk_summary" to "walk", "walk_stats" to "walk", "step_milestone" to "walk", "walk_tracking" to "walk", "map_privacy" to "walk",
         "prayer_walk" to "walk", "mindful_walk" to "walk", "journeys" to "journeys", "bible_walk" to "walk", "season" to "walk",
         "safety" to "walk", "adaptive_coach" to "fitness", "coach" to "workout", "coach_routine" to "workout",
         "strength_log" to "workout", "form_coach" to "form_coach", "programs" to "programs", "program" to "programs",

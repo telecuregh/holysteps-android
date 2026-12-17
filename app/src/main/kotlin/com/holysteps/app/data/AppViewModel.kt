@@ -2835,6 +2835,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Saves a treadmill session (Bluetooth, Wi-Fi, from another app, or typed) as a normal indoor walk, so it shows in the
+     * walk history, statistics and weekly active minutes. [creditSteps]: also add its estimated steps to today (a treadmill
+     * walk the phone did not feel, as "Log a Walk" does); never for a workout another app already counted. Calls [done] with
+     * whether it was written.
+     */
+    fun saveTreadmillSession(record: WalkRecord, creditSteps: Boolean, done: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = WalkFiles.save(getApplication(), record, emptyList())
+            if (ok) {
+                if (creditSteps && record.steps > 0) addTodaySteps(typedIn = true, recordUndo = true) { record.steps }
+                if (record.activeSec >= 60) completePrayerWalk(minutes = (record.activeSec / 60).coerceAtLeast(1), manualSteps = 0, prayer = false)
+            }
+            done(ok)
+        }
+    }
+
+    /**
      * Takes back the last walk added by hand today: its steps (from the day, the total, the history and the steps held
      * out of groups), its points, and the goal, streak and journey it reached, as they were before it.
      */

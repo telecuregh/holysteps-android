@@ -263,6 +263,27 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                 }
             }
 
+            // Treadmill: its own card so it is seen without hunting (Bluetooth, Wi-Fi, from an app, or typed in).
+            Spacer(Modifier.height(10.dp))
+            GlassCard(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp)
+                    .fillMaxWidth()
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open Treadmill") { onNavigate("treadmill") }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HarmonyIconBadge(icon = Icons.Outlined.Speed, tint = HarmonyRingBody, size = 40.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Treadmill", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                        Spacer(Modifier.height(3.dp))
+                        Text("Connect by Bluetooth, Wi-Fi or an app, or enter it yourself.", color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text("›", color = GoldText, fontSize = 26.sp)
+                }
+            }
+
             Spacer(Modifier.height(14.dp))
             // Step milestones with the research behind them (teens: their own, with no health figures).
             StepMilestoneLadder(state, onNavigate, Modifier.padding(horizontal = 20.dp))
@@ -308,6 +329,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
                 ToolItem(Icons.Default.SportsGymnastics, HarmonyRingBody, "Workouts",
                     "${libraryRoutines(null, state.user.gender, state.user.lifeStage, fitFaith, state.pregnancyWeekOrNull()).size} guided sessions with a coach's voice") { onNavigate("coach") },
                 ToolItem(Icons.Default.FitnessCenter, HarmonyRingBody, "Strength log", "Sets, reps, weight and your bests") { onNavigate("strength_log") },
+                ToolItem(Icons.Outlined.Speed, HarmonyRingBody, "Treadmill", "Connect by Bluetooth, Wi-Fi or an app") { onNavigate("treadmill") },
                 ToolItem(Icons.Default.Add, HarmonyRingMind, "Log a Walk", "Walked without your phone? Add it") { showManual = true },
                 ToolItem(Icons.Default.Psychology, HarmonyRingFaith, "Adaptive Coach", "Sleep and stress shape today's plan") { onNavigate("adaptive_coach") },
                 ToolItem(Icons.Default.Bolt, HarmonyPeachItalic, "Body energy", "How ready your body is today") { onNavigate("body") },
