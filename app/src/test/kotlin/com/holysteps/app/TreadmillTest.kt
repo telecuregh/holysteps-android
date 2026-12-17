@@ -25,7 +25,7 @@ class TreadmillTest {
             fun d(key: String, actual: Double?) { if (e.has(key)) assertEquals("$n $key", e.getDouble(key), actual!!, 0.001) else assertNull("$n $key", actual) }
             fun i(key: String, actual: Int?) { if (e.has(key)) assertEquals("$n $key", e.getInt(key), actual) else assertNull("$n $key", actual) }
             d("speedKmh", r.speedKmh); d("avgSpeedKmh", r.avgSpeedKmh); i("distanceM", r.distanceM); d("inclinePct", r.inclinePct); d("rampDeg", r.rampDeg)
-            d("posGainM", r.elevGainM); d("negGainM", r.elevLossM); d("paceMinPerKm", r.paceMinPerKm); i("energyKcal", r.energyKcal); i("energyPerHour", r.energyPerHour)
+            d("posGainM", r.elevGainM); d("negGainM", r.elevLossM); d("paceKmPerMin", r.paceKmPerMin); d("avgPaceKmPerMin", r.avgPaceKmPerMin); i("energyKcal", r.energyKcal); i("energyPerHour", r.energyPerHour)
             i("heartRate", r.heartRate); d("met", r.met); i("elapsedS", r.elapsedSec); i("remainingS", r.remainingSec); i("forceN", r.forceN); i("powerW", r.powerW)
         }
     }
