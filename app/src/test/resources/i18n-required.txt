@@ -15524,3 +15524,5 @@ The cuff did not accept the connection. Try pairing it in Bluetooth settings, th
 Could not connect. Switch the cuff on, put it in pairing mode if it has one, close other apps that use it, and try again.
 The cuff disconnected. Readings it sent are kept here until you leave this screen.
 The cuff disconnected before sending a reading. Connect again, then start a measurement.
+Hide for today
+Short, encouraging messages on your home screen widget and at the top of Home, from the topics you pick. They're picked on this phone, and nothing is sent anywhere.

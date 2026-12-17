@@ -15524,5 +15524,7 @@
   "The cuff did not accept the connection. Try pairing it in Bluetooth settings, then connect again.": "Il bracciale non ha accettato la connessione. Prova ad associarlo nelle impostazioni Bluetooth, poi collegati di nuovo.",
   "Could not connect. Switch the cuff on, put it in pairing mode if it has one, close other apps that use it, and try again.": "Impossibile collegarsi. Accendi il bracciale, mettilo in modalità di associazione se la prevede, chiudi le altre app che lo usano e riprova.",
   "The cuff disconnected. Readings it sent are kept here until you leave this screen.": "Il bracciale si è disconnesso. Le misurazioni inviate restano qui finché non esci da questa schermata.",
-  "The cuff disconnected before sending a reading. Connect again, then start a measurement.": "Il bracciale si è disconnesso prima di inviare una misurazione. Collegati di nuovo, poi avvia una misurazione."
+  "The cuff disconnected before sending a reading. Connect again, then start a measurement.": "Il bracciale si è disconnesso prima di inviare una misurazione. Collegati di nuovo, poi avvia una misurazione.",
+  "Hide for today": "Nascondi per oggi",
+  "Short, encouraging messages on your home screen widget and at the top of Home, from the topics you pick. They're picked on this phone, and nothing is sent anywhere.": "Messaggi brevi e incoraggianti nel widget della schermata Home e in cima alla scheda Home, sugli argomenti che scegli. Vengono scelti su questo telefono e non viene inviato nulla."
 }

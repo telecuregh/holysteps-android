@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -164,6 +165,27 @@ object Motivation {
         val app = ctx.applicationContext
         work.launch { runCatching { if (on) saveAndOfferWidget(app, true, topics) else save(app, false, topics) } }
     }
+
+    // ── The in-app card on Home: the same content, topics and settings as the widget; one message a day ──
+
+    private val CARD_DISMISSED_DAY = intPreferencesKey("motivation_card_dismissed_day")
+    fun cardDismissedDay(p: Preferences): Int? = p[CARD_DISMISSED_DAY]
+
+    /**
+     * The message for the Home card on local day [day] (the same epoch-day number the widget uses), or null when there is
+     * nothing to show: motivation off, no chosen topic allowed now (faith topics are dropped in Wellness mode), Teen Mode or
+     * a child's space (those keep their own Home), or the card was hidden for this [day]. Pure. The engine is the
+     * widget's: [MotivationContent.pick] with the day number, so every phone shows the same message that day.
+     */
+    fun cardMessage(content: MotivationContent?, on: Boolean, chosen: Set<String>, faith: Boolean, teen: Boolean, kids: Boolean,
+                    day: Int, dismissedDay: Int?): MotivationMessage? {
+        if (content == null || !on || chosen.isEmpty() || teen || kids || dismissedDay == day) return null
+        val topics = content.effectiveTopics(chosen, faith, teen)
+        return content.pick(topics, day.toLong())
+    }
+
+    /** Hides the card for [day]; it comes back tomorrow. Nothing leaves the phone. */
+    suspend fun dismissCard(ctx: Context, day: Int) { ctx.applicationContext.holyDataStore.edit { it[CARD_DISMISSED_DAY] = day } }
 
     /** What the setting row says: the chosen topics' names in the app's language, or "" when off. */
     fun summary(content: MotivationContent?, p: Preferences, faith: Boolean, teen: Boolean, appLanguage: String): String {
