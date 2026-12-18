@@ -52,7 +52,7 @@ class ComputerCopyGuardsTest {
     }
 
     @Test fun ownerPricesAndCoupleContents() {
-        val prices = mapOf(Plan.FAITH to (3.00 to 20.99), Plan.FITNESS to (3.00 to 22.99), Plan.CYCLE to (3.00 to 12.99), Plan.WELLNESS to (3.00 to 20.99))
+        val prices = mapOf(Plan.FAITH to (3.00 to 20.99), Plan.FITNESS to (3.00 to 22.99), Plan.CYCLE to (3.00 to 20.99), Plan.WELLNESS to (3.00 to 20.99))
         prices.forEach { (p, mo) ->
             assertEquals("$p monthly", mo.first, WebStore.planItem(p, WebStore.Term.MONTH).priceUsd, 0.001)
             assertEquals("$p yearly", mo.second, WebStore.planItem(p, WebStore.Term.YEAR).priceUsd, 0.001)

@@ -85,7 +85,7 @@ class FourPlansTest {
                 "complete_yearly" to WebStore.Live(39.99, 54.99),                     // a discount
                 "faith_monthly" to WebStore.Live(3.49, 3.49),                         // a raised price
                 "family_yearly" to WebStore.Live(59.99, 79.99, saleEndsAt = 1L),      // a discount that has ended
-                "cycle_yearly" to WebStore.Live(0.0, 12.99)))                         // not a real price: ignored
+                "cycle_yearly" to WebStore.Live(0.0, 20.99)))                         // not a real price: ignored
             val c = WebStore.complete(WebStore.Term.YEAR)
             assertEquals(39.99, c.priceUsd, 0.001)
             assertEquals(54.99, c.listUsd, 0.001)
@@ -99,7 +99,7 @@ class FourPlansTest {
             val fam = WebStore.FAMILY
             assertEquals(79.99, fam.priceUsd, 0.001)
             assertFalse(fam.onSale)
-            assertEquals(12.99, WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR).priceUsd, 0.001)
+            assertEquals(20.99, WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR).priceUsd, 0.001)
             assertEquals(10.00, WebStore.complete(WebStore.Term.MONTH).priceUsd, 0.001)
             // Lines written as sentences follow the website's prices too.
             assertEquals("Plans from \$3 a month", "Plans from ${WebStore.lowestMonthly().shortText} a month")
@@ -176,8 +176,8 @@ class FourPlansTest {
         assertEquals("faith_monthly", WebStore.planItem(Plan.FAITH, WebStore.Term.MONTH).id)
         assertEquals("wellness_yearly", WebStore.planItem(Plan.WELLNESS, WebStore.Term.YEAR).id)
         // The usual prices set in the admin console (no discounts): a month, then a year.
-        // Each plan has its own price now (Cycle's year costs less than Faith's or Wellness's).
-        val prices = mapOf(Plan.FAITH to (3.00 to 20.99), Plan.FITNESS to (3.00 to 22.99), Plan.CYCLE to (3.00 to 12.99), Plan.WELLNESS to (3.00 to 20.99))
+        // Each plan has its own price (Cycle's year is $20.99 since Dec 18, 2026, the same as Faith's and Wellness's).
+        val prices = mapOf(Plan.FAITH to (3.00 to 20.99), Plan.FITNESS to (3.00 to 22.99), Plan.CYCLE to (3.00 to 20.99), Plan.WELLNESS to (3.00 to 20.99))
         prices.forEach { (p, mY) ->
             assertEquals(p.name, mY.first, WebStore.planItem(p, WebStore.Term.MONTH).priceUsd, 0.001)
             assertEquals(p.name, mY.second, WebStore.planItem(p, WebStore.Term.YEAR).priceUsd, 0.001)
@@ -245,8 +245,8 @@ class FourPlansTest {
         // Faith + Fitness + Wellness: $64.97 apart.
         assertEquals("Or all four as Complete for \$66.99 a year, just \$2.02 more than these 3.",
             com.holysteps.app.ui.screens.completeVsApart(c, apart(Plan.FAITH, Plan.FITNESS, Plan.WELLNESS), 3))
-        // Faith + Cycle: $33.98 apart.
-        assertEquals("Or all four as Complete for \$66.99 a year, just \$33.01 more than these 2.",
+        // Faith + Cycle: $41.98 apart.
+        assertEquals("Or all four as Complete for \$66.99 a year, just \$25.01 more than these 2.",
             com.holysteps.app.ui.screens.completeVsApart(c, apart(Plan.FAITH, Plan.CYCLE), 2))
         assertEquals("Or all four as Complete for \$66.99 a year, the same as these 2 on their own.",
             com.holysteps.app.ui.screens.completeVsApart(66.99, 66.99, 2))

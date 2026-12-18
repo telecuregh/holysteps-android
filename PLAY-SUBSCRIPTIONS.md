@@ -5,12 +5,15 @@ are the US catalog prices; Play can convert them for other countries.
 
 | Product ID | Monthly | Yearly | Access |
 |---|---:|---:|---|
-| `plan_faith` | $6.99 | $49.99 | Faith |
-| `plan_fitness` | $8.99 | $59.99 | Fitness |
-| `plan_cycle` | $10.99 | $44.99 | Women's Wellness |
-| `plan_wellness` | $10.99 | $49.99 | Men's Wellness |
-| `plan_choose_two` | $12.99 | $79.99 | The two plans selected in HolySteps |
-| `plan_complete` | $14.99 | $99.99 | All four plans |
+| `plan_faith` | $3.00 | $20.99 | Faith |
+| `plan_fitness` | $3.00 | $22.99 | Fitness |
+| `plan_cycle` | $3.00 | $20.99 | Women's Wellness |
+| `plan_wellness` | $3.00 | $20.99 | Men's Wellness |
+| `plan_choose_two` | $6.00 | $39.99 | The two plans selected in HolySteps |
+| `plan_complete` | $10.00 | $66.99 | All four plans |
+
+These are the owner's prices (Dec 17, 2026; Cycle yearly $20.99 since Dec 18, 2026). They match `Plans.kt`, `WebStore.kt`
+and the server's `OWNER_PRICES`. The price a buyer is charged is the one set on each base plan in Play Console.
 
 The "Access" names are also the display names to use in Play Console (HolySteps is a faith, fitness and wellness app:
 never "Women's Health" / "Men's Health"). Product IDs stay as they are.
