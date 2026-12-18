@@ -11,11 +11,11 @@ class ConversionUiTest {
     private fun item(term: WebStore.Term, usd: Double) = WebStore.Item("x", "X", Plan.ALL, 1, term, usd)
 
     @Test fun yearlySavingComesFromRealPrices() {
-        assertEquals(44, savePercent(item(WebStore.Term.MONTH, 14.99), item(WebStore.Term.YEAR, 99.99)))   // Complete
-        assertEquals(65, savePercent(item(WebStore.Term.MONTH, 10.99), item(WebStore.Term.YEAR, 44.99)))   // Cycle
-        assertEquals(44, savePercent(item(WebStore.Term.MONTH, 8.99), item(WebStore.Term.YEAR, 59.99)))    // Fitness
-        assertEquals(62, savePercent(item(WebStore.Term.MONTH, 10.99), item(WebStore.Term.YEAR, 49.99)))   // Wellness
-        assertEquals(40, savePercent(item(WebStore.Term.MONTH, 6.99), item(WebStore.Term.YEAR, 49.99)))    // Faith
+        assertEquals(44, savePercent(item(WebStore.Term.MONTH, 10.00), item(WebStore.Term.YEAR, 66.99)))   // Complete
+        assertEquals(63, savePercent(item(WebStore.Term.MONTH, 3.00), item(WebStore.Term.YEAR, 12.99)))   // Cycle
+        assertEquals(36, savePercent(item(WebStore.Term.MONTH, 3.00), item(WebStore.Term.YEAR, 22.99)))    // Fitness
+        assertEquals(41, savePercent(item(WebStore.Term.MONTH, 3.00), item(WebStore.Term.YEAR, 20.99)))   // Wellness
+        assertEquals(41, savePercent(item(WebStore.Term.MONTH, 3.00), item(WebStore.Term.YEAR, 20.99)))    // Faith
         assertNull(savePercent(item(WebStore.Term.MONTH, 5.0), item(WebStore.Term.YEAR, 60.0)))
     }
 

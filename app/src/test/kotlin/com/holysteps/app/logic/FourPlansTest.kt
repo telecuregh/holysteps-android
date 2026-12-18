@@ -83,9 +83,9 @@ class FourPlansTest {
         try {
             WebStore.applyLive(mapOf(
                 "complete_yearly" to WebStore.Live(39.99, 54.99),                     // a discount
-                "faith_monthly" to WebStore.Live(6.49, 6.49),                         // a raised price
+                "faith_monthly" to WebStore.Live(3.49, 3.49),                         // a raised price
                 "family_yearly" to WebStore.Live(59.99, 79.99, saleEndsAt = 1L),      // a discount that has ended
-                "cycle_yearly" to WebStore.Live(0.0, 29.99)))                         // not a real price: ignored
+                "cycle_yearly" to WebStore.Live(0.0, 12.99)))                         // not a real price: ignored
             val c = WebStore.complete(WebStore.Term.YEAR)
             assertEquals(39.99, c.priceUsd, 0.001)
             assertEquals(54.99, c.listUsd, 0.001)
@@ -93,22 +93,22 @@ class FourPlansTest {
             assertEquals(27, c.percentOff)
             assertEquals("\$39.99 (was \$54.99, save 27%)", c.priceLabel)
             val f = WebStore.planItem(Plan.FAITH, WebStore.Term.MONTH)
-            assertEquals(6.49, f.priceUsd, 0.001)
+            assertEquals(3.49, f.priceUsd, 0.001)
             assertFalse(f.onSale)
-            assertEquals("\$6.49", f.priceLabel)
+            assertEquals("\$3.49", f.priceLabel)
             val fam = WebStore.FAMILY
             assertEquals(79.99, fam.priceUsd, 0.001)
             assertFalse(fam.onSale)
-            assertEquals(29.99, WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR).priceUsd, 0.001)
-            assertEquals(14.99, WebStore.complete(WebStore.Term.MONTH).priceUsd, 0.001)
+            assertEquals(12.99, WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR).priceUsd, 0.001)
+            assertEquals(10.00, WebStore.complete(WebStore.Term.MONTH).priceUsd, 0.001)
             // Lines written as sentences follow the website's prices too.
-            assertEquals("Plans from \$6.49 a month", "Plans from ${WebStore.lowestMonthly().shortText} a month")
+            assertEquals("Plans from \$3 a month", "Plans from ${WebStore.lowestMonthly().shortText} a month")
             // The free week's reminder names no price (CX quick wins, Dec 10): it says when the week ends instead.
             assertFalse(PlanReminder.text("soon", PlanReminder.TRIAL, 1_800_000_000_000L).second.contains("$"))
         } finally {
             WebStore.applyLive(emptyMap())
         }
-        assertEquals(99.99, WebStore.complete(WebStore.Term.YEAR).priceUsd, 0.001)
+        assertEquals(66.99, WebStore.complete(WebStore.Term.YEAR).priceUsd, 0.001)
         assertFalse(PlanReminder.text("soon", PlanReminder.TRIAL, 1_800_000_000_000L).second.contains("$"))
     }
 
@@ -177,53 +177,53 @@ class FourPlansTest {
         assertEquals("wellness_yearly", WebStore.planItem(Plan.WELLNESS, WebStore.Term.YEAR).id)
         // The usual prices set in the admin console (no discounts): a month, then a year.
         // Each plan has its own price now (Cycle's year costs less than Faith's or Wellness's).
-        val prices = mapOf(Plan.FAITH to (6.99 to 49.99), Plan.FITNESS to (7.99 to 59.99), Plan.CYCLE to (6.99 to 29.99), Plan.WELLNESS to (6.99 to 49.99))
+        val prices = mapOf(Plan.FAITH to (3.00 to 20.99), Plan.FITNESS to (3.00 to 22.99), Plan.CYCLE to (3.00 to 12.99), Plan.WELLNESS to (3.00 to 20.99))
         prices.forEach { (p, mY) ->
             assertEquals(p.name, mY.first, WebStore.planItem(p, WebStore.Term.MONTH).priceUsd, 0.001)
             assertEquals(p.name, mY.second, WebStore.planItem(p, WebStore.Term.YEAR).priceUsd, 0.001)
             assertFalse(p.name, WebStore.planItem(p, WebStore.Term.YEAR).onSale)
         }
-        assertEquals("\$59.99", WebStore.planItem(Plan.FITNESS, WebStore.Term.YEAR).priceText)
+        assertEquals("\$22.99", WebStore.planItem(Plan.FITNESS, WebStore.Term.YEAR).priceText)
         assertEquals(listOf("complete_monthly", "complete_yearly", "complete_2yr"), WebStore.COMPLETE.map { it.id })
-        assertEquals(listOf(14.99, 99.99, 179.99), WebStore.COMPLETE.map { it.priceUsd })
-        assertEquals(149.99, WebStore.COUPLE.priceUsd, 0.001)
+        assertEquals(listOf(10.00, 66.99, 119.99), WebStore.COMPLETE.map { it.priceUsd })
+        assertEquals(99.99, WebStore.COUPLE.priceUsd, 0.001)
         assertEquals(2, WebStore.COUPLE.seats)
-        assertEquals(179.99, WebStore.FAMILY.priceUsd, 0.001)
+        assertEquals(119.99, WebStore.FAMILY.priceUsd, 0.001)
         assertEquals(6, WebStore.FAMILY.seats)
         // Church: 10, 15, 25, 80 or 100 people (bigger: Upgrade from the church page, or contact us).
         assertEquals(listOf(10, 15, 25, 80, 100), WebStore.CHURCH.map { it.seats })
-        assertEquals(listOf(897.60, 1346.40, 2244.00, 7180.80, 8976.00), WebStore.CHURCH.map { it.priceUsd })
-        assertEquals("\$8,976.00", ChurchUpgrade.money(Math.round(WebStore.CHURCH.last().priceUsd * 100)))
+        assertEquals(listOf(598.80, 898.20, 1497.00, 4790.40, 5988.00), WebStore.CHURCH.map { it.priceUsd })
+        assertEquals("\$5,988.00", ChurchUpgrade.money(Math.round(WebStore.CHURCH.last().priceUsd * 100)))
         assertEquals(18, WebStore.ALL_ITEMS.map { it.id }.toSet().size)
         assertEquals(279.96, WebStore.SEPARATE_APPS_TOTAL, 0.001)
     }
 
-    /** Church: $7.48 a person a month, billed yearly ($89.76 a person a year), at every size and for every extra seat. */
+    /** Church: $4.99 a person a month, billed yearly ($59.88 a person a year), at every size and for every extra seat. */
     @Test fun churchPricesForAnySize() {
-        assertEquals(89_760L, WebStore.churchYearCents(10))
-        assertEquals(134_640L, WebStore.churchYearCents(15))
-        assertEquals(224_400L, WebStore.churchYearCents(25))
-        assertEquals(718_080L, WebStore.churchYearCents(80))
-        assertEquals(897_600L, WebStore.churchYearCents(100))
-        assertEquals(89_760L, WebStore.churchYearCents(5))                        // under 10: the 10-person price
-        assertEquals(107_712L, WebStore.churchYearCents(12))
-        assertEquals(179_520L, WebStore.churchYearCents(20))
-        assertEquals(448_800L, WebStore.churchYearCents(50))
-        assertEquals(807_840L, WebStore.churchYearCents(90))
-        assertEquals(906_576L, WebStore.churchYearCents(101))
-        assertEquals(1_795_200L, WebStore.churchYearCents(200))
-        assertEquals(8_976_000L, WebStore.churchYearCents(1000))
-        // From 10 people up, every size is exactly $89.76 a person a year.
-        (10..1000).forEach { assertEquals("$it", it * 8_976L, WebStore.churchYearCents(it)) }
-        assertEquals(748L, WebStore.CHURCH_SEAT_MONTH_CENTS)
+        assertEquals(59_880L, WebStore.churchYearCents(10))
+        assertEquals(89_820L, WebStore.churchYearCents(15))
+        assertEquals(149_700L, WebStore.churchYearCents(25))
+        assertEquals(479_040L, WebStore.churchYearCents(80))
+        assertEquals(598_800L, WebStore.churchYearCents(100))
+        assertEquals(59_880L, WebStore.churchYearCents(5))                        // under 10: the 10-person price
+        assertEquals(71_856L, WebStore.churchYearCents(12))
+        assertEquals(119_760L, WebStore.churchYearCents(20))
+        assertEquals(299_400L, WebStore.churchYearCents(50))
+        assertEquals(538_920L, WebStore.churchYearCents(90))
+        assertEquals(604_788L, WebStore.churchYearCents(101))
+        assertEquals(1_197_600L, WebStore.churchYearCents(200))
+        assertEquals(5_988_000L, WebStore.churchYearCents(1000))
+        // From 10 people up, every size is exactly $59.88 a person a year.
+        (10..1000).forEach { assertEquals("$it", it * 5_988L, WebStore.churchYearCents(it)) }
+        assertEquals(499L, WebStore.CHURCH_SEAT_MONTH_CENTS)
         // Every size sold above costs what churchYearCents says, and bigger never costs less.
         WebStore.CHURCH.forEach { assertEquals(it.name, Math.round(it.priceUsd * 100), WebStore.churchYearCents(it.seats)) }
         (1..1000).zipWithNext().forEach { (a, b) -> assertTrue("$a→$b", WebStore.churchYearCents(b) >= WebStore.churchYearCents(a)) }
-        // Moving up from the church page: 100 people and up, $89.76 a person.
-        assertEquals(8_976L, ChurchUpgrade.SEAT_CENTS)
+        // Moving up from the church page: 100 people and up, $59.88 a person.
+        assertEquals(5_988L, ChurchUpgrade.SEAT_CENTS)
         assertEquals(listOf(200, 300, 400, 500, 600, 700, 800, 900, 1000), ChurchUpgrade.options(100))
-        assertEquals(2_692_800L, ChurchUpgrade.yearCents(300))
-        assertEquals("\$26,928.00", ChurchUpgrade.money(ChurchUpgrade.yearCents(300)))
+        assertEquals(1_796_400L, ChurchUpgrade.yearCents(300))
+        assertEquals("\$17,964.00", ChurchUpgrade.money(ChurchUpgrade.yearCents(300)))
         ChurchUpgrade.SIZES.forEach { assertEquals(it * ChurchUpgrade.SEAT_CENTS, ChurchUpgrade.yearCents(it)) }
     }
 
@@ -233,23 +233,25 @@ class FourPlansTest {
         assertEquals("\$1,000", WebStore.sentencePrice(1000.0))
         assertEquals("\$70.99", WebStore.sentencePrice(70.99))
         assertEquals("\$300.60", WebStore.sentencePrice(300.6))
-        assertEquals(6.99, WebStore.lowestMonthly().priceUsd, 0.001)
-        assertEquals("\$6.99", WebStore.lowestMonthly().shortText)
-        assertEquals("\$99.99", WebStore.complete(WebStore.Term.YEAR).shortText)
+        assertEquals(3.00, WebStore.lowestMonthly().priceUsd, 0.001)
+        assertEquals("\$3", WebStore.lowestMonthly().shortText)
+        assertEquals("\$66.99", WebStore.complete(WebStore.Term.YEAR).shortText)
     }
 
     /** The setup card's Complete line reads right whichever is cheaper (each plan has its own price). */
     @Test fun setupCompleteLineReadsRight() {
         fun apart(vararg p: Plan) = p.sumOf { WebStore.planItem(it, WebStore.Term.YEAR).priceUsd }
         val c = WebStore.complete(WebStore.Term.YEAR).priceUsd
-        // Faith + Fitness + Wellness: $159.97 apart.
-        assertEquals("Or all four as Complete for \$99.99 a year, \$59.98 less than these 3 on their own.",
+        // Faith + Fitness + Wellness: $64.97 apart.
+        assertEquals("Or all four as Complete for \$66.99 a year, just \$2.02 more than these 3.",
             com.holysteps.app.ui.screens.completeVsApart(c, apart(Plan.FAITH, Plan.FITNESS, Plan.WELLNESS), 3))
-        // Faith + Cycle: $79.98 apart.
-        assertEquals("Or all four as Complete for \$99.99 a year, just \$20.01 more than these 2.",
+        // Faith + Cycle: $33.98 apart.
+        assertEquals("Or all four as Complete for \$66.99 a year, just \$33.01 more than these 2.",
             com.holysteps.app.ui.screens.completeVsApart(c, apart(Plan.FAITH, Plan.CYCLE), 2))
-        assertEquals("Or all four as Complete for \$99.99 a year, the same as these 2 on their own.",
-            com.holysteps.app.ui.screens.completeVsApart(99.99, 99.99, 2))
+        assertEquals("Or all four as Complete for \$66.99 a year, the same as these 2 on their own.",
+            com.holysteps.app.ui.screens.completeVsApart(66.99, 66.99, 2))
+        assertEquals("Or all four as Complete for \$66.99 a year, \$33.01 less than these 3 on their own.",
+            com.holysteps.app.ui.screens.completeVsApart(66.99, 100.0, 3))
     }
 
     @Test fun nextEndIsTheSoonestStillToCome() {

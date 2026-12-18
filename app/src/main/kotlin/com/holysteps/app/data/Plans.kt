@@ -80,7 +80,7 @@ enum class PlanTier(
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // The four plans (1.4.3 on). Faith, Fitness, Cycle and Wellness are each sold on their own on the website; Complete is
-// all four, Family is Complete for 6 people, and Church & groups is Complete for 10 or more ($7.48 a person a month,
+// all four, Family is Complete for 6 people, and Church & groups is Complete for 10 or more ($4.99 a person a month,
 // billed yearly). Outside the US the Google Play build sells the four plans and Complete through Play Billing
 // (billing/PlayPlans.kt), at the same US prices; Play converts them to local currency. Each plan keeps its own end
 // date on the account (faithEndsAt, fitnessEndsAt, cycleEndsAt, wellnessEndsAt), and the app reads them alongside the
@@ -114,25 +114,25 @@ enum class Plan(
         listOf("Kindness walk map: a good wish for each place you pass", "Bedtime stories and wind-downs, for you and your kids",
             "The full Stillness library: every session and soundscape",
             "Every walking journey", "Every guided plan"),
-        6.99, 49.99),
+        3.00, 20.99),
     FITNESS("fitness", "Fitness", "Fitness", "👣", "Move with purpose", "Move with purpose",
         listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans with warm-up and cool-down",
             "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Heart insights from your ring or watch"),
         listOf("Adaptive Coach that learns your week", "Camera Form Coach for your reps", "Guided walk plans with warm-up and cool-down",
             "Walk check: a coaching note on every walk", "Commitment challenges, backed by your card if you like", "Heart insights from your ring or watch"),
-        7.99, 59.99),
+        3.00, 22.99),
     CYCLE("cycle", "Women's Wellness", "Women's Wellness", "🌸", "For women — know your body and your season", "For women — know your body and your season",
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Wellness Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
         listOf("Every cycle phase insight", "Skin journal patterns through your cycle", "Cycle report to share with your doctor", "Partner coaching",
             "Life and Wellness Trends with 90-day charts", "Weekly whole-person report: what really helps you", BABY_LINE, BODY_LINE),
-        6.99, 29.99),
+        3.00, 12.99),
     WELLNESS("wellness", "Wellness", "Wellness", "💚", "Strength and wellness for every stage", "Strength and wellness for every stage",
         listOf("Your whole men's wellness plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Wellness Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
             "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", BABY_LINE, BODY_LINE),
         listOf("Your whole men's wellness plan: every move, meal and mindset idea, each day", "Partner coaching: deeper guidance to support your partner through every phase", "Life and Wellness Trends with 90-day charts", "Weekly whole-person report: what really helps you", "Sleep and heart insights from your ring or watch",
             "Calm check, sleep sounds and breathing insights: what calms you most and how your nights compare", BABY_LINE, BODY_LINE),
-        6.99, 49.99);
+        3.00, 20.99);
 
     fun nameFor(faith: Boolean): String = if (faith) displayName else calmName
     fun taglineFor(faith: Boolean): String = if (faith) tagline else calmTagline

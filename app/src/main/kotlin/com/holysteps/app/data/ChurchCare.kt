@@ -314,8 +314,8 @@ object PastorCare {
 
 // ── Church plan sizes ─────────────────────────────────────────────────────────────────────────────────────────────
 
-/** A church moves up from its church page to 100, 200 … 1,000 people. Every size is $7.48 a person a month, billed
- *  yearly ($89.76 a person a year; $8,976.00 for 100): see WebStore.churchYearCents, which matches the server's
+/** A church moves up from its church page to 100, 200 … 1,000 people. Every size is $4.99 a person a month, billed
+ *  yearly ($59.88 a person a year; $5,988.00 for 100): see WebStore.churchYearCents, which matches the server's
  *  storeCore.ts. */
 object ChurchUpgrade {
     /** A person a year at every size a church can move up to here (all 100 or more). */
