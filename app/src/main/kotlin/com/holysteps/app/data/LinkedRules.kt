@@ -37,7 +37,8 @@ object LinkedRules {
         "form_coach_used", "program_day", "cycle_opened", "wellness_opened", "trends_opened", "journal_opened", "freedom_opened", "baby_opened",
         "community_opened", "group_opened", "group_posted", "group_joined", "prayer_wall_opened", "prayer_wall_posted", "duel_played", "league_opened",
         "walk_safety_opened", "live_room_joined", "faith_family_opened", "ai_request", "ai_on_device", "backup_made", "backup_restored", "web_linked",
-        "paywall_viewed", "purchase_made", "purchase_restored")
+        "paywall_viewed", "purchase_made", "purchase_restored",
+        "today_open", "today_word_done", "today_walk_done", "today_care_done", "today_complete", "today_upsell_shown", "today_upsell_tap")
     val EV_KINDS: Set<String> = setOf("open", "use", "first", "lock", "plans", "checkout", "buy", "err", "slow", "fail", "step", "ckplan", "buyplan")
     val LINKED_EVENTS: Set<String> = setOf("screen", "session_start", "error_shown", "paywall_hit", "upgrade", "health_area_opened")
     fun knownEvent(n: String) = n in COUNTERS || n in EV_KINDS || n in LINKED_EVENTS

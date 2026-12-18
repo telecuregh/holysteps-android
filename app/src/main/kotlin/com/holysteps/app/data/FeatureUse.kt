@@ -56,6 +56,8 @@ object FeatureUse {
         "group_opened", "group_posted", "group_joined", "prayer_wall_opened", "prayer_wall_posted", "duel_played",
         "league_opened", "walk_safety_opened", "live_room_joined", "faith_family_opened", "ai_request", "ai_on_device",
         "backup_made", "backup_restored", "web_linked", "paywall_viewed", "purchase_made", "purchase_restored",
+        // The Today card (TODAY-SPEC.md): fixed ids only, never which verse, tip or thought.
+        "today_open", "today_word_done", "today_walk_done", "today_care_done", "today_complete", "today_upsell_shown", "today_upsell_tap",
     )
 
     /** Wellness areas: at most once a day each (0/1), never a count of opens and never anything inside them. */

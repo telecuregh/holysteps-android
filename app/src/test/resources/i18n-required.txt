@@ -15565,3 +15565,94 @@ Gift
 A gift from {0}.
 Your account is still being set up. Make sure you're online, wait a moment, and try again.
 This account can't redeem codes.
+Word
+Thought
+Care
+Day complete
+Sunday sample
+Set from your last 7 days
+Today's walk
+Fewer minutes
+More minutes
+General wellness tips, not medical advice. Check with a doctor about health concerns.
+1 day in a row
+Drink a glass of water before your next coffee or tea.
+Step outside for two minutes of daylight this morning.
+Roll your shoulders back and take five slow breaths.
+Add one fruit or vegetable to your next meal.
+Stand up and stretch for a minute every hour you sit.
+Put your phone down for the first ten minutes of a meal.
+Pick a time to wind down tonight and set it now.
+Send a short, kind message to someone you care about.
+Take the stairs once today if they are an option for you.
+Write down one thing that went well today.
+Loosen your jaw, drop your shoulders and unclench your hands.
+Eat one meal today slowly, without a screen.
+Tidy one small spot: a desk, a bag or a shelf.
+Spend five quiet minutes with no screen before bed.
+Short night? Keep today gentle and give yourself an early night.
+After a short night, get some daylight early and skip caffeine late in the day.
+Tired today? Take a short walk and wind down early tonight.
+Period days: go easy, keep warm and drink water through the day.
+Rest counts today. A slow walk or a light stretch is plenty.
+Keep meals simple and regular today, and give yourself an early night.
+A good week to try something a little new.
+Feeling brighter? Plan this week's walks while the energy is here.
+A good week to build a routine: the same walk time, three days running.
+Mid-cycle: enjoy a longer walk today if it feels good.
+Drink water through the day, and move in a way you enjoy.
+A good day to connect: walk with a friend or call someone.
+The days before a period can feel heavier. Keep plans light and be kind to yourself.
+Regular meals and an easy walk are a good fit for these days.
+Wind down a little earlier tonight. Rest is part of the plan.
+Period days: take it easy, keep warm and drink water. If they are hard, tell a trusted adult.
+A slow walk or a light stretch is enough today.
+Keep what you use for your period in your bag, and get an early night.
+A good week for sport or a longer walk. Questions about your cycle? Ask a trusted adult.
+Feeling good? Try something new this week, or walk with a friend.
+A good week for a simple routine: water, a walk and a regular bedtime.
+Mid-cycle: move in a way you enjoy. A trusted adult is a good person to ask about changes.
+Drink water through the day and eat regular meals.
+A good day to get outside with a friend.
+The days before a period can feel heavier. That is common. Go gently.
+Feeling low or tired before a period? Talk to a trusted adult and rest a bit more.
+Wind down early tonight: screens off, lights low.
+Small steps, taken daily, go a long way.
+You don't have to do it all today. Just the next thing.
+A short walk can change the shape of a whole day.
+Rest is not time lost. It is part of the work.
+Begin where you are, with what you have.
+Progress is quiet. Notice it anyway.
+One slow breath is a good place to start.
+Be as patient with yourself as you are with a friend.
+What you do most days matters more than what you do some days.
+Slow is still forward.
+Today is a fresh page. Write one good line.
+You can start again at any hour.
+Give your attention to one thing at a time.
+A calm morning is built the night before.
+Kind words cost little and carry far.
+Look up from the screen. The day is bigger than it.
+Done gently is still done.
+Energy follows movement. Take the first step.
+You are allowed to go at your own pace.
+Notice one good thing before the day ends.
+A habit is a promise kept in small pieces.
+The best plan is the one you will keep.
+Make room for quiet today, even five minutes.
+Strong days are built on ordinary ones.
+Ask for help early. It is a strength.
+Let today be enough.
+Fresh air is a good reset.
+Finish one small thing and let that be a win.
+Your body carries you every day. Thank it with a walk.
+A restful night is a gift to tomorrow.
+Fitness sets your walk from your own week.
+With Faith, listen to each day's passage right here.
+Women's Wellness adds phase-matched care.
+Complete fits all three steps to you.
+{0} of 3 done
+Suggested: {0} min
+Your choice: {0} min
+Day {0} of your devotional
+Day {0} of your reading plan

@@ -61,7 +61,7 @@ sealed class Screen(val route: String, val label: String) {
     object PrayerWalk  : Screen("prayer_walk", "Prayer Walk")
     object MindfulWalk : Screen("mindful_walk", "Mindful Walk")
     object WalkSession : Screen("walk_session", "Walk")
-    object WalkLive    : Screen("walk_live?go={go}&venue={venue}&plan={plan}&prayer={prayer}", "Walk")
+    object WalkLive    : Screen("walk_live?go={go}&venue={venue}&plan={plan}&prayer={prayer}&mins={mins}&pace={pace}", "Walk")
     object WalkSummary : Screen("walk_summary/{id}", "Walk summary")
     object WalkStats   : Screen("walk_stats", "Activity statistics")
     object Journeys    : Screen("journeys", "Journeys")
@@ -556,13 +556,18 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                         androidx.navigation.navArgument("go") { type = androidx.navigation.NavType.StringType; defaultValue = "0" },
                         androidx.navigation.navArgument("venue") { type = androidx.navigation.NavType.StringType; defaultValue = "" },
                         androidx.navigation.navArgument("plan") { type = androidx.navigation.NavType.StringType; defaultValue = "" },
-                        androidx.navigation.navArgument("prayer") { type = androidx.navigation.NavType.StringType; defaultValue = "0" }
+                        androidx.navigation.navArgument("prayer") { type = androidx.navigation.NavType.StringType; defaultValue = "0" },
+                        // From the Today card: the day's walk in minutes and its pace, shown as the target on the setup screen.
+                        androidx.navigation.navArgument("mins") { type = androidx.navigation.NavType.StringType; defaultValue = "0" },
+                        androidx.navigation.navArgument("pace") { type = androidx.navigation.NavType.StringType; defaultValue = "" }
                     )
                 ) { entry ->
                     SkyGlass { WalkLiveScreen(vm, state, autoStart = entry.arguments?.getString("go") == "1",
                         presetVenue = entry.arguments?.getString("venue").orEmpty(),
                         presetPlan = entry.arguments?.getString("plan").orEmpty(),
                         presetPrayer = entry.arguments?.getString("prayer") == "1",
+                        targetMinutes = entry.arguments?.getString("mins")?.toIntOrNull()?.coerceIn(0, 120) ?: 0,
+                        targetPace = entry.arguments?.getString("pace").orEmpty(),
                         onFinished = { id -> navController.navigate("walk_summary/$id") { popUpTo(Screen.WalkLive.route) { inclusive = true } } },
                         onBack = { navController.popBackStack() }, onOpenSafety = { go(Screen.Safety.route) }, onOpenTreadmill = { go(Screen.Treadmill.route) }) }
                 }

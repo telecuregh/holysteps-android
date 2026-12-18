@@ -416,6 +416,9 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             }
         }
 
+        // Today: the day's three steps (Word or Thought, Walk, Care), first on Home. Never in a Kids Profile.
+        TodayPlanCard(state, onNavigate, onSeePlans = { viewModel.showPaywall(it) })
+
         StepTrackingNotice(state, onNavigate, Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
 
         // ── Home, the same as the iPhone (HomeView.swift): only what this person does. Right now, what they usually do

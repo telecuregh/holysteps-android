@@ -330,6 +330,8 @@ fun TeenHomeScreen(state: AppState, onNavigate: (String) -> Unit, onToggleVerse:
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 16.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             TeenHomeHeader(if (name.isNotBlank()) "Hi, $name" else "Hi there", onTeenMode = { onNavigate("teen_mode") })
+            // Today's three steps, with the teen tip list. No plans line in Teen Mode (TodayPlan.buildToday), so nothing to buy.
+            TodayPlanCard(state, onNavigate, onSeePlans = {})
             if (faith) {
                 val verse = TeenHome.verseOfDay(today.toEpochDay())
                 val place = TeenHome.place(verse.reference)

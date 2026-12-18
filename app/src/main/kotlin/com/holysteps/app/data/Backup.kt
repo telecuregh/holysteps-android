@@ -188,6 +188,8 @@ object Backup {
         LegacyArchive.PREFS,
         // Walking-streak badges and step pledges earned before patent design-around P2 (kept for good).
         LegacyStreakBadges.PREFS,
+        // The Today card's ticks and streak (done flags per day; never which verse, tip or thought).
+        TodayStore.FILE,
         // Left out on purpose: what belongs to this phone or this install (step_guard, step_trust, trust_report, route_seal,
         // push_registry, hs_update, play_updates, update_check, hs_home, health_connect, site_block_watch, content_keys,
         // plan_overrides, feature_use, env_log, my_music, sermon_audio, duel_alerts' topic sign-up), to the account on the

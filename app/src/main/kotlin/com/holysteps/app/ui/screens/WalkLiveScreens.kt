@@ -116,7 +116,10 @@ fun WalkLiveScreen(
     presetPlan: String = "",
     presetPrayer: Boolean = false,
     onOpenSafety: () -> Unit = {},
-    onOpenTreadmill: () -> Unit = {}
+    onOpenTreadmill: () -> Unit = {},
+    /** From the Today card: today's walk in minutes (0 = none) and its pace ("easy" or "steady"), shown as the target. */
+    targetMinutes: Int = 0,
+    targetPace: String = ""
 ) {
     val ctx = LocalContext.current
     val live by WalkLive.live.collectAsState()
@@ -165,7 +168,7 @@ fun WalkLiveScreen(
 
     Column(Modifier.fillMaxSize().background(BgDark)) {
         if (live.started) RecordingView(live, state, onBack, onOpenSafety)
-        else SetupView(viewModel, state, startError, onBack, presetVenue, presetPlan, presetPrayer, onOpenSafety, onOpenTreadmill) { r -> startWithLocation(r) }
+        else SetupView(viewModel, state, startError, onBack, presetVenue, presetPlan, presetPrayer, onOpenSafety, onOpenTreadmill, targetMinutes, targetPace) { r -> startWithLocation(r) }
     }
 }
 
@@ -206,6 +209,8 @@ private fun SetupView(
     presetVenue: String, presetPlan: String, presetPrayer: Boolean,
     onOpenSafety: () -> Unit,
     onOpenTreadmill: () -> Unit,
+    targetMinutes: Int = 0,
+    targetPace: String = "",
     onStart: (WalkStart) -> Unit
 ) {
     // A workout that opens the recorder can say where and how; a locked plan is never preselected for someone who cannot use it.
@@ -236,6 +241,17 @@ private fun SetupView(
             }
         }
         Spacer(Modifier.height(18.dp))
+
+        // From the Today card: the day's walk as the target (the recorder itself is unchanged; the card ticks the step
+        // when today's recorded walking reaches it).
+        if (targetMinutes > 0) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text(TodayContent.TODAYS_WALK, color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("$targetMinutes min", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                if (targetPace == "easy" || targetPace == "steady") Text(TodayContent.paceLine(targetPace), color = TextMuted, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+        }
 
         // Where
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
