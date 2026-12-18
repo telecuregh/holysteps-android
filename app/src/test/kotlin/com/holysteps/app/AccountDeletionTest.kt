@@ -18,18 +18,40 @@ class AccountDeletionTest {
         ?: File("app/src/main/kotlin/com/holysteps/app/$path")).readText()
 
     @Test fun serverAnswers() {
-        assertEquals(Outcome.DELETED, AccountDeletion.outcome(200, "deleted", filed = true))
-        assertEquals(Outcome.FINISHING, AccountDeletion.outcome(202, "finishing", filed = true))
-        assertEquals(Outcome.RECORDED, AccountDeletion.outcome(202, "recorded", filed = true))
-        assertEquals(Outcome.FINISHING, AccountDeletion.outcome(200, null, filed = true))
+        assertEquals(Outcome.DELETED, AccountDeletion.outcome(200, "deleted"))
+        assertEquals(Outcome.FINISHING, AccountDeletion.outcome(202, "finishing"))
+        assertEquals(Outcome.RECORDED, AccountDeletion.outcome(202, "recorded"))
+        assertEquals(Outcome.FINISHING, AccountDeletion.outcome(200, null))
     }
 
-    @Test fun olderServerOrNoAnswerFallsBackToTheFiledRequest() {
-        assertEquals(Outcome.RECORDED, AccountDeletion.outcome(404, null, filed = true))
-        assertEquals(Outcome.RECORDED, AccountDeletion.outcome(503, null, filed = true))
-        assertEquals(Outcome.RECORDED, AccountDeletion.outcome(null, null, filed = true))
-        assertEquals(Outcome.FAILED, AccountDeletion.outcome(null, null, filed = false))
-        assertEquals(Outcome.FAILED, AccountDeletion.outcome(401, null, filed = false))
+    /** The server files the request itself: without its 2xx nothing changed, so the phone keeps the account and its
+     *  data (an earlier build erased the phone after a local stub said "filed"). */
+    @Test fun noAnswerOrRefusalChangesNothing() {
+        for (c in listOf(null, 401, 404, 410, 429, 503)) assertEquals("$c", Outcome.FAILED, AccountDeletion.outcome(c, null))
+        val src = src("data/AccountDeletion.kt")
+        assertFalse(src.contains("requestAccountDeletion"))
+        assertFalse(src.contains("filed"))
+    }
+
+    /** Signed in with the account's own Firebase ID token; once the server took it, signed out and the account pass gone. */
+    @Test fun usesTheFirebaseTokenThenSignsOutAndForgetsTheAccountPass() {
+        val src = src("data/AccountDeletion.kt")
+        assertTrue(src.contains("FirebaseGate.currentUser()?.getIdToken(false)"))
+        assertTrue(src.contains("\"Authorization\", \"Bearer \$idToken\""))
+        val forget = src.substringAfter("private suspend fun forgetAccount()")
+        assertTrue(forget.contains("FirebaseGate.auth(ctx)?.signOut()"))
+        assertTrue(forget.contains("AccountPass.forget(ctx)"))
+        // Only after a 2xx.
+        val req = src.substringAfter("fun request(uid: String)").substringBefore("private suspend fun forgetAccount()")
+        assertTrue(req.indexOf("if (!signsOut(o))") in 0 until req.indexOf("forgetAccount()"))
+    }
+
+    /** Reachable: Profile › Your data, not behind Teen Mode or a Kids Profile check that would hide it from an account. */
+    @Test fun reachableInProfile() {
+        val profile = src("ui/screens/ProfileScreen.kt")
+        val yourData = profile.substringAfter("SectionHeader(\"Your data\")").substringBefore("Spacer(Modifier.height(100.dp))")
+        assertTrue(yourData.contains("\"Delete my account\""))
+        assertTrue(yourData.contains("showDeleteDialog = true"))
     }
 
     @Test fun signsOutOnlyOnceTheRequestIsOnRecord() {

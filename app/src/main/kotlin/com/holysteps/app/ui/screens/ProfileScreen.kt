@@ -119,7 +119,6 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
     var showSupportReport    by remember { mutableStateOf(false) }
     if (showSupportReport) SupportReportDialog(state) { showSupportReport = false }
     val deletion by AccountDeletion.status.collectAsState()
-    LaunchedEffect(state.firebaseUid) { AccountDeletion.refresh(state.firebaseUid) }
 
     if (showDeleteDialog) {
         DeleteAccountDialog(
@@ -130,7 +129,8 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             onManageSubscriptions = {
                 runCatching { profileContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(AccountDeletion.PLAY_SUBSCRIPTIONS_URL))) }
             },
-            // Once the request is on record: signed out, and HolySteps' data on this phone erased (the app closes).
+            // Once the server has taken it (already signed out, account pass forgotten): HolySteps' data on this phone
+            // is erased (the app closes).
             onErase = { com.holysteps.app.data.Account.signOutAndErase(profileContext) }
         )
     }
