@@ -36,20 +36,20 @@
       "lines": 11,
       "lines_changed": 11,
       "note": "Translated by Claude (AI) as localizer against the same style guide. A native speaker's in-app check is still advised for these lines."
-      },
-      {
+    },
+    {
       "name": "payment wording (owner decision 2026-12-16): neutral international/virtual-card line, no country names",
       "lines": 1,
       "lines_changed": 1,
       "note": "Translated by Claude (AI) as localizer against the same style guide. A native speaker's in-app check is still advised for this line."
-      },
-      {
+    },
+    {
       "name": "wording fixes found while testing the web app (lines added or corrected after the review)",
       "lines": 8,
       "lines_changed": 8,
       "note": "Wellness wording (Rewards tagline, Your Year card, Fitness setup choice, Morning calm, the Wellness level 'Regular'), matching the web app's Spanish. Book names and Save are pinned in the glossary's shortLabels. Translated and corrected by Claude (AI) as localizer against the same style guide. A native speaker's in-app check is still advised for these lines."
-      },
-      {
+    },
+    {
       "name": "Live Rooms end-to-end encryption and invite revocation (owner decisions 2026-12-17): lock label, can't-decrypt notice, room-not-encrypted refusal, invite-no-longer-works message",
       "lines": 4,
       "lines_changed": 4,
@@ -101,6 +101,12 @@
       "name": "Choose 2: plan card, picker and legal line",
       "lines": 6,
       "lines_changed": 6,
+      "note": "Machine-written by Claude (AI) as localizer against the same style guide; not reviewed by a human specialist. A native speaker's in-app check is still advised for these lines."
+    },
+    {
+      "name": "Accounts back (owner decision 2026-12-17): account set-up line, code refused for a banned account, Gift label, sponsor line",
+      "lines": 4,
+      "lines_changed": 4,
       "note": "Machine-written by Claude (AI) as localizer against the same style guide; not reviewed by a human specialist. A native speaker's in-app check is still advised for these lines."
     }
   ],

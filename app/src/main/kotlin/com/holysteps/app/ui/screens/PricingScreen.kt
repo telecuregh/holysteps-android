@@ -200,7 +200,7 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
             colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
         ) { Text("See plans", color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
         Spacer(Modifier.height(10.dp))
-        Text(
+        if (com.holysteps.app.data.RedeemEntry.shown(kids = com.holysteps.app.data.KidsMode.active)) Text(
             "Have a license key or QR code?", color = HarmonyAccent, fontSize = 14.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clickable { showRedeem = true }.padding(vertical = 8.dp)
         )

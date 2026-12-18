@@ -28,7 +28,11 @@ import java.util.concurrent.TimeUnit
 class RelayWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext
-        if (com.holysteps.app.data.TeenMode.isTeen || com.holysteps.app.data.KidsMode.active) return Result.success()
+        if (com.holysteps.app.data.KidsMode.active) return Result.success()
+        // The account's granted plans, on the same schedule as the purchase checks below (Teen Mode too: no relay).
+        if (com.holysteps.app.data.EntitlementGate.recheckDue(com.holysteps.app.data.AccountPass.checkedAt(app), com.holysteps.app.data.PlanClock.now(), cameOnline = false))
+            runCatching { com.holysteps.app.data.AccountPass.refresh(app) }
+        if (com.holysteps.app.data.TeenMode.isTeen) return Result.success()
         RelayApi.appContext = app
         val n = runCatching { RelayGroups.syncAll(app) }.getOrDefault(0)
         runCatching { com.holysteps.app.data.EntStore.renewGrants(app) }

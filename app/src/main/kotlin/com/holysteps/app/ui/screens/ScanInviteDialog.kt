@@ -50,7 +50,7 @@ fun ScanInviteDialog(onRoute: (String) -> Unit, onGiftCode: (String) -> Unit, on
     fun go(value: String) {
         when (val r = ScanInvite.read(value)) {
             is ScannedCode.Invite -> onRoute(r.route)
-            is ScannedCode.Gift -> onGiftCode(r.code)
+            is ScannedCode.Gift -> if (com.holysteps.app.data.RedeemEntry.shown(kids = com.holysteps.app.data.KidsMode.active)) onGiftCode(r.code) else error = "We don't recognize that code. Check it with the person who sent it."
             is ScannedCode.Unprefixed -> { choose = r.code; error = "" }
             ScannedCode.Unknown -> error = "We don't recognize that code. Check it with the person who sent it."
         }
@@ -80,7 +80,8 @@ fun ScanInviteDialog(onRoute: (String) -> Unit, onGiftCode: (String) -> Unit, on
                     Text("What is this code for?", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                         OutlinedButton(onClick = { InviteLinks.validate(c, "safety")?.let { onRoute(InviteLinks.route(it)) } }, modifier = Modifier.weight(1f)) { Text("Safety circle", fontSize = 12.sp) }
-                        OutlinedButton(onClick = { onGiftCode(c) }, modifier = Modifier.weight(1f)) { Text("Gift code", fontSize = 12.sp) }
+                        if (com.holysteps.app.data.RedeemEntry.shown(kids = com.holysteps.app.data.KidsMode.active))
+                            OutlinedButton(onClick = { onGiftCode(c) }, modifier = Modifier.weight(1f)) { Text("Gift code", fontSize = 12.sp) }
                     }
                 }
             }

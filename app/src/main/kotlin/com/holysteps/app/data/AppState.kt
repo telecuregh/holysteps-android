@@ -738,6 +738,9 @@ data class AppState(
     // cycle/health data). duelRating is the local cache of the Scripture
     // Memory Duels Elo-style rating; the authoritative copy lives in Firestore.
     val firebaseUid: String = "",
+    /** This install's HolySteps account (Firebase uid; FirebaseGate.ensureSignedIn). Shown as "Account ID" so the
+     *  admin console can grant access to it. Blank until it exists, and in a Kids Profile. */
+    val accountUid: String = "",
     val firebaseDisplayName: String = "",
     val duelRating: Int = 1000,
     val leagueTier: Int = DEFAULT_LEAGUE_TIER,

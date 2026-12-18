@@ -738,6 +738,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // Back online: ask Play and Google again; the online answer always overrides what is cached (EntitlementGate).
                 if (online && EntitlementGate.recheckDue(EntStore.lastPlayCheck(app), PlanClock.now(), cameOnline = true))
                     viewModelScope.launch { runCatching { billingManager.restorePurchases(explicit = false) } }
+                // The account's granted plans follow the same re-check rule (AccountPass, kept apart from purchases).
+                if (online && EntitlementGate.recheckDue(AccountPass.checkedAt(app), PlanClock.now(), cameOnline = true))
+                    viewModelScope.launch { runCatching { AccountPass.refresh(app.applicationContext) } }
             }
         }
 
@@ -941,6 +944,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         viewModelScope.launch { billingManager.restorePurchases(explicit = false) }
                     }
                 }
+        }
+
+        // The HolySteps account (owner decision, Dec 17): every install has one, made now if the first start couldn't
+        // make it; then the plans granted to it (admin console, license codes) come down as their own pass.
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            val user = runCatching { FirebaseGate.ensureSignedIn(ctx) }.getOrNull()
+            if (user != null) {
+                _state.update { it.copy(accountUid = user.uid) }
+                runCatching { AccountPass.refresh(ctx) }
+            }
         }
 
         // Firebase anonymous identity — as soon as a UID is available, seed a
@@ -4684,13 +4698,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 is LicenseRedeemResult.WrongAccount -> _state.update { it.copy(licenseRedeeming = false, licenseRedeemMessage = "This key was issued to a different account, so it can't be used here. Ask HolySteps for a key for this account.") }
                 // Firebase refused or failed (often its security rules, or a profile not created yet): let the HolySteps
                 // server check the code and switch it on instead, and say exactly why if it can't.
+                // A license for the HolySteps account (owner decision, Dec 17): the server redeems it onto the account,
+                // then the account's plans come down as their own pass (AccountPass), apart from any purchase.
                 is LicenseRedeemResult.Error -> {
-                    val message = when (val r = WebCheckout.redeemLicense(code)) {
+                    val redeemed = WebCheckout.redeemLicense(code)
+                    if (redeemed is WebCheckout.ServerRedeem.Applied) runCatching { AccountPass.refresh(getApplication()) }
+                    val message = when (val r = redeemed) {
                         is WebCheckout.ServerRedeem.Applied -> when {
                             r.already -> "This code is already on for your account."
                             r.activeUntil > 0 -> "Your plan is on until ${longDate(r.activeUntil)}. 🎉"
                             else -> "Full access unlocked! 🎉"
-                        }
+                        } + (if (!r.already && r.sponsorName.isNotBlank()) "\nA gift from ${r.sponsorName}." else "")
                         is WebCheckout.ServerRedeem.Refused -> when (r.reason) {
                             "revoked" -> "That code is no longer valid."
                             "expired" -> "That code has expired."
@@ -4705,7 +4723,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         is WebCheckout.ServerRedeem.Offline -> "You're offline. Connect to the internet and try again."
                         is WebCheckout.ServerRedeem.Failed -> r.message
                     }
-                    _state.update { it.copy(licenseRedeeming = false, licenseRedeemMessage = message, showPaywall = if (message.endsWith("🎉")) false else it.showPaywall) }
+                    val on = redeemed is WebCheckout.ServerRedeem.Applied && !redeemed.already
+                    _state.update { it.copy(licenseRedeeming = false, licenseRedeemMessage = message, showPaywall = if (on) false else it.showPaywall) }
                 }
             }
         }

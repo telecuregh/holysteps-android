@@ -65,7 +65,7 @@ class LocalOnlyTest {
         }
     }
 
-    /** No code outside the one-time move sends a sign-in, a push token or a device id. */
+    /** Sign-ins go only to the account's own calls; no push token or device id anywhere. */
     @Test fun noSignInPushOrDeviceIdInTheApp() {
         val allowedBearer = setOf("LocalOnlyMigration.kt", "ComputerLink.kt")
         val files = mainDir().walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
@@ -76,7 +76,8 @@ class LocalOnlyTest {
         assertTrue("sign-in senders: $bearer", bearer.all { it in setOf("Account.kt", "AccountDeletion.kt", "Entitlements.kt", "WebCheckout.kt", "WebStakes.kt", "PlanClaim.kt", "Recovery.kt", "Vault.kt", "TeenMode.kt", "Referral.kt", "InstallAttribution.kt", "TrustReporter.kt") })
         for (f in files) {
             val t = f.readText()
-            assertFalse("${f.name} starts an anonymous sign-in", t.contains("signInAnonymously("))
+            // Owner decision (Dec 17): every install has an account, made in one place only.
+            if (f.name != "FirebaseGate.kt") assertFalse("${f.name} starts an anonymous sign-in", t.contains("signInAnonymously("))
             assertFalse("${f.name} uses push", t.contains("FirebaseMessaging"))
             assertFalse("${f.name} sends an account id to Play", t.contains("setObfuscatedAccountId("))
         }
@@ -343,14 +344,14 @@ class LocalOnlyTest {
         assertEquals(LocalOnlyMigration.Export.RETRY, LocalOnlyMigration.exportOutcome(null, ""))
         assertEquals(LocalOnlyMigration.Export.RETRY, LocalOnlyMigration.exportOutcome(503, ""))
         val m = src("data/LocalOnlyMigration.kt")
-        // Purged: sign out, mark done, one notice; nothing on the phone is touched.
+        // Purged: mark done, one notice; nothing on the phone is touched, and the account stays signed in (Dec 17).
         val purged = m.substringAfter("private suspend fun finishPurged").substringBefore("\n    }\n")
-        assertTrue(purged.contains("signOutForGood(app)") && purged.contains("K_DONE, true") && purged.contains("PURGED_NOTICE"))
-        assertFalse(purged.contains("delete") || purged.contains("forget"))
-        // The server copy is deleted only after the phone's copy is confirmed.
-        val run = m.substringAfter("suspend fun run(").substringBefore("private suspend fun signOutForGood")
-        assertTrue(run.indexOf("confirm(app)") < run.indexOf("deleteOnServer(t)"))
-        assertTrue(run.indexOf("\"exported\", true") < run.indexOf("deleteOnServer(t)"))
+        assertTrue(purged.contains("K_DONE, true") && purged.contains("PURGED_NOTICE"))
+        assertFalse(purged.contains("delete") || purged.contains("forget") || purged.contains("signOut"))
+        // Owner decision (Dec 17): accounts are back, so the move never deletes the account or signs it out.
+        val run = m.substringAfter("suspend fun run(").substringBefore("fun memoryOnlyFirestore")
+        assertTrue(run.indexOf("\"exported\", true") < run.indexOf("confirm(app)"))
+        assertFalse(run.contains("deleteOnServer") || run.contains("v2/migrate/delete") || run.contains("signOut"))
         assertEquals("Your old online copy was removed when HolySteps moved to on-device storage. Everything on this phone is kept.", LocalOnlyMigration.PURGED_NOTICE)
     }
 

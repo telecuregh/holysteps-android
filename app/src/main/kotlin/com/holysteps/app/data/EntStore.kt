@@ -128,7 +128,9 @@ object EntStore {
         val best = answers.values.filterNotNull().filter { it.pass != null && it.entitled }.maxByOrNull { it.passExp }
         if (best != null) ContentPass.put(ctx, best.pass!!, best.passExp)
         else if (owned.isEmpty() || answers.values.any { it != null && !it.onDevice && !it.entitled }) ContentPass.forget(ctx)
-        if (st.ends.values.none { it > now }) ContentKeys.clear(ctx)   // plan ended or refused: drop the content key
+        // Plan ended or refused: drop the content key, unless a plan from another source (an account grant, a seat,
+        // the free week) still runs. The account's grant is never touched here.
+        if (st.ends.values.none { it > now } && LocalAccount.read(ctx).let { s -> Plan.entries.none { s.end(it) > now } }) ContentKeys.clear(ctx)
         answers.values.firstNotNullOfOrNull { it?.ownerCert }?.let { e.putString("ownerCert", it) }
         if (owned.isEmpty()) e.remove("ownerCert")
         e.commit()
@@ -259,11 +261,18 @@ object EntStore {
         j.optString("pass").ifBlank { null }?.let { ContentPass.put(ctx, it, j.optLong("passExp")) }
     }
 
-    /** "Redeem a code": a seat invite from a Family or Couple payer. Other codes no longer exist. */
+    /** Pure: what [Error.message] says when a code is for the account (license/redeem on the server). */
+    const val ON_ACCOUNT = "account"
+
+    /**
+     * "Redeem a code": a seat invite from a Family or Couple payer joins the seat here. Any other code is a license for
+     * the HolySteps account: [LicenseRedeemResult.Error] with [ON_ACCOUNT] sends it to the server (WebCheckout.redeemLicense,
+     * then AccountPass.refresh).
+     */
     suspend fun redeemPass(ctx: Context, raw: String): LicenseRedeemResult {
         val t = raw.trim()
         if (com.holysteps.app.firebase.SealedGroups.parseInvite(t, "SEAT") != null) return joinSeat(ctx, t)
-        return LicenseRedeemResult.NotFound
+        return LicenseRedeemResult.Error(ON_ACCOUNT)
     }
 }
 
@@ -279,10 +288,14 @@ object ContentPass {
     fun put(ctx: Context, pass: String, exp: Long) { p(ctx).edit().putString("pass", pass).putLong("exp", exp).apply() }
     fun forget(ctx: Context) { p(ctx).edit().clear().apply() }
 
-    /** The cached pass, if it is still good for at least ten minutes. Safe on any thread. */
+    /**
+     * The cached pass, if it is still good for at least ten minutes: a purchase's or seat's first, else the account's
+     * own ([AccountPass], kept in its own slot so a Play check never drops it). Safe on any thread.
+     */
     fun cached(ctx: Context): String? {
         val pr = p(ctx)
         return pr.getString("pass", null)?.takeIf { pr.getLong("exp", 0L) - System.currentTimeMillis() > 600_000L }
+            ?: AccountPass.cachedPass(ctx)
     }
 
     /** A pass for this phone's plans (asked for again when it runs out), or null without a plan or a connection. */
@@ -296,6 +309,8 @@ object ContentPass {
             EntStore.verifyPlay(ctx, o.optString("token"))?.let { a -> if (a.pass != null) { put(ctx, a.pass, a.passExp); return a.pass } }
         }
         EntStore.refreshMember(ctx)
+        cached(ctx)?.let { return it }
+        if (AccountPass.active(ctx)) AccountPass.refresh(ctx)
         return cached(ctx)
     }
 

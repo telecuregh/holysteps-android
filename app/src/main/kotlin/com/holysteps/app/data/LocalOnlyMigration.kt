@@ -2,7 +2,6 @@ package com.holysteps.app.data
 
 import android.content.Context
 import android.util.Log
-import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
@@ -26,10 +25,10 @@ import java.net.URL
  *  2. It is written into the phone's encrypted stores (LocalAccount, RelayGroups) and read back to confirm it is there.
  *     Each group gets its relay mailbox (the same secret, the next epoch, so every member who updates lands in the same
  *     one) and a snapshot for the others.
- *  3. Only then is the server asked to delete the account and everything under it (POST /api/account/delete), and the
- *     phone signs out of Firebase for good. Nothing is deleted before step 2 is confirmed; a failure anywhere leaves the
- *     server copy in place and tries again at the next launch. Plans are never dropped: the plan ends are kept here, and
- *     Google Play purchases are restored from Play (Restore Purchases).
+ *  3. The move is marked done. Owner decision (Dec 17): accounts are back, so the account is no longer deleted and the
+ *     phone stays signed in (the admin console grants access to it; codes redeem onto it). A failure anywhere tries
+ *     again at the next launch. Plans are never dropped: the plan ends are kept here, and Google Play purchases are
+ *     restored from Play (Restore Purchases).
  */
 object LocalOnlyMigration {
     private const val TAG = "LocalOnlyMigration"
@@ -41,6 +40,9 @@ object LocalOnlyMigration {
 
     private fun p(ctx: Context) = com.holysteps.app.data.SealedPrefs.of(ctx, FILE)
     fun done(ctx: Context): Boolean = p(ctx).getBoolean(K_DONE, false)
+
+    /** A brand-new account is being made on this phone (FirebaseGate.ensureSignedIn): there is no old one to move. */
+    fun noOldAccount(ctx: Context) { if (!done(ctx)) p(ctx).edit().putBoolean(K_DONE, true).commit() }
 
     /** Pure: what the export answer means. 410 (or an empty export) = the server already holds nothing. Tested. */
     enum class Export { SAVED, PURGED, RETRY }
@@ -67,7 +69,7 @@ object LocalOnlyMigration {
         // Firebase is opened only for a phone an older version left signed in (FirebaseGate); a fresh install never is.
         val persisted = FirebaseGate.hasPersistedUser(java.io.File(app.applicationInfo.dataDir, "shared_prefs"))
         if (!persisted) { p(app).edit().putBoolean(K_DONE, true).apply(); return Step.NOT_NEEDED }
-        if (!FirebaseGate.needed(app)) return Step.NOT_NEEDED   // a Kids Profile or Teen Mode: later
+        if (!FirebaseGate.needed(app) || TeenMode.isTeen) return Step.NOT_NEEDED   // a Kids Profile or Teen Mode: later
         val user = FirebaseGate.currentUser(app)
         if (user == null) { p(app).edit().putBoolean(K_DONE, true).apply(); return Step.NOT_NEEDED }
         val uid = user.uid
@@ -95,10 +97,8 @@ object LocalOnlyMigration {
             p(app).edit().putBoolean(K_PULLED, true).commit()
         }
         if (!confirm(app)) return Step.PULLED
-        // 3. Delete on the server, then sign out of Firebase for good.
-        val code = token?.let { t -> runCatching { deleteOnServer(t) }.getOrNull() } ?: return Step.PULLED
-        if (code !in 200..299 && code != 410 && code != 401 && code != 403) return Step.PULLED
-        signOutForGood(app)
+        // 3. Owner decision (Dec 17): accounts are back. The account stays signed in and is never deleted here: the
+        //    admin console grants access to it and license codes redeem onto it (AccountPass). Only the move is done.
         p(app).edit().putBoolean(K_DONE, true).putString("notice", MOVED_NOTICE).putLong("at", System.currentTimeMillis()).commit()
         return Step.DONE
     }
@@ -116,15 +116,8 @@ object LocalOnlyMigration {
         }
     }
 
-    private suspend fun signOutForGood(app: Context) {
-        if (!FirebaseGate.isOpen) return   // never opened in this process: nothing to sign out of
-        runCatching { FirebaseAuth.getInstance().signOut() }
-        runCatching { FirebaseFirestore.getInstance().terminate().await(); FirebaseFirestore.getInstance().clearPersistence().await() }
-    }
-
-    /** The server copy is already gone: everything on the phone stays, the old sign-in goes, one notice, done. */
+    /** The server copy is already gone: everything on the phone stays, the account stays signed in, one notice, done. */
     private suspend fun finishPurged(app: Context): Step {
-        signOutForGood(app)
         p(app).edit().putBoolean(K_DONE, true).putString("notice", PURGED_NOTICE).commit()
         return Step.DONE
     }
@@ -137,8 +130,8 @@ object LocalOnlyMigration {
     }.getOrDefault(false)
 
     /**
-     * The only requests in the app that carry a sign-in (server src/localOnly/migrate.ts): one to download everything the
-     * server held for the account, one to delete it all. Returns (code, body).
+     * The one-time download of everything the server held for the account (server src/localOnly/migrate.ts). Returns
+     * (code, body).
      */
     private fun bearerPost(path: String, idToken: String): Pair<Int, String> {
         val c = URL("https://holysteps.org/holysteps/api/$path").openConnection() as HttpURLConnection
@@ -152,8 +145,6 @@ object LocalOnlyMigration {
             return code to body
         } finally { c.disconnect() }
     }
-
-    private fun deleteOnServer(idToken: String): Int = bearerPost("v2/migrate/delete", idToken).first
 
     // ── Pulling ──────────────────────────────────────────────────────────────
 

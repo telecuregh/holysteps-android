@@ -601,7 +601,8 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                 accentColor = PurpleLight,
                 onClick = { showScanInvite = true }
             )
-            SettingsItem(
+            // Codes redeem onto the HolySteps account (Teen Mode too); never in a Kids Profile.
+            if (com.holysteps.app.data.RedeemEntry.shown(kids = com.holysteps.app.data.KidsMode.active)) SettingsItem(
                 emoji = "🎁",
                 title = "Redeem a code",
                 value = "Gift or access code",
@@ -610,17 +611,17 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             )
             // The account this phone is signed in to. An admin needs it to give access to the right account (a
             // reinstall starts a new one), so it can be read here and copied in one tap.
-            if (state.firebaseUid.isNotBlank()) {
+            if (state.accountUid.isNotBlank() && !com.holysteps.app.data.KidsMode.active) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 SettingsItem(
                     emoji = "🆔",
                     title = "Account ID",
-                    value = state.firebaseUid.take(12) + "… · tap to copy",
+                    value = state.accountUid.take(12) + "… · tap to copy",
                     accentColor = TextMuted,
                     onClick = {
                         runCatching {
                             ctx.getSystemService(android.content.ClipboardManager::class.java)
-                                ?.setPrimaryClip(android.content.ClipData.newPlainText("HolySteps account ID", state.firebaseUid))
+                                ?.setPrimaryClip(android.content.ClipData.newPlainText("HolySteps account ID", state.accountUid))
                             android.widget.Toast.makeText(ctx, com.holysteps.app.i18n.tr("Account ID copied. Send it to HolySteps to have access added to this account."), android.widget.Toast.LENGTH_LONG).show()
                         }
                     }
@@ -1454,9 +1455,12 @@ private fun PlanEndItems(state: AppState, running: Set<com.holysteps.app.data.Pl
     val faith = state.user.contentMode.isFaith
     val fmt = java.text.SimpleDateFormat("MMMM d, yyyy", java.util.Locale.US)
     val all = com.holysteps.app.data.Plan.entries
-    fun value(end: Long): String {
+    // A plan granted to the account (admin console or a license code) says "Gift", never that it was paid for.
+    val acct = remember(ends) { runCatching { com.holysteps.app.data.LocalAccount.read(context) }.getOrNull() }
+    fun gift(p: com.holysteps.app.data.Plan) = acct != null && com.holysteps.app.data.AccountPass.isGift(acct, p)
+    fun value(end: Long, gift: Boolean = false): String {
         val left = com.holysteps.app.data.WebStore.daysLeft(end, now) ?: 0
-        return "Until ${fmt.format(java.util.Date(end))} · $left day${if (left == 1) "" else "s"} left"
+        return (if (gift) "Gift · " else "") + "Until ${fmt.format(java.util.Date(end))} · $left day${if (left == 1) "" else "s"} left"
     }
     val warn = Warning
     val gold = GoldPrimary
@@ -1464,11 +1468,11 @@ private fun PlanEndItems(state: AppState, running: Set<com.holysteps.app.data.Pl
     if (running.containsAll(com.holysteps.app.data.Plan.ALL) && all.map { ends[it] }.distinct().size == 1) {
         val end = ends[com.holysteps.app.data.Plan.FAITH]
         val trial = com.holysteps.app.data.FreeWeek.isFreeWeekEnd(state.user.trialUsedAt, end)
-        SettingsItem(emoji = "👑", title = if (trial) "Free week: all four plans" else "Complete: all four plans", value = value(end), accentColor = color(end), onClick = onRenew)
+        SettingsItem(emoji = "👑", title = if (trial) "Free week: all four plans" else "Complete: all four plans", value = value(end, !trial && all.all { gift(it) }), accentColor = color(end), onClick = onRenew)
     } else {
         // The other spouse's plan (Cycle for him, Wellness for her) isn't listed: it's theirs to use.
         all.filter { it in running && !state.user.planIsForOthers(it) }.forEach { p ->
-            SettingsItem(emoji = p.emoji, title = "${state.user.nameOf(p)} plan", value = value(ends[p]), accentColor = color(ends[p]), onClick = onRenew)
+            SettingsItem(emoji = p.emoji, title = "${state.user.nameOf(p)} plan", value = value(ends[p], gift(p)), accentColor = color(ends[p]), onClick = onRenew)
         }
     }
 }

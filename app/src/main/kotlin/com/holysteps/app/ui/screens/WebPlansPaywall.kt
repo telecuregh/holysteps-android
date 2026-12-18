@@ -374,7 +374,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             }
 
             Spacer(Modifier.height(12.dp))
-            Text(
+            if (com.holysteps.app.data.RedeemEntry.shown(kids = com.holysteps.app.data.KidsMode.active)) Text(
                 text = "Have a license key or QR code?", color = PurpleText, fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.CenterHorizontally).clickable { showRedeem = true }.padding(vertical = 4.dp)
             )

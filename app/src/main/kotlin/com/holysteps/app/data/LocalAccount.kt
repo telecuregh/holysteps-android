@@ -8,7 +8,8 @@ import org.json.JSONObject
 /**
  * What used to be the account document, now kept only on this phone, sealed (local-only decisions 1 and 2): the display
  * name, the duel rating, the free week and each plan's end. The plans come from Google Play (checked on this phone,
- * [EntStore]) and from member passes; nothing about them is kept on any server.
+ * [EntStore]), from member passes, and from a grant on the HolySteps account ([AccountPass]: the admin console or a
+ * license code), each kept in its own map so one source never overwrites another.
  *
  * The app's plan logic reads it as before, as a [PublicUserDoc] (AppViewModel follows [flow]).
  */
@@ -26,12 +27,14 @@ object LocalAccount {
         val passes: Map<String, Long> = emptyMap(),
         val local: Map<String, Long> = emptyMap(),
         val renews: Map<String, Boolean> = emptyMap(),
+        /** Plans granted to the HolySteps account (admin console or a license code; AccountPass). Never a purchase. */
+        val account: Map<String, Long> = emptyMap(),
     ) {
         fun toJson(): JSONObject = JSONObject().put("name", displayName).put("rating", duelRating).put("trial", trialUsedAt)
             .put("play", JSONObject(play as Map<*, *>)).put("passes", JSONObject(passes as Map<*, *>)).put("local", JSONObject(local as Map<*, *>))
-            .put("renews", JSONObject(renews as Map<*, *>))
+            .put("renews", JSONObject(renews as Map<*, *>)).put("account", JSONObject(account as Map<*, *>))
 
-        fun end(p: Plan): Long = maxOf(play[p.key] ?: 0L, passes[p.key] ?: 0L, local[p.key] ?: 0L)
+        fun end(p: Plan): Long = maxOf(maxOf(play[p.key] ?: 0L, passes[p.key] ?: 0L), maxOf(local[p.key] ?: 0L, account[p.key] ?: 0L))
 
         fun toDoc(): PublicUserDoc = PublicUserDoc(
             displayName = displayName, duelRating = duelRating, trialUsedAt = trialUsedAt,
@@ -43,7 +46,8 @@ object LocalAccount {
             private fun longs(o: JSONObject?) = o?.keys()?.asSequence()?.associateWith { o.optLong(it) }.orEmpty()
             fun fromJson(j: JSONObject) = Snapshot(j.optString("name"), j.optInt("rating", 1000), j.optLong("trial"),
                 longs(j.optJSONObject("play")), longs(j.optJSONObject("passes")), longs(j.optJSONObject("local")),
-                j.optJSONObject("renews")?.let { o -> o.keys().asSequence().associateWith { o.optBoolean(it) } }.orEmpty())
+                j.optJSONObject("renews")?.let { o -> o.keys().asSequence().associateWith { o.optBoolean(it) } }.orEmpty(),
+                longs(j.optJSONObject("account")))
         }
     }
 

@@ -27,8 +27,8 @@ class HolyStepsApp : Application() {
     }
 
     private fun startApp() {
-        // No Firebase Auth, Firestore or App Check at launch: FirebaseGate opens them only for the one-time move of a phone
-        // an older version left signed in (never on a fresh install, in Teen Mode or a Kids Profile).
+        // No Firebase Auth, Firestore or App Check on the main thread at launch: FirebaseGate opens them in the background
+        // (startLocalOnly) for this install's HolySteps account, never in a Kids Profile.
         // Personal data on the phone is encrypted (SealedPrefs, SealedFiles): open the stores in the background, and seal
         // anything an older version left plain.
         com.holysteps.app.data.SealedPrefs.prewarm(this)
@@ -107,6 +107,10 @@ class HolyStepsApp : Application() {
         if (!com.holysteps.app.data.TeenMode.isTeen) com.holysteps.app.data.relay.RelayWorker.schedule(app) else com.holysteps.app.data.relay.RelayWorker.cancel(app)
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             runCatching { com.holysteps.app.data.LocalOnlyMigration.run(app) }
+            // Every install has a HolySteps account (owner decision, Dec 17): made here on the first start (after the
+            // move above, so a new account is never mistaken for an old one); then the plans granted to it.
+            runCatching { com.holysteps.app.data.FirebaseGate.ensureSignedIn(app) }
+            runCatching { com.holysteps.app.data.AccountPass.refresh(app) }
             runCatching { com.holysteps.app.data.relay.RelayGroups.syncAll(app) }
             runCatching { com.holysteps.app.data.EntStore.renewGrants(app) }
             runCatching { com.holysteps.app.data.EntStore.refreshMember(app) }

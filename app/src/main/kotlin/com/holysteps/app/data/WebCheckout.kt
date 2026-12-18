@@ -186,7 +186,7 @@ object WebCheckout {
     }
 
     sealed interface ServerRedeem {
-        data class Applied(val activeUntil: Long, val already: Boolean) : ServerRedeem
+        data class Applied(val activeUntil: Long, val already: Boolean, val sponsorName: String = "") : ServerRedeem
         data class Refused(val reason: String) : ServerRedeem
         data object Offline : ServerRedeem
         data class Failed(val message: String) : ServerRedeem
@@ -194,23 +194,36 @@ object WebCheckout {
 
     /** Redeems a license key on the HolySteps server for this account (POST /holysteps/api/license/redeem). */
     suspend fun redeemLicense(code: String): ServerRedeem = withContext(Dispatchers.IO) {
-        val user = com.holysteps.app.data.FirebaseGate.currentUser() ?: return@withContext ServerRedeem.Failed("Your account is still being set up. Wait a moment and try again.")
-        val body = JSONObject().put("code", code).toString()
+        // Every install has an account (FirebaseGate.ensureSignedIn): made here if the first start couldn't make it.
+        val user = com.holysteps.app.data.FirebaseGate.ensureSignedIn(com.holysteps.app.HolyStepsApp.instance)
+            ?: return@withContext ServerRedeem.Failed("Your account is still being set up. Make sure you're online, wait a moment, and try again.")
+        val body = redeemBody(code)
         for (attempt in 0..1) {
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                 ?: return@withContext ServerRedeem.Offline
             val (status, text) = try { post("${WebStore.SITE}/holysteps/api/license/redeem", body, token) } catch (e: CancellationException) { throw e } catch (_: Exception) {
                 return@withContext ServerRedeem.Offline
             }
-            val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
-            when {
-                status in 200..299 && json.optBoolean("applied") -> return@withContext ServerRedeem.Applied(json.optLong("activeUntil"), json.optBoolean("already"))
-                status == 401 && attempt == 0 -> continue
-                status in 400..499 -> return@withContext ServerRedeem.Refused(json.optString("reason", "not_found"))
-                else -> return@withContext ServerRedeem.Failed(json.optString("error", "Couldn't redeem right now. Try again in a moment."))
-            }
+            if (status == 401 && attempt == 0) continue
+            return@withContext redeemAnswer(status, text)
         }
         ServerRedeem.Failed("Sign in again and try once more.")
+    }
+
+    /** Pure: the license/redeem body (the code only; the account comes from the Bearer token). Tested. */
+    fun redeemBody(code: String): String = JSONObject().put("code", code).toString()
+
+    /** Pure: what a license/redeem answer means: {applied, already, activeUntil, sponsorName} or {reason}. Tested. */
+    fun redeemAnswer(status: Int, text: String): ServerRedeem {
+        val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+        return when {
+            status in 200..299 && json.optBoolean("applied") ->
+                ServerRedeem.Applied(json.optLong("activeUntil"), json.optBoolean("already"), json.optString("sponsorName").trim().take(80))
+            status == 401 -> ServerRedeem.Failed("Sign in again and try once more.")
+            status == 403 && json.optString("code") == "banned" -> ServerRedeem.Refused("banned")
+            status in 400..499 -> ServerRedeem.Refused(json.optString("reason").ifBlank { "not_found" })
+            else -> ServerRedeem.Failed(json.optString("error").ifBlank { "Couldn't redeem right now. Try again in a moment." })
+        }
     }
 
     /**
@@ -386,6 +399,9 @@ object WebCheckout {
         }
         if (cached > 0) Believer(cached, p.getInt("total", cached), p.getString("name_${user.uid}", "").orEmpty()) else null
     }
+
+    /** For [AccountPass]: the same Bearer POST to holysteps.org. */
+    internal fun postWithToken(url: String, body: String, idToken: String): Pair<Int, String> = post(url, body, idToken)
 
     private fun post(url: String, body: String, idToken: String): Pair<Int, String> {
         val u = URL(url)

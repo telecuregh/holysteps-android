@@ -123,13 +123,15 @@ object TeenMode {
     }
 
     /**
-     * Teen Mode has no account: leaves the account on this phone and starts a fresh anonymous sign-in. Nothing on the
-     * phone is erased. The old account stays as it was on the server (a parent can ask support to delete it).
+     * Teen Mode leaves the adult account on this phone and starts a fresh anonymous one (it holds only what the server
+     * writes; no profile). Nothing on the phone is erased. The old account stays as it was on the server (a parent can
+     * ask support to delete it), and its granted plans stay with it.
      */
     suspend fun signOutForTeenMode(ctx: Context) = withContext(Dispatchers.IO) {
         runCatching { com.holysteps.app.data.FirebaseGate.auth(com.holysteps.app.HolyStepsApp.instance)?.signOut() }
         Account.forgetForTeenMode(ctx)
-        // No new sign-in: HolySteps has no accounts.
+        runCatching { AccountPass.forget(ctx) }
+        runCatching { com.holysteps.app.data.FirebaseGate.ensureSignedIn(ctx) }
         _needsSignOut.value = false
         prefs(ctx).edit().putBoolean(K_SENT, false).apply()
         syncBand(ctx)

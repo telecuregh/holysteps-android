@@ -75,10 +75,11 @@ class PrivacyGuardsTest {
         val p = ProfileFields.privateProfile("Walker 1234", 1000, 1L, "1.4.386")
         assertFalse(p.containsKey("weeklySteps") || p.containsKey("prayerStreak"))
         assertEquals(listOf("weeklySteps", "prayerStreak"), ProfileFields.OLD_TOTALS)
-        // Local-only: the profile never leaves the phone at all.
+        // Accounts are back (Dec 17): the name stays on the phone; the account gets only ProfileFields.privateProfile.
         val upsert = body("firebase/FirebaseRepository.kt", "upsertPublicProfile")
         assertFalse(upsert.contains("doc.weeklySteps") || upsert.contains("doc.prayerStreak"))
         assertTrue(upsert.contains("LocalAccount.setProfile("))
+        assertTrue(upsert.contains("ProfileFields.privateProfile("))
         // The step-trust report sends daily totals only for someone in a step group (or settling a money challenge).
         assertFalse(StepSharing.needed(league = false, churchShares = false, missions = false))
         assertTrue(StepSharing.needed(league = true, churchShares = false, missions = false))

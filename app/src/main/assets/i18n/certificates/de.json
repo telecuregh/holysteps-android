@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "locale": "de",
-  "pack_sha256": "9b336f404739cda062146a3897f2556d210fd0956b660ccce2bbf92577551961",
-  "required_keys_sha256": "00ef33f888315af104556e35a01441d7ec859424d80533b65d02f65d6c88233b",
-  "strings": 15563,
+  "pack_sha256": "e6f1458ec4e25671edda8ddf0bb357e04a138fe384ded5e3552c6d8698e59d52",
+  "required_keys_sha256": "260aff19fd3237a1c642e01387b9d37a7010474504c2c24441549c3a96f69846",
+  "strings": 15567,
   "review": {
     "method": "human-specialist",
     "machine_certified": false,
     "record": "localization/reviews/de.json",
-    "record_sha256": "0cf0d278d5479100a58702ef92c356c1397826922f9ed73ebd4ee1c252e3c904",
+    "record_sha256": "9f1f84cb0da92fca558b98ac1bd015d4c05f8f119b86e52b55d0d4aca5870dcd",
     "reviewers": [
       "HolySteps localization specialists: German (Germany), du form"
     ],
@@ -16,7 +16,7 @@
     "reviewed_on": "2026-12-15"
   },
   "placeholders": {
-    "positional": 1980,
+    "positional": 1981,
     "named": 172,
     "format": 44,
     "mismatches": 0
@@ -29,5 +29,5 @@
     "violations": 0,
     "unresolved": []
   },
-  "certified_at": 1797557962
+  "certified_at": 1797563134
 }

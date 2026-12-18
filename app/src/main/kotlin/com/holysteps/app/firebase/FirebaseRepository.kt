@@ -28,6 +28,7 @@ import com.holysteps.app.data.PublicUserDoc
 import com.holysteps.app.data.TestimonyCommentDoc
 import com.holysteps.app.data.TestimonyPostDoc
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.retryWhen
@@ -114,11 +115,26 @@ class FirebaseRepository {
     private fun currentUid(): String = com.holysteps.app.data.relay.LocalIdentity.id(app)
     private fun now(): Long = com.holysteps.app.data.relay.RelayGroups.now()
 
-    // ── Profile: kept on this phone only ────────────────────────────────────
+    // ── Profile: on this phone, and the account's own small profile ────────
 
-    /** No account and no profile on any server: the name and duel rating stay on this phone (LocalAccount). */
+    /**
+     * The name and duel rating stay on this phone (LocalAccount). Owner decision (Dec 17): accounts are back, so the
+     * account's private profile (users/{account uid}: duel rating, app version, the 18+ yes/no; never a name or a "last
+     * active" time) is written again, so the admin console can find the account and grant it access. [uid] is the
+     * relay member id; the account's own uid comes from Firebase. Only the fields this call owns are written (merge),
+     * so plans, bans and grants written by the server or the admin console are never touched. Teen Mode writes nothing.
+     */
     suspend fun upsertPublicProfile(uid: String, doc: PublicUserDoc, clearOldTotals: Boolean = false) {
         com.holysteps.app.data.LocalAccount.setProfile(app, doc.displayName, doc.duelRating)
+        if (com.holysteps.app.data.TeenMode.isTeen || com.holysteps.app.data.KidsMode.active) return
+        val user = com.holysteps.app.data.FirebaseGate.ensureSignedIn(app) ?: return
+        val db = com.holysteps.app.data.FirebaseGate.firestore(app) ?: return
+        db.collection("users").document(user.uid).set(
+            ProfileFields.privateProfile(doc.displayName, doc.duelRating, doc.lastActiveAt, doc.appVersion, doc.adultConfirmed) +
+                (if (clearOldTotals) ProfileFields.OLD_TOTALS.associateWith { com.google.firebase.firestore.FieldValue.delete() } else emptyMap()) +
+                ProfileFields.OLD_PERSONAL.associateWith { com.google.firebase.firestore.FieldValue.delete() },
+            com.google.firebase.firestore.SetOptions.merge()
+        ).await()
     }
 
     /** The plans this phone holds (Google Play, checked on the phone; member passes; the free week). */
@@ -143,7 +159,7 @@ class FirebaseRepository {
     suspend fun requestAccountDeletion(uid: String, appVersion: String): Boolean = true
     suspend fun hasDeletionRequest(uid: String): Boolean = false
 
-    // ── Codes: retired (plans come from Google Play or a member pass) ───────
+    // ── Codes: a Family/Couple seat invite on this phone, anything else on the account (license/redeem) ──
 
     suspend fun redeemLicenseCode(code: String, uid: String, appVersion: String = ""): LicenseRedeemResult =
         com.holysteps.app.data.EntStore.redeemPass(app, code)
@@ -1339,7 +1355,7 @@ private const val DUEL_QUEUE_FRESH_MS = 20_000L
 /** A duel older than this that never finished is treated as over. */
 private const val DUEL_STALE_MS = 15 * 60_000L
 
-/** Kept for callers: nothing is written to any account any more (local-only). */
+/** The account's private profile fields (users/{uid}); see FirebaseRepository.upsertPublicProfile. */
 object ProfileFields {
     const val LEAGUE_OPT_IN = "leagueOptIn"
     val OLD_TOTALS = listOf("weeklySteps", "prayerStreak")

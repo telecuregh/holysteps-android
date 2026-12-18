@@ -322,12 +322,10 @@ class SecurityFixesTest {
         assertFalse(f.contains("simCountryIso")); assertFalse(f.contains("networkCountryIso"))
     }
 
-    @Test fun firebaseAuthFirestoreAndAppCheckOpenOnlyForTheMove() {
-        assertTrue(FirebaseGate.mayOpen(migrationDone = false, persistedUser = true, kids = false, teen = false))
-        assertFalse(FirebaseGate.mayOpen(migrationDone = false, persistedUser = false, kids = false, teen = false))   // fresh install
-        assertFalse(FirebaseGate.mayOpen(migrationDone = true, persistedUser = true, kids = false, teen = false))     // moved already
-        assertFalse(FirebaseGate.mayOpen(migrationDone = false, persistedUser = true, kids = true, teen = false))     // Kids Profile
-        assertFalse(FirebaseGate.mayOpen(migrationDone = false, persistedUser = true, kids = false, teen = true))
+    @Test fun firebaseAuthFirestoreAndAppCheckOpenOnlyThroughTheGate() {
+        // Owner decision (Dec 17): accounts are back; every install opens Firebase for its account, except a Kids Profile.
+        assertTrue(FirebaseGate.mayOpen(kids = false))
+        assertFalse(FirebaseGate.mayOpen(kids = true))
         val dir = Files.createTempDirectory("sp").toFile()
         assertFalse(FirebaseGate.hasPersistedUser(dir))
         File(dir, "com.google.firebase.auth.api.Store.W0RFRkFVTFRd.xml").writeText("<map><string name=\"other\">x</string></map>")

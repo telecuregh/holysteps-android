@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "locale": "es-419",
-  "pack_sha256": "0aac43757694fa233b853dba9e7c882d8b680b8fa11c5c8ef934d153af51c6f2",
-  "required_keys_sha256": "00ef33f888315af104556e35a01441d7ec859424d80533b65d02f65d6c88233b",
-  "strings": 15563,
+  "pack_sha256": "1bf0e285b783e823c16fdae1768f60d8c5a1c4470e9ae02d9ce9b3e275be566f",
+  "required_keys_sha256": "260aff19fd3237a1c642e01387b9d37a7010474504c2c24441549c3a96f69846",
+  "strings": 15567,
   "review": {
     "method": "human-specialist",
     "machine_certified": false,
     "record": "localization/reviews/es-419.json",
-    "record_sha256": "45b937aa397da7310f2e3ec10471e0b06ea9a13d027070c2d8e9258f06a7e225",
+    "record_sha256": "aa96fd3e4659e2e8d9d11f4eb71384683707091289051a1d109343572bd6618f",
     "reviewers": [
       "HolySteps localization specialists: Latin American Spanish, tú form"
     ],
@@ -16,7 +16,7 @@
     "reviewed_on": "2026-12-15"
   },
   "placeholders": {
-    "positional": 1980,
+    "positional": 1981,
     "named": 172,
     "format": 44,
     "mismatches": 0
@@ -29,5 +29,5 @@
     "violations": 0,
     "unresolved": []
   },
-  "certified_at": 1797557969
+  "certified_at": 1797563141
 }
