@@ -33,7 +33,7 @@ class ReferralTest {
     }
 
     @Test fun churchPriceIsWrittenTheSameEverywhere() {
-        assertEquals("\$7.48 a person a month, billed yearly (\$89.76 a person a year)", WebStore.CHURCH_PRICE_LINE)
+        assertEquals("\$4.99 a person a month, billed yearly (\$59.88 a person a year)", WebStore.CHURCH_PRICE_LINE)
     }
 
     private fun src(path: String): String =
