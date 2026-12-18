@@ -113,6 +113,17 @@ object FeatureUse {
         }
     }
 
+    /**
+     * Pure (tested): the install's first local day as yyyy-MM-dd, from the time the phone says the app was first
+     * installed ([firstInstallMs], ms since 1970) in the phone's own [zone]. Falls back to [today] only when that time
+     * is missing, not a real time, or later than today (a wrong clock at install).
+     */
+    fun firstDayFrom(firstInstallMs: Long?, zone: java.time.ZoneId, today: java.time.LocalDate): String {
+        if (firstInstallMs == null || firstInstallMs <= 0L) return today.toString()
+        val day = runCatching { java.time.Instant.ofEpochMilli(firstInstallMs).atZone(zone).toLocalDate() }.getOrNull() ?: return today.toString()
+        return (if (day.isAfter(today)) today else day).toString()
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var app: Context? = null
     private val problems = ArrayList<String>()
@@ -135,7 +146,16 @@ object FeatureUse {
         // The old per-launch analytics file is dropped (nothing from it is ever sent).
         runCatching { c.deleteSharedPreferences("feature_use") }
         // The install's first local day: kept only to bucket "age" on the batches (never sent as a date).
-        runCatching { val p = prefs(c); if (!p.contains(K_FIRST)) p.edit().putString(K_FIRST, today()).apply() }
+        // On a phone that already had the app (an update to the build that first keeps this), it is the day the app was
+        // installed, as the phone itself records it, so an update never looks like a first-day install. Read from this
+        // app's own package record; nothing new is sent.
+        runCatching {
+            val p = prefs(c)
+            if (!p.contains(K_FIRST)) {
+                val installedAt = runCatching { c.packageManager.getPackageInfo(c.packageName, 0).firstInstallTime }.getOrNull()
+                p.edit().putString(K_FIRST, firstDayFrom(installedAt, java.time.ZoneId.systemDefault(), java.time.LocalDate.now())).apply()
+            }
+        }
         // A request to holysteps.org that failed (a network error or a 5xx), by route.
         Net.onFailure = { url -> fail(url) }
         // An uncaught exception leaves a "crashed on this day" marker (no stack, no message), then the old handler runs.
