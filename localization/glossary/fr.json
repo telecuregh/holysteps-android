@@ -29,6 +29,7 @@
     "checked in":"enregistré", "hip circle":"cercle de hanches", "not logged":"non enregistré", "side plank":"planche latérale", "🌊 Bloating":"🌊 Ballonnements", "🍫 Cravings":"🍫 Fringales", "🧭 JOURNEYS":"🧭 PARCOURS", " (just now)":" (à l’instant)", "AI features":"Fonctionnalités d’IA",
     "Backing up…":"Sauvegarde…", "Be watchful":"Soyez vigilant", "Diaper: {0}":"Couche : {0}", "Done · save":"Terminé · enregistrer", "Fading out…":"Fondu progressif…", "Free indeed":"Vraiment libre", "He Is Risen":"Il est ressuscité", "Held strong":"A tenu bon", "Hip circles":"Cercles de hanches",
     "Lasting {0}":"Durée : {0}", "Pacing mode":"Mode de gestion du rythme", "Palm Sunday":"Dimanche des Rameaux", "Pledge kept":"Engagement tenu", "Redeem {0}?":"Échanger {0} ?", "Safety sync":"Synchronisation de sécurité", "Signing in…":"Connexion…",
-    "Trainer {0}":"Entraîneur {0}", "Walk paused":"Marche en pause", "Walk streak":"Série de marches", "days logged":"jours enregistrés"
+    "Trainer {0}":"Entraîneur {0}", "Walk paused":"Marche en pause", "Walk streak":"Série de marches", "days logged":"jours enregistrés",
+    "🤱 Past feed":"🤱 Tétée précédente", "🦵 Leg aches":"🦵 Douleurs aux jambes", " (usual {0})":" (habituel : {0})", "A soft start":"Un début en douceur", "Appointments":"Rendez-vous", "Breath break":"Pause respiration", "End workout?":"Terminer l’entraînement ?"
   }
 }

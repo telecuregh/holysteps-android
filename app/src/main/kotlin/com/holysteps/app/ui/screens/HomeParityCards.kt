@@ -59,6 +59,22 @@ fun HomeHarmonyRings(state: AppState, isMale: Boolean, onNavigate: (String) -> U
     // A blank or malformed due date must not crash Home: weekFromDue parses the date strictly.
     val pregnancyWeek = if (pregnant && state.pregnancyDue.length == 10) runCatching { CycleSigns.weekFromDue(state.pregnancyDue, todayString()) }.getOrNull() else null
     val hasCycle = !isMale && state.user.lastPeriodStart.isNotBlank() && !state.user.cycleGoal.pausesPredictions
+    val postMenopause = state.isPostMenopause()
+    // Real values only, same rule as elsewhere on Home: the 4th ring is vitality (after menopause),
+    // the daily check-in (men), the cycle, pregnancy/postpartum, or sleep — never left empty.
+    val vitalityProgress = remember(state.coachLog, postMenopause) {
+        if (!postMenopause) 0f else {
+            val today = todayString()
+            val dayOfWeek = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
+            val fromMonday = (dayOfWeek - java.util.Calendar.MONDAY + 7) % 7
+            val week = vitalityWeek(state.coachLog, (fromMonday downTo 0).map { shiftDate(today, -it) })
+            listOf(
+                week.strengthDays / VITALITY_STRENGTH_TARGET.toFloat(),
+                week.balanceSessions / VITALITY_BALANCE_TARGET.toFloat(),
+                week.activeMinutes / VITALITY_ACTIVE_MINUTES_TARGET.toFloat()
+            ).map { it.coerceIn(0f, 1f) }.average().toFloat()
+        }
+    }
     GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(), warm = true) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Text("TODAY, IN PLAIN WORDS", color = HarmonyPeachItalic, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
@@ -69,6 +85,9 @@ fun HomeHarmonyRings(state: AppState, isMale: Boolean, onNavigate: (String) -> U
                 HomeRing("Steps", if (state.todaySteps > 0) "%,d".format(state.todaySteps) else "Walk", GoldPrimary, state.todaySteps.toFloat() / goal) { onNavigate("walk") }
                 HomeRing(if (faithMode) "Prayer" else "Practice", if (prayers > 0) (if (faithMode) "Prayed" else "Done") else "Not yet", GoldPrimary, if (prayers > 0) 1f else 0f) { onNavigate("faith") }
                 when {
+                    isMale -> HomeRing("Men", if (state.checkInDoneToday) "Checked in" else "Check in", GoldPrimary,
+                        if (state.checkInDoneToday) 1f else 0f) { onNavigate("mens_health") }
+                    postMenopause -> HomeRing("Vitality", "This week", GoldPrimary, vitalityProgress) { onNavigate("vitality") }
                     pregnant -> HomeRing("Pregnancy", pregnancyWeek?.let { "Week $it" } ?: "Set up", GoldPrimary,
                         (pregnancyWeek ?: 0) / 40f) { onNavigate("cycle") }
                     postpartum -> HomeRing("Postpartum", if (state.checkInDoneToday) "Checked in" else "Check in", GoldPrimary,
