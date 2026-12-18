@@ -15316,7 +15316,7 @@ Delete these logs from this phone too?
 Keep them, turn off
 Allowed {0}
 Your data stays on this phone
-HolySteps has no accounts. Your logs are on this phone, encrypted with keys that stay here, and our servers don't keep them. Group messages are end-to-end encrypted; Prayer Wall posts are public.
+Your logs are on this phone, encrypted with keys that stay here, and our servers don't keep them. HolySteps makes an anonymous account for this phone that holds only your plans, the codes you redeem and a few settings. Group messages are end-to-end encrypted; Prayer Wall posts are public.
 Faith mode
 Prayer Wall posts
 Usage counts
@@ -15356,7 +15356,7 @@ Turn off the lock
 New HolySteps password (4+ characters)
 Your old online copy was removed when HolySteps moved to on-device storage. Everything on this phone is kept.
 Your data is now on this phone. Save a backup file so you don't lose it if this phone is lost.
-HolySteps no longer has accounts. Your data stays on this phone, encrypted. To move it to a new phone, use your backup file and recovery code.
+Username sign-in isn't available in this version. HolySteps makes an account for this phone by itself, and your data stays on this phone, encrypted. To move it to a new phone, use your backup file and recovery code.
 Erase HolySteps on this phone
 AI Chat is part of HolySteps paid plans.
 Your purchase went through. Your plan is on, and we'll confirm it with Google Play when you're online.

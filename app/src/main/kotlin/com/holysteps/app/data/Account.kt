@@ -204,7 +204,7 @@ object Account {
     /** HolySteps has no accounts any more (local-only decision 2): nothing is created; the backup file moves data. */
     /** Local-only: no accounts. Kept as a runtime value so the old path still compiles; it never runs. */
     @Volatile private var ACCOUNTS_ENABLED = false
-    const val NO_ACCOUNTS = "HolySteps no longer has accounts. Your data stays on this phone, encrypted. To move it to a new phone, use your backup file and recovery code."
+    const val NO_ACCOUNTS = "Username sign-in isn't available in this version. HolySteps makes an account for this phone by itself, and your data stays on this phone, encrypted. To move it to a new phone, use your backup file and recovery code."
 
     suspend fun create(ctx: Context, usernameInput: String, password: String, newCode: String?): Result<Unit> = lock.withLock {
         if (!ACCOUNTS_ENABLED) return@withLock fail(NO_ACCOUNTS)

@@ -657,7 +657,9 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                 val acct by com.holysteps.app.data.Account.status.collectAsState()
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 LaunchedEffect(Unit) { com.holysteps.app.data.Account.refresh(ctx) }
-                SettingsItem("👤", "Account",
+                // Accounts are made automatically (owner decision, Dec 17); username sign-in isn't offered in this
+                // version, so the row shows only for a username an older version left on this phone.
+                if (acct.signedIn || acct.sessionEnded) SettingsItem("👤", "Account",
                     when {
                         acct.signedIn -> "Signed in as ${acct.username}"
                         acct.sessionEnded -> "Signed out. Tap to sign in again"

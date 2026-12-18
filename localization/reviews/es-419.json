@@ -108,6 +108,12 @@
       "lines": 4,
       "lines_changed": 4,
       "note": "Machine-written by Claude (AI) as localizer against the same style guide; not reviewed by a human specialist. A native speaker's in-app check is still advised for these lines."
+    },
+    {
+      "name": "Privacy wording, accounts back (owner decision 2026-12-17): Privacy screen header and the username sign-in message no longer say HolySteps has no accounts",
+      "lines": 2,
+      "lines_changed": 2,
+      "note": "Machine-written by Claude (AI) as localizer against the same style guide; not reviewed by a human specialist. A native speaker's in-app check is still advised for these lines."
     }
   ],
   "not": "Not machine-certified: no model review batches; the certificate binds this record to the exact pack."
