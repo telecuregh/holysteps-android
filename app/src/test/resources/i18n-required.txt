@@ -15555,3 +15555,9 @@ Only you choose this. It is kept with your random Support ID so we can help you,
 Use 2 to 24 letters, numbers or spaces (. _ - ' are fine). No emails, links or long numbers.
 Name cleared.
 Couldn't save it. Check your connection and try again.
+Pick any two plans
+Pick two plans to turn them on together in one subscription.
+Pick two plans to buy
+Picked {0} of 2
+Any two of the four plans, in one subscription
+Some features need a paid plan: Faith (called Stillness in Wellness mode), Fitness, Cycle and Wellness, or Choose 2, which is any two of them in one subscription, or Complete, which is all four. Couple is Faith, Cycle and Wellness for 2 people. Family is Complete for up to 6 people, and Church & groups is for 10 people or more.

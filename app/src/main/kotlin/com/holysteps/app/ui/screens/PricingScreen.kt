@@ -136,6 +136,15 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 Spacer(Modifier.height(4.dp))
                 (everyPlanPerks(faith) + "${WebPayments.MONTHLY_PLAN_SHIELDS} Streak Shields every month").forEach { PricingLine("✓", it) }
             }
+            val ch1 = WebStore.choose2(WebStore.Term.MONTH)
+            val ch2 = WebStore.choose2(WebStore.Term.YEAR)
+            PlanCard(
+                emoji = "✌️", title = "Choose 2", subtitle = "Pick any two plans",
+                price = "${ch1.priceText} for 30 days · ${ch2.priceText} for a year",
+                lines = listOf("Any two of the four plans, in one subscription"),
+                running = false,
+                highlight = false
+            )
             val c30 = WebStore.complete(WebStore.Term.MONTH)
             val c1 = WebStore.complete(WebStore.Term.YEAR)
             val c2 = WebStore.complete(WebStore.Term.TWO_YEARS)

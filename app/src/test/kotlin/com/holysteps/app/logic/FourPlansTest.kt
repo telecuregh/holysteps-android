@@ -194,7 +194,7 @@ class FourPlansTest {
         assertEquals(listOf(10, 15, 25, 80, 100), WebStore.CHURCH.map { it.seats })
         assertEquals(listOf(598.80, 898.20, 1497.00, 4790.40, 5988.00), WebStore.CHURCH.map { it.priceUsd })
         assertEquals("\$5,988.00", ChurchUpgrade.money(Math.round(WebStore.CHURCH.last().priceUsd * 100)))
-        assertEquals(18, WebStore.ALL_ITEMS.map { it.id }.toSet().size)
+        assertEquals(20, WebStore.ALL_ITEMS.map { it.id }.toSet().size)
         assertEquals(279.96, WebStore.SEPARATE_APPS_TOTAL, 0.001)
     }
 
