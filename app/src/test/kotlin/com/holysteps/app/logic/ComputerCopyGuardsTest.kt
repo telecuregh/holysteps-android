@@ -42,12 +42,13 @@ class ComputerCopyGuardsTest {
         assertFalse(src("data/AppViewModel.kt").contains("api.groq.com"))
     }
 
-    @Test fun chooseTwoStaysUnlisted() {
-        assertTrue(WebStore.ALL_ITEMS.none { it.id.startsWith("choose2") || it.name.contains("Choose 2") })
+    @Test fun chooseTwoIsSoldOnTheWebsiteOnly() {
+        assertEquals(listOf("choose2_monthly", "choose2_yearly"), WebStore.ALL_ITEMS.filter { it.isChoice }.map { it.id })
+        // Google Play sells the single plans and Complete only.
         assertFalse(PlayPlans.PRODUCTS.containsKey("plan_choose_two"))
-        listOf("ui/screens/WebPlansPaywall.kt", "ui/screens/PricingScreen.kt", "data/WebStore.kt", "data/LegalText.kt").forEach {
-            assertFalse("Choose 2 shown in $it", src(it).contains("Choose 2"))
-        }
+        assertTrue(WebStore.ALL_ITEMS.filter { it.isChoice }.none { PlayPlans.sells(it) })
+        assertTrue(src("ui/screens/WebPlansPaywall.kt").contains("Choose 2"))
+        assertTrue(src("data/LegalText.kt").contains("Choose 2"))
     }
 
     @Test fun ownerPricesAndCoupleContents() {

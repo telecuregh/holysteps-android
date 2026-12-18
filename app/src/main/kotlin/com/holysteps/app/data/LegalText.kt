@@ -35,7 +35,7 @@ object LegalText {
             "Cycle and fertility predictions are estimates. HolySteps is not birth control. Steps, distance, maps and Walk Safety depend on your phone's sensors and signal and can be wrong or late.",
         )),
         LegalSection("Plans and payments", listOf(
-            "Some features need a paid plan: Faith (called Stillness in Wellness mode), Fitness, Cycle and Wellness, or Complete, which is all four. Couple is Faith, Cycle and Wellness for 2 people. Family is Complete for up to 6 people, and Church & groups is for 10 people or more.",
+            "Some features need a paid plan: Faith (called Stillness in Wellness mode), Fitness, Cycle and Wellness, or Choose 2, which is any two of them in one subscription, or Complete, which is all four. Couple is Faith, Cycle and Wellness for 2 people. Family is Complete for up to 6 people, and Church & groups is for 10 people or more.",
             "Website plans renew automatically until you cancel at holysteps.org/manage. Google Play subscriptions are managed and canceled in Google Play.",
             "Free week: a new account gets Complete free for its first 7 days, once per account and once per phone. It starts by itself, needs no payment details and never turns into a paid plan.",
             "Refunds: for website purchases, you can ask for a full refund within 30 days of a charge if you haven't used the features it unlocked. Otherwise we may refund at our discretion, or where the law requires. Google Play purchases follow Google Play's refund rules.",

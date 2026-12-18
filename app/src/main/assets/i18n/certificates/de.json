@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "locale": "de",
-  "pack_sha256": "41d053dfce6acec1b2011e4a186d5cd46dbfdd49c1af2f4ebfa10b11bcaefe20",
-  "required_keys_sha256": "6eb25297de982e2f772fdb5c6833565e7a33d34f340ed4cbf16ee6161925d0b3",
-  "strings": 15557,
+  "pack_sha256": "9b336f404739cda062146a3897f2556d210fd0956b660ccce2bbf92577551961",
+  "required_keys_sha256": "00ef33f888315af104556e35a01441d7ec859424d80533b65d02f65d6c88233b",
+  "strings": 15563,
   "review": {
     "method": "human-specialist",
     "machine_certified": false,
     "record": "localization/reviews/de.json",
-    "record_sha256": "7f2efc3e1dedad71ddcf1225d4d13b06f4d9b5d4d93f63dbcfdb28841210cf81",
+    "record_sha256": "0cf0d278d5479100a58702ef92c356c1397826922f9ed73ebd4ee1c252e3c904",
     "reviewers": [
       "HolySteps localization specialists: German (Germany), du form"
     ],
@@ -16,18 +16,18 @@
     "reviewed_on": "2026-12-15"
   },
   "placeholders": {
-    "positional": 1979,
+    "positional": 1980,
     "named": 172,
     "format": 44,
     "mismatches": 0
   },
   "terminology": {
     "glossaryFile": "localization/glossary/seed.json",
-    "checked": 979,
-    "occurrenceChecked": 979,
+    "checked": 980,
+    "occurrenceChecked": 980,
     "enforcedChecked": 7,
     "violations": 0,
     "unresolved": []
   },
-  "certified_at": 1797555106
+  "certified_at": 1797557962
 }

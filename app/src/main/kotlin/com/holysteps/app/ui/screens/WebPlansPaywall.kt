@@ -4,6 +4,7 @@ import com.holysteps.app.ui.premium.Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +32,7 @@ import com.holysteps.app.data.COMPLETE_EXTRAS
 import com.holysteps.app.data.COUPLE_LINES
 import com.holysteps.app.data.COUPLE_SUBTITLE
 import com.holysteps.app.data.PaywallReason
+import com.holysteps.app.data.Choose2Picker
 import com.holysteps.app.data.Plan
 import com.holysteps.app.data.UserProfile
 import com.holysteps.app.data.UserGender
@@ -186,6 +188,48 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                     val two = WebStore.complete(WebStore.Term.TWO_YEARS)
                     Text("Or 2 years for ${two.priceText} (about ${money(two.priceUsd / 24)} a month)", color = PurpleText, fontSize = 13.sp,
                         modifier = Modifier.padding(top = 8.dp).clickable(enabled = !appState.webCheckoutBusy) { buy(two) })
+                }
+            }
+
+            // Choose 2: any two of the four plans in one subscription. Sold on the website only (Play sells single plans and Complete).
+            if (!playBilling && !maxed) {
+                Spacer(Modifier.height(16.dp))
+                var pickedKeys by rememberSaveable { mutableStateOf(listOf<String>()) }
+                val picked = pickedKeys.mapNotNull { Plan.fromKey(it) }
+                val ready = Choose2Picker.ready(picked)
+                val c2 = remember(term, priceVersion, now) { WebStore.choose2(term) }
+                val c2Item = c2.forPlans(picked)
+                OfferCard(
+                    sale = c2,
+                    emoji = "✌️", title = "Choose 2", subtitle = "Pick any two plans",
+                    price = priceLine(c2), highlight = false, badge = null,
+                    yearlySave = if (term == WebStore.Term.YEAR) savePercent(WebStore.choose2(WebStore.Term.MONTH), c2) else null,
+                    lines = emptyList(),
+                    note = if (ready) buyLine(acct, user.planEnds, c2Item, now, running) else "Pick two plans to turn them on together in one subscription.",
+                    button = if (ready) buyLabel(c2, appState, gift) else "Pick two plans to buy",
+                    enabled = ready && canBuy(acct, user.planEnds, c2Item, now, appState),
+                    onBuy = { if (ready) buy(c2Item) },
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                ) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Picked ${picked.size} of 2", color = TextMuted, fontSize = 12.sp)
+                    Spacer(Modifier.height(6.dp))
+                    user.plansToOffer().forEach { p ->
+                        val on = p in picked
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 3.dp).defaultMinSize(minHeight = 48.dp).clip(RoundedCornerShape(12.dp))
+                                .background(if (on) HarmonyGoldButton.copy(alpha = 0.22f) else BgSurface)
+                                .border(1.dp, if (on) HarmonyGoldButton else HarmonyGoldEdge.copy(alpha = 0.24f), RoundedCornerShape(12.dp))
+                                .toggleable(value = on, role = androidx.compose.ui.semantics.Role.Checkbox) { pickedKeys = Choose2Picker.toggle(picked, p).map { it.key } }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(p.emoji, fontSize = 18.sp)
+                            Spacer(Modifier.width(10.dp))
+                            Text(user.nameOf(p), color = TextPrimary, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                            if (on) Icon(Icons.Default.Check, null, tint = HarmonyAccent, modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
 

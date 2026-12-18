@@ -25,8 +25,16 @@ object WebCheckout {
     }
 
     /** The checkout address without an account link, for when the server can't be reached. */
-    fun plainUrl(planId: String, faith: Boolean, gift: Boolean = false): String =
-        "${WebStore.SITE}/?plan=$planId&mode=${if (faith) "faith" else "wellness"}${if (gift) "&gift=1" else ""}#pricing"
+    fun plainUrl(planId: String, faith: Boolean, gift: Boolean = false, plans: List<String> = emptyList()): String =
+        "${WebStore.SITE}/?plan=$planId&mode=${if (faith) "faith" else "wellness"}${if (gift) "&gift=1" else ""}${if (plans.isNotEmpty()) "&plans=${plans.joinToString(",")}" else ""}#pricing"
+
+    /** The request body for a checkout link. [plans] is only for Choose 2: exactly the two plan keys picked. */
+    fun linkBody(planId: String, faith: Boolean, gift: Boolean, plans: List<String> = emptyList(), playToken: String? = null): String =
+        JSONObject().put("planId", planId).put("mode", if (faith) "faith" else "wellness").put("gift", gift)
+            .apply {
+                if (plans.isNotEmpty()) put("plans", org.json.JSONArray(plans))
+                if (!playToken.isNullOrBlank()) put("playToken", playToken)
+            }.toString()
 
     /** Only ever open the store's own pages. */
     fun allowedUrl(url: String): Boolean = try {
@@ -35,10 +43,9 @@ object WebCheckout {
     } catch (_: Exception) { false }
 
     /** [gift]: bought for someone else, so it isn't switched on here; the code comes by email to give away. */
-    suspend fun start(planId: String, faith: Boolean, gift: Boolean = false, playToken: String? = null): Result = withContext(Dispatchers.IO) {
-        val plain = plainUrl(planId, faith, gift)
-        val body = JSONObject().put("planId", planId).put("mode", if (faith) "faith" else "wellness").put("gift", gift)
-            .apply { if (!playToken.isNullOrBlank()) put("playToken", playToken) }.toString()
+    suspend fun start(planId: String, faith: Boolean, gift: Boolean = false, playToken: String? = null, plans: List<String> = emptyList()): Result = withContext(Dispatchers.IO) {
+        val plain = plainUrl(planId, faith, gift, plans)
+        val body = linkBody(planId, faith, gift, plans, playToken)
         for (attempt in 0..1) {
             val user = com.holysteps.app.data.FirebaseGate.currentUser()
                 ?: return@withContext Result.Unlinked(plain, "Your account isn't ready yet, so your code will come by email.")

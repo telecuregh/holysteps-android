@@ -104,7 +104,7 @@ class BannedTermsTest {
         assertTrue(text.contains("within 30 days"))
         assertFalse(text.contains("same day", ignoreCase = true))
         assertTrue(text.contains("Couple is Faith, Cycle and Wellness"))
-        assertFalse(text.contains("Choose 2", ignoreCase = true))
+        assertTrue(text.contains("Choose 2, which is any two of them in one subscription"))
         assertTrue(text.contains("holysteps.org/terms") && text.contains("holysteps.org/privacy"))
         assertEquals("https://holysteps.org/terms", LegalText.TERMS_URL)
         assertEquals("https://holysteps.org/privacy", LegalText.PRIVACY_URL)

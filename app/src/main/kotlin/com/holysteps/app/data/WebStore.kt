@@ -135,7 +135,12 @@ object WebStore {
      * the app has fetched them (see [applyLive]).
      */
     data class Item(val id: String, val name: String, val plans: Set<Plan>, val seats: Int, val term: Term, val priceUsd: Double,
-                    val listUsd: Double = priceUsd) {
+                    val listUsd: Double = priceUsd,
+                    /** 0 for a fixed bundle; 2 for Choose 2, where the buyer picks which two plans ([plans] is empty until they have). */
+                    val selectionCount: Int = 0) {
+        val isChoice: Boolean get() = selectionCount > 0
+        /** This Choose 2 item with the buyer's two plans filled in (what the checkout is sent and what [itemNote] works from). */
+        fun forPlans(chosen: Collection<Plan>): Item = copy(plans = chosen.toSet())
         val priceText: String get() = String.format(Locale.US, "$%.2f", priceUsd)
         val listText: String get() = String.format(Locale.US, "$%.2f", listUsd)
         val isGroup: Boolean get() = seats > 1
@@ -230,8 +235,20 @@ object WebStore {
 
     fun complete(term: Term): Item = COMPLETE.first { it.term == term }
 
+    // Choose 2: any two of the four plans in one subscription ($6.00 a month, $39.99 a year). Complete stays the best
+    // value for all four. Must match choose2_monthly / choose2_yearly in storeCore.ts.
+    const val CHOOSE2_COUNT = 2
+    private val BASE_CHOOSE2: List<Item> = listOf(
+        Item("choose2_monthly", "Choose 2", emptySet(), 1, Term.MONTH, 6.00, selectionCount = CHOOSE2_COUNT),
+        Item("choose2_yearly", "Choose 2", emptySet(), 1, Term.YEAR, 39.99, selectionCount = CHOOSE2_COUNT)
+    )
+    val CHOOSE2: List<Item> get() = BASE_CHOOSE2.map { priced(it) }
+
+    /** Choose 2 for a month or a year (a 2-year term uses the yearly one, as the single plans do). */
+    fun choose2(term: Term): Item = CHOOSE2.first { it.term == if (term == Term.MONTH) Term.MONTH else Term.YEAR }
+
     /** Every id the website sells now (an older id from a link goes to its nearest one on the server). */
-    val ALL_ITEMS: List<Item> get() = Plan.entries.flatMap { listOf(planItem(it, Term.MONTH), planItem(it, Term.YEAR)) } + COMPLETE + COUPLE + FAMILY + CHURCH
+    val ALL_ITEMS: List<Item> get() = Plan.entries.flatMap { listOf(planItem(it, Term.MONTH), planItem(it, Term.YEAR)) } + CHOOSE2 + COMPLETE + COUPLE + FAMILY + CHURCH
 
     /** What four single-purpose apps cost in a year, next to Complete: the main rivals' published US yearly prices as of
      *  Dec 5, 2026 (Hallow $69.99, Flo $59.99, Strava $79.99, Calm $69.99). The website names them; the app keeps it
@@ -301,6 +318,21 @@ object WebStore {
     fun trialDeviceHash(androidId: String): String =
         java.security.MessageDigest.getInstance("SHA-256").digest("holysteps-trial:$androidId".toByteArray())
             .joinToString("") { "%02x".format(it) }
+}
+
+/**
+ * The picker on the Choose 2 card: exactly two of the four plans. Tapping a plan picks it; tapping a picked plan
+ * un-picks it; tapping a third drops the one picked first, so the buyer is never stuck. Buying needs exactly two.
+ */
+object Choose2Picker {
+    fun toggle(picked: List<Plan>, p: Plan, count: Int = WebStore.CHOOSE2_COUNT): List<Plan> = when {
+        p in picked -> picked - p
+        picked.size >= count -> picked.drop(picked.size - count + 1) + p
+        else -> picked + p
+    }
+    fun ready(picked: Collection<Plan>, count: Int = WebStore.CHOOSE2_COUNT): Boolean = picked.toSet().size == count
+    /** The plan keys sent with the checkout request, in the app's plan order. */
+    fun keys(picked: Collection<Plan>): List<String> = Plan.entries.filter { it in picked }.map { it.key }
 }
 
 /** The Couple plan's words on every plans screen: Faith + Cycle + Wellness for two people (what [WebStore.COUPLE] grants). */

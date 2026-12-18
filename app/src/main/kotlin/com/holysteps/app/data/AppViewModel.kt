@@ -4250,6 +4250,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Opens the website checkout for [item], tied to this account (or, as a [gift], not: the code comes by email to give away). */
     fun buyOnWebsite(item: WebStore.Item, gift: Boolean = false) {
         if (_state.value.webCheckoutBusy) return
+        // Choose 2 needs exactly two different plans picked; nothing is sent otherwise.
+        if (item.isChoice && !Choose2Picker.ready(item.plans)) return
         _state.update { it.copy(webCheckoutBusy = true, webCheckoutMessage = null) }
         viewModelScope.launch {
             val faith = _state.value.user.contentMode.isFaith
@@ -4271,9 +4273,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 return@launch
             }
-            val result = try { WebCheckout.start(item.id, faith, gift) }
+            val picked = if (item.isChoice) Choose2Picker.keys(item.plans) else emptyList()
+            val result = try { WebCheckout.start(item.id, faith, gift, plans = picked) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { WebCheckout.Result.Unlinked(WebCheckout.plainUrl(item.id, faith, gift), "Your code will come by email.") }
+                catch (_: Exception) { WebCheckout.Result.Unlinked(WebCheckout.plainUrl(item.id, faith, gift, picked), "Your code will come by email.") }
             val (url, note) = when (result) {
                 is WebCheckout.Result.Linked -> result.url to (if (gift) "Your gift code will come by email after you pay." else null)
                 is WebCheckout.Result.Unlinked -> result.url to "${result.why} Enter it under Profile → Redeem a code."
