@@ -4,6 +4,8 @@ import com.holysteps.app.ui.premium.Text
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +46,9 @@ fun LinkComputerScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
     var scanning by remember { mutableStateOf(false) }
     var rationale by remember { mutableStateOf(false) }
     var scanError by remember { mutableStateOf("") }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) scanning = true else scanError = "Camera access is needed to scan the computer code. Allow it in Android Settings, then try again."
+    }
 
     // Leaving the screen with Back cancels whatever is happening (a transfer included) and forgets the code.
     val leave = { ComputerLink.cancel(); onBack() }
@@ -60,7 +65,7 @@ fun LinkComputerScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
         containerColor = SolidSurface,
         title = { Text("Use the camera to scan", color = TextPrimary, fontWeight = FontWeight.Bold) },
         text = { Text("HolySteps uses your camera only to read the code on your computer's screen. Nothing is recorded or saved.", color = TextSecondary, fontSize = 14.sp) },
-        confirmButton = { TextButton(onClick = { rationale = false; scanning = true }) { Text("Continue", color = PurpleText, fontWeight = FontWeight.Bold) } },
+        confirmButton = { TextButton(onClick = { rationale = false; cameraPermission.launch(Manifest.permission.CAMERA) }) { Text("Continue", color = PurpleText, fontWeight = FontWeight.Bold) } },
         dismissButton = { TextButton(onClick = { rationale = false }) { Text("Not now", color = TextMuted) } }
     )
     if (scanning) QrScannerDialog(
