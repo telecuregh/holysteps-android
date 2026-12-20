@@ -12,21 +12,21 @@ import com.holysteps.app.ui.components.GlassCard
 import com.holysteps.app.ui.theme.*
 
 /**
- * Plain-language promises: privacy, how paying works, and how to leave. Every line here is backed by the Privacy
- * Policy, the Backup screen or the plans screen. Add a line only when the app really does it.
+ * Plain-language promises: how paying works, and how to leave. The privacy explanation lives on the privacy
+ * page only; this screen only links to it. Add a line only when the app really does it.
  */
 @Composable
 fun TrustScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
-    val promise = com.holysteps.app.data.PrivacyPromise.lines(androidx.compose.ui.platform.LocalContext.current)
+
     DetailScreen("🤝 OUR PROMISES", "How we treat you", "Short and plain. The full text is in the Privacy Policy and Terms.", PurplePrimary, onBack) {
-        Block("🔒 Your data", listOf(
-            "We do not sell your personal information. There are no ad networks in HolySteps.") + promise + listOf(
-            "We don't keep a log of when or where you open the app, and we don't keep your network address with your account. For fraud checks we keep, for 30 days and under a coded ID, when your account last checked in and the phones it was used on.",
-            "Your mood check-ins stay on your phone. Your journal and prayers are only copied off it if you turn on backup.",
-            "Backup is encrypted with a recovery code only you hold. We can't open it and we can't recover the code for you.",
-            "Sharing your cycle with your partner sends only your phase dates, never symptoms, notes or moods. You choose how long the code works.",
-            "Turn backup off and it's deleted."
-        )) { Link("Read the Privacy Policy") { onNavigate("legal/privacy") } }
+        Block("🔒 Privacy", emptyList()) { Link("Read the Privacy Policy") { onNavigate("legal/privacy") } }
+
+
+
+
+
+
+
         Block("💳 Paying", listOf(
             "Most of HolySteps is free for good. Safety help, including crisis help and the mood check, is always free.",
             "Plans renew each month or year until you cancel. The price you see is the price you pay.",
