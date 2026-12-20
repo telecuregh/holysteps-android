@@ -39,17 +39,15 @@ import com.holysteps.app.ui.theme.TextMuted
 import com.holysteps.app.ui.theme.TextPrimary
 
 /**
- * One-time local-only notices, one at a time: the move from the old account, the anonymous usage counts notice (with
- * "Turn off"), and the Prayer Wall's first-post consent (B4). Each shows once.
+ * One-time local-only notices, one at a time: the move from the old account and the Prayer Wall's first-post consent.
+ * Optional usage-count choices live in Profile → Privacy instead of interrupting the app.
  */
 @Composable
 fun LocalOnlyNotices() {
     val ctx = LocalContext.current
     var moved by remember { mutableStateOf(LocalOnlyMigration.noticeDue(ctx)) }
-    var counts by remember { mutableStateOf(FeatureUse.noticeDue(ctx)) }
     val wall by Consents.wallAsk.collectAsState()
     val update by com.holysteps.app.data.AppConfig.askUpdate.collectAsState()
-    val linkedDue by LinkedUsage.noticeDue.collectAsState()
     val m = moved
     val w = wall
     when {
@@ -72,23 +70,6 @@ fun LocalOnlyNotices() {
             title = { Text("Your data stays on this phone") },
             text = { Text(m) },
             confirmButton = { TextButton(onClick = { LocalOnlyMigration.noticeShown(ctx); moved = null }) { Text("OK") } },
-        )
-        !counts && linkedDue -> AlertDialog(
-            // Linked usage details: asked once, only while the server allows it. Closing it means No thanks.
-            onDismissRequest = { LinkedUsage.decline(ctx) },
-            title = { Text(LinkedUsageText.TITLE) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(LinkedUsageText.QUESTION, fontWeight = FontWeight.SemiBold)
-                Text(LinkedUsageText.notice(LinkedUsage.keepDays()))
-            } },
-            confirmButton = { TextButton(onClick = { LinkedUsage.accept(ctx) }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { LinkedUsage.decline(ctx) }) { Text(LinkedUsageText.NO) } },
-        )
-        counts -> AlertDialog(
-            onDismissRequest = { FeatureUse.noticeShown(ctx); counts = false },
-            text = { Text(FeatureUse.NOTICE) },
-            confirmButton = { TextButton(onClick = { FeatureUse.noticeShown(ctx); counts = false }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { FeatureUse.setOn(ctx, false); FeatureUse.noticeShown(ctx); counts = false }) { Text(FeatureUse.NOTICE_OFF) } },
         )
     }
 }
