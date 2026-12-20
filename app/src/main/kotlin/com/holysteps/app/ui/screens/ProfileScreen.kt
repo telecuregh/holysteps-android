@@ -975,7 +975,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsItem("💡", "How HolySteps works", "Every feature explained", PurplePrimary, onClick = { onNavigate(Screen.HowItWorks.route) })
             UpdateButton(onClick = { onNavigate(Screen.AppUpdate.route) })
-            SettingsItem("🤝", "Our promises to you", "Privacy, billing and cancelling in plain words", PurplePrimary, onClick = { onNavigate("trust") })
+            SettingsItem("🤝", "Our promises to you", "Billing and cancelling in plain words", PurplePrimary, onClick = { onNavigate("trust") })
             SettingsItem("📋", "Terms of Service", "", TextMuted, onClick = { onNavigate("legal/terms") })
             SettingsItem("🔒", "Privacy Policy", "", TextMuted, onClick = { onNavigate("legal/privacy") })
         }
@@ -986,9 +986,9 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         if (profileTab == 0) {
         SectionHeader("Your data")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // The privacy promise (owner wording, 1.4.392): true for this version, which keeps health on the phone and
-            // seals group posts, names and Walk Safety so only members can read them.
-            Text(com.holysteps.app.data.PrivacyPromise.text(androidx.compose.ui.platform.LocalContext.current), color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+            // Privacy explanation lives on the privacy page only; here is just the link to it.
+            
+            SettingsItem("🔒", "Privacy Policy", "", TextMuted, onClick = { onNavigate("legal/privacy") })
             SettingsItem("📈", "Your rhythms", "What HolySteps has learned about your days, on this phone, and your controls", PurplePrimary, onClick = { onNavigate("rhythms") })
             SettingsItem("🗺️", "Map privacy", "Hide the start, end and private places on walks you share", PurplePrimary, onClick = { onNavigate("map_privacy") })
             SettingsItem(
