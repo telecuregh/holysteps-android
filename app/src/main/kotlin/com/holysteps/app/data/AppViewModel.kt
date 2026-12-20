@@ -4372,7 +4372,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         val prefs = dataStore.data.first()
         val saved = PlanEnds(prefs[PrefKeys.PLAN_ENDS_FAITH] ?: 0L, prefs[PrefKeys.PLAN_ENDS_FITNESS] ?: 0L,
             prefs[PrefKeys.PLAN_ENDS_CYCLE] ?: 0L, prefs[PrefKeys.PLAN_ENDS_WELLNESS] ?: 0L)
-        val savedTrial = prefs[PrefKeys.TRIAL_USED_AT] ?: 0L         val ends = docEnds.preservingMissingFrom(saved)         val trialUsed = if (doc.trialUsedAt == 0L) savedTrial else doc.trialUsedAt
+        val savedTrial = prefs[PrefKeys.TRIAL_USED_AT] ?: 0L; val ends = docEnds.preservingMissingFrom(saved); val trialUsed = if (doc.trialUsedAt == 0L) savedTrial else doc.trialUsedAt
         if (ends != saved || trialUsed != savedTrial) {
             dataStore.edit { p ->
                 p[PrefKeys.PLAN_ENDS_FAITH] = ends.faith
