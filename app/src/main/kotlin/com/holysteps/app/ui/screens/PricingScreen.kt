@@ -42,7 +42,7 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
     val user = state.user
     val faith = user.contentMode.isFaith
     val now = remember(state.planClock) { System.currentTimeMillis() }
-    val running = user.runningPlans(now)
+    val running = user.runningPlans(now); val freeWeekEnd = com.holysteps.app.data.FreeWeek.runningEnd(user, now); val paidRunning = if (freeWeekEnd > 0L) emptySet() else running; LaunchedEffect(Unit) { com.holysteps.app.data.FeatureUse.use("plan_page") }
     var showRedeem by remember { mutableStateOf(false) }
     if (showRedeem) RedeemCodeDialog(viewModel, state, onDismiss = { showRedeem = false })
     val onSite = true   // the Play build returned above; web and Galaxy builds pay on holysteps.org
@@ -83,14 +83,14 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 Text("${if (sp.seats == 2) "💞" else "👨‍👩‍👧"} ${sp.title} · ${sp.seatsUsed} of ${sp.seats} places used", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
                 if (sp.placesLeft > 0) Text("Share your code: ${sp.code}", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
             }
-            val freeWeekEnd = com.holysteps.app.data.FreeWeek.runningEnd(user, now)
+            // Free week badge uses freeWeekEnd computed with paidRunning above.
             if (freeWeekEnd > 0L) { FreeWeekBadge(freeWeekEnd); Spacer(Modifier.height(6.dp)) }
             when {
-                running.isNotEmpty() -> running.filter { !(user.planIsForOthers(it) && running.size < Plan.entries.size) }.sortedBy { it.ordinal }.forEach { p ->
+                paidRunning.isNotEmpty() -> paidRunning.filter { !(user.planIsForOthers(it) && paidRunning.size < Plan.entries.size) }.sortedBy { it.ordinal }.forEach { p ->
                     val end = user.planEnds[p]
                     Text("${p.emoji} ${user.nameOf(p)} · until ${longDay(end)}", color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp)
                 }
-                user.hasAnyPlan(now) -> Text("👑 ${user.planName(now)}", color = TextPrimary, fontSize = 14.sp)
+                freeWeekEnd > 0L -> Text("Everything is open during your free week.", color = TextPrimary, fontSize = 14.sp); user.hasAnyPlan(now) -> Text("👑 ${user.planName(now)}", color = TextPrimary, fontSize = 14.sp)
                 else -> Text("You're on the free version.", color = TextPrimary, fontSize = 14.sp)
             }
         }
@@ -127,8 +127,8 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                     emoji = p.emoji, title = user.nameOf(p), subtitle = p.taglineFor(faith).let { t -> if (user.nameOf(p) == "For women") t.removePrefix("For women — ").replaceFirstChar { it.uppercase() } else t },
                     price = "${month.priceText} for 30 days · ${year.priceText} for a year",
                     lines = p.featuresFor(faith),
-                    running = p in running,
-                    highlight = p in fits && p !in running
+                    running = p in paidRunning,
+                    highlight = p in fits && p !in paidRunning
                 )
             }
             GlassCard {
@@ -152,7 +152,7 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 emoji = "👑", title = "Complete", subtitle = "All four plans, working together",
                 price = "${c30.priceText} for 30 days · ${c1.priceText} for a year · ${c2.priceText} for 2 years",
                 lines = Plan.entries.map { "${it.emoji} ${user.nameOf(it)}" } + COMPLETE_EXTRAS,
-                running = running.size == Plan.entries.size,
+                running = paidRunning.size == Plan.entries.size,
                 highlight = true
             )
             val couple = WebStore.COUPLE
