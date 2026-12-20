@@ -222,6 +222,7 @@ private fun SignInFlow(prefill: String, onForgot: () -> Unit, onFinished: () -> 
     when (val r = result) {
         is Account.SignIn.Restore -> { RestoreStep(r); return }
         is Account.SignIn.NoBackup -> { AdoptStep(r.code, onDone = onFinished); return }
+        is Account.SignIn.LocalDataReady -> { LocalDataStep(r.code, onDone = onFinished); return }
         Account.SignIn.Ready -> { LaunchedEffect(Unit) { onFinished() }; return }
         Account.SignIn.NeedsRecoveryCode -> {
             RecoveryCodeStep(onSubmit = { code -> Account.finishWithRecoveryCode(context, username, password, code) }) { result = it }
@@ -251,6 +252,68 @@ private fun SignInFlow(prefill: String, onForgot: () -> Unit, onFinished: () -> 
         }
         ErrorText(error)
         TextButton(onClick = onForgot, modifier = Modifier.padding(top = 4.dp)) { Text("Forgot password?", color = PurpleLight, fontSize = 13.sp) }
+    }
+}
+
+/**
+ * Sign-in succeeded, but the backup made by a newer app cannot be opened by this Play build. Keep the local account
+ * usable. Encryption is optional: turning it on creates the phone's recovery-protected backup and shows the code;
+ * Not now records the choice and goes straight to the existing Home data.
+ */
+@Composable
+private fun LocalDataStep(code: String, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var shownCode by remember { mutableStateOf<String?>(null) }
+    var saved by remember { mutableStateOf(false) }
+
+    CareCard(tint = Green) {
+        CareTitle("Your account is signed in")
+        if (shownCode == null) {
+            Text("Your existing HolySteps data is still on this phone. This older app could not open the newer backup, so nothing was replaced.",
+                color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(10.dp))
+            Text("You can turn on an encrypted backup now, or continue with the data already here.",
+                color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(12.dp))
+            CarePill(if (busy) "Turning on encryption…" else "Turn on encryption", Green, Modifier.fillMaxWidth(), filled = !busy) {
+                if (busy) return@CarePill
+                busy = true; error = ""
+                scope.launch {
+                    Backup.turnOn(context, code).fold(
+                        onSuccess = { shownCode = Vault.grouped(Vault.normalizeRecoveryCode(code) ?: code) },
+                        onFailure = { error = it.message ?: "Encryption couldn't be turned on. Try again." }
+                    )
+                    busy = false
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            TextButton(enabled = !busy, onClick = {
+                Account.markLocalEncryptionChoiceMade(context)
+                onDone()
+            }, modifier = Modifier.fillMaxWidth()) { Text("Not now — continue to Home", color = TextMuted) }
+        } else {
+            Text("Save this recovery code. You need it to restore your encrypted backup on a new phone.",
+                color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(shownCode!!, color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                Checkbox(checked = saved, onCheckedChange = { saved = it })
+                Text("I saved my recovery code", color = TextSecondary, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            CarePill("Continue to Home", Green, Modifier.fillMaxWidth(), filled = saved) {
+                if (!saved) return@CarePill
+                Account.markLocalEncryptionChoiceMade(context)
+                onDone()
+            }
+        }
+        if (error.isNotBlank()) ErrorText(error)
     }
 }
 

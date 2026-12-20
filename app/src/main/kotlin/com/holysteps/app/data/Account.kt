@@ -143,6 +143,8 @@ object Account {
         data class NoBackup(val code: String) : SignIn
         /** Signed in, but the saved key couldn't be opened with this password. The recovery code finishes it. */
         data object NeedsRecoveryCode : SignIn
+        /** Authentication succeeded; keep the existing phone data when an old backup cannot be read by this build. */
+        data class LocalDataReady(val code: String) : SignIn
         data class Failed(val message: String) : SignIn
     }
 
@@ -151,6 +153,7 @@ object Account {
     private const val K_EXISTING = "acct_existing"   // signed in to an account made before (not one made just now)
     private const val K_PENDING = "acct_pending"
     private const val K_CODE_FP = "acct_code_fp"
+    private const val K_LOCAL_ENCRYPTION_CHOICE = "acct_local_encryption_choice"
 
     private val lock = Mutex()
     @Volatile private var memoryPending: String? = null
@@ -165,6 +168,9 @@ object Account {
 
     /** Signed in on this phone to an account that existed before (so setup's questions aren't asked again). */
     fun signedInToExisting(ctx: Context): Boolean = prefs(ctx).getBoolean(K_EXISTING, false)
+
+    fun localEncryptionChoiceMade(ctx: Context): Boolean = prefs(ctx).getBoolean(K_LOCAL_ENCRYPTION_CHOICE, false)
+    fun markLocalEncryptionChoiceMade(ctx: Context) { prefs(ctx).edit().putBoolean(K_LOCAL_ENCRYPTION_CHOICE, true).apply() }
 
     fun refresh(ctx: Context) {
         val p = prefs(ctx)
@@ -295,7 +301,8 @@ object Account {
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, password) }
             // Is it really this account's code? Its backup answers to it (or the account has none).
             val fetched = Backup.fetch(code)
-            if (fetched is Backup.Fetched.Failed && !fetched.message.startsWith("No backup found")) return@withContext SignIn.Failed(fetched.message)
+            if (fetched is Backup.Fetched.Failed && !fetched.message.startsWith("No backup found") &&
+                !fetched.message.contains("newer HolySteps", ignoreCase = true)) return@withContext SignIn.Failed(fetched.message)
             remember(ctx, username, code, AccountRules.sealCode(d, username, code))
             uploadPending(ctx)
             refresh(ctx)
@@ -331,6 +338,10 @@ object Account {
                     onSuccess = { SignIn.Ready },
                     onFailure = { SignIn.Failed(it.message ?: "Couldn't save this phone to your account. Try again.") },
                 )
+            } else if (f.message.contains("newer HolySteps", ignoreCase = true)) {
+                // This is a backup-format mismatch, not an authentication failure. The local account and its data
+                // are still usable, so do not send the person back through account creation.
+                if (localEncryptionChoiceMade(ctx)) SignIn.Ready else SignIn.LocalDataReady(code)
             } else SignIn.Failed(f.message)
         }
     }
