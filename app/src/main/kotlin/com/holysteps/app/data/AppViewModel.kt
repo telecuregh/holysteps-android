@@ -4944,7 +4944,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
         if (_state.value.user.planRank() >= PlanTier.MAXIMUM.rank && !WebStore.termRunning(_state.value.planAccount, PlanClock.now())) {
             _state.update { it.copy(showPaywall = false) }; return
         }
-        if (!_state.value.showPaywall) FeatureUse.use("plan_page") // aggregate only: no account, no content         _state.update { it.copy(showPaywall = true, paywallReason = reason) }
+        if (!_state.value.showPaywall) FeatureUse.use("plan_page") ; _state.update { it.copy(showPaywall = true, paywallReason = reason) }
     }
 
     fun dismissPaywall() {
