@@ -4400,7 +4400,7 @@ Never invent a verse or a reference. If the entry mentions self-harm or wanting 
     private fun syncPlanReminder(doc: PublicUserDoc, serverGrant: Boolean, grantRank: Int, now: Long) {
         val docEnds = doc.planEnds()
         val legacyEnd = if (serverGrant && doc.premiumExpiresAt > now) doc.premiumExpiresAt else 0L
-        val planNext = ends.nextEnd(now)
+        val planNext = docEnds.nextEnd(now)
         val (end, name) = when {
             planNext > 0L && (legacyEnd == 0L || planNext < legacyEnd) -> {
                 val ending = Plan.entries.filter { ends[it] == planNext }
