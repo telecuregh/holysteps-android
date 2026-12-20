@@ -310,7 +310,14 @@ object Account {
         if (Backup.recoveryCode(ctx) == code) return SignIn.Ready
         return when (val f = Backup.fetch(code)) {
             is Backup.Fetched.Ok -> SignIn.Restore(f.snapshot, f.createdAt, code)
-            is Backup.Fetched.Failed -> if (f.message.startsWith("No backup found")) SignIn.NoBackup(code) else SignIn.Failed(f.message)
+            is Backup.Fetched.Failed -> if (f.message.startsWith("No backup found")) {
+                // A web-created account has its recovery key before it has a phone backup. Keep the
+                // signed-in phone moving into the app and initialize its backup automatically.
+                Backup.adopt(ctx, code).fold(
+                    onSuccess = { SignIn.Ready },
+                    onFailure = { SignIn.Failed(it.message ?: "Couldn't save this phone to your account. Try again.") },
+                )
+            } else SignIn.Failed(f.message)
         }
     }
 
