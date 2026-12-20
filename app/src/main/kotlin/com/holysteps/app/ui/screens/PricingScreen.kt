@@ -33,7 +33,7 @@ import java.util.Locale
  * the store uses (Plan, WebStore), so this page can't drift from what checkout charges.
  */
 @Composable
-fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) {
+fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) { LaunchedEffect(Unit) { FeatureUse.use("plan_page") }
     // The Play release shows the live Google Play catalog (Play's own prices), not website prices or website-only plans.
     if (WebPayments.viaPlay) {
         WebPlansPaywall(viewModel, state, PaywallReason.GENERIC, onBack)
