@@ -1,6 +1,7 @@
 package com.holysteps.app.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.edit
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.EmailAuthProvider
@@ -307,17 +308,44 @@ object Account {
     }
 
     private suspend fun afterSignIn(ctx: Context, code: String): SignIn {
-        if (Backup.recoveryCode(ctx) == code) return SignIn.Ready
+        // A browser-created account may have a web vault but no phone backup yet. Do this even when this phone
+        // already holds the same recovery code: the web vault is a separate account-scoped source of truth and the
+        // old early return made a second phone silently skip the browser's completed setup.
+        val web = Vault.openWebVault(code)?.takeIf { WebBackupMerge.isWeb(it) }
+        if (Backup.recoveryCode(ctx) == code) {
+            web?.let { mergeWebVault(ctx, it) }
+            return SignIn.Ready
+        }
         return when (val f = Backup.fetch(code)) {
-            is Backup.Fetched.Ok -> SignIn.Restore(f.snapshot, f.createdAt, code)
+            is Backup.Fetched.Ok -> {
+                // Backup.restore replaces phone-only state. Put the web model into the same restore transaction so
+                // browser prayers/journal/setup data are merged after that replacement, not wiped by it.
+                web?.let { f.snapshot.put("webMerge", it) }
+                SignIn.Restore(f.snapshot, f.createdAt, code)
+            }
             is Backup.Fetched.Failed -> if (f.message.startsWith("No backup found")) {
                 // A web-created account has its recovery key before it has a phone backup. Keep the
                 // signed-in phone moving into the app and initialize its backup automatically.
+                web?.let { mergeWebVault(ctx, it) }
                 Backup.adopt(ctx, code).fold(
                     onSuccess = { SignIn.Ready },
                     onFailure = { SignIn.Failed(it.message ?: "Couldn't save this phone to your account. Try again.") },
                 )
             } else SignIn.Failed(f.message)
+        }
+    }
+
+    /** Decrypt and merge the browser vault. Missing/temporarily unavailable web data must not block sign-in. */
+    private suspend fun mergeWebVault(ctx: Context, web: JSONObject) = withContext(Dispatchers.IO) {
+        ctx.applicationContext.holyDataStore.edit { p ->
+            val cur = WebBackupMerge.Store(p[PrefKeys.USER_NAME] ?: "", p[PrefKeys.STEP_GOAL], p[PrefKeys.PRAYER_REQUESTS] ?: "",
+                p[PrefKeys.JOURNAL_ENTRIES] ?: "", p[PrefKeys.STEP_HISTORY] ?: "")
+            val r = WebBackupMerge.merge(cur, web, System.currentTimeMillis()).store
+            if (r.name.isNotBlank()) p[PrefKeys.USER_NAME] = r.name
+            r.stepGoal?.let { p[PrefKeys.STEP_GOAL] = it }
+            p[PrefKeys.PRAYER_REQUESTS] = r.prayers
+            p[PrefKeys.JOURNAL_ENTRIES] = r.journal
+            p[PrefKeys.STEP_HISTORY] = r.steps
         }
     }
 

@@ -15,6 +15,7 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
+import org.json.JSONObject
 
 /**
  * The cryptography and the server calls behind the encrypted backup and the shared baby log. Everything is encrypted
@@ -126,6 +127,16 @@ object Vault {
             out.toByteArray()
         }
     }.getOrNull()
+
+    /** The browser account vault. It uses the same recovery-code key as a phone backup, but its own AAD and the
+     * smaller web model rather than the full phone snapshot. */
+    fun openWebVault(code: String): JSONObject? {
+        val k = backupKeys(code)
+        val r = request("GET", "/web-vault", emptyMap(), maxBytes = 16 * 1024 * 1024)
+        if (r.code == 404 || !r.ok) return null
+        val plain = open(k.key, r.body, "holysteps-web-v1") ?: return null
+        return runCatching { JSONObject(String(plain, Charsets.UTF_8)) }.getOrNull()
+    }
 
     // ── Keeping a code on this phone ────────────────────────────────────────
     // The recovery code and family keys are kept on the phone encrypted with a key in Android's Keystore, which
