@@ -4392,22 +4392,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * or the free week. Compared against what this phone last saved, so nothing is announced twice.
      */
     private suspend fun syncPlanEnds(doc: PublicUserDoc, now: Long) {
-        val ends = doc.planEnds()
+        val docEnds = doc.planEnds()
         val prefs = dataStore.data.first()
         val saved = PlanEnds(prefs[PrefKeys.PLAN_ENDS_FAITH] ?: 0L, prefs[PrefKeys.PLAN_ENDS_FITNESS] ?: 0L,
             prefs[PrefKeys.PLAN_ENDS_CYCLE] ?: 0L, prefs[PrefKeys.PLAN_ENDS_WELLNESS] ?: 0L)
-        val savedTrial = prefs[PrefKeys.TRIAL_USED_AT] ?: 0L
-        if (ends != saved || doc.trialUsedAt != savedTrial) {
+        val savedTrial = prefs[PrefKeys.TRIAL_USED_AT] ?: 0L; val ends = docEnds.preservingMissingFrom(saved); val trialUsed = if (doc.trialUsedAt == 0L) savedTrial else doc.trialUsedAt
+        if (ends != saved || trialUsed != savedTrial) {
             dataStore.edit { p ->
                 p[PrefKeys.PLAN_ENDS_FAITH] = ends.faith
                 p[PrefKeys.PLAN_ENDS_FITNESS] = ends.fitness
                 p[PrefKeys.PLAN_ENDS_CYCLE] = ends.cycle
                 p[PrefKeys.PLAN_ENDS_WELLNESS] = ends.wellness
-                p[PrefKeys.TRIAL_USED_AT] = doc.trialUsedAt
+                p[PrefKeys.TRIAL_USED_AT] = trialUsed
             }
         }
-        if (_state.value.user.planEnds != ends || _state.value.user.trialUsedAt != doc.trialUsedAt) {
-            _state.update { it.copy(user = it.user.copy(planEnds = ends, trialUsedAt = doc.trialUsedAt)) }
+        if (_state.value.user.planEnds != ends || _state.value.user.trialUsedAt != trialUsed) {
+            _state.update { it.copy(user = it.user.copy(planEnds = ends, trialUsedAt = trialUsed)) }
         }
         val gained = Plan.entries.filter { ends[it] > now && ends[it] > saved[it] }
         if (gained.isEmpty()) return
@@ -4422,8 +4422,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Reminds before the soonest end still to come: an older license's, or the four plans' (plans that end together
      *  are named together, and the free week says so). */
     private fun syncPlanReminder(doc: PublicUserDoc, serverGrant: Boolean, grantRank: Int, now: Long) {
-        val ends = doc.planEnds()
-        val legacyEnd = if (serverGrant && doc.premiumExpiresAt > now) doc.premiumExpiresAt else 0L
+        val docEnds = doc.planEnds()
+        val ends = docEnds; val legacyEnd = if (serverGrant && doc.premiumExpiresAt > now) doc.premiumExpiresAt else 0L
         val playEnds = PlanRenewal.longMap(doc.playEnds)
         val appleEnds = PlanRenewal.longMap(doc.appleEnds)
         val serverRenews = PlanRenewal.boolMap(doc.renewsPlans)
@@ -5009,7 +5009,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.user.planRank() >= PlanTier.MAXIMUM.rank && !WebStore.termRunning(_state.value.planAccount, PlanClock.now())) {
             _state.update { it.copy(showPaywall = false) }; return
         }
-        _state.update { it.copy(showPaywall = true, paywallReason = reason) }
+        if (!_state.value.showPaywall) FeatureUse.use("plan_page"); _state.update { it.copy(showPaywall = true, paywallReason = reason) }
     }
 
     fun dismissPaywall() {

@@ -168,7 +168,7 @@ data class PlanEnds(val faith: Long = 0L, val fitness: Long = 0L, val cycle: Lon
         Plan.WELLNESS -> copy(wellness = end)
     }
 
-    fun active(now: Long): Set<Plan> = Plan.entries.filter { this[it] > now }.toSet()
+    fun active(now: Long): Set<Plan> = Plan.entries.filter { this[it] > now }.toSet(); /** Missing (0) server ends preserve saved paid/licensed/granted ends; explicit server ends win. */ fun preservingMissingFrom(saved: PlanEnds): PlanEnds = Plan.entries.fold(PlanEnds()) { acc, p -> acc.with(p, if (this[p] == 0L) saved[p] else this[p]) }
 
     /** The next end still to come, or 0: when the app should look at the plans again. */
     fun nextEnd(now: Long): Long = Plan.entries.map { this[it] }.filter { it > now }.minOrNull() ?: 0L
