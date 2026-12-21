@@ -343,7 +343,11 @@ object Backup {
                         OwnBackup.privateFile(ctx).isFile) return@runCatching hash
                     val k = Vault.backupKeys(code)
                     val plain = forUpload(snap).toString().toByteArray(Charsets.UTF_8)
-                    OwnBackup.save(ctx, k, OwnBackupFile.make(k, plain, now / 1000))
+                    val file = OwnBackupFile.make(k, plain, now / 1000)
+                    OwnBackup.save(ctx, k, file)
+                    // The account-scoped copy is ciphertext only. This is what lets a password login on a new
+                    // browser/phone restore from day one; QR remains an optional bridge, not a required setup step.
+                    if (Account.status.value.signedIn) Vault.uploadAccountPhoneVault(file)
                     hash
                 }
                 val p = prefs(ctx).edit()

@@ -138,6 +138,12 @@ object Vault {
         return runCatching { JSONObject(String(plain, Charsets.UTF_8)) }.getOrNull()
     }
 
+    /** Stores the already-encrypted `.hsb` file under the signed-in account. The server never sees the recovery key. */
+    fun uploadAccountPhoneVault(file: ByteArray): Boolean {
+        val r = request("PUT", "/account/phone-vault", mapOf("Content-Type" to "application/octet-stream"), file, maxBytes = 64 * 1024 * 1024)
+        return r.ok
+    }
+
     // ── Keeping a code on this phone ────────────────────────────────────────
     // The recovery code and family keys are kept on the phone encrypted with a key in Android's Keystore, which
     // never leaves the phone's secure hardware.

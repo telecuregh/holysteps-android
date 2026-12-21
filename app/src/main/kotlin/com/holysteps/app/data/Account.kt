@@ -250,6 +250,7 @@ object Account {
             remember(ctx, username, code, AccountRules.sealCode(d, username, code))
             uploadPending(ctx)                                // offline or failed: retried by sync()
             refresh(ctx)
+            Backup.backUpNow(ctx, force = true)                // now authenticated: publish the encrypted account vault
             prefs(ctx).edit().putBoolean(K_EXISTING, false).apply(); AppTelemetry.signedIn(ctx, signup = true, method = "password")
             Result.success(Unit)
         }
