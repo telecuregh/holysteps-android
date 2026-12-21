@@ -135,12 +135,16 @@ object Vault {
         val r = request("GET", "/web-vault", emptyMap(), maxBytes = 16 * 1024 * 1024)
         if (r.code == 404 || !r.ok) return null
         val plain = open(k.key, r.body, "holysteps-web-v1") ?: return null
-        return runCatching { JSONObject(String(plain, Charsets.UTF_8)) }.getOrNull()
+        val web = runCatching { JSONObject(String(plain, Charsets.UTF_8)) }.getOrNull() ?: return null
+        if (web.optString("platform") != "web") return null
+        if (web.optJSONObject("model") != null) return web
+        if (web.optJSONArray("walks") == null || web.optJSONObject("steps") == null) return null
+        return JSONObject().put("platform", "web").put("model", web)
     }
 
     /** Stores the already-encrypted `.hsb` file under the signed-in account. The server never sees the recovery key. */
-    fun uploadAccountPhoneVault(file: ByteArray): Boolean {
-        val r = request("PUT", "/account/phone-vault", mapOf("Content-Type" to "application/octet-stream"), file, maxBytes = 64 * 1024 * 1024)
+    fun uploadAccountPhoneVault(file: ByteArray, owner: String): Boolean {
+        val r = request("PUT", "/account/phone-vault", mapOf("Content-Type" to "application/octet-stream"), file, maxBytes = 64 * 1024 * 1024, owner = owner)
         return r.ok
     }
 
@@ -188,8 +192,8 @@ object Vault {
      * a sign-in when none can be had (app monitoring's hello), instead of not at all.
      */
     fun request(method: String, path: String, headers: Map<String, String>, body: ByteArray? = null, maxBytes: Int = 16 * 1024 * 1024,
-                tokenOptional: Boolean = false): HttpResult {
-        val token = idToken()
+                tokenOptional: Boolean = false, owner: String? = null): HttpResult {
+        val token = idToken(owner)
         if (token == null && !tokenOptional) return HttpResult(401, """{"error":"Not signed in yet. Check your connection and try again."}""".toByteArray())
         return runCatching {
             val conn = (URL("$API$path").openConnection() as HttpURLConnection).apply {
@@ -213,11 +217,12 @@ object Vault {
         }.getOrElse { HttpResult(0, ByteArray(0)) }
     }
 
-    private fun idToken(): String? = try {
+    private fun idToken(owner: String?): String? = try {
         val auth = com.holysteps.app.data.FirebaseGate.auth(com.holysteps.app.HolyStepsApp.instance) ?: throw IllegalStateException("no account")
         // A brand-new install (restoring on a new phone) may not have its own sign-in yet: the app starts one at launch,
         // so wait briefly for it, then start one here. Before, the restore failed with "Not signed in yet".
         var user = auth.currentUser
+        if (owner != null && user?.email != AccountRules.email(owner)) error("Account changed")
         var waited = 0
         while (user == null && waited < 4_000) { Thread.sleep(250); waited += 250; user = auth.currentUser }
         // Not when this phone belongs to an account whose session ended: that person is asked to sign in again instead.

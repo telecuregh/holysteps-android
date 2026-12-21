@@ -347,7 +347,12 @@ object Backup {
                     OwnBackup.save(ctx, k, file)
                     // The account-scoped copy is ciphertext only. This is what lets a password login on a new
                     // browser/phone restore from day one; QR remains an optional bridge, not a required setup step.
-                    if (Account.status.value.signedIn) Vault.uploadAccountPhoneVault(file)
+                    val account = Account.status.value
+                    if (account.signedIn && account.username != null) {
+                        check(Account.ownsCode(ctx, code) && Vault.uploadAccountPhoneVault(file, account.username)) {
+                            "Saved on this phone. Account sync is pending. Check your connection and sign-in."
+                        }
+                    }
                     hash
                 }
                 val p = prefs(ctx).edit()
@@ -504,10 +509,15 @@ object Backup {
     }
 
     /** Downloads and opens the backup for [code] (doesn't change anything on the phone yet). */
-    suspend fun fetch(code: String): Fetched = withContext(Dispatchers.IO) {
+    suspend fun fetch(code: String, accountOwner: String? = null): Fetched = withContext(Dispatchers.IO) {
+        if (accountOwner != null) {
+            val phone = Vault.request("GET", "/account/phone-vault", emptyMap(), maxBytes = 64 * 1024 * 1024, owner = accountOwner)
+            if (phone.ok) return@withContext openFileBytes(phone.body, code)
+            if (phone.code != 404) return@withContext Fetched.Failed(phone.error())
+        }
         val k = Vault.backupKeys(code)
         val r = Vault.request("GET", "/backup/${k.lookup}", mapOf("X-Backup-Auth" to k.secret))
-        if (r.code == 404) return@withContext Fetched.Failed("No backup found for that recovery code. Check it and try again.")
+        if (r.code == 404 || (accountOwner != null && r.code == 410)) return@withContext Fetched.Failed("No backup found for that recovery code. Check it and try again.")
         if (!r.ok) return@withContext Fetched.Failed(r.error())
         val plain = Vault.open(k.key, r.body, "holysteps-backup-v1:${k.lookup}")?.let { Vault.gunzip(it) }
             ?: return@withContext Fetched.Failed("That backup couldn't be opened with this code.")
@@ -524,7 +534,7 @@ object Backup {
      */
     suspend fun restore(ctx: Context, fetched: JSONObject, code: String, keepBackingUp: Boolean = true) = withContext(Dispatchers.IO) {
         val app = ctx.applicationContext
-        fetched.optJSONObject("webMerge")?.let { web ->
+        fetched.optJSONObject("webMerge")?.takeUnless { fetched.has("main") }?.let { web ->
             app.holyDataStore.edit { p ->
                 val cur = WebBackupMerge.Store(p[PrefKeys.USER_NAME] ?: "", p[PrefKeys.STEP_GOAL], p[PrefKeys.PRAYER_REQUESTS] ?: "", p[PrefKeys.JOURNAL_ENTRIES] ?: "",
                     p[PrefKeys.STEP_HISTORY] ?: "")
@@ -557,6 +567,7 @@ object Backup {
             p[PrefKeys.UNCOUNTED_STEPS] = serializeStepHistory(GroupSteps.disown(parseStepHistory(history).let { h -> h + (today to maxOf(h[today] ?: 0, running)) },
                 parseStepLedger(p[PrefKeys.BG_STEP_LEDGER] ?: "")))
         }
+        fetched.optJSONObject("webMerge")?.let { Account.mergeWebVault(app, it) }
         BabyStore.restoreRaw(app) { p -> decodeInto(p, snapshot.optJSONObject("baby"), emptySet()) }
         // A backup from before patent design-around P2 has no badge note: take it again from the restored data.
         if (snapshot.optJSONObject("shared")?.has(LegacyStreakBadges.PREFS) != true) runCatching { LegacyStreakBadges.forgetAfterOlderRestore(app) }

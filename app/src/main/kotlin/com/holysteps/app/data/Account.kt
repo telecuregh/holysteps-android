@@ -324,7 +324,7 @@ object Account {
             web?.let { mergeWebVault(ctx, it) }
             return SignIn.Ready
         }
-        return when (val f = Backup.fetch(code)) {
+        return when (val f = Backup.fetch(code, prefs(ctx).getString(K_USER, null))) {
             is Backup.Fetched.Ok -> {
                 // Backup.restore replaces phone-only state. Put the web model into the same restore transaction so
                 // browser prayers/journal/setup data are merged after that replacement, not wiped by it.
@@ -348,7 +348,10 @@ object Account {
     }
 
     /** Decrypt and merge the browser vault. Missing/temporarily unavailable web data must not block sign-in. */
-    private suspend fun mergeWebVault(ctx: Context, web: JSONObject) = withContext(Dispatchers.IO) {
+    internal fun ownsCode(ctx: Context, code: String) =
+        prefs(ctx).getString(K_CODE_FP, null) == AccountRules.codeFingerprint(code)
+
+    internal suspend fun mergeWebVault(ctx: Context, web: JSONObject) = withContext(Dispatchers.IO) {
         ctx.applicationContext.holyDataStore.edit { p ->
             val cur = WebBackupMerge.Store(p[PrefKeys.USER_NAME] ?: "", p[PrefKeys.STEP_GOAL], p[PrefKeys.PRAYER_REQUESTS] ?: "",
                 p[PrefKeys.JOURNAL_ENTRIES] ?: "", p[PrefKeys.STEP_HISTORY] ?: "")
