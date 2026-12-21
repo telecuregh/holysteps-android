@@ -78,7 +78,8 @@ class AccountAccessTest {
 
     @Test fun errorsMapToOutcomes() {
         assertEquals(Outcome.None, AccountPass.parse(200, """{"plans":[]}"""))
-        assertEquals(Outcome.None, AccountPass.parse(200, """{"plans":["faith"],"until":0}"""))   // no end: no grant
+        val lifetime = AccountPass.parse(200, """{"plans":["faith"],"until":0,"pass":"P","exp":4102444800000}""")
+        assertTrue(lifetime is Outcome.Granted && lifetime.plans == setOf(Plan.FAITH) && lifetime.until == Long.MAX_VALUE)
         assertEquals(Outcome.SignedOut, AccountPass.parse(401, """{"code":"auth"}"""))
         assertEquals(Outcome.Banned, AccountPass.parse(403, """{"code":"banned"}"""))
         assertEquals(Outcome.SignedOut, AccountPass.parse(403, """{"code":"app_check"}"""))

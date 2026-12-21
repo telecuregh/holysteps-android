@@ -26,6 +26,8 @@ import org.json.JSONObject
  */
 object AccountPass {
     const val PATH = "/holysteps/api/v2/sub/account"
+    /** The server sends until=0 for a lifetime grant. Keep it above any clock value in the local plan map. */
+    private const val NO_END = Long.MAX_VALUE
     private const val FILE = "hs_account_pass"
 
     /** What the server's answer means. */
@@ -66,9 +68,11 @@ object AccountPass {
             code == 403 -> Outcome.SignedOut
             code in 200..299 && j != null -> {
                 val plans = plansFrom(j.optJSONArray("plans"))
-                val until = j.optLong("until")
-                if (plans.isEmpty() || until <= 0L) Outcome.None
+                val rawUntil = j.optLong("until")
+                if (plans.isEmpty()) Outcome.None
                 else {
+                    // until=0 is the API's explicit "no end date", not an empty entitlement.
+                    val until = if (rawUntil <= 0L) NO_END else rawUntil
                     val passes = j.optJSONArray("passes")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).ifBlank { null } } }.orEmpty()
                     Outcome.Granted(plans, until, j.optString("pass").ifBlank { null }, j.optLong("exp"), passes)
                 }
