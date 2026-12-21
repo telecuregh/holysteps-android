@@ -125,7 +125,7 @@ fun LocalPrivacyScreen(teen: Boolean, faith: Boolean, onSetWellness: () -> Unit,
         Spacer(Modifier.height(36.dp))
         TextButton(onClick = onBack) { Text("Back") }
         Text("Privacy", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text("Your logs are on this phone, encrypted with keys that stay here, and our servers don't keep them. HolySteps makes an anonymous account for this phone that holds only your plans, the codes you redeem and a few settings. Group messages are end-to-end encrypted; Prayer Wall posts are public.", color = TextMuted, fontSize = 13.sp)
+        Text("HolySteps stores your plan and account settings. For signed-in adults, an encrypted backup helps restore entries on another device. Teen Mode keeps entries on this phone. Group messages are end-to-end encrypted. Prayer Wall posts are public.", color = TextMuted, fontSize = 13.sp)
         Spacer(Modifier.height(6.dp))
         Text(Consents.SCREEN_TITLE, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Text(Consents.SCREEN_INTRO, color = TextMuted, fontSize = 12.sp)

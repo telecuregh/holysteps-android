@@ -201,5 +201,5 @@ object AccountPass {
  * a Kids Profile. Pure, tested.
  */
 object RedeemEntry {
-    fun shown(kids: Boolean): Boolean = !kids
+    fun shown(kids: Boolean, viaPlay: Boolean = WebPayments.viaPlay): Boolean = !kids && !viaPlay
 }

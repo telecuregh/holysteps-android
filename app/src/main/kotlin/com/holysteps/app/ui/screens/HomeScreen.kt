@@ -1239,6 +1239,15 @@ private fun ScannedCodeDialog(code: String, onDismiss: () -> Unit, onNavigate: (
     val uri = remember(code) { runCatching { android.net.Uri.parse(code) }.getOrNull()?.takeIf { it.scheme == "https" || it.scheme == "http" } }
     val ours = uri?.host?.lowercase()?.let { it == "holysteps.org" || it.endsWith(".holysteps.org") } == true
     val license = remember(code) { normalizeLicenseCode(code).takeIf { it.isNotBlank() } }
+    if (license != null && !com.holysteps.app.data.RedeemEntry.shown(kids = com.holysteps.app.data.KidsMode.active)) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("HolySteps access code") },
+            text = { Text("This app can’t redeem that code. Sign in to check your existing access.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } }
+        )
+        return
+    }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (license != null) "HolySteps access code" else if (uri == null) "QR code" else if (ours) "HolySteps link" else "Open this link?") },

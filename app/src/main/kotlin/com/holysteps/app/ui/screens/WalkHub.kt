@@ -137,6 +137,7 @@ fun AutoTrackCard(viewModel: AppViewModel, state: AppState) {
     val hasActivity = remember(tick) { WalkRecorder.hasActivityPermission(ctx) }
     val hasFine = remember(tick) { WalkRecorder.hasFineLocation(ctx) }
     val hasBg = remember(tick) { WalkRecorder.hasBackgroundLocation(ctx) }
+    val canRequestBackground = !com.holysteps.app.data.WebPayments.viaPlay
     val available = remember { ActivityDetector.isAvailable(ctx) }
     val p = state.autoPrefs
     var disclosure by remember { mutableStateOf(false) }
@@ -145,7 +146,7 @@ fun AutoTrackCard(viewModel: AppViewModel, state: AppState) {
     val bgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     val fineLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         tick++
-        if (WalkRecorder.hasFineLocation(ctx) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        if (canRequestBackground && WalkRecorder.hasFineLocation(ctx) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
     }
 
     val last = state.activityLog.lastOrNull()
@@ -191,6 +192,8 @@ fun AutoTrackCard(viewModel: AppViewModel, state: AppState) {
             HorizontalDivider(Modifier.padding(vertical = 10.dp), color = HarmonyGoldEdge.copy(alpha = 0.16f))
             if (hasBg) {
                 Text("✓ The map and exact distance are recorded on automatic walks.", color = GreenText, fontSize = 12.sp, lineHeight = 17.sp)
+            } else if (!canRequestBackground) {
+                Text("Automatic walks count steps. Start a walk in the app to record your route with location permission.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
             } else {
                 Text("Automatic walks currently use your steps only. To also draw the map and measure exact distance, allow location all the time.", color = TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
                 Spacer(Modifier.height(8.dp))
@@ -203,7 +206,7 @@ fun AutoTrackCard(viewModel: AppViewModel, state: AppState) {
         }
     }
 
-    if (disclosure) AlertDialog(
+    if (canRequestBackground && disclosure) AlertDialog(
         onDismissRequest = { disclosure = false },
         containerColor = SolidSurface,
         title = { Text("Use location in the background?", color = TextPrimary) },

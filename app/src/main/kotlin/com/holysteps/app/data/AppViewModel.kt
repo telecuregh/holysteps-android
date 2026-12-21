@@ -4317,6 +4317,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Google Play build: emails the account-tied checkout link (outside the app, so no Google fee). */
     fun emailCheckoutLink(item: WebStore.Item, gift: Boolean, email: String) {
+        if (WebPayments.viaPlay) {
+            _state.update { it.copy(webCheckoutMessage = WebPayments.PLAY_HOW_TO_BUY) }
+            return
+        }
         val address = email.trim()
         if (_state.value.webCheckoutBusy) return
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()) {
@@ -4624,6 +4628,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *  observeOwnPremiumGrant's Firestore listener to round-trip, so the
      *  paywall clears instantly. */
     fun redeemLicenseCode(rawCode: String) {
+        if (!RedeemEntry.shown(kids = KidsMode.active)) return
         if (AppIntegrity.tampered) { _state.update { it.copy(licenseRedeemMessage = AppIntegrity.MESSAGE) }; return }
         val code = normalizeLicenseCode(rawCode)
         val uid = _state.value.firebaseUid.ifBlank {

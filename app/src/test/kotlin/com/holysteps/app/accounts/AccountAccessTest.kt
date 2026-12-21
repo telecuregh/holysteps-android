@@ -218,7 +218,9 @@ class AccountAccessTest {
     }
 
     @Test fun codeEntryShowsInTeenModeAndHidesInKidsProfiles() {
-        assertTrue(RedeemEntry.shown(kids = false))
+        assertTrue(RedeemEntry.shown(kids = false, viaPlay = false))
+        assertFalse(RedeemEntry.shown(kids = false, viaPlay = true))
+        assertFalse(RedeemEntry.shown(kids = true, viaPlay = true))
         assertFalse(RedeemEntry.shown(kids = true))
         val gate = "com.holysteps.app.data.RedeemEntry.shown(kids = com.holysteps.app.data.KidsMode.active)"
         for (f in listOf("ui/screens/PricingScreen.kt", "ui/screens/PaywallScreen.kt", "ui/screens/WebPlansPaywall.kt", "ui/screens/ProfileScreen.kt", "ui/screens/ScanInviteDialog.kt")) {
