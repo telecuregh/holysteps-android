@@ -71,6 +71,7 @@ object Backup {
 
     /** Main settings that belong to this phone or this account, so they're neither saved nor restored. */
     val DEVICE_KEYS = setOf(
+        "legal_accepted_version", // consent belongs to this install, not to the restored snapshot
         "last_sensor_steps", "bg_step_ledger", "today_steps", "last_step_date",
         "is_premium", "subscription_plan", "subscription_tier", "admin_granted_premium",
         "plan_ends_faith", "plan_ends_fitness", "plan_ends_cycle", "plan_ends_wellness", "trial_used_at",

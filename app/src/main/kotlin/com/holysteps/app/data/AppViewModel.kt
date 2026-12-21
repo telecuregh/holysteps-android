@@ -1513,13 +1513,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *  with the usual choices (Faith mode, their account name), all changeable in Profile. */
     fun dismissAccountPrompt() {
         viewModelScope.launch {
-            dataStore.edit { prefs -> prefs[PrefKeys.ACCOUNT_PROMPT_DONE] = true }
-            _state.update { it.copy(hasSeenAccountPrompt = true, accountPromptTab = "") }
             val app = getApplication<android.app.Application>()
-            if (Account.status.value.signedIn && Account.signedInToExisting(app) && dataStore.data.first()[PrefKeys.ONBOARDING_DONE] != true) {
-                val name = _state.value.user.name.ifBlank { Account.username(app).orEmpty() }
-                completeOnboarding(name = name, gender = _state.value.user.gender)
+            val returning = Account.status.value.signedIn && Account.signedInToExisting(app)
+            dataStore.edit { prefs ->
+                prefs[PrefKeys.ACCOUNT_PROMPT_DONE] = true
+                if (returning) {
+                    // A web/basic restore may lack this flag. Never overwrite restored goals or streaks.
+                    prefs[PrefKeys.ONBOARDING_DONE] = true
+                    if (prefs[PrefKeys.USER_NAME].isNullOrBlank()) prefs[PrefKeys.USER_NAME] = Account.username(app).orEmpty()
+                }
             }
+            _state.update { it.copy(hasSeenAccountPrompt = true, accountPromptTab = "",
+                hasCompletedOnboarding = returning || it.hasCompletedOnboarding) }
+            if (returning && Backup.cloudOn(app) && Backup.recoveryCode(app)?.let { Account.ownsCode(app, it) } == true)
+                Backup.backUpNow(app, force = false)
         }
     }
 

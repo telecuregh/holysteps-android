@@ -9,6 +9,14 @@ import org.junit.Test
 
 /** First run: setup can always go back to the welcome screen to sign in, and back never leaves the app mid-setup. */
 class FirstRunGateTest {
+    @Test fun automaticRestoreRequiresAnEmptyInstallAndTheCorrectSignedInOwner() {
+        assertTrue(FirstRunGate.autoRestore(true, false, true, true))
+        assertFalse(FirstRunGate.autoRestore(false, false, true, true))
+        assertFalse(FirstRunGate.autoRestore(true, true, true, true))
+        assertFalse(FirstRunGate.autoRestore(true, false, false, true))
+        assertFalse(FirstRunGate.autoRestore(true, false, true, false))
+    }
+
     @Test fun welcomeShowsOnFirstLaunchAndWhenSetupAsksForIt() {
         assertTrue(FirstRunGate.showWelcome(completedOnboarding = false, seenPrompt = false, accountOnPhone = false, reopened = false))
         // Created an account, then went on to setup: setup shows, unless the person asks to sign in instead.

@@ -9,6 +9,10 @@ package com.holysteps.app.data
  * on first launch, so it finishes setup the same way.
  */
 object FirstRunGate {
+    /** Automatic restore may replace an empty install only, and only from the signed-in account. */
+    fun autoRestore(fresh: Boolean, localKey: Boolean, signedIn: Boolean, matchingKey: Boolean): Boolean =
+        fresh && !localKey && signedIn && matchingKey
+
     /**
      * Whether the welcome screen shows instead of the app. [accountOnPhone]: this phone already holds an account, which
      * normally skips it; [reopened]: the person asked for it again from setup.

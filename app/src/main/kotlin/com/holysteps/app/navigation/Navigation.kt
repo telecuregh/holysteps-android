@@ -138,11 +138,10 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             backupStepDone = !com.holysteps.app.data.Recovery.needsEmailStep(gateCtx0),
         ))
     }
-    // Language is the first decision on a fresh install. It must precede age, consent and account screens so those
-    // important choices are understandable. A concrete choice is suggested from the phone but is never saved silently.
-    if (com.holysteps.app.data.FirstRunMigration.showLanguageScreen(install, com.holysteps.app.i18n.I18n.hasExplicitChoice(gateCtx0))) {
-        FirstRunLanguageScreen()
-        return
+    // Follow the device language. The explicit picker remains in Settings.
+    LaunchedEffect(Unit) {
+        if (!com.holysteps.app.i18n.I18n.hasExplicitChoice(gateCtx0))
+            com.holysteps.app.i18n.I18n.keepCurrentAsChoice(gateCtx0)
     }
 
     // Teen Mode (ages 13–17): the neutral age gate blocks a NEW install only. An existing install without a band is never
@@ -150,7 +149,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     // Mode), and the adult default stays until answered.
     var ageTick by remember { mutableIntStateOf(0) }
     var ageGateOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.holysteps.app.data.FirstRunMigration.blockingAgeGate(install, ageBand != null)) }
-    var ageGateSignIn by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+
     LaunchedEffect(install, ageBand) {
         if (!com.holysteps.app.data.FirstRunMigration.trySilentSignal(install, ageBand != null)) return@LaunchedEffect
         val r = com.holysteps.app.data.AgeSignals.check(gateCtx0, null)
@@ -164,14 +163,33 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             com.holysteps.app.data.FirstRunMigration.Silent.NOTHING -> Unit
         }
     }
-    if (ageGateSignIn) {
-        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(startTab = "signin", onDone = { ageGateSignIn = false; ageGateOpen = false }) }
+    // Latch the route until restore finishes, even if it updates the onboarding flag first.
+    var freshEntry by remember { mutableStateOf(
+        install == com.holysteps.app.data.FirstRunMigration.Install.NEW &&
+        !state.hasCompletedOnboarding && !state.hasSeenAccountPrompt &&
+        com.holysteps.app.data.Account.username(gateCtx0) == null &&
+        com.holysteps.app.data.KidsMode.savedKid(gateCtx0) == null &&
+        !com.holysteps.app.data.OwnBackup.systemRestored(gateCtx0)
+    ) }
+    if (freshEntry && ageBand != com.holysteps.app.data.AgeBand.TEEN &&
+        !com.holysteps.app.data.TeenMode.under13Blocked(gateCtx0)) {
+        val activity = gateCtx0 as? android.app.Activity
+        val checks: (@Composable () -> Unit)? = when {
+            ageGateOpen -> {{ com.holysteps.app.ui.screens.AgeGateScreen(
+                onAdult = { ageGateOpen = false }, onTeen = { ageGateOpen = false; freshEntry = false },
+                onClose = { activity?.finishAffinity() }) }}
+            state.legalAcceptedVersion != com.holysteps.app.data.LegalText.VERSION ->
+                {{ com.holysteps.app.ui.screens.ConsentGate(onAccept = { vm.acceptLegal() }, onClose = { activity?.finishAffinity() }) }}
+            else -> null
+        }
+        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(checks = checks, fresh = true,
+            onDone = { vm.dismissAccountPrompt(); freshEntry = false }) }
         return
     }
     if (ageGateOpen || ageTick >= 0 && com.holysteps.app.data.TeenMode.under13Blocked(gateCtx0)) {
         val activity = gateCtx0 as? android.app.Activity
         SkyGlass { com.holysteps.app.ui.screens.AgeGateScreen(onAdult = { ageGateOpen = false }, onTeen = { ageGateOpen = false },
-            onClose = { activity?.finishAffinity() }, onExistingAccount = { ageGateSignIn = true }) }
+            onClose = { activity?.finishAffinity() }) }
         return
     }
     val isTeen = ageBand == com.holysteps.app.data.AgeBand.TEEN
@@ -213,7 +231,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     val accountOnPhone = remember { com.holysteps.app.data.Account.username(gateContext) != null }
     if (!isTeen && com.holysteps.app.data.FirstRunGate.showWelcome(state.hasCompletedOnboarding, state.hasSeenAccountPrompt, accountOnPhone, reopened = state.accountPromptTab.isNotEmpty())) {
         LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("signin") }
-        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(startTab = state.accountPromptTab.ifEmpty { "create" }, onDone = { vm.dismissAccountPrompt() }) }
+        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(startTab = state.accountPromptTab.ifEmpty { "signin" }, onDone = { vm.dismissAccountPrompt() }) }
         return
     }
 
@@ -223,7 +241,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     // Never in front of a child: with a child's space to reopen, this grown-up step waits for the grown-up side.
     var needsEmail by remember { mutableStateOf(!isTeen && com.holysteps.app.data.KidsMode.savedKid(gateContext) == null && (com.holysteps.app.data.Recovery.needsEmailStep(gateContext) ||
         com.holysteps.app.ui.screens.BackupOnboarding.reminderDue(gateContext).also { if (it) com.holysteps.app.ui.screens.BackupOnboarding.reminded(gateContext) })) }
-    if (needsEmail) {
+    if (needsEmail && !accountOnPhone) {
         LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("onboarding") }
         SkyGlass { com.holysteps.app.ui.screens.RecoveryEmailGate(onDone = { needsEmail = false }) }
         return

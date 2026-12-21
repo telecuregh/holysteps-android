@@ -353,7 +353,13 @@ object Account {
                 web?.let { mergeWebVault(ctx, it) }
                 Backup.adopt(ctx, code).fold(
                     onSuccess = { SignIn.Ready },
-                    onFailure = { SignIn.Failed(it.message ?: "Couldn't save this phone to your account. Try again.") },
+                    onFailure = {
+                        // turnOn installs the local key and schedules retries before its first network upload.
+                        // An offline upload must not send a signed-in person back through account setup.
+                        if (status.value.signedIn && ownsCode(ctx, code) && Backup.cloudOn(ctx) &&
+                            Backup.recoveryCode(ctx) == code) SignIn.Ready
+                        else SignIn.Failed(it.message ?: "Couldn't save this phone to your account. Try again.")
+                    },
                 )
             } else if (f.message.contains("newer HolySteps", ignoreCase = true)) {
                 // This is a backup-format mismatch, not an authentication failure. The local account and its data

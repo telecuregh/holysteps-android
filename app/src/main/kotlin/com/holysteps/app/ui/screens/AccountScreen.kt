@@ -413,7 +413,10 @@ private fun RestoreStep(r: Account.SignIn.Restore) {
             if (busy) return@CarePill
             busy = true
             scope.launch {
-                runCatching { Backup.restore(context, r.snapshot, r.code) }
+                runCatching {
+                    check(Account.status.value.signedIn && Account.ownsCode(context, r.code))
+                    Backup.restore(context, r.snapshot, r.code)
+                }
                     .onSuccess { done = true }
                     .onFailure { error = "Restoring failed. Try again."; busy = false }
             }
@@ -730,11 +733,11 @@ private val WLine @Composable get() = HarmonyGoldEdge.copy(alpha = 0.28f)
 /** @param onDone called once an account is made, the person is signed in, or they choose to continue without one. */
 @Composable
 @OptIn(ExperimentalComposeUiApi::class)   // AutofillType, so password managers can fill these fields
-fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
+fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, checks: (@Composable () -> Unit)? = null, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val online by remember { ConnectivityObserver.observe(context) }.collectAsState(initial = ConnectivityObserver.isOnlineNow(context))
-    var tab by rememberSaveable { mutableStateOf(startTab) }   // "create" | "signin" | "forgot"
+    var tab by remember { mutableStateOf(startTab) }   // "create" | "signin" | "forgot"
     var username by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -744,10 +747,39 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
     var newCode by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<Account.SignIn?>(null) }
 
-    if (result == Account.SignIn.Ready) LaunchedEffect(Unit) { onDone() }
+    // Pending credentials stay in memory only. Never submit until age and terms are resolved.
+    var pending by remember { mutableStateOf<String?>(null) }
+    if (pending != null && checks != null) {
+        androidx.activity.compose.BackHandler { pending = null; password = "" }
+        checks()
+        return
+    }
+    if (result == Account.SignIn.Ready || result is Account.SignIn.LocalDataReady) {
+        LaunchedEffect(Unit) { onDone() }
+        return
+    }
 
     fun switchTo(t: String) { tab = t; error = ""; password = ""; confirm = "" }
 
+    if (pending != null) {
+        LaunchedEffect(Unit) {
+            when (val action = pending) {
+                "signin" -> {
+                    busy = true
+                    when (val outcome = Account.signIn(context, username, password)) {
+                        is Account.SignIn.Failed -> error = outcome.message
+                        else -> result = outcome
+                    }
+                    busy = false
+                }
+                "create", "forgot" -> switchTo(action)
+                "guest" -> onDone()
+            }
+            pending = null
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
     val userProblem = if (tab == "create") username.takeIf { it.isNotBlank() }?.let { AccountRules.usernameProblem(it) } else null
     val passProblem = if (tab == "create") password.takeIf { it.isNotEmpty() }?.let { AccountRules.passwordProblem(it, username) } else null
 
@@ -779,23 +811,15 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
 
                 // ── Brand ───────────────────────────────────────────────────
                 Column(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(top = 36.dp, bottom = 24.dp),
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(top = 18.dp, bottom = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Image(
                         painter = painterResource(com.holysteps.app.R.mipmap.ic_launcher_fg),
                         contentDescription = "HolySteps",
-                        modifier = Modifier.size(176.dp)
+                        modifier = Modifier.size(92.dp)
                     )
                     Text("HolySteps", color = WInk, fontSize = 32.sp, fontWeight = FontWeight.Light, letterSpacing = 0.5.sp)
-                    HarmonyMark(Modifier.padding(top = 6.dp), color = WChampagne)
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(26.dp).height(1.dp).background(WChampagne.copy(alpha = 0.6f)))
-                        Text("FAITH · FITNESS · CYCLE · CALM", color = WChampagne, fontSize = 11.sp, letterSpacing = 2.sp,
-                            fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp))
-                        Box(Modifier.width(26.dp).height(1.dp).background(WChampagne.copy(alpha = 0.6f)))
-                    }
                 }
 
                 // ── Form panel ──────────────────────────────────────────────
@@ -813,9 +837,23 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
 
                     when (val r = result) {
                         // After signing in: whatever the account still needs (same steps as Profile → Account).
-                        is Account.SignIn.Restore -> RestoreStep(r)
+                        is Account.SignIn.Restore -> if (remember(r) {
+                            com.holysteps.app.data.FirstRunGate.autoRestore(fresh, Backup.recoveryCode(context) != null,
+                                Account.status.value.signedIn, Account.ownsCode(context, r.code))
+                        }) {
+                            var retry by remember { mutableIntStateOf(0) }
+                            LaunchedEffect(retry) {
+                                error = ""
+                                runCatching {
+                                    check(Account.status.value.signedIn && Account.ownsCode(context, r.code))
+                                    Backup.restore(context, r.snapshot, r.code)
+                                }.onSuccess { onDone() }.onFailure { error = "Restore failed. Please retry." }
+                            }
+                            if (error.isEmpty()) Text("Restoring…", color = WInk)
+                            else WelcomeLink(error, WChampagne) { retry++ }
+                        } else RestoreStep(r)
                         is Account.SignIn.NoBackup -> {
-                            AdoptStep(r.code)
+                            AdoptStep(r.code, onDone)
                             Spacer(Modifier.height(10.dp))
                             WelcomeLink("Continue to HolySteps", WChampagne, Modifier.fillMaxWidth()) { onDone() }
                         }
@@ -830,13 +868,10 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
                                 else WelcomeLink("Back to sign in", WMuted, Modifier.fillMaxWidth()) { switchTo("signin") }
                             }
                             else -> {
-                                WelcomeTabs(tab) { switchTo(it) }
+
                                 Spacer(Modifier.height(20.dp))
-                                Text(if (tab == "create") "Create your account" else "Welcome back",
+                                Text(if (tab == "create") "Create your account" else "Sign in",
                                     color = WInk, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text(if (tab == "create") "One login brings everything back on any phone, and your data stays private."
-                                    else "Sign in to bring back your streaks, journals, plans and groups.",
-                                    color = WMuted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
                                 Spacer(Modifier.height(18.dp))
 
                                 WelcomeField(username, { username = it.take(24).replace(" ", ""); error = "" }, "Username", password = false,
@@ -859,7 +894,7 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
                                     }
                                 } else {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                                        WelcomeLink("Forgot password?", WChampagne) { switchTo("forgot") }
+                                        WelcomeLink("Forgot password?", WChampagne) { pending = "forgot" }
                                     }
                                 }
                                 Spacer(Modifier.height(14.dp))
@@ -890,14 +925,8 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
                                         if (Backup.recoveryCode(context) == null) newCode = Vault.newRecoveryCode() else create(null)
                                     } else {
                                         if (username.isBlank() || password.isEmpty()) { error = "Enter your username and password."; return@WelcomePrimary }
-                                        busy = true; error = ""
-                                        scope.launch {
-                                            when (val s = Account.signIn(context, username, password)) {
-                                                is Account.SignIn.Failed -> error = s.message
-                                                else -> result = s
-                                            }
-                                            busy = false
-                                        }
+                                        error = ""
+                                        pending = "signin"
                                     }
                                 }
                                 ErrorText(error)
@@ -907,31 +936,13 @@ fun WelcomeAuthScreen(startTab: String = "create", onDone: () -> Unit) {
 
                     // ── Footer ──────────────────────────────────────────────
                     Spacer(Modifier.height(14.dp))
-                    if (result == null) {
-                        WelcomeLink("Continue without an account", WMuted, Modifier.fillMaxWidth()) { onDone() }
+                    if (result == null && !busy) {
+                        if (tab == "signin") WelcomeLink("Sign up", WChampagne, Modifier.fillMaxWidth()) { pending = "create" }
+                        if (tab == "create") WelcomeLink("Sign in", WChampagne, Modifier.fillMaxWidth()) { switchTo("signin") }
+                        if (tab != "forgot") WelcomeLink("Continue without an account", WMuted, Modifier.fillMaxWidth()) { pending = "guest" }
                     }
-                    Text(if (tab == "create") "Your password never leaves this phone. Your data is locked before it's sent. ${Recovery.PRIVACY_NOTE}"
-                        else "Your password never leaves this phone. Your data is locked before it's sent.",
-                        color = WMuted.copy(alpha = 0.8f), fontSize = 11.sp, lineHeight = 15.sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun WelcomeTabs(tab: String, onTab: (String) -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Row(Modifier.fillMaxWidth().clip(shape).background(BgSurface).border(1.dp, WLine, shape).padding(4.dp)) {
-        listOf("create" to "Create account", "signin" to "Sign in").forEach { (key, label) ->
-            val on = tab == key
-            Box(
-                Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(12.dp))
-                    .background(if (on) HarmonyGoldButton else Color.Transparent)
-                    .clickable(role = Role.Tab) { onTab(key) },
-                contentAlignment = Alignment.Center
-            ) { Text(label, color = if (on) HarmonyOnGold else WMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
