@@ -338,7 +338,10 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                     if (scanning) com.holysteps.app.ui.components.QrScannerDialog(
                         onResult = { scanning = false; scanned = it.trim() }, onDismiss = { scanning = false },
                         hint = "Point your camera at a QR code", normalize = false)
-                    scanned?.let { code -> ScannedCodeDialog(code, onDismiss = { scanned = null }, onNavigate = onNavigate) }
+                    scanned?.let { code ->
+                        ScannedCodeDialog(code, onDismiss = { scanned = null }, onNavigate = onNavigate,
+                            onRedeem = { viewModel.redeemLicenseCode(it); scanned = null })
+                    }
 
                     val themes = listOf(ThemeMode.DARK, ThemeMode.SEA, ThemeMode.CANVAS_DARK, ThemeMode.CANVAS_LIGHT)
                     val nextTheme = themes[(themes.indexOf(state.themeMode) + 1) % themes.size]
@@ -1231,27 +1234,31 @@ private fun BibleWalkReadyCard(viewModel: AppViewModel, state: AppState, onNavig
 
 /** What a QR code held: a link shows its full address before it opens; anything else can be copied. */
 @Composable
-private fun ScannedCodeDialog(code: String, onDismiss: () -> Unit, onNavigate: (String) -> Unit) {
+private fun ScannedCodeDialog(code: String, onDismiss: () -> Unit, onNavigate: (String) -> Unit, onRedeem: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val uri = remember(code) { runCatching { android.net.Uri.parse(code) }.getOrNull()?.takeIf { it.scheme == "https" || it.scheme == "http" } }
     val ours = uri?.host?.lowercase()?.let { it == "holysteps.org" || it.endsWith(".holysteps.org") } == true
+    val license = remember(code) { normalizeLicenseCode(code).takeIf { it.isNotBlank() } }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (uri == null) "QR code" else if (ours) "HolySteps link" else "Open this link?") },
+        title = { Text(if (license != null) "HolySteps access code" else if (uri == null) "QR code" else if (ours) "HolySteps link" else "Open this link?") },
         text = {
             Column {
-                Text(code, fontSize = 14.sp)
+                if (license != null) {
+                    Text("This code is for HolySteps access. Redeem it on this signed-in account to unlock Complete.", fontSize = 14.sp)
+                } else Text(code, fontSize = 14.sp)
                 if (uri != null && !ours) Text("Only open links you trust.", color = TextMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             }
         },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = {
-                if (uri != null) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).setPackage(if (ours) context.packageName else null)) }
+                if (license != null) onRedeem(license)
+                else if (uri != null) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).setPackage(if (ours) context.packageName else null)) }
                     .onFailure { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) } }
                 else (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                     .setPrimaryClip(android.content.ClipData.newPlainText("QR code", code))
                 onDismiss()
-            }) { Text(if (uri != null) "Open" else "Copy") }
+            }) { Text(if (license != null) "Redeem" else if (uri != null) "Open" else "Copy") }
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } }
     )
