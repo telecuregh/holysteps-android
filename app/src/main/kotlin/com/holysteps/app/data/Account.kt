@@ -301,7 +301,7 @@ object Account {
             if (current == null || current.isAnonymous || current.email != AccountRules.email(username)) return@withContext SignIn.Failed("Sign in again first.")
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, password) }
             // Is it really this account's code? Its backup answers to it (or the account has none).
-            val fetched = Backup.fetch(code)
+            val fetched = Backup.fetch(code, username)
             if (fetched is Backup.Fetched.Failed && !fetched.message.startsWith("No backup found") &&
                 !fetched.message.contains("newer HolySteps", ignoreCase = true)) return@withContext SignIn.Failed(fetched.message)
             remember(ctx, username, code, AccountRules.sealCode(d, username, code))
@@ -465,6 +465,8 @@ object Account {
 
     fun signOutAndErase(ctx: Context) {
         runCatching { auth?.signOut() }
+        memoryPending = null
+        AccountPass.forget(ctx)
         val am = ctx.getSystemService(android.app.ActivityManager::class.java)
         if (am?.clearApplicationUserData() != true) {
             // Very rare (a device policy forbids it). Fall back to forgetting the account on this phone.
@@ -489,9 +491,10 @@ object Account {
     }
 
     private fun uploadPending(ctx: Context): Boolean {
+        val owner = username(ctx) ?: return false
         val pending = prefs(ctx).getString(K_PENDING, null)?.let { Vault.unwrap(it) } ?: memoryPending ?: return true
-        val r = Vault.request("PUT", "/account/key", mapOf("Content-Type" to "application/json"), pending.toByteArray(Charsets.UTF_8))
-        if (r.ok) { prefs(ctx).edit().remove(K_PENDING).apply(); memoryPending = null }
+        val r = Vault.request("PUT", "/account/key", mapOf("Content-Type" to "application/json"), pending.toByteArray(Charsets.UTF_8), owner = owner)
+        if (r.ok && owner == username(ctx)) { prefs(ctx).edit().remove(K_PENDING).apply(); memoryPending = null }
         return r.ok
     }
 
@@ -499,7 +502,14 @@ object Account {
     private suspend fun signInWith(ctx: Context, username: String, d: AccountRules.Derived): String? = try {
         (auth ?: throw IllegalStateException(NO_ACCOUNTS)).signInWithEmailAndPassword(AccountRules.email(username), d.signInPassword).await()
         auth?.currentUser?.getIdToken(true)?.await()
-        prefs(ctx).edit().putString(K_USER, username).apply()
+        val p = prefs(ctx)
+        val edit = p.edit()
+        if (p.getString(K_USER, null) != username) {
+            memoryPending = null
+            edit.remove(K_PENDING).remove(K_CODE_FP)
+            AccountPass.forget(ctx)
+        }
+        edit.putString(K_USER, username).apply()
         null
     } catch (e: Exception) {
         when {

@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicLong
  * day or couldn't be fetched (fail closed), [CAVEAT] follows it: the same words as the website's privacy page.
  */
 object PrivacyPromise {
-    const val BASE = "We keep as little as we can. Signed-in adults sync encrypted backups of health logs, journals and prayers. Private group messages and Walk Safety locations are encrypted for group members. Account information such as your purchases, public Prayer Wall posts and league step totals may be accessible to HolySteps."
+    const val BASE = "We keep as little as we can. Signed-in adults sync encrypted backups of health logs, journals and prayers. Private group messages and Walk Safety locations are encrypted for group members. Account information such as your sign-in email if you use one, your purchases, church member lists, public Prayer Wall posts and league step totals may be accessible to HolySteps."
     const val OLDER_GROUP_POSTS = "Posts and names you shared in groups before this update are still on our server unencrypted. We delete them once everyone has had time to update."
     /** The website's qualifier (privacy.html "Our promise"), shown until the server's flag says `full`. */
     const val CAVEAT = "Until every phone has updated to the current app version (we will then require the update), older app versions still send group posts, names and Walk Safety locations without this encryption; we delete those older copies after the update."
