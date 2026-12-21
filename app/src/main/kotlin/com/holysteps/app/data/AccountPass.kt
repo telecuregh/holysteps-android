@@ -72,6 +72,8 @@ object AccountPass {
                 val plans = plansFrom(j.optJSONArray("plans"))
                 val rawUntil = j.optLong("until", -1L)
                 if (j.optBoolean("entitled", true) == false) return Outcome.None
+                val list = j.optJSONArray("plans") ?: return Outcome.Unreachable
+                if (plans.isEmpty() && (list.length() > 0 || j.optBoolean("entitled", false))) return Outcome.Unreachable
                 if (plans.isNotEmpty() && (rawUntil < 0 || j.optString("pass").isBlank() || j.optLong("exp") <= 0)) return Outcome.Unreachable
                 if (plans.isEmpty()) Outcome.None
                 else {
@@ -93,7 +95,10 @@ object AccountPass {
      * confirmed them (0 = never). Returns the new map (null = leave it as it is). Tested.
      */
     fun nextEnds(current: Map<String, Long>, checkedAt: Long, outcome: Outcome, now: Long): Map<String, Long>? = when (outcome) {
-        is Outcome.Granted -> outcome.plans.associate { it.key to (outcome.ends[it.key] ?: outcome.until) }
+        is Outcome.Granted -> outcome.plans.associate {
+            val end = outcome.ends[it.key]
+            it.key to (end?.takeIf { value -> value > 0L } ?: if (end != null) current[it.key] ?: outcome.until else outcome.until)
+        }
         Outcome.None, Outcome.Banned -> emptyMap()
         Outcome.SignedOut, Outcome.Unreachable ->
             if (current.isNotEmpty() && checkedAt > 0L && now - checkedAt > EntStore.OFFLINE_GRACE_MS) emptyMap() else null

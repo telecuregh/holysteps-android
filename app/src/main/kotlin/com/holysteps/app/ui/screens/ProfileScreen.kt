@@ -1020,7 +1020,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsItem("💡", "How HolySteps works", "Every feature explained", PurplePrimary, onClick = { onNavigate(Screen.HowItWorks.route) })
             UpdateButton(onClick = { onNavigate(Screen.AppUpdate.route) })
-            SettingsItem("🤝", "Our promises to you", "Privacy, billing and cancelling in plain words", PurplePrimary, onClick = { onNavigate("trust") })
+            SettingsItem("🤝", "Our promises to you", "Billing and cancelling in plain words", PurplePrimary, onClick = { onNavigate("trust") })
             SettingsItem("📋", "Terms of Service", "", TextMuted, onClick = { onNavigate("legal/terms") })
             SettingsItem("🔒", "Privacy Policy", "", TextMuted, onClick = { onNavigate("legal/privacy") })
             SettingsItem("🏛️", "Imprint", "Legal notice (Impressum)", TextMuted, onClick = { onNavigate("imprint") })

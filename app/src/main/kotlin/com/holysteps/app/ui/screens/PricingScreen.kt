@@ -34,6 +34,7 @@ import java.util.Locale
  */
 @Composable
 fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) {
+    LaunchedEffect(Unit) { com.holysteps.app.data.FeatureUse.use("plan_page") }
     // The Play release shows the live Google Play catalog (Play's own prices), not website prices or website-only plans.
     if (WebPayments.viaPlay) {
         WebPlansPaywall(viewModel, state, PaywallReason.GENERIC, onBack)
@@ -42,7 +43,7 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
     val user = state.user
     val faith = user.contentMode.isFaith
     val now = remember(state.planClock) { System.currentTimeMillis() }
-    val running = user.runningPlans(now)
+    val running = user.runningPlans(now).intersect(user.planEnds.ownedForPricing(user.trialUsedAt, now))
     var showRedeem by remember { mutableStateOf(false) }
     if (showRedeem) RedeemCodeDialog(viewModel, state, onDismiss = { showRedeem = false })
     val onSite = true   // the Play build returned above; web and Galaxy builds pay on holysteps.org
@@ -90,6 +91,7 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                     val end = user.planEnds[p]
                     Text("${p.emoji} ${user.nameOf(p)} · until ${longDay(end)}", color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp)
                 }
+                freeWeekEnd > 0L -> Unit
                 user.hasAnyPlan(now) -> Text("👑 ${user.planName(now)}", color = TextPrimary, fontSize = 14.sp)
                 else -> Text("You're on the free version.", color = TextPrimary, fontSize = 14.sp)
             }

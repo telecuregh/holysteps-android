@@ -29,16 +29,25 @@ object LocalAccount {
         val renews: Map<String, Boolean> = emptyMap(),
         /** Plans granted to the HolySteps account (admin console or a license code; AccountPass). Never a purchase. */
         val account: Map<String, Long> = emptyMap(),
+        val cleared: Set<String> = emptySet(),
     ) {
         fun toJson(): JSONObject = JSONObject().put("name", displayName).put("rating", duelRating).put("trial", trialUsedAt)
             .put("play", JSONObject(play as Map<*, *>)).put("passes", JSONObject(passes as Map<*, *>)).put("local", JSONObject(local as Map<*, *>))
             .put("renews", JSONObject(renews as Map<*, *>)).put("account", JSONObject(account as Map<*, *>))
+            .put("cleared", org.json.JSONArray(cleared.toList()))
+
+        // Persist explicit losses separately. A missing field on a fresh read is not a revocation.
+        fun after(previous: Snapshot): Snapshot = copy(cleared = Plan.entries.filter {
+            end(it) == 0L && (previous.end(it) > 0L || it.key in previous.cleared)
+        }.map { it.key }.toSet())
+
+        private fun reportedEnd(plan: Plan) = if (plan.key in cleared && end(plan) == 0L) 1L else end(plan)
 
         fun end(p: Plan): Long = maxOf(maxOf(play[p.key] ?: 0L, passes[p.key] ?: 0L), maxOf(local[p.key] ?: 0L, account[p.key] ?: 0L))
 
         fun toDoc(): PublicUserDoc = PublicUserDoc(
             displayName = displayName, duelRating = duelRating, trialUsedAt = trialUsedAt,
-            faithEndsAt = end(Plan.FAITH), fitnessEndsAt = end(Plan.FITNESS), cycleEndsAt = end(Plan.CYCLE), wellnessEndsAt = end(Plan.WELLNESS),
+            faithEndsAt = reportedEnd(Plan.FAITH), fitnessEndsAt = reportedEnd(Plan.FITNESS), cycleEndsAt = reportedEnd(Plan.CYCLE), wellnessEndsAt = reportedEnd(Plan.WELLNESS),
             playEnds = play.mapValues { it.value }, renewsPlans = renews.filterValues { it }.mapValues { true },
         )
 
@@ -47,7 +56,9 @@ object LocalAccount {
             fun fromJson(j: JSONObject) = Snapshot(j.optString("name"), j.optInt("rating", 1000), j.optLong("trial"),
                 longs(j.optJSONObject("play")), longs(j.optJSONObject("passes")), longs(j.optJSONObject("local")),
                 j.optJSONObject("renews")?.let { o -> o.keys().asSequence().associateWith { o.optBoolean(it) } }.orEmpty(),
-                longs(j.optJSONObject("account")))
+                longs(j.optJSONObject("account")), j.optJSONArray("cleared")?.let { a ->
+                    (0 until a.length()).map { a.optString(it) }.toSet()
+                }.orEmpty())
         }
     }
 
@@ -57,7 +68,8 @@ object LocalAccount {
         runCatching { Snapshot.fromJson(JSONObject(prefs(ctx).getString(K, null) ?: "{}")) }.getOrDefault(Snapshot())
 
     @Synchronized fun update(ctx: Context, change: (Snapshot) -> Snapshot): Snapshot {
-        val next = change(read(ctx))
+        val before = read(ctx)
+        val next = change(before).after(before)
         prefs(ctx).edit().putString(K, next.toJson().toString()).commit()
         state.value = next.toDoc()
         return next

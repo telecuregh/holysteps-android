@@ -55,7 +55,7 @@ object FeatureUse {
         "wellness_opened", "trends_opened", "journal_opened", "freedom_opened", "baby_opened", "community_opened",
         "group_opened", "group_posted", "group_joined", "prayer_wall_opened", "prayer_wall_posted", "duel_played",
         "league_opened", "walk_safety_opened", "live_room_joined", "faith_family_opened", "ai_request", "ai_on_device",
-        "backup_made", "backup_restored", "web_linked", "paywall_viewed", "purchase_made", "purchase_restored",
+        "backup_made", "backup_restored", "web_linked", "paywall_viewed", "plan_page", "purchase_made", "purchase_restored",
         // The Today card (TODAY-SPEC.md): fixed ids only, never which verse, tip or thought.
         "today_open", "today_word_done", "today_walk_done", "today_care_done", "today_complete", "today_upsell_shown", "today_upsell_tap",
     )
@@ -315,6 +315,7 @@ object FeatureUse {
 
     /** The plans sheet was shown over the current screen; [afterLock]: because a locked thing was tapped (not a plain "see plans"). */
     fun paywallShown(afterLock: Boolean) {
+        use("plan_page")
         if (allowedCtx() == null) return
         if (afterLock) lock()
         event("open", "plans")

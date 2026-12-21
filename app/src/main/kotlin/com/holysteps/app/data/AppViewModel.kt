@@ -917,7 +917,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     // lose — this must happen even when isPremium was already true for
                     // some other reason (a real subscription), or a later subscription
                     // lapse would wrongly downgrade a user an admin separately comped.
-                    if (serverGrant != wasGranted) {
+                    val confirmedGrantEnd = doc.premiumExpiresAt in 1L..now || doc.banned
+                    if (serverGrant != wasGranted && (serverGrant || confirmedGrantEnd)) {
                         dataStore.edit { prefs -> prefs[PrefKeys.ADMIN_GRANTED_PREMIUM] = serverGrant }
                         _state.update { it.copy(user = it.user.copy(adminGrantedPremium = serverGrant)) }
                     }
@@ -930,7 +931,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             if (target != null) prefs[PrefKeys.SUBSCRIPTION_TIER] = target.name else prefs.remove(PrefKeys.SUBSCRIPTION_TIER)
                         }
                         _state.update { it.copy(user = it.user.copy(isPremium = true, subscriptionTier = target)) }
-                    } else if (!serverGrant && wasGranted && cur.isPremium) {
+                    } else if (!serverGrant && wasGranted && cur.isPremium && cur.subscriptionPlan == null &&
+                        cur.planEnds.active(now).isEmpty() && doc.playExpiresAt <= now &&
+                        confirmedGrantEnd) {
                         // The grant ended (its date came, a refund, or an admin took it back) and it was, as far as
                         // this device knew, the reason isPremium was true. Assume it's gone, then let Play Billing's
                         // own purchase query prove otherwise if this account separately has a real subscription —
@@ -4396,22 +4399,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * or the free week. Compared against what this phone last saved, so nothing is announced twice.
      */
     private suspend fun syncPlanEnds(doc: PublicUserDoc, now: Long) {
-        val ends = doc.planEnds()
         val prefs = dataStore.data.first()
         val saved = PlanEnds(prefs[PrefKeys.PLAN_ENDS_FAITH] ?: 0L, prefs[PrefKeys.PLAN_ENDS_FITNESS] ?: 0L,
             prefs[PrefKeys.PLAN_ENDS_CYCLE] ?: 0L, prefs[PrefKeys.PLAN_ENDS_WELLNESS] ?: 0L)
         val savedTrial = prefs[PrefKeys.TRIAL_USED_AT] ?: 0L
-        if (ends != saved || doc.trialUsedAt != savedTrial) {
+        val ends = doc.planEnds().preservingMissingFrom(saved)
+        val trialUsed = doc.trialUsedAt.takeIf { it > 0L } ?: savedTrial
+        if (ends != saved || trialUsed != savedTrial) {
             dataStore.edit { p ->
                 p[PrefKeys.PLAN_ENDS_FAITH] = ends.faith
                 p[PrefKeys.PLAN_ENDS_FITNESS] = ends.fitness
                 p[PrefKeys.PLAN_ENDS_CYCLE] = ends.cycle
                 p[PrefKeys.PLAN_ENDS_WELLNESS] = ends.wellness
-                p[PrefKeys.TRIAL_USED_AT] = doc.trialUsedAt
+                p[PrefKeys.TRIAL_USED_AT] = trialUsed
             }
         }
-        if (_state.value.user.planEnds != ends || _state.value.user.trialUsedAt != doc.trialUsedAt) {
-            _state.update { it.copy(user = it.user.copy(planEnds = ends, trialUsedAt = doc.trialUsedAt)) }
+        if (_state.value.user.planEnds != ends || _state.value.user.trialUsedAt != trialUsed) {
+            _state.update { it.copy(user = it.user.copy(planEnds = ends, trialUsedAt = trialUsed)) }
         }
         val gained = Plan.entries.filter { ends[it] > now && ends[it] > saved[it] }
         if (gained.isEmpty()) return

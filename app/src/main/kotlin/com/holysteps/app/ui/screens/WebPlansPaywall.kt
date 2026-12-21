@@ -108,7 +108,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
     val now = remember(appState.planClock) { com.holysteps.app.data.PlanClock.now() }
     // Prices and discounts come from the website (set in the admin console). Reading this builds the cards again when they change.
     val priceVersion by viewModel.priceVersion.collectAsState()
-    val running = user.runningPlans(now)
+    val running = user.runningPlans(now).intersect(user.planEnds.ownedForPricing(user.trialUsedAt, now))
     val acct = appState.planAccount
     // "Maxed" = already has all four plans (Complete, or a Family/Church seat that grants them): nothing to upgrade to.
     val maxed = running.containsAll(Plan.ALL)

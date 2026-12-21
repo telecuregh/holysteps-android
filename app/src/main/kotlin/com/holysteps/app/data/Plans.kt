@@ -170,6 +170,14 @@ data class PlanEnds(val faith: Long = 0L, val fitness: Long = 0L, val cycle: Lon
 
     fun active(now: Long): Set<Plan> = Plan.entries.filter { this[it] > now }.toSet()
 
+    fun preservingMissingFrom(saved: PlanEnds): PlanEnds = Plan.entries.fold(this) { result, plan ->
+        if (result[plan] == 0L) result.with(plan, saved[plan]) else result
+    }
+
+    /** A free week gives access but never represents a purchased subscription. */
+    fun ownedForPricing(trialUsedAt: Long, now: Long): Set<Plan> =
+        active(now).filterNot { FreeWeek.isFreeWeekEnd(trialUsedAt, this[it]) }.toSet()
+
     /** The next end still to come, or 0: when the app should look at the plans again. */
     fun nextEnd(now: Long): Long = Plan.entries.map { this[it] }.filter { it > now }.minOrNull() ?: 0L
 

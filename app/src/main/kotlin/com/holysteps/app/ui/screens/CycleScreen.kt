@@ -250,7 +250,6 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
         when (tab.coerceIn(0, 3)) {
         0 -> {
             Spacer(Modifier.height(12.dp))
-            PrivacyPromiseBar(onMore = { tab = 3 })
             Spacer(Modifier.height(10.dp))
             if (lossSince.isNotEmpty()) {
                 PregnancyLossCard(since = lossSince, paused = lossPaused, faith = state.user.contentMode.isFaith,

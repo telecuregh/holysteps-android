@@ -38,9 +38,9 @@ private val ORed = Color(0xFFEF4444)
 /** The switch's words, the same at sign-up, in the one-time sheet and in Settings (OWN-BACKUP-CONTRACT §3). */
 internal object OwnBackupText {
     const val SWITCH = "Back up automatically to this phone and my cloud"
-    const val SWITCH_BODY = "Your backup is locked with your recovery code and saved on this phone, in your Google account's backup, and in a folder you choose. HolySteps' server doesn't keep it."
+    const val SWITCH_BODY = "Your backup is locked with your recovery code and saved on this phone, in your Google account's backup, and in a folder you choose. When signed in, your basic profile and Bible progress also sync in encrypted form."
     const val SHEET_TITLE = "Your backup is yours now"
-    const val SHEET_BODY = "HolySteps no longer keeps backups on its server. Your backup is saved on this phone and in your own cloud instead, locked with your recovery code."
+    const val SHEET_BODY = "Your backup is locked with your recovery code. Manage account backup in Settings."
     const val CHOOSE_FOLDER = "Choose a folder for a copy"
     const val CHANGE_FOLDER = "Change folder"
     const val CHOOSE_AGAIN = "Choose folder again"
@@ -131,6 +131,21 @@ fun OwnBackupSection(onMessage: (String) -> Unit = {}) {
                 if (want && Backup.recoveryCode(context) == null) newCode = Vault.newRecoveryCode()
                 else scope.launch { Backup.setAutomatic(context, want).onFailure { onMessage(it.message ?: "Backup failed.") } }
             })
+        }
+        val account by com.holysteps.app.data.Account.status.collectAsState()
+        val owner = account.username
+        if (status.on && account.signedIn && owner != null && !account.needsPassword) {
+            var include by remember(owner, status.on) { mutableStateOf(Backup.privateOn(context, owner)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Include private data in account backup", modifier = Modifier.weight(1f), color = TextPrimary)
+                Switch(checked = include, enabled = !status.running, onCheckedChange = { want ->
+                    if (Backup.setPrivate(context, owner, want)) {
+                        include = want
+                        if (want) scope.launch { Backup.backUpNow(context).onFailure { onMessage(it.message ?: "Backup failed.") } }
+                    } else onMessage("Check your sign-in and recovery code.")
+                })
+            }
+            Text("Includes encrypted health and journal records. Keep your recovery code. Turning this off leaves existing copies in place.", color = TextSecondary, fontSize = 13.sp)
         }
         Text(OwnBackupText.SWITCH_BODY, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))

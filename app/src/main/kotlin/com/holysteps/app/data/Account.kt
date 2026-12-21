@@ -211,7 +211,7 @@ object Account {
         if (!current.signedIn || current.pendingUpload || current.needsPassword || !Backup.cloudOn(ctx)) return
         val code = Backup.recoveryCode(ctx) ?: return
         if (!ownsCode(ctx, code)) return
-        val head = Vault.request("HEAD", "/account/phone-vault", emptyMap(), owner = owner)
+        val head = Vault.request("HEAD", if (Backup.privateOn(ctx, owner)) "/account/phone-vault" else "/web-vault", emptyMap(), owner = owner)
         if (head.code == 404 && status.value == current && Backup.recoveryCode(ctx) == code && Backup.cloudOn(ctx)) {
             Backup.backUpNow(ctx, firstOwner = owner)
         }

@@ -142,6 +142,39 @@ object Vault {
         return JSONObject().put("platform", "web").put("model", web)
     }
 
+    // Only send these fields, never a phone snapshot, when private backup is off.
+    internal fun basics(name: String, goal: Int?, day: Int?, translation: String?, mode: String?): JSONObject {
+        val m = JSONObject("""{"platform":"web","steps":{},"walks":[],"prayers":[],"journal":[],"plans":[],"prayerDays":[],"prayerWalks":0,"prayerStreak":0,"readDays":[],"readStreak":0,"walkStreak":0,"bible":{"lastBook":"","lastCh":0,"highlights":[],"memorized":0},"fasting":{"done":0,"goalHours":0,"since":0},"distanceUnit":"mi","cycleSealed":false,"otherKeys":0}""")
+        m.put("name", name.take(80)).put("stepGoal", goal ?: 8000).put("createdAt", System.currentTimeMillis())
+        m.getJSONObject("bible").put("day", day ?: 0).put("translation", translation.orEmpty().take(40))
+        if (mode == "WELLNESS") m.put("ext", JSONObject("""{"profile":{"mode":"wellness"}}"""))
+        return m
+    }
+
+    fun syncBasics(k: BackupKeys, owner: String, name: String, goal: Int?, day: Int?, translation: String?, mode: String?): Boolean {
+        val old = request("GET", "/web-vault", emptyMap(), owner = owner)
+        val m = basics(name, goal, day, translation, mode)
+        val tag = if (old.code == 404) "\"0\"" else {
+            if (!old.ok) return false
+            val raw = open(k.key, old.body, "holysteps-web-v1") ?: return false
+            val prior = JSONObject(String(raw, Charsets.UTF_8))
+            // Browser edits own the model once the browser has saved it. Never overwrite that copy.
+            if (prior.optString("source") != "android-basics-v1") return true
+            val previous = prior.getJSONObject("model")
+            if (name.isBlank()) m.put("name", previous.optString("name"))
+            if (goal == null) m.put("stepGoal", previous.optInt("stepGoal", 8000))
+            val bible = previous.getJSONObject("bible")
+            if (day == null) m.getJSONObject("bible").put("day", bible.optInt("day"))
+            if (translation == null) m.getJSONObject("bible").put("translation", bible.optString("translation"))
+            if (mode == null && previous.optJSONObject("ext")?.optJSONObject("profile")?.optString("mode") == "wellness")
+                m.put("ext", JSONObject("""{"profile":{"mode":"wellness"}}"""))
+            old.etag ?: return false
+        }
+        val wrapped = JSONObject().put("platform","web").put("model",m).put("source","android-basics-v1")
+        val body = seal(k.key, wrapped.toString().toByteArray(Charsets.UTF_8), "holysteps-web-v1")
+        return request("PUT", "/web-vault", mapOf("Content-Type" to "application/octet-stream", "If-Match" to tag), body, owner = owner).ok
+    }
+
     /** Stores the already-encrypted `.hsb` file under the signed-in account. The server never sees the recovery key. */
     fun uploadAccountPhoneVault(file: ByteArray, owner: String, firstOnly: Boolean = false): Boolean {
         val headers = mutableMapOf("Content-Type" to "application/octet-stream")
@@ -182,7 +215,7 @@ object Vault {
 
     const val API = "https://holysteps.org/holysteps/api"
 
-    class HttpResult(val code: Int, val body: ByteArray) {
+    class HttpResult(val code: Int, val body: ByteArray, val etag: String? = null) {
         val ok get() = code in 200..299
         fun text() = String(body, Charsets.UTF_8)
         fun error(): String = runCatching { org.json.JSONObject(text()).optString("error") }.getOrNull()?.takeIf { it.isNotBlank() }
@@ -214,7 +247,7 @@ object Vault {
                     while (true) { val n = input.read(buf); if (n < 0) break; total += n; if (total > maxBytes) error("too large"); out.write(buf, 0, n) }
                     out.toByteArray()
                 } ?: ByteArray(0)
-                HttpResult(code, bytes)
+                HttpResult(code, bytes, conn.getHeaderField("ETag"))
             } finally { conn.disconnect() }
         }.getOrElse { HttpResult(0, ByteArray(0)) }
     }
