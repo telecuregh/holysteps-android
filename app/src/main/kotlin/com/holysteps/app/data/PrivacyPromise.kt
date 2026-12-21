@@ -20,11 +20,11 @@ import java.util.concurrent.atomic.AtomicLong
  * day or couldn't be fetched (fail closed), [CAVEAT] follows it: the same words as the website's privacy page.
  */
 object PrivacyPromise {
-    const val BASE = "We keep as little as we can. Your health logs, journal and prayers stay on your phone. Posts and names in your private groups and circles, and your Walk Safety location, are encrypted so only your group can read them. Some things are not encrypted and we could be required to hand them over: your sign-in email if you use one, your purchases, church member lists, league step totals and public Prayer Wall posts."
+    const val BASE = "We keep as little as we can. Signed-in adults sync encrypted backups of health logs, journals and prayers. Private group messages and Walk Safety locations are encrypted for group members. Account information such as your purchases, public Prayer Wall posts and league step totals may be accessible to HolySteps."
     const val OLDER_GROUP_POSTS = "Posts and names you shared in groups before this update are still on our server unencrypted. We delete them once everyone has had time to update."
     /** The website's qualifier (privacy.html "Our promise"), shown until the server's flag says `full`. */
     const val CAVEAT = "Until every phone has updated to the current app version (we will then require the update), older app versions still send group posts, names and Walk Safety locations without this encryption; we delete those older copies after the update."
-    const val BACKUP_ON = "Your backup is on: an encrypted copy of your data is saved on this phone and in your own cloud, never on our server, and only your recovery code opens it."
+    const val BACKUP_ON = "For signed-in adults, HolySteps stores an encrypted account backup to restore entries across devices. Keep your recovery code safe."
 
     /**
      * The first privacy words a new person reads (the backup step in setup): a short, warm summary, with [READ_MORE]
@@ -32,7 +32,7 @@ object PrivacyPromise {
      * journal and prayers stay on the phone; a backup is encrypted with a recovery code shown only to the person; and
      * some things are not encrypted (the full text names them all, and what could be handed over).
      */
-    const val SHORT = "We keep as little as we can. Your health logs, journal and prayers stay on this phone, and if you turn on backup, it's encrypted with a recovery code shown only to you. A few things, like purchases and public Prayer Wall posts, aren't encrypted."
+    const val SHORT = "Teen Mode entries stay on this phone. Adult account backups can include encrypted health logs, journals and prayers. Purchases and public Prayer Wall posts aren't encrypted."
     const val READ_MORE = "Read more: exactly what we can and can't see"
 
     private const val PREFS = "privacy_state"

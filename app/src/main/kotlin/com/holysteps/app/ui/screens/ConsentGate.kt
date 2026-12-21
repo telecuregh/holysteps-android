@@ -80,8 +80,7 @@ fun ConsentGate(onAccept: () -> Unit, onClose: () -> Unit) {
             Text("Your health information", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Health information you log, such as cycle, pregnancy, mood, sleep and activity, is used on this phone to run the features you ask for. " +
-                    "Agreeing to the Terms doesn't let us share it: anything that would send it off your phone asks you separately first, and you can say no.",
+                "Signed-in adults sync encrypted backups that can include health entries, such as sleep and activity, to restore them on other devices. Sharing with other people is a separate choice. HolySteps asks separately before sharing with a group.",
                 color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp
             )
         }
