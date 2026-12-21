@@ -1511,7 +1511,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *  skipped), so it only ever appears once per install. Someone who signed in to an account they already had is
      *  not asked the setup questions again: a backup brings their answers back; an account with no backup yet starts
      *  with the usual choices (Faith mode, their account name), all changeable in Profile. */
-    fun dismissAccountPrompt() {
+    fun dismissAccountPrompt(onCommitted: () -> Unit = {}) {
         viewModelScope.launch {
             val app = getApplication<android.app.Application>()
             val returning = Account.status.value.signedIn && Account.signedInToExisting(app)
@@ -1525,6 +1525,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.update { it.copy(hasSeenAccountPrompt = true, accountPromptTab = "",
                 hasCompletedOnboarding = returning || it.hasCompletedOnboarding) }
+            onCommitted()
             if (returning && Backup.cloudOn(app) && Backup.recoveryCode(app)?.let { Account.ownsCode(app, it) } == true)
                 Backup.backUpNow(app, force = false)
         }

@@ -62,7 +62,7 @@ private val Gold = androidx.compose.ui.graphics.Color(0xFFFBBF24)
 private const val AGREE_TEXT = "I understand that if I lose both my password and my recovery code, nobody can bring my data back, not even HolySteps."
 
 @Composable
-fun AccountScreen(onBack: () -> Unit, startWithSignIn: Boolean = false) {
+fun AccountScreen(onBack: () -> Unit, startWithSignIn: Boolean = false, onSignedIn: () -> Unit = onBack) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { Account.sync(context); Backup.refresh(context) }
     val status by Account.status.collectAsState()
@@ -79,8 +79,8 @@ fun AccountScreen(onBack: () -> Unit, startWithSignIn: Boolean = false) {
             // to throw the flow away mid-way (its work was cancelled), so a sign-in never offered to bring the backup
             // back and a new account never reached its next step.
             when {
-                mode == "signin" -> SignInFlow(prefill = status.username.orEmpty(), onForgot = { mode = "forgot" }, onFinished = { mode = "home" })
-                mode == "forgot" -> ForgotFlow(prefill = status.username.orEmpty(), onReady = { mode = "home" })
+                mode == "signin" -> SignInFlow(prefill = status.username.orEmpty(), onForgot = { mode = "forgot" }, onFinished = onSignedIn)
+                mode == "forgot" -> ForgotFlow(prefill = status.username.orEmpty(), onReady = onSignedIn)
                 mode == "create" -> CreateForm(onDone = { mode = "home" })
                 status.signedIn -> SignedIn(status)
                 else -> Intro(status, onCreate = { mode = "create" }, onSignIn = { mode = "signin" })
@@ -221,8 +221,7 @@ private fun SignInFlow(prefill: String, onForgot: () -> Unit, onFinished: () -> 
 
     when (val r = result) {
         is Account.SignIn.Restore -> { RestoreStep(r); return }
-        is Account.SignIn.NoBackup -> { AdoptStep(r.code, onDone = onFinished); return }
-        is Account.SignIn.LocalDataReady -> { LocalDataStep(r.code, onDone = onFinished); return }
+        is Account.SignIn.LocalDataReady -> { LaunchedEffect(Unit) { onFinished() }; return }
         Account.SignIn.Ready -> { LaunchedEffect(Unit) { onFinished() }; return }
         Account.SignIn.NeedsRecoveryCode -> {
             RecoveryCodeStep(onSubmit = { code -> Account.finishWithRecoveryCode(context, username, password, code) }) { result = it }
@@ -338,7 +337,6 @@ private fun ForgotFlow(prefill: String, onReady: (() -> Unit)? = null) {
 
     when (val r = result) {
         is Account.SignIn.Restore -> { RestoreStep(r); return }
-        is Account.SignIn.NoBackup -> { AdoptStep(r.code, onDone = onReady); return }
         else -> Unit
     }
     val passProblem = password.takeIf { it.isNotEmpty() }?.let { AccountRules.passwordProblem(it, username) }
@@ -376,7 +374,7 @@ private fun ForgotFlow(prefill: String, onReady: (() -> Unit)? = null) {
             scope.launch {
                 when (val r = Account.resetPassword(context, username, code, password)) {
                     is Account.SignIn.Failed -> error = r.message
-                    Account.SignIn.Ready -> { result = r; onReady?.invoke() }
+                    Account.SignIn.Ready, is Account.SignIn.LocalDataReady -> { result = r; onReady?.invoke() }
                     else -> result = r
                 }
                 busy = false
@@ -422,51 +420,6 @@ private fun RestoreStep(r: Account.SignIn.Restore) {
             }
         }
         ErrorText(error)
-    }
-}
-
-/** Signed in to an account with no backup yet: this phone's data becomes its backup by itself (no button), then every
- *  hour. It never blocks: the person can go on while it finishes, and a problem shows with "Try again". */
-@Composable
-private fun AdoptStep(code: String, onDone: (() -> Unit)? = null) {
-    val context = LocalContext.current
-    var outcome by remember { mutableStateOf<Result<Unit>?>(null) }
-    var attempt by remember { mutableStateOf(0) }
-    LaunchedEffect(code, attempt) {
-        outcome = null
-        val r = Account.adoptThisPhone(context.applicationContext, code)
-        outcome = r
-        if (r.isSuccess) onDone?.invoke()
-    }
-    CareCard(tint = Green) {
-        CareTitle("Signed in")
-        val o = outcome
-        when {
-            o == null -> {
-                Text("Backing up this phone…", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("You can keep using HolySteps: it finishes by itself.", color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp,
-                    modifier = Modifier.padding(top = 4.dp))
-            }
-            o.isSuccess -> Text("Backup is on. HolySteps saves it on this phone and in your own cloud every hour.",
-                color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
-            else -> {
-                ErrorText(o.exceptionOrNull()?.message ?: "Backup failed. Try again.")
-                Spacer(Modifier.height(8.dp))
-                CarePill("Try again", Green, Modifier.fillMaxWidth(), filled = true) { attempt++ }
-                Text("HolySteps also tries again by itself every hour.", color = TextMuted, fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 6.dp))
-            }
-        }
-        if (onDone != null && o?.isSuccess != true) {
-            TextButton(onClick = onDone, modifier = Modifier.padding(top = 4.dp)) { Text("Continue", color = Green, fontSize = 13.sp) }
-        }
-        // No backup under this account's code, but the person may have one under another code (backup turned off and
-        // on again on the old phone): their recovery email or that code brings it back over this phone's data.
-        var restoring by remember { mutableStateOf(false) }
-        if (restoring) RestoreDialog(onDismiss = { restoring = false })
-        TextButton(onClick = { restoring = true }, modifier = Modifier.padding(top = 2.dp)) {
-            Text("Had a backup before? Restore it", color = Green, fontSize = 13.sp)
-        }
     }
 }
 
@@ -849,23 +802,15 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
                                     Backup.restore(context, r.snapshot, r.code)
                                 }.onSuccess { onDone() }.onFailure { error = "Restore failed. Please retry." }
                             }
-                            if (error.isEmpty()) Text("Restoring…", color = WInk)
+                            if (error.isEmpty()) CircularProgressIndicator()
                             else WelcomeLink(error, WChampagne) { retry++ }
                         } else RestoreStep(r)
-                        is Account.SignIn.NoBackup -> {
-                            AdoptStep(r.code, onDone)
-                            Spacer(Modifier.height(10.dp))
-                            WelcomeLink("Continue to HolySteps", WChampagne, Modifier.fillMaxWidth()) { onDone() }
-                        }
                         Account.SignIn.NeedsRecoveryCode ->
                             RecoveryCodeStep(onSubmit = { code -> Account.finishWithRecoveryCode(context, username, password, code) }) { result = it }
                         else -> when (tab) {
                             "forgot" -> {
                                 ForgotFlow(prefill = username, onReady = onDone)
-                                // A reset can also end in "keep this phone's data" (no backup yet); let them carry on after it.
-                                val acct by Account.status.collectAsState()
-                                if (acct.signedIn) WelcomeLink("Continue to HolySteps", WChampagne, Modifier.fillMaxWidth()) { onDone() }
-                                else WelcomeLink("Back to sign in", WMuted, Modifier.fillMaxWidth()) { switchTo("signin") }
+                                WelcomeLink("Back to sign in", WMuted, Modifier.fillMaxWidth()) { switchTo("signin") }
                             }
                             else -> {
 

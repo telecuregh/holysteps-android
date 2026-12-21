@@ -8,6 +8,7 @@ import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -139,8 +140,6 @@ object Account {
         data object Ready : SignIn
         /** The account's backup, ready to replace what's on this phone. */
         data class Restore(val snapshot: JSONObject, val createdAt: Long, val code: String) : SignIn
-        /** Signed in, but the account has no backup yet (or it expired): keep this phone's data and back it up. */
-        data class NoBackup(val code: String) : SignIn
         /** Signed in, but the saved key couldn't be opened with this password. The recovery code finishes it. */
         data object NeedsRecoveryCode : SignIn
         /** Authentication succeeded; keep the existing phone data when an old backup cannot be read by this build. */
@@ -325,7 +324,11 @@ object Account {
             when {
                 Backup.recoveryCode(ctx) == code -> SignIn.Ready
                 fetched is Backup.Fetched.Ok -> SignIn.Restore(fetched.snapshot, fetched.createdAt, code)
-                else -> SignIn.NoBackup(code)
+                fetched is Backup.Fetched.Failed && fetched.message.startsWith("No backup found") -> {
+                    startBackupIfMissing(ctx.applicationContext, code)
+                    SignIn.Ready
+                }
+                else -> SignIn.LocalDataReady(code) // Never replace a newer-format copy.
             }
         }
     }
@@ -337,7 +340,7 @@ object Account {
         val web = Vault.openWebVault(code)?.takeIf { WebBackupMerge.isWeb(it) }
         if (Backup.recoveryCode(ctx) == code) {
             web?.let { mergeWebVault(ctx, it) }
-            publishMissingCopy(ctx)
+            backupWork.launch { lock.withLock { publishMissingCopy(ctx.applicationContext) } }
             return SignIn.Ready
         }
         return when (val f = Backup.fetch(code, prefs(ctx).getString(K_USER, null))) {
@@ -351,16 +354,8 @@ object Account {
                 // A web-created account has its recovery key before it has a phone backup. Keep the
                 // signed-in phone moving into the app and initialize its backup automatically.
                 web?.let { mergeWebVault(ctx, it) }
-                Backup.adopt(ctx, code).fold(
-                    onSuccess = { SignIn.Ready },
-                    onFailure = {
-                        // turnOn installs the local key and schedules retries before its first network upload.
-                        // An offline upload must not send a signed-in person back through account setup.
-                        if (status.value.signedIn && ownsCode(ctx, code) && Backup.cloudOn(ctx) &&
-                            Backup.recoveryCode(ctx) == code) SignIn.Ready
-                        else SignIn.Failed(it.message ?: "Couldn't save this phone to your account. Try again.")
-                    },
-                )
+                startBackupIfMissing(ctx.applicationContext, code)
+                SignIn.Ready
             } else if (f.message.contains("newer HolySteps", ignoreCase = true)) {
                 // This is a backup-format mismatch, not an authentication failure. The local account and its data
                 // are still usable, so do not send the person back through account creation.
@@ -386,10 +381,18 @@ object Account {
         }
     }
 
-    /** Keeps this phone's data and makes it the account's backup (the account had none). */
-    suspend fun adoptThisPhone(ctx: Context, code: String): Result<Unit> = Backup.adopt(ctx, code).also { refresh(ctx) }
+    private val backupWork = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
-    // ── Forgot password ─────────────────────────────────────────────────────
+    private fun startBackupIfMissing(app: Context, code: String) {
+        backupWork.launch {
+            lock.withLock {
+                if (status.value.signedIn && ownsCode(app, code) && Backup.recoveryCode(app) == null) {
+                    Backup.turnOn(app, code)
+                    refresh(app)
+                }
+            }
+        }
+    }
 
     suspend fun resetPassword(ctx: Context, usernameInput: String, codeInput: String, newPassword: String): SignIn = lock.withLock {
         withContext(Dispatchers.IO) {

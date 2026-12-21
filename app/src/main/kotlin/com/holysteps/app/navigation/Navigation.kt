@@ -183,7 +183,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             else -> null
         }
         SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(checks = checks, fresh = true,
-            onDone = { vm.dismissAccountPrompt(); freshEntry = false }) }
+            onDone = { vm.dismissAccountPrompt { freshEntry = false } }) }
         return
     }
     if (ageGateOpen || ageTick >= 0 && com.holysteps.app.data.TeenMode.under13Blocked(gateCtx0)) {
@@ -235,13 +235,17 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         return
     }
 
+    // The welcome form may have been opened while signed out. Its remembered snapshot
+    // must not drive any prompts after the session changes.
+    val session by com.holysteps.app.data.Account.status.collectAsState()
+    val returning = session.signedIn && com.holysteps.app.data.Account.signedInToExisting(gateContext)
     // A one-time, skippable "Back up your data" step: encrypted backup with the recovery code kept on the phone and in
     // Block Store by default. A recovery email (and server escrow of the code) is optional.
     // A week after "Not now", while backup is still off, the step comes back once (never blocks: "Not now" again goes on).
     // Never in front of a child: with a child's space to reopen, this grown-up step waits for the grown-up side.
     var needsEmail by remember { mutableStateOf(!isTeen && com.holysteps.app.data.KidsMode.savedKid(gateContext) == null && (com.holysteps.app.data.Recovery.needsEmailStep(gateContext) ||
         com.holysteps.app.ui.screens.BackupOnboarding.reminderDue(gateContext).also { if (it) com.holysteps.app.ui.screens.BackupOnboarding.reminded(gateContext) })) }
-    if (needsEmail && !accountOnPhone) {
+    if (needsEmail && !accountOnPhone && !session.signedIn) {
         LaunchedEffect(Unit) { com.holysteps.app.data.AppTelemetry.screenKey("onboarding") }
         SkyGlass { com.holysteps.app.ui.screens.RecoveryEmailGate(onDone = { needsEmail = false }) }
         return
@@ -250,12 +254,12 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     // Escrow ended (1.4.392): someone who let an older version keep a copy of their code sees it once, then it's deleted.
     var escrowFarewell by remember { mutableStateOf(com.holysteps.app.data.Recovery.needsEscrowFarewell(gateContext)) }
     LaunchedEffect(Unit) { com.holysteps.app.data.Recovery.retryEscrowDelete(gateContext) }
-    if (escrowFarewell) com.holysteps.app.ui.screens.EscrowFarewellDialog(onDone = { escrowFarewell = false })
+    if (escrowFarewell && !returning) com.holysteps.app.ui.screens.EscrowFarewellDialog(onDone = { escrowFarewell = false })
     // Own backup (§3): a one-time sheet for people who used HolySteps before this update. Not in UI test runs,
     // and never in front of a child. Never in Teen Mode (no backup in Teen Mode).
     var ownSheet by remember(state.hasCompletedOnboarding) { mutableStateOf(!isTeen && !escrowFarewell && com.holysteps.app.data.KidsMode.savedKid(gateContext) == null &&
         com.holysteps.app.data.OwnBackup.needsUpdateSheet(gateContext, state.hasCompletedOnboarding)) }
-    if (ownSheet && !escrowFarewell) com.holysteps.app.ui.screens.OwnBackupUpdateSheet(onDone = { ownSheet = false })
+    if (ownSheet && !escrowFarewell && !returning) com.holysteps.app.ui.screens.OwnBackupUpdateSheet(onDone = { ownSheet = false })
 
     val navController = rememberNavController()
     val teenFemale = state.user.gender != UserGender.MALE
@@ -325,7 +329,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 state.weeklyReport(com.holysteps.app.audio.SleepSoundStore.nights.value ?: emptyList())) }
         }
     }
-    val startDest = remember { if (state.hasCompletedOnboarding) Screen.Home.route else Screen.Onboarding.route }
+    val startDest = remember { if (returning || state.hasCompletedOnboarding) Screen.Home.route else Screen.Onboarding.route }
 
     LaunchedEffect(state.hasCompletedOnboarding) {
         if (state.hasCompletedOnboarding &&
@@ -393,8 +397,8 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     // once, after onboarding and the age gate, through the same route a link uses. Read once; never sent anywhere.
     val duelBand by com.holysteps.app.data.TeenMode.band.collectAsState()
     val duelCtx = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(state.hasCompletedOnboarding, duelBand) {
-        if (!state.hasCompletedOnboarding || duelBand == null) return@LaunchedEffect
+    LaunchedEffect(state.hasCompletedOnboarding, duelBand, returning) {
+        if (returning || !state.hasCompletedOnboarding || duelBand == null) return@LaunchedEffect
         var tries = 0
         while (true) {
             // A Faith Family token from the install (ft=): offered once ("Did this person bring you?"); never sent anywhere.
@@ -445,7 +449,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     }
 
     // My Faith Family: "Did this person bring you to HolySteps?", after a link's own flow (join, duel) is done.
-    if (state.hasCompletedOnboarding) com.holysteps.app.ui.screens.FaithFamilyOfferHost(currentEntry?.destination?.route)
+    if (state.hasCompletedOnboarding && !returning) com.holysteps.app.ui.screens.FaithFamilyOfferHost(currentEntry?.destination?.route)
 
     Scaffold(
         containerColor = BgDark,
@@ -515,7 +519,9 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 } }
                 composable(Screen.Cycle.route)       { SkyGlass { CycleScreen(viewModel = vm, state = state, onNavigate = go) } }
                 composable(Screen.MensHealth.route)  { SkyGlass { MensHealthScreen(viewModel = vm, state = state, onNavigate = go) } }
-                composable("account") { SkyGlass { com.holysteps.app.ui.screens.AccountScreen(onBack = { navController.popBackStack() }) } }
+                composable("account") { SkyGlass { com.holysteps.app.ui.screens.AccountScreen(onBack = { navController.popBackStack() }, onSignedIn = {
+                    navController.navigate(Screen.Home.route) { popUpTo(Screen.Home.route) { inclusive = true }; launchSingleTop = true }
+                }) } }
                 composable("backup") { SkyGlass { com.holysteps.app.ui.screens.BackupScreen(onBack = { navController.popBackStack() }) } }
                 composable("link_computer") { SkyGlass { com.holysteps.app.ui.screens.LinkComputerScreen(onNavigate = go, onBack = { navController.popBackStack() }) } }
                 composable("bring_data") { SkyGlass { BringDataScreen(viewModel = vm, state = state, onNavigate = go, onBack = { navController.popBackStack() }) } }
