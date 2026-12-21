@@ -562,6 +562,7 @@ private fun TermToggle(term: WebStore.Term, onChange: (WebStore.Term) -> Unit, m
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OfferCard(
     emoji: String, title: String, subtitle: String, price: String, highlight: Boolean, badge: String?,
@@ -580,33 +581,41 @@ private fun OfferCard(
         glow = if (highlight || badge == "RUNNING") HarmonyGoldButton else null,
         warm = highlight
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(emoji, fontSize = 22.sp)
-            Spacer(Modifier.width(10.dp))
+        Row(verticalAlignment = Alignment.Top) {
+            Text(emoji, fontSize = 20.sp)
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     if (badge != null) {
-                        Spacer(Modifier.width(8.dp))
                         Box(Modifier.clip(RoundedCornerShape(6.dp)).background(if (badge == "RUNNING") HarmonyRingBody else HarmonyGoldButton).padding(horizontal = 6.dp, vertical = 2.dp)) {
                             Text(badge, color = HarmonyOnGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
-                Text(subtitle, color = TextMuted, fontSize = 12.sp)
+                Text(subtitle, color = TextMuted, fontSize = 13.sp, lineHeight = 17.sp)
             }
-            Column(horizontalAlignment = Alignment.End) {
+        }
+        if (price.isNotBlank()) {
+            FlowRow(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (sale != null && sale.onSale) Text("was ${sale.listText}", color = TextMuted, fontSize = 12.sp)
                 Text(price, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 if (sale != null && sale.onSale) Text("Save ${sale.percentOff}%", color = HarmonyRingBody.readable(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 else if (yearlySave != null && yearlySave > 0) Text("Save $yearlySave%", color = HarmonyRingBody.readable(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
-        lines.forEach { line ->
-            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Top) {
+        var expanded by rememberSaveable(title) { mutableStateOf(false) }
+        val preview = lines.size > 5 && !expanded
+        (if (preview) lines.take(4) else lines).forEach { line ->
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Top) {
                 Icon(Icons.Default.Check, null, tint = HarmonyAccent, modifier = Modifier.size(16.dp).padding(top = 2.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(line, color = TextSecondary, fontSize = 14.sp, lineHeight = 19.sp)
+            }
+        }
+        if (lines.size > 5) {
+            TextButton(onClick = { expanded = !expanded }) {
+                Text(if (expanded) "Show less" else "Show more", color = HarmonyAccent)
             }
         }
         extra()
@@ -614,11 +623,12 @@ private fun OfferCard(
             Text("See what's in it ›", color = HarmonyAccent, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp, start = 32.dp))
         }
         if (button != null) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             Button(
-                onClick = onBuy, enabled = enabled, modifier = Modifier.fillMaxWidth().height(48.dp),
+                onClick = onBuy, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
-            ) { Text(button, color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+            ) { Text(button, color = HarmonyOnGold, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp, textAlign = TextAlign.Center) }
         }
         if (note != null) {
             Spacer(Modifier.height(6.dp))
