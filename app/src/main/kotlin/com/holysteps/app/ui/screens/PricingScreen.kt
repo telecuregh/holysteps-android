@@ -34,7 +34,6 @@ import java.util.Locale
  */
 @Composable
 fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) {
-    LaunchedEffect(Unit) { com.holysteps.app.data.FeatureUse.use("plan_page") }
     // The Play release shows the live Google Play catalog (Play's own prices), not website prices or website-only plans.
     if (WebPayments.viaPlay) {
         WebPlansPaywall(viewModel, state, PaywallReason.GENERIC, onBack)

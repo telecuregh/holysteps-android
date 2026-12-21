@@ -209,6 +209,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
             }
             acc = a
             WalkLive.publish(a.snapshot(startElapsed))
+            if (!auto) FeatureUse.count("walk_started")
             tickJob = launch { tickLoop() }
             // Keep walking groups current while the phone is in a pocket: about every 45 seconds, when this walk has
             // new steps. What is sent is the day's count as the step guard credited it (every reading of this walk has

@@ -20,8 +20,7 @@ import org.json.JSONObject
  * Kept apart from purchases on purpose ([LocalAccount.Snapshot.account] and its own content-pass slot):
  *  - an empty answer or a ban lets only the account plans lapse (the plans lock, every piece of data stays);
  *  - nothing here ever removes a Google Play purchase or a Family/Couple member pass;
- *  - offline, a server error or a refused sign-in keep the current account plans until they end, but no longer than
- *    [EntStore.OFFLINE_GRACE_MS] after the server last confirmed them (the same grace Play purchases get).
+ *  - offline, a server error or a refused sign-in keep the current account plans until their saved expiry.
  *
  * Asked at app start, right after a code is redeemed, and on the same schedule Play purchases are re-checked
  * (RelayWorker, coming back online). Never in a Kids Profile.
@@ -35,7 +34,7 @@ object AccountPass {
     /** What the server's answer means. */
     sealed interface Outcome {
         /** The account holds a grant: these plans until [until]; [pass]/[passExp] is the content pass for them. */
-        data class Granted(val plans: Set<Plan>, val until: Long, val pass: String?, val passExp: Long, val passes: List<String>, val ends: Map<String, Long> = emptyMap()) : Outcome
+        data class Granted(val plans: Set<Plan>, val until: Long, val pass: String?, val passExp: Long, val passes: List<String>, val ends: Map<String, Long> = emptyMap(), val trialUsedAt: Long = 0L) : Outcome
         /** 200 with no plans: the account holds no grant (or it ended). */
         data object None : Outcome
         /** 403 banned. */
@@ -71,8 +70,9 @@ object AccountPass {
             code in 200..299 && j != null -> {
                 val plans = plansFrom(j.optJSONArray("plans"))
                 val rawUntil = j.optLong("until", -1L)
-                if (j.optBoolean("entitled", true) == false) return Outcome.None
                 val list = j.optJSONArray("plans") ?: return Outcome.Unreachable
+                if (j.has("entitled") && j.opt("entitled") !is Boolean) return Outcome.Unreachable
+                if (!j.optBoolean("entitled", true) && list.length() != 0) return Outcome.Unreachable
                 if (plans.isEmpty() && (list.length() > 0 || j.optBoolean("entitled", false))) return Outcome.Unreachable
                 if (plans.isNotEmpty() && (rawUntil < 0 || j.optString("pass").isBlank() || j.optLong("exp") <= 0)) return Outcome.Unreachable
                 if (plans.isEmpty()) Outcome.None
@@ -83,7 +83,7 @@ object AccountPass {
                     val ends = j.optJSONObject("ends")?.let { map ->
                         plans.associate { it.key to map.optLong(it.key, 0L) }
                     }.orEmpty()
-                    Outcome.Granted(plans, until, j.optString("pass").ifBlank { null }, j.optLong("exp"), passes, ends)
+                    Outcome.Granted(plans, until, j.optString("pass").ifBlank { null }, j.optLong("exp"), passes, ends, j.optLong("trialUsedAt").coerceAtLeast(0L))
                 }
             }
             else -> Outcome.Unreachable
@@ -100,8 +100,7 @@ object AccountPass {
             it.key to (end?.takeIf { value -> value > 0L } ?: if (end != null) current[it.key] ?: outcome.until else outcome.until)
         }
         Outcome.None, Outcome.Banned -> emptyMap()
-        Outcome.SignedOut, Outcome.Unreachable ->
-            if (current.isNotEmpty() && checkedAt > 0L && now - checkedAt > EntStore.OFFLINE_GRACE_MS) emptyMap() else null
+        Outcome.SignedOut, Outcome.Unreachable -> null
     }
 
     /** Pure: whether [plan]'s running end comes from the account grant (shown as "Gift", never as paid). Tested. */
@@ -188,7 +187,10 @@ object AccountPass {
             else -> if (next != null) pr.remove("pass").remove("exp")
         }
         pr.commit()
-        if (next != null && next != current) LocalAccount.update(ctx) { it.copy(account = next) }
+        val trialStart = (outcome as? Outcome.Granted)?.trialUsedAt ?: 0L
+        if (next != null && (next != current || trialStart > 0L)) LocalAccount.update(ctx) {
+            it.copy(account = next, trialUsedAt = trialStart.takeIf { start -> start > 0L } ?: it.trialUsedAt)
+        }
         // The content key goes only when no plan of any kind runs any more (a purchase keeps it).
         if (next != null && LocalAccount.read(ctx).let { s -> Plan.entries.none { s.end(it) > now } }) runCatching { ContentKeys.clear(ctx) }
     }

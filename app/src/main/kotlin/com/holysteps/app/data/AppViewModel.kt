@@ -760,6 +760,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A grayed-out paid tile or row was tapped somewhere (PlansSheet): open the plans for that feature.
         viewModelScope.launch { PlansSheet.requests.collect { showPaywall(it) } }
 
+        // Recompose an already open paywall when Play finishes loading its prices.
+        viewModelScope.launch { billingManager.catalogUpdates.collect { _priceVersion.update { it + 1 } } }
+
         // Reflect what Google Play actually says the user owns — purchases, cancellations,
         // restores, and shield consumption all flow through here, never a local fake-unlock.
         viewModelScope.launch {
@@ -824,7 +827,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     BillingManager.PurchaseEvent.Lapsed -> revokeLapsedSubscription()
-                    is BillingManager.PurchaseEvent.PlayPlansOwned -> onPlayPlansOwned(event.purchases, event.fresh)
+                    is BillingManager.PurchaseEvent.PlayPlansOwned -> onPlayPlansOwned(event.purchases, event.fresh, event.purchasedSku)
                     BillingManager.PurchaseEvent.NoActiveEntitlement -> {
                         _state.update {
                             it.copy(
@@ -913,12 +916,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         lastPlayRecheck = recheckKey
                         viewModelScope.launch { billingManager.restorePurchases(explicit = false) }
                     }
-                    // Always keep the local flag in sync with the server first, win or
-                    // lose — this must happen even when isPremium was already true for
-                    // some other reason (a real subscription), or a later subscription
-                    // lapse would wrongly downgrade a user an admin separately comped.
-                    val confirmedGrantEnd = doc.premiumExpiresAt in 1L..now || doc.banned
-                    if (serverGrant != wasGranted && (serverGrant || confirmedGrantEnd)) {
+                    val canClearGrant = localUser.planEnds.canClearGrant(now,
+                        confirmedEnd = doc.premiumExpiresAt in 1L..now || doc.banned,
+                        hasPlaySubscription = localUser.subscriptionPlan != null, playExpiresAt = doc.playExpiresAt)
+                    if (serverGrant != wasGranted && (serverGrant || canClearGrant)) {
                         dataStore.edit { prefs -> prefs[PrefKeys.ADMIN_GRANTED_PREMIUM] = serverGrant }
                         _state.update { it.copy(user = it.user.copy(adminGrantedPremium = serverGrant)) }
                     }
@@ -931,9 +932,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             if (target != null) prefs[PrefKeys.SUBSCRIPTION_TIER] = target.name else prefs.remove(PrefKeys.SUBSCRIPTION_TIER)
                         }
                         _state.update { it.copy(user = it.user.copy(isPremium = true, subscriptionTier = target)) }
-                    } else if (!serverGrant && wasGranted && cur.isPremium && cur.subscriptionPlan == null &&
-                        cur.planEnds.active(now).isEmpty() && doc.playExpiresAt <= now &&
-                        confirmedGrantEnd) {
+                    } else if (!serverGrant && wasGranted && cur.isPremium && canClearGrant &&
+                        cur.subscriptionPlan == null && cur.planEnds.active(now).isEmpty()) {
                         // The grant ended (its date came, a refund, or an admin took it back) and it was, as far as
                         // this device knew, the reason isPremium was true. Assume it's gone, then let Play Billing's
                         // own purchase query prove otherwise if this account separately has a real subscription —
@@ -2870,6 +2870,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val ok = WalkFiles.save(getApplication(), record, emptyList())
             if (ok) {
                 if (creditSteps && record.steps > 0) addTodaySteps(typedIn = true, recordUndo = true) { record.steps }
+                FeatureUse.count("treadmill_session")
                 if (record.activeSec >= 60) completePrayerWalk(minutes = (record.activeSec / 60).coerceAtLeast(1), manualSteps = 0, prayer = false)
             }
             done(ok)
@@ -2922,6 +2923,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 prefs[prefs.requestsKey()] = serializePrayerRequests(listOf(req) + list)
                 prefs.awardCapped("prayer_add", 3, 5)
             }
+            if (isFaith) FeatureUse.count("prayer_logged")
         }
     }
 
@@ -4205,6 +4207,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.awardCapped("journal", 2, 10)
             }
             _state.update { it.copy(journalEntries = updated, journalLoading = false) }
+            FeatureUse.event("use", "journal")
         }
     }
 
@@ -4239,11 +4242,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return !sharedPlan && (runningPlans == 0 || (play == 1 && runningPlans <= 1))
     }
 
+    private val playCheckLock = kotlinx.coroutines.sync.Mutex()
+
     /**
      * Play Billing plans this Play account owns ([fresh]: just bought). The server checks each with Google and runs its
      * plans on the account; the account doc then switches them on here by itself (see the users/{uid} observer).
      */
-    private fun onPlayPlansOwned(purchases: List<Pair<String, String>>, fresh: Boolean) {
+    private fun onPlayPlansOwned(purchases: List<Pair<String, String>>, fresh: Boolean, purchasedSku: String?) {
         // "Restore purchases" tapped on the plans screen: it stays open, so the person sees what was found.
         val restoring = _state.value.billingRestoring
         if (fresh) _state.update {
@@ -4256,14 +4261,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val plans = com.holysteps.app.billing.PlayPlans.PRODUCTS[product].orEmpty()
                 EntStore.PlayOwned(product, token, plans.all { billingManager.playRenews[it] != false }, sigOk = token in billingManager.signedTokens)
             }
-            val ends = EntStore.applyPlay(getApplication(), owned) { com.holysteps.app.billing.PlayPlans.PRODUCTS[it].orEmpty() }
+            val ends = playCheckLock.withLock {
+                EntStore.applyPlay(getApplication(), owned, partial = purchasedSku != null) { com.holysteps.app.billing.PlayPlans.PRODUCTS[it].orEmpty() }
+            }
             if (!fresh) return@launch
             val now = PlanClock.now()
+            val purchased = purchasedSku?.let { com.holysteps.app.billing.PlayPlans.PRODUCTS[it] }
+            val relevant = if (purchased == null) ends.values else purchased.map { ends[it.key] ?: 0L }
+            val active = if (purchased == null) relevant.any { it > now } else relevant.all { it > now }
             val msg = when {
-                ends.values.any { it > now + EntStore.OFFLINE_GRACE_MS - 60_000L && it <= now + EntStore.OFFLINE_GRACE_MS } ->
+                !active -> "Google Play couldn't confirm that purchase."
+                relevant.any { it > now + EntStore.OFFLINE_GRACE_MS - 60_000L && it <= now + EntStore.OFFLINE_GRACE_MS } ->
                     "Your purchase went through. Your plan is on, and we'll confirm it with Google Play when you're online."
-                ends.values.any { it > now } -> "You're all set. Your plan is on."
-                else -> "Google Play couldn't confirm that purchase."
+                else -> "You're all set. Your plan is on."
             }
             _state.update { it.copy(billingMessage = msg) }
         }
@@ -4308,6 +4318,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 is WebCheckout.Result.Refused -> null to result.message
             }
             val opened = url != null && openInBrowser(url)
+            if (opened && !gift) runCatching { FeatureUse.checkoutStarted(item.id, website = true) }
             _state.update {
                 it.copy(webCheckoutBusy = false, webCheckoutMessage = when {
                     url == null -> note
@@ -4505,7 +4516,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     // The plans also arrive on the account by themselves; show them now rather than wait for that.
                     val cur = _state.value.user.planEnds
                     val ends = Plan.entries.fold(cur) { e, p -> e.with(p, maxOf(cur[p], r.endsAt)) }
-                    val startedAt = System.currentTimeMillis()
+                    // The server defines both ends of the week, even if this phone's clock is off.
+                    val startedAt = r.endsAt - WebStore.TRIAL_DAYS * WebStore.DAY_MS
                     dataStore.edit { p ->
                         p[PrefKeys.PLAN_ENDS_FAITH] = ends.faith
                         p[PrefKeys.PLAN_ENDS_FITNESS] = ends.fitness
@@ -5203,6 +5215,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (birthYear == 0) throw Exception(AiAge.ASK_TITLE)
             if (!AiAge.adult(birthYear)) throw Exception(AiAge.UNDER_18)
             // Only HolySteps' own server: the AI keys and the safety instructions live there, never in the app.
+            FeatureUse.count("ai_request")
             AiProxy.chat(AiProxy.Kind.CHAT, history, birthYear)
                 ?: throw Exception("Chat is unavailable right now. Please try again in a moment.")
         }

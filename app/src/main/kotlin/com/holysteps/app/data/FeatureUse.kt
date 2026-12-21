@@ -17,7 +17,7 @@ import org.json.JSONObject
  * code), no time finer than the day, counts capped at 999, sent at a random time after midnight.
  *
  * - On by default in every country; "Share anonymous usage counts" in Profile → Privacy turns it off and deletes the
- *   waiting counts. A one-time notice on first launch says so, with a "Turn off" button.
+ *   waiting counts. The switch explains what is counted.
  * - Never counted at all in Teen Mode or while a Kids Profile is open.
  * - Never anything a person writes or logs: only that a feature was used.
  * - Wellness areas (owner decision Dec 15): only "opened", as a 0/1 flag per area per day ([AREA_FLAGS]: Cycle, baby,
@@ -81,9 +81,9 @@ object FeatureUse {
             ScreenKeys.isHealthBase(base) -> "wellness_opened"   // before journal/trends: nothing inside an area by name
             base.contains("journal") -> "journal_opened"
             base == "trends" || base == "weekly_report" -> "trends_opened"
-            base.startsWith("bible") -> "bible_read"
-            base == "devotionals" || base == "journeys" -> "devotional_opened"
-            base == "testimonies" -> "prayer_wall_opened"
+            base == "bible" || base == "bible_reader" -> "bible_read"
+            base == "devotional" || base == "devotionals" || base == "journeys" -> "devotional_opened"
+            base == "testimonies" || base == "testimony_wall" || base == "prayer_wall" -> "prayer_wall_opened"
             base == "leagues" -> "league_opened"
             base == "community" || base == "circles" -> "community_opened"
             base == "church" || base.endsWith("_group") || base == "habit_circles" || base == "family_relay" || base == "reading_together" -> "group_opened"
@@ -124,12 +124,13 @@ object FeatureUse {
         return (if (day.isAfter(today)) today else day).toString()
     }
 
+    private val sending = java.util.concurrent.atomic.AtomicBoolean()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var app: Context? = null
     private val problems = ArrayList<String>()
 
     /** Never in Teen Mode or a child's space: nothing is even counted there. */
-    private val quiet: Boolean get() = KidsMode.active || TeenMode.isTeen
+    private val quiet: Boolean get() = KidsMode.active || TeenMode.isTeen || TeenMode.band.value == null
 
     private fun prefs(ctx: Context) = ctx.applicationContext.sealedPrefs(PREFS)
 
@@ -177,13 +178,23 @@ object FeatureUse {
     fun isOn(ctx: Context): Boolean = prefs(ctx).getBoolean(K_ON, true)
 
     fun setOn(ctx: Context, on: Boolean) {
-        val e = prefs(ctx).edit().putBoolean(K_ON, on)
-        if (!on) for (k in prefs(ctx).all.keys) if (k.startsWith("d:") || k.startsWith("v:")) e.remove(k)
-        e.apply()
+        synchronized(lock) {
+            prefs(ctx).edit().putBoolean(K_ON, on).putBoolean(K_NOTICE, true).apply()
+            if (!on) clearPending(ctx)
+        }
         if (!on) LinkedUsage.forget(ctx) else LinkedUsage.recompute()   // counts off: the linked ID is deleted on the server and here
     }
 
-    /** The one-time first-launch notice: true until it has been shown (never in Teen Mode or a Kids Profile). */
+    fun clearPending(ctx: Context) = synchronized(lock) {
+        val p = prefs(ctx)
+        val e = p.edit().remove(K_SRC).remove(K_CK)
+        for (k in p.all.keys) if (k.startsWith("d:") || k.startsWith("v:")) e.remove(k)
+        e.apply()
+        currentFeature = null
+        lockedThisOpen = false
+    }
+
+    /** The usage notice: true until it has been shown (never in Teen Mode or a Kids Profile). */
     fun noticeDue(ctx: Context): Boolean = !quiet && !prefs(ctx).getBoolean(K_NOTICE, false)
     fun noticeShown(ctx: Context) { prefs(ctx).edit().putBoolean(K_NOTICE, true).apply(); step("notice_ok"); LinkedUsage.recompute() }   // (no step when counts were turned off first)
 
@@ -216,6 +227,7 @@ object FeatureUse {
         val c = app ?: return
         if (quiet || name !in ALLOWED || !isOn(c)) return
         synchronized(lock) {
+            if (allowedCtx() == null) return
             val day = today()
             val p = prefs(c)
             val o = runCatching { JSONObject(p.getString("d:$day", "{}")) }.getOrDefault(JSONObject())
@@ -236,6 +248,7 @@ object FeatureUse {
 
     /** Adds to today's "v:" store: [key] +1 (or =1 for a flag). Called under [lock]. */
     private fun bumpV(c: Context, key: String, flag: Boolean) {
+        if (allowedCtx() == null) return
         val p = prefs(c); val k = "v:${today()}"
         val o = runCatching { JSONObject(p.getString(k, "{}")) }.getOrDefault(JSONObject())
         if (!o.has(key) && o.length() >= UsageEvents.MAX_EV + UsageEvents.MAX_HR + 1) return
@@ -266,14 +279,20 @@ object FeatureUse {
     }
 
     /** A feature's screen was opened: its open, its hour (not for wellness areas), first use and the first-feature steps. */
-    private fun screenOpen(feature: String?) {
+    private fun screenOpen(feature: String?, overlay: Boolean = false) {
         val prev = currentFeature
-        currentFeature = feature
-        lockedThisOpen = false
+        if (!overlay) {
+            currentFeature = null
+            lockedThisOpen = false
+        }
         val c = allowedCtx() ?: return
+        if (!overlay) currentFeature = feature
         if (feature == null) return
         event("open", feature)
-        if (feature == "plans") plansOpened(prev)
+        if (feature == "plans") {
+            count("plan_page")
+            plansOpened(prev)
+        }
         if (feature !in UsageEvents.HEALTH) hour(c, feature)
         var firstTime = false; var real = 0
         synchronized(lock) {
@@ -307,19 +326,19 @@ object FeatureUse {
     /** A plan lock was shown on the current screen (once per screen open). */
     fun lock() {
         val f = currentFeature ?: return
-        if (lockedThisOpen) return
+        if (lockedThisOpen || f == "plans" || allowedCtx() == null) return
         lockedThisOpen = true
+        count("paywall_viewed")
         event("lock", f)
         LinkedUsage.record("paywall_hit", mapOf("feature" to f))
     }
 
     /** The plans sheet was shown over the current screen; [afterLock]: because a locked thing was tapped (not a plain "see plans"). */
     fun paywallShown(afterLock: Boolean) {
-        use("plan_page")
         if (allowedCtx() == null) return
-        if (afterLock) lock()
-        event("open", "plans")
-        plansOpened()
+        if (afterLock && currentFeature != null && currentFeature != "plans") lock()
+        else count("paywall_viewed")
+        screenOpen("plans", overlay = true)
     }
 
     /** A handled error shown on [feature]'s screen (the current screen by default). Never a message. */
@@ -333,31 +352,46 @@ object FeatureUse {
         val c = allowedCtx() ?: return
         val f = from?.takeIf { it != "plans" && it in UsageEvents.FEATURE_SET } ?: "profile"
         event("plans", f)
-        synchronized(lock) { prefs(c).edit().putString(K_SRC, "$f|${System.currentTimeMillis()}").apply() }
+        synchronized(lock) {
+            if (allowedCtx() != null) prefs(c).edit().putString(K_SRC, "$f|${System.currentTimeMillis()}").apply()
+        }
         step("first_plans_view")
     }
 
     private fun readAt(c: Context, key: String): List<String>? = prefs(c).getString(key, null)?.split('|')?.takeIf { it.size >= 2 }
 
-    /** A purchase flow (the Play sheet) started for [productId]: attributed to the feature that opened Plans (within 2 days). */
-    fun checkoutStarted(productId: String) {
+    /** A Play or browser checkout started for [productId]: attributed to the feature that opened Plans (within 2 days). */
+    fun checkoutStarted(productId: String, website: Boolean = false) {
         val c = allowedCtx() ?: return
         val now = System.currentTimeMillis()
-        val src = readAt(c, K_SRC)?.let { s -> s[0].takeIf { now - (s[1].toLongOrNull() ?: 0L) < UsageEvents.ATTRIBUTION_MS && it in UsageEvents.FEATURE_SET } } ?: "profile"
+        val src = readAt(c, K_SRC)?.let { s -> s[0].takeIf { now - (s[1].toLongOrNull() ?: 0L) in 0L until UsageEvents.ATTRIBUTION_MS && it in UsageEvents.FEATURE_SET } } ?: "profile"
         val g = UsageEvents.planGroupOf(productId)
         event("checkout", src); event("ckplan", g)
-        synchronized(lock) { prefs(c).edit().putString(K_CK, "$src|$now|$g").apply() }
+        synchronized(lock) {
+            if (allowedCtx() == null) return
+            // Browser handoffs have no verified purchase callback here. Only Play
+            // checkouts can be claimed by a Play purchase.
+            if (!website) prefs(c).edit().putString(K_CK, "$src|$now|$g").apply()
+        }
         step("first_checkout")
     }
 
     /** A purchase completed (not a restore): credited like the checkout that started it, if that was within 2 days. */
-    fun planBought() {
-        val c = allowedCtx() ?: return
-        val ck = readAt(c, K_CK)?.takeIf { it.size >= 3 } ?: return
-        if (System.currentTimeMillis() - (ck[1].toLongOrNull() ?: 0L) > UsageEvents.ATTRIBUTION_MS) return
+    fun planBought(productId: String) {
+        // Claim once, even if Play delivers the same purchase on two callbacks.
+        val ck = synchronized(lock) {
+            val c = allowedCtx() ?: return
+            val pending = readAt(c, K_CK)?.takeIf { it.size >= 3 } ?: return
+            val age = System.currentTimeMillis() - (pending[1].toLongOrNull() ?: return)
+            if (age !in 0L..UsageEvents.ATTRIBUTION_MS || pending[0] !in UsageEvents.FEATURE_SET ||
+                productId.isBlank() ||
+                pending[2] != UsageEvents.planGroupOf(productId)) return
+            prefs(c).edit().remove(K_CK).apply()
+            pending
+        }
+        count("purchase_made")
         event("buy", ck[0]); event("buyplan", ck[2])
         LinkedUsage.record("upgrade", mapOf("plan" to ck[2], "src" to ck[0]))
-        synchronized(lock) { prefs(c).edit().remove(K_CK).apply() }
         step("first_paid")
     }
 
@@ -371,6 +405,7 @@ object FeatureUse {
     private fun crashed() {
         val c = allowedCtx() ?: return
         synchronized(lock) {
+            if (allowedCtx() == null) return
             val p = prefs(c); val k = "v:${today()}"
             val o = runCatching { JSONObject(p.getString(k, "{}")) }.getOrDefault(JSONObject())
             o.put("x:crash", 1)
@@ -383,7 +418,9 @@ object FeatureUse {
         val c = app ?: return
         LinkedUsage.flushIfDue()
         if (allowedCtx() != null) { hour(c, "app"); step("first_open") }
-        scope.launch { runCatching { sendDue(c) } }
+        if (sending.compareAndSet(false, true)) scope.launch {
+            try { runCatching { sendDue(c) } } finally { sending.set(false) }
+        }
     }
 
     fun appBackground() { LinkedUsage.flushIfDue(force = true) }
@@ -455,7 +492,10 @@ object FeatureUse {
             val b = JSONObject(body)
             if (counts.isEmpty() && !b.has("ev") && !b.has("hr") && !b.has("crash")) { drop(); continue }
             if (!passAsked) { passAsked = true; pass = runCatching { com.holysteps.app.data.relay.IntegrityPass.get(ctx) }.getOrNull() }
-            val v = UsageEvents.deliver(pass) { h -> Net.post("metrics/daily", body, h) }
+            val v = UsageEvents.deliver(pass) { h ->
+                check(allowedCtx() != null && (p.contains("d:$day") || p.contains("v:$day")))
+                Net.post("metrics/daily", body, h)
+            }
             when (v) {
                 UsageEvents.Verdict.Delete -> drop()                    // 204 or 400: done with this day
                 UsageEvents.Verdict.KeepStop -> { p.edit().putLong("retryAt", System.currentTimeMillis() + RETRY_MS).apply(); return }

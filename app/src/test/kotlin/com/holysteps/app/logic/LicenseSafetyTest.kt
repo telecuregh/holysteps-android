@@ -8,6 +8,14 @@ import org.junit.Test
 class LicenseSafetyTest {
     private val saved = PlanEnds(faith = 100L, fitness = 200L, cycle = 300L, wellness = 400L)
 
+    @Test fun grantClearingRequiresConfirmedLossAndNoOtherCoverage() {
+        assertEquals(false, saved.canClearGrant(400L, false, false, 0L))
+        assertEquals(false, saved.canClearGrant(399L, true, false, 0L))
+        assertEquals(false, saved.canClearGrant(400L, true, true, 0L))
+        assertEquals(false, saved.canClearGrant(400L, true, false, 401L))
+        assertEquals(true, saved.canClearGrant(400L, true, false, 400L))
+    }
+
     @Test fun missingEndPreservesSavedEnd() {
         assertEquals(100L, PlanEnds().preservingMissingFrom(saved).faith)
     }

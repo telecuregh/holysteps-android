@@ -206,12 +206,38 @@ class LocalOnlyTest {
         assertEquals(setOf("token", "ownerPub"), JSONObject(EntStore.googleBody("tok", "pub")).keys().asSequence().toSet())
     }
 
+    @Test fun secondPurchaseKeepsOtherProductsWithoutRestartingGrace() {
+        val saved = JSONArray("""[{"productId":"plan_cycle","token":"old","until":200},{"productId":"plan_faith","token":"previous"}]""")
+        val incoming = EntStore.PlayOwned("plan_faith", "new", true)
+        val merged = EntStore.mergePurchase(saved, listOf(incoming))
+        assertEquals(listOf("new", "old"), merged.map { it.token })
+        val state = EntStore.playEnds(merged, emptyMap(), emptyMap(), emptyMap(), 100L, cyclePlans)
+        assertEquals(200L, state.ends["cycle"])
+    }
+
+    @Test fun partialPlayChecksKeepConfirmedDatesWithoutGrantingUnsignedPurchases() {
+        val now = 1_800_000_000_000L
+        val end = now + 20 * D
+        val owned = listOf(EntStore.PlayOwned("plan_cycle", "t1", true))
+        for (body in listOf("{}", """{"entitled":true,"expires":0}""", """{"entitled":false}"""))
+            assertNull(EntStore.parsePlay(JSONObject(body)))
+        val unavailable = EntStore.Answer(true, 0, onDevice = true)
+        val kept = EntStore.playEnds(owned, mapOf("t1" to unavailable), mapOf("t1" to end), emptyMap(), now, cyclePlans)
+        assertEquals(end, kept.confirmed["t1"])
+        assertEquals(end, kept.ends["cycle"])
+        val expired = EntStore.parsePlay(JSONObject("""{"entitled":false,"status":"expired"}"""))
+        assertEquals(0L, EntStore.playEnds(owned, mapOf("t1" to expired), kept.confirmed, kept.firstSeen, now, cyclePlans).ends["cycle"])
+    }
+
     @Test fun expiredOrRefundedLocksAtOnceEvenWithACachedExpiry() {
         val now = 1_800_000_000_000L
         val owned = listOf(EntStore.PlayOwned("plan_cycle", "t1", true, sigOk = true))
         // Refunded/revoked/expired: Google says not entitled. The cached expiry (20 days ahead) doesn't matter.
         val st = EntStore.playEnds(owned, mapOf("t1" to EntStore.Answer(false, 0)), mapOf("t1" to now + 20 * D), emptyMap(), now, cyclePlans)
         assertEquals(0L, st.ends["cycle"]); assertFalse(st.confirmed.containsKey("t1"))
+        // A signed copy of the same refunded receipt cannot restart offline grace.
+        val offline = EntStore.playEnds(owned, emptyMap(), st.confirmed, st.firstSeen, now + D, cyclePlans)
+        assertEquals(0L, offline.ends["cycle"])
         // Expired: Google's expiry is in the past, so the plan isn't running.
         val exp = EntStore.playEnds(owned, mapOf("t1" to EntStore.Answer(true, now - 1)), emptyMap(), emptyMap(), now, cyclePlans)
         assertFalse(com.holysteps.app.data.PlanEnds(cycle = exp.ends["cycle"] ?: 0L).active(now).contains(Plan.CYCLE))

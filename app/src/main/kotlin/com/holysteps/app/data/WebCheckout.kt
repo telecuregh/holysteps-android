@@ -176,7 +176,11 @@ object WebCheckout {
             }
             val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
             when {
-                code in 200..299 -> return@withContext TrialResult.Started(json.optLong("endsAt", System.currentTimeMillis() + WebStore.TRIAL_DAYS * WebStore.DAY_MS))
+                code in 200..299 -> {
+                    val end = json.optLong("endsAt")
+                    if (end <= WebStore.TRIAL_DAYS * WebStore.DAY_MS) return@withContext TrialResult.Failed("Couldn't confirm your free week. Try again in a moment.")
+                    return@withContext TrialResult.Started(end)
+                }
                 code == 401 && attempt == 0 -> continue
                 code in 400..499 -> return@withContext TrialResult.Refused(json.optString("error", "Your free week isn't available."))
                 else -> return@withContext TrialResult.Failed(json.optString("error", "Couldn't start your free week. Try again in a moment."))

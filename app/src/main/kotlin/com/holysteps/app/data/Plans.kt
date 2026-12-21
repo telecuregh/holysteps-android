@@ -170,6 +170,10 @@ data class PlanEnds(val faith: Long = 0L, val fitness: Long = 0L, val cycle: Lon
 
     fun active(now: Long): Set<Plan> = Plan.entries.filter { this[it] > now }.toSet()
 
+    /** Only clear the legacy premium flags after an explicit loss and with no other active coverage. */
+    fun canClearGrant(now: Long, confirmedEnd: Boolean, hasPlaySubscription: Boolean, playExpiresAt: Long): Boolean =
+        confirmedEnd && !hasPlaySubscription && playExpiresAt <= now && active(now).isEmpty()
+
     fun preservingMissingFrom(saved: PlanEnds): PlanEnds = Plan.entries.fold(this) { result, plan ->
         if (result[plan] == 0L) result.with(plan, saved[plan]) else result
     }

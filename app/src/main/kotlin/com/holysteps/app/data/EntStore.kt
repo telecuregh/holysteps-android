@@ -42,14 +42,14 @@ object EntStore {
     // ── Google Play ─────────────────────────────────────────────────────────
 
     /** One Play purchase as Play Billing lists it. [sigOk]: its signature checks out with the app's Play key. */
-    data class PlayOwned(val productId: String, val token: String, val autoRenewing: Boolean, val sigOk: Boolean = false)
+    data class PlayOwned(val productId: String, val token: String, val autoRenewing: Boolean, val sigOk: Boolean = false, val cachedUntil: Long = 0L)
 
     /** Google's live answer for one purchase. [onDevice]: the server's live check isn't set up (503 not_configured). */
     data class Answer(val entitled: Boolean, val expires: Long, val seats: Int = 1, val pass: String? = null, val passExp: Long = 0L,
                       val ownerCert: String? = null, val onDevice: Boolean = false, val renewing: Boolean? = null)
 
     /** What a purchase's end is, and what to remember about it. */
-    data class PlayState(val ends: Map<String, Long>, val confirmed: Map<String, Long>, val firstSeen: Map<String, Long>)
+    data class PlayState(val ends: Map<String, Long>, val confirmed: Map<String, Long>, val firstSeen: Map<String, Long>, val tokenEnds: Map<String, Long>)
 
     /**
      * Pure (tested): each plan's end from Play's list and the server's answers (null = couldn't ask).
@@ -66,24 +66,38 @@ object EntStore {
         val out = HashMap<String, Long>()
         val conf = HashMap<String, Long>()
         val seen = HashMap<String, Long>()
+        val tokenEnds = HashMap<String, Long>()
         for (o in owned) {
-            val a = answers[o.token]
+            val a = answers[o.token]?.takeUnless { it.entitled && !it.onDevice && it.expires <= 0L }
             val first = firstSeen[o.token]?.takeIf { it in 1..now } ?: now
-            seen[o.token] = first
+            // A signed receipt can outlive a refund. Remember the denial until Google confirms access again.
+            val denied = if (a == null || a.onDevice) firstSeen[o.token] == -1L else !a.entitled || a.expires <= now
+            seen[o.token] = if (denied) -1L else first
             val end = when {
-                a == null -> confirmed[o.token]?.let { it + OFFLINE_GRACE_MS } ?: if (o.sigOk) first + OFFLINE_GRACE_MS else 0L
-                a.onDevice -> if (o.sigOk) now + OFFLINE_GRACE_MS else 0L
-                !a.entitled -> 0L
+                denied -> 0L
+                a == null -> confirmed[o.token]?.let { it + OFFLINE_GRACE_MS } ?: if (o.sigOk) first + OFFLINE_GRACE_MS else o.cachedUntil
+                a.onDevice -> maxOf(confirmed[o.token] ?: 0L, if (o.sigOk) now + OFFLINE_GRACE_MS else o.cachedUntil)
                 else -> a.expires.also { conf[o.token] = it }
             }
-            if (a == null) confirmed[o.token]?.let { conf[o.token] = it }
+            if (a == null || a.onDevice) confirmed[o.token]?.let { conf[o.token] = it }
+            tokenEnds[o.token] = end
             for (pl in plansOf(o.productId)) out[pl.key] = maxOf(out[pl.key] ?: 0L, end)
         }
-        return PlayState(out, conf, seen)
+        return PlayState(out, conf, seen, tokenEnds)
     }
 
     /** Pure: the body sent to v2/sub/google. Tested (no identifier). */
     fun googleBody(token: String, ownerPub: String): String = JSONObject().put("token", token).put("ownerPub", ownerPub).toString()
+
+    // Incomplete responses must go through the same bounded fallback as a failed request.
+    fun parsePlay(j: JSONObject): Answer? {
+        val entitled = j.opt("entitled") as? Boolean ?: return null
+        val expires = j.optLong("expires")
+        if (entitled && expires <= 0L) return null
+        if (!entitled && j.optString("status") !in setOf("expired", "billing_retry", "revoked", "refunded", "unknown")) return null
+        return Answer(entitled, expires, j.optInt("seats", 1), j.optString("pass").ifBlank { null }, j.optLong("passExp"),
+            j.optString("ownerCert").ifBlank { null }, renewing = j.opt("autoRenewing") as? Boolean)
+    }
 
     /** Asks Google, through the server's pass-through check, about one purchase. Null when it couldn't be asked. */
     suspend fun verifyPlay(ctx: Context, token: String): Answer? = runCatching {
@@ -91,9 +105,7 @@ object EntStore {
         if (r.date > 0L) PlanClock.onServerTime(r.date)   // the server's clock anchors plan time (H1)
         if (r.code == 503 && r.body.contains("not_configured")) return Answer(true, 0L, onDevice = true)
         if (r.code !in 200..299) { ErrorLog.record("sub_google_${r.code}"); return null }
-        val j = JSONObject(r.body)
-        Answer(j.optBoolean("entitled"), j.optLong("expires"), j.optInt("seats", 1), j.optString("pass").ifBlank { null }, j.optLong("passExp"),
-            j.optString("ownerCert").ifBlank { null }, renewing = if (j.has("autoRenewing")) j.optBoolean("autoRenewing") else null)
+        parsePlay(JSONObject(r.body))
     }.getOrNull()
 
     private fun longs(s: String?): Map<String, Long> = runCatching {
@@ -107,21 +119,41 @@ object EntStore {
     /** When Play was last asked (PlanClock time). */
     fun lastPlayCheck(ctx: Context): Long = p(ctx).getLong("playCheckedAt", 0L)
 
+    /** A buy callback only lists the new product. Recheck the other sealed tokens as well, even on cold start. */
+    fun mergePurchase(saved: JSONArray, incoming: List<PlayOwned>): List<PlayOwned> {
+        val byProduct = incoming.associateBy { it.productId }.toMutableMap()
+        for (i in 0 until saved.length()) {
+            val row = saved.optJSONObject(i) ?: continue
+            val id = row.optString("productId")
+            val token = row.optString("token")
+            if (id !in byProduct && token.isNotBlank() && com.holysteps.app.billing.PlayPlans.isPlanProduct(id))
+                byProduct[id] = PlayOwned(id, token, row.optBoolean("renewing"), cachedUntil = row.optLong("until"))
+        }
+        return byProduct.values.toList()
+    }
+
     /**
-     * Brings the Play plans in line with what Play says this phone's Google account owns ([owned] = Play's answer; an
+     * Brings the Play plans in line with what Play says this phone's Google account owns ([incoming] = Play's answer; an
      * empty list means "owns nothing", never "couldn't ask"). Returns each plan's end from Play.
      */
-    suspend fun applyPlay(ctx: Context, owned: List<PlayOwned>, plansOf: (String) -> Set<Plan>): Map<String, Long> {
+    suspend fun applyPlay(ctx: Context, incoming: List<PlayOwned>, partial: Boolean = false, plansOf: (String) -> Set<Plan>): Map<String, Long> {
+        val pref = p(ctx)
+        val owned = if (!partial) incoming else mergePurchase(
+            runCatching { JSONArray(pref.getString("play", "[]")) }.getOrDefault(JSONArray()), incoming)
         val answers = owned.associate { it.token to verifyPlay(ctx, it.token) }
         val now = PlanClock.now()
-        val pref = p(ctx)
         val st = playEnds(owned, answers, longs(pref.getString("confirmed", null)), longs(pref.getString("firstSeen", null)), now, plansOf)
         val renews = owned.flatMap { o ->
             val r = answers[o.token]?.renewing ?: o.autoRenewing
             plansOf(o.productId).map { it.key to r }
         }.toMap()
         LocalAccount.update(ctx) { it.copy(play = st.ends, renews = renews) }
-        val e = pref.edit().putString("play", JSONArray(owned.map { JSONObject().put("productId", it.productId).put("token", it.token) }).toString())
+        // A cached receipt can retain its end, but only a fresh signature check can start device grace.
+        val receipts = JSONArray(owned.map {
+            JSONObject().put("productId", it.productId).put("token", it.token)
+                .put("renewing", it.autoRenewing).put("until", st.tokenEnds[it.token])
+        })
+        val e = pref.edit().putString("play", receipts.toString())
             .putString("confirmed", JSONObject(st.confirmed as Map<*, *>).toString())
             .putString("firstSeen", JSONObject(st.firstSeen as Map<*, *>).toString())
             .putLong("playCheckedAt", now)

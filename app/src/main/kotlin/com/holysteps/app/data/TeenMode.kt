@@ -69,6 +69,7 @@ object TeenMode {
     fun blockUnder13(ctx: Context) {
         prefs(ctx).edit().putLong(K_UNDER13, System.currentTimeMillis()).remove(K_BAND).apply()
         _band.value = null
+        FeatureUse.clearPending(ctx)
     }
 
     fun under13Blocked(ctx: Context): Boolean = AgeGate.stillBlocked(prefs(ctx).getLong(K_UNDER13, 0L), System.currentTimeMillis())
@@ -81,6 +82,7 @@ object TeenMode {
         if (current != b) p.putBoolean(K_SENT, false)
         p.apply()
         _band.value = b
+        if (b == AgeBand.TEEN) FeatureUse.clearPending(ctx)
         if (b == AgeBand.TEEN) LinkedUsage.forget(ctx) else LinkedUsage.recompute()   // a teen band: nothing linked, and the ID is deleted
         return true
     }
@@ -89,6 +91,7 @@ object TeenMode {
     fun reset(ctx: Context) {
         prefs(ctx).edit().clear().apply()
         _band.value = null
+        FeatureUse.clearPending(ctx)
     }
 
     // ── Server (TEEN-CONTRACT §2) ────────────────────────────────────────────

@@ -80,6 +80,8 @@ object UsageEvents {
             b.startsWith("live") -> "live"
             b.startsWith("widget") -> "widgets"
             // Wellness areas (before the general rules, as in the server's "HEALTH" idea)
+            b == "breath_pace" -> "mind"
+            b == "temperature" || b == "habits" || b == "numbers" || b == "food_water" || b == "about_you" -> "wtools"
             b == "cycle_circles" -> "cyclecircles"
             b in CYCLE_BASES || b == "cycle" -> "cycle"
             b.startsWith("baby") || b.startsWith("np_") || b == "new_parents" || b.startsWith("preg") -> "family"
@@ -111,8 +113,9 @@ object UsageEvents {
             b == "reading_together" -> "readtogether"
             b == "prayer_walk" -> "prayer_walk"
             b == "prayer_garden" -> "garden"
+            b == "prayer_wall" -> "prayerwall"
             b.startsWith("prayer") || b == "pray_about" || b == "breath_prayer" -> "prayer_list"
-            b == "testimonies" || b == "testimony_wall" || b == "prayer_wall" -> "prayerwall"
+            b == "testimonies" || b == "testimony_wall" -> "prayerwall"
             b == "duels" || b == "duel_challenge" -> "duels"
             b == "music_hymns" || b == "hymns" -> "hymns"
             b == "music" || b == "music_mine" -> "music"
@@ -127,6 +130,9 @@ object UsageEvents {
             b == "journal" -> "journal"
             b == "church" -> "church"
             // Fitness
+            b == "year_review" -> "report"
+            b == "step_milestone" -> "walks"
+            b == "adaptive_coach" -> "workouts"
             b == "walk_safety" || b.startsWith("safety") -> "safety"
             b.startsWith("walk") || b == "mindful_walk" -> "walks"
             b.startsWith("workout") || b == "coach" || b == "coach_routine" || b == "strength_log" -> "workouts"
@@ -173,7 +179,9 @@ object UsageEvents {
 
     /** Pure: the plan group of a store product or plan id ("plan_faith", "complete_year", "couple_*", "church*"...). */
     fun planGroupOf(productId: String): String {
-        var p = productId.lowercase()
+        var p = productId.lowercase().removePrefix("holysteps_")
+        if (p == "fit" || p.startsWith("fit_")) return "fitness"
+        if (p == "maximum" || p.startsWith("maximum_")) return "complete"
         if (p.startsWith("plan_")) p = p.removePrefix("plan_")
         if (p.startsWith("couple") || p.startsWith("family")) return "family"
         if (p.startsWith("church")) return "church"

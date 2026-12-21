@@ -89,7 +89,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
          * owns. [fresh] = just bought now (say so); false = the startup or restore check (verify quietly). The server
          * checks each with Google and runs its plans on the account.
          */
-        data class PlayPlansOwned(val purchases: List<Pair<String, String>>, val fresh: Boolean) : PurchaseEvent()
+        data class PlayPlansOwned(val purchases: List<Pair<String, String>>, val fresh: Boolean, val purchasedSku: String? = null) : PurchaseEvent()
     }
 
     private val appContext = context.applicationContext
@@ -112,7 +112,9 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     private val _events = MutableSharedFlow<PurchaseEvent>(extraBufferCapacity = 8)
     val events = _events.asSharedFlow()
 
-    @Volatile private var productDetailsCache: Map<String, ProductDetails> = emptyMap()
+    private val catalog = kotlinx.coroutines.flow.MutableStateFlow<Map<String, ProductDetails>>(emptyMap())
+    val catalogUpdates: kotlinx.coroutines.flow.StateFlow<Map<String, ProductDetails>> = catalog
+    private val productDetailsCache get() = catalog.value
     @Volatile private var isReady = false
 
     // Every plan is a real-money subscription: the seven tier products, plus the three old single-Premium products so
@@ -227,7 +229,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             }
         }
 
-        productDetailsCache = found
+        catalog.value = found
     }
 
     /** Re-queries the store catalog; call if a purchase attempt finds the cache empty. */
@@ -283,8 +285,10 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         val flowParams = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(paramsBuilder.build()))
             .build()
-        com.holysteps.app.data.FeatureUse.checkoutStarted(tier.skuId)   // anonymous counts: the flow started (by feature and plan group)
-        billingClient.launchBillingFlow(activity, flowParams)
+        billingClient.launchBillingFlow(activity, flowParams).also { result ->
+            if (result.responseCode == BillingClient.BillingResponseCode.OK)
+                runCatching { com.holysteps.app.data.FeatureUse.checkoutStarted(tier.skuId) }
+        }
     }
 
     private fun planOffer(item: com.holysteps.app.data.WebStore.Item): Pair<ProductDetails, ProductDetails.SubscriptionOfferDetails>? {
@@ -292,7 +296,10 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         val pd = productDetailsCache[product] ?: return null
         val offers = pd.subscriptionOfferDetails.orEmpty().filter { it.basePlanId == base }
         // The plain monthly or yearly price: HolySteps runs no Play free-trial or intro offers.
-        val offer = offers.firstOrNull { it.offerId == null } ?: offers.firstOrNull() ?: return null
+        val offer = offers.firstOrNull { it.offerId == null && it.offerToken.isNotBlank() } ?: return null
+        val phase = offer.pricingPhases.pricingPhaseList.singleOrNull() ?: return null
+        if (phase.recurrenceMode != ProductDetails.RecurrenceMode.INFINITE_RECURRING ||
+            phase.priceAmountMicros <= 0L || phase.formattedPrice.isBlank()) return null
         return pd to offer
     }
 
@@ -328,8 +335,10 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                     .build()
             )
         }
-        com.holysteps.app.data.FeatureUse.checkoutStarted(pd.productId)   // anonymous counts: the flow started (by feature and plan group)
-        billingClient.launchBillingFlow(activity, builder.build())
+        billingClient.launchBillingFlow(activity, builder.build()).also { result ->
+            if (result.responseCode == BillingClient.BillingResponseCode.OK)
+                runCatching { com.holysteps.app.data.FeatureUse.checkoutStarted(pd.productId) }
+        }
     }
 
     fun launchShieldPurchase(activity: Activity, count: Int) {
@@ -403,9 +412,9 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                         Log.e(TAG, "acknowledgePurchase (plan) error", e)
                     }
                 }
-                ownedPlans = ownedPlans + (planSku to purchase.purchaseToken)
-                if (!fromRestore) com.holysteps.app.data.FeatureUse.planBought()   // anonymous counts: credited to the checkout that started it
-                if (!fromRestore) _events.emit(PurchaseEvent.PlayPlansOwned(listOf(planSku to purchase.purchaseToken), fresh = true))
+                if (!fromRestore) ownedPlans = ownedPlans + (planSku to purchase.purchaseToken)
+                if (!fromRestore) runCatching { com.holysteps.app.data.FeatureUse.planBought(planSku) }
+                if (!fromRestore) _events.emit(PurchaseEvent.PlayPlansOwned(ownedPlans.toList(), fresh = true))
             }
 
             if (subSku != null) {
@@ -423,7 +432,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                         Log.e(TAG, "acknowledgePurchase error", e)
                     }
                 }
-                if (!fromRestore) com.holysteps.app.data.FeatureUse.planBought()   // anonymous counts
+                if (!fromRestore) runCatching { com.holysteps.app.data.FeatureUse.planBought(subSku) }
                 if (announcePremium) {
                     val tier = PlanTier.fromSku(subSku)
                     val plan = SubscriptionPlan.entries.firstOrNull { it.skuId == subSku }
@@ -499,8 +508,13 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             val plans = active.mapNotNull { p -> p.products.firstOrNull { it in planSkus }?.let { it to p.purchaseToken } }
             ownedPlans = plans.toMap()
             playRenews = planRenewals(active.map { it.products to it.isAutoRenewing })
+            if (explicit && (plans.isNotEmpty() || best != null))
+                runCatching { com.holysteps.app.data.FeatureUse.count("purchase_restored") }
             active.forEach { handlePurchase(it, announcePremium = it === best, fromRestore = true) }
-            if (plans.isNotEmpty()) _events.emit(PurchaseEvent.PlayPlansOwned(plans, fresh = explicit))
+            // Unrecognized subscriptions (including legacy pairs) cannot prove that a saved plan ended.
+            if (plans.isNotEmpty() || subsResult.purchasesList.isEmpty())
+                _events.emit(PurchaseEvent.PlayPlansOwned(plans, fresh = explicit && plans.isNotEmpty()))
+            if (explicit && plans.isEmpty() && best == null) _events.emit(PurchaseEvent.NoActiveEntitlement)
         } catch (e: Exception) {
             Log.e(TAG, "restorePurchases error", e)
             if (explicit) emitFailed("Couldn't check your purchases. Please try again.")

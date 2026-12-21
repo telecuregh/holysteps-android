@@ -125,15 +125,24 @@ object RelayApi {
 object IntegrityPass {
     @Volatile private var pass: String? = null
     @Volatile private var exp = 0L
+    @Volatile private var retryAfter = 0L
     private val lock = kotlinx.coroutines.sync.Mutex()
 
     suspend fun get(ctx: Context): String? {
         if (pass != null && exp - System.currentTimeMillis() > 10 * 60_000L) return pass
         return lock.withLockOrNull {
             if (pass != null && exp - System.currentTimeMillis() > 10 * 60_000L) return@withLockOrNull pass
+            if (android.os.SystemClock.elapsedRealtime() < retryAfter) return@withLockOrNull null
+            // Keep the server in charge of enforcement. Never synthesize an integrity pass.
+            retryAfter = android.os.SystemClock.elapsedRealtime() + 60_000L
             runCatching {
                 val n = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Net.post("v2/integrity/nonce", "{}") }
-                val nonce = JSONObject(n.body).optString("nonce").ifBlank { return@runCatching null }
+                val challenge = JSONObject(n.body)
+                if (!challenge.optBoolean("androidAvailable", true)) {
+                    retryAfter = android.os.SystemClock.elapsedRealtime() + 300_000L
+                    return@runCatching null
+                }
+                val nonce = challenge.optString("nonce").ifBlank { return@runCatching null }
                 val token = com.holysteps.app.security.PlayIntegrity.token(ctx, nonce) ?: return@runCatching null
                 val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     Net.post("v2/integrity/android", JSONObject().put("token", token).put("nonce", nonce).toString(), Net.APP_VERSION)

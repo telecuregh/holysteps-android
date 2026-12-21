@@ -176,7 +176,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 sale = if (playBilling) null else complete,
                 emoji = "👑", title = "Complete", subtitle = "All four plans, working together",
                 price = priceLine(complete), highlight = suggested == null && !maxed, badge = if (maxed) "YOU HAVE THIS" else "BEST VALUE",
-                yearlySave = if (term == WebStore.Term.YEAR) savePercent(WebStore.complete(WebStore.Term.MONTH), complete) else null,
+                yearlySave = if (!playBilling && term == WebStore.Term.YEAR) savePercent(WebStore.complete(WebStore.Term.MONTH), complete) else null,
                 lines = Plan.entries.map { "${it.emoji} ${user.nameOf(it)}: ${it.taglineFor(faith).lowercase(Locale.US)}" } + COMPLETE_EXTRAS,
                 note = if (playClosed) null else if (maxed && !gift) "You're on Complete — it renews until you cancel."
                     else if (playBilling) (if (ownsAny && !playReplacesAll && inPlayCatalog(complete)) PLAY_COMPLETE_KEEPS_OTHERS else playAvailabilityNote(complete)) else buyLine(acct, user.planEnds, complete, now, running),
@@ -248,7 +248,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                         sale = if (playBilling) null else item,
                         emoji = p.emoji, title = user.nameOf(p), subtitle = p.taglineFor(faith),
                         price = priceLine(item), highlight = p == suggested,
-                        yearlySave = if (item.term == WebStore.Term.YEAR) savePercent(WebStore.planItem(p, WebStore.Term.MONTH), item) else null,
+                        yearlySave = if (!playBilling && item.term == WebStore.Term.YEAR) savePercent(WebStore.planItem(p, WebStore.Term.MONTH), item) else null,
                         badge = when {
                             p == suggested -> "FITS WHAT YOU TAPPED"
                             p in running -> "YOU HAVE THIS"
@@ -272,7 +272,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                     Text("See all plans", color = PurpleText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            if (showAll) {
+            if (showAll && (!playBilling || appState.sharedPlan != null)) {
             Spacer(Modifier.height(20.dp))
             Text("Together", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
             Spacer(Modifier.height(10.dp))
@@ -313,7 +313,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                         note = mineNote(ch), button = null, enabled = false, onBuy = {}
                     )
                 }
-                OfferCard(
+                if (!playBilling) OfferCard(
                     emoji = "⛪", title = if (faith) "Church & groups" else "Groups & teams",
                     subtitle = if (faith) "Complete for your whole church or ministry" else "Complete for your whole organization",
                     price = WebStore.CHURCH_PRICE_LINE, highlight = false, badge = null,
@@ -334,7 +334,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             }
 
             Spacer(Modifier.height(20.dp))
-            CompareCard(faith, Modifier.padding(horizontal = 20.dp))
+            if (!playBilling) CompareCard(faith, Modifier.padding(horizontal = 20.dp))
             }
 
             if (!playClosed && !playBilling) {
@@ -491,7 +491,7 @@ private fun PlayCheckoutDialog(viewModel: AppViewModel, appState: AppState, item
 private fun YourPlansLine(appState: AppState, now: Long) {
     val user = appState.user
     val faith = user.contentMode.isFaith
-    val running = user.runningPlans(now)
+    val running = user.runningPlans(now).intersect(user.planEnds.ownedForPricing(user.trialUsedAt, now))
     // The free week: its badge, not "Complete runs until".
     val freeWeekEnd = com.holysteps.app.data.FreeWeek.runningEnd(user, now)
     if (freeWeekEnd > 0L) {

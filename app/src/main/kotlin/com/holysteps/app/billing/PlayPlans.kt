@@ -7,7 +7,7 @@ import com.holysteps.app.data.WebStore
  * The plans the Google Play build sells through Play Billing in every country: the four plans
  * and Complete, each a Play subscription with a "monthly" and a "yearly" base plan at the same US price as the
  * website (Play converts it to local prices). Couple, Family, Church, gifts and Complete for 2 years are not offered
- * inside the Play build. Must match PLAY_PLAN_PRODUCTS in HolySteps-admin playPlansCore.ts
+ * inside the Play build. These are a subset of the admin verification catalog
  * and the products created in Play Console (CHANGES/play-products.csv). Unit-tested in PlayPlansTest.
  */
 object PlayPlans {
@@ -27,7 +27,7 @@ object PlayPlans {
 
     /** The Play product and base plan for a website item ("cycle_yearly" → plan_cycle / yearly), or null if Play doesn't sell it. */
     fun forItem(item: WebStore.Item): Pair<String, String>? {
-        if (item.seats != 1) return null
+        if (item.isChoice || item.seats != 1) return null
         val base = when (item.term) {
             WebStore.Term.MONTH -> MONTHLY
             WebStore.Term.YEAR -> YEARLY

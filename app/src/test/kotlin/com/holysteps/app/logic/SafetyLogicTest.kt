@@ -149,9 +149,12 @@ class SafetyLogicTest {
     }
 
     @Test fun limitNoteMentionsTheBiggerPlanOnlyWhenItHelps() {
-        val plan = if (com.holysteps.app.BuildConfig.SELF_UPDATE) "Fitness plan" else "Family plan"
-        assertTrue(SafetyText.limitNote(SAFETY_FREE_CIRCLE_MAX).contains(plan))
-        assertFalse(SafetyText.limitNote(SAFETY_FAMILY_CIRCLE_MAX).contains(plan))
+        // Fitness increases the limit on every store. SELF_UPDATE controls APK updates only.
+        val note = SafetyText.limitNote(SAFETY_FREE_CIRCLE_MAX)
+        assertTrue(note.contains("Fitness plan"))
+        assertTrue(note.contains(SAFETY_FAMILY_CIRCLE_MAX.toString()))
+        assertFalse(note.contains("Family plan"))
+        assertFalse(SafetyText.limitNote(SAFETY_FAMILY_CIRCLE_MAX).contains("plan"))
     }
 
     @Test fun honestLimitsAreStatedAndNothingPromisesTooMuch() {

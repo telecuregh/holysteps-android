@@ -7,6 +7,14 @@ import org.junit.Test
 
 /** Google Play Billing plans outside the US. Must match HolySteps-admin playPlansCore.ts (test/playPlans.test.ts). */
 class PlayPlansTest {
+    @Test fun chooseTwoCannotMasqueradeAsASingleOrComplete() {
+        for (term in listOf(WebStore.Term.MONTH, WebStore.Term.YEAR)) {
+            val choice = WebStore.choose2(term)
+            for (picked in listOf(emptySet(), setOf(Plan.FAITH), setOf(Plan.FAITH, Plan.CYCLE), Plan.ALL))
+                assertNull(PlayPlans.forItem(choice.forPlans(picked)))
+        }
+    }
+
     @Test fun theFourPlansAndCompleteMapToPlayProductsAndBasePlans() {
         assertEquals("plan_faith" to "monthly", PlayPlans.forItem(WebStore.planItem(Plan.FAITH, WebStore.Term.MONTH)))
         assertEquals("plan_cycle" to "yearly", PlayPlans.forItem(WebStore.planItem(Plan.CYCLE, WebStore.Term.YEAR)))

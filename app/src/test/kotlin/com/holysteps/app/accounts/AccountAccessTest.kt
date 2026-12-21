@@ -111,12 +111,12 @@ class AccountAccessTest {
         assertEquals(now + 5 * day, lapsed.end(Plan.CYCLE))
     }
 
-    @Test fun offlineKeepsTheCurrentAccountPlansUntilTheGraceRunsOut() {
+    @Test fun offlineDoesNotEraseAccountPlansAfterPlayGrace() {
         val current = mapOf("faith" to now + 10 * day)
         assertNull(AccountPass.nextEnds(current, now - day, Outcome.Unreachable, now))
         assertNull(AccountPass.nextEnds(current, now - day, Outcome.SignedOut, now))
-        // Not confirmed for longer than Play's offline grace: they lapse (data stays).
-        assertEquals(emptyMap<String, Long>(), AccountPass.nextEnds(current, now - EntStore.OFFLINE_GRACE_MS - 1, Outcome.Unreachable, now))
+        // A connectivity failure cannot revoke the grant. Its own expiry still applies.
+        assertNull(AccountPass.nextEnds(current, now - EntStore.OFFLINE_GRACE_MS - 1, Outcome.Unreachable, now))
         assertNull(AccountPass.nextEnds(emptyMap(), 0L, Outcome.Unreachable, now))
     }
 
@@ -146,7 +146,7 @@ class AccountAccessTest {
         // And the account side never removes a purchase or a seat.
         val a = src("data/AccountPass.kt")
         assertFalse(a.contains("copy(play") || a.contains("copy(passes") || a.contains("ContentPass.forget"))
-        assertTrue(a.contains("it.copy(account = next)"))
+        assertTrue(a.contains("it.copy(account = next, trialUsedAt ="))
         // Content pass: the account's own slot is the fallback, so a Play "owns nothing" never drops it.
         assertTrue(e.contains("?: AccountPass.cachedPass(ctx)"))
     }

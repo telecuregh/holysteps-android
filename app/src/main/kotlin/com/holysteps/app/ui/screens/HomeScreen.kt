@@ -53,6 +53,10 @@ import java.util.Calendar
 
 @Composable
 fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
+    if (com.holysteps.app.BuildConfig.DEBUG && PREVIEW_DEC21_HOME) {
+        HomeLayoutPreviewHost(state, onNavigate)
+        return
+    }
     val scrollState = rememberScrollState()
     val isMale = state.user.gender == UserGender.MALE
     val faith = state.user.contentMode.isFaith
