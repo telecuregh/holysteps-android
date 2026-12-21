@@ -5,6 +5,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -33,7 +35,7 @@ object AccountPass {
     /** What the server's answer means. */
     sealed interface Outcome {
         /** The account holds a grant: these plans until [until]; [pass]/[passExp] is the content pass for them. */
-        data class Granted(val plans: Set<Plan>, val until: Long, val pass: String?, val passExp: Long, val passes: List<String>) : Outcome
+        data class Granted(val plans: Set<Plan>, val until: Long, val pass: String?, val passExp: Long, val passes: List<String>, val ends: Map<String, Long> = emptyMap()) : Outcome
         /** 200 with no plans: the account holds no grant (or it ended). */
         data object None : Outcome
         /** 403 banned. */
@@ -68,13 +70,18 @@ object AccountPass {
             code == 403 -> Outcome.SignedOut
             code in 200..299 && j != null -> {
                 val plans = plansFrom(j.optJSONArray("plans"))
-                val rawUntil = j.optLong("until")
+                val rawUntil = j.optLong("until", -1L)
+                if (j.optBoolean("entitled", true) == false) return Outcome.None
+                if (plans.isNotEmpty() && (rawUntil < 0 || j.optString("pass").isBlank() || j.optLong("exp") <= 0)) return Outcome.Unreachable
                 if (plans.isEmpty()) Outcome.None
                 else {
                     // until=0 is the API's explicit "no end date", not an empty entitlement.
                     val until = if (rawUntil <= 0L) NO_END else rawUntil
                     val passes = j.optJSONArray("passes")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).ifBlank { null } } }.orEmpty()
-                    Outcome.Granted(plans, until, j.optString("pass").ifBlank { null }, j.optLong("exp"), passes)
+                    val ends = j.optJSONObject("ends")?.let { map ->
+                        plans.associate { it.key to map.optLong(it.key, 0L) }
+                    }.orEmpty()
+                    Outcome.Granted(plans, until, j.optString("pass").ifBlank { null }, j.optLong("exp"), passes, ends)
                 }
             }
             else -> Outcome.Unreachable
@@ -86,7 +93,7 @@ object AccountPass {
      * confirmed them (0 = never). Returns the new map (null = leave it as it is). Tested.
      */
     fun nextEnds(current: Map<String, Long>, checkedAt: Long, outcome: Outcome, now: Long): Map<String, Long>? = when (outcome) {
-        is Outcome.Granted -> outcome.plans.associate { it.key to outcome.until }
+        is Outcome.Granted -> outcome.plans.associate { it.key to (outcome.ends[it.key] ?: outcome.until) }
         Outcome.None, Outcome.Banned -> emptyMap()
         Outcome.SignedOut, Outcome.Unreachable ->
             if (current.isNotEmpty() && checkedAt > 0L && now - checkedAt > EntStore.OFFLINE_GRACE_MS) emptyMap() else null
@@ -126,20 +133,40 @@ object AccountPass {
      * Asks the server what this account holds and stores it beside (never over) the purchases. Returns the outcome.
      * Nothing happens in a Kids Profile, or before the account exists.
      */
-    suspend fun refresh(ctx: Context): Outcome = withContext(Dispatchers.IO) {
+    private val lock = Mutex()
+    private var revision = ""
+    private var owner: String? = null
+    suspend fun refresh(ctx: Context, watch: Boolean = false): Outcome = lock.withLock { withContext(Dispatchers.IO) {
         val app = ctx.applicationContext
         if (KidsMode.active) return@withContext Outcome.Unreachable
         val user = FirebaseGate.ensureSignedIn(app)
+        if (user != null && owner != user.uid) {
+            if (p(app).getString("owner", null) != user.uid) forget(app)
+            owner = user.uid
+            revision = ""
+        }
+        val since = if (watch && PlanClock.now() - checkedAt(app) in 0L..599999L) revision else ""
+        var nextRevision = ""
         var outcome: Outcome = Outcome.Unreachable
         if (user != null) for (attempt in 0..1) {
             val token = try { user.getIdToken(attempt == 1).await()?.token } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             if (token == null) { outcome = Outcome.Unreachable; break }
-            outcome = ask(token)
+            outcome = try {
+                val (status, text) = transport.post("${WebStore.SITE}$PATH", JSONObject().put("watch", since).toString(), token)
+                if (status == 204) return@withContext Outcome.Unreachable // unchanged, leave cached access alone
+                if (status == 200) nextRevision = JSONObject(text).optString("revision")
+                parse(status, text)
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { Outcome.Unreachable }
             if (outcome != Outcome.SignedOut) break
+        }
+        if (KidsMode.active || user?.uid != FirebaseGate.currentUser(app)?.uid) return@withContext Outcome.Unreachable
+        if (outcome is Outcome.Granted || outcome == Outcome.None) {
+            revision = nextRevision
+            p(app).edit().putString("owner", user?.uid).commit()
         }
         apply(app, outcome)
         outcome
-    }
+    } }
 
     /** Stores an outcome: the account plans, and the account's own content pass. */
     fun apply(ctx: Context, outcome: Outcome) {

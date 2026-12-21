@@ -59,6 +59,12 @@ class AccountAccessTest {
 
     // ── v2/sub/account: response parsing and error mapping ──────────────────
 
+    @Test fun mixedGrantsKeepSeparateEndDates() {
+        val o = AccountPass.parse(200, """{"plans":["faith","cycle"],"pass":"P","exp":100,"until":0,"ends":{"faith":100,"cycle":9007199254740991}}""")
+        assertEquals(mapOf("faith" to 100L, "cycle" to 9007199254740991L), AccountPass.nextEnds(emptyMap(), 0, o, 10))
+        assertEquals(Outcome.Unreachable, AccountPass.parse(200, """{"plans":["faith"],"pass":"P","exp":100}"""))
+    }
+
     @Test fun aGrantParsesPlansUntilAndThePass() {
         val body = JSONObject().put("pass", "P.sig").put("passes", JSONArray(listOf("a", "b"))).put("exp", now + day)
             .put("plans", JSONArray(listOf("faith", "cycle"))).put("until", now + 30 * day).toString()

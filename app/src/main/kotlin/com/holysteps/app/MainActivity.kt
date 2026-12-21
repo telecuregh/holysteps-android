@@ -96,6 +96,15 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
 
         if (savedInstanceState == null) vm.openRoute(safeRoute(intent))
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                while (true) {
+                    if (com.holysteps.app.data.FirebaseGate.currentUser(applicationContext) != null)
+                        runCatching { com.holysteps.app.data.AccountPass.refresh(applicationContext, watch = true) }
+                    kotlinx.coroutines.delay(15_000L)
+                }
+            }
+        }
 
         // Weather, air pressure, light and screen time for the headache diary: now, and every 3 hours in the background.
         com.holysteps.app.data.EnvLog.schedule(this)
