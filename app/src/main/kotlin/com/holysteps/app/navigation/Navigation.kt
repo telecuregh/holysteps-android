@@ -150,6 +150,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     // Mode), and the adult default stays until answered.
     var ageTick by remember { mutableIntStateOf(0) }
     var ageGateOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.holysteps.app.data.FirstRunMigration.blockingAgeGate(install, ageBand != null)) }
+    var ageGateSignIn by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(install, ageBand) {
         if (!com.holysteps.app.data.FirstRunMigration.trySilentSignal(install, ageBand != null)) return@LaunchedEffect
         val r = com.holysteps.app.data.AgeSignals.check(gateCtx0, null)
@@ -163,10 +164,14 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             com.holysteps.app.data.FirstRunMigration.Silent.NOTHING -> Unit
         }
     }
+    if (ageGateSignIn) {
+        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(startTab = "signin", onDone = { ageGateSignIn = false; ageGateOpen = false }) }
+        return
+    }
     if (ageGateOpen || ageTick >= 0 && com.holysteps.app.data.TeenMode.under13Blocked(gateCtx0)) {
         val activity = gateCtx0 as? android.app.Activity
         SkyGlass { com.holysteps.app.ui.screens.AgeGateScreen(onAdult = { ageGateOpen = false }, onTeen = { ageGateOpen = false },
-            onClose = { activity?.finishAffinity() }) }
+            onClose = { activity?.finishAffinity() }, onExistingAccount = { ageGateSignIn = true }) }
         return
     }
     val isTeen = ageBand == com.holysteps.app.data.AgeBand.TEEN

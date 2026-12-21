@@ -67,7 +67,7 @@ fun teenShareText(ctx: android.content.Context, text: String, title: String = "S
  * default year, no "you must be 13" hint before the answer. Only the band is kept.
  */
 @Composable
-fun AgeGateScreen(onAdult: () -> Unit, onTeen: () -> Unit, onClose: () -> Unit) {
+fun AgeGateScreen(onAdult: () -> Unit, onTeen: () -> Unit, onClose: () -> Unit, onExistingAccount: () -> Unit = {}) {
     val ctx = LocalContext.current
     val activity = ctx as? android.app.Activity ?: (ctx as? android.content.ContextWrapper)?.baseContext as? android.app.Activity
     var phase by rememberSaveable { mutableStateOf(if (TeenMode.under13Blocked(ctx)) "under13" else "checking") }
@@ -106,14 +106,18 @@ fun AgeGateScreen(onAdult: () -> Unit, onTeen: () -> Unit, onClose: () -> Unit) 
                     runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=${ctx.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
                 TextButton(onClick = { phase = "ask" }) { Text("Enter my date of birth instead", color = PurpleText) }
+                TextButton(onClick = onExistingAccount) { Text("Already have an account? Sign in", color = PurpleText) }
             }
-            "ask" -> BirthPicker { y, m ->
-                val today = LocalDate.now()
-                val typed = AgeGate.fromBirth(y, m, today.year, today.monthValue) ?: return@BirthPicker false
-                // The signal wins: a minor signal is never overridden by a typed adult date.
-                val o = AgeGate.combine(signalOutcome, typed) ?: return@BirthPicker false
-                apply(o, "gate")
-                true
+            "ask" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                BirthPicker { y, m ->
+                    val today = LocalDate.now()
+                    val typed = AgeGate.fromBirth(y, m, today.year, today.monthValue) ?: return@BirthPicker false
+                    // The signal wins: a minor signal is never overridden by a typed adult date.
+                    val o = AgeGate.combine(signalOutcome, typed) ?: return@BirthPicker false
+                    apply(o, "gate")
+                    true
+                }
+                TextButton(onClick = onExistingAccount) { Text("Already have an account? Sign in", color = PurpleText) }
             }
             "under13" -> {
                 Title("HolySteps is for ages 13 and up.")
