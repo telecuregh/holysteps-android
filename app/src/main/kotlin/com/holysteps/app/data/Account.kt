@@ -200,6 +200,21 @@ object Account {
         }
         refresh(ctx)
         if (_status.value.pendingUpload && _status.value.signedIn) uploadPending(ctx)
+        withContext(Dispatchers.IO) { publishMissingCopy(ctx) }
+    }
+
+    // Older installations can have a complete local backup and a matching account key,
+    // but no account snapshot. Only publish when automatic backup is enabled.
+    private suspend fun publishMissingCopy(ctx: Context) {
+        val current = status.value
+        val owner = current.username ?: return
+        if (!current.signedIn || current.pendingUpload || current.needsPassword || !Backup.cloudOn(ctx)) return
+        val code = Backup.recoveryCode(ctx) ?: return
+        if (!ownsCode(ctx, code)) return
+        val head = Vault.request("HEAD", "/account/phone-vault", emptyMap(), owner = owner)
+        if (head.code == 404 && status.value == current && Backup.recoveryCode(ctx) == code && Backup.cloudOn(ctx)) {
+            Backup.backUpNow(ctx, firstOwner = owner)
+        }
     }
 
     // ── Create ──────────────────────────────────────────────────────────────
@@ -322,6 +337,7 @@ object Account {
         val web = Vault.openWebVault(code)?.takeIf { WebBackupMerge.isWeb(it) }
         if (Backup.recoveryCode(ctx) == code) {
             web?.let { mergeWebVault(ctx, it) }
+            publishMissingCopy(ctx)
             return SignIn.Ready
         }
         return when (val f = Backup.fetch(code, prefs(ctx).getString(K_USER, null))) {

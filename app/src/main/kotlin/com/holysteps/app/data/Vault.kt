@@ -143,8 +143,10 @@ object Vault {
     }
 
     /** Stores the already-encrypted `.hsb` file under the signed-in account. The server never sees the recovery key. */
-    fun uploadAccountPhoneVault(file: ByteArray, owner: String): Boolean {
-        val r = request("PUT", "/account/phone-vault", mapOf("Content-Type" to "application/octet-stream"), file, maxBytes = 64 * 1024 * 1024, owner = owner)
+    fun uploadAccountPhoneVault(file: ByteArray, owner: String, firstOnly: Boolean = false): Boolean {
+        val headers = mutableMapOf("Content-Type" to "application/octet-stream")
+        if (firstOnly) headers["If-None-Match"] = "*"
+        val r = request("PUT", "/account/phone-vault", headers, file, maxBytes = 64 * 1024 * 1024, owner = owner)
         return r.ok
     }
 

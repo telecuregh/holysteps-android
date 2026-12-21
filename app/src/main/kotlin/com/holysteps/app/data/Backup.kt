@@ -325,7 +325,7 @@ object Backup {
      * which still counts as backed up. Two backups never run at once: a second one waits for the first (up to
      * [LOCK_WAIT_MS]).
      */
-    suspend fun backUpNow(ctx: Context, force: Boolean = true): Result<Unit> {
+    suspend fun backUpNow(ctx: Context, force: Boolean = true, firstOwner: String? = null): Result<Unit> {
         // Teen Mode: no backup at all, not even the person's own (TEEN-CONTRACT §3.2; owner decision Dec 11 2026).
         if (TeenMode.isTeen) return Result.failure(IllegalStateException("Backup isn't part of Teen Mode."))
         kotlinx.coroutines.withTimeoutOrNull(LOCK_WAIT_MS) { lock.lock() }
@@ -349,7 +349,8 @@ object Backup {
                     // browser/phone restore from day one; QR remains an optional bridge, not a required setup step.
                     val account = Account.status.value
                     if (account.signedIn && account.username != null) {
-                        check(Account.ownsCode(ctx, code) && Vault.uploadAccountPhoneVault(file, account.username)) {
+                        check((firstOwner == null || (account.username == firstOwner && cloudOn(ctx))) &&
+                            Account.ownsCode(ctx, code) && Vault.uploadAccountPhoneVault(file, account.username, firstOwner != null)) {
                             "Saved on this phone. Account sync is pending. Check your connection and sign-in."
                         }
                     }
