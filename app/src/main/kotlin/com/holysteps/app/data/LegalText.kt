@@ -62,11 +62,11 @@ object LegalText {
             "We never sell your information.",
             PrivacyPromise.BASE,
             PrivacyPromise.CAVEAT,
-            "Teen Mode entries stay on this phone. Adult account backups can include encrypted health logs, journals and prayers.",
+            "Teen Mode entries stay on this phone. Your own backup files can include encrypted health logs, journals and prayers.",
         )),
         LegalSection("What stays on your phone", listOf(
             "Cycle and pregnancy logs, mood check-ins, your journal and prayer list, Freedom, sleep sounds, Body & energy, the baby tracker and your walk routes are kept on your phone.",
-            "For signed-in adults, HolySteps stores an encrypted account backup to restore entries across devices. Keep your recovery code safe.",
+            "This version saves backups on your phone and in a folder you choose. Earlier server copies may still be available. Keep your file and recovery code safe.",
         )),
         LegalSection("What we receive", listOf(
             "An account ID, the display name you choose and your plan. We don't keep a log of when or where you open the app, and we don't keep your network address with your account. For fraud checks we keep, for 30 days and under a coded ID, when your account last checked in and the phones it was used on.",
@@ -88,7 +88,7 @@ object LegalText {
             "AI chat comes with a paid plan, and is off in Teen Mode and in Kids profiles.",
         )),
         LegalSection("Your health information", listOf(
-            "Signed-in adults sync encrypted backups that can include health entries, such as sleep and activity, to restore them on other devices. Sharing with other people is a separate choice. HolySteps asks separately before sharing with a group.",
+            "Your own encrypted backup file can include health entries such as sleep and activity. Sharing with other people is a separate choice. HolySteps asks separately before sharing with a group.",
             "HolySteps is not a HIPAA-covered entity. We protect your health information as this policy and state health-privacy laws require.",
         )),
         LegalSection("Your choices", listOf(

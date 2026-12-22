@@ -326,19 +326,7 @@ object Backup {
      * which still counts as backed up. Two backups never run at once: a second one waits for the first (up to
      * [LOCK_WAIT_MS]).
      */
-    private fun privateKey(owner: String, code: String) = "private_v1_" + owner + "_" + AccountRules.codeFingerprint(code)
-    fun privateOn(ctx: Context, owner: String): Boolean {
-        val code = recoveryCode(ctx) ?: return false
-        return cloudOn(ctx) && Account.ownsCode(ctx, code) && prefs(ctx).getBoolean(privateKey(owner, code), false)
-    }
-    fun setPrivate(ctx: Context, owner: String, enabled: Boolean): Boolean {
-        val code = recoveryCode(ctx) ?: return false
-        if (Account.status.value.username != owner || !Account.ownsCode(ctx, code)) return false
-        prefs(ctx).edit().putBoolean(privateKey(owner, code), enabled).remove(K_HASH).apply()
-        return true
-    }
-
-    suspend fun backUpNow(ctx: Context, force: Boolean = true, firstOwner: String? = null): Result<Unit> {
+    suspend fun backUpNow(ctx: Context, force: Boolean = true): Result<Unit> {
         // Teen Mode: no backup at all, not even the person's own (TEEN-CONTRACT §3.2; owner decision Dec 11 2026).
         if (TeenMode.isTeen) return Result.failure(IllegalStateException("Backup isn't part of Teen Mode."))
         kotlinx.coroutines.withTimeoutOrNull(LOCK_WAIT_MS) { lock.lock() }
@@ -358,22 +346,6 @@ object Backup {
                     val plain = forUpload(snap).toString().toByteArray(Charsets.UTF_8)
                     val file = OwnBackupFile.make(k, plain, now / 1000)
                     OwnBackup.save(ctx, k, file)
-                    // The account-scoped copy is ciphertext only. This is what lets a password login on a new
-                    // browser/phone restore from day one; QR remains an optional bridge, not a required setup step.
-                    val account = Account.status.value
-                    if (account.signedIn && account.username != null) {
-                        check((firstOwner == null || (account.username == firstOwner && cloudOn(ctx))) &&
-                            Account.ownsCode(ctx, code) && if (privateOn(ctx, account.username)) {
-                                Vault.uploadAccountPhoneVault(file, account.username, firstOwner != null)
-                            } else {
-                                val p = ctx.applicationContext.holyDataStore.data.first()
-                                Vault.syncBasics(k, account.username, p[PrefKeys.USER_NAME].orEmpty(),
-                                    p[PrefKeys.STEP_GOAL], p[PrefKeys.BIBLE_DAY], p[PrefKeys.BIBLE_TRANSLATION],
-                                    p[PrefKeys.CONTENT_MODE])
-                            }) {
-                            "Saved on this phone. Account sync is pending. Check your connection and sign-in."
-                        }
-                    }
                     hash
                 }
                 val p = prefs(ctx).edit()

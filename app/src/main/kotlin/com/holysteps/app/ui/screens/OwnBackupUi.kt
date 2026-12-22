@@ -132,21 +132,6 @@ fun OwnBackupSection(onMessage: (String) -> Unit = {}) {
                 else scope.launch { Backup.setAutomatic(context, want).onFailure { onMessage(it.message ?: "Backup failed.") } }
             })
         }
-        val account by com.holysteps.app.data.Account.status.collectAsState()
-        val owner = account.username
-        if (status.on && account.signedIn && owner != null && !account.needsPassword) {
-            var include by remember(owner, status.on) { mutableStateOf(Backup.privateOn(context, owner)) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Include private data in account backup", modifier = Modifier.weight(1f), color = TextPrimary)
-                Switch(checked = include, enabled = !status.running, onCheckedChange = { want ->
-                    if (Backup.setPrivate(context, owner, want)) {
-                        include = want
-                        if (want) scope.launch { Backup.backUpNow(context).onFailure { onMessage(it.message ?: "Backup failed.") } }
-                    } else onMessage("Check your sign-in and recovery code.")
-                })
-            }
-            Text("Includes encrypted health and journal records. Keep your recovery code. Turning this off leaves existing copies in place.", color = TextSecondary, fontSize = 13.sp)
-        }
         Text(OwnBackupText.SWITCH_BODY, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
         Text(

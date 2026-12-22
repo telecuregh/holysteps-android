@@ -199,21 +199,6 @@ object Account {
         }
         refresh(ctx)
         if (_status.value.pendingUpload && _status.value.signedIn) uploadPending(ctx)
-        withContext(Dispatchers.IO) { publishMissingCopy(ctx) }
-    }
-
-    // Older installations can have a complete local backup and a matching account key,
-    // but no account snapshot. Only publish when automatic backup is enabled.
-    private suspend fun publishMissingCopy(ctx: Context) {
-        val current = status.value
-        val owner = current.username ?: return
-        if (!current.signedIn || current.pendingUpload || current.needsPassword || !Backup.cloudOn(ctx)) return
-        val code = Backup.recoveryCode(ctx) ?: return
-        if (!ownsCode(ctx, code)) return
-        val head = Vault.request("HEAD", if (Backup.privateOn(ctx, owner)) "/account/phone-vault" else "/web-vault", emptyMap(), owner = owner)
-        if (head.code == 404 && status.value == current && Backup.recoveryCode(ctx) == code && Backup.cloudOn(ctx)) {
-            Backup.backUpNow(ctx, firstOwner = owner)
-        }
     }
 
     // ── Create ──────────────────────────────────────────────────────────────
@@ -264,7 +249,7 @@ object Account {
             remember(ctx, username, code, AccountRules.sealCode(d, username, code))
             uploadPending(ctx)                                // offline or failed: retried by sync()
             refresh(ctx)
-            Backup.backUpNow(ctx, force = true)                // now authenticated: publish the encrypted account vault
+            Backup.backUpNow(ctx, force = true)                // now authenticated: keep a local copy
             prefs(ctx).edit().putBoolean(K_EXISTING, false).apply(); AppTelemetry.signedIn(ctx, signup = true, method = "password")
             Result.success(Unit)
         }
@@ -334,15 +319,9 @@ object Account {
     }
 
     private suspend fun afterSignIn(ctx: Context, code: String): SignIn {
-        // A browser-created account may have a web vault but no phone backup yet. Do this even when this phone
-        // already holds the same recovery code: the web vault is a separate account-scoped source of truth and the
-        // old early return made a second phone silently skip the browser's completed setup.
+        // An existing device owns its entries. A legacy snapshot can be older.
+        if (Backup.recoveryCode(ctx) == code) return SignIn.Ready
         val web = Vault.openWebVault(code)?.takeIf { WebBackupMerge.isWeb(it) }
-        if (Backup.recoveryCode(ctx) == code) {
-            web?.let { mergeWebVault(ctx, it) }
-            backupWork.launch { lock.withLock { publishMissingCopy(ctx.applicationContext) } }
-            return SignIn.Ready
-        }
         return when (val f = Backup.fetch(code, prefs(ctx).getString(K_USER, null))) {
             is Backup.Fetched.Ok -> {
                 // Backup.restore replaces phone-only state. Put the web model into the same restore transaction so
@@ -469,7 +448,7 @@ object Account {
      * backup must also have reached the person's own folder. The screen asks before going on without it.
      */
     suspend fun finalBackup(ctx: Context): Result<Unit> {
-        if (Backup.recoveryCode(ctx) == null) return Result.success(Unit)
+        if (Backup.recoveryCode(ctx) == null) return fail("No recovery code is available. Save a backup file and its recovery code before signing out.")
         Backup.backUpNow(ctx).onFailure { return Result.failure(it) }
         OwnBackup.refresh(ctx)
         return if (OwnBackup.status.value.folderState == OwnBackup.FolderState.OK) Result.success(Unit) else fail(NO_FOLDER_COPY)

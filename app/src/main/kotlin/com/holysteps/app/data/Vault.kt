@@ -151,38 +151,6 @@ object Vault {
         return m
     }
 
-    fun syncBasics(k: BackupKeys, owner: String, name: String, goal: Int?, day: Int?, translation: String?, mode: String?): Boolean {
-        val old = request("GET", "/web-vault", emptyMap(), owner = owner)
-        val m = basics(name, goal, day, translation, mode)
-        val tag = if (old.code == 404) "\"0\"" else {
-            if (!old.ok) return false
-            val raw = open(k.key, old.body, "holysteps-web-v1") ?: return false
-            val prior = JSONObject(String(raw, Charsets.UTF_8))
-            // Browser edits own the model once the browser has saved it. Never overwrite that copy.
-            if (prior.optString("source") != "android-basics-v1") return true
-            val previous = prior.getJSONObject("model")
-            if (name.isBlank()) m.put("name", previous.optString("name"))
-            if (goal == null) m.put("stepGoal", previous.optInt("stepGoal", 8000))
-            val bible = previous.getJSONObject("bible")
-            if (day == null) m.getJSONObject("bible").put("day", bible.optInt("day"))
-            if (translation == null) m.getJSONObject("bible").put("translation", bible.optString("translation"))
-            if (mode == null && previous.optJSONObject("ext")?.optJSONObject("profile")?.optString("mode") == "wellness")
-                m.put("ext", JSONObject("""{"profile":{"mode":"wellness"}}"""))
-            old.etag ?: return false
-        }
-        val wrapped = JSONObject().put("platform","web").put("model",m).put("source","android-basics-v1")
-        val body = seal(k.key, wrapped.toString().toByteArray(Charsets.UTF_8), "holysteps-web-v1")
-        return request("PUT", "/web-vault", mapOf("Content-Type" to "application/octet-stream", "If-Match" to tag), body, owner = owner).ok
-    }
-
-    /** Stores the already-encrypted `.hsb` file under the signed-in account. The server never sees the recovery key. */
-    fun uploadAccountPhoneVault(file: ByteArray, owner: String, firstOnly: Boolean = false): Boolean {
-        val headers = mutableMapOf("Content-Type" to "application/octet-stream")
-        if (firstOnly) headers["If-None-Match"] = "*"
-        val r = request("PUT", "/account/phone-vault", headers, file, maxBytes = 64 * 1024 * 1024, owner = owner)
-        return r.ok
-    }
-
     // ── Keeping a code on this phone ────────────────────────────────────────
     // The recovery code and family keys are kept on the phone encrypted with a key in Android's Keystore, which
     // never leaves the phone's secure hardware.
