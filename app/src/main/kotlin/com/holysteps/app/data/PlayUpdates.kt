@@ -18,6 +18,8 @@ import com.holysteps.app.BuildConfig
 import com.holysteps.app.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -33,14 +35,48 @@ object PlayUpdates {
     private const val OFFER_AFTER_DAYS = 2
     private const val REQUIRE_AFTER_DAYS = 21
     private const val VERSION_URL = "https://$UPDATE_HOST/holysteps/api/app-version"
-    private const val PREFS = "play_updates"
+    private suspend fun policy() = withContext(Dispatchers.IO) {
+        runCatching {
+            val c = URL(VERSION_URL).openConnection() as HttpURLConnection
+            c.connectTimeout = 6000
+            c.readTimeout = 6000
+            c.useCaches = false
+            try {
+                c.inputStream.bufferedReader().use { JSONObject(it.readText()).getJSONObject("android") }
+            } finally { c.disconnect() }
+        }.getOrNull()
+    }
 
     /** Call from onCreate (the result launcher has to be registered before the screen starts). */
     fun attach(activity: ComponentActivity) {
         if (BuildConfig.STORE != "play") return
         val manager = runCatching { AppUpdateManagerFactory.create(activity) }.getOrNull() ?: return
         val launcher = activity.registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { }
-        val prefs = activity.sealedPrefs(PREFS)
+        var gate: android.app.AlertDialog? = null
+        var checking: Job? = null
+        var generation = 0
+        fun releaseGate() {
+            gate?.dismiss()
+            gate = null
+        }
+        fun requireUpdate() {
+            if (gate != null || activity.isFinishing) return
+            val dialog = android.app.AlertDialog.Builder(activity, android.R.style.Theme_Material_NoActionBar)
+                .setTitle(tr("Please update HolySteps"))
+                .setMessage(tr("Update HolySteps in Google Play to continue. Your saved data stays on this phone."))
+                .setCancelable(false)
+                .setPositiveButton(tr("Update now"), null)
+                .create()
+            dialog.show()
+            gate = dialog
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val uri = android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + activity.packageName)
+                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                runCatching { activity.startActivity(intent.setPackage("com.android.vending")) }
+                    .recoverCatching { activity.startActivity(intent.setPackage(null)) }
+                    .onFailure { releaseGate() }
+            }
+        }
         var offered = false
         var restartAsked = false
 
@@ -64,22 +100,44 @@ object PlayUpdates {
         }
 
         fun check() {
-            manager.appUpdateInfo.addOnSuccessListener { info ->
-                val minCode = prefs.getInt("minCode", 0)
-                when {
-                    info.installStatus() == InstallStatus.DOWNLOADED -> askRestart()
-                    // A required update that was left half way: carry on with it.
-                    info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS -> start(info, AppUpdateType.IMMEDIATE)
-                    info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE -> {
-                        val stale = info.clientVersionStalenessDays() ?: 0
-                        val required = info.updatePriority() >= 4 || stale >= REQUIRE_AFTER_DAYS || BuildConfig.VERSION_CODE < minCode
-                        if (required && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) start(info, AppUpdateType.IMMEDIATE)
-                        else if (!offered && (stale >= OFFER_AFTER_DAYS || info.updatePriority() >= 2) && info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) {
-                            offered = true   // once per time the app is opened, so "not now" is respected
+            val id = ++generation
+            checking?.cancel()
+            checking = activity.lifecycleScope.launch {
+                val config = policy()
+                if (id != generation) return@launch
+                if (config == null || config.optString("mode") == "off") {
+                    releaseGate()
+                    return@launch
+                }
+                manager.appUpdateInfo.addOnSuccessListener { info ->
+                    if (id != generation || activity.isFinishing) return@addOnSuccessListener
+                    val available = info.updateAvailability()
+                    val target = config.optInt("code")
+                    val min = config.optInt("minCode")
+                    val blocked = PlayUpdateRule.block(BuildConfig.VERSION_CODE, min, info.availableVersionCode(),
+                        available == UpdateAvailability.UPDATE_AVAILABLE)
+                    if (!blocked) releaseGate()
+                    when {
+                        info.installStatus() == InstallStatus.DOWNLOADED -> askRestart()
+                        available == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS -> start(info, AppUpdateType.IMMEDIATE)
+                        blocked -> requireUpdate()
+                        available == UpdateAvailability.UPDATE_AVAILABLE && target == 0 -> {
+                            val stale = info.clientVersionStalenessDays() ?: 0
+                            if ((info.updatePriority() >= 4 || stale >= REQUIRE_AFTER_DAYS) && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) start(info, AppUpdateType.IMMEDIATE)
+                            else if (!offered && (stale >= OFFER_AFTER_DAYS || info.updatePriority() >= 2) && info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)) {
+                                offered = true
+                                start(info, AppUpdateType.FLEXIBLE)
+                            }
+                        }
+                        !offered && PlayUpdateRule.block(BuildConfig.VERSION_CODE, target, info.availableVersionCode(),
+                            available == UpdateAvailability.UPDATE_AVAILABLE) && info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) -> {
+                            offered = true
                             start(info, AppUpdateType.FLEXIBLE)
                         }
                     }
-                }
+                }.addOnFailureListener { if (id == generation) releaseGate() }
+                delay(60_000)
+                if (gate != null && id == generation) check()
             }
         }
 
@@ -87,19 +145,16 @@ object PlayUpdates {
         manager.registerListener(listener)
         activity.lifecycle.addObserver(LifecycleEventObserver { _, e ->
             if (e == Lifecycle.Event.ON_RESUME) check()
-            if (e == Lifecycle.Event.ON_DESTROY) manager.unregisterListener(listener)
+            if (e == Lifecycle.Event.ON_PAUSE) { generation++; checking?.cancel() }
+            if (e == Lifecycle.Event.ON_DESTROY) {
+                releaseGate()
+                manager.unregisterListener(listener)
+            }
         })
-        // The oldest version the server still accepts; kept for the next check if this one has already run.
-        activity.lifecycleScope.launch {
-            val min = withContext(Dispatchers.IO) {
-                runCatching {
-                    val c = URL(VERSION_URL).openConnection() as HttpURLConnection
-                    c.connectTimeout = 8000; c.readTimeout = 8000
-                    try { JSONObject(c.inputStream.bufferedReader().readText()).optJSONObject("android")?.optInt("minCode", 0) ?: 0 }
-                    finally { c.disconnect() }
-                }.getOrNull()
-            } ?: return@launch
-            if (min != prefs.getInt("minCode", 0)) { prefs.edit().putInt("minCode", min.coerceIn(0, 1_000_000)).apply(); check() }
-        }
     }
+}
+
+internal object PlayUpdateRule {
+    fun block(current: Int, minimum: Int, available: Int, eligible: Boolean) =
+        eligible && current < minimum && available >= minimum
 }
