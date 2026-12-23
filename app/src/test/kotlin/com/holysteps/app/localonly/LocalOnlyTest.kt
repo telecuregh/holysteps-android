@@ -72,8 +72,17 @@ class LocalOnlyTest {
         val bearer = files.filter { it.name !in allowedBearer && it.readText().contains("\"Authorization\", \"Bearer") }
             .filter { f -> val t = f.readText(); t.contains("getIdToken(") }
             .map { it.name }
-        // Files that still hold an old sign-in path are only reachable with a Firebase user, which no longer exists.
-        assertTrue("sign-in senders: $bearer", bearer.all { it in setOf("Account.kt", "AccountDeletion.kt", "Entitlements.kt", "WebCheckout.kt", "WebStakes.kt", "PlanClaim.kt", "Recovery.kt", "Vault.kt", "TeenMode.kt", "Referral.kt", "InstallAttribution.kt", "TrustReporter.kt") })
+        // Private workout demos may authenticate only on the exact first-party routes
+        // checked by TrainerRequestTest. Never forward the token on redirects.
+        val trainer = files.single { it.name == "TrainerMedia.kt" }.readText()
+        val sender = trainer.substringAfter("fun addHolyStepsSignIn(").substringBefore("const val TRAINER_CATALOG_URL")
+        val guard = sender.indexOf("if (!isTrainerRequest(c.url)) return")
+        val redirects = sender.indexOf("c.instanceFollowRedirects = false")
+        val token = sender.indexOf("getIdToken(false)")
+        assertTrue(guard >= 0 && redirects > guard && token > redirects)
+        assertTrue(sender.contains("FirebaseGate.currentUser()"))
+        assertEquals(1, trainer.split("Bearer ").size - 1)
+        assertTrue("sign-in senders: $bearer", bearer.all { it in setOf("TrainerMedia.kt", "Account.kt", "AccountDeletion.kt", "Entitlements.kt", "WebCheckout.kt", "WebStakes.kt", "PlanClaim.kt", "Recovery.kt", "Vault.kt", "TeenMode.kt", "Referral.kt", "InstallAttribution.kt", "TrustReporter.kt") })
         for (f in files) {
             val t = f.readText()
             // Owner decision (Dec 17): every install has an account, made in one place only.
