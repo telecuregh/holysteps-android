@@ -248,6 +248,21 @@ object LivingHome {
     )
 
     /** The four rows, always in this order: faith, learn, move, care. */
+    fun encouragement(plan: List<Step>, steps: Int, faith: Boolean): String {
+        val done = plan.filter { it.done }.map { it.kind }
+        val practice = if (faith) "prayer" else "your practice"
+        return when {
+            done.size == 4 -> "You made time for every part of your day. Which moment would you like to repeat tomorrow?"
+            StepKind.FAITH in done && steps > 0 -> "You made time for $practice and took %,d steps. What stayed with you?".format(steps)
+            StepKind.LEARN in done && StepKind.CARE in done -> "You paused to reflect and checked in with yourself. What did you notice?"
+            StepKind.FAITH in done -> "You made time for $practice. Carry that quiet moment into the rest of your day."
+            StepKind.LEARN in done -> "You took time to reflect. What’s one idea you want to keep?"
+            StepKind.CARE in done -> "You checked in with yourself. Let how you feel guide what comes next."
+            steps > 0 -> "You’ve taken %,d steps today. Where did they take you?".format(steps)
+            else -> "What would feel good to make time for today? Pick any activity below."
+        }
+    }
+
     fun steps(i: StepsInput): List<Step> = listOf(faithStep(i), learnStep(i), moveStep(i), careStep(i))
 
     internal fun faithStep(i: StepsInput): Step {

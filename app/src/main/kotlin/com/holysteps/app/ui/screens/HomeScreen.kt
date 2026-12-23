@@ -423,6 +423,73 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             }
         }
 
+        val planItems = livingSteps.map { PlanItem(it.emoji, it.title, it.subtitle, it.done, it.route) }
+        val doneCount = planItems.count { it.done }
+
+        GlassCard(
+            modifier = Modifier
+                .padding(horizontal = 20.dp)
+                .fillMaxWidth()
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Today · $doneCount of ${planItems.size} complete", color = GoldText,
+                        fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(LivingHome.encouragement(livingSteps, state.todaySteps, faith),
+                        color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
+                }
+                StatRing(progress = doneCount / planItems.size.toFloat(), size = 48.dp, color = GoldPrimary,
+                    value = "$doneCount/${planItems.size}", label = "", strokeWidth = 6f)
+            }
+            Text("%,d steps".format(state.todaySteps) +
+                if (sabbath || bodyRest || stepTarget <= 0) " · Rest day" else " / %,d".format(stepTarget),
+                color = GoldText, fontSize = 13.sp)
+            Spacer(Modifier.height(4.dp))
+            planItems.forEach { item ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .then(
+                            // Rich: navy (or warm sand) rows; a done row is rich emerald (soft green in Light).
+                            if (richLook) Modifier.richRow(RoundedCornerShape(14.dp), lightPage, item.done)
+                            else Modifier.clip(RoundedCornerShape(14.dp))
+                                .background(if (item.done) HarmonyRingBody.copy(alpha = 0.14f) else NeutralOverlay(0.04f))
+                        )
+                        .clickable { if (item.route == "checkin") viewModel.openCheckIn() else onNavigate(item.route) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(26.dp).clip(CircleShape)
+                            .then(
+                                when {
+                                    richLook && item.done -> Modifier.drawBehind { drawRichCheck(lightPage) }
+                                    richLook -> Modifier
+                                        .background(if (lightPage) Color(0xFFEAE0CF) else Color(0xFF26304A))
+                                        .border(1.dp, if (lightPage) Color(0xFFD2C3A8) else Color(0xFF3A4766), CircleShape)
+                                    else -> Modifier
+                                        .background(if (item.done) HarmonyGoldButton else NeutralOverlay(0.06f))
+                                        .border(1.dp, if (item.done) HarmonyGoldEdge else NeutralOverlay(0.15f), CircleShape)
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        // A line icon for the step (gold), and a check once it's done.
+                        if (item.done) Icon(Icons.Default.Check, contentDescription = null, tint = HarmonyOnGold, modifier = Modifier.size(15.dp))
+                        else com.holysteps.app.ui.components.EmojiLineIcon(item.emoji, route = item.route,
+                            tint = if (lightPage) Color(0xFF7F5C2B) else HarmonyPeachItalic, size = 15.dp)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(item.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(item.subtitle, color = if (richDarkPage && item.done) RichDoneSubtext else TextMuted, fontSize = 11.sp)
+                    }
+                    if (!item.done) Text("›", color = TextMuted, fontSize = 20.sp)
+                }
+            }
+        }
+
         StepTrackingNotice(state, onNavigate, Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
 
         // ── Home, the same as the iPhone (HomeView.swift): only what this person does. Right now, what they usually do
@@ -438,25 +505,8 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         val restingHr = state.health?.restingHr
         val journey = journeyById(state.activeJourneyId)
         Spacer(Modifier.height(8.dp))
-        var skipped by remember(today, nowHour, livingSteps.map { it.done }) {
-            mutableStateOf(emptySet<LivingHome.StepKind>())
-        }
-        val pending = livingSteps.filterNot { it.done }
-        val remaining = pending.filterNot { it.kind in skipped }
-        val holyStep = chooseHolyStep(remaining.ifEmpty { pending }, nowHour,
-            heavyToday || shortNightNow || bodyRest, learned?.takeIf { it.on }?.now?.map { it.key }.orEmpty())
-        HolyStepCard(holyStep, livingSteps.size - pending.size, livingSteps.size) { route ->
-            if (route == "checkin") viewModel.openCheckIn() else onNavigate(route)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            if (holyStep != null && pending.size > 1) {
-                TextButton(onClick = {
-                    skipped = if (remaining.size <= 1) emptySet() else skipped + holyStep.kind
-                }) { Text("Another step", color = GoldText) }
-            }
-            if (nowHour >= 17 && !state.journaledToday && holyStep?.route != "journal") {
-                TextButton(onClick = { onNavigate("journal") }) { Text("Reflect on today", color = GoldText) }
-            }
+        if (nowHour >= 17 && !state.journaledToday && livingSteps.none { it.route == "journal" }) {
+            TextButton(onClick = { onNavigate("journal") }) { Text("Reflect on today", color = GoldText) }
         }
         OutcomeJourneyHomeCard(faith, onNavigate)
         HomeShortcuts(state, onNavigate)
@@ -497,92 +547,6 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 Spacer(Modifier.height(8.dp))
             }
             val homeHour = forcedHour?.toInt() ?: java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(clock), java.time.ZoneId.systemDefault()).hour
-            val stepsSection: @Composable () -> Unit = {
-                val todayWhy = todayPlan.reasons.drop(1).firstOrNull { !it.startsWith("Check in") } ?: todayPlan.reasons.firstOrNull().orEmpty()
-                val shortNight = (state.wearForInsights()?.sleep?.minutes ?: Int.MAX_VALUE) < 6 * 60
-                val tonight = if (todayPlan.zone == EnergyZone.LOW || todayPlan.zone == EnergyZone.RECOVER || shortNight || sabbath)
-                    sanctuaryJourneyById(todayPlan.journeyId) else null
-                // Four rows in a fixed order (faith, learn, move, care); what each says fits this person (LivingHome.steps).
-                val planItems = livingSteps.map { PlanItem(it.emoji, it.title, it.subtitle, it.done, it.route) }
-                val doneCount = planItems.count { it.done }
-
-                GlassCard(
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp)
-                        .fillMaxWidth()
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            // Nothing done yet reads as a welcome, never as "0 of 4".
-                            Text(
-                                when {
-                                    state.perfectDayToday -> "Perfect Day complete!"
-                                    doneCount == 0 -> if (faith) "Begin today with one short prayer" else "Begin today with one small step"
-                                    else -> "$doneCount of 4 complete"
-                                },
-                                color = if (state.perfectDayToday) GoldText else TextPrimary,
-                                fontWeight = FontWeight.SemiBold, fontSize = 15.sp
-                            )
-                            Text(
-                                when {
-                                    state.perfectDayToday -> if (state.perfectDaysTotal > 1) "${state.perfectDaysTotal} perfect days so far" else "Your first Perfect Day"
-                                    doneCount == 0 -> "Four small steps make a Perfect Day"
-                                    else -> "Finish all 4 for a Perfect Day"
-                                },
-                                color = TextMuted, fontSize = 12.sp
-                            )
-                        }
-                        if (doneCount > 0) StatRing(progress = doneCount / 4f, size = 48.dp, color = GoldPrimary, value = "$doneCount/4", label = "", strokeWidth = 6f)
-                        else Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, HarmonyGoldEdge.copy(alpha = 0.45f), CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.WbTwilight, contentDescription = null, tint = GoldText, modifier = Modifier.size(22.dp))
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    planItems.filterNot { it.done }.forEach { item ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .then(
-                                    // Rich: navy (or warm sand) rows; a done row is rich emerald (soft green in Light).
-                                    if (richLook) Modifier.richRow(RoundedCornerShape(14.dp), lightPage, item.done)
-                                    else Modifier.clip(RoundedCornerShape(14.dp))
-                                        .background(if (item.done) HarmonyRingBody.copy(alpha = 0.14f) else NeutralOverlay(0.04f))
-                                )
-                                .clickable { if (item.route == "checkin") viewModel.openCheckIn() else onNavigate(item.route) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                Modifier.size(26.dp).clip(CircleShape)
-                                    .then(
-                                        when {
-                                            richLook && item.done -> Modifier.drawBehind { drawRichCheck(lightPage) }
-                                            richLook -> Modifier
-                                                .background(if (lightPage) Color(0xFFEAE0CF) else Color(0xFF26304A))
-                                                .border(1.dp, if (lightPage) Color(0xFFD2C3A8) else Color(0xFF3A4766), CircleShape)
-                                            else -> Modifier
-                                                .background(if (item.done) HarmonyGoldButton else NeutralOverlay(0.06f))
-                                                .border(1.dp, if (item.done) HarmonyGoldEdge else NeutralOverlay(0.15f), CircleShape)
-                                        }
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                // A line icon for the step (gold), and a check once it's done.
-                                if (item.done) Icon(Icons.Default.Check, contentDescription = null, tint = HarmonyOnGold, modifier = Modifier.size(15.dp))
-                                else com.holysteps.app.ui.components.EmojiLineIcon(item.emoji, route = item.route,
-                                    tint = if (lightPage) Color(0xFF7F5C2B) else HarmonyPeachItalic, size = 15.dp)
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(item.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                Text(item.subtitle, color = if (richDarkPage && item.done) RichDoneSubtext else TextMuted, fontSize = 11.sp)
-                            }
-                            if (!item.done) Text("›", color = TextMuted, fontSize = 20.sp)
-                        }
-                    }
-                }
-            }
             val rightNowSection: @Composable () -> Unit = {
                 if (HomeRanking.Card.RIGHT_NOW in cards) RightNowCard(state, onNavigate)
             }
@@ -667,7 +631,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 when (section) {
                     HomeOrder.Section.SHORTCUTS -> false
                     HomeOrder.Section.FEELING -> checkIn == null
-                    HomeOrder.Section.STEPS -> pending.isNotEmpty()
+                    HomeOrder.Section.STEPS -> false
                     HomeOrder.Section.RIGHT_NOW -> HomeRanking.Card.RIGHT_NOW in cards
                     HomeOrder.Section.SUGGESTIONS -> suggestionCards.any { it in cards }
                     else -> true
@@ -676,7 +640,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 key(section) {
                     when (section) {
                         HomeOrder.Section.VERSE -> verseSection()
-                        HomeOrder.Section.STEPS -> stepsSection()
+                        HomeOrder.Section.STEPS -> Unit
                         HomeOrder.Section.RIGHT_NOW -> rightNowSection()
                         HomeOrder.Section.FEELING -> feelingSection()
                         HomeOrder.Section.SUGGESTIONS -> suggestionsSection()

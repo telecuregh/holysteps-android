@@ -12,6 +12,12 @@ class HolyStepCardTest {
     )
 
     private val four = LivingHome.StepKind.entries.map(::step)
+    @Test fun personalProgress() {
+        val prayer = four.map { it.copy(done = it.kind == LivingHome.StepKind.FAITH) }
+        assert(LivingHome.encouragement(prayer, 82, true).contains("82"))
+        assert(!LivingHome.encouragement(prayer, 82, false).contains("prayer"))
+        assert(LivingHome.encouragement(four.map { it.copy(done = true) }, 0, false).contains("tomorrow"))
+    }
 
     @Test fun routineUsesOnlyPendingStepsAndRespectsCare() {
         val walk = step(LivingHome.StepKind.MOVE).copy(route = "walk")
