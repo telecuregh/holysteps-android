@@ -14,13 +14,20 @@ class HolyStepsApp : Application() {
             private set
     }
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        if (com.holysteps.app.data.DirectBoot.unlocked(base)) {
+            com.holysteps.app.data.PhoneProfiles.finishSwitch(base)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         instance = this
         // Started for the wake-up alarm before the phone was first unlocked after a restart: the app's own storage
         // can't be opened yet, so nothing else starts until it is unlocked.
         if (!com.holysteps.app.data.DirectBoot.unlocked(this)) {
-            com.holysteps.app.data.DirectBoot.whenUnlocked(this) { startApp() }
+            com.holysteps.app.data.DirectBoot.whenUnlocked(this) { com.holysteps.app.data.PhoneProfiles.finishSwitch(this); startApp() }
             return
         }
         startApp()

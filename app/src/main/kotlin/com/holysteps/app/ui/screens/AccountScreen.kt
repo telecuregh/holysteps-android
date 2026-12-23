@@ -572,24 +572,22 @@ private fun SignOutDialog(onDismiss: () -> Unit) {
         title = { Text("Sign out of this phone?") },
         text = {
             Column {
-                Text("HolySteps saves your backup file one last time, then removes your data from this phone and closes. To bring it back on any phone, restore that file with your recovery code.",
+                Text("HolySteps locks your backup to your account on this phone and closes. Reopen to sign in. Uninstalling removes saved profiles.",
                     color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
                 backupFailed?.let {
                     Spacer(Modifier.height(8.dp))
                     Text("The last backup didn't go through: $it", color = Red, fontSize = 12.sp, lineHeight = 16.sp)
-                    Text("If you sign out anyway, anything that isn't in a backup file you keep will be lost.", color = Red, fontSize = 12.sp, lineHeight = 16.sp)
                 }
             }
         },
         confirmButton = {
             TextButton(enabled = !busy, onClick = {
-                if (backupFailed != null) { Account.signOutAndErase(context); return@TextButton }
                 busy = true
                 scope.launch {
-                    Account.finalBackup(context).fold({ Account.signOutAndErase(context) }, { backupFailed = it.message ?: "Backup failed." })
+                    Account.saveAndSignOut(context).fold({}, { backupFailed = it.message ?: "Backup failed." })
                     busy = false
                 }
-            }) { Text(when { busy -> "Backing up…"; backupFailed != null -> "Sign out anyway"; else -> "Sign out" }, color = Red) }
+            }) { Text(when { busy -> "Backing up…"; backupFailed != null -> "Retry"; else -> "Sign out" }, color = Red) }
         },
         dismissButton = { TextButton(onClick = { if (!busy) onDismiss() }) { Text("Cancel") } },
     )

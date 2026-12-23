@@ -1,5 +1,6 @@
 package com.holysteps.app
 
+import com.holysteps.app.data.PhoneProfiles
 import com.holysteps.app.data.Backup
 import com.holysteps.app.data.MyDataExport
 import com.holysteps.app.data.OwnBackupFile
@@ -18,6 +19,18 @@ import java.util.zip.ZipInputStream
 
 /** Own backup and "Download my data" (OWN-BACKUP-CONTRACT §1, §2, §5, §6). */
 class OwnBackupTest {
+    @Test fun localProfileRequiresBothUidAndKey() {
+        val code = Vault.newRecoveryCode()
+        val snapshot = JSONObject().put("v", 1).put("main", JSONObject().put("name", "Alice"))
+            .put("localProfile", PhoneProfiles.slot("alpha"))
+        val bytes = OwnBackupFile.make(Vault.backupKeys(code), snapshot.toString().toByteArray(), 1234L)
+        val copy = PhoneProfiles.validate(bytes, "alpha", code) as Backup.Fetched.Ok
+        assertEquals("Alice", copy.snapshot.getJSONObject("main").getString("name"))
+        assertTrue(PhoneProfiles.validate(bytes, "beta", code) is Backup.Fetched.Failed)
+        assertTrue(PhoneProfiles.validate(bytes, "alpha", Vault.newRecoveryCode()) is Backup.Fetched.Failed)
+        assertTrue(PhoneProfiles.validate(byteArrayOf(), "alpha", code) is Backup.Fetched.Failed)
+    }
+
     private fun app(): File = File("src").takeIf { it.isDirectory } ?: File("app/src")
     private fun res(name: String) = File(app(), "test/resources/$name")
     private fun b64(s: String) = java.util.Base64.getDecoder().decode(s)

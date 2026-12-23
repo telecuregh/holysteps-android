@@ -10,6 +10,7 @@ import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -148,6 +149,7 @@ object Account {
     }
 
     private const val PREFS = "hs_vault"            // excluded from backups, like the recovery code itself
+    private const val K_UID = "acct_profile_uid"
     private const val K_USER = "acct_user"
     private const val K_EXISTING = "acct_existing"   // signed in to an account made before (not one made just now)
     private const val K_PENDING = "acct_pending"
@@ -214,6 +216,8 @@ object Account {
         if (!ACCOUNTS_ENABLED) return@withLock fail(NO_ACCOUNTS)
         withContext(Dispatchers.IO) {
             val username = AccountRules.normalizeUsername(usernameInput)
+            if (Account.username(ctx)?.let { it != username } == true)
+                return@withContext fail("Sign out of the current profile before switching accounts.")
             AccountRules.usernameProblem(username)?.let { return@withContext fail(it) }
             AccountRules.passwordProblem(password, username)?.let { return@withContext fail(it) }
             if (!ConnectivityObserver.isOnlineNow(ctx)) return@withContext fail(OFFLINE)
@@ -272,9 +276,13 @@ object Account {
         if (!ACCOUNTS_ENABLED) return@withLock SignIn.Failed(NO_ACCOUNTS)
         withContext(Dispatchers.IO) {
             val username = AccountRules.normalizeUsername(usernameInput)
+            if (Account.username(ctx)?.let { it != username } == true)
+                return@withContext SignIn.Failed("Sign out of the current profile before switching accounts.")
             if (AccountRules.usernameProblem(username) != null || password.isEmpty()) return@withContext SignIn.Failed(WRONG)
             if (!ConnectivityObserver.isOnlineNow(ctx)) return@withContext SignIn.Failed(OFFLINE)
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, password) }
+            if (Account.username(ctx) == null && ctx.applicationContext.holyDataStore.data.first()[PrefKeys.ONBOARDING_DONE] == true)
+                return@withContext SignIn.Failed("This phone has a local profile. Save and remove it before signing in.")
             leaveOldIdentity()
             signInWith(ctx, username, d)?.let { return@withContext SignIn.Failed(it) }
             prefs(ctx).edit().putBoolean(K_EXISTING, true).apply(); AppTelemetry.signedIn(ctx, signup = false, method = "password")
@@ -300,7 +308,7 @@ object Account {
             if (current == null || current.isAnonymous || current.email != AccountRules.email(username)) return@withContext SignIn.Failed("Sign in again first.")
             val d = withContext(Dispatchers.Default) { AccountRules.derive(username, password) }
             // Is it really this account's code? Its backup answers to it (or the account has none).
-            val fetched = Backup.fetch(code, username)
+            val fetched = auth?.currentUser?.let { PhoneProfiles.read(ctx, it.uid, code) } ?: Backup.fetch(code, username)
             if (fetched is Backup.Fetched.Failed && !fetched.message.startsWith("No backup found") &&
                 !fetched.message.contains("newer HolySteps", ignoreCase = true)) return@withContext SignIn.Failed(fetched.message)
             remember(ctx, username, code, AccountRules.sealCode(d, username, code))
@@ -321,6 +329,15 @@ object Account {
     private suspend fun afterSignIn(ctx: Context, code: String): SignIn {
         // An existing device owns its entries. A legacy snapshot can be older.
         if (Backup.recoveryCode(ctx) == code) return SignIn.Ready
+        val user = auth?.currentUser ?: return SignIn.Failed(WRONG)
+        if (user.isAnonymous || user.email != username(ctx)?.let { AccountRules.email(it) }) return SignIn.Failed(WRONG)
+        PhoneProfiles.read(ctx, user.uid, code)?.let { local ->
+            if (auth?.currentUser?.uid != user.uid) return SignIn.Failed(WRONG)
+            return when (local) {
+                is Backup.Fetched.Ok -> SignIn.Restore(local.snapshot, local.createdAt, code)
+                is Backup.Fetched.Failed -> SignIn.Failed(local.message)
+            }
+        }
         val web = Vault.openWebVault(code)?.takeIf { WebBackupMerge.isWeb(it) }
         return when (val f = Backup.fetch(code, prefs(ctx).getString(K_USER, null))) {
             is Backup.Fetched.Ok -> {
@@ -376,7 +393,11 @@ object Account {
     suspend fun resetPassword(ctx: Context, usernameInput: String, codeInput: String, newPassword: String): SignIn = lock.withLock {
         withContext(Dispatchers.IO) {
             val username = AccountRules.normalizeUsername(usernameInput)
+            if (Account.username(ctx)?.let { it != username } == true)
+                return@withContext SignIn.Failed("Sign out of the current profile before switching accounts.")
             AccountRules.usernameProblem(username)?.let { return@withContext SignIn.Failed("Check your username.") }
+            if (Account.username(ctx) == null && ctx.applicationContext.holyDataStore.data.first()[PrefKeys.ONBOARDING_DONE] == true)
+                return@withContext SignIn.Failed("This phone has a local profile. Save and remove it before signing in.")
             val code = Vault.normalizeRecoveryCode(codeInput) ?: return@withContext SignIn.Failed(BAD_CODE)
             AccountRules.passwordProblem(newPassword, username)?.let { return@withContext SignIn.Failed(it) }
             if (!ConnectivityObserver.isOnlineNow(ctx)) return@withContext SignIn.Failed(OFFLINE)
@@ -443,23 +464,24 @@ object Account {
         }
     }
 
-    /**
-     * One last backup before signing out. Signing out erases this phone, and the backup file on it with it, so the
-     * backup must also have reached the person's own folder. The screen asks before going on without it.
-     */
-    suspend fun finalBackup(ctx: Context): Result<Unit> {
-        if (Backup.recoveryCode(ctx) == null) return fail("No recovery code is available. Save a backup file and its recovery code before signing out.")
-        Backup.backUpNow(ctx).onFailure { return Result.failure(it) }
-        OwnBackup.refresh(ctx)
-        return if (OwnBackup.status.value.folderState == OwnBackup.FolderState.OK) Result.success(Unit) else fail(NO_FOLDER_COPY)
+    suspend fun saveAndSignOut(ctx: Context): Result<Unit> = lock.withLock {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val user = auth?.currentUser ?: error("Sign in again before switching.")
+                check(!user.isAnonymous && user.email == username(ctx)?.let { AccountRules.email(it) })
+                val code = Backup.recoveryCode(ctx) ?: error("Enable backup before switching accounts.")
+                check(ownsCode(ctx, code)) { "Confirm your password before switching accounts." }
+                check(uploadPending(ctx)) { "Connect to finish saving your account key first." }
+                Backup.backUpNow(ctx).getOrThrow()
+                check(auth?.currentUser?.uid == user.uid && ownsCode(ctx, code))
+                PhoneProfiles.stage(ctx, user.uid, code, OwnBackup.privateFile(ctx).readBytes())
+                runCatching { auth?.signOut() }
+                runCatching { ctx.getSystemService(android.app.NotificationManager::class.java)?.cancelAll() }
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }
+        }
     }
 
-    const val NO_FOLDER_COPY = "Your backup is only on this phone, and signing out erases it. Choose a folder for a copy in Backup & restore first."
-
-    /**
-     * Signs out and removes everything HolySteps keeps on this phone (it's all in the account's backup). Android
-     * clears the app's data and closes it, the same as "Clear storage" in Settings, so nothing is left behind.
-     */
     /** Teen Mode has no account (TeenMode.signOutForTeenMode): forget the account on this phone, keep everything else. */
     fun forgetForTeenMode(ctx: Context) {
         prefs(ctx).edit().remove(K_USER).remove(K_PENDING).remove(K_CODE_FP).remove(K_EXISTING).apply()
@@ -471,12 +493,8 @@ object Account {
         runCatching { auth?.signOut() }
         memoryPending = null
         AccountPass.forget(ctx)
-        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
-        if (am?.clearApplicationUserData() != true) {
-            // Very rare (a device policy forbids it). Fall back to forgetting the account on this phone.
-            prefs(ctx).edit().remove(K_USER).remove(K_PENDING).remove(K_CODE_FP).apply()
-            refresh(ctx)
-        }
+        PhoneProfiles.stageRemoval(ctx)
+        android.os.Process.killProcess(android.os.Process.myPid())
     }
 
     // ── Internals ───────────────────────────────────────────────────────────
@@ -487,6 +505,7 @@ object Account {
             .put("reset", AccountRules.resetProof(code))
         prefs(ctx).edit()
             .putString(K_USER, username)
+            .putString(K_UID, auth?.currentUser?.uid)
             .putString(K_CODE_FP, AccountRules.codeFingerprint(code))
             // Sealed with this phone's Keystore: the reset proof inside could reset the password.
             .putString(K_PENDING, Vault.wrap(pending.toString()))
@@ -507,7 +526,12 @@ object Account {
         (auth ?: throw IllegalStateException(NO_ACCOUNTS)).signInWithEmailAndPassword(AccountRules.email(username), d.signInPassword).await()
         auth?.currentUser?.getIdToken(true)?.await()
         val p = prefs(ctx)
-        val edit = p.edit()
+        val uid = requireNotNull(auth?.currentUser?.uid)
+        if (p.getString(K_UID, null)?.let { it != uid } == true) {
+            auth?.signOut()
+            error("Sign in to the original profile first.")
+        }
+        val edit = p.edit().putString(K_UID, uid)
         if (p.getString(K_USER, null) != username) {
             memoryPending = null
             edit.remove(K_PENDING).remove(K_CODE_FP)
