@@ -23,14 +23,34 @@ class VisionBookTest {
 
     @Test fun activityNeverCountsAnotherYearTomorrowOrTodayTwice() {
         val state = AppState(todaySteps=600, stepHistory=mapOf("2025-12-31" to 500,"2026-01-01" to 200,
-            "2026-01-02" to 400, "2026-01-03" to 100), activeDays=setOf("2025-12-31","2026-01-02"),
-            visionReadDays=setOf("2026-01-01","2026-01-02"), programDates=setOf("2026-01-02"))
+            "2026-01-02" to 400, "2026-01-03" to 100),
+            programDates=setOf("2026-01-02"))
         val counts = VisionBook.counts(state,2026,"2026-01-02")
         assertEquals(800,counts["Steps"])
-        assertEquals(2,counts["Bible reading days"])
+        assertFalse("Bible reading days" in counts)
         assertEquals(1,counts["Workout days"])
-        assertEquals(1,counts["Prayer days"])
+        assertFalse("Prayer days" in counts)
         assertEquals(0,VisionBook.counts(state,2027,"2026-01-02")["Steps"])
+    }
+
+    @Test fun adaptiveRoadmapAndLegacyGoals() {
+        val day = java.time.LocalDate.of(2028,2,20)
+        val initial = VisionRoute("pages",2,10)
+        assertEquals(10,initial.days(2028,day))
+        assertEquals(70,initial.pace(110,2028,day,7))
+        assertEquals(11,initial.milestone(110))
+        val logged = initial.copy(entries=mapOf(day.toString() to 50))
+        assertEquals(50,logged.lastWeek(day))
+        assertEquals(0,logged.lastWeek(day.plusDays(7)))
+        assertEquals(35,logged.pace(110,2028,day,7))
+        assertEquals(50,logged.pace(110,2028,day,30))
+        assertEquals(0,logged.days(2028,day.plusDays(10)))
+        val goal = VisionGoal(2028,metric="Roadmap",target=110,route=logged)
+        assertEquals(60,goal.nextYear().progress(0))
+        assertTrue(goal.nextYear().route!!.entries.isEmpty())
+        assertEquals(goal, VisionGoal.from(goal.json()))
+        val old = VisionGoal(2027,category="Faith",metric="Prayer days",title="Old goal")
+        assertEquals(old.copy(category="Personal",metric="Manual"),VisionGoal.from(old.json()))
     }
 
     @Test fun privateBoardDoesNotTravelWithWebLink() {

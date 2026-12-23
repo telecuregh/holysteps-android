@@ -88,6 +88,7 @@ internal fun VisionBoardHome(state: AppState) {
     val next = first?.milestones?.firstOrNull { it !in first.checked } ?: first?.title
     val line = when {
         goals.isEmpty() -> "What would you love to look back on this year?"
+        first?.route != null -> name + first.route.action(first.target,year,java.time.LocalDate.now())
         next == null -> name + "you did it! What do you want to remember?"
         else -> name + "one small step for today could be “$next”."
     }
@@ -122,7 +123,7 @@ internal fun VisionBoardHome(state: AppState) {
                     LazyColumn(Modifier.widthIn(max = 680.dp).fillMaxWidth(), contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         item { summary() }
-                        item { Button(onClick = { edit = VisionGoal(year) }, modifier = Modifier.fillMaxWidth()) { Text("+  Add a vision") } }
+                        item { Button(onClick = { edit = VisionGoal(year,metric="Roadmap",route=VisionRoute()) }, modifier = Modifier.fillMaxWidth()) { Text("+  Add a vision") } }
                         items(goals, key = { it.id }) { g ->
                             VisionTile(g, progress(g), data.goals.any { it.origin == g.id },
                                 { save(data.put(it)) }, { edit = g }, { removing = g })
@@ -157,10 +158,12 @@ private fun VisionTile(g: VisionGoal, value: Int, copied: Boolean, save: (Vision
         }
         Text(g.title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 21.sp)
         if (g.inspiration.isNotBlank()) Text(g.inspiration, color = TextSecondary, modifier = Modifier.padding(top = 8.dp))
-        LinearProgressIndicator(progress = { (value.toFloat()/g.total).coerceIn(0f,1f) },
+        val fraction by androidx.compose.animation.core.animateFloatAsState((value.toFloat()/g.total).coerceIn(0f,1f),label="Goal progress")
+        LinearProgressIndicator(progress = { fraction },
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), color = if (done) GreenPrimary else GoldPrimary)
-        Text("$value / ${g.total} · " + (if (g.metric == "Manual") "Milestones" else g.metric) +
+        Text("$value / ${g.total} · " + (if (g.metric == "Manual") "Milestones" else g.route?.unit ?: g.metric) +
             (if (done) " · Achieved!" else ""), color = GoldText)
+        g.route?.let { VisionGuide(g,it,save) }
         g.milestones.forEach { m ->
             val checked = m in g.checked
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
@@ -173,7 +176,7 @@ private fun VisionTile(g: VisionGoal, value: Int, copied: Boolean, save: (Vision
             Text(if (done) "Reopen vision" else "Mark achieved")
         }
         if (g.memory.isNotBlank()) Text("My story\n${g.memory}", modifier = Modifier.padding(vertical = 8.dp), color = TextSecondary)
-        else if (done) TextButton(onClick = edit) { Text("Write a memory or testimony") }
+        else if (done) TextButton(onClick = edit) { Text("Remember this moment") }
         if (!done && g.year < 9999) TextButton(onClick = { save(g.nextYear()) }, enabled = !copied) {
             Text((if (copied) "Carried to " else "Carry forward to ") + (g.year + 1))
         }
@@ -196,6 +199,9 @@ private fun VisionEditor(initial: VisionGoal, close: () -> Unit, save: (VisionGo
     var goal by remember { mutableStateOf(initial) }
     var lines by remember { mutableStateOf(initial.milestones.joinToString("\n")) }
     var target by remember { mutableStateOf(initial.target.toString()) }
+    var start by remember { mutableStateOf((initial.route?.start ?: 0).toString()) }
+    var options by remember { mutableStateOf(false) }
+    val validRoute = goal.route?.let { start.toIntOrNull()!=null && it.amount <= (target.toIntOrNull() ?: 0) } ?: true
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     var busy by remember { mutableStateOf(false) }
@@ -215,7 +221,7 @@ private fun VisionEditor(initial: VisionGoal, close: () -> Unit, save: (VisionGo
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = close) { Text("Cancel") }
                     Text("My vision · ${goal.year}", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                    Button(enabled = !busy && goal.title.isNotBlank() && (goal.metric == "Manual" || (target.toIntOrNull() ?: 0) in 1..100000000),
+                    Button(enabled = validRoute && !busy && goal.title.isNotBlank() && (goal.metric == "Manual" || (target.toIntOrNull() ?: 0) in 1..100000000),
                         onClick = {
                             val ms = lines.lines().map { it.trim() }.filter { it.isNotBlank() }.distinct()
                             save(goal.copy(title = goal.title.trim(), milestones = ms, checked = goal.checked.intersect(ms.toSet()),
@@ -223,21 +229,38 @@ private fun VisionEditor(initial: VisionGoal, close: () -> Unit, save: (VisionGo
                         }) { Text("Save") }
                 }
                 OutlinedTextField(goal.title, { goal = goal.copy(title = it) }, label = { Text("What would you like to achieve?") }, modifier = Modifier.fillMaxWidth())
+                goal.route?.let { r ->
+                    if (r.entries.isEmpty()) VisionChoice("Measure",r.unit,VisionRoute.units) { goal=goal.copy(route=r.copy(unit=it)) }
+                    OutlinedTextField(target,{target=it.filter(Char::isDigit).take(9)}, label={Text("Target · ${r.unit}")},
+                        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,modifier=Modifier.fillMaxWidth())
+                    val months = java.time.Month.values().map { it.getDisplayName(java.time.format.TextStyle.FULL,java.util.Locale.getDefault()) }
+                    VisionChoice("Finish by",months[r.month-1],months) { goal=goal.copy(route=r.copy(month=months.indexOf(it)+1)) }
+                    OutlinedTextField(start,{ start=it.filter(Char::isDigit).take(9);goal=goal.copy(route=r.copy(start=start.toIntOrNull() ?: 0)) },
+                        label={Text("Starting amount")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,modifier=Modifier.fillMaxWidth())
+                    val t=target.toIntOrNull() ?: 0
+                    Text(if(validRoute && t in 1..100000000) r.action(t,goal.year,java.time.LocalDate.now())
+                        else "Use a positive target up to 100 million and a starting amount within your goal.",color=TextSecondary)
+                }
+                TextButton(onClick={ options=!options }) {Text(if(options) "Personalize your goal  ▴" else "Personalize your goal  ▾")}
+                if(options) {
                 VisionChoice("Category",goal.category,VisionGoal.categories) { goal = goal.copy(category = it) }
-                OutlinedTextField(goal.inspiration, { goal = goal.copy(inspiration = it) }, label = { Text("Scripture, prayer or inspiration") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(goal.inspiration, { goal = goal.copy(inspiration = it) }, label = { Text("Why this matters to me") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 VisionPhoto(goal.photo)
                 Row {
                     TextButton(onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }, enabled = !busy) { Text(if (busy) "Preparing…" else "Choose photo") }
                     if (goal.photo.isNotEmpty()) TextButton(onClick = { goal = goal.copy(photo = "") }) { Text("Remove photo") }
                 }
-                VisionChoice("Measure",goal.metric,VisionGoal.metrics) { goal = goal.copy(metric = it) }
-                if (goal.metric != "Manual") {
+                if(goal.route?.entries?.isEmpty()!=false) VisionChoice("Tracking",goal.metric,VisionGoal.metrics) {
+                    goal=goal.copy(metric=it,route=if(it=="Roadmap") goal.route ?: VisionRoute(start=start.toIntOrNull() ?: 0) else null)
+                }
+                if (goal.route == null && goal.metric != "Manual") {
                     OutlinedTextField(target, { target = it.filter(Char::isDigit).take(9) }, label = { Text("Target") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                     Text("Counts recorded activity in this calendar year. Milestones are extra reminders.", color = TextSecondary)
                 }
-                OutlinedTextField(lines, { lines = it }, label = { Text("One milestone per line") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(goal.memory, { goal = goal.copy(memory = it) }, label = { Text("Memory or testimony") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(lines, { lines = it }, label = { Text("Optional steps, one per line") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(goal.memory, { goal = goal.copy(memory = it) }, label = { Text("Reflection") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                }
             }
         }
     }
@@ -268,4 +291,56 @@ private fun thumbnail(ctx: Context, uri: Uri): String {
     val out = ByteArrayOutputStream()
     check(rotated.compress(Bitmap.CompressFormat.JPEG,72,out))
     return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+}
+
+@Composable
+private fun VisionGuide(goal: VisionGoal, route: VisionRoute, save:(VisionGoal)->Unit) {
+    val ctx=LocalContext.current
+    val today=java.time.LocalDate.now()
+    val key=today.toString()
+    val left=(goal.target-route.amount).coerceAtLeast(0)
+    val days=route.days(goal.year,today)
+    var amount by remember(goal.id) { mutableStateOf("") }
+    var review by remember(goal.id) { mutableStateOf(false) }
+    Column(Modifier.padding(top=12.dp).fillMaxWidth().background(GoldPrimary.copy(alpha=.09f),RoundedCornerShape(16.dp)).padding(14.dp),
+        verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Text("My Roadmap",color=GoldText,fontWeight=FontWeight.Bold,fontSize=18.sp)
+        Text(route.action(goal.target,goal.year,today),color=TextPrimary)
+        if(left>0) {
+            Text("Next milestone  ·  ${route.milestone(goal.target)} of ${goal.target}",color=GoldText,fontWeight=FontWeight.Bold)
+            if(days>0) {
+                val date=route.deadline(goal.year).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
+                Text("By $date  ·  $left left",color=TextSecondary)
+                Text(listOf(7,30).map { minOf(it,days) }.distinct().joinToString("    •    ") {
+                    "Next $it days  +${route.pace(goal.target,goal.year,today,it)}"
+                },color=TextSecondary,fontSize=14.sp)
+            }
+            if(today.year==goal.year) {
+                val n=amount.toIntOrNull() ?: 0
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(amount,{ amount=it.filter(Char::isDigit).take(9) },label={Text("Amount to add")},
+                        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,modifier=Modifier.weight(1f))
+                    Button(onClick={
+                        save(goal.copy(route=route.copy(entries=route.entries+(key to ((route.entries[key] ?: 0)+n)))))
+                        amount=""
+                    },enabled=n in 1..left){Text("Log progress")}
+                }
+                if(amount.isNotEmpty() && n !in 1..left) Text("Enter a whole number from 1 to $left.")
+            }
+        }
+        if(key in route.entries) TextButton(onClick={save(goal.copy(route=route.copy(entries=route.entries-key)))}) { Text("Undo today’s entries") }
+        TextButton(onClick={review=!review}) {Text(if(review) "Weekly review  ▴" else "Weekly review  ▾")}
+        if(review) {
+            Text("Last 7 days  +${route.lastWeek(today)}",color=GoldText)
+            Text("What helped this week? Choose one thing to repeat. If your pace feels too fast, edit your deadline.",color=TextSecondary)
+            OutlinedButton(onClick={
+                val whenMs=java.time.ZonedDateTime.now().plusWeeks(1).toInstant().toEpochMilli()
+                val intent=android.content.Intent(android.content.Intent.ACTION_INSERT,android.provider.CalendarContract.Events.CONTENT_URI)
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME,whenMs)
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME,whenMs+600000L)
+                    .putExtra(android.provider.CalendarContract.Events.TITLE,"Weekly review")
+                runCatching { ctx.startActivity(intent) }.onFailure {Toast.makeText(ctx,"No calendar app available.",Toast.LENGTH_SHORT).show()}
+            }){Text("Add next week’s review to calendar")}
+        }
+    }
 }
