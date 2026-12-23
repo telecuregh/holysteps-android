@@ -50,15 +50,8 @@ fun LocalOnlyNotices() {
     var moved by remember { mutableStateOf(LocalOnlyMigration.noticeDue(ctx)) }
     val wall by Consents.wallAsk.collectAsState()
     val update by com.holysteps.app.data.AppConfig.askUpdate.collectAsState()
-    val ask by LinkedUsage.switchShown.collectAsState()
-    var answered by remember { mutableStateOf(AccountActivityCounts.answered(ctx)) }
     val m = moved
     val w = wall
-    if(ask && !answered && !update && m==null && w==null) {
-        AlertDialog(onDismissRequest={},title={Text("Screens and features I use")},text={Text(AccountActivityCounts.notice)},
-          confirmButton={TextButton(onClick={AccountActivityCounts.choose(ctx,true);answered=true}){Text("Yes, share counts")}},
-          dismissButton={TextButton(onClick={AccountActivityCounts.choose(ctx,false);answered=true}){Text("No thanks")}})
-    }
     when {
         update -> AlertDialog(
             onDismissRequest = { com.holysteps.app.data.AppConfig.askUpdate.value = false },
