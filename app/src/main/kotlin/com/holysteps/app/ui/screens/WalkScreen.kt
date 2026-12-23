@@ -459,7 +459,7 @@ internal fun AdaptiveCoachCard(viewModel: AppViewModel, state: AppState) {
                     .clickable { viewModel.showPaywall(PaywallReason.ADAPTIVE_COACH) }
                     .padding(10.dp)
             ) {
-                Text("Include what’s weighing on you in today’s plan →",
+                Text("Tell coach requires Fitness. View plans →",
                     color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -487,6 +487,7 @@ internal fun AdaptiveCoachCard(viewModel: AppViewModel, state: AppState) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = stressorText,
+                enabled = state.user.canUse(Feature.ADAPTIVE_COACH),
                 onValueChange = { stressorText = it.take(140) },
                 placeholder = { Text("exam next week, new job stress…", color = TextMuted, fontSize = 12.sp) },
                 singleLine = true,
@@ -499,18 +500,18 @@ internal fun AdaptiveCoachCard(viewModel: AppViewModel, state: AppState) {
             )
             Spacer(Modifier.width(8.dp))
             TextButton(
-                enabled = stressorText.isNotBlank(),
+                enabled = state.user.canUse(Feature.ADAPTIVE_COACH) && stressorText.isNotBlank(),
                 onClick = {
                     focus.clearFocus()
                     if (state.user.canUse(Feature.ADAPTIVE_COACH)) {
                         previousId = state.namedStressors.lastOrNull()?.id.orEmpty()
                         viewModel.addStressor(stressorText)
-                    } else viewModel.showPaywall(PaywallReason.ADAPTIVE_COACH)
+                    }
                 }
             ) {
                 Text(
                     if (state.user.canUse(Feature.ADAPTIVE_COACH)) "Tell coach" else "Tell coach  " + Feature.ADAPTIVE_COACH.lockLabel(),
-                    color = if (stressorText.isNotBlank()) GoldText else TextMuted,
+                    color = if (state.user.canUse(Feature.ADAPTIVE_COACH) && stressorText.isNotBlank()) GoldText else TextMuted,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp
                 )
