@@ -350,7 +350,7 @@ fun BringDataScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Strin
         // ── 1. Health apps ──
         GlassCard(Modifier.padding(horizontal = 20.dp)) {
             BringHeading("⌚ Health apps and wearables")
-            BringBody("Fitbit, Samsung Health, Google Fit, Garmin, Oura and others share steps, sleep and heart rate through Health Connect. Connect once and they keep coming in.")
+            BringBody("Fitbit, Samsung Health, Google Fit, Garmin and others share steps, sleep and heart rate through Health Connect. Connect once and they keep coming in.")
             BringButton("Connect health apps", enabled = !busy) { onNavigate("health_connect") }
             if (tracksCycle && HealthSync.ready(ctx)) {
                 Spacer(Modifier.height(14.dp))
@@ -358,6 +358,9 @@ fun BringDataScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Strin
                 PeriodsFromHealthConnect(enabled = !busy, onBusy = { busy = it }, onMessage = { message = it }, onFound = { found = it })
             }
         }
+
+        Spacer(Modifier.height(12.dp))
+        RingExportCard(busy)
 
         // ── 1b. Moving from Flo or Clue ──
         if (tracksCycle) {
@@ -486,4 +489,54 @@ private fun BringButton(label: String, enabled: Boolean, onClick: () -> Unit) {
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(containerColor = PurplePrimary)
     ) { Text(label, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
+}
+
+@Composable
+private fun RingExportCard(busy: Boolean) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var reading by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf(emptyList<String>()) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
+        if (files.isNotEmpty()) {
+            reading = true
+            results = emptyList()
+            scope.launch {
+                try {
+                    results = withContext(Dispatchers.IO) {
+                        if (files.size > 10) return@withContext listOf("Choose up to 10 CSV files.")
+                        val report = RingReport()
+                        val used = files.count { uri ->
+                            runCatching {
+                                val bytes = ctx.contentResolver.openInputStream(uri)?.use {
+                                    readCapped(it, DataImport.MAX_FILE_BYTES)
+                                } ?: return@runCatching false
+                                val column = android.provider.OpenableColumns.DISPLAY_NAME
+                                val name = runCatching {
+                                    ctx.contentResolver.query(uri, arrayOf(column), null, null, null)?.use {
+                                        if (it.moveToFirst()) it.getString(0) else null
+                                    }
+                                }.getOrNull().orEmpty()
+                                report.add(String(bytes, Charsets.UTF_8), fileName = name)
+                            }.getOrDefault(false)
+                        }
+                        val summary = report.summary()
+                        if (used == files.size) summary else
+                            listOf("Skipped ${files.size - used} files. Choose readable daily CSVs up to 8 MB each with a Day or Date column and supported measurements.") + summary
+                    }
+                } finally {
+                    reading = false
+                }
+            }
+        }
+    }
+    GlassCard(Modifier.padding(horizontal = 20.dp)) {
+        BringHeading("Oura weekly trends")
+        BringBody("Unzip your Oura export and select daily sleep and activity CSVs together. This preview stays on your phone and clears when you leave.")
+        BringButton(if (reading) "Reading…" else "Choose Oura CSVs", enabled = !reading && !busy) {
+            try { picker.launch(arrayOf("*/*")) } catch (_: Exception) { results = listOf("Couldn’t open the file picker.") }
+        }
+        results.forEach { BringBody(it) }
+        if (results.isNotEmpty()) BringButton("Clear preview", enabled = true) { results = emptyList() }
+    }
 }

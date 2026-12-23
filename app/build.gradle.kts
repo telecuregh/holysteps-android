@@ -45,8 +45,8 @@ android {
         applicationId = "com.holysteps.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 451
-        versionName = "1.4.430"
+        versionCode = 452
+        versionName = "1.4.431"
         // Self-update (the app downloading and installing its own new version) is for the build distributed from
         // holysteps.org. The Google Play build turns it off — see the "play" build type below.
         buildConfigField("boolean", "SELF_UPDATE", "true")
