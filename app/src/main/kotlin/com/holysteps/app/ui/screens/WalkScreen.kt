@@ -402,7 +402,21 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
 
 @Composable
 internal fun AdaptiveCoachCard(viewModel: AppViewModel, state: AppState) {
+    androidx.compose.runtime.LaunchedEffect(state.sleepQualityToday, state.namedStressors, state.user.canUse(Feature.ADAPTIVE_COACH)) {
+        viewModel.refreshAdaptiveCoachNote(force = true)
+    }
     var stressorText by remember { mutableStateOf("") }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    var previousId by remember { mutableStateOf<String?>(null) }
+    var savedId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.namedStressors) {
+        val latest = state.namedStressors.lastOrNull()
+        if (previousId != null && latest != null && latest.id != previousId && latest.text == stressorText.trim()) {
+            savedId = latest.id
+            previousId = null
+            stressorText = ""
+        }
+    }
 
     GlassCard(
         modifier = Modifier
@@ -434,7 +448,6 @@ internal fun AdaptiveCoachCard(viewModel: AppViewModel, state: AppState) {
                 state.coachNoteMessage.ifBlank { "Tap below to tell your coach what's on your mind, or just check back after your first log today." },
                 color = if (state.coachNoteLoading) TextMuted else TextSecondary, fontSize = 13.sp, lineHeight = 19.sp
             )
-            if (state.aiFeaturesOn && state.coachNoteMessage.isNotBlank()) com.holysteps.app.ui.components.AiReportLink(viewModel, state.coachNoteMessage)
         }
 
         if (!state.user.canUse(Feature.ADAPTIVE_COACH)) {
@@ -446,7 +459,7 @@ internal fun AdaptiveCoachCard(viewModel: AppViewModel, state: AppState) {
                     .clickable { viewModel.showPaywall(PaywallReason.ADAPTIVE_COACH) }
                     .padding(10.dp)
             ) {
-                Text("Unlock deep personalization — stressors, sleep & journal tone →",
+                Text("Include what’s weighing on you in today’s plan →",
                     color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -486,8 +499,14 @@ internal fun AdaptiveCoachCard(viewModel: AppViewModel, state: AppState) {
             )
             Spacer(Modifier.width(8.dp))
             TextButton(
-                enabled = stressorText.isNotBlank() && state.user.canUse(Feature.ADAPTIVE_COACH),
-                onClick = { viewModel.addStressor(stressorText); stressorText = "" }
+                enabled = stressorText.isNotBlank(),
+                onClick = {
+                    focus.clearFocus()
+                    if (state.user.canUse(Feature.ADAPTIVE_COACH)) {
+                        previousId = state.namedStressors.lastOrNull()?.id.orEmpty()
+                        viewModel.addStressor(stressorText)
+                    } else viewModel.showPaywall(PaywallReason.ADAPTIVE_COACH)
+                }
             ) {
                 Text(
                     if (state.user.canUse(Feature.ADAPTIVE_COACH)) "Tell coach" else "Tell coach  " + Feature.ADAPTIVE_COACH.lockLabel(),
@@ -498,6 +517,10 @@ internal fun AdaptiveCoachCard(viewModel: AppViewModel, state: AppState) {
             }
         }
 
+        if (state.user.canUse(Feature.ADAPTIVE_COACH) && state.namedStressors.any { it.id == savedId }) {
+            Text("Added to today’s plan", color = GoldText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(state.coachNoteMessage, color = TextPrimary, fontSize = 13.sp)
+        }
         if (state.namedStressors.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             state.namedStressors.takeLast(3).reversed().forEach { stressor ->

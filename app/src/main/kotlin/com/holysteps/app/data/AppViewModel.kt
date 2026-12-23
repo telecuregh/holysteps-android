@@ -1387,8 +1387,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         livingFaithDate = if (livingFaithMsg.isNotBlank()) today else it.livingFaithDate,
                         namedStressors = namedStressors,
                         sleepQualityToday = sleepQuality,
-                        coachNoteMessage = if (it.coachNoteLoading) it.coachNoteMessage else coachNoteMsg,
-                        coachNoteDate = if (coachNoteMsg.isNotBlank()) today else it.coachNoteDate,
+                        coachNoteMessage = if (it.coachNoteDate == today) it.coachNoteMessage else coachNoteMsg,
+                        coachNoteDate = if (it.coachNoteDate == today || coachNoteMsg.isNotBlank()) today else "",
                         prayerStreakRepairable = prayerStreakRepairable,
                         walkStreakRepairable = walkStreakRepairable,
                         prayerComeback = prayerComeback,
@@ -1762,6 +1762,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val current = parseStressors(prefs[PrefKeys.NAMED_STRESSORS] ?: "[]")
             prefs[PrefKeys.NAMED_STRESSORS] = serializeStressors(current.filter { it.id != id })
         }
+        _state.update { state -> state.copy(namedStressors = state.namedStressors.filterNot { it.id == id }) }
+        refreshAdaptiveCoachNote(force = true)
     }
 
     fun logSleepQuality(quality: String) {
@@ -5194,7 +5196,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             score.overall >= 40 -> "Ease up a little today"
             else                -> "Today is a recovery day, and that's strategy, not failure"
         }
-        return "$opener — $phase. ${score.focus}"
+        val worries = if (state.user.canUse(Feature.ADAPTIVE_COACH)) {
+            val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            val today = todayString()
+            state.namedStressors.count { day.format(java.util.Date(it.loggedMs)) == today }
+        } else 0
+        return coachNextStep(state.sleepQualityToday, worries, "$opener — $phase. ${score.focus}")
     }
 
     /**
