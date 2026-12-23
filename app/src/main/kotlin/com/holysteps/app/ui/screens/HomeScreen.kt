@@ -508,6 +508,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         if (nowHour >= 17 && !state.journaledToday && livingSteps.none { it.route == "journal" }) {
             TextButton(onClick = { onNavigate("journal") }) { Text("Reflect on today", color = GoldText) }
         }
+        VisionBoardHome(state)
         OutcomeJourneyHomeCard(faith, onNavigate)
         HomeShortcuts(state, onNavigate)
         var moreToday by androidx.compose.runtime.saveable.rememberSaveable(today) { mutableStateOf(false) }

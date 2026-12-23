@@ -132,6 +132,7 @@ object LinkPayload {
      */
     fun forComputer(snapshot: JSONObject, vararg leftOutFiles: String): JSONObject {
         val out = JSONObject(snapshot.toString())
+        out.optJSONObject("shared")?.remove(VisionBook.FILE)
         out.remove("walks"); out.remove("stepsSig")
         // The pairing secrets and My Faith Family (its tokens and slot secret) never go to a computer.
         leftOutFiles.forEach { out.optJSONObject("shared")?.remove(it) }

@@ -149,6 +149,7 @@ object PrefKeys {
     val PRAYER_UNDO          = stringPreferencesKey("prayer_undo")
     /** "date|the last-read date before it", so today's Bible reading marked by mistake can be taken back. */
     val BIBLE_UNDO           = stringPreferencesKey("bible_undo")
+    val VISION_READ_DAYS = stringSetPreferencesKey("vision_read_days")
     /** Today's taps that can be taken back (UndoStack lines): prayer-request "I prayed" and manual walks. */
     val PRAYER_TAP_UNDO      = stringPreferencesKey("prayer_tap_undo")
     val MANUAL_WALK_UNDO     = stringPreferencesKey("manual_walk_undo")
@@ -1308,6 +1309,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         symptomsToday = symptomsToday,
                         prayerDone = listOf(p0Done, p1Done, p2Done, p3Done),
                         bibleReadToday = bibleReadToday,
+                        visionReadDays = prefs[PrefKeys.VISION_READ_DAYS].orEmpty() + listOfNotNull(prefs[PrefKeys.LAST_BIBLE_DATE]),
                         cyclePrediction = prediction,
                         freeAiQueriesLeft = freeQueries,
                         chatHistory = it.chatHistory, // only this chat, in memory (ChatMemory)
@@ -1923,6 +1925,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             editAndCelebrate("Bible reading done", "📖") { prefs ->
                 if ((prefs[PrefKeys.LAST_BIBLE_DATE] ?: "") == today) return@editAndCelebrate 0
                 prefs[PrefKeys.BIBLE_UNDO] = today + "|" + (prefs[PrefKeys.LAST_BIBLE_DATE] ?: "")
+                prefs[PrefKeys.VISION_READ_DAYS] = prefs[PrefKeys.VISION_READ_DAYS].orEmpty() + listOfNotNull(prefs[PrefKeys.LAST_BIBLE_DATE], today)
                 prefs[PrefKeys.LAST_BIBLE_DATE] = today
                 prefs[PrefKeys.BIBLE_DAY]       = (prefs[PrefKeys.BIBLE_DAY] ?: 1) + 1
                 prefs.award(15)
@@ -1944,6 +1947,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (prev.isBlank()) prefs.remove(PrefKeys.LAST_BIBLE_DATE) else prefs[PrefKeys.LAST_BIBLE_DATE] = prev
                 prefs[PrefKeys.BIBLE_DAY] = ((prefs[PrefKeys.BIBLE_DAY] ?: 1) - 1).coerceAtLeast(1)
                 prefs.remove(PrefKeys.BIBLE_UNDO)
+                prefs[PrefKeys.VISION_READ_DAYS] = prefs[PrefKeys.VISION_READ_DAYS].orEmpty() - today
                 prefs.unaward(15)
             }
         }

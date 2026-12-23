@@ -164,6 +164,7 @@ object Backup {
 
     /** Small settings files that are worth bringing to a new phone. */
     val SHARED_FILES = listOf(
+        VisionBook.FILE,
         "holysteps_habits", "sleep_sounds", "verse_review", "sunday_reflection", "morning_stretch", "bedtime_dnd",
         "night_session", "phone_sleep", "care_signals", "hs_explainers", "plan_reminder", "day_nudges", "baby_art",
         // Medicines and their reminders, the "whole you" history, where Bible listening stopped, and the app language.

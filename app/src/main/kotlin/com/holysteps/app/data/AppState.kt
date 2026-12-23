@@ -529,6 +529,7 @@ data class AppState(
     // Prayer / bible
     val prayerDone: List<Boolean> = listOf(false, false, false, false),
     val bibleReadToday: Boolean = false,
+    val visionReadDays: Set<String> = emptySet(),
     val symptomsToday: Set<String> = emptySet(),
 
     // Feature 1 — AI Faith Chat
