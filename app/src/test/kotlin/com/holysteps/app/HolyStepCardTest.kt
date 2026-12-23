@@ -13,6 +13,15 @@ class HolyStepCardTest {
 
     private val four = LivingHome.StepKind.entries.map(::step)
 
+    @Test fun routineUsesOnlyPendingStepsAndRespectsCare() {
+        val walk = step(LivingHome.StepKind.MOVE).copy(route = "walk")
+        val steps = listOf(step(LivingHome.StepKind.CARE), walk)
+        val habits = listOf("move:walk")
+        assertEquals(walk, chooseHolyStep(steps, 18, false, habits))
+        assertEquals(steps.first(), chooseHolyStep(steps, 8, true, habits))
+        assertNull(chooseHolyStep(listOf(walk.copy(done = true)), 8, false, habits))
+    }
+
     @Test fun morningStartsWithFaith() =
         assertEquals(LivingHome.StepKind.FAITH, chooseHolyStep(four, hour = 8, careFirst = false)?.kind)
 

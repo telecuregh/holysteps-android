@@ -30,9 +30,24 @@ internal fun chooseHolyStep(
     steps: List<LivingHome.Step>,
     hour: Int,
     careFirst: Boolean,
+    routines: List<String> = emptyList(),
 ): LivingHome.Step? {
     val open = steps.filterNot { it.done }
     if (open.isEmpty()) return null
+    if (!careFirst) {
+        for (key in routines) {
+            open.firstOrNull {
+                val route = it.route.substringBefore('?')
+                key == "open:$route" ||
+                    (route == "walk" && key in listOf("move:walk", "open:walk_live")) ||
+                    (route == "faith" && key == "open:prayer_list") ||
+                    (route.startsWith("program/") && key == "open:programs")
+            }?.let { return it }
+        }
+        if (hour < 17) open.firstOrNull {
+            it.route.startsWith("program/") || it.route.startsWith("bible?")
+        }?.let { return it }
+    }
     val order = when {
         careFirst -> listOf(LivingHome.StepKind.CARE, LivingHome.StepKind.FAITH, LivingHome.StepKind.MOVE, LivingHome.StepKind.LEARN)
         hour < 11 -> listOf(LivingHome.StepKind.FAITH, LivingHome.StepKind.MOVE, LivingHome.StepKind.LEARN, LivingHome.StepKind.CARE)
@@ -44,16 +59,16 @@ internal fun chooseHolyStep(
 
 /** The signature Home action: one clear next step, using the real plan and completion state underneath it. */
 @Composable
-internal fun HolyStepCard(step: LivingHome.Step?, faith: Boolean, onOpen: (String) -> Unit) {
+internal fun HolyStepCard(step: LivingHome.Step?, done: Int, total: Int, onOpen: (String) -> Unit) {
     val shape = RoundedCornerShape(24.dp)
-    val title = step?.title ?: if (faith) "Begin today with one short prayer" else "Begin today with one small step"
-    val subtitle = step?.subtitle ?: "One step at a time"
+    val title = step?.title ?: "All done for today"
+    val subtitle = step?.subtitle ?: "Take a moment to enjoy your progress."
     val route = step?.route ?: "faith"
     Box(
         Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clip(shape)
             .background(Brush.linearGradient(listOf(HarmonyGoldButton.copy(alpha = 0.24f), BgSurface, GreenPrimary.copy(alpha = 0.10f))))
             .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.58f), shape)
-            .clickable { onOpen(route) }
+            .clickable(enabled = step != null) { onOpen(route) }
             .padding(18.dp)
     ) {
         Column {
@@ -74,7 +89,7 @@ internal fun HolyStepCard(step: LivingHome.Step?, faith: Boolean, onOpen: (Strin
                     }
                     Text(title, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 }
-                Box(
+                if (step != null) Box(
                     Modifier.size(38.dp).clip(CircleShape).background(HarmonyGoldButton),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -84,7 +99,14 @@ internal fun HolyStepCard(step: LivingHome.Step?, faith: Boolean, onOpen: (Strin
             Spacer(Modifier.height(10.dp))
             Text(subtitle, color = TextSecondary, fontSize = 13.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(8.dp))
-            Text("One step at a time", color = TextMuted, fontSize = 11.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { done.toFloat() / total.coerceAtLeast(1) },
+                    modifier = Modifier.weight(1f), color = GoldText, trackColor = GoldText.copy(alpha = 0.15f)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text("$done/$total", color = TextSecondary, fontSize = 12.sp)
+            }
         }
     }
 }

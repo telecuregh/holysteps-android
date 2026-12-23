@@ -323,9 +323,14 @@ fun HomeForYou(state: AppState, onNavigate: (String) -> Unit, onCheckIn: () -> U
 fun HomeShortcuts(state: AppState, onNavigate: (String) -> Unit) {
     val ctx = LocalContext.current
     val a = rememberAnalysis(state, withFindings = false)
-    val keys = remember(a?.favorites) { shortcutKeys(ctx, state, a) }
+    if (a?.on != true) return
+    val available = remember(state.user.contentMode, state.user.gender, state.aiFeaturesOn, TeenMode.isTeen) {
+        FeatureSearch.catalog(state.user.contentMode.isFaith, state.user.gender != UserGender.MALE)
+            .filter { state.aiFeaturesOn || it.route != "chat" }.map { it.route }.toSet()
+    }
+    val keys = remember(a.favorites) { shortcutKeys(ctx, state, a) }
     // Settings pages (such as "Home screen widget") are not somewhere to jump to from Home, so they are left out.
-    val items = keys.mapNotNull { k -> Rhythms.label(k)?.let { k to it } }.filter { it.second.route != "profile" && it.second.route != "home" }
+    val items = keys.mapNotNull { k -> Rhythms.label(k)?.let { k to it } }.filter { it.second.route in available && it.second.route != "profile" && it.second.route != "home" }.take(4)
     if (items.isEmpty()) return
     // Small icons for what this person really does often, learned on this phone. Nothing is shown until there is.
     val rich = RichLook

@@ -423,9 +423,6 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             }
         }
 
-        // Today: the day's three steps (Word or Thought, Walk, Care), first on Home. Never in a Kids Profile.
-        TodayPlanCard(state, onNavigate, onSeePlans = { viewModel.showPaywall(it) })
-
         StepTrackingNotice(state, onNavigate, Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
 
         // ── Home, the same as the iPhone (HomeView.swift): only what this person does. Right now, what they usually do
@@ -441,12 +438,34 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         val restingHr = state.health?.restingHr
         val journey = journeyById(state.activeJourneyId)
         Spacer(Modifier.height(8.dp))
-            val holyStep = remember(livingSteps, nowHour, heavyToday, shortNightNow, bodyRest) {
-                chooseHolyStep(livingSteps, nowHour, heavyToday || shortNightNow || bodyRest)
+        var skipped by remember(today, nowHour, livingSteps.map { it.done }) {
+            mutableStateOf(emptySet<LivingHome.StepKind>())
+        }
+        val pending = livingSteps.filterNot { it.done }
+        val remaining = pending.filterNot { it.kind in skipped }
+        val holyStep = chooseHolyStep(remaining.ifEmpty { pending }, nowHour,
+            heavyToday || shortNightNow || bodyRest, learned?.takeIf { it.on }?.now?.map { it.key }.orEmpty())
+        HolyStepCard(holyStep, livingSteps.size - pending.size, livingSteps.size) { route ->
+            if (route == "checkin") viewModel.openCheckIn() else onNavigate(route)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            if (holyStep != null && pending.size > 1) {
+                TextButton(onClick = {
+                    skipped = if (remaining.size <= 1) emptySet() else skipped + holyStep.kind
+                }) { Text("Another step", color = GoldText) }
             }
-            HolyStepCard(holyStep, faith) { route ->
-                if (route == "checkin") viewModel.openCheckIn() else onNavigate(route)
+            if (nowHour >= 17 && !state.journaledToday && holyStep?.route != "journal") {
+                TextButton(onClick = { onNavigate("journal") }) { Text("Reflect on today", color = GoldText) }
             }
+        }
+        OutcomeJourneyHomeCard(faith, onNavigate)
+        HomeShortcuts(state, onNavigate)
+        var moreToday by androidx.compose.runtime.saveable.rememberSaveable(today) { mutableStateOf(false) }
+        TextButton(onClick = { moreToday = !moreToday }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (moreToday) "Show less" else "More for today", color = GoldText)
+        }
+        if (moreToday) {
+            TodayPlanCard(state, onNavigate, onSeePlans = { viewModel.showPaywall(it) })
             DailyTruthHomeCard(
                 state = state,
                 onOpen = { onNavigate("daily_truth") },
@@ -472,7 +491,6 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             val cards = remember(homeUses, listenPlans, declarationPlans, state.user, state.journalEntries.size) { HomeRanking.pick(homeCtx, state, homeUses) }
             if (HomeRanking.Card.WEEK_RECAP in cards) WeekRecapCard(state, homeUses, onSeePlans = { viewModel.showPaywall() })
             if (HomeRanking.Card.FIRST_WEEK in cards) FirstWeekCard(state, wellnessRoute, onNavigate)
-            OutcomeJourneyHomeCard(faith, onNavigate)
             // Dec 15 to Jan 31: "Your Year with God" is ready (the same window as iPhone; never in a child's space).
             if (YearReview.showOnHome(todayString(), com.holysteps.app.data.KidsMode.active)) {
                 YearReviewHomeCard(state) { onNavigate("year_review") }
@@ -520,7 +538,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    planItems.forEach { item ->
+                    planItems.filterNot { it.done }.forEach { item ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -647,6 +665,9 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             val suggestionCards = listOf(HomeRanking.Card.REFLECTION, HomeRanking.Card.SESSION, HomeRanking.Card.SEASON, HomeRanking.Card.FOR_YOU)
             HomeOrder.forHour(homeHour).filter { section ->
                 when (section) {
+                    HomeOrder.Section.SHORTCUTS -> false
+                    HomeOrder.Section.FEELING -> checkIn == null
+                    HomeOrder.Section.STEPS -> pending.isNotEmpty()
                     HomeOrder.Section.RIGHT_NOW -> HomeRanking.Card.RIGHT_NOW in cards
                     HomeOrder.Section.SUGGESTIONS -> suggestionCards.any { it in cards }
                     else -> true
@@ -670,6 +691,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         // The iPhone Home ends here: the week and the help footer. Everything else lives in its own tab.
             // What this person's own days show (only with enough data; worked out on this phone).
             HomeInsights(state, onNavigate)
+        }
             Spacer(Modifier.height(14.dp))
             HomeWeekStrip(faith, onNavigate, summary = LivingHome.weekLine(faith, state.activeDays, stepsWithToday, today))
             Spacer(Modifier.height(12.dp))
