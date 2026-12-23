@@ -112,7 +112,7 @@ object LinkedUsage {
     }
 
     /** "No thanks", or the notice closed: it stays off; the anonymous counts go on as before. */
-    fun decline(ctx: Context) { forgetNow(ctx); prefs(ctx).edit().putBoolean(K_OFF, true).apply(); recompute() }
+    fun decline(ctx: Context) { AccountActivityCounts.end(); forgetNow(ctx); prefs(ctx).edit().putBoolean(K_OFF, true).apply(); recompute() }
 
     /** The Privacy switch turned on again: ask again with the notice (the OK is the consent). */
     fun askAgain(ctx: Context) { prefs(ctx).edit().putBoolean(K_OFF, false).putBoolean(K_OK, false).apply(); recompute() }

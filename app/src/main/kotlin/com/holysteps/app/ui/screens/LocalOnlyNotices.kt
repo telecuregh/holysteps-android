@@ -1,5 +1,7 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.AccountActivityCounts
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,8 +50,15 @@ fun LocalOnlyNotices() {
     var moved by remember { mutableStateOf(LocalOnlyMigration.noticeDue(ctx)) }
     val wall by Consents.wallAsk.collectAsState()
     val update by com.holysteps.app.data.AppConfig.askUpdate.collectAsState()
+    val ask by LinkedUsage.switchShown.collectAsState()
+    var answered by remember { mutableStateOf(AccountActivityCounts.answered(ctx)) }
     val m = moved
     val w = wall
+    if(ask && !answered && !update && m==null && w==null) {
+        AlertDialog(onDismissRequest={},title={Text("Screens and features I use")},text={Text(AccountActivityCounts.notice)},
+          confirmButton={TextButton(onClick={AccountActivityCounts.choose(ctx,true);answered=true}){Text("Yes, share counts")}},
+          dismissButton={TextButton(onClick={AccountActivityCounts.choose(ctx,false);answered=true}){Text("No thanks")}})
+    }
     when {
         update -> AlertDialog(
             onDismissRequest = { com.holysteps.app.data.AppConfig.askUpdate.value = false },
@@ -184,18 +193,12 @@ fun LocalPrivacyScreen(teen: Boolean, faith: Boolean, onSetWellness: () -> Unit,
             }
         }
         val linkedShown by LinkedUsage.switchShown.collectAsState()
-        val linkedOn by LinkedUsage.on.collectAsState()
-        if (!teen && !com.holysteps.app.data.KidsMode.active && linkedShown) {
-            val countsOn = FeatureUse.isOn(ctx)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(LinkedUsageText.SWITCH, color = TextPrimary, fontSize = 14.sp)
-                    Text(if (!countsOn) LinkedUsageText.NEEDS_COUNTS else if (linkedOn) LinkedUsageText.ON else LinkedUsageText.OFF, color = TextMuted, fontSize = 12.sp)
-                }
-                Switch(checked = linkedOn, enabled = countsOn, onCheckedChange = { want -> if (want) LinkedUsage.askAgain(ctx) else LinkedUsage.switchOff(ctx); refresh++ })
-            }
+        if(!teen && !com.holysteps.app.data.KidsMode.active && linkedShown){
+            Text("Screens and features I use",color=TextPrimary,fontWeight=FontWeight.SemiBold)
+            Text(AccountActivityCounts.notice,color=TextMuted,fontSize=12.sp)
+            var share by remember { mutableStateOf(AccountActivityCounts.active(ctx)) }
+            Switch(checked=share,onCheckedChange={ AccountActivityCounts.choose(ctx,it);share=it })
         }
-        if (!teen && !com.holysteps.app.data.KidsMode.active && linkedShown && linkedOn) LinkedNameField()
         Spacer(Modifier.height(6.dp))
         Text("Lock HolySteps", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         Text(if (com.holysteps.app.data.AppLock.enabled(ctx)) "On." else "Off. Anyone who can unlock this phone can open HolySteps.", color = TextMuted, fontSize = 12.sp)

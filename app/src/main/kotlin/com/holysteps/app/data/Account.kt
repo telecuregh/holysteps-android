@@ -490,6 +490,7 @@ object Account {
     }
 
     fun signOutAndErase(ctx: Context) {
+        AccountActivityCounts.end()
         runCatching { auth?.signOut() }
         memoryPending = null
         AccountPass.forget(ctx)
@@ -538,6 +539,7 @@ object Account {
             AccountPass.forget(ctx)
         }
         edit.putString(K_USER, username).apply()
+        AccountActivityCounts.foreground(ctx)
         null
     } catch (e: Exception) {
         when {

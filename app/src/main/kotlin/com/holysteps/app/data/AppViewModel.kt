@@ -2023,6 +2023,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val mine = _state.value.groupStepHistory
             val snap = com.holysteps.app.health.HealthSync.sync(app, force, mine) ?: return@launch
             if (!com.holysteps.app.health.HealthSync.ui.value.useSteps) return@launch
+            if(snap.stepsByDay.isNotEmpty()) AccountActivityCounts.report(app,"steps_sync")
             for ((date, wearable) in snap.stepsByDay.toSortedMap()) {
                 if (date >= today) continue
                 addPastSteps(date, wearable = wearable) { before -> com.holysteps.app.health.HealthLogic.stepsToAdd(before, wearable) }

@@ -225,6 +225,7 @@ object FeatureUse {
     /** Adds one to [name] for today. */
     fun count(name: String) {
         val c = app ?: return
+        if (!quiet && name=="today_open") AccountActivityCounts.report(c,name)
         if (quiet || name !in ALLOWED || !isOn(c)) return
         synchronized(lock) {
             if (allowedCtx() == null) return
@@ -258,10 +259,12 @@ object FeatureUse {
 
     /** One feature event for today ("e:<kind>.<id>"). Only fixed names from the lists; wellness areas never get "use". */
     fun event(kind: String, id: String) {
+        if (!quiet && kind=="open" && UsageEvents.allowedEvent(kind,id)) app?.let { AccountActivityCounts.report(it,id) }
         val c = allowedCtx() ?: return
         if (!UsageEvents.allowedEvent(kind, id)) return
         synchronized(lock) { bumpV(c, "e:$kind.$id", UsageEvents.isFlag(kind, id)) }
         LinkedUsage.featureEvent(kind, id, currentFeature)
+
     }
 
     private fun readSet(c: Context, key: String): MutableSet<String> = prefs(c).getString(key, "").orEmpty().split(',').filter { it.isNotBlank() }.toMutableSet()
@@ -413,7 +416,35 @@ object FeatureUse {
         }
     }
 
+    // Each New York day gets an independent random receipt. No account, advertising or hardware identifier.
+    private val checkingPresence = java.util.concurrent.atomic.AtomicBoolean()
+    fun checkPresence() {
+        val c = allowedCtx() ?: return
+        if (com.holysteps.app.BuildConfig.DEBUG || !checkingPresence.compareAndSet(false, true)) return
+        scope.launch {
+            try { runCatching {
+                val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("America/New_York")
+                }.format(java.util.Date())
+                val p = c.sealedPrefs("hs_daily_presence")
+                if (p.getString("sent", null) == day) return@runCatching
+                val code = if (p.getString("day", null) == day) p.getString("code", null) else null
+                val receipt = code ?: ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+                if (code == null && !p.edit().putString("day",day).putString("code",receipt).commit()) return@runCatching
+                val pass = runCatching { com.holysteps.app.data.relay.IntegrityPass.get(c) }.getOrNull()
+                if (allowedCtx() == null) return@runCatching
+                val body = org.json.JSONObject().put("app","android").put("day",day).put("receipt",receipt)
+                    .put("build",com.holysteps.app.BuildConfig.VERSION_CODE.toString())
+                    .put("first",!p.contains("sent")).put("warning",AppIntegrity.tampered)
+                val r = Net.post("v2/integrity/presence",body.toString(),if(pass==null) emptyMap() else mapOf("X-HS-Integrity" to pass))
+                if (r.code == 200) p.edit().putString("sent",day).apply()
+            } } finally { checkingPresence.set(false) }
+        }
+    }
+
     fun appForeground() {
+        app?.let { AccountActivityCounts.foreground(it) }
+        checkPresence()
         count("app_opened")
         val c = app ?: return
         LinkedUsage.flushIfDue()
