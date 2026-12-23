@@ -40,10 +40,26 @@ data class TrainerClip(
  * Adds this account's sign-in to a request for HolySteps' own workout media: the server only serves trainer photos,
  * clips and the catalog to signed-in app accounts. Blocking: call it on a background thread.
  */
-fun addHolyStepsSignIn(c: java.net.HttpURLConnection) {
-    if (c.url.host != "holysteps.org") return
-    // No accounts: the plan pass (ContentPass) opens paid media; nothing that names a person or a phone.
-    runCatching { ContentPass.blocking(com.holysteps.app.HolyStepsApp.instance) }.getOrNull()?.let { c.setRequestProperty("X-HS-Pass", it) }
+internal fun isTrainerRequest(url: URL): Boolean =
+    url.toExternalForm() == TRAINER_CATALOG_URL || TRAINER_FILE.matches(url.toExternalForm())
+
+private val TRAINER_FILE = Regex("""https://holysteps[.]org/holysteps/trainers/(woman_3d|man_3d|woman_a|man_b)/[A-Z][A-Z0-9_]{1,39}[.](jpg|mp4)""")
+
+fun addHolyStepsSignIn(c: HttpURLConnection) {
+    if (!isTrainerRequest(c.url)) return
+    c.instanceFollowRedirects = false
+    c.useCaches = false
+    val token = runCatching {
+        val user = FirebaseGate.currentUser() ?: return@runCatching null
+        com.google.android.gms.tasks.Tasks.await(
+            user.getIdToken(false), 8L, java.util.concurrent.TimeUnit.SECONDS
+        ).token
+    }.getOrNull()
+    if (!token.isNullOrBlank()) {
+        c.setRequestProperty("Authorization", "Bearer $token")
+    } else {
+        runCatching { ContentPass.blocking(com.holysteps.app.HolyStepsApp.instance) }.getOrNull()?.let { c.setRequestProperty("X-HS-Pass", it) }
+    }
 }
 
 const val TRAINER_CATALOG_URL = "https://holysteps.org/holysteps/api/trainer-media"

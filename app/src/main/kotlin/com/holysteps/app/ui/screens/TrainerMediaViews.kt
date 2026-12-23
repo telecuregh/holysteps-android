@@ -301,10 +301,11 @@ private object TrainerLoops {
     fun cached(ctx: Context, url: String): File? = File(dir(ctx), name(url)).takeIf { it.exists() && it.length() > 0 }
 
     /** The clip on the phone, downloading it first if needed; null when the server has none for this move (asked again later). */
-    suspend fun load(ctx: Context, rawUrl: String): File? = withContext(Dispatchers.IO) {
+    suspend fun load(ctx: Context, rawUrl: String, retry: Boolean = false): File? = withContext(Dispatchers.IO) {
         val url = safeMediaUrl(rawUrl, video = true)
         if (url.isEmpty()) return@withContext null
         cached(ctx, url)?.let { it.setLastModified(System.currentTimeMillis()); return@withContext it }
+        if (retry) missing.remove(url)
         missing[url]?.let { if (System.currentTimeMillis() - it < RETRY_MS) return@withContext null }
         gates.getOrPut(url) { Mutex() }.withLock {
             // Someone else may have finished this very clip while we waited our turn.
@@ -351,14 +352,15 @@ fun TrainerMotion(photoUrl: String?, animate: Boolean, modifier: Modifier = Modi
     // null = still looking, false = the server has no clip for this move, true = playable file in [file]
     var file by remember(loopUrl) { mutableStateOf(cachedNow) }
     var looked by remember(loopUrl) { mutableStateOf(cachedNow != null || loopUrl == null) }
-    androidx.compose.runtime.LaunchedEffect(loopUrl) {
-        if (loopUrl != null && cachedNow == null) { file = TrainerLoops.load(ctx, loopUrl); looked = true }
+    var retry by remember(loopUrl) { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(loopUrl, retry) {
+        if (loopUrl != null && (cachedNow == null || retry > 0)) { file = TrainerLoops.load(ctx, loopUrl, retry > 0); looked = true }
     }
     val photo by produceState<ImageBitmap?>(null, photoUrl) { value = photoUrl?.let { TrainerImages.load(ctx, it)?.asImageBitmap() } }
     Box(modifier, contentAlignment = Alignment.Center) {
         val f = file
         if (f != null) {
-            var failed by remember(f) { mutableStateOf(false) }
+            var failed by remember(f, retry) { mutableStateOf(false) }
             if (!failed) {
                 // The clip's own picture sits under it until its first frame is drawn, so there is never an empty frame.
                 LoopingClip(f, animate, Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)), contentDescription, photo) { broken ->
@@ -383,7 +385,8 @@ fun TrainerMotion(photoUrl: String?, animate: Boolean, modifier: Modifier = Modi
             Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(contentDescription ?: "Your trainer", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(6.dp))
-                Text("Your trainer's video shows when you're back online.", color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                Text("Couldn’t load the training video.", color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                TextButton(onClick = { file = null; looked = false; retry++ }) { Text("Try again") }
             }
         } else {
             figure(Modifier.fillMaxSize())
