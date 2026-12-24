@@ -53,6 +53,28 @@ class VisionBookTest {
         assertEquals(old.copy(category="Personal",metric="Manual"),VisionGoal.from(old.json()))
     }
 
+    @Test fun guidedActions() {
+        val g=VisionGoal(2027,title="Buy my first home",pending=true)
+        val actions=g.suggestedActions
+        assertEquals(4,actions.size)
+        assertTrue(actions.first().contains("home"))
+        val started=g.toggleAction(actions.first())
+        assertFalse(started.pending)
+        assertEquals(0,started.progress(0))
+        val revised=started.editAction(actions.first(),"Compare neighborhoods").editAction(null,"Check bus routes")
+        assertEquals(revised,VisionGoal.from(revised.json()))
+        assertEquals(revised,revised.editAction(null,"Check bus routes"))
+        assertTrue("Compare neighborhoods" in revised.guideChecks)
+        assertTrue(revised.editAction("Compare neighborhoods","").guideChecks.isEmpty())
+        val complete=actions.fold(g){goal,item->goal.toggleAction(item)}
+        assertEquals(4,complete.guideChecks.size)
+        assertFalse(complete.finished)
+        assertEquals(4,complete.nextYear().guideChecks.size)
+        val hidden=actions.fold(g){goal,item->goal.editAction(item,"")}
+        assertTrue(VisionGoal.from(hidden.json()).suggestedActions.isEmpty())
+        assertTrue(g.copy(title="Learn Spanish").suggestedActions.any { it.contains("phrases") })
+    }
+
     @Test fun goalIdeas() {
         val goal=VisionGoal(2027,title="Buy my first home")
         assertTrue(goal.ideas(false,"2027-01-01").first().contains("neighborhoods"))

@@ -10,7 +10,8 @@ internal data class VisionGoal(
     val photo: String = "", val memory: String = "", val metric: String = "Manual",
     val target: Int = 30, val milestones: List<String> = emptyList(),
     val checked: Set<String> = emptySet(), val finished: Boolean = false, val origin: String = "", val route: VisionRoute? = null, val due:String = "",
-    val pending:Boolean=false, val achievedOn:String=""
+    val pending:Boolean=false, val achievedOn:String="",
+    val guide:List<String>?=null, val guideChecks:Set<String> = emptySet()
 ) {
     val total get() = if (metric == "Manual") milestones.size.coerceAtLeast(1) else target.coerceAtLeast(1)
     fun progress(recorded: Int) = when {
@@ -42,6 +43,48 @@ internal data class VisionGoal(
             ?: listOf("Set aside ten minutes today to begin. What could you do with what you already have?", "Choose someone who has done this before and ask what helped them get started.", "Picture what finishing would look like. Write down one sign that you’re getting closer.")
         return if(due.isNotEmpty() && due<today)result+"Your date has passed. Keep what you’ve done and pick a date that fits your life now." else result
     }
+    val suggestedActions:List<String> get() {
+        guide?.let { return it }
+        val words=title.lowercase().split(Regex("[^a-z]+")).toSet()
+        val groups=listOf(
+            "save savings emergency debt finances financial budget money".split(" ") to listOf("Write down your target and what you already have.", "Work out what you can set aside each payday.", "Make your first contribution and note the balance.", "Compare the balance with your target each month."),
+            "home house mortgage condo apartment property".split(" ") to listOf("List three things your new home must have.", "Compare two neighborhoods and typical prices.", "Estimate the full cost, including moving and repairs.", "Arrange a viewing and check it against your list."),
+            "business startup shop brand launch customers sales company".split(" ") to listOf("Describe who you want to help and what they need.", "Talk to three potential customers.", "Show them a small sample of your product or service.", "Use their feedback to improve your first offer."),
+            "career job promotion interview resume salary".split(" ") to listOf("Find two roles you would like to have.", "Choose one skill they both require and practice it.", "Update your résumé with a result that shows that skill.", "Apply or ask for a conversation about the role."),
+            "trip travel holiday vacation passport flight paris japan abroad".split(" ") to listOf("Choose a destination and two possible dates.", "Check travel documents and entry requirements.", "Compare transport, accommodation and daily costs.", "Confirm your dates and make a packing list."),
+            "spanish french italian language german speak".split(" ") to listOf("Choose a conversation you want to have.", "Learn five phrases for that conversation.", "Practice them out loud with a recording or a friend.", "Try the conversation without reading your notes."),
+            "education degree exam study studying course school college certificate learn".split(" ") to listOf("Choose one skill you want to demonstrate.", "Find a lesson and schedule a short practice session.", "Try a practice exercise without help.", "Check the result and revisit the hardest part."),
+            "reading read books book".split(" ") to listOf("Pick a book you want to finish.", "Choose a regular reading time and place.", "Read the first few pages and mark your place.", "Return at your chosen time and note one idea you learned."),
+            "fitness run running race walking walk marathon gym exercise health".split(" ") to listOf("Choose a comfortable activity and a realistic goal.", "Pick a time and prepare your gear.", "Try a short session at an easy pace.", "Note how it felt and plan your next session."),
+            "family friends marriage relationships children partner parents".split(" ") to listOf("Choose someone you want to spend time with.", "Ask what they would enjoy doing together.", "Pick a time that works for both of you.", "Afterward, decide when to meet again."),
+            "wellness confidence peace rest stress sleep".split(" ") to listOf("Notice one time of day that feels rushed.", "Choose one small change that could make it calmer.", "Try the change for a few days.", "Write down what helped and what you want to keep."),
+            "car vehicle driving".split(" ") to listOf("Decide what you need for your everyday journeys.", "Compare two options including insurance and upkeep.", "Check condition and history before committing.", "Review the full cost against your budget."),
+            "write writing novel art music create painting draw".split(" ") to listOf("Describe the finished piece in one sentence.", "Make a rough first draft or sketch.", "Ask a trusted person for feedback.", "Review the feedback and finish your next version."),
+        )
+        return groups.firstOrNull { it.first.any(words::contains) }?.second
+            ?: groups.firstOrNull { category.lowercase() in it.first }?.second
+            ?: listOf("Describe what finishing this goal would look like.","Choose one thing you can do in ten minutes.","Set aside time and give it a try.","Write down what worked and decide what to do next.")
+    }
+    fun toggleAction(item:String):VisionGoal {
+        val actions=suggestedActions
+        if(item !in actions) return this
+        val checks=if(item in guideChecks)guideChecks-item else guideChecks+item
+        return copy(guide=actions,guideChecks=checks,pending=pending && checks.isEmpty())
+    }
+    fun editAction(old:String?,text:String):VisionGoal {
+        val items=suggestedActions.toMutableList()
+        val clean=text.trim()
+        if(clean in items) return this
+        val checks=guideChecks.toMutableSet()
+        if(old!=null && old in items){
+            val wasChecked=checks.remove(old)
+            if(clean.isEmpty())items.remove(old) else {
+                items[items.indexOf(old)]=clean
+                if(wasChecked)checks.add(clean)
+            }
+        }else if(clean.isNotEmpty()) items.add(clean)
+        return copy(guide=items,guideChecks=checks)
+    }
     fun marked(complete:Boolean, today:String) = copy(finished=complete, pending=false, achievedOn=if(complete)today else "",
         checked=if(!complete && milestones.isNotEmpty() && checked.containsAll(milestones))checked-milestones.last() else checked)
     fun nextYear() = copy(year = year + 1, id = UUID.randomUUID().toString(), origin = id, due = "", achievedOn = "",
@@ -52,6 +95,7 @@ internal data class VisionGoal(
         .put("inspiration",inspiration).put("photo",photo).put("memory",memory).put("metric",metric)
         .put("target",target).put("milestones",JSONArray(milestones)).put("checked",JSONArray(checked))
         .put("finished",finished).put("origin",origin).put("due",due).put("pending",pending).put("achievedOn",achievedOn).put("route",route?.json())
+        .put("guide",guide?.let { JSONArray(it) }).put("guideChecks",JSONArray(guideChecks))
 
     companion object {
         val categories = listOf("Personal","Health","Family","Career","Finances","Education","Business","Travel","Relationships","Lifestyle","Wellness","Custom")
@@ -60,7 +104,9 @@ internal data class VisionGoal(
             fun list(k: String) = o.getJSONArray(k).let { a -> List(a.length()) { a.getString(it) } }
             return VisionGoal(o.getInt("year"),o.getString("id"),o.getString("title"),o.getString("category").takeIf { it in categories } ?: "Personal",
                 o.getString("inspiration"),o.getString("photo"),o.getString("memory"),o.getString("metric").takeIf { it in metrics } ?: "Manual",
-                o.getInt("target"),list("milestones"),list("checked").toSet(),o.getBoolean("finished"),o.getString("origin"),o.optJSONObject("route")?.let { VisionRoute.from(it) },o.optString("due",""),o.optBoolean("pending",false),o.optString("achievedOn",""))
+                o.getInt("target"),list("milestones"),list("checked").toSet(),o.getBoolean("finished"),o.getString("origin"),o.optJSONObject("route")?.let { VisionRoute.from(it) },o.optString("due",""),o.optBoolean("pending",false),o.optString("achievedOn",""),
+                if(o.has("guide")) list("guide") else null,
+                if(o.has("guideChecks")) list("guideChecks").toSet() else emptySet())
         }
     }
 }

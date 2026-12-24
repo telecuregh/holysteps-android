@@ -5,6 +5,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.ContentScale
 import com.holysteps.app.R
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -142,6 +145,9 @@ internal fun VisionBoardHome(state: AppState) {
                         LazyColumn(Modifier.fillMaxWidth(),contentPadding=PaddingValues(bottom=28.dp),
                             verticalArrangement=Arrangement.spacedBy(14.dp)) {
                             if(selected!=null) {
+                                if(selected.milestones.isEmpty() && (!selected.finished || selected.guide!=null)) {
+                                    item { VisionActions(selected){save(data.put(it))} }
+                                }
                                 item { VisionIdeaCard(selected,progress(selected)>=selected.total) }
                                 item { VisionTile(selected,progress(selected),data.goals.any { it.origin==selected.id },
                                     {save(data.put(it))},{edit=selected},{removing=selected}) }
@@ -490,7 +496,7 @@ private fun symbol(c:String)=categorySymbols.getOrNull(VisionGoal.categories.ind
             },modifier=Modifier.weight(1f),shape=RoundedCornerShape(10.dp),contentPadding=PaddingValues(6.dp)){
                 Text(if(done)"Reopen" else "✓ Mark complete",fontSize=13.sp)
             }
-            TextButton(onClick=details,modifier=Modifier.weight(1f)){Text("View Details")}
+            TextButton(onClick=details,modifier=Modifier.weight(1f)){Text(if(done)"View Details" else "View steps")}
         }
     }
 }
@@ -543,4 +549,48 @@ private fun symbol(c:String)=categorySymbols.getOrNull(VisionGoal.categories.ind
         Text(ideas[(day.dayOfYear-1+index)%ideas.size])
         TextButton(onClick={index=(index+1)%ideas.size}){Text("Another idea")}
     }
+}
+
+@Composable private fun VisionActions(goal:VisionGoal,save:(VisionGoal)->Unit) {
+    var editing by remember(goal.id) { mutableStateOf(false) }
+    var original by remember(goal.id) { mutableStateOf<String?>(null) }
+    var draft by remember(goal.id) { mutableStateOf("") }
+    fun edit(item:String?) { original=item; draft=item.orEmpty(); editing=true }
+    val actions=remember(goal.title,goal.category,goal.guide) { goal.suggestedActions }
+    val checks=goal.guideChecks
+    val next=actions.firstOrNull { it !in checks }
+    VisionPanel {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text("How to get there",fontSize=18.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+            Text("${checks.size} of ${actions.size}",color=purpleBoard,fontWeight=FontWeight.Bold)
+        }
+        if(actions.isNotEmpty())LinearProgressIndicator(progress={checks.size.toFloat()/actions.size},color=greenBoard,modifier=Modifier.fillMaxWidth())
+        actions.forEach { item ->
+            val checked=item in checks
+            var menu by remember(item) { mutableStateOf(false) }
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).heightIn(min=48.dp).toggleable(value=checked,role=androidx.compose.ui.semantics.Role.Checkbox,onValueChange={save(goal.toggleAction(item))}),
+                    verticalAlignment=Alignment.CenterVertically) {
+                    Checkbox(checked,null)
+                    Column(Modifier.padding(start=10.dp)) {
+                        if(item==next) Text("UP NEXT",color=purpleBoard,fontSize=11.sp,fontWeight=FontWeight.Bold)
+                        Text(item,textDecoration=if(checked) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
+                    }
+                }
+                Box {
+                    TextButton(onClick={menu=true},modifier=Modifier.semantics { contentDescription="Edit or remove $item" }) {Text("•••")}
+                    DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                        DropdownMenuItem(text={Text("Edit")},onClick={menu=false;edit(item)})
+                        DropdownMenuItem(text={Text("Remove")},onClick={menu=false;save(goal.editAction(item,""))})
+                    }
+                }
+            }
+        }
+        if(next==null && actions.isNotEmpty() && !goal.finished) Text("You finished your plan. Mark the goal complete when you reach it, or add another step.")
+        TextButton(onClick={edit(null)}) { Text("+  Add a step") }
+    }
+    if(editing) AlertDialog(onDismissRequest={editing=false},title={Text(if(original==null)"Add a step" else "Edit step")},
+        text={OutlinedTextField(draft,{draft=it},label={Text("What will you do?")},isError=draft.trim()!=original && draft.trim() in actions)},
+        confirmButton={TextButton(enabled=draft.isNotBlank() && draft.trim() !in actions,onClick={save(goal.editAction(original,draft));editing=false}){Text("Save")}},
+        dismissButton={TextButton(onClick={editing=false}){Text("Cancel")}})
 }
