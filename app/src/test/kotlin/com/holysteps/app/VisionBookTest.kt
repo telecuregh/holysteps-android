@@ -53,6 +53,32 @@ class VisionBookTest {
         assertEquals(old.copy(category="Personal",metric="Manual"),VisionGoal.from(old.json()))
     }
 
+    @Test fun goalIdeas() {
+        val goal=VisionGoal(2027,title="Buy my first home")
+        assertTrue(goal.ideas(false,"2027-01-01").first().contains("neighborhoods"))
+        assertTrue(goal.copy(title="Study Spanish").ideas(false,"2027-01-01").first().contains("phrase"))
+        assertTrue(goal.copy(title="My goal",category="Career").ideas(false,"2027-01-01").first().contains("job"))
+        assertTrue(goal.ideas(true,"2027-01-01").first().contains("lesson"))
+        assertTrue(goal.copy(due="2027-01-01").ideas(false,"2027-01-02").last().contains("date has passed"))
+    }
+
+    @Test fun titleOnlyBoard() {
+        val goal=VisionGoal(2027,title="Travel",pending=true)
+        assertTrue(goal.milestones.isEmpty())
+        assertNull(goal.route)
+        assertEquals(0,goal.progress(0))
+        val dated=goal.copy(due="2027-12-14",memory="A note")
+        val achieved=dated.marked(true,"2027-11-12")
+        assertFalse(achieved.pending)
+        assertEquals(achieved.total,achieved.progress(0))
+        assertEquals(achieved,VisionGoal.from(achieved.json()))
+        assertEquals("",achieved.marked(false,"2027-11-13").achievedOn)
+        assertEquals("",achieved.nextYear().due)
+        assertEquals("",achieved.nextYear().achievedOn)
+        val old=goal.json().apply { remove("pending");remove("due");remove("achievedOn") }
+        assertEquals(goal.copy(pending=false),VisionGoal.from(old))
+    }
+
     @Test fun privateBoardDoesNotTravelWithWebLink() {
         val source = JSONObject().put("shared",JSONObject().put(VisionBook.FILE,"private"))
         assertFalse(LinkPayload.forComputer(source).getJSONObject("shared").has(VisionBook.FILE))

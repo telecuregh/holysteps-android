@@ -1,5 +1,10 @@
 package com.holysteps.app.ui.screens
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.ContentScale
+import com.holysteps.app.R
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -12,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -90,7 +96,7 @@ internal fun VisionBoardHome(state: AppState) {
         goals.isEmpty() -> "What would you love to look back on this year?"
         first?.route != null -> name + first.route.action(first.target,year,java.time.LocalDate.now())
         next == null -> name + "you did it! What do you want to remember?"
-        else -> name + "one small step for today could be “$next”."
+        else -> (if(first?.pending==true) "Pending · " else "In progress · ")+next
     }
     val summary: @Composable () -> Unit = {
         GlassCard(Modifier.fillMaxWidth(), warm = true) {
@@ -108,40 +114,80 @@ internal fun VisionBoardHome(state: AppState) {
     if (!open) Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).clickable {
         year = current; reflection = data.reflections[current].orEmpty(); open = true
     }) { summary() }
+    var section by remember { mutableIntStateOf(0) }
+    var filter by remember { mutableIntStateOf(0) }
+    var detail by remember { mutableStateOf<String?>(null) }
     if (open) {
-        fun close() { if (note()) open = false }
+        val selected = goals.find { it.id == detail }
+        fun close() { if (selected != null) detail=null else if(note()) { open=false;section=0;filter=0 } }
         Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.fillMaxSize(), color = BgSurface, contentColor = TextPrimary) {
-                Column(Modifier.safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.widthIn(max = 680.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { select(year-1) }, enabled = year > 1900) { Text("‹ ${year-1}") }
-                        TextButton(onClick = { select(current) }) { Text("This year") }
-                        TextButton(onClick = { select(year+1) }, enabled = year < 9999) { Text("${year+1} ›") }
+            VisionTheme {
+                Column(Modifier.safeDrawingPadding().imePadding().widthIn(max=680.dp).fillMaxSize()) {
+                    Row(modifier=Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        TextButton(onClick={close()}) { Text(if(selected==null) "Done" else "‹ Back") }
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { close() }) { Text("Done") }
+                        if(selected != null) Text("Goal Details",fontWeight=FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        if(selected == null) {
+                            TextButton(onClick={select(current)}) { Text("This year") }
+                            TextButton(onClick={
+                                val intent=android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                    .putExtra(android.content.Intent.EXTRA_TEXT,goals.joinToString("\n"){it.title})
+                                runCatching { ctx.startActivity(android.content.Intent.createChooser(intent,"Share goal titles")) }
+                                    .onFailure {warn("No sharing app available.")}
+                            },enabled=goals.isNotEmpty()){ Text("Share titles") }
+                        } else TextButton(onClick={edit=selected}){Text("Edit")}
                     }
-                    LazyColumn(Modifier.widthIn(max = 680.dp).fillMaxWidth(), contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        item { summary() }
-                        item { Button(onClick = { edit = VisionGoal(year,metric="Roadmap",route=VisionRoute()) }, modifier = Modifier.fillMaxWidth()) { Text("+  Add a vision") } }
-                        items(goals, key = { it.id }) { g ->
-                            VisionTile(g, progress(g), data.goals.any { it.origin == g.id },
-                                { save(data.put(it)) }, { edit = g }, { removing = g })
-                        }
-                        if (goals.isNotEmpty() || year in data.reflections) item {
-                            OutlinedTextField(reflection, { reflection = it }, label = { Text("$year reflection") },
-                                placeholder = { Text("What changed in you this year?") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                            TextButton(onClick = { note() }, enabled = reflection != data.reflections[year].orEmpty()) { Text("Save reflection") }
+                    key(section,year,detail) {
+                        LazyColumn(Modifier.fillMaxWidth(),contentPadding=PaddingValues(bottom=28.dp),
+                            verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                            if(selected!=null) {
+                                item { VisionIdeaCard(selected,progress(selected)>=selected.total) }
+                                item { VisionTile(selected,progress(selected),data.goals.any { it.origin==selected.id },
+                                    {save(data.put(it))},{edit=selected},{removing=selected}) }
+                            } else {
+                                item { VisionHeader(year,section,{section=it},{select(it)}) }
+                                if(section==0) item { VisionCollage(goals){detail=it.id} }
+                                if(section==1) item {
+                                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                        listOf("All (${goals.size})","In progress","Achieved","Pending").forEachIndexed { i,label ->
+                                            FilterChip(selected=filter==i,onClick={filter=i},label={Text(label,fontSize=12.sp)})
+                                        }
+                                    }
+                                }
+                                if(section==2) item { VisionReport(goals,::progress) }
+                                if(section==3) item {
+                                    VisionPanel {
+                                        Text("My highlights",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                                        OutlinedTextField(reflection,{reflection=it},label={Text("What are you proud of this year?")},minLines=3,modifier=Modifier.fillMaxWidth())
+                                        Button(onClick={note()}){Text("Save reflection")}
+                                    }
+                                }
+                                if(section<2) item {
+                                    VisionPrimary("+  Create New Goal") { edit=VisionGoal(year,pending=true) }
+                                }
+                                if(section==0 && first!=null) item { VisionIdeaCard(first,false) }
+                                val shown=goals.filter {
+                                    val done=progress(it)>=it.total
+                                    val status=if(done) 2 else if(it.pending) 3 else 1
+                                    section==0 || (section==1 && (filter==0 || filter==status)) || (section==3 && (done || it.memory.isNotBlank()))
+                                }
+                                items(shown,key={it.id}) { g ->
+                                    VisionPreview(g,progress(g),{detail=g.id},{save(data.put(it))})
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
-    edit?.let { draft -> VisionEditor(draft, { edit = null }) { if (save(data.put(it))) edit = null } }
+    edit?.let { draft -> VisionEditor(draft, data.goals.none { it.id==draft.id }, {edit=null}) {
+        if(save(data.put(it))) { edit=null;filter=0 }
+    } }
     removing?.let { g ->
         AlertDialog(onDismissRequest = { removing = null }, title = { Text("Delete this vision?") }, text = { Text(g.title) },
-            confirmButton = { TextButton(onClick = { if (save(data.copy(goals = data.goals - g))) removing = null }) { Text("Delete") } },
+            confirmButton = { TextButton(onClick = { if (save(data.copy(goals = data.goals - g))) { removing = null; detail = null } }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } })
     }
 }
@@ -149,34 +195,41 @@ internal fun VisionBoardHome(state: AppState) {
 @Composable
 private fun VisionTile(g: VisionGoal, value: Int, copied: Boolean, save: (VisionGoal) -> Unit, edit: () -> Unit, remove: () -> Unit) {
     val done = value >= g.total
-    GlassCard(Modifier.fillMaxWidth()) {
+    VisionPanel {
         VisionPhoto(g.photo)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(g.category.uppercase(), color = GoldText, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            Text(g.category.uppercase(), color = purpleBoard, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
             TextButton(onClick = edit) { Text("Edit") }
             TextButton(onClick = remove) { Text("Delete") }
         }
-        Text(g.title, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-        if (g.inspiration.isNotBlank()) Text(g.inspiration, color = TextSecondary, modifier = Modifier.padding(top = 8.dp))
+        if(g.due.isNotEmpty()) Text("Target date · "+g.due)
+        Text(g.title, color = inkBoard, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+        if (g.inspiration.isNotBlank()) Text(g.inspiration, color = inkBoard, modifier = Modifier.padding(top = 8.dp))
         val fraction by androidx.compose.animation.core.animateFloatAsState((value.toFloat()/g.total).coerceIn(0f,1f),label="Goal progress")
         LinearProgressIndicator(progress = { fraction },
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), color = if (done) GreenPrimary else GoldPrimary)
-        Text("$value / ${g.total} · " + (if (g.metric == "Manual") "Milestones" else g.route?.unit ?: g.metric) +
-            (if (done) " · Achieved!" else ""), color = GoldText)
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), color = if (done) greenBoard else purpleBoard)
+        if(g.total>1) Text("$value / ${g.total} · " + (if (g.metric == "Manual") "Milestones" else g.route?.unit ?: g.metric) +
+            (if (done) " · Achieved!" else ""), color = purpleBoard)
         g.route?.let { VisionGuide(g,it,save) }
+        if(g.route==null && !done) VisionReminder()
         g.milestones.forEach { m ->
             val checked = m in g.checked
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
                 save(g.copy(checked = if (checked) g.checked - m else g.checked + m, finished = false))
             }, verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked, null); Spacer(Modifier.width(10.dp)); Text(m, color = TextPrimary)
+                Checkbox(checked, null); Spacer(Modifier.width(10.dp)); Text(m, color = inkBoard)
             }
         }
-        if (g.metric == "Manual" && g.milestones.isEmpty()) OutlinedButton(onClick = { save(g.copy(finished = !done)) }) {
+        if (g.metric == "Manual" && g.milestones.isEmpty()) OutlinedButton(onClick = { save(g.marked(!done,todayString())) }) {
             Text(if (done) "Reopen vision" else "Mark achieved")
         }
-        if (g.memory.isNotBlank()) Text("My story\n${g.memory}", modifier = Modifier.padding(vertical = 8.dp), color = TextSecondary)
-        else if (done) TextButton(onClick = edit) { Text("Remember this moment") }
+        if (g.memory.isNotBlank()) Text("My story\n${g.memory}", modifier = Modifier.padding(vertical = 8.dp), color = inkBoard)
+        var note by remember(g.id,g.memory) { mutableStateOf("") }
+        OutlinedTextField(note,{note=it},label={Text("What changed today?")},modifier=Modifier.fillMaxWidth())
+        TextButton(enabled=note.isNotBlank(),onClick={
+            val entry=todayString()+"  ·  "+note.trim()
+            save(g.copy(memory=listOf(entry,g.memory).filter { it.isNotEmpty() }.joinToString("\n\n")))
+        }){ Text("Add reflection") }
         if (!done && g.year < 9999) TextButton(onClick = { save(g.nextYear()) }, enabled = !copied) {
             Text((if (copied) "Carried to " else "Carry forward to ") + (g.year + 1))
         }
@@ -184,24 +237,8 @@ private fun VisionTile(g: VisionGoal, value: Int, copied: Boolean, save: (Vision
 }
 
 @Composable
-private fun VisionChoice(label: String, value: String, choices: List<String>, select: (String) -> Unit) {
-    var show by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { show = true }) { Text("$label · $value  ▾") }
-        DropdownMenu(show, { show = false }) {
-            choices.forEach { c -> DropdownMenuItem(text = { Text(c) }, onClick = { select(c); show = false }) }
-        }
-    }
-}
-
-@Composable
-private fun VisionEditor(initial: VisionGoal, close: () -> Unit, save: (VisionGoal) -> Unit) {
+private fun VisionEditor(initial: VisionGoal, isNew:Boolean, close: () -> Unit, save: (VisionGoal) -> Unit) {
     var goal by remember { mutableStateOf(initial) }
-    var lines by remember { mutableStateOf(initial.milestones.joinToString("\n")) }
-    var target by remember { mutableStateOf(initial.target.toString()) }
-    var start by remember { mutableStateOf((initial.route?.start ?: 0).toString()) }
-    var options by remember { mutableStateOf(false) }
-    val validRoute = goal.route?.let { start.toIntOrNull()!=null && it.amount <= (target.toIntOrNull() ?: 0) } ?: true
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     var busy by remember { mutableStateOf(false) }
@@ -214,53 +251,54 @@ private fun VisionEditor(initial: VisionGoal, close: () -> Unit, save: (VisionGo
             busy = false
         }
     }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = BgSurface, contentColor = TextPrimary) {
-            Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = close) { Text("Cancel") }
-                    Text("My vision · ${goal.year}", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                    Button(enabled = validRoute && !busy && goal.title.isNotBlank() && (goal.metric == "Manual" || (target.toIntOrNull() ?: 0) in 1..100000000),
-                        onClick = {
-                            val ms = lines.lines().map { it.trim() }.filter { it.isNotBlank() }.distinct()
-                            save(goal.copy(title = goal.title.trim(), milestones = ms, checked = goal.checked.intersect(ms.toSet()),
-                                finished = goal.finished && ms.isEmpty() && goal.metric == "Manual", target = target.toIntOrNull() ?: 30))
-                        }) { Text("Save") }
+    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+        VisionTheme {
+            Column(Modifier.safeDrawingPadding().imePadding().widthIn(max=640.dp).fillMaxSize()) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    TextButton(onClick=close){Text("Cancel")}
+                    Text(if(isNew)"Create a New Goal" else "Edit Goal",fontWeight=FontWeight.Bold,fontSize=19.sp)
                 }
-                OutlinedTextField(goal.title, { goal = goal.copy(title = it) }, label = { Text("What would you like to achieve?") }, modifier = Modifier.fillMaxWidth())
-                goal.route?.let { r ->
-                    if (r.entries.isEmpty()) VisionChoice("Measure",r.unit,VisionRoute.units) { goal=goal.copy(route=r.copy(unit=it)) }
-                    OutlinedTextField(target,{target=it.filter(Char::isDigit).take(9)}, label={Text("Target · ${r.unit}")},
-                        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,modifier=Modifier.fillMaxWidth())
-                    val months = java.time.Month.values().map { it.getDisplayName(java.time.format.TextStyle.FULL,java.util.Locale.getDefault()) }
-                    VisionChoice("Finish by",months[r.month-1],months) { goal=goal.copy(route=r.copy(month=months.indexOf(it)+1)) }
-                    OutlinedTextField(start,{ start=it.filter(Char::isDigit).take(9);goal=goal.copy(route=r.copy(start=start.toIntOrNull() ?: 0)) },
-                        label={Text("Starting amount")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,modifier=Modifier.fillMaxWidth())
-                    val t=target.toIntOrNull() ?: 0
-                    Text(if(validRoute && t in 1..100000000) r.action(t,goal.year,java.time.LocalDate.now())
-                        else "Use a positive target up to 100 million and a starting amount within your goal.",color=TextSecondary)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+                    Text("What do you want to achieve?",fontWeight=FontWeight.Bold,fontSize=18.sp)
+                    OutlinedTextField(goal.title,{goal=goal.copy(title=it)},placeholder={Text("Buy my first home")},modifier=Modifier.fillMaxWidth())
+                    Row {
+                        TextButton(onClick={picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))},enabled=!busy){
+                            Text(if(goal.photo.isEmpty())"+ Add photo" else "Change photo")
+                        }
+                        if(goal.photo.isNotEmpty()) TextButton(onClick={goal=goal.copy(photo="")}){Text("Remove photo")}
+                    }
+                    VisionPhoto(goal.photo)
+                    Text("Category · Optional",fontWeight=FontWeight.Bold)
+                    VisionGoal.categories.chunked(4).forEach { row ->
+                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            row.forEach { category ->
+                                Surface(onClick={goal=goal.copy(category=category)},modifier=Modifier.weight(1f),shape=RoundedCornerShape(10.dp),color=Color.White,
+                                    border=androidx.compose.foundation.BorderStroke(1.dp,if(goal.category==category)purpleBoard else inkBoard.copy(alpha=.12f))) {
+                                    Column(Modifier.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                        Text(symbol(category),fontSize=22.sp)
+                                        Text(category,fontSize=12.sp,fontWeight=FontWeight.SemiBold,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                                    }
+                                }
+                            }
+                            repeat(4-row.size){Spacer(Modifier.weight(1f))}
+                        }
+                    }
+                    OutlinedTextField(goal.inspiration,{goal=goal.copy(inspiration=it)},label={Text("Why this matters to me (optional)")},modifier=Modifier.fillMaxWidth())
+                    Row {
+                        TextButton(onClick={
+                            val day=runCatching { java.time.LocalDate.parse(goal.due) }.getOrDefault(java.time.LocalDate.of(goal.year,12,31))
+                            fun millis(m:Int,d:Int)=java.util.Calendar.getInstance().apply { clear();set(goal.year,m,d) }.timeInMillis
+                            android.app.DatePickerDialog(ctx,{_,y,m,d->goal=goal.copy(due=java.time.LocalDate.of(y,m+1,d).toString())},goal.year,day.monthValue-1,day.dayOfMonth).apply {
+                                datePicker.minDate=millis(0,1)
+                                datePicker.maxDate=millis(11,31)
+                            }.show()
+                        }){Text(goal.due.ifEmpty { "+ Add target date" })}
+                        if(goal.due.isNotEmpty()) TextButton(onClick={goal=goal.copy(due="")}){Text("Remove date")}
+                    }
+                    if(!isNew) OutlinedTextField(goal.memory,{goal=goal.copy(memory=it)},label={Text("Notes")},modifier=Modifier.fillMaxWidth())
                 }
-                TextButton(onClick={ options=!options }) {Text(if(options) "Personalize your goal  ▴" else "Personalize your goal  ▾")}
-                if(options) {
-                VisionChoice("Category",goal.category,VisionGoal.categories) { goal = goal.copy(category = it) }
-                OutlinedTextField(goal.inspiration, { goal = goal.copy(inspiration = it) }, label = { Text("Why this matters to me") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                VisionPhoto(goal.photo)
-                Row {
-                    TextButton(onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }, enabled = !busy) { Text(if (busy) "Preparing…" else "Choose photo") }
-                    if (goal.photo.isNotEmpty()) TextButton(onClick = { goal = goal.copy(photo = "") }) { Text("Remove photo") }
-                }
-                if(goal.route?.entries?.isEmpty()!=false) VisionChoice("Tracking",goal.metric,VisionGoal.metrics) {
-                    goal=goal.copy(metric=it,route=if(it=="Roadmap") goal.route ?: VisionRoute(start=start.toIntOrNull() ?: 0) else null)
-                }
-                if (goal.route == null && goal.metric != "Manual") {
-                    OutlinedTextField(target, { target = it.filter(Char::isDigit).take(9) }, label = { Text("Target") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                    Text("Counts recorded activity in this calendar year. Milestones are extra reminders.", color = TextSecondary)
-                }
-                OutlinedTextField(lines, { lines = it }, label = { Text("Optional steps, one per line") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(goal.memory, { goal = goal.copy(memory = it) }, label = { Text("Reflection") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                }
+                VisionPrimary(if(busy)"Preparing photo…" else "Save Goal",!busy && goal.title.isNotBlank()){ save(goal.copy(title=goal.title.trim())) }
+                Spacer(Modifier.height(14.dp))
             }
         }
     }
@@ -302,18 +340,18 @@ private fun VisionGuide(goal: VisionGoal, route: VisionRoute, save:(VisionGoal)-
     val days=route.days(goal.year,today)
     var amount by remember(goal.id) { mutableStateOf("") }
     var review by remember(goal.id) { mutableStateOf(false) }
-    Column(Modifier.padding(top=12.dp).fillMaxWidth().background(GoldPrimary.copy(alpha=.09f),RoundedCornerShape(16.dp)).padding(14.dp),
+    Column(Modifier.padding(top=12.dp).fillMaxWidth().background(purpleBoard.copy(alpha=.09f),RoundedCornerShape(16.dp)).padding(14.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Text("My Roadmap",color=GoldText,fontWeight=FontWeight.Bold,fontSize=18.sp)
-        Text(route.action(goal.target,goal.year,today),color=TextPrimary)
+        Text("My Roadmap",color=purpleBoard,fontWeight=FontWeight.Bold,fontSize=18.sp)
+        Text(route.action(goal.target,goal.year,today),color=inkBoard)
         if(left>0) {
-            Text("Next milestone  ·  ${route.milestone(goal.target)} of ${goal.target}",color=GoldText,fontWeight=FontWeight.Bold)
+            Text("Next milestone  ·  ${route.milestone(goal.target)} of ${goal.target}",color=purpleBoard,fontWeight=FontWeight.Bold)
             if(days>0) {
                 val date=route.deadline(goal.year).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
-                Text("By $date  ·  $left left",color=TextSecondary)
+                Text("By $date  ·  $left left",color=inkBoard)
                 Text(listOf(7,30).map { minOf(it,days) }.distinct().joinToString("    •    ") {
                     "Next $it days  +${route.pace(goal.target,goal.year,today,it)}"
-                },color=TextSecondary,fontSize=14.sp)
+                },color=inkBoard,fontSize=14.sp)
             }
             if(today.year==goal.year) {
                 val n=amount.toIntOrNull() ?: 0
@@ -331,8 +369,160 @@ private fun VisionGuide(goal: VisionGoal, route: VisionRoute, save:(VisionGoal)-
         if(key in route.entries) TextButton(onClick={save(goal.copy(route=route.copy(entries=route.entries-key)))}) { Text("Undo today’s entries") }
         TextButton(onClick={review=!review}) {Text(if(review) "Weekly review  ▴" else "Weekly review  ▾")}
         if(review) {
-            Text("Last 7 days  +${route.lastWeek(today)}",color=GoldText)
-            Text("What helped this week? Choose one thing to repeat. If your pace feels too fast, edit your deadline.",color=TextSecondary)
+            Text("Last 7 days  +${route.lastWeek(today)}",color=purpleBoard)
+            Text("What helped this week? Choose one thing to repeat. If your pace feels too fast, edit your deadline.",color=inkBoard)
+            VisionReminder()
+        }
+    }
+}
+
+private val inkBoard = Color(0xFF1C103D)
+private val purpleBoard = Color(0xFF6515AB)
+private val greenBoard = Color(0xFF00865A)
+private val paperBoard = Color(0xFFF9F8FD)
+private val categorySymbols=listOf("🎯","❤","👪","💼","💰","🎓","🏢","✈","🤝","🏡","🌿","•••")
+private fun symbol(c:String)=categorySymbols.getOrNull(VisionGoal.categories.indexOf(c)) ?: "🎯"
+
+@Composable private fun VisionTheme(content:@Composable ()->Unit) {
+    MaterialTheme(colorScheme=lightColorScheme(primary=purpleBoard,onPrimary=Color.White,surface=Color.White,onSurface=inkBoard,background=paperBoard,onBackground=inkBoard)) {
+        Surface(Modifier.fillMaxSize(),color=paperBoard,contentColor=inkBoard) {
+            Box(contentAlignment=Alignment.TopCenter) { content() }
+        }
+    }
+}
+
+@Composable private fun VisionPrimary(label:String,enabled:Boolean=true,click:()->Unit) {
+    Button(onClick=click,enabled=enabled,modifier=Modifier.padding(horizontal=16.dp).fillMaxWidth().heightIn(min=52.dp),shape=RoundedCornerShape(13.dp)) {
+        Text(label,fontWeight=FontWeight.Bold,fontSize=17.sp)
+    }
+}
+
+@Composable private fun VisionPanel(content:@Composable ColumnScope.()->Unit) {
+    Surface(Modifier.padding(horizontal=16.dp).fillMaxWidth(),shape=RoundedCornerShape(16.dp),color=Color.White,shadowElevation=2.dp) {
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
+    }
+}
+
+@Composable private fun VisionHeader(year:Int,section:Int,change:(Int)->Unit,select:(Int)->Unit) {
+    Column {
+        Box(contentAlignment=Alignment.TopCenter) {
+            Image(painterResource(R.drawable.vision_sun),null,Modifier.fillMaxWidth().height(172.dp),contentScale=ContentScale.Crop)
+            Column(Modifier.padding(top=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                Text("My Vision Board",fontSize=26.sp,fontWeight=FontWeight.ExtraBold)
+                Text("Vision, Goals & Growth",fontSize=15.sp,fontWeight=FontWeight.Bold)
+            }
+        }
+        Row(Modifier.offset(y=(-22).dp).padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            listOf("My Board","My Goals","Progress","Highlights").forEachIndexed { i,label ->
+                Surface(onClick={change(i)},modifier=Modifier.weight(1f),color=Color.White,shadowElevation=3.dp,
+                    shape=RoundedCornerShape(12.dp),border=if(section==i) androidx.compose.foundation.BorderStroke(1.dp,purpleBoard) else null) {
+                    Column(Modifier.heightIn(min=84.dp).padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                        Text(listOf("🖼","🎯","📊","🏆")[i],fontSize=24.sp)
+                        Text(label,fontWeight=FontWeight.Bold,fontSize=12.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            TextButton(onClick={select(year-1)},enabled=year>1900){Text("‹",fontSize=24.sp)}
+            Text("My $year "+listOf("Vision","Goals","Progress","Highlights")[section],fontWeight=FontWeight.Bold,fontSize=21.sp)
+            TextButton(onClick={select(year+1)},enabled=year<9999){Text("›",fontSize=24.sp)}
+        }
+    }
+}
+
+@Composable private fun VisionCollage(goals:List<VisionGoal>,select:(VisionGoal)->Unit) {
+    val photos=goals.filter { it.photo.isNotEmpty() }
+    val images=listOf(R.drawable.vision_0,R.drawable.vision_1,R.drawable.vision_2,R.drawable.vision_3,R.drawable.vision_4,R.drawable.vision_5)
+    Column(Modifier.padding(horizontal=18.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        repeat(maxOf(2,(photos.size+2)/3)) { row ->
+            Row {
+                repeat(3) { col ->
+                    val i=row*3+col
+                    val g=photos.getOrNull(i)
+                    Box(Modifier.weight(1f).aspectRatio(1.1f).rotate(if(i%2==0) -3f else 3f).background(Color.White)
+                        .padding(2.dp).clip(RoundedCornerShape(2.dp)).clickable(enabled=g!=null){g?.let(select)}) {
+                        val bmp=remember(g?.photo) { g?.let { runCatching {
+                            val b=Base64.decode(it.photo,Base64.NO_WRAP)
+                            BitmapFactory.decodeByteArray(b,0,b.size)?.asImageBitmap()
+                        }.getOrNull() } }
+                        if(bmp!=null) Image(bmp,g?.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                        else Image(painterResource(images[i%6]),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                    }
+                }
+            }
+        }
+        Text(goals.map { it.category }.distinct().joinToString("  •  ").ifBlank { "What do you want to achieve?" },
+            modifier=Modifier.padding(top=14.dp),fontStyle=androidx.compose.ui.text.font.FontStyle.Italic,fontWeight=FontWeight.SemiBold)
+    }
+}
+
+@Composable private fun VisionPreview(g:VisionGoal,value:Int,details:()->Unit,change:(VisionGoal)->Unit) {
+    val done=value>=g.total
+    VisionPanel {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text(symbol(g.category),fontSize=24.sp)
+            Column(Modifier.weight(1f).padding(horizontal=10.dp)){
+                Text(g.title,fontWeight=FontWeight.Bold,fontSize=17.sp)
+                Text(g.category,color=purpleBoard,fontSize=13.sp)
+            }
+            if(g.metric=="Manual" && g.milestones.isEmpty()) {
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick={menu=true}) { Text(if(done)"Achieved ▾" else if(g.pending)"Pending ▾" else "In progress ▾",fontSize=12.sp) }
+                    DropdownMenu(menu,{menu=false}) {
+                        listOf("Pending","In progress","Achieved").forEachIndexed { i,label ->
+                            DropdownMenuItem(text={Text(label)},onClick={
+                                menu=false
+                                change(g.marked(i==2,todayString()).copy(pending=i==0))
+                            })
+                        }
+                    }
+                }
+            } else Text(if(done)"Achieved" else "In progress",color=greenBoard,fontWeight=FontWeight.Bold,fontSize=12.sp)
+        }
+        if(g.total>1) LinearProgressIndicator(progress={ (value.toFloat()/g.total).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth(),color=greenBoard)
+        if(done && g.achievedOn.isNotBlank()) Text("Achieved · "+g.achievedOn,color=greenBoard)
+        else if(g.due.isNotBlank()) Text("Target date · ${g.due}")
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            if(g.metric=="Manual") Button(onClick={
+                change(g.marked(!done,todayString()))
+            },modifier=Modifier.weight(1f),shape=RoundedCornerShape(10.dp),contentPadding=PaddingValues(6.dp)){
+                Text(if(done)"Reopen" else "✓ Mark complete",fontSize=13.sp)
+            }
+            TextButton(onClick=details,modifier=Modifier.weight(1f)){Text("View Details")}
+        }
+    }
+}
+
+@Composable private fun VisionReport(goals:List<VisionGoal>,value:(VisionGoal)->Int) {
+    val done=goals.filter { value(it)>=it.total }
+    val pending=goals.count { it.pending && it !in done }
+    val ratio=done.size.toFloat()/maxOf(1,goals.size)
+    VisionPanel {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Box(contentAlignment=Alignment.Center) {
+                CircularProgressIndicator(progress={ratio},modifier=Modifier.size(120.dp),strokeWidth=10.dp,color=greenBoard,trackColor=paperBoard)
+                Text("${kotlin.math.round(ratio*100).toInt()}%",fontWeight=FontWeight.Bold,fontSize=25.sp)
+            }
+            Column(Modifier.padding(start=18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text("${goals.size} total goals")
+                Text("$pending pending")
+                Text("${goals.size-done.size-pending} in progress")
+                Text("${done.size} completed")
+            }
+        }
+        Text("Category progress",fontWeight=FontWeight.Bold,fontSize=18.sp)
+        goals.groupBy { it.category }.forEach { (c,group) ->
+            val n=done.count { it.category==c }
+            Text("${symbol(c)} $c   $n of ${group.size}")
+            LinearProgressIndicator(progress={n.toFloat()/group.size},color=greenBoard,modifier=Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable private fun VisionReminder() {
+    val ctx=LocalContext.current
             OutlinedButton(onClick={
                 val whenMs=java.time.ZonedDateTime.now().plusWeeks(1).toInstant().toEpochMilli()
                 val intent=android.content.Intent(android.content.Intent.ACTION_INSERT,android.provider.CalendarContract.Events.CONTENT_URI)
@@ -341,6 +531,16 @@ private fun VisionGuide(goal: VisionGoal, route: VisionRoute, save:(VisionGoal)-
                     .putExtra(android.provider.CalendarContract.Events.TITLE,"Weekly review")
                 runCatching { ctx.startActivity(intent) }.onFailure {Toast.makeText(ctx,"No calendar app available.",Toast.LENGTH_SHORT).show()}
             }){Text("Add next week’s review to calendar")}
-        }
+}
+
+@Composable private fun VisionIdeaCard(goal:VisionGoal, done:Boolean) {
+    var index by remember(goal.id,done){mutableIntStateOf(0)}
+    val day=java.time.LocalDate.now()
+    val ideas=remember(goal.title,goal.category,goal.due,day,done){goal.ideas(done,day.toString())}
+    VisionPanel {
+        Text(if(done)"Celebrate your goal" else "💡 Today’s idea",color=purpleBoard,fontWeight=FontWeight.Bold)
+        Text(goal.title,fontWeight=FontWeight.Bold,fontSize=18.sp)
+        Text(ideas[(day.dayOfYear-1+index)%ideas.size])
+        TextButton(onClick={index=(index+1)%ideas.size}){Text("Another idea")}
     }
 }
