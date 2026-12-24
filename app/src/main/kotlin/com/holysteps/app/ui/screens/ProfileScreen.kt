@@ -728,6 +728,13 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
 
         }
         if (profileTab == 1) {
+        SectionHeader("Personal goals")
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            VisionBoardLauncher(state) { show ->
+                SettingsItem("🎯", "Vision Board", "View your goals", Color(0xFF8B5CF6), onClick = show)
+            }
+            VisionPinSwitch()
+        }
         SectionHeader("About you")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsItem(if (isMale) "👨" else "👩", "I am", if (isMale) "A man" else if (state.user.gender == UserGender.FEMALE) "A woman" else "Tap to choose",

@@ -323,15 +323,16 @@ fun HomeForYou(state: AppState, onNavigate: (String) -> Unit, onCheckIn: () -> U
 fun HomeShortcuts(state: AppState, onNavigate: (String) -> Unit) {
     val ctx = LocalContext.current
     val a = rememberAnalysis(state, withFindings = false)
-    if (a?.on != true) return
+    val pinned = visionPinned()
+    if (a?.on != true && !pinned) return
     val available = remember(state.user.contentMode, state.user.gender, state.aiFeaturesOn, TeenMode.isTeen) {
         FeatureSearch.catalog(state.user.contentMode.isFaith, state.user.gender != UserGender.MALE)
             .filter { state.aiFeaturesOn || it.route != "chat" }.map { it.route }.toSet()
     }
-    val keys = remember(a.favorites) { shortcutKeys(ctx, state, a) }
+    val keys = if (a?.on == true) remember(a.favorites) { shortcutKeys(ctx, state, a) } else emptyList()
     // Settings pages (such as "Home screen widget") are not somewhere to jump to from Home, so they are left out.
     val items = keys.mapNotNull { k -> Rhythms.label(k)?.let { k to it } }.filter { it.second.route in available && it.second.route != "profile" && it.second.route != "home" }.take(4)
-    if (items.isEmpty()) return
+    if (items.isEmpty() && !pinned) return
     // Small icons for what this person really does often, learned on this phone. Nothing is shown until there is.
     val rich = RichLook
     val light = IsLightTheme
@@ -351,7 +352,20 @@ fun HomeShortcuts(state: AppState, onNavigate: (String) -> Unit) {
                         maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
             }
-            repeat((5 - items.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
+            if (pinned) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    VisionBoardLauncher(state) { show ->
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = show)
+                            .padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(40.dp).then(if (rich) Modifier.richCircle(light) else Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.08f))),
+                                contentAlignment = Alignment.Center) { EmojiLineIcon("🎯", tint = GoldText, size = 19.dp) }
+                            Spacer(Modifier.height(4.dp))
+                            Text("Vision Board", color = TextSecondary, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 2)
+                        }
+                    }
+                }
+            }
+            repeat((5 - items.size - (if (pinned) 1 else 0)).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

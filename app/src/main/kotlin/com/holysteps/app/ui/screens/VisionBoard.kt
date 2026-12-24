@@ -51,8 +51,37 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 
+private const val PIN_VISION = "pinVision"
+
 @Composable
-internal fun VisionBoardHome(state: AppState) {
+internal fun visionPinned(): Boolean {
+    val prefs = LocalContext.current.applicationContext.sealedPrefs("home_shortcuts")
+    var pinned by remember(prefs) { mutableStateOf(prefs.getBoolean(PIN_VISION, false)) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { source, key ->
+            if (key == null || key == PIN_VISION) pinned = source.getBoolean(PIN_VISION, false)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        pinned = prefs.getBoolean(PIN_VISION, false)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return pinned
+}
+
+@Composable
+internal fun VisionPinSwitch() {
+    val prefs = LocalContext.current.applicationContext.sealedPrefs("home_shortcuts")
+    val pinned = visionPinned()
+    Row(Modifier.fillMaxWidth().toggleable(value = pinned, role = androidx.compose.ui.semantics.Role.Switch,
+        onValueChange = { prefs.edit().putBoolean(PIN_VISION, it).apply() }).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("Show Vision Board in Your usual", color = TextPrimary, modifier = Modifier.weight(1f))
+        Switch(checked = pinned, onCheckedChange = null)
+    }
+}
+
+@Composable
+internal fun VisionBoardLauncher(state: AppState, launch: @Composable (() -> Unit) -> Unit) {
     val ctx = LocalContext.current
     val today = todayString()
     val current = today.take(4).toInt()
@@ -64,16 +93,22 @@ internal fun VisionBoardHome(state: AppState) {
     var year by remember { mutableIntStateOf(current) }
     var reflection by remember { mutableStateOf("") }
     fun warn(message: String) { Toast.makeText(ctx,message,Toast.LENGTH_LONG).show() }
+    launch { open = true }
+    if (!open) return
     LaunchedEffect(prefs) {
-        book = withContext(Dispatchers.IO) {
+        val loaded = withContext(Dispatchers.IO) {
             runCatching { prefs.getString("board",null)?.let { VisionBook.decode(it) } ?: VisionBook() }.getOrNull()
         }
+        if (loaded == null) {
+            warn("My Vision Board · unavailable")
+            open = false
+        } else {
+            year = current
+            reflection = loaded.reflections[current].orEmpty()
+            book = loaded
+        }
     }
-    val data = book
-    if (data == null) {
-        Text("My Vision Board · unavailable", color = TextMuted, modifier = Modifier.padding(20.dp))
-        return
-    }
+    val data = book ?: return
     fun save(next: VisionBook): Boolean {
         val ok = runCatching {
             val raw = next.encode()
@@ -92,37 +127,12 @@ internal fun VisionBoardHome(state: AppState) {
     val counts = if (goals.isEmpty()) emptyMap() else VisionBook.counts(state,display,today)
     fun progress(g: VisionGoal) = g.progress(counts[g.metric] ?: 0)
     val first = goals.firstOrNull { progress(it) < it.total }
-    val count = goals.count { progress(it) >= it.total }
-    val name = state.user.name.trim().substringBefore(" ").let { if (it.isBlank()) "" else "$it, " }
-    val next = first?.milestones?.firstOrNull { it !in first.checked } ?: first?.title
-    val line = when {
-        goals.isEmpty() -> "What would you love to look back on this year?"
-        first?.route != null -> name + first.route.action(first.target,year,java.time.LocalDate.now())
-        next == null -> name + "you did it! What do you want to remember?"
-        else -> (if(first?.pending==true) "Pending · " else "In progress · ")+next
-    }
-    val summary: @Composable () -> Unit = {
-        GlassCard(Modifier.fillMaxWidth(), warm = true) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("My Vision Board", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                Text(if (open) "$display" else "$display  ›", color = GoldText, fontSize = 17.sp)
-            }
-            if (goals.isNotEmpty()) {
-                Text("$count of ${goals.size} visions achieved", color = GoldText, modifier = Modifier.padding(vertical = 8.dp))
-                LinearProgressIndicator(progress = { count.toFloat() / goals.size }, modifier = Modifier.fillMaxWidth(), color = GoldPrimary)
-            }
-            Text(line, color = TextSecondary, modifier = Modifier.padding(top = 10.dp))
-        }
-    }
-    if (!open) Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).clickable {
-        year = current; reflection = data.reflections[current].orEmpty(); open = true
-    }) { summary() }
     var section by remember { mutableIntStateOf(0) }
     var filter by remember { mutableIntStateOf(0) }
     var detail by remember { mutableStateOf<String?>(null) }
     if (open) {
         val selected = goals.find { it.id == detail }
-        fun close() { if (selected != null) detail=null else if(note()) { open=false;section=0;filter=0 } }
+        fun close() { if (selected != null) detail=null else if(note()) { open=false;book=null;section=0;filter=0 } }
         Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             VisionTheme {
                 Column(Modifier.safeDrawingPadding().imePadding().widthIn(max=680.dp).fillMaxSize()) {
