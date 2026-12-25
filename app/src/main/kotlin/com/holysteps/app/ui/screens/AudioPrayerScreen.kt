@@ -628,7 +628,8 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                if (playback.audioMissing) "Audio not available yet. ${playback.narrator} is still recording this one, and we've let the team know. Try again later."
+                                if (playback.planUnconfirmed) "We couldn’t confirm your plan. Try again or restore purchases in Plans."
+                                else if (playback.audioMissing) "Audio not available yet. ${playback.narrator} is still recording this one, and we've let the team know. Try again later."
                                 else "${playback.narrator}'s recording couldn't be loaded. Check your connection and try again.",
                                 color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center
                             )

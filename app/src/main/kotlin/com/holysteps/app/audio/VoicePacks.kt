@@ -150,6 +150,7 @@ object VoicePacks {
         onProgress: (Float) -> Unit = {}
     ): Pack? {
         if (voice0 == DEVICE_VOICE || (voiceById(voice0) == null && voice0 != SPANISH_NARRATOR)) return null
+        denied.remove(packId)
         val voice = sourceVoice(voice0, packId)
         val got = obtain(context, voice, packId, latest, onProgress)
         if (got.pack != null) return got.pack
@@ -184,6 +185,10 @@ object VoicePacks {
     }
 
     /** Packs the voice index doesn't list in the last voice asked for (not recorded yet): the player says "Audio not available yet". */
+    private class PlanRefused : Exception()
+    private val denied = ConcurrentHashMap.newKeySet<String>()
+    fun accessRefused(packId: String) = packId in denied
+
     private val unrecordedPacks: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** True when the server's voice index was reached and has no recording of [packId] yet. */
@@ -221,7 +226,8 @@ object VoicePacks {
                 val pack = when {
                     entry == null -> current
                     current != null && current.file.name == entry.file -> current
-                    else -> runCatching { fetchPack(dir, voice, packId, entry, onProgress) }.getOrNull() ?: current
+                    else -> runCatching { fetchPack(dir, voice, packId, entry, onProgress) }
+                        .onFailure { if (it is PlanRefused) denied.add(packId) }.getOrNull() ?: current
                 }
                 // Reached the server but still nothing to play: tell the team (not recorded yet, or the download failed).
                 // Paid narration isn't served to accounts without a plan, so its downloads failing isn't reported.
@@ -476,6 +482,7 @@ object VoicePacks {
         val tmp = File(target.parentFile, target.name + ".part")
         val conn = open(url)
         try {
+            if (conn.responseCode == 403 || conn.responseCode == 401) throw PlanRefused()
             if (conn.responseCode != 200) throw IllegalStateException("HTTP ${conn.responseCode}")
             val md = MessageDigest.getInstance("SHA-256")
             var done = 0L
@@ -507,6 +514,7 @@ object VoicePacks {
     private fun httpGetText(url: String, connectMs: Int = 15_000, readMs: Int = 30_000): String {
         val conn = open(url, connectMs, readMs)
         try {
+            if (conn.responseCode == 403 || conn.responseCode == 401) throw PlanRefused()
             if (conn.responseCode != 200) throw IllegalStateException("HTTP ${conn.responseCode}")
             return conn.inputStream.bufferedReader().use { it.readText() }
         } finally { conn.disconnect() }

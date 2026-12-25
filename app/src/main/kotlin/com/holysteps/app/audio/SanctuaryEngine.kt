@@ -69,6 +69,7 @@ object SanctuaryEngine {
         val narrator: String = "",
         /** True when no recording could be had (offline, or not on the server yet); playback waits for the listener. */
         val narratorFallback: Boolean = false,
+        val planUnconfirmed: Boolean = false,
         /** The recording was had but doesn't cover this text (the script changed after Grace recorded it, or she hasn't
          *  recorded it yet): nothing plays and the listener is told, never captions moving in silence. */
         val audioMissing: Boolean = false,
@@ -345,11 +346,13 @@ object SanctuaryEngine {
             var pack = VoicePacks.ensure(ctx, narrator.id, packId, latest = latest) { p ->
                 if (prepareToken === token) _state.update { it.copy(prepareProgress = p) }
             }
+            var refused = VoicePacks.accessRefused(packId)
             for (alt in listOfNotNull(VoicePacks.PREACHER, "af_heart", "am_michael", journeyNarrator).distinct().filter { it != narrator.id }) {
                 if (pack != null || prepareToken !== token) break
                 if (alt == VoicePacks.PREACHER && !sermon) continue
                 val v = VoicePacks.voiceById(alt) ?: continue
                 pack = VoicePacks.ensure(ctx, v.id, packId) { }
+                refused = refused || VoicePacks.accessRefused(packId)
                 if (pack != null) { speaker = v; narratorId = v.id }
             }
             val cues = if (pack == null) null else if (packId == "breath") pack else VoicePacks.ensure(ctx, speaker.id, "breath")
@@ -382,11 +385,11 @@ object SanctuaryEngine {
                 playJob?.cancel(); tickJob?.cancel()
                 synth.setVolume(0f)
                 // Not recorded yet (the server's list doesn't have it, e.g. a new teen pack): "Audio not available yet", not "check your connection".
-                _state.update { it.copy(preparing = false, prepareProgress = 1f, playing = false, narrator = narrator.name, narratorFallback = true, audioMissing = VoicePacks.notRecordedYet(packId)) }
+                _state.update { it.copy(preparing = false, prepareProgress = 1f, playing = false, narrator = narrator.name, narratorFallback = true, planUnconfirmed = refused, audioMissing = VoicePacks.notRecordedYet(packId)) }
                 return@launch
             }
             _state.update {
-                it.copy(preparing = false, prepareProgress = 1f, narrator = speaker.name, narratorFallback = false, audioMissing = false)
+                it.copy(preparing = false, prepareProgress = 1f, narrator = speaker.name, narratorFallback = false, planUnconfirmed = false, audioMissing = false)
             }
             if (startWhenReady && _state.value.playing) runFrom(_state.value.itemIndex, leadInMs = if (switching) 250 else 800)
         }
@@ -417,7 +420,7 @@ object SanctuaryEngine {
         if (!s.active) return
         requestFocus()
         if (!synth.isRunning) synth.start(s.soundscape, s.volume) else synth.setVolume(s.volume)
-        _state.update { it.copy(playing = true, preparing = true, prepareProgress = 0f, narratorFallback = false, audioMissing = false) }
+        _state.update { it.copy(playing = true, preparing = true, prepareProgress = 0f, narratorFallback = false, planUnconfirmed = false, audioMissing = false) }
         // Ask the server for its newest recording: a session re-recorded since the last try plays straight away.
         loadNarrator(v, s.journeyId, startWhenReady = true, latest = true)
     }

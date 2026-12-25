@@ -205,8 +205,9 @@ object EntStore {
     }.getOrNull()
 
     /** Pure: a member grant, signed by the payer's phone (DER signature; the server accepts DER or raw). Tested. */
-    fun grant(priv: PrivateKey, cert: String, seat: Int, plans: List<String>, exp: Long): String {
-        val payload = JSONObject().put("v", 1).put("k", "member").put("ch", certHash(cert)).put("seat", seat)
+    fun grant(priv: PrivateKey, cert: String, seat: Int, plans: List<String>, exp: Long, member: String, serial: Int): String {
+        require(serial >= 0 && Regex("^[A-Za-z0-9_-]{87}$").matches(member))
+        val payload = JSONObject().put("v", 2).put("mk", member).put("serial", serial).put("k", "member").put("ch", certHash(cert)).put("seat", seat)
             .put("plans", JSONArray(plans)).put("exp", exp).put("n", b64u(Vault.randomBytes(9)))
         val first = b64u(payload.toString().toByteArray(Charsets.UTF_8))
         val sig = Signature.getInstance("SHA256withECDSA").run { initSign(priv); update(first.toByteArray(Charsets.US_ASCII)); sign() }
@@ -233,8 +234,12 @@ object EntStore {
         val groups = com.holysteps.app.firebase.SealedGroups(ctx)
         val c = groups.create(com.holysteps.app.data.relay.LocalIdentity.id(ctx), "seat", "SEAT", JSONObject().put("name", label.take(40)).put("seat", seat),
             JSONObject().put("name", "owner"), gate = 0)
-        val o = JSONObject(p(ctx).getString("seats", "{}")).put(seat.toString(), JSONObject().put("label", label.take(40)).put("gid", c.gid))
-        p(ctx).edit().putString("seats", o.toString()).commit()
+        // A new allocation advances this seat even if its previous mailbox was removed.
+        val serialKey = "seatSerial:$seat"
+        val serial = Math.addExact(p(ctx).getInt(serialKey, 0), 1)
+        val record = JSONObject().put("label", label.take(40)).put("gid", c.gid).put("serial", serial)
+        val o = JSONObject(p(ctx).getString("seats", "{}")).put(seat.toString(), record)
+        if (!p(ctx).edit().putInt(serialKey, serial).putString("seats", o.toString()).commit()) return null
         renewGrants(ctx)
         return c.invite
     }
@@ -255,7 +260,15 @@ object EntStore {
         val exp = minOf(PlanClock.now() + GRANT_MS, body.optLong("exp"))
         for ((seat, s) in seats(ctx)) {
             val gid = s.optString("gid").ifBlank { null } ?: continue
-            val g = grant(priv, cert, seat, plans, exp)
+            runCatching { com.holysteps.app.data.relay.RelayGroups.sync(ctx, gid) }
+            val box = com.holysteps.app.data.relay.RelayGroups.get(ctx, gid) ?: continue
+            if (box.closed || box.kind != "seat" || box.owner != com.holysteps.app.data.relay.LocalIdentity.id(ctx)) continue
+            val request = box.state["memberKey"] ?: continue
+            val sender = request.optString("from")
+            if (sender == box.owner || sender !in box.members) continue
+            val member = request.optJSONObject("data")?.optString("mk") ?: continue
+            if (!Regex("^[A-Za-z0-9_-]{87}$").matches(member)) continue
+            val g = grant(priv, cert, seat, plans, exp, member, s.optInt("serial", 0))
             runCatching { com.holysteps.app.firebase.SealedGroups(ctx).setState(gid, "grant", JSONObject().put("cert", cert).put("grant", g), 8.0) }
         }
     }
@@ -274,18 +287,50 @@ object EntStore {
         else LicenseRedeemResult.Error("You're in. Your plan switches on as soon as the person who gave you the seat opens HolySteps.")
     }
 
+    fun memberRequest(priv: PrivateKey, cert: String, grant: String, nonce: String): JSONObject {
+        val sig = Signature.getInstance("SHA256withECDSA").run {
+            initSign(priv)
+            update("hs-member|$nonce".toByteArray(Charsets.UTF_8))
+            sign()
+        }
+        return JSONObject().put("cert", cert).put("grant", grant).put("nonce", nonce).put("sig", b64u(sig))
+    }
+
     /** A member's phone: the newest grant from the seat mailbox becomes a pass (server check, nothing kept). */
     suspend fun refreshMember(ctx: Context) {
         val gid = p(ctx).getString("seatGid", null) ?: return
         runCatching { com.holysteps.app.data.relay.RelayGroups.sync(ctx, gid) }
-        val st = com.holysteps.app.data.relay.RelayGroups.get(ctx, gid)?.state?.get("grant")?.optJSONObject("data") ?: return
+        val box = com.holysteps.app.data.relay.RelayGroups.get(ctx, gid) ?: return
+        if (box.closed || box.kind != "seat") return
+        val (pub, priv) = ownerKey(ctx)
+        val req = box.state["memberKey"]
+        if (req?.optJSONObject("data")?.optString("mk") != pub || (req?.optLong("exp") ?: 0L) < PlanClock.now() + 86_400_000L) {
+            runCatching { com.holysteps.app.firebase.SealedGroups(ctx).setState(gid, "memberKey", JSONObject().put("mk", pub), 30.0) }
+        }
+        val envelope = box.state["grant"] ?: return
+        if (envelope.optString("from") != box.owner) return
+        val st = envelope.optJSONObject("data") ?: return
+        val grant = st.optString("grant")
+        val payload = certBody(grant) ?: return
+        if (payload.optInt("v") != 2 || payload.optString("mk") != pub) return
         val r = runCatching {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                Net.post("v2/sub/member", JSONObject().put("cert", st.optString("cert")).put("grant", st.optString("grant")).toString())
+                val challenge = Net.post("v2/integrity/nonce", "{}")
+                if (challenge.code != 200) return@withContext null
+                val nonce = JSONObject(challenge.body).getString("nonce")
+                if (nonce.isBlank()) return@withContext null
+                Net.post("v2/sub/member", memberRequest(priv, st.getString("cert"), grant, nonce).toString())
             }
         }.getOrNull() ?: return
-        if (r.code == 403) { LocalAccount.update(ctx) { it.copy(passes = emptyMap()) }; return }
-        if (r.code != 200) return
+        if (p(ctx).getString("seatGid", null) != gid || ownerPub(ctx) != pub) return
+        if (r.code != 200) {
+            // A failed challenge cannot revoke a valid, time-limited seat.
+            val code = runCatching { JSONObject(r.body).optString("code") }.getOrNull()
+            if (r.code == 409 && code in setOf("grant_superseded", "seat_taken")) {
+                LocalAccount.update(ctx) { it.copy(passes = emptyMap()) }
+            }
+            return
+        }
         val j = JSONObject(r.body)
         val plans = j.optJSONArray("plans")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
         val exp = j.optLong("expires")

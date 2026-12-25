@@ -355,7 +355,17 @@ class LocalOnlyTest {
         val kp = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
         val certBody = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(JSONObject().put("v", 1).put("k", "owner").put("seats", 4).put("exp", 2L).toString().toByteArray())
         val cert = "$certBody.${"A".repeat(43)}"
-        val g = EntStore.grant(kp.private, cert, 2, listOf("faith", "fitness"), 1797000000000L)
+        val member = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        val mk = EntStore.uncompressed(member.public as java.security.interfaces.ECPublicKey)
+        val g = EntStore.grant(kp.private, cert, 2, listOf("faith", "fitness"), 1797000000000L, mk, 5)
+        val req = EntStore.memberRequest(member.private, cert, g, "sampleNonce")
+        val proof = java.util.Base64.getUrlDecoder().decode(req.getString("sig"))
+        assertTrue(java.security.Signature.getInstance("SHA256withECDSA").run {
+            initVerify(member.public); update("hs-member|sampleNonce".toByteArray()); verify(proof)
+        })
+        assertEquals(2, EntStore.certBody(g)!!.getInt("v"))
+        assertEquals(mk, EntStore.certBody(g)!!.getString("mk"))
+        assertEquals(5, EntStore.certBody(g)!!.getInt("serial"))
         val (first, sig) = g.split('.')
         val payload = JSONObject(String(java.util.Base64.getUrlDecoder().decode(first)))
         assertEquals("member", payload.getString("k")); assertEquals(2, payload.getInt("seat")); assertEquals(EntStore.certHash(cert), payload.getString("ch"))
