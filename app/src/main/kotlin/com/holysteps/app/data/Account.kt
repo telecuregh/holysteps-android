@@ -474,7 +474,8 @@ object Account {
                 check(uploadPending(ctx)) { "Connect to finish saving your account key first." }
                 Backup.backUpNow(ctx).getOrThrow()
                 check(auth?.currentUser?.uid == user.uid && ownsCode(ctx, code))
-                PhoneProfiles.stage(ctx, user.uid, code, OwnBackup.privateFile(ctx).readBytes())
+                PhoneProfiles.stage(ctx, user.uid, code, OwnBackup.privateFile(ctx).readBytes(),
+                    ctx.applicationContext.holyDataStore.data.first()[PrefKeys.LEGAL_ACCEPTED_VERSION])
                 runCatching { auth?.signOut() }
                 runCatching { ctx.getSystemService(android.app.NotificationManager::class.java)?.cancelAll() }
                 android.os.Process.killProcess(android.os.Process.myPid())

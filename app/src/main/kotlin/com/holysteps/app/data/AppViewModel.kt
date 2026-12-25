@@ -1517,7 +1517,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val app = getApplication<android.app.Application>()
             val returning = Account.status.value.signedIn && Account.signedInToExisting(app)
-            dataStore.edit { prefs ->
+            val committed = dataStore.edit { prefs ->
                 prefs[PrefKeys.ACCOUNT_PROMPT_DONE] = true
                 if (returning) {
                     // A web/basic restore may lack this flag. Never overwrite restored goals or streaks.
@@ -1526,6 +1526,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             _state.update { it.copy(hasSeenAccountPrompt = true, accountPromptTab = "",
+                legalAcceptedVersion = committed[PrefKeys.LEGAL_ACCEPTED_VERSION].orEmpty(),
                 hasCompletedOnboarding = returning || it.hasCompletedOnboarding) }
             onCommitted()
             if (returning && Backup.cloudOn(app) && Backup.recoveryCode(app)?.let { Account.ownsCode(app, it) } == true)

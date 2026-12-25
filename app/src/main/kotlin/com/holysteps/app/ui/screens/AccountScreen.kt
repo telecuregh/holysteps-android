@@ -684,7 +684,7 @@ private val WLine @Composable get() = HarmonyGoldEdge.copy(alpha = 0.28f)
 /** @param onDone called once an account is made, the person is signed in, or they choose to continue without one. */
 @Composable
 @OptIn(ExperimentalComposeUiApi::class)   // AutofillType, so password managers can fill these fields
-fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, checks: (@Composable () -> Unit)? = null, termsOnly: (@Composable () -> Unit)? = null, onDone: () -> Unit) {
+fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, checks: (@Composable () -> Unit)? = null, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val online by remember { ConnectivityObserver.observe(context) }.collectAsState(initial = ConnectivityObserver.isOnlineNow(context))
@@ -701,7 +701,7 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
     // Pending credentials stay in memory only. Never submit until age and terms are resolved.
     var pending by remember { mutableStateOf<String?>(null) }
     val requiredChecks = if (pending == "signin" && fresh &&
-        com.holysteps.app.data.PhoneProfiles.returningAdult(context, username)) termsOnly else checks
+        com.holysteps.app.data.PhoneProfiles.returningAdult(context, username)) null else checks
     if (pending != null && requiredChecks != null) {
         androidx.activity.compose.BackHandler { pending = null; password = "" }
         requiredChecks()

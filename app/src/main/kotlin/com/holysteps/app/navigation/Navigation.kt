@@ -183,7 +183,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 onClose = { activity?.finishAffinity() }) }}
             else -> terms
         }
-        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(checks = checks, termsOnly = terms, fresh = true,
+        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(checks = checks, fresh = true,
             onDone = {
                 com.holysteps.app.data.PhoneProfiles.restoreAge(gateCtx0)
                 if (com.holysteps.app.data.TeenMode.band.value != null) ageGateOpen = false

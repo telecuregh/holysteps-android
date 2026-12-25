@@ -44,9 +44,12 @@ internal object PhoneProfiles {
             TeenMode.setBand(ctx, AgeBand.ADULT, "gate")
     }
 
-    fun stage(ctx: Context, uid: String, code: String, bytes: ByteArray) {
+    fun stage(ctx: Context, uid: String, code: String, bytes: ByteArray, acceptedVersion: String? = null) {
         val snapshot = (Backup.openFileBytes(bytes, code) as Backup.Fetched.Ok).snapshot
         snapshot.put("localProfile", slot(uid))
+        snapshot.remove("localTerms")
+        if (acceptedVersion == LegalText.VERSION && TeenMode.band.value == AgeBand.ADULT)
+            snapshot.put("localTerms", acceptedVersion)
         Consents.get(ctx, Consents.FAITH)?.let {
             snapshot.put(Consents.FAITH, org.json.JSONObject().put("on", it.on).put("day", it.day))
         }

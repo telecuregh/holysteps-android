@@ -545,11 +545,18 @@ object Backup {
         val snapshot = if (fetched.has("cycleSealed")) withCycleSection(fetched, CycleBackupKey.find(app)) else fetched
         // A backup without the cycle records (or whose cycle section can't be opened here) doesn't wipe the ones on this phone.
         val keepNames = skipKeys(snapshot.optBoolean("cycleLeftOut", false))
+        // Never import acceptance from a portable backup or another account.
+        val uid = FirebaseGate.auth(app)?.currentUser?.uid
+        val local = if (!uid.isNullOrBlank() && fetched.optString("localProfile") == PhoneProfiles.slot(uid) &&
+            Account.ownsCode(app, code)) (PhoneProfiles.read(app, uid, code) as? Fetched.Ok)?.snapshot else null
         app.holyDataStore.edit { p ->
             val keep = p.asMap().filterKeys { it.name in keepNames }
             p.clear()
             decodeInto(p, snapshot.optJSONObject("main"), keepNames)
             keep.forEach { (k, v) -> @Suppress("UNCHECKED_CAST") p[k as Preferences.Key<Any>] = v }
+            if (local?.optString("localTerms") == LegalText.VERSION && !TeenMode.isTeen &&
+                !TeenMode.signalSaysMinor && !TeenMode.under13Blocked(app) && FirebaseGate.auth(app)?.currentUser?.uid == uid)
+                p[PrefKeys.LEGAL_ACCEPTED_VERSION] = LegalText.VERSION
             // The steps that came with the backup are held back from groups until its signature has been checked
             // against this account's key (AppViewModel.settleRestoredSteps): a backup put together by hand has none.
             val history = p[PrefKeys.STEP_HISTORY] ?: ""
@@ -562,14 +569,7 @@ object Backup {
                 parseStepLedger(p[PrefKeys.BG_STEP_LEDGER] ?: "")))
         }
         fetched.optJSONObject("webMerge")?.let { Account.mergeWebVault(app, it) }
-        fetched.optJSONObject(Consents.FAITH)?.let { saved ->
-            val uid = FirebaseGate.auth(app)?.currentUser?.uid
-            if (!uid.isNullOrBlank() && fetched.optString("localProfile") == PhoneProfiles.slot(uid) &&
-                Account.ownsCode(app, code) && (PhoneProfiles.read(app, uid, code) as? Fetched.Ok)
-                    ?.snapshot?.optJSONObject(Consents.FAITH)?.toString() == saved.toString()) {
-                Consents.restoreLocalFaith(app, saved)
-            }
-        }
+        local?.optJSONObject(Consents.FAITH)?.let { Consents.restoreLocalFaith(app, it) }
         BabyStore.restoreRaw(app) { p -> decodeInto(p, snapshot.optJSONObject("baby"), emptySet()) }
         // A backup from before patent design-around P2 has no badge note: take it again from the restored data.
         if (snapshot.optJSONObject("shared")?.has(LegacyStreakBadges.PREFS) != true) runCatching { LegacyStreakBadges.forgetAfterOlderRestore(app) }
