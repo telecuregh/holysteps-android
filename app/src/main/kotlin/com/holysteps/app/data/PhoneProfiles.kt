@@ -28,6 +28,22 @@ internal object PhoneProfiles {
             .getOrElse { Backup.Fetched.Failed("Could not open your saved profile. Retry without replacing it.") }
     }
 
+    // Only defer the prompt on a known login. Recheck the authenticated UID before applying the band.
+    private fun ageFile(ctx: Context, name: String) =
+        File(root(ctx), slot("age-v1|" + AccountRules.normalizeUsername(name)) + ".age")
+    fun returningAdult(ctx: Context, name: String) =
+        !TeenMode.signalSaysMinor && !TeenMode.under13Blocked(ctx) &&
+        TeenMode.band.value == null && ageFile(ctx, name).isFile
+
+    fun restoreAge(ctx: Context) {
+        val name = Account.username(ctx) ?: return
+        if (!returningAdult(ctx, name)) return
+        val user = FirebaseGate.auth(ctx)?.currentUser ?: return
+        if (user.isAnonymous || user.email != AccountRules.email(name)) return
+        if (runCatching { ageFile(ctx, name).readText() }.getOrNull() == slot(user.uid) && file(ctx, user.uid).isFile)
+            TeenMode.setBand(ctx, AgeBand.ADULT, "gate")
+    }
+
     fun stage(ctx: Context, uid: String, code: String, bytes: ByteArray) {
         val snapshot = (Backup.openFileBytes(bytes, code) as Backup.Fetched.Ok).snapshot
         snapshot.put("localProfile", slot(uid))
@@ -36,6 +52,12 @@ internal object PhoneProfiles {
         val target = file(ctx, uid)
         OwnBackup.writeAtomically(target, bound)
         check(read(ctx, uid, code) is Backup.Fetched.Ok)
+        Account.username(ctx)?.let { name ->
+            val age = ageFile(ctx, name)
+            if (TeenMode.band.value == AgeBand.ADULT && !TeenMode.signalSaysMinor && !TeenMode.under13Blocked(ctx))
+                OwnBackup.writeAtomically(age, slot(uid).toByteArray())
+            else age.delete()
+        }
         OwnBackup.writeAtomically(pending(ctx), slot(uid).toByteArray())
     }
 

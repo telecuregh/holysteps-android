@@ -174,16 +174,21 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     if (freshEntry && ageBand != com.holysteps.app.data.AgeBand.TEEN &&
         !com.holysteps.app.data.TeenMode.under13Blocked(gateCtx0)) {
         val activity = gateCtx0 as? android.app.Activity
+        val terms: (@Composable () -> Unit)? = if (state.legalAcceptedVersion != com.holysteps.app.data.LegalText.VERSION)
+            {{ com.holysteps.app.ui.screens.ConsentGate(onAccept = { vm.acceptLegal() }, onClose = { activity?.finishAffinity() }) }}
+        else null
         val checks: (@Composable () -> Unit)? = when {
             ageGateOpen -> {{ com.holysteps.app.ui.screens.AgeGateScreen(
                 onAdult = { ageGateOpen = false }, onTeen = { ageGateOpen = false; freshEntry = false },
                 onClose = { activity?.finishAffinity() }) }}
-            state.legalAcceptedVersion != com.holysteps.app.data.LegalText.VERSION ->
-                {{ com.holysteps.app.ui.screens.ConsentGate(onAccept = { vm.acceptLegal() }, onClose = { activity?.finishAffinity() }) }}
-            else -> null
+            else -> terms
         }
-        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(checks = checks, fresh = true,
-            onDone = { vm.dismissAccountPrompt { freshEntry = false } }) }
+        SkyGlass { com.holysteps.app.ui.screens.WelcomeAuthScreen(checks = checks, termsOnly = terms, fresh = true,
+            onDone = {
+                com.holysteps.app.data.PhoneProfiles.restoreAge(gateCtx0)
+                if (com.holysteps.app.data.TeenMode.band.value != null) ageGateOpen = false
+                vm.dismissAccountPrompt { freshEntry = false }
+            }) }
         return
     }
     if (ageGateOpen || ageTick >= 0 && com.holysteps.app.data.TeenMode.under13Blocked(gateCtx0)) {
