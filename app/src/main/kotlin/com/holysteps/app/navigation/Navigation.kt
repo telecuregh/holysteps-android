@@ -1007,7 +1007,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             } else if (state.showPaywall) {
                 LaunchedEffect(Unit) {
                     com.holysteps.app.data.AppTelemetry.screenKey("paywall")
-                    com.holysteps.app.data.FeatureUse.paywallShown(state.paywallReason != com.holysteps.app.data.PaywallReason.GENERIC)
+                    com.holysteps.app.data.FeatureUse.paywallShown(state.offer != null || state.paywallReason != com.holysteps.app.data.PaywallReason.GENERIC)
                 }
                 // The phone's Back button closes the plans sheet instead of leaving it stuck on screen.
                 androidx.activity.compose.BackHandler { vm.dismissPaywall() }

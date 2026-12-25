@@ -52,7 +52,8 @@ fun SleepScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -
         wear?.let { SleepLibrary.insight(it.sleepByDay, state.sleepListenDays, todayString()) }
     }
     fun open(j: SanctuaryJourney) {
-        if (!(j.premium && !full)) onNavigate("sanctuary/${j.id}")   // locked stories are grayed out and can't be tapped
+        if (j.premium && !full) viewModel.showUpgrade(com.holysteps.app.data.UpgradeChoice.Listening(j.title, j.minutesLabel))
+        else onNavigate("sanctuary/${j.id}")
     }
 
     // Kids' stories added in the console, played natively in the Sanctuary player (recorded audio path).
@@ -207,7 +208,7 @@ private fun SleepRow(j: SanctuaryJourney, locked: Boolean, played: Boolean, onCl
         Modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(BgSurface)
             .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-            .then(if (locked) Modifier.lockedLook(com.holysteps.app.data.PaywallReason.SANCTUARY, dimAll = false) else Modifier.clickable(onClick = onClick)).padding(12.dp),
+            .clickable(onClick = onClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Locked: the picture and words are grayed out; the lock label on the right stays fully readable.

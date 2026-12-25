@@ -3292,7 +3292,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val crisis = looksLikeCrisis(userText)
         // Chat is for paid plans only (owner, Dec 15): the free app gets the usual upgrade prompt.
         if (!crisis && !AiAvailability.paidChat(current.user.canUse(Feature.AI_UNLIMITED))) {
-            _state.update { it.copy(showPaywall = true, paywallReason = PaywallReason.AI_CHAT_LIMIT) }
+            _state.update { it.copy(showPaywall = true, offer = null, paywallReason = PaywallReason.AI_CHAT_LIMIT) }
             return
         }
 
@@ -4292,7 +4292,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Opens the website checkout for [tier]/[period], tied to this account so the plan switches on here by itself. */
     /** Opens the website checkout for [item], tied to this account (or, as a [gift], not: the code comes by email to give away). */
     fun buyOnWebsite(item: WebStore.Item, gift: Boolean = false) {
-        if (_state.value.webCheckoutBusy) return
+        if (_state.value.webCheckoutBusy || _state.value.trialBusy) return
         // Choose 2 needs exactly two different plans picked; nothing is sent otherwise.
         if (item.isChoice && !Choose2Picker.ready(item.plans)) return
         _state.update { it.copy(webCheckoutBusy = true, webCheckoutMessage = null) }
@@ -4504,7 +4504,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *  phone is told apart by a one-way hash of its ANDROID_ID, used for nothing else (anti-abuse; see the Privacy Policy). */
     @android.annotation.SuppressLint("HardwareIds")
     fun startTrial(auto: Boolean = false) {
-        if (_state.value.trialBusy) return
+        if (_state.value.trialBusy || _state.value.webCheckoutBusy || !_state.value.trialOffered()) return
         val androidId = try {
             android.provider.Settings.Secure.getString(getApplication<android.app.Application>().contentResolver, android.provider.Settings.Secure.ANDROID_ID)
         } catch (_: Exception) { null }
@@ -4533,7 +4533,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         p[PrefKeys.PLAN_ENDS_WELLNESS] = ends.wellness
                         p[PrefKeys.TRIAL_USED_AT] = startedAt
                     }
-                    _state.update { it.copy(trialBusy = false, showPaywall = false, momentOffer = null, planClock = startedAt,
+                    _state.update { it.copy(trialBusy = false, showPaywall = false, offer = null, momentOffer = null, planClock = startedAt,
                         user = it.user.copy(planEnds = ends, trialUsedAt = startedAt)) }
                     android.widget.Toast.makeText(getApplication(), FreeWeek.startedText(r.endsAt), android.widget.Toast.LENGTH_LONG).show()
                 }
@@ -4565,9 +4565,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             when (val r = runCatching { WebCheckout.trialStatus(WebStore.trialDeviceHash(androidId)) }.getOrNull()) {
                 is WebCheckout.TrialStatus.Available -> {
                     _state.update { it.copy(trialBlocked = null, trialChecked = true) }
-                    // Starts by itself: nobody is asked to choose it, and no offer of it is ever shown.
+                    // Adults choose when to use their one-time week on the plans screen.
                     val now = _state.value
-                    if (now.hasCompletedOnboarding && !now.trialBusy && now.trialOffered()) startTrial(auto = true)
+                    if (TeenMode.isTeen && now.hasCompletedOnboarding && !now.trialBusy && now.trialOffered()) startTrial(auto = true)
                 }
                 is WebCheckout.TrialStatus.Blocked -> _state.update { it.copy(trialBlocked = r.reason, trialChecked = true) }
                 else -> {}
@@ -4589,8 +4589,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val now = System.currentTimeMillis()
                 val p = dataStore.data.first()
                 val shown = (p[PrefKeys.MOMENT_SHOWN] ?: "").split(',').filter { it.isNotBlank() }.toSet()
-                // A new person's free week starts by itself: until it has started, or the server has said this account or
-                // phone already had one, no card is shown (not while the server is asked, nor while the week is starting).
+                // Do not interrupt someone who still has the optional free week available.
                 if (s.user.trialUsedAt == 0L && !s.user.hasAnyPlan(now) && !s.user.isPremium &&
                     (!s.trialChecked || s.trialBusy || s.trialOffered(now))) return@withLock
                 val m = UpgradeMoments.pick(UpgradeMoments.Inputs(
@@ -5037,7 +5036,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ── Paywall overlay controls ──────────────────────────────────────────────
-    fun showPaywall(reason: PaywallReason = PaywallReason.GENERIC) {
+    fun showPaywall(reason: PaywallReason = PaywallReason.GENERIC) = openPlans(reason, null)
+    fun showUpgrade(choice: UpgradeChoice) = openPlans(choice.reason, choice)
+    private fun openPlans(reason: PaywallReason, choice: UpgradeChoice?) {
         refreshTrialStatus()
         refreshStorePrices()   // the paywall shows prices: make sure they are the website's current ones
         // A license, an admin grant or the top plan already includes everything: no upgrade to offer.
@@ -5046,11 +5047,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.user.planRank() >= PlanTier.MAXIMUM.rank && !WebStore.termRunning(_state.value.planAccount, PlanClock.now())) {
             _state.update { it.copy(showPaywall = false) }; return
         }
-        _state.update { it.copy(showPaywall = true, paywallReason = reason) }
+        _state.update { it.copy(showPaywall = true, paywallReason = reason, offer = choice, trialMessage = null) }
     }
 
     fun dismissPaywall() {
-        _state.update { it.copy(showPaywall = false) }
+        _state.update { it.copy(showPaywall = false, offer = null) }
     }
 
     // ── Streak Shield consumable IAP — launches the real Google Play purchase sheet.

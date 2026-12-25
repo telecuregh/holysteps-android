@@ -1,6 +1,7 @@
 package com.holysteps.app.ui.screens
 
 import com.holysteps.app.ui.premium.Text
+import com.holysteps.app.data.trialOffered
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -114,7 +115,9 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
     val maxed = running.containsAll(Plan.ALL)
     // Owns any paid plan already: a new purchase of a higher plan is an "Upgrade", not a plain "Buy".
     val ownsAny = running.isNotEmpty() || user.planRank() > 0 || appState.sharedPlan != null
-    val suggested = remember(reason) { reason.suggestedPlan(user) }
+    val offer = appState.offer.takeIf { appState.showPaywall && it?.reason == reason }
+    val suggested = offer?.plan ?: reason.suggestedPlan(user)
+    val relevant = suggested?.takeIf { it in user.plansToOffer() && it !in running }
     var term by remember { mutableStateOf(WebStore.Term.YEAR) }
     var gift by remember { mutableStateOf(false) }
     var showRedeem by remember { mutableStateOf(false) }
@@ -148,29 +151,73 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close", tint = TextMuted) }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Choose what you need", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
-                HarmonyItalicAccent(
-                    text = "designed around your journey",
-                    fontSize = 19,
-                    textAlign = TextAlign.Center
-                )
+                Text(offer?.headline() ?: relevant?.let { user.nameOf(it) } ?: "Choose what you need", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(8.dp))
-                Text(webPaywallMessage(reason, faith, user), color = TextMuted, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp)
+                Text(offer?.detail(faith) ?: webPaywallMessage(reason, faith, user), color = TextMuted, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp)
+                if (offer is com.holysteps.app.data.UpgradeChoice.Listening) {
+                    TextButton(onClick=onDismiss) { Text("Back to free stories") }
+                }
+                if (!gift && !ownsAny && appState.hasCompletedOnboarding && appState.trialOffered(now)) {
+                    OutlinedButton(onClick={viewModel.startTrial()},enabled=!appState.trialBusy && !appState.webCheckoutBusy) {
+                        Text(if(appState.trialBusy) "Starting…" else "Start my free week")
+                    }
+                    Text("7 days of Complete. No automatic charge.",color=TextMuted,fontSize=13.sp)
+                }
+                appState.trialMessage?.let { Text(it,color=TextMuted,fontSize=13.sp) }
                 YourPlansLine(appState, now)
             }
 
 
             // Play cards fail closed individually when Google Play does not return an active base plan.
-            val playClosed = false
+            val playClosed = appState.trialBusy
 
             Spacer(Modifier.height(18.dp))
             TermToggle(term, onChange = { term = it }, modifier = Modifier.padding(horizontal = 20.dp))
             Spacer(Modifier.height(14.dp))
             // Two plans first: Complete, and the plan for the part of the app this person came from. "See all plans" opens the rest.
-            val primary = suggested ?: user.fittingPlans().firstOrNull() ?: user.plansToOffer().firstOrNull()
+            val primary = relevant ?: user.fittingPlans().firstOrNull() ?: user.plansToOffer().firstOrNull()
             var showAll by rememberSaveable(reason) { mutableStateOf(false) }
 
-            // Complete first: it is the best value for anyone who uses more than one part of the app.
+            @Composable fun singles() {
+            Spacer(Modifier.height(20.dp))
+            Text(if (relevant != null) "Recommended plan" else "Individual plans", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Only the plans made for this person (no Cycle plan for a man, no men's plan for a woman), best fit
+                // for their setup answers first, and the plan that fits what they tapped above all.
+                val order = user.plansToOffer().sortedBy { if (it == primary) 0 else if (it == suggested) 1 else 2 }
+                    .let { all -> if (showAll || primary == null) all else all.filter { it == primary } }
+                order.forEach { p ->
+                    val item = WebStore.planItem(p, if (term == WebStore.Term.MONTH) WebStore.Term.MONTH else WebStore.Term.YEAR)
+                    var open by remember(reason) { mutableStateOf(p == primary) }
+                    OfferCard(
+                        sale = if (playBilling) null else item,
+                        emoji = p.emoji, title = user.nameOf(p), subtitle = p.taglineFor(faith),
+                        price = priceLine(item), highlight = p == suggested,
+                        yearlySave = if (!playBilling && item.term == WebStore.Term.YEAR) savePercent(WebStore.planItem(p, WebStore.Term.MONTH), item) else null,
+                        badge = when {
+                            p == suggested -> "FITS WHAT YOU TAPPED"
+                            p in running -> "YOU HAVE THIS"
+                            suggested == null && p in user.fittingPlans() -> "FOR YOU"
+                            else -> null
+                        },
+                        lines = if (open) p.featuresFor(faith) + everyPlanPerks(faith) else emptyList(),
+                        note = if (open && !playClosed) (if (p in running && !gift) "You're on this — it renews until you cancel."
+                            else if (playBilling) playAvailabilityNote(item) else buyLine(acct, user.planEnds, item, now, running)) else null,
+                        button = if (!open || playClosed) null else when { playBilling && (p in running || !inPlayCatalog(item)) -> null; playBilling -> playLabel(priceOf(item), ownsAny); gift -> buyLabel(item, appState, gift); p in running -> null; ownsAny -> upgradeLabel(item, appState); else -> buyLabel(item, appState, gift) },
+                        enabled = inPlayCatalog(item) && canBuy(acct, user.planEnds, item, now, appState),
+                        onBuy = { buy(item) },
+                        onClick = { open = !open }
+                    )
+                }
+            }
+
+            }
+            if (relevant != null) {
+                singles()
+                Spacer(Modifier.height(16.dp))
+            }
+            // Keep Complete available without hiding the matching single plan.
             val complete = remember(term, priceVersion, now) { WebStore.complete(term) }
             OfferCard(
                 sale = if (playBilling) null else complete,
@@ -233,39 +280,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
-            Text(if (ownsAny) "The individual plans" else "Or just the plan you use", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
-            Spacer(Modifier.height(10.dp))
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Only the plans made for this person (no Cycle plan for a man, no men's plan for a woman), best fit
-                // for their setup answers first, and the plan that fits what they tapped above all.
-                val order = user.plansToOffer().sortedBy { if (it == primary) 0 else if (it == suggested) 1 else 2 }
-                    .let { all -> if (showAll || primary == null) all else all.filter { it == primary } }
-                order.forEach { p ->
-                    val item = WebStore.planItem(p, if (term == WebStore.Term.MONTH) WebStore.Term.MONTH else WebStore.Term.YEAR)
-                    var open by remember(reason) { mutableStateOf(p == primary) }
-                    OfferCard(
-                        sale = if (playBilling) null else item,
-                        emoji = p.emoji, title = user.nameOf(p), subtitle = p.taglineFor(faith),
-                        price = priceLine(item), highlight = p == suggested,
-                        yearlySave = if (!playBilling && item.term == WebStore.Term.YEAR) savePercent(WebStore.planItem(p, WebStore.Term.MONTH), item) else null,
-                        badge = when {
-                            p == suggested -> "FITS WHAT YOU TAPPED"
-                            p in running -> "YOU HAVE THIS"
-                            suggested == null && p in user.fittingPlans() -> "FOR YOU"
-                            else -> null
-                        },
-                        lines = if (open) p.featuresFor(faith) + everyPlanPerks(faith) else emptyList(),
-                        note = if (open && !playClosed) (if (p in running && !gift) "You're on this — it renews until you cancel."
-                            else if (playBilling) playAvailabilityNote(item) else buyLine(acct, user.planEnds, item, now, running)) else null,
-                        button = if (!open || playClosed) null else when { playBilling && (p in running || !inPlayCatalog(item)) -> null; playBilling -> playLabel(priceOf(item), ownsAny); gift -> buyLabel(item, appState, gift); p in running -> null; ownsAny -> upgradeLabel(item, appState); else -> buyLabel(item, appState, gift) },
-                        enabled = inPlayCatalog(item) && canBuy(acct, user.planEnds, item, now, appState),
-                        onBuy = { buy(item) },
-                        onClick = { open = !open }
-                    )
-                }
-            }
-
+            if (relevant == null) singles()
             if (!showAll) {
                 Spacer(Modifier.height(12.dp))
                 TextButton(onClick = { showAll = true }, modifier = Modifier.align(Alignment.CenterHorizontally).defaultMinSize(minHeight = 48.dp)) {

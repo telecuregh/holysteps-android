@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.hasAnyPlan
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
@@ -112,6 +113,11 @@ fun TreadmillScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
                     },
                     onDiscard = { TreadmillLink.reset() })
             } else {
+                if (!state.user.hasAnyPlan()) {
+                    ConnectCard("Connected workouts · Any plan", "Track a session live over Bluetooth or Wi-Fi, or import a saved workout. Manual entry stays free.") {
+                        ActionButton("View plans") { viewModel.showUpgrade(com.holysteps.app.data.UpgradeChoice.Treadmill) }
+                    }
+                } else {
                 // 1. Bluetooth
                 ConnectCard("Bluetooth", "Find your treadmill nearby and watch your workout live.") {
                     if (link.phase == LinkPhase.ERROR && link.message.isNotBlank()) Note(link.message, error = true)
@@ -140,6 +146,7 @@ fun TreadmillScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit
                 // 3. From an app
                 FromAppCard(viewModel, state, scope) { note -> saved = note }
                 Spacer(Modifier.height(12.dp))
+                }
                 // 4. By hand
                 ManualCard(viewModel, state) { note -> saved = note }
             }

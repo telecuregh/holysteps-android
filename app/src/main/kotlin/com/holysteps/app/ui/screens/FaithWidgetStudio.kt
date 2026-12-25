@@ -30,10 +30,27 @@ internal fun FaithWidgetStudio(access:Boolean, plans:()->Unit){
     val c=LocalContext.current
     var open by remember { mutableStateOf(false) }
     val scope=rememberCoroutineScope()
-    OutlinedButton(onClick={if(access) open=true else plans()},modifier=Modifier.padding(horizontal=20.dp)){
+    OutlinedButton(onClick={open=true},modifier=Modifier.padding(horizontal=20.dp)){
         Text(if(access) "Customize Faith widgets" else "Faith plan · Widget themes, prayers & art")
     }
-    if(!open || !access) return
+    if(!open) return
+    if(!access) {
+        var demo by remember { mutableStateOf(FaithArt(kind="Prayer")) }
+        val sample=remember(demo){ demo.art(FaithLibrary.cards.first(),640) }
+        Dialog(onDismissRequest={open=false}) {
+            Surface(shape=MaterialTheme.shapes.extraLarge) {
+                Column(Modifier.padding(18.dp).verticalScroll(rememberScrollState())) {
+                    Text("Preview Faith widgets",style=MaterialTheme.typography.titleLarge)
+                    Image(sample.asImageBitmap(),demo.message(FaithLibrary.cards.first()),Modifier.fillMaxWidth().aspectRatio(1f))
+                    ArtOptions(FaithArt.styles,demo.style){demo=demo.copy(style=it)}
+                    ArtOptions(FaithArt.kinds,demo.kind){demo=demo.copy(kind=it)}
+                    Button({open=false;plans()}){Text("View Faith plan")}
+                    TextButton({open=false}){Text("Keep free widget")}
+                }
+            }
+        }
+        return
+    }
     val owner=FaithArt.owner(c)
     var art by remember(owner){mutableStateOf(FaithArt.read(c))}
     var index by remember { mutableIntStateOf(0) }

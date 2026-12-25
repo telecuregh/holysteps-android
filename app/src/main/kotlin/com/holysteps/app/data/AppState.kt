@@ -553,6 +553,7 @@ data class AppState(
     val journalLoading: Boolean = false,
 
     // Premium gate
+    val offer: UpgradeChoice? = null,
     val showPaywall: Boolean = false,
     val paywallReason: PaywallReason = PaywallReason.GENERIC,
 

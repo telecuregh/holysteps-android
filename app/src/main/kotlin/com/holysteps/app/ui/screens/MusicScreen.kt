@@ -58,23 +58,21 @@ fun MusicScreen(onBack: () -> Unit, full: Boolean, onPaywall: () -> Unit, startT
     var libMusic by remember { mutableStateOf<List<com.holysteps.app.data.ContentLibrary.Item>>(emptyList()) }
     var libHymns by remember { mutableStateOf<List<com.holysteps.app.data.ContentLibrary.Item>>(emptyList()) }
     var libLoading by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        libMusic = com.holysteps.app.data.ContentLibrary.catalog(context, "music")
-        libHymns = com.holysteps.app.data.ContentLibrary.catalog(context, "hymn")
+    LaunchedEffect(full) {
+        libMusic = com.holysteps.app.data.ContentLibrary.catalog(context, "music", force = full).filter { !full || it.url.isNotBlank() }
+        libHymns = com.holysteps.app.data.ContentLibrary.catalog(context, "hymn", force = full).filter { !full || it.url.isNotBlank() }
         libLoading = false
     }
 
-    // Free plays one song/hymn/own track (the first); the Faith plan opens them all. Server-library tabs aren't gated here.
-    // The free ones: the first worship song, the first hymn and the first of your own tracks, wherever they appear
-    // (a filtered list's first song isn't automatically free).
+    // Personal files and the first built-in song and hymn are free.
     val freeIds = buildSet {
         WORSHIP_TRACKS.firstOrNull()?.let { add(worshipItem(it).id) }
         HYMNS.firstOrNull()?.let { add(hymnItem(it).id) }
-        tracks.firstOrNull()?.let { add(it.toItem().id) }
+        tracks.forEach { add(it.toItem().id) }
     }
     fun lockedId(id: String) = !full && id !in freeIds
     fun playGated(items: List<MusicItem>, index: Int, shuffle: Boolean) {
-        if (full) { MusicPlayer.play(context, items, index, shuffle); return }
+        if (full || items.all { it.id in freeIds }) { MusicPlayer.play(context, items, index, shuffle); return }
         val target = items.getOrNull(index)
         if (!shuffle && target != null && target.id in freeIds) MusicPlayer.play(context, listOf(target), 0, false)
         else if (!shuffle && index == 0 && items.any { it.id in freeIds }) MusicPlayer.play(context, items.filter { it.id in freeIds }.take(1), 0, false)
