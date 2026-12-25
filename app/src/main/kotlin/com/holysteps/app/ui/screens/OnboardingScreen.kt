@@ -48,9 +48,12 @@ private val PINK = Color(0xFFEC4899)
 
 @Composable
 fun OnboardingScreen(viewModel: AppViewModel) {
-    var step by remember { mutableStateOf(OnboardingStep.START) }
+    val personaCtx = androidx.compose.ui.platform.LocalContext.current
+    val draft = remember { personaCtx.sealedPrefs("setup_start") }
+    val savedMode = remember { ContentMode.values().firstOrNull { it.name == draft.getString("mode", null) } }
+    var step by remember { mutableStateOf(if (savedMode == null) OnboardingStep.START else OnboardingStep.YOU) }
     var bringData by remember { mutableStateOf(false) }
-    var contentMode by remember { mutableStateOf<ContentMode?>(null) }
+    var contentMode by remember { mutableStateOf<ContentMode?>(savedMode) }
     val faith = (contentMode ?: ContentMode.FAITH).isFaith
     var selectedGender by remember { mutableStateOf<UserGender?>(null) }
     var name by remember { mutableStateOf("") }
@@ -58,8 +61,9 @@ fun OnboardingScreen(viewModel: AppViewModel) {
     // Optional, after goals: how much faith shows in walks and workouts (Full unless they pick otherwise).
     var fitnessFaith by remember { mutableStateOf(FitnessFaith.FULL) }
     // Everything they came for, in the order picked (several allowed). The first pick decides the opening tab.
-    var personas by remember { mutableStateOf<List<Persona>>(emptyList()) }
-    val personaCtx = androidx.compose.ui.platform.LocalContext.current
+    var personas by remember { mutableStateOf(draft.getString("personas", "").orEmpty().split(",").mapNotNull { value ->
+        Persona.values().firstOrNull { it.name == value && it != Persona.UNSET }
+    }) }
 
     // Women's cycle answers
     var lastPeriod by remember { mutableStateOf("") }          // "" = don't remember
@@ -114,7 +118,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             .background(Brush.horizontalGradient(listOf(HarmonyRingFaith, HarmonyPeachItalic, HarmonyRingBody))))
                     }
                 } else Spacer(Modifier.weight(1f))
-                if (!isTeen) TextButton(onClick = { viewModel.reopenAccountPrompt(signIn = true) }) {
+                if (!isTeen && !com.holysteps.app.data.Account.status.value.signedIn) TextButton(onClick = { viewModel.reopenAccountPrompt(signIn = true) }) {
                     Text("Sign in", color = TextMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -130,7 +134,13 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                 modifier = Modifier.weight(1f)
             ) { current ->
                 when (current) {
-                    OnboardingStep.START -> WelcomeStep(faith = faith, canContinue = contentMode != null, onNext = { next() }) {
+                    OnboardingStep.START -> WelcomeStep(faith = faith, canContinue = contentMode != null, onNext = {
+                        contentMode?.let { mode ->
+                            draft.edit().putString("mode", mode.name).putString("personas", personas.joinToString(",") { it.name }).apply()
+                            viewModel.setContentMode(mode)
+                            next()
+                        }
+                    }) {
                         SetupHeading("How would you like HolySteps?", "Both have the same walking, fitness and wellness tools. You can switch any time in Profile.")
                         ContentMode.values().forEach { m ->
                             OptionRow(m.emoji, m.label, m.blurb, contentMode == m, PurplePrimary) { contentMode = m }

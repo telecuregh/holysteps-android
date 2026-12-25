@@ -562,6 +562,14 @@ object Backup {
                 parseStepLedger(p[PrefKeys.BG_STEP_LEDGER] ?: "")))
         }
         fetched.optJSONObject("webMerge")?.let { Account.mergeWebVault(app, it) }
+        fetched.optJSONObject(Consents.FAITH)?.let { saved ->
+            val uid = FirebaseGate.auth(app)?.currentUser?.uid
+            if (!uid.isNullOrBlank() && fetched.optString("localProfile") == PhoneProfiles.slot(uid) &&
+                Account.ownsCode(app, code) && (PhoneProfiles.read(app, uid, code) as? Fetched.Ok)
+                    ?.snapshot?.optJSONObject(Consents.FAITH)?.toString() == saved.toString()) {
+                Consents.restoreLocalFaith(app, saved)
+            }
+        }
         BabyStore.restoreRaw(app) { p -> decodeInto(p, snapshot.optJSONObject("baby"), emptySet()) }
         // A backup from before patent design-around P2 has no badge note: take it again from the restored data.
         if (snapshot.optJSONObject("shared")?.has(LegacyStreakBadges.PREFS) != true) runCatching { LegacyStreakBadges.forgetAfterOlderRestore(app) }

@@ -47,6 +47,9 @@ internal object PhoneProfiles {
     fun stage(ctx: Context, uid: String, code: String, bytes: ByteArray) {
         val snapshot = (Backup.openFileBytes(bytes, code) as Backup.Fetched.Ok).snapshot
         snapshot.put("localProfile", slot(uid))
+        Consents.get(ctx, Consents.FAITH)?.let {
+            snapshot.put(Consents.FAITH, org.json.JSONObject().put("on", it.on).put("day", it.day))
+        }
         val bound = OwnBackupFile.make(Vault.backupKeys(code), snapshot.toString().toByteArray(), System.currentTimeMillis() / 1000)
         check(validate(bound, uid, code) is Backup.Fetched.Ok)
         val target = file(ctx, uid)

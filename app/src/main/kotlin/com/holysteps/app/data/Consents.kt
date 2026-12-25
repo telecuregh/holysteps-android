@@ -92,6 +92,11 @@ object Consents {
         p(ctx).edit().putString(key, JSONObject().put("on", on).put("day", java.time.LocalDate.now().toString()).toString()).apply()
     }
 
+    fun restoreLocalFaith(ctx: Context, saved: JSONObject) {
+        if (get(ctx, FAITH) != null || saved.opt("on") !is Boolean || saved.optString("day").isBlank()) return
+        p(ctx).edit().putString(FAITH, saved.toString()).apply()
+    }
+
     fun recordTerms(ctx: Context, version: String) { set(ctx, "terms.$version", true) }
 
     fun all(ctx: Context): Map<String, Record> = p(ctx).all.keys.filter { it.startsWith("consent.") }.mapNotNull { k -> get(ctx, k)?.let { k to it } }.toMap()
