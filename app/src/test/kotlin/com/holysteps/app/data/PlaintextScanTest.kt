@@ -119,6 +119,13 @@ class PlaintextScanTest {
         val writer = Regex("""\.(writeText|writeBytes|appendText|outputStream)\(|FileOutputStream\(|FileWriter\(|openFileOutput\(""")
         val bad = sources("app/src/main").filter { it.name !in reviewed }.flatMap { f ->
             f.readLines().mapIndexedNotNull { i, line ->
+                // Explicit Share art only. The PNG is passed by FileProvider with read access
+                // in cache/share, which SealedFiles.sweep prunes. Keep scanning all other writes.
+                if (f.name == "FaithWidgetStudio.kt" &&
+                    line.trim() == "f.outputStream().use { image.compress(Bitmap.CompressFormat.PNG,100,it) }" &&
+                    f.readLines().getOrNull(i - 1)?.trim() == """val f=File.createTempFile("faith-",".png",dir)""" &&
+                    f.readLines().getOrNull(i - 3)?.trim() == """val dir=File(c.cacheDir,"share").apply { mkdirs() }""")
+                    return@mapIndexedNotNull null
                 if (writer.containsMatchIn(line) && !line.contains("LocalCrypto.") && !line.contains("SealedFiles.") &&
                     !line.contains("contentResolver") && !line.contains("connection") && !line.contains("conn.") && !line.contains("c.outputStream"))
                     "${f.name}:${i + 1}: ${line.trim()}" else null
