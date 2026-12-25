@@ -1,5 +1,7 @@
 package com.holysteps.app.navigation
 
+import com.holysteps.app.data.Persona
+import com.holysteps.app.data.Engagement
 import com.holysteps.app.ui.premium.Text
 import com.holysteps.app.data.canUse
 import com.holysteps.app.data.nameOf
@@ -355,6 +357,15 @@ fun HolyStepsNavHost(vm: AppViewModel) {
 
     // Teen Mode: My Cycle (girls) or Teen Body & Mind (boys) in place of the adult health tab.
     val teenTab: Screen = if (isMale) Screen.TeenBody else Screen.TeenCycle
+    var focus by remember(state.hasCompletedOnboarding, isTeen) {
+        mutableStateOf(if (isTeen) Persona.UNSET else Engagement.focus(habitsContext))
+    }
+    val focusScreen = when (focus) {
+        Persona.FITNESS -> Screen.Walk
+        Persona.FAITH -> Screen.Faith
+        Persona.CYCLE, Persona.MENS_HEALTH -> wellnessScreen
+        else -> null
+    }
     val bottomItems = listOf(
         Triple(Screen.Home,    Icons.Default.Home,              "Home"),
         Triple(Screen.Faith,   if (faithMode) CrossIcon else Icons.Outlined.SelfImprovement, if (faithMode) "Faith" else "Mind"),
@@ -362,7 +373,7 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         if (isTeen) Triple(teenTab, if (isMale) Icons.Outlined.FavoriteBorder else Icons.Outlined.Autorenew, if (isMale) "Body & Mind" else "My Cycle")
         else Triple(wellnessScreen, wellnessIcon,                    wellnessLabel),
         Triple(Screen.Profile, Icons.Outlined.PersonOutline,    "Profile"),
-    )
+    ).filter { focusScreen == null || it.first == focusScreen || it.first == Screen.Profile }
 
     val go: (String) -> Unit = { raw ->
         val route0 = if (raw == Screen.Cycle.route && postMenopause) Screen.Vitality.route else raw
@@ -481,13 +492,20 @@ fun HolyStepsNavHost(vm: AppViewModel) {
             CompositionLocalProvider(LocalBarInset provides innerPadding.calculateBottomPadding()) {
             NavHost(
                 navController = navController,
-                startDestination = startDest,
+                startDestination = if (state.hasCompletedOnboarding) focusScreen?.route ?: Screen.Home.route else startDest,
                 modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
             ) {
                 composable(Screen.Onboarding.route)  { SkyGlass { OnboardingScreen(viewModel = vm) } }
                 composable(Screen.Home.route)        { PreviewGlass {
                     if (isTeen) com.holysteps.app.ui.screens.TeenHomeScreen(state, onNavigate = go, onToggleVerse = { vm.toggleHighlight(it) })
-                    else HomeScreen(viewModel = vm, state = state, onNavigate = go)
+                    else if (focusScreen != null) {
+                        LaunchedEffect(focusScreen) {
+                            navController.navigate(focusScreen.route) {
+                                popUpTo(Screen.Home.route) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        }
+                    } else HomeScreen(viewModel = vm, state = state, onNavigate = go)
                 } }
                 // Teen Mode's own screens (TeenScreens.kt).
                 composable("teen_mode") { SkyGlass { com.holysteps.app.ui.screens.TeenModeScreen(onBack = { navController.popBackStack() }) } }
@@ -567,7 +585,11 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                     onCalmCheck = { tag, id -> navController.navigate("calm_check?tag=$tag&session=$id") }) } }
                 composable(Screen.Journal.route)     { SkyGlass { JournalScreen(viewModel = vm, state = state, onNavigate = go) } }
                 composable(Screen.Rewards.route)     { SkyGlass { RewardsScreen(viewModel = vm, state = state, onBack = { navController.popBackStack() }) } }
-                composable(Screen.Profile.route)     { SkyGlass { ProfileScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable(Screen.Profile.route)     { SkyGlass { ProfileScreen(viewModel = vm, state = state, onNavigate = go, focused = focus, onFocus = {
+                    Engagement.setFocus(habitsContext, it)
+                    if (it != Persona.UNSET && it != Persona.FAITH) vm.setContentMode(com.holysteps.app.data.ContentMode.WELLNESS)
+                    focus = it
+                }) } }
                 composable(Screen.HowItWorks.route)  { SkyGlass { HowItWorksScreen(onBack = { navController.popBackStack() }) } }
                 composable(Screen.AppUpdate.route)   { SkyGlass { AppUpdateScreen(onBack = { navController.popBackStack() }) } }
                 composable(Screen.Legal.route) { entry -> SkyGlass {

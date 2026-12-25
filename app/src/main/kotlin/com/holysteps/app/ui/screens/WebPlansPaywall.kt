@@ -163,7 +163,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                     OutlinedButton(onClick={viewModel.startTrial()},enabled=!appState.trialBusy && !appState.webCheckoutBusy) {
                         Text(if(appState.trialBusy) "Starting…" else "Start my free week")
                     }
-                    Text("7 days of Complete. No automatic charge.",color=TextMuted,fontSize=13.sp)
+                    Text("All areas for 7 days. No automatic charge.",color=TextMuted,fontSize=13.sp)
                 }
                 appState.trialMessage?.let { Text(it,color=TextMuted,fontSize=13.sp) }
                 YourPlansLine(appState, now)
@@ -186,7 +186,10 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             var bundle by rememberSaveable(signup) { mutableStateOf(1) }
             if (signup) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    for ((size, label) in listOf(1 to "1 plan", 2 to "Choose 2", 3 to "Complete")) {
+                    if (bundle == 1) {
+                        Text("1 plan", color = PurpleText, modifier = Modifier.align(Alignment.CenterVertically))
+                        TextButton(onClick = { bundle = if (showPair) 2 else 3 }) { Text("More options", color = PurpleText) }
+                    } else for ((size, label) in listOf(1 to "1 plan", 2 to "Choose 2", 3 to "Complete")) {
                         if (size != 2 || showPair) TextButton(onClick = { bundle = size }) {
                             Text(if (bundle == size) "✓ $label" else label, color = if (bundle == size) PurpleText else TextPrimary)
                         }
@@ -201,7 +204,6 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 // Only the plans made for this person (no Cycle plan for a man, no men's plan for a woman), best fit
                 // for their setup answers first, and the plan that fits what they tapped above all.
                 val order = user.plansToOffer().sortedBy { if (it == primary) 0 else if (it == suggested) 1 else 2 }
-                    .let { all -> if (signup || showAll || primary == null) all else all.filter { it == primary } }
                 order.forEach { p ->
                     val item = WebStore.planItem(p, if (term == WebStore.Term.MONTH) WebStore.Term.MONTH else WebStore.Term.YEAR)
                     var open by remember(reason) { mutableStateOf(!signup && p == primary) }
@@ -232,7 +234,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 singles()
                 Spacer(Modifier.height(16.dp))
             }
-            if (!signup || bundle == 3) {
+            if (if (signup) bundle == 3 else showAll || maxed) {
             // Keep Complete available without hiding the matching single plan.
             val complete = remember(term, priceVersion, now) { WebStore.complete(term) }
             OfferCard(
@@ -256,7 +258,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
 
             }
             // A Play offer is shown only after the current base plan is returned by Google.
-            if (showPair && !maxed && (!signup || bundle == 2)) {
+            if (showPair && !maxed && (if (signup) bundle == 2 else showAll || restorePair)) {
                 Spacer(Modifier.height(16.dp))
                 var pickedKeys by rememberSaveable { mutableStateOf(listOf<String>()) }
                 val picked = pickedKeys.mapNotNull { Plan.fromKey(it) }
@@ -301,7 +303,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             if (!signup && !showAll) {
                 Spacer(Modifier.height(12.dp))
                 TextButton(onClick = { showAll = true }, modifier = Modifier.align(Alignment.CenterHorizontally).defaultMinSize(minHeight = 48.dp)) {
-                    Text("See all plans", color = PurpleText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("More options", color = PurpleText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (showAll && (!playBilling || appState.sharedPlan != null)) {
@@ -366,7 +368,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             }
 
             Spacer(Modifier.height(20.dp))
-            if (!playBilling) CompareCard(faith, Modifier.padding(horizontal = 20.dp))
+            if (!playBilling && (showAll || bundle == 3)) CompareCard(faith, Modifier.padding(horizontal = 20.dp))
             }
 
             if (!playClosed && !playBilling) {
@@ -427,7 +429,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 else if (playBilling) "Billed by Google Play in your currency when you buy. Plans renew automatically every month or year until you cancel in Google Play (Play Store → Payments & subscriptions). "
                 else "You're charged when you buy. Plans are paid by card (secure checkout by Stripe) and renew automatically at the same price, every month or year, until you cancel. " +
                     "Cancel anytime at holysteps.org/manage and keep your plan to the end of the time you've paid for. ") +
-                    "Groups and circles come with any plan; your church with Complete.",
+                    "Groups and circles come with any plan.",
                 color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 17.sp,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
             )

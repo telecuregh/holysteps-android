@@ -135,7 +135,9 @@ fun OnboardingScreen(viewModel: AppViewModel) {
             ) { current ->
                 when (current) {
                     OnboardingStep.START -> WelcomeStep(faith = faith, canContinue = contentMode != null, onNext = {
-                        contentMode?.let { mode ->
+                        contentMode?.let { selected ->
+                            val mode = if (!isTeen && personas.isNotEmpty() && Persona.FAITH !in personas) ContentMode.WELLNESS else selected
+                            contentMode = mode
                             draft.edit().putString("mode", mode.name).putString("personas", personas.joinToString(",") { it.name }).apply()
                             viewModel.setContentMode(mode)
                             next()
@@ -143,13 +145,17 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                     }) {
                         SetupHeading("How would you like HolySteps?", "Both have the same walking, fitness and wellness tools. You can switch any time in Profile.")
                         ContentMode.values().forEach { m ->
-                            OptionRow(m.emoji, m.label, m.blurb, contentMode == m, PurplePrimary) { contentMode = m }
+                            OptionRow(m.emoji, m.label, m.blurb, contentMode == m, PurplePrimary) { contentMode = m; if (!m.isFaith) personas = personas - Persona.FAITH }
                         }
                         // UNSET is "not answered", never a choice (it showed as an empty last card).
                         val opts = Persona.values().filter { it != Persona.UNSET && (it != Persona.FAITH || faith) }
-                        SetupHeading("What brings you here?", "Choose all that apply. We'll open HolySteps at your first choice; everything else is one tap away.")
+                        SetupHeading("What brings you here?", "Choose one area for just that tab and Profile, or several for the full layout. Change this later in Profile.")
                         opts.forEach { p ->
-                            OptionRow(p.emoji, p.label, p.blurbFor(faith), p in personas, PurplePrimary) { personas = if (p in personas) personas - p else personas + p }
+                            OptionRow(p.emoji, p.label, p.blurbFor(faith), p in personas, PurplePrimary) { personas = if (p in personas) personas - p else when (p) {
+                                Persona.CYCLE -> (personas - Persona.MENS_HEALTH) + p
+                                Persona.MENS_HEALTH -> (personas - Persona.CYCLE) + p
+                                else -> personas + p
+                            } }
                         }
                     }
                     OnboardingStep.YOU -> StepScaffold(
@@ -255,6 +261,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             // Coming from another app: open "Bring your data" as soon as setup is done.
                             val chosen = personas.firstOrNull() ?: Persona.UNSET
                             Engagement.setPersonas(personaCtx, personas)
+                            Engagement.setFocus(personaCtx, if (isTeen) Persona.UNSET else personas.singleOrNull() ?: Persona.UNSET)
                             // Coming from another app: "Bring your data" wins. Otherwise open the tab they came for.
                             if (bringData) viewModel.openRoute("bring_data")
                             else chosen.openingRoute(selectedGender == UserGender.MALE)?.let { viewModel.openRoute(it) }

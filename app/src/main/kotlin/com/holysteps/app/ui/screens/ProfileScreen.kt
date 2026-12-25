@@ -1,5 +1,6 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.Persona
 import com.holysteps.app.ui.premium.Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,7 +59,7 @@ import com.holysteps.app.navigation.Screen
 import com.holysteps.app.ui.theme.*
 
 @Composable
-fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
+fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}, focused: Persona = Persona.UNSET, onFocus: (Persona) -> Unit = {}) {
     // Settings in four tabs, so the screen isn't one long list: Plan & account, You, App, Help.
     var profileTab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(SubTabRequest.profile) { SubTabRequest.profile?.let { profileTab = it; SubTabRequest.profile = null } }
@@ -720,6 +721,16 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             VoicePaceToggle()
         }
         Spacer(Modifier.height(10.dp))
+        if (!com.holysteps.app.data.TeenMode.isTeen) {
+            var choosingArea by remember { mutableStateOf(false) }
+            SettingsItem("📱", "Show in the app", if (focused == Persona.UNSET) "All tabs" else focused.label + " only", PurplePrimary, onClick = { choosingArea = !choosingArea })
+            if (choosingArea) {
+                val health = if (state.user.gender == com.holysteps.app.data.UserGender.MALE) Persona.MENS_HEALTH else Persona.CYCLE
+                listOfNotNull(Persona.UNSET, Persona.FITNESS, health, Persona.FAITH.takeIf { state.user.contentMode.isFaith }).forEach { area ->
+                    SettingsItem(if (focused == area) "✓" else "○", if (area == Persona.UNSET) "All tabs" else area.label + " only", "", PurplePrimary, onClick = { choosingArea = false; onFocus(area) })
+                }
+            }
+        }
         HomeWidgetSwitch(faith = state.user.contentMode.isFaith)
         if (state.user.contentMode.isFaith && !com.holysteps.app.data.TeenMode.isTeen) FaithWidgetStudio(com.holysteps.app.data.Plan.FAITH in state.user.runningPlans()) { viewModel.showUpgrade(com.holysteps.app.data.UpgradeChoice.Widget) }
         Spacer(Modifier.height(10.dp))

@@ -25,6 +25,12 @@ enum class Persona(val emoji: String, val label: String, val blurb: String) {
 
 object Engagement {
     private const val PREFS = "engagement"
+    fun focus(ctx: Context): Persona = runCatching {
+        Persona.valueOf(ctx.applicationContext.sealedPrefs(PREFS).getString("focusedArea", "UNSET")!!)
+    }.getOrDefault(Persona.UNSET)
+    fun setFocus(ctx: Context, area: Persona) {
+        ctx.applicationContext.sealedPrefs(PREFS).edit().putString("focusedArea", area.name).apply()
+    }
     fun persona(ctx: Context): Persona =
         runCatching { Persona.valueOf(ctx.applicationContext.sealedPrefs(PREFS).getString("persona", "UNSET")!!) }
             .getOrDefault(Persona.UNSET)
