@@ -1575,10 +1575,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         contentMode: ContentMode = ContentMode.FAITH
     ) {
         viewModelScope.launch {
+            var signup = false
             dataStore.edit { prefs ->
                 // A second tap on "Finish" runs this again; it must not reset points or hand out another gift.
                 val firstTime = !(prefs[PrefKeys.ONBOARDING_DONE] ?: false)
                 prefs[PrefKeys.ONBOARDING_DONE]   = true
+                signup = firstTime
                 if (firstTime) prefs[PrefKeys.MOMENT_PENDING] = "welcome"
                 prefs[PrefKeys.LIFE_STAGE]        = lifeStage.name
                 prefs[PrefKeys.USER_NAME]         = name
@@ -1617,6 +1619,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             ReminderScheduler.schedule(getApplication(), reminderTime)
             celebrate(RewardEvent(points = 25, title = "Welcome gift: +1 Streak Shield 🛡️", emoji = "🎁", big = true))
+            if (signup && TeenMode.band.value == AgeBand.ADULT && !_state.value.user.hasAnyPlan()) {
+                openPlans(PaywallReason.GENERIC, null, signup = true)
+            }
             // Signed in during setup: put these answers into the account's backup now, not at tonight's daily run, so
             // signing in on another phone brings them straight back and skips setup there. (Does nothing without backup.)
             if (Account.status.value.signedIn) viewModelScope.launch { runCatching { Backup.backUpNow(getApplication()) } }
@@ -4533,7 +4538,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         p[PrefKeys.PLAN_ENDS_WELLNESS] = ends.wellness
                         p[PrefKeys.TRIAL_USED_AT] = startedAt
                     }
-                    _state.update { it.copy(trialBusy = false, showPaywall = false, offer = null, momentOffer = null, planClock = startedAt,
+                    _state.update { it.copy(trialBusy = false, showPaywall = false, signupPlans = false, offer = null, momentOffer = null, planClock = startedAt,
                         user = it.user.copy(planEnds = ends, trialUsedAt = startedAt)) }
                     android.widget.Toast.makeText(getApplication(), FreeWeek.startedText(r.endsAt), android.widget.Toast.LENGTH_LONG).show()
                 }
@@ -5038,7 +5043,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ── Paywall overlay controls ──────────────────────────────────────────────
     fun showPaywall(reason: PaywallReason = PaywallReason.GENERIC) = openPlans(reason, null)
     fun showUpgrade(choice: UpgradeChoice) = openPlans(choice.reason, choice)
-    private fun openPlans(reason: PaywallReason, choice: UpgradeChoice?) {
+    private fun openPlans(reason: PaywallReason, choice: UpgradeChoice?, signup: Boolean = false) {
         refreshTrialStatus()
         refreshStorePrices()   // the paywall shows prices: make sure they are the website's current ones
         // A license, an admin grant or the top plan already includes everything: no upgrade to offer.
@@ -5047,11 +5052,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.user.planRank() >= PlanTier.MAXIMUM.rank && !WebStore.termRunning(_state.value.planAccount, PlanClock.now())) {
             _state.update { it.copy(showPaywall = false) }; return
         }
-        _state.update { it.copy(showPaywall = true, paywallReason = reason, offer = choice, trialMessage = null) }
+        _state.update { it.copy(showPaywall = true, paywallReason = reason, signupPlans = signup, offer = choice, trialMessage = null) }
     }
 
     fun dismissPaywall() {
-        _state.update { it.copy(showPaywall = false, offer = null) }
+        _state.update { it.copy(showPaywall = false, signupPlans = false, offer = null) }
     }
 
     // ── Streak Shield consumable IAP — launches the real Google Play purchase sheet.

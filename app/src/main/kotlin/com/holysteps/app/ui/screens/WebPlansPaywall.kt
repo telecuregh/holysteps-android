@@ -115,6 +115,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
     val maxed = running.containsAll(Plan.ALL)
     // Owns any paid plan already: a new purchase of a higher plan is an "Upgrade", not a plain "Buy".
     val ownsAny = running.isNotEmpty() || user.planRank() > 0 || appState.sharedPlan != null
+    val signup = appState.signupPlans && appState.showPaywall
     val offer = appState.offer.takeIf { appState.showPaywall && it?.reason == reason }
     val suggested = offer?.plan ?: reason.suggestedPlan(user)
     val relevant = suggested?.takeIf { it in user.plansToOffer() && it !in running }
@@ -153,7 +154,8 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(offer?.headline() ?: relevant?.let { user.nameOf(it) } ?: "Choose what you need", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(8.dp))
-                Text(offer?.detail(faith) ?: webPaywallMessage(reason, faith, user), color = TextMuted, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp)
+                Text(if (signup) "Choose only the areas you want. You can change your plan later in Profile." else offer?.detail(faith) ?: webPaywallMessage(reason, faith, user), color = TextMuted, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp)
+                if (signup) TextButton(onClick = onDismiss) { Text("Continue for free") }
                 if (offer is com.holysteps.app.data.UpgradeChoice.Listening) {
                     TextButton(onClick=onDismiss) { Text("Back to free stories") }
                 }
@@ -178,6 +180,16 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             val primary = relevant ?: user.fittingPlans().firstOrNull() ?: user.plansToOffer().firstOrNull()
             var showAll by rememberSaveable(reason) { mutableStateOf(false) }
 
+            var bundle by rememberSaveable(signup) { mutableStateOf(1) }
+            if (signup) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    for ((size, label) in listOf(1 to "1 plan", 2 to "Choose 2", 3 to "Complete")) {
+                        if (size != 2 || !playBilling) TextButton(onClick = { bundle = size }) {
+                            Text(if (bundle == size) "✓ $label" else label, color = if (bundle == size) PurpleText else TextPrimary)
+                        }
+                    }
+                }
+            }
             @Composable fun singles() {
             Spacer(Modifier.height(20.dp))
             Text(if (relevant != null) "Recommended plan" else "Individual plans", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp))
@@ -186,10 +198,10 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 // Only the plans made for this person (no Cycle plan for a man, no men's plan for a woman), best fit
                 // for their setup answers first, and the plan that fits what they tapped above all.
                 val order = user.plansToOffer().sortedBy { if (it == primary) 0 else if (it == suggested) 1 else 2 }
-                    .let { all -> if (showAll || primary == null) all else all.filter { it == primary } }
+                    .let { all -> if (signup || showAll || primary == null) all else all.filter { it == primary } }
                 order.forEach { p ->
                     val item = WebStore.planItem(p, if (term == WebStore.Term.MONTH) WebStore.Term.MONTH else WebStore.Term.YEAR)
-                    var open by remember(reason) { mutableStateOf(p == primary) }
+                    var open by remember(reason) { mutableStateOf(!signup && p == primary) }
                     OfferCard(
                         sale = if (playBilling) null else item,
                         emoji = p.emoji, title = user.nameOf(p), subtitle = p.taglineFor(faith),
@@ -213,10 +225,11 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             }
 
             }
-            if (relevant != null) {
+            if ((signup && bundle == 1) || (!signup && relevant != null)) {
                 singles()
                 Spacer(Modifier.height(16.dp))
             }
+            if (!signup || bundle == 3) {
             // Keep Complete available without hiding the matching single plan.
             val complete = remember(term, priceVersion, now) { WebStore.complete(term) }
             OfferCard(
@@ -238,8 +251,9 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 }
             }
 
+            }
             // Choose 2: any two of the four plans in one subscription. Sold on the website only (Play sells single plans and Complete).
-            if (!playBilling && !maxed) {
+            if (!playBilling && !maxed && (!signup || bundle == 2)) {
                 Spacer(Modifier.height(16.dp))
                 var pickedKeys by rememberSaveable { mutableStateOf(listOf<String>()) }
                 val picked = pickedKeys.mapNotNull { Plan.fromKey(it) }
@@ -280,8 +294,8 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 }
             }
 
-            if (relevant == null) singles()
-            if (!showAll) {
+            if (!signup && relevant == null) singles()
+            if (!signup && !showAll) {
                 Spacer(Modifier.height(12.dp))
                 TextButton(onClick = { showAll = true }, modifier = Modifier.align(Alignment.CenterHorizontally).defaultMinSize(minHeight = 48.dp)) {
                     Text("See all plans", color = PurpleText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
