@@ -721,6 +721,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         }
         Spacer(Modifier.height(10.dp))
         HomeWidgetSwitch(faith = state.user.contentMode.isFaith)
+        if (state.user.contentMode.isFaith && !com.holysteps.app.data.TeenMode.isTeen) FaithWidgetStudio(com.holysteps.app.data.Plan.FAITH in state.user.runningPlans()) { viewModel.showPaywall(PaywallReason.GENERIC) }
         Spacer(Modifier.height(10.dp))
         MotivationSetting(faith = state.user.contentMode.isFaith)
 

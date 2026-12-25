@@ -478,6 +478,7 @@ object Account {
                     ctx.applicationContext.holyDataStore.data.first()[PrefKeys.LEGAL_ACCEPTED_VERSION])
                 runCatching { auth?.signOut() }
                 runCatching { ctx.getSystemService(android.app.NotificationManager::class.java)?.cancelAll() }
+                ScriptureWidget.clearPersonalArt(ctx)
                 android.os.Process.killProcess(android.os.Process.myPid())
             }
         }
@@ -496,6 +497,7 @@ object Account {
         memoryPending = null
         AccountPass.forget(ctx)
         PhoneProfiles.stageRemoval(ctx)
+        ScriptureWidget.clearPersonalArt(ctx)
         android.os.Process.killProcess(android.os.Process.myPid())
     }
 

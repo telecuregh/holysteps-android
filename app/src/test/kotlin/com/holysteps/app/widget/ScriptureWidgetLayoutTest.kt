@@ -31,6 +31,17 @@ import java.io.File
 @Config(sdk = [34], application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScriptureWidgetLayoutTest {
+    @Test fun faithWidgetHomeSizes() {
+        val art = com.holysteps.app.data.FaithArt(style="Glow",clock=true,kind="Prayer")
+        val card = art.pool().maxBy { art.message(it).length }
+        for ((w,h) in listOf(160 to 150,300 to 120,300 to 300)) {
+            val v = render(art.views(ctx,card),w,h,"faith-$w-$h")
+            val text = v.findViewById<TextView>(R.id.faith_message)
+            assertEquals(art.message(card),text.text.toString())
+            assertTrue(text.layout.height <= text.height)
+            assertEquals(View.VISIBLE,v.findViewById<View>(R.id.faith_clock).visibility)
+        }
+    }
     private val ctx: Application get() = RuntimeEnvironment.getApplication()
     private fun file(path: String) = File(path).takeIf { it.exists() } ?: File("app/$path")
     private val content = MotivationContent.parse(file("src/main/assets/motivation/motivation_v1.json").readText())

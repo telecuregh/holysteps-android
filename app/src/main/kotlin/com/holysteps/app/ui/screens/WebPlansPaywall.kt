@@ -399,6 +399,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 17.sp,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
             )
+            if (faith) Text("Faith includes custom verse widgets, prayers, reminders and shareable art.", modifier = Modifier.padding(horizontal = 24.dp))
             // What's free forever: the same words as holysteps.org (FreeForever).
             Spacer(Modifier.height(6.dp))
             Text(

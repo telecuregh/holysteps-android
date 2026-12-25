@@ -228,6 +228,11 @@ object ScriptureWidget {
                     .collect { if (placedCount(app) > 0) updateAll(app) }
             }
         }
+        appScope.launch {
+            LocalAccount.flow(app).collect {
+                if (placedCount(app) > 0) runCatching { updateAll(app) }
+            }
+        }
         // Teen Mode turning on or off changes which motivation topics may show.
         appScope.launch {
             runCatching {
@@ -265,6 +270,16 @@ object ScriptureWidget {
     }
 
     /** Redraws every placed widget and arms the next 5 AM / noon / 5 PM refresh. */
+    // The launcher can retain the last RemoteViews even after the process ends.
+    fun clearPersonalArt(ctx: Context) {
+        runCatching {
+            val manager = AppWidgetManager.getInstance(ctx)
+            val (slot,day) = slotNow(System.currentTimeMillis())
+            manager.updateAppWidget(component(ctx),compactViews(ctx,slot,false,
+                plan(slot,false,day,null,emptyList(),false),null,com.holysteps.app.i18n.I18n.language))
+        }
+    }
+
     suspend fun updateAll(ctx: Context) {
         val awm = AppWidgetManager.getInstance(ctx)
         val ids = runCatching { awm.getAppWidgetIds(component(ctx)) }.getOrDefault(IntArray(0))
@@ -273,6 +288,16 @@ object ScriptureWidget {
         val faith = prefs.contentMode().isFaith
         TeenMode.init(ctx)
         val (slot, day) = slotNow(System.currentTimeMillis())
+        if (faith && FaithArt.allowed(ctx)) {
+            val art = FaithArt.read(ctx)
+            if (art.active) {
+                val styled = art.views(ctx, art.current(slot,day)).apply { setOnClickPendingIntent(com.holysteps.app.R.id.widget_root,openApp(ctx)) }
+                if (runCatching { awm.updateAppWidget(ids,styled) }.isSuccess) {
+                    scheduleTick(ctx, LocalAccount.read(ctx).end(com.holysteps.app.data.Plan.FAITH))
+                    return
+                }
+            }
+        }
         // Daily motivation: only when turned on with topics, and only topics allowed now (Wellness mode, Teen Mode).
         val content = if (Motivation.isOn(prefs)) Motivation.content(ctx) else null
         val topics = content?.effectiveTopics(Motivation.topics(prefs), faith, TeenMode.isTeen).orEmpty()
@@ -372,9 +397,9 @@ object ScriptureWidget {
     )
 
     /** Non-waking: if the screen is off at noon, the widget refreshes the moment the phone is next used. */
-    private fun scheduleTick(ctx: Context) {
+    private fun scheduleTick(ctx: Context, expires:Long = Long.MAX_VALUE) {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return
-        runCatching { am.set(AlarmManager.RTC, nextSlotChange(System.currentTimeMillis()) + 1_000L, tick(ctx)) }
+        runCatching { am.set(AlarmManager.RTC, minOf(nextSlotChange(System.currentTimeMillis()), expires) + 1_000L, tick(ctx)) }
     }
 
     private fun cancelTick(ctx: Context) {
