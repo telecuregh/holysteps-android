@@ -86,8 +86,24 @@ object EntStore {
         return PlayState(out, conf, seen, tokenEnds)
     }
 
+    // A pair belongs to a specific Play receipt. A different purchase never inherits it.
+    fun chosenPair(ctx: Context, token: String): Set<Plan> {
+        val pref = p(ctx)
+        if (token.isBlank() || pref.getString("pairToken", null) != token) return emptySet()
+        val keys = pref.getString("pairKeys", null)?.split(",").orEmpty()
+        return Plan.entries.filter { it.key in keys }.toSet().takeIf { it.size == 2 }.orEmpty()
+    }
+    fun rememberPair(ctx: Context, token: String, picked: Set<Plan>) {
+        if (token.isBlank() || picked.size != 2) return
+        p(ctx).edit().putString("pairToken", token)
+            .putString("pairKeys", Choose2Picker.keys(picked).joinToString(",")).apply()
+    }
+
     /** Pure: the body sent to v2/sub/google. Tested (no identifier). */
-    fun googleBody(token: String, ownerPub: String): String = JSONObject().put("token", token).put("ownerPub", ownerPub).toString()
+    fun googleBody(token: String, ownerPub: String, pair: Set<Plan> = emptySet()): String =
+        JSONObject().put("token", token).put("ownerPub", ownerPub).apply {
+            if (pair.size == 2) put("pair", JSONArray(Choose2Picker.keys(pair)))
+        }.toString()
 
     // Incomplete responses must go through the same bounded fallback as a failed request.
     fun parsePlay(j: JSONObject): Answer? {
@@ -101,7 +117,7 @@ object EntStore {
 
     /** Asks Google, through the server's pass-through check, about one purchase. Null when it couldn't be asked. */
     suspend fun verifyPlay(ctx: Context, token: String): Answer? = runCatching {
-        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Net.post("v2/sub/google", googleBody(token, ownerPub(ctx))) }
+        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Net.post("v2/sub/google", googleBody(token, ownerPub(ctx), chosenPair(ctx, token))) }
         if (r.date > 0L) PlanClock.onServerTime(r.date)   // the server's clock anchors plan time (H1)
         if (r.code == 503 && r.body.contains("not_configured")) return Answer(true, 0L, onDevice = true)
         if (r.code !in 200..299) { ErrorLog.record("sub_google_${r.code}"); return null }
@@ -140,12 +156,14 @@ object EntStore {
         val pref = p(ctx)
         val owned = if (!partial) incoming else mergePurchase(
             runCatching { JSONArray(pref.getString("play", "[]")) }.getOrDefault(JSONArray()), incoming)
+        val pair = owned.firstOrNull { it.productId == com.holysteps.app.billing.PlayPlans.PAIR }?.let { chosenPair(ctx,it.token) }.orEmpty()
+        val mapped: (String) -> Set<Plan> = { if (it == com.holysteps.app.billing.PlayPlans.PAIR) pair else plansOf(it) }
         val answers = owned.associate { it.token to verifyPlay(ctx, it.token) }
         val now = PlanClock.now()
-        val st = playEnds(owned, answers, longs(pref.getString("confirmed", null)), longs(pref.getString("firstSeen", null)), now, plansOf)
+        val st = playEnds(owned, answers, longs(pref.getString("confirmed", null)), longs(pref.getString("firstSeen", null)), now, mapped)
         val renews = owned.flatMap { o ->
             val r = answers[o.token]?.renewing ?: o.autoRenewing
-            plansOf(o.productId).map { it.key to r }
+            mapped(o.productId).map { it.key to r }
         }.toMap()
         LocalAccount.update(ctx) { it.copy(play = st.ends, renews = renews) }
         // A cached receipt can retain its end, but only a fresh signature check can start device grace.

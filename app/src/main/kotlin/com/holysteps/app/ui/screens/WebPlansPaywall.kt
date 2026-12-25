@@ -180,11 +180,14 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             val primary = relevant ?: user.fittingPlans().firstOrNull() ?: user.plansToOffer().firstOrNull()
             var showAll by rememberSaveable(reason) { mutableStateOf(false) }
 
+            val pairOffer = WebStore.choose2(term)
+            val restorePair = playBilling && appState.pairNeedsSelection
+            val showPair = !playBilling || restorePair || (!playClosed && !ownsAny && inPlayCatalog(pairOffer))
             var bundle by rememberSaveable(signup) { mutableStateOf(1) }
             if (signup) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     for ((size, label) in listOf(1 to "1 plan", 2 to "Choose 2", 3 to "Complete")) {
-                        if (size != 2 || !playBilling) TextButton(onClick = { bundle = size }) {
+                        if (size != 2 || showPair) TextButton(onClick = { bundle = size }) {
                             Text(if (bundle == size) "✓ $label" else label, color = if (bundle == size) PurpleText else TextPrimary)
                         }
                     }
@@ -225,7 +228,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             }
 
             }
-            if ((signup && bundle == 1) || (!signup && relevant != null)) {
+            if ((signup && (bundle == 1 || (bundle == 2 && !showPair))) || (!signup && relevant != null)) {
                 singles()
                 Spacer(Modifier.height(16.dp))
             }
@@ -252,8 +255,8 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             }
 
             }
-            // Choose 2: any two of the four plans in one subscription. Sold on the website only (Play sells single plans and Complete).
-            if (!playBilling && !maxed && (!signup || bundle == 2)) {
+            // A Play offer is shown only after the current base plan is returned by Google.
+            if (showPair && !maxed && (!signup || bundle == 2)) {
                 Spacer(Modifier.height(16.dp))
                 var pickedKeys by rememberSaveable { mutableStateOf(listOf<String>()) }
                 val picked = pickedKeys.mapNotNull { Plan.fromKey(it) }
@@ -261,15 +264,15 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                 val c2 = remember(term, priceVersion, now) { WebStore.choose2(term) }
                 val c2Item = c2.forPlans(picked)
                 OfferCard(
-                    sale = c2,
+                    sale = if (playBilling) null else c2,
                     emoji = "✌️", title = "Choose 2", subtitle = "Pick any two plans",
-                    price = priceLine(c2), highlight = false, badge = null,
-                    yearlySave = if (term == WebStore.Term.YEAR) savePercent(WebStore.choose2(WebStore.Term.MONTH), c2) else null,
+                    price = if (restorePair) "Already purchased" else priceLine(c2), highlight = false, badge = null,
+                    yearlySave = if (!playBilling && term == WebStore.Term.YEAR) savePercent(WebStore.choose2(WebStore.Term.MONTH), c2) else null,
                     lines = emptyList(),
-                    note = if (ready) buyLine(acct, user.planEnds, c2Item, now, running) else "Pick two plans to turn them on together in one subscription.",
-                    button = if (ready) buyLabel(c2, appState, gift) else "Pick two plans to buy",
-                    enabled = ready && canBuy(acct, user.planEnds, c2Item, now, appState),
-                    onBuy = { if (ready) buy(c2Item) },
+                    note = if (restorePair) "Choose your two areas. No new charge." else if (playBilling) playNote(c2) else if (ready) buyLine(acct, user.planEnds, c2Item, now, running) else "Pick two plans to turn them on together in one subscription.",
+                    button = when { !ready -> "Pick two plans"; restorePair -> "Restore these two plans"; playBilling -> playLabel(priceOf(c2), false); else -> buyLabel(c2, appState, gift) },
+                    enabled = ready && (restorePair || canBuy(acct, user.planEnds, c2Item, now, appState)),
+                    onBuy = { if (ready && restorePair) viewModel.restorePlayPair(picked.toSet()) else if (ready) buy(c2Item) },
                     modifier = Modifier.padding(horizontal = 20.dp)
                 ) {
                     Spacer(Modifier.height(10.dp))

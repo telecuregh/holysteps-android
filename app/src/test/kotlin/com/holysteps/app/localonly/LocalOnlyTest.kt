@@ -213,6 +213,7 @@ class LocalOnlyTest {
         assertEquals(now + 20 * D, st.ends["cycle"]); assertEquals(now + 20 * D, st.confirmed["t1"])
         // The body sent for a live check: the token and this phone's grant key, nothing else.
         assertEquals(setOf("token", "ownerPub"), JSONObject(EntStore.googleBody("tok", "pub")).keys().asSequence().toSet())
+        assertEquals(2, JSONObject(EntStore.googleBody("tok","pub",setOf(com.holysteps.app.data.Plan.FAITH,com.holysteps.app.data.Plan.FITNESS))).getJSONArray("pair").length())
     }
 
     @Test fun secondPurchaseKeepsOtherProductsWithoutRestartingGrace() {

@@ -93,6 +93,8 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     }
 
     private val appContext = context.applicationContext
+    @Volatile private var pendingPair: Set<com.holysteps.app.data.Plan> = emptySet()
+    fun ownedPairToken(): String? = ownedPlans[PlayPlans.PAIR]
 
     // SupervisorJob alone does NOT stop an uncaught exception from a launched
     // child coroutine from crashing the whole app — it only stops sibling
@@ -319,6 +321,11 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             return
         }
         val (pd, offer) = found
+        if (item.isChoice && (item.plans.size != 2 || ownedPlans.isNotEmpty())) {
+            emitFailed("Choose two areas or manage your existing subscription first.")
+            return
+        }
+        pendingPair = if (item.isChoice) item.plans else emptySet()
         val owned = ownedPlans
         val oldToken = owned[pd.productId]
             ?: if (pd.productId == "plan_complete") owned.entries.firstOrNull { it.key != "plan_complete" }?.value else null
@@ -367,6 +374,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                 purchases?.forEach { handlePurchase(it) }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
+                pendingPair = emptySet()
                 scope.launch { _events.emit(PurchaseEvent.Cancelled) }
             }
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
@@ -411,6 +419,10 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                     } catch (e: Exception) {
                         Log.e(TAG, "acknowledgePurchase (plan) error", e)
                     }
+                }
+                if (!fromRestore && planSku == PlayPlans.PAIR && pendingPair.size == 2) {
+                    com.holysteps.app.data.EntStore.rememberPair(appContext, purchase.purchaseToken, pendingPair)
+                    pendingPair = emptySet()
                 }
                 if (!fromRestore) ownedPlans = ownedPlans + (planSku to purchase.purchaseToken)
                 if (!fromRestore) runCatching { com.holysteps.app.data.FeatureUse.planBought(planSku) }

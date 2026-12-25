@@ -553,6 +553,7 @@ data class AppState(
     val journalLoading: Boolean = false,
 
     // Premium gate
+    val pairNeedsSelection: Boolean = false,
     val signupPlans: Boolean = false,
     val offer: UpgradeChoice? = null,
     val showPaywall: Boolean = false,

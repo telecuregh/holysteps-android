@@ -4261,11 +4261,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Play Billing plans this Play account owns ([fresh]: just bought). The server checks each with Google and runs its
      * plans on the account; the account doc then switches them on here by itself (see the users/{uid} observer).
      */
+    fun restorePlayPair(picked: Set<Plan>) {
+        val token = billingManager.ownedPairToken() ?: return
+        if (picked.size != 2 || EntStore.chosenPair(getApplication(),token).isNotEmpty()) return
+        EntStore.rememberPair(getApplication(),token,picked)
+        viewModelScope.launch { billingManager.restorePurchases(explicit = true) }
+    }
+
     private fun onPlayPlansOwned(purchases: List<Pair<String, String>>, fresh: Boolean, purchasedSku: String?) {
+        val missing = purchases.any { (id,token) -> id == com.holysteps.app.billing.PlayPlans.PAIR &&
+            EntStore.chosenPair(getApplication(),token).isEmpty() }
+        _state.update { it.copy(pairNeedsSelection = missing) }
         // "Restore purchases" tapped on the plans screen: it stays open, so the person sees what was found.
         val restoring = _state.value.billingRestoring
         if (fresh) _state.update {
-            if (restoring) it.copy(billingRestoring = false, billingMessage = RESTORE_FOUND)
+            if (missing) it.copy(billingRestoring = false, billingMessage = "Select your two areas in Plans to restore access.")
+            else if (restoring) it.copy(billingRestoring = false, billingMessage = RESTORE_FOUND)
             else it.copy(billingRestoring = false, showPaywall = false, billingMessage = "Thank you! Your plan is switching on…")
         }
         viewModelScope.launch {
@@ -4277,7 +4288,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val ends = playCheckLock.withLock {
                 EntStore.applyPlay(getApplication(), owned, partial = purchasedSku != null) { com.holysteps.app.billing.PlayPlans.PRODUCTS[it].orEmpty() }
             }
-            if (!fresh) return@launch
+            if (!fresh || missing) return@launch
             val now = PlanClock.now()
             val purchased = purchasedSku?.let { com.holysteps.app.billing.PlayPlans.PRODUCTS[it] }
             val relevant = if (purchased == null) ends.values else purchased.map { ends[it.key] ?: 0L }
@@ -4310,7 +4321,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val uid = _state.value.firebaseUid
                 _state.update {
                     it.copy(webCheckoutBusy = false, webCheckoutMessage = when {
-                        gift || !com.holysteps.app.billing.PlayPlans.sells(item) -> "In Google Play you can choose one of the four plans or Complete, monthly or yearly."
+                        gift || !com.holysteps.app.billing.PlayPlans.sells(item) -> "That plan is not available through Google Play right now."
                         playPlanPrice(item) == null -> "That plan isn't available from Google Play yet. Try again in a moment."
                         activity == null || uid.isBlank() -> "Couldn't open Google Play. Try again in a moment."
                         else -> null

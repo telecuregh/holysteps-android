@@ -11,6 +11,7 @@ import com.holysteps.app.data.WebStore
  * and the products created in Play Console (CHANGES/play-products.csv). Unit-tested in PlayPlansTest.
  */
 object PlayPlans {
+    const val PAIR = "plan_choose_two"
     const val MONTHLY = "monthly"
     const val YEARLY = "yearly"
 
@@ -21,18 +22,20 @@ object PlayPlans {
         "plan_cycle" to setOf(Plan.CYCLE),
         "plan_wellness" to setOf(Plan.WELLNESS),
         "plan_complete" to Plan.ALL,
+        PAIR to emptySet(), // The two areas are selected at checkout.
     )
 
     fun isPlanProduct(productId: String): Boolean = productId in PRODUCTS
 
     /** The Play product and base plan for a website item ("cycle_yearly" → plan_cycle / yearly), or null if Play doesn't sell it. */
     fun forItem(item: WebStore.Item): Pair<String, String>? {
-        if (item.isChoice || item.seats != 1) return null
+        if (item.seats != 1) return null
         val base = when (item.term) {
             WebStore.Term.MONTH -> MONTHLY
             WebStore.Term.YEAR -> YEARLY
             WebStore.Term.TWO_YEARS -> return null
         }
+        if (item.isChoice) return if (item.plans.isEmpty() || item.plans.size == 2) PAIR to base else null
         val product = if (item.plans == Plan.ALL) "plan_complete"
             else item.plans.singleOrNull()?.let { "plan_${it.key}" } ?: return null
         return if (product in PRODUCTS) product to base else null

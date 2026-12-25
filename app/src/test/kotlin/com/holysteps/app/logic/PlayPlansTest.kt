@@ -10,7 +10,9 @@ class PlayPlansTest {
     @Test fun chooseTwoCannotMasqueradeAsASingleOrComplete() {
         for (term in listOf(WebStore.Term.MONTH, WebStore.Term.YEAR)) {
             val choice = WebStore.choose2(term)
-            for (picked in listOf(emptySet(), setOf(Plan.FAITH), setOf(Plan.FAITH, Plan.CYCLE), Plan.ALL))
+            assertEquals("plan_choose_two" to (if (term == WebStore.Term.MONTH) "monthly" else "yearly"), PlayPlans.forItem(choice.forPlans(setOf(Plan.FAITH, Plan.CYCLE))))
+            assertTrue(PlayPlans.PRODUCTS.getValue("plan_choose_two").isEmpty())
+            for (picked in listOf(setOf(Plan.FAITH), Plan.ALL))
                 assertNull(PlayPlans.forItem(choice.forPlans(picked)))
         }
     }
