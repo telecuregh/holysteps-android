@@ -105,6 +105,7 @@ fun VitalityScreen(
         // Three tabs keep Vitality short: what to do today, your body, and what to learn.
         Spacer(Modifier.height(8.dp))
         com.holysteps.app.ui.components.SubTabs(listOf("Today", "Body", "Learn"), vitalityTab, { vitalityTab = it })
+        if (vitalityTab == 0) WellnessFocus(state, "MENOPAUSE")
         Spacer(Modifier.height(12.dp))
         when (vitalityTab) {
         0 -> {

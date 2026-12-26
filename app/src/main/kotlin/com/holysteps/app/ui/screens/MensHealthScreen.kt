@@ -91,6 +91,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
 
         when (tab) {
         0 -> {
+            WellnessFocus(state, "MEN", savedEnergy in 1..2)
             Spacer(Modifier.height(12.dp))
             GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(), glow = phaseColor, warm = true) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {

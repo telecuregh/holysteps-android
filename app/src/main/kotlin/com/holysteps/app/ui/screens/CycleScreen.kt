@@ -249,6 +249,7 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
         val coachPlan = rememberCoachPlan(state)
         when (tab.coerceIn(0, 3)) {
         0 -> {
+            if (lossSince.isEmpty()) WellnessFocus(state, state.season().name)
             Spacer(Modifier.height(12.dp))
             Spacer(Modifier.height(10.dp))
             if (lossSince.isNotEmpty()) {
