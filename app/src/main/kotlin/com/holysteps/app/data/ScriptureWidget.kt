@@ -264,9 +264,10 @@ object ScriptureWidget {
     internal fun plan(slot: DaySlot, faith: Boolean, slotDay: Int, content: MotivationContent?, topics: List<String>, large: Boolean): Plan {
         val word = wordFor(slot, faith, slotDay)
         if (content == null || topics.isEmpty()) return Plan(word, null, true)
-        return if (large) Plan(word, content.pick(topics, slotIndex(slot, slotDay)), true)
-        else if (motivationTurn(slot, slotDay)) Plan(word, content.pick(topics, motivationCounter(slot, slotDay)), false)
-        else Plan(word, null, true)
+        if (!large && !motivationTurn(slot, slotDay)) return Plan(word, null, true)
+        val message = content.pick(topics, if (large) slotIndex(slot, slotDay) else motivationCounter(slot, slotDay))
+        if (message == null || (!faith && !message.ref.isNullOrBlank())) return Plan(word, null, true)
+        return Plan(word, message, large)
     }
 
     /** Redraws every placed widget and arms the next 5 AM / noon / 5 PM refresh. */
@@ -285,7 +286,8 @@ object ScriptureWidget {
         val ids = runCatching { awm.getAppWidgetIds(component(ctx)) }.getOrDefault(IntArray(0))
         if (ids.isEmpty()) { cancelTick(ctx); return }
         val prefs = ctx.holyDataStore.data.first()
-        val faith = prefs.contentMode().isFaith
+        val faithEnd = LocalAccount.read(ctx).end(com.holysteps.app.data.Plan.FAITH)
+        val faith = prefs.contentMode().isFaith && !EntitlementGate.closed && faithEnd > PlanClock.now()
         TeenMode.init(ctx)
         val (slot, day) = slotNow(System.currentTimeMillis())
         if (faith && FaithArt.allowed(ctx)) {
@@ -310,7 +312,7 @@ object ScriptureWidget {
             RemoteViews(mapOf(android.util.SizeF(110f, 70f) to compact, android.util.SizeF(250f, 300f) to large))
         } else compact
         runCatching { awm.updateAppWidget(ids, views) }
-        scheduleTick(ctx)
+        scheduleTick(ctx, if (faith) faithEnd else Long.MAX_VALUE)
     }
 
     private fun quoted(faith: Boolean, w: WidgetWord) =

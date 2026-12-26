@@ -731,10 +731,12 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                 }
             }
         }
-        HomeWidgetSwitch(faith = state.user.contentMode.isFaith)
+        val widgetFaith = state.user.contentMode.isFaith && com.holysteps.app.data.Plan.FAITH in state.user.runningPlans()
+        Text("Phone widgets")
+        HomeWidgetSwitch(faith = widgetFaith)
         if (state.user.contentMode.isFaith && !com.holysteps.app.data.TeenMode.isTeen) FaithWidgetStudio(com.holysteps.app.data.Plan.FAITH in state.user.runningPlans()) { viewModel.showUpgrade(com.holysteps.app.data.UpgradeChoice.Widget) }
         Spacer(Modifier.height(10.dp))
-        MotivationSetting(faith = state.user.contentMode.isFaith)
+        MotivationSetting(faith = widgetFaith)
 
         Spacer(Modifier.height(16.dp))
 

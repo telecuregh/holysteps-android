@@ -188,18 +188,9 @@ private fun Shortcut(art:Int,label:String,detail:String,modifier:Modifier,click:
 @Composable
 internal fun SignatureSummary(state:AppState,goal:Int,faith:Boolean,navigate:(String)->Unit){
     val gap=Arrangement.spacedBy(10.dp)
-    BoxWithConstraints(Modifier.padding(horizontal=16.dp).fillMaxWidth()){
-        val wide=maxWidth>=630.dp
-        Column(verticalArrangement=gap){
-            StepsTile(state,goal,Modifier.fillMaxWidth(),navigate)
-            if(wide && faith) Row(horizontalArrangement=gap){
-                Shortcut(R.drawable.prem_bible,"Today's Scripture",state.dailyVerse.text,Modifier.weight(1f)){navigate("faith")}
-                Shortcut(R.drawable.prem_muscle,"Fitness","My training",Modifier.weight(1f)){navigate("walk")}
-            } else {
-                if(faith) Shortcut(R.drawable.prem_bible,"Today's Scripture",state.dailyVerse.text,Modifier.fillMaxWidth()){navigate("faith")}
-                Shortcut(R.drawable.prem_muscle,"Fitness","My training",Modifier.fillMaxWidth()){navigate("walk")}
-            }
-        }
+    Column(Modifier.padding(horizontal=16.dp).fillMaxWidth(),verticalArrangement=gap){
+        StepsTile(state,goal,Modifier.fillMaxWidth(),navigate)
+        Shortcut(R.drawable.prem_muscle,"Fitness","My training",Modifier.fillMaxWidth()){navigate("walk")}
     }
 }
 

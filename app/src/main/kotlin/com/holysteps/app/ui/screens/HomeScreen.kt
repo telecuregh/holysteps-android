@@ -554,7 +554,6 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                     }
                 }
             )
-            MotivationHomeCard(faith)
             // Home follows the day (HomeOrder): what fits this part of the day comes first, and as the day moves on the
             // cards move with it. A new person's first week always leads; the week and the help footer always end it.
             // At most three smart cards, the most useful first (HomeRanking); the feelings question always shows.
@@ -653,7 +652,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             val suggestionCards = listOf(HomeRanking.Card.REFLECTION, HomeRanking.Card.SESSION, HomeRanking.Card.SEASON, HomeRanking.Card.FOR_YOU)
             HomeOrder.forHour(homeHour).filter { section ->
                 when (section) {
-                    HomeOrder.Section.SHORTCUTS -> false
+                    HomeOrder.Section.SHORTCUTS, HomeOrder.Section.VERSE -> false
                     HomeOrder.Section.FEELING -> checkIn == null
                     HomeOrder.Section.STEPS -> false
                     HomeOrder.Section.RIGHT_NOW -> HomeRanking.Card.RIGHT_NOW in cards

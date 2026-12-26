@@ -195,6 +195,13 @@ class MotivationTest {
         }
     }
 
+    @Test fun staleScriptureTopicCannotShowVersesWithoutFaith() {
+        for (day in 20500..20506) for (large in listOf(true, false)) {
+            val result = ScriptureWidget.plan(DaySlot.AFTERNOON, false, day, content, listOf("scripture"), large)
+            assertNull(result.motivation)
+        }
+    }
+
     @Test fun sameDayAndSlotGiveTheSameMessage() {
         val topics = listOf("strength", "purpose")
         val a = ScriptureWidget.plan(DaySlot.AFTERNOON, false, 20501, content, topics, large = true)
