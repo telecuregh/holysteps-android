@@ -42,6 +42,7 @@ class SignatureLayoutTest {
                     Column {
                         SignatureSummary(state, goal, faith) { routes.add(it) }
                         CalendarWeek(state, goal) { routes.add("weekly_report") }
+                        WeeklyPatterns(state)
                         SignatureTrainingWeek(state)
                         SignatureHeader(R.drawable.prem_strength, "Fitness", "Move with purpose",
                             { routes.add(it) }, "My training") { routes.add("studio") }

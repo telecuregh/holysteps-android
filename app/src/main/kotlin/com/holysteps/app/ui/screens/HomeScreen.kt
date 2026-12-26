@@ -446,6 +446,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         }
         if (state.signatureLook) CalendarWeek(state,if (sabbath || bodyRest) 0 else stepTarget) { onNavigate("weekly_report") }
         HomeShortcuts(state, onNavigate)
+        if (state.signatureLook) WeeklyPatterns(state)
         val planItems = livingSteps.map { PlanItem(it.emoji, it.title, it.subtitle, it.done, it.route) }
         val doneCount = planItems.count { it.done }
 

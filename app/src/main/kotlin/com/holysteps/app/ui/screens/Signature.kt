@@ -90,23 +90,30 @@ internal fun SignatureButton(label:String, click:()->Unit) {
     }
 }
 
-private fun Modifier.surfaceCard(click:()->Unit):Modifier {
+private fun Modifier.surfaceCard(click:(()->Unit)?):Modifier {
     val shape=RoundedCornerShape(21.dp)
     return clip(shape).background(Brush.linearGradient(listOf(Color(0xFF1D3029),Color(0xFF0B1512))))
-        .border(1.dp,Color(0x24FFFFFF),shape).clickable(onClick=click)
+        .border(1.dp,Color(0x24FFFFFF),shape).then(if(click!=null) Modifier.clickable(onClick=click) else Modifier)
 }
 @Composable
-private fun Reading(icon:ImageVector,label:String,value:String,modifier:Modifier,history:Map<String,Int>,tint:Color,click:()->Unit) {
-    Column(modifier.surfaceCard(click).heightIn(min=96.dp).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+private fun Reading(icon:ImageVector,label:String,modifier:Modifier,history:Map<String,Int>,tint:Color,sleep:Boolean) {
+    Column(modifier.surfaceCard(null).heightIn(min=96.dp).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             Icon(icon,null,Modifier.size(16.dp),tint=GoldText)
-            Text(label,color=TextSecondary,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+            Text(label,Modifier.heightIn(min=30.dp),color=TextSecondary,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
         }
-        Text(value, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        val series = lastNDates(todayString(), 7).map { history[it]?.takeIf { v -> v > 0 } }
-        val low = series.filterNotNull().minOrNull()
-        val high = series.filterNotNull().maxOrNull()
-        if (low != null && high != null && series.count { it != null } >= 2) {
+        val series = lastNDates(todayString(), 7).map { history[it]?.takeIf { v -> v >= (if(sleep) 60 else 1) } }
+        val recorded = series.filterNotNull()
+        val mean = if(recorded.isEmpty()) 0 else recorded.average().roundToInt()
+        val value = when {
+            recorded.isEmpty() -> "No readings"
+            sleep -> "%d h %02d m".format(mean/60,mean%60)
+            else -> "$mean bpm"
+        }
+        Text(value, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        val low = recorded.minOrNull()
+        val high = recorded.maxOrNull()
+        if (low != null && high != null) {
             Canvas(Modifier.fillMaxWidth().height(28.dp).padding(3.dp)) {
                 var previous: Offset? = null
                 series.forEachIndexed { index, sample ->
@@ -120,7 +127,30 @@ private fun Reading(icon:ImageVector,label:String,value:String,modifier:Modifier
                     }
                 }
             }
+        } else {
+            Canvas(Modifier.fillMaxWidth().height(28.dp).padding(3.dp)) {
+                drawLine(tint.copy(alpha=.55f), Offset(0f,size.height/2), Offset(size.width,size.height/2),
+                    strokeWidth=1.5.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(),5.dp.toPx())))
+            }
         }
+        Text(if(recorded.isEmpty()) "Last 7 days" else tr("Avg")+" · "+recorded.size+"/7 "+tr("days"),
+            fontSize=11.sp,color=TextSecondary)
+    }
+}
+
+@Composable
+internal fun WeeklyPatterns(state:AppState) {
+    val wear=state.wearForInsights()
+    val sleep=wear?.sleepByDay.orEmpty()
+    val pulse=wear?.restingHrByDay.orEmpty()
+    if(androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.35f) {
+        Column(Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Reading(Icons.Outlined.Bedtime,"Sleep",Modifier.fillMaxWidth(),sleep,Color(0xFF9DE0CB),true)
+            Reading(Icons.Outlined.FavoriteBorder,"Resting heart rate",Modifier.fillMaxWidth(),pulse,Color(0xFFFFA582),false)
+        }
+    } else Row(Modifier.widthIn(max=520.dp).fillMaxWidth().padding(horizontal=14.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        Reading(Icons.Outlined.Bedtime,"Sleep",Modifier.weight(1f),sleep,Color(0xFF9DE0CB),true)
+        Reading(Icons.Outlined.FavoriteBorder,"Resting heart rate",Modifier.weight(1f),pulse,Color(0xFFFFA582),false)
     }
 }
 @Composable
@@ -157,26 +187,11 @@ private fun Shortcut(art:Int,label:String,detail:String,modifier:Modifier,click:
 }
 @Composable
 internal fun SignatureSummary(state:AppState,goal:Int,faith:Boolean,navigate:(String)->Unit){
-    val wear=state.wearForInsights()
-    val sleep = (wear?.sleepByDay?.get(todayString()) ?: wear?.sleep?.minutes)?.takeIf { it > 0 }
-    val hr = (wear?.restingHrByDay?.get(todayString()) ?: wear?.restingHr)?.takeIf { it > 0 }
     val gap=Arrangement.spacedBy(10.dp)
-    val readings:@Composable RowScope.()->Unit = {
-        if (sleep != null) Reading(Icons.Outlined.Bedtime, "Sleep", "${sleep/60}h ${sleep%60}m",
-            Modifier.weight(1f), wear?.sleepByDay.orEmpty(), Color(0xFF9DE0CB)) { navigate("sleep") }
-        if (hr != null) Reading(Icons.Outlined.FavoriteBorder, "Resting heart rate", "$hr bpm",
-            Modifier.weight(1f), wear?.restingHrByDay.orEmpty(), Color(0xFFFFA582)) { navigate("health_connect") }
-    }
     BoxWithConstraints(Modifier.padding(horizontal=16.dp).fillMaxWidth()){
         val wide=maxWidth>=630.dp
         Column(verticalArrangement=gap){
-            if(wide) Row(horizontalArrangement=gap){
-                StepsTile(state,goal,Modifier.weight(1.3f),navigate)
-                readings()
-            } else {
-                StepsTile(state,goal,Modifier.fillMaxWidth(),navigate)
-                if (sleep != null || hr != null) Row(horizontalArrangement=gap,content=readings)
-            }
+            StepsTile(state,goal,Modifier.fillMaxWidth(),navigate)
             if(wide && faith) Row(horizontalArrangement=gap){
                 Shortcut(R.drawable.prem_bible,"Today's Scripture",state.dailyVerse.text,Modifier.weight(1f)){navigate("faith")}
                 Shortcut(R.drawable.prem_muscle,"Fitness","My training",Modifier.weight(1f)){navigate("walk")}
