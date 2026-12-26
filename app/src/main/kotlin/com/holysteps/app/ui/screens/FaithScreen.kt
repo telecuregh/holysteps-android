@@ -77,38 +77,46 @@ fun FaithScreen(
             .background(BgDark)
             .verticalScroll(scrollState)
     ) {
-        com.holysteps.app.ui.components.ScreenPhoto(if (state.user.contentMode.isFaith) com.holysteps.app.R.drawable.screen_faith else com.holysteps.app.R.drawable.screen_calm)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 44.dp, start = 20.dp, end = 20.dp, bottom = 14.dp)
-        ) {
-            Column {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        HarmonyIconBadge(icon = Icons.Outlined.VolunteerActivism, tint = HarmonyRingFaith, size = 30.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("FAITH WORKSPACE", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
-                    }
-                    // Same search button as Home: opens the app-wide feature search.
-                    com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") })
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Scripture & Study", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)
-                HarmonyItalicAccent(
-                    text = "Read, pray, listen and grow in one place",
-                    fontSize = 17,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Start
-                )
-
-                Spacer(Modifier.height(12.dp))
-
+        var tab by rememberSaveable { mutableIntStateOf(1) }
+        if (state.signatureLook && state.user.contentMode.isFaith) {
+            SignatureHeader(com.holysteps.app.R.drawable.prem_bible, "Faith",
+                state.dailyVerse.text, onNavigate, "Pray & Listen", caption=state.dailyVerse.reference) { tab = 2 }
+            Box(Modifier.padding(horizontal = 20.dp)) {
                 FaithStatsPill(state.prayerStreakDays, (state.bibleReadingDay - 1).coerceAtLeast(0))
             }
-        }
+        } else {
+            com.holysteps.app.ui.components.ScreenPhoto(if (state.user.contentMode.isFaith) com.holysteps.app.R.drawable.screen_faith else com.holysteps.app.R.drawable.screen_calm)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 44.dp, start = 20.dp, end = 20.dp, bottom = 14.dp)
+            ) {
+                Column {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HarmonyIconBadge(icon = Icons.Outlined.VolunteerActivism, tint = HarmonyRingFaith, size = 30.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("FAITH WORKSPACE", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
+                        }
+                        // Same search button as Home: opens the app-wide feature search.
+                        com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") })
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("Scripture & Study", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)
+                    HarmonyItalicAccent(
+                        text = "Read, pray, listen and grow in one place",
+                        fontSize = 17,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Start
+                    )
 
-        Spacer(Modifier.height(4.dp))
-        var tab by rememberSaveable { mutableIntStateOf(1) }
+                    Spacer(Modifier.height(12.dp))
+
+                    FaithStatsPill(state.prayerStreakDays, (state.bibleReadingDay - 1).coerceAtLeast(0))
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+        }
         // Four tabs, each with at most four sections; the rest sits behind "See all" and "More for today".
         SubTabs(listOf("Today", "Bible", "Pray & Listen", if (teen) "For teens" else "Together"), tab.coerceIn(0, 3), { tab = it })
         LaunchedEffect(tab) { scrollState.scrollTo(0) }

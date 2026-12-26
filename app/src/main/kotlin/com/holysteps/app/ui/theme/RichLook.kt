@@ -65,12 +65,12 @@ fun goldFrameBrush(light: Boolean): Brush = if (light) Brush.sweepGradient(
 /** Glass card fill: rich navy (Dark) or warm ivory (Light), deeper toward the bottom. */
 fun richGlassBrush(light: Boolean): Brush = if (light)
     Brush.verticalGradient(0f to Color(0xFFFCF9F3), 0.6f to Color(0xFFF3ECE0), 1f to Color(0xFFEEE5D6))
-else Brush.verticalGradient(0f to Color(0xFF1C2540), 0.6f to Color(0xFF141B2E), 1f to Color(0xFF10172A))
+else Brush.verticalGradient(0f to Color(0xFF252B25), 0.6f to Color(0xFF1B211D), 1f to Color(0xFF121613))
 
 /** The warm card's fill (Today's Harmony and every warm = true card). */
 fun richWarmBrush(light: Boolean): Brush = if (light)
     Brush.verticalGradient(0f to Color(0xFFFFF8EC), 0.6f to Color(0xFFF4EBDB), 1f to Color(0xFFEFE4D1))
-else Brush.verticalGradient(0f to Color(0xFF252131), 0.6f to Color(0xFF191C2C), 1f to Color(0xFF141829))
+else Brush.verticalGradient(0f to Color(0xFF342D20), 0.6f to Color(0xFF22251C), 1f to Color(0xFF141815))
 
 /** A glass card's rim: brighter at the top. */
 fun richRimBrush(light: Boolean): Brush = if (light)

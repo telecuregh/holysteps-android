@@ -45,9 +45,9 @@ val GoldLight = Color(0xFFE8CC93)
 /** True while the Sea theme is chosen: the Harmony tokens below turn to slate and champagne (set by HolyStepsTheme). */
 internal val SeaActive = androidx.compose.runtime.mutableStateOf(false)
 // Harmony Dark is the deep navy page of the Flagship design (no plum); Sea keeps its slate.
-val HarmonyPlumTop: Color get() = if (SeaActive.value) Color(0xFF1A2530) else Color(0xFF11151F)
-val HarmonyPlumMid: Color get() = if (SeaActive.value) Color(0xFF141D27) else Color(0xFF0F131E)
-val HarmonyPlumBottom: Color get() = if (SeaActive.value) Color(0xFF0E151D) else Color(0xFF0D111B)
+val HarmonyPlumTop: Color get() = if (SeaActive.value) Color(0xFF1A2530) else Color(0xFF111612)
+val HarmonyPlumMid: Color get() = if (SeaActive.value) Color(0xFF141D27) else Color(0xFF0C100F)
+val HarmonyPlumBottom: Color get() = if (SeaActive.value) Color(0xFF0E151D) else Color(0xFF090C0B)
 val HarmonyGlow = Color(0x0D3A4A70)        // the faintest cool light (no warm horizon glow)
 val HarmonyHalo = Color(0x33E2BE76)        // subtle portrait/hero halo ring, gold
 val HarmonyCardFill: Color get() = if (SeaActive.value) Color(0xA81E2A36) else Color(0xEB161E33)    // rich navy glass (slate glass in Sea)
@@ -93,9 +93,9 @@ private val RichOverlayDark = Color(0xFF9AB0E8)
 private val RichOverlayLight = Color(0xFF5A4218)
 
 private val DarkPalette = HolyStepsColors(
-    bgDark = Color(0xFF0F131E),
-    bgSurface = Color(0xFF161E33),
-    bgCard = Color(0xFF161E33),
+    bgDark = Color(0xFF0C100F),
+    bgSurface = Color(0xFF1C201D),
+    bgCard = Color(0xFF1C201D),
     textPrimary = Color(0xFFFAF6F2),
     textSecondary = Color(0xFFE6DDD5),
     textMuted = Color(0xFFAEB6C6),
@@ -402,7 +402,7 @@ fun PremiumGlass(content: @Composable () -> Unit) {
         base.isLight -> Color(0xFFFBF7F0)
         LocalCanvasTheme.current -> Color(0xFF131B2B)
         LocalSeaTheme.current -> Color(0xFF1A242E)
-        else -> Color(0xFF161D2E)
+        else -> Color(0xFF151A17)
     }
     CompositionLocalProvider(
         LocalHolyStepsColors provides harmonyPalette(base),
@@ -427,7 +427,7 @@ fun SkyGlass(content: @Composable () -> Unit) {
     val harmony = LocalHarmonyTheme.current && !base.isLight
     val harmonyLook = LocalHarmonyTheme.current
     val glass = harmonyPalette(base).let { if (pearl) it.copy(bgSurface = Color(0xC2FFFFFF), bgCard = Color(0xC2FFFFFF)) else it }
-    val skySolid = if (base.isLight) Color(0xFFFBF7F0) else if (sea) Color(0xFF1A242E) else Color(0xFF161D2E)
+    val skySolid = if (base.isLight) Color(0xFFFBF7F0) else if (sea) Color(0xFF1A242E) else Color(0xFF151A17)
 
     val forced = LocalSkyHour.current
     var hour by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(forced ?: nowHour()) }

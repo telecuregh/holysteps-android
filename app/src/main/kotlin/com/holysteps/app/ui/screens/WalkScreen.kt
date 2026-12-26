@@ -78,46 +78,58 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
             .background(BgDark)
             .verticalScroll(scrollState)
     ) {
-        com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_fitness)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 44.dp, start = 20.dp, end = 20.dp, bottom = 14.dp)
-        ) {
-            Column {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        HarmonyIconBadge(icon = Icons.Outlined.DirectionsRun, tint = HarmonyRingBody, size = 30.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("YOUR BODY & ACTIVITY", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
+        var tab by rememberSaveable { mutableIntStateOf(0) }
+        if (state.signatureLook) {
+            val detail = if (com.holysteps.app.data.LocalFitnessFaith.current == com.holysteps.app.data.FitnessFaith.FULL)
+                "Every step strengthens body and spirit" else "Every step counts"
+            val streakCaption = if (state.walkStreakDays > 0) "${state.walkStreakDays}-day goal streak" else null
+            if (tab < 2) {
+                TrainingStudioEntry(state, onNavigate, header = { open ->
+                    SignatureHeader(com.holysteps.app.R.drawable.prem_strength, "Fitness", detail, onNavigate, "My training", streakCaption, open)
+                }) { viewModel.showPaywall(PaywallReason.WALK_PLUS) }
+            } else {
+                SignatureHeader(com.holysteps.app.R.drawable.prem_strength, "Fitness", detail, onNavigate, caption=streakCaption)
+            }
+        } else {
+            com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_fitness)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 44.dp, start = 20.dp, end = 20.dp, bottom = 14.dp)
+            ) {
+                Column {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HarmonyIconBadge(icon = Icons.Outlined.DirectionsRun, tint = HarmonyRingBody, size = 30.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("YOUR BODY & ACTIVITY", color = GoldText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.6.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // No "0-day streak": until there is one, a welcome to start it.
+                            Text(if (state.walkStreakDays > 0) "${state.walkStreakDays}-day goal streak" else "Start a streak today",
+                                color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(4.dp))
+                            // Same search button as Home: opens the app-wide feature search.
+                            com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") })
+                        }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // No "0-day streak": until there is one, a welcome to start it.
-                        Text(if (state.walkStreakDays > 0) "${state.walkStreakDays}-day goal streak" else "Start a streak today",
-                            color = GoldText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.width(4.dp))
-                        // Same search button as Home: opens the app-wide feature search.
-                        com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") })
-                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("Wellness & Progress", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)
+                    HarmonyItalicAccent(
+                        text = "Your steps, walks, sleep and how rested you are",
+                        fontSize = 17,
+                        textAlign = TextAlign.Start
+                    )
                 }
-                Spacer(Modifier.height(10.dp))
-                Text("Wellness & Progress", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Normal)
-                HarmonyItalicAccent(
-                    text = "Your steps, walks, sleep and how rested you are",
-                    fontSize = 17,
-                    textAlign = TextAlign.Start
-                )
             }
         }
-
-        var tab by rememberSaveable { mutableIntStateOf(0) }
         LaunchedEffect(SubTabRequest.fitness) { SubTabRequest.fitness?.let { tab = it; SubTabRequest.fitness = null } }
         SubTabs(listOf("Today", "Train", "Progress", "Together"), tab, { tab = it }, accent = GoldPrimary)
-        if (!TeenMode.isTeen && tab < 2) TrainingStudioEntry(state, onNavigate) { viewModel.showPaywall(PaywallReason.WALK_PLUS) }
+        if (!state.signatureLook && !TeenMode.isTeen && tab < 2) TrainingStudioEntry(state, onNavigate) { viewModel.showPaywall(PaywallReason.WALK_PLUS) }
         if (tab == 1) OutdoorForecast()
         var scrolledTab by rememberSaveable { mutableIntStateOf(tab) }
         LaunchedEffect(tab) { if (tab != scrolledTab) { scrolledTab = tab; scrollState.scrollTo(0) } }
@@ -135,6 +147,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
 
         when (tab) {
         0 -> {
+            if (state.signatureLook) SignatureTrainingWeek(state)
             GlassCard(
                 modifier = Modifier
                     .padding(horizontal = 20.dp)

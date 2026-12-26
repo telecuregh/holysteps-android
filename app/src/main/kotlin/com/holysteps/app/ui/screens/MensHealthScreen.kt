@@ -75,14 +75,18 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
 
     // The same layout as the Cycle tab (and the iPhone's Women tab): photo, title, then five sub tabs.
     Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(scrollState)) {
-        com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_wellness_men)
-        Box(Modifier.fillMaxWidth().padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
-            Column {
-                Text("Men", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
-                HarmonyItalicAccent(text = "your readiness & strength", fontSize = 19, textAlign = TextAlign.Start)
+        if (state.signatureLook) {
+            SignatureHeader(com.holysteps.app.R.drawable.prem_pine, "Men’s Wellness", "", onNavigate)
+        } else {
+            com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_wellness_men)
+            Box(Modifier.fillMaxWidth().padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+                Column {
+                    Text("Men", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
+                    HarmonyItalicAccent(text = "your readiness & strength", fontSize = 19, textAlign = TextAlign.Start)
+                }
+                // Same search button as Home: opens the app-wide feature search.
+                com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") }, modifier = Modifier.align(Alignment.TopEnd))
             }
-            // Same search button as Home: opens the app-wide feature search.
-            com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") }, modifier = Modifier.align(Alignment.TopEnd))
         }
         var tab by rememberSaveable { mutableIntStateOf(0) }
         SubTabs(listOf("Today", "Plan", "Insights", "Mental Health", "More"), tab, { tab = it }, accent = HarmonyAccent)
@@ -91,6 +95,7 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
 
         when (tab) {
         0 -> {
+            if (state.signatureLook) ReadinessCard(viewModel, state)
             WellnessFocus(state, "MEN", savedEnergy in 1..2)
             Spacer(Modifier.height(12.dp))
             GlassCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(), glow = phaseColor, warm = true) {

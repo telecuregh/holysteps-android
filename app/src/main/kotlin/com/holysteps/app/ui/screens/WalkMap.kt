@@ -592,6 +592,7 @@ fun WalkMap(
                 if (a.seg != b.seg) continue
                 val pa = pt(a); val pb = pt(b)
                 if (offscreen(pa, pb)) continue
+                if (follow && night && shown(i)) drawLine(Color(0x66FFBC54), pa, pb, casing * 1.5f, StrokeCap.Round)
                 drawLine(ink.casing, pa, pb, casing, StrokeCap.Round)
             }
             for (i in 1 until route.size) {

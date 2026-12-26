@@ -216,18 +216,22 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
     Column(
         modifier = Modifier.fillMaxSize().background(BgDark).verticalScroll(scrollState)
     ) {
-        com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_cycle)
-        Box(Modifier.fillMaxWidth().padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
-            Column {
-                Text("Cycle", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
-                HarmonyItalicAccent(
-                    text = seasonSubtitle,
-                    fontSize = 19,
-                    textAlign = TextAlign.Start
-                )
+        if (state.signatureLook) {
+            SignatureHeader(com.holysteps.app.R.drawable.prem_bloom, "Women’s Wellness", seasonSubtitle, onNavigate)
+        } else {
+            com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_cycle)
+            Box(Modifier.fillMaxWidth().padding(top = 40.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+                Column {
+                    Text("Cycle", color = TextPrimary, fontWeight = FontWeight.Light, fontSize = 28.sp)
+                    HarmonyItalicAccent(
+                        text = seasonSubtitle,
+                        fontSize = 19,
+                        textAlign = TextAlign.Start
+                    )
+                }
+                // Same search button as Home: opens the app-wide feature search.
+                com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") }, modifier = Modifier.align(Alignment.TopEnd))
             }
-            // Same search button as Home: opens the app-wide feature search.
-            com.holysteps.app.ui.components.HeaderSearchButton(onClick = { onNavigate("search") }, modifier = Modifier.align(Alignment.TopEnd))
         }
         // ── Mode: period, trying to conceive, pregnant, postpartum, perimenopause ─────
         // Same Season and setSeason as Profile › Your season, so both always show the same mode.
@@ -329,7 +333,10 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            com.holysteps.app.ui.components.CycleTodayRing(ring, phaseWord)
+                            Box(contentAlignment = Alignment.Center) {
+                                if (state.signatureLook) SignaturePetals()
+                                com.holysteps.app.ui.components.CycleTodayRing(ring, phaseWord)
+                            }
                             Spacer(Modifier.height(16.dp))
                         } else {
                         StatRing(

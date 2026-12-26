@@ -953,20 +953,21 @@ fun FreedomInsightsScreen(state: AppState, onBack: () -> Unit) {
 private fun WeekStrip(fs: FreedomState, struggleId: String) {
     val cal = Calendar.getInstance()
     val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-    val letters = listOf("S", "M", "T", "W", "T", "F", "S")
+    val weekday = java.text.SimpleDateFormat("EEE", com.holysteps.app.i18n.I18n.locale)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         for (back in 6 downTo 0) {
             val c = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -back) }
             val status = fs.checkInFor(struggleId, fmt.format(c.time))?.status
             val color = when (status) { DayStatus.FREE -> FreeGreen; DayStatus.HELD -> HeldBlue; DayStatus.SLIPPED -> SlipAmber; null -> null }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier.size(26.dp).clip(CircleShape)
-                        .background(color?.copy(alpha = 0.85f) ?: NeutralOverlay(0.06f))
-                        .border(1.dp, if (back == 0) PurpleLight else Color.Transparent, CircleShape)
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(letters[c.get(Calendar.DAY_OF_WEEK) - 1], color = TextMuted, fontSize = 11.sp)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(weekday.format(c.time).trimEnd('.'), color = TextMuted, fontSize = 11.sp)
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.widthIn(max=34.dp).fillMaxWidth(.92f).aspectRatio(1f).clip(CircleShape)
+                    .background(if(back==0) Color(0xFFEFCC8C) else NeutralOverlay(0.06f))
+                    .border(2.dp, color ?: NeutralOverlay(0.16f), CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Text(c.get(Calendar.DAY_OF_MONTH).toString(), color=if(back==0) Color(0xFF231806) else TextPrimary,fontSize=13.sp)
+                }
             }
         }
     }

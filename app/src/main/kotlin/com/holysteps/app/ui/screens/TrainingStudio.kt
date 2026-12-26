@@ -15,14 +15,20 @@ import androidx.compose.ui.window.DialogProperties
 import com.holysteps.app.data.*
 import com.holysteps.app.data.relay.LocalIdentity
 import org.json.*
+import kotlinx.coroutines.launch
 
 @Composable
-internal fun TrainingStudioEntry(state: AppState, navigate: (String) -> Unit, plans: () -> Unit) {
+internal fun TrainingStudioEntry(
+    state: AppState, navigate: (String) -> Unit,
+    header: (@Composable (() -> Unit) -> Unit)? = null, plans: () -> Unit
+) {
     var visible by remember { mutableStateOf(false) }
-    Button(onClick = { visible = true }, modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
+    if (header != null) header { visible = true }
+    else Button(onClick = { visible = true }, modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
         Text("My training")
     }
     if (!visible) return
+    val scope = rememberCoroutineScope()
     var scanner by remember { mutableStateOf<WebView?>(null) }
     scanner?.let { target ->
         com.holysteps.app.ui.components.QrScannerDialog(
@@ -71,7 +77,31 @@ internal fun TrainingStudioEntry(state: AppState, navigate: (String) -> Unit, pl
                                 val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return
                                 web.post {
                                     if (!visible || TeenMode.isTeen || owner != LocalIdentity.id(ctx)) return@post
-                                    if (obj.has("bucket")) {
+                                    if (obj.has("pair")) {
+                                        val id = obj.optInt("id")
+                                        val body = obj.optJSONObject("pair")?.toString() ?: return@post
+                                        if (body.length > 512) return@post
+                                        scope.launch {
+                                            val encoded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                runCatching {
+                                                    val conn = java.net.URL("https://holysteps.org/holysteps/api/workout-pair").openConnection() as java.net.HttpURLConnection
+                                                    try {
+                                                        conn.instanceFollowRedirects = false
+                                                        conn.connectTimeout = 5000
+                                                        conn.readTimeout = 7000
+                                                        conn.requestMethod = "POST"
+                                                        conn.setRequestProperty("Content-Type","application/json")
+                                                        conn.doOutput = true
+                                                        conn.outputStream.use { it.write(body.toByteArray()) }
+                                                        val stream = if (conn.responseCode == 400) conn.errorStream else conn.inputStream
+                                                        Base64.encodeToString(stream.use { it.readBytes() }, Base64.NO_WRAP)
+                                                    } finally { conn.disconnect() }
+                                                }.getOrDefault("")
+                                            }
+                                            if (visible && !TeenMode.isTeen && owner == LocalIdentity.id(ctx))
+                                                web.evaluateJavascript("window.trainingSaved($id,'$encoded')", null)
+                                        }
+                                    } else if (obj.has("bucket")) {
                                         val bucket = obj.optInt("bucket", -1)
                                         val encoded = runCatching {
                                             require(bucket in 0..255)

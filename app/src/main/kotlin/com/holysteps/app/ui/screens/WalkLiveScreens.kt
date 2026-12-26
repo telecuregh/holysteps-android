@@ -528,7 +528,7 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
 
         if (showMap) {
             val marks = remember(prayer.prayed) { prayer.prayed.map { MapMark(it.lat, it.lon, it.kind.emoji, it.title) } }
-            WalkMap(live.route, Modifier.fillMaxWidth().height(250.dp), follow = true, marks = marks)
+            WalkMap(live.route, Modifier.fillMaxWidth().then(if (state.signatureLook) Modifier.height(300.dp).clip(RoundedCornerShape(24.dp)) else Modifier.height(250.dp)), follow = true, marks = marks)
             Spacer(Modifier.height(10.dp))
         }
 

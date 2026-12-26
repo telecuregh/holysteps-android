@@ -140,7 +140,8 @@ fun ReadinessCard(viewModel: AppViewModel, state: AppState, modifier: Modifier =
         // Readiness is shown as a word and advice only, never as a number (patent guardrail P4, audit report 11 §3.1:
         // no numeric recovery or readiness score; an attorney looks first at any numeric score).
         Column {
-            Text(r.label, color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            if (state.signatureLook) SignatureReadiness(r.label)
+            else Text(r.label, color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(r.advice, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
         }
         if (r.reasons.isNotEmpty()) {

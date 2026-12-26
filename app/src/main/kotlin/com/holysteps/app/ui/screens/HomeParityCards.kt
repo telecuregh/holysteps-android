@@ -192,25 +192,27 @@ fun HomeWeekChart(state: AppState, faith: Boolean, onOpen: () -> Unit, modifier:
     val atGoal = steps.count { it >= goal }
     val summary = com.holysteps.app.i18n.tr("This week: {0} of 7 days at your step goal").replace("{0}", "$atGoal")
     Column(
-        modifier.clickable(role = Role.Button, onClickLabel = com.holysteps.app.i18n.tr("Open your week")) { onOpen() }
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = com.holysteps.app.i18n.tr("Open your week")) { onOpen() }
             .semantics(mergeDescendants = true) { contentDescription = summary }
             .padding(top = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.widthIn(max = 350.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             steps.forEachIndexed { i, n ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(4.dp).clip(CircleShape).background(if (showedUp[i]) gold else Color.Transparent))
-                    Spacer(Modifier.height(3.dp))
-                    val frac = (n.toFloat() / goal).coerceIn(0f, 1f)
-                    Box(
-                        Modifier.width(11.dp).height((3 + 25 * frac).dp)
-                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
-                            .background(if (i == 6) gold else bar)
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(letters[i], color = if (i == 6) gold else label, fontSize = 11.sp,
-                        fontWeight = if (i == 6) FontWeight.Bold else FontWeight.Normal)
+                Column(Modifier.weight(1f),horizontalAlignment = Alignment.CenterHorizontally) {
+                    val today = i == 6
+                    val frac = (n.toFloat()/goal).coerceIn(0f,1f)
+                    Box(Modifier.widthIn(max=34.dp).fillMaxWidth(.9f).aspectRatio(1f),contentAlignment=Alignment.Center) {
+                        androidx.compose.foundation.Canvas(Modifier.matchParentSize().padding(1.5.dp)) {
+                            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round)
+                            if(today) drawCircle(gold.copy(alpha=.18f))
+                            drawCircle(bar.copy(alpha=.18f),style=stroke)
+                            if(frac>0f) drawArc(if(today||frac==1f) gold else bar,-90f,360f*frac,false,style=stroke)
+                        }
+                        Text(letters[i],color=if(today) gold else label,fontSize=12.sp,fontWeight=if(today) FontWeight.Bold else FontWeight.Medium)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.size(4.dp).clip(CircleShape).background(if(showedUp[i]) gold else Color.Transparent))
                 }
             }
         }

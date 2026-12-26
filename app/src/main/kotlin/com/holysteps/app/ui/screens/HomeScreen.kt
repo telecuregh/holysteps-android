@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import com.holysteps.app.R
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.outlined.*
@@ -263,11 +264,12 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(318.dp)
+                .then(if (state.signatureLook) Modifier.heightIn(min = 290.dp) else Modifier.height(318.dp))
         ) {
             Image(
                 painter = painterResource(
                     when (state.themeMode) {
+                        ThemeMode.DARK -> if (state.signatureLook) R.drawable.prem_dawn else R.drawable.home_hero_woman
                         ThemeMode.CANVAS_DARK -> R.drawable.home_hero_canvas_dark
                         ThemeMode.CANVAS_LIGHT -> R.drawable.home_hero_canvas_light
                         else -> if (IsLightTheme) R.drawable.home_hero_light else R.drawable.home_hero_woman
@@ -275,7 +277,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 ),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
+                alignment = if (state.signatureLook) Alignment.CenterEnd else Alignment.TopCenter,
                 modifier = Modifier
                     .matchParentSize()
                     // Fade the photo out at the bottom into whatever page background the theme has.
@@ -289,10 +291,11 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                     }
             )
             // A light shade at the top so the logo reads (the halo rings are part of the photo).
-            // Rich Dark: the shades are navy-black, so the photo fades into the navy page.
+            // Rich Dark: the photo fades into the page.
             val topShade = if (richDarkPage) Color(0xFF05080F).copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.5f)
-            val bottomShade = if (richDarkPage) Color(0xFF0D111B).copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.25f)
+            val bottomShade = if (richDarkPage) Color(0xFF111612).copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.25f)
             Canvas(Modifier.matchParentSize()) {
+                if (state.signatureLook) drawRect(Brush.horizontalGradient(listOf(Color(0xC2000000), Color(0x6E000000), Color.Transparent)))
                 if (!lightPage) drawRect(Brush.verticalGradient(0f to topShade, 0.28f to Color.Transparent))
                 else drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.45f), 0.25f to Color.Transparent))
                 if (!lightPage) drawRect(Brush.verticalGradient(0.55f to Color.Transparent, 1f to bottomShade))
@@ -304,15 +307,19 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HolyStepsMark(Modifier.size(22.dp))
+                Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
+                    if (state.signatureLook) {
+                        Image(painterResource(R.mipmap.ic_launcher_fg), null, Modifier.size(28.dp).scale(1.48f))
+                    } else HolyStepsMark(Modifier.size(22.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("HolySteps", color = if (IsLightTheme) Color(0xFF3A3135) else Color.White.copy(alpha = 0.88f), fontSize = 17.sp, fontWeight = FontWeight.Light)
+                    if (state.signatureLook) Text("HolySteps", color = Color.White, fontSize = 18.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontWeight = FontWeight.SemiBold)
+                    else Text("HolySteps", color = if (IsLightTheme) Color(0xFF3A3135) else Color.White.copy(alpha = 0.88f), fontSize = 17.sp, fontWeight = FontWeight.Light)
                 }
                 // Search and the theme switch (glass circles, so the photo shows through).
                 // Solid enough to read over any part of the photo (bright sky included).
                 val ink = if (lightPage) Color(0xFF3A3135) else Color.White
-                val chip = if (lightPage) Color.White.copy(alpha = 0.82f) else if (richDarkPage) Color(0xFF1C2230).copy(alpha = 0.86f) else Color(0xFF140C18).copy(alpha = 0.55f)
+                val chip = if (lightPage) Color.White.copy(alpha = 0.82f) else if (richDarkPage) Color(0xFF1C251E).copy(alpha = 0.86f) else Color(0xFF140C18).copy(alpha = 0.55f)
                 val chipEdge = if (lightPage) Color(0xFF3A3135).copy(alpha = 0.18f) else if (richDarkPage) Color(0xFF2E3543) else Color.White.copy(alpha = 0.35f)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
@@ -385,44 +392,60 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
 
                 }
             }
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, bottom = 10.dp)
-            ) {
-                // In the white theme the greeting sits on a soft white pill, so it reads over any part of the photo.
-                Text(
-                    text = getGreeting(name),
-                    color = if (lightPage) Color(0xFF2E2529) else Color.White.copy(alpha = 0.85f),
-                    fontSize = 14.sp,
-                    fontWeight = if (lightPage) FontWeight.SemiBold else FontWeight.Normal,
-                    letterSpacing = 0.4.sp,
-                    modifier = if (lightPage) Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.85f))
-                        .padding(horizontal = 14.dp, vertical = 4.dp) else Modifier
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    // Living Home: one plain line about today (care, a win, a pattern, the cycle or the day's progress).
-                    text = heroLine,
-                    color = if (IsLightTheme) Color(0xFF3A3135) else Color.White.copy(alpha = 0.92f),
-                    // Always one line: longer lines are set a little smaller.
-                    fontSize = if (heroLine.length > 38) 15.sp else if (heroLine.length > 32) 16.5.sp else 18.sp,
-                    fontWeight = FontWeight.Light,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 24.sp
-                )
-                // The week at a glance (steps against the goal, days they prayed or listened), in place of the old tagline.
-                HomeWeekChart(state, faith, onOpen = { onNavigate("weekly_report") })
+            if (state.signatureLook) {
+                Column(
+                    Modifier.align(Alignment.BottomStart).padding(start = 20.dp, top = 84.dp, end = 42.dp, bottom = 24.dp).widthIn(max = 390.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    SignatureGreeting(getGreeting(name), name)
+                    Text(heroLine, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp)
+                    if (sabbath || bodyRest || stepTarget <= 0) {
+                        SignatureButton("Check in") { viewModel.openCheckIn() }
+                    } else {
+                        SignatureButton("Start a walk") { onNavigate("walk_live") }
+                    }
+                }
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, bottom = 10.dp)
+                ) {
+                    // In the white theme the greeting sits on a soft white pill, so it reads over any part of the photo.
+                    Text(
+                        text = getGreeting(name),
+                        color = if (lightPage) Color(0xFF2E2529) else Color.White.copy(alpha = 0.85f),
+                        fontSize = 14.sp,
+                        fontWeight = if (lightPage) FontWeight.SemiBold else FontWeight.Normal,
+                        letterSpacing = 0.4.sp,
+                        modifier = if (lightPage) Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.85f))
+                            .padding(horizontal = 14.dp, vertical = 4.dp) else Modifier
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        // Living Home: one plain line about today (care, a win, a pattern, the cycle or the day's progress).
+                        text = heroLine,
+                        color = if (IsLightTheme) Color(0xFF3A3135) else Color.White.copy(alpha = 0.92f),
+                        // Always one line: longer lines are set a little smaller.
+                        fontSize = if (heroLine.length > 38) 15.sp else if (heroLine.length > 32) 16.5.sp else 18.sp,
+                        fontWeight = FontWeight.Light,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 24.sp
+                    )
+                    // The week at a glance (steps against the goal, days they prayed or listened), in place of the old tagline.
+                    HomeWeekChart(state, faith, onOpen = { onNavigate("weekly_report") })
+                }
             }
         }
-
+        if (state.signatureLook) CalendarWeek(state,if (sabbath || bodyRest) 0 else stepTarget) { onNavigate("weekly_report") }
+        HomeShortcuts(state, onNavigate)
         val planItems = livingSteps.map { PlanItem(it.emoji, it.title, it.subtitle, it.done, it.route) }
         val doneCount = planItems.count { it.done }
 
@@ -509,12 +532,12 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             TextButton(onClick = { onNavigate("journal") }) { Text("Reflect on today", color = GoldText) }
         }
         OutcomeJourneyHomeCard(faith, onNavigate)
-        HomeShortcuts(state, onNavigate)
         var moreToday by androidx.compose.runtime.saveable.rememberSaveable(today) { mutableStateOf(false) }
         TextButton(onClick = { moreToday = !moreToday }, modifier = Modifier.fillMaxWidth()) {
             Text(if (moreToday) "Show less" else "More for today", color = GoldText)
         }
         if (moreToday) {
+            if (state.signatureLook) SignatureSummary(state, if (sabbath || bodyRest) 0 else stepTarget, faith, onNavigate)
             TodayPlanCard(state, onNavigate, onSeePlans = { viewModel.showPaywall(it) })
             DailyTruthHomeCard(
                 state = state,
