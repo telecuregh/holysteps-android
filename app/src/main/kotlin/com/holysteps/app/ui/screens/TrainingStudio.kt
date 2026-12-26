@@ -23,6 +23,16 @@ internal fun TrainingStudioEntry(state: AppState, navigate: (String) -> Unit, pl
         Text("My training")
     }
     if (!visible) return
+    var scanner by remember { mutableStateOf<WebView?>(null) }
+    scanner?.let { target ->
+        com.holysteps.app.ui.components.QrScannerDialog(
+            onResult = { value ->
+                scanner = null
+                if (value.matches(Regex("[0-9]{8,14}"))) target.evaluateJavascript("window.foodScanned('$value')", null)
+            }, onDismiss = { scanner = null }, hint = "Scan a food barcode",
+            normalize = false, linkCodes = false, products = true
+        )
+    }
     Dialog(onDismissRequest = { visible = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column {
@@ -61,7 +71,16 @@ internal fun TrainingStudioEntry(state: AppState, navigate: (String) -> Unit, pl
                                 val obj = runCatching { JSONObject(payload) }.getOrNull() ?: return
                                 web.post {
                                     if (!visible || TeenMode.isTeen || owner != LocalIdentity.id(ctx)) return@post
-                                    if (obj.has("raw")) {
+                                    if (obj.has("bucket")) {
+                                        val bucket = obj.optInt("bucket", -1)
+                                        val encoded = runCatching {
+                                            require(bucket in 0..255)
+                                            ctx.assets.open("FoodLabels/usda$bucket.bin").use {
+                                                android.util.Base64.encodeToString(it.readBytes(), android.util.Base64.NO_WRAP)
+                                            }
+                                        }.getOrDefault("")
+                                        web.evaluateJavascript("window.trainingSaved(${obj.optInt("id")},'$encoded')", null)
+                                    } else if (obj.has("raw")) {
                                         val raw = obj.getString("raw")
                                         val ok = runCatching {
                                             require(raw.toByteArray().size <= 380000)
@@ -71,7 +90,8 @@ internal fun TrainingStudioEntry(state: AppState, navigate: (String) -> Unit, pl
                                         web.evaluateJavascript("window.trainingSaved(${obj.optInt("id")},$ok)", null)
                                     } else {
                                         val cmd = obj.optString("cmd")
-                                        if (cmd == "plans") { visible = false; plans() }
+                                        if (cmd == "scanFood") scanner = web
+                                        else if (cmd == "plans") { visible = false; plans() }
                                         else routines.firstOrNull { "routine:" + it.id == cmd }?.let {
                                             visible = false
                                             navigate(routineRoute(it))

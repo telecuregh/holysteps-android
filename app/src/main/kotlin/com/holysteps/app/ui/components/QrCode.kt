@@ -129,10 +129,13 @@ private fun openLinkScreen(context: android.content.Context, message: String?) {
 /** Decodes at most one QR code then stops calling back — a scanner that kept
  *  firing on every frame while the result dialog is closing would re-trigger
  *  a join attempt mid-animation. */
-private class QrAnalyzer(private val onFound: (String) -> Unit) : ImageAnalysis.Analyzer {
+private class QrAnalyzer(products: Boolean, private val onFound: (String) -> Unit) : ImageAnalysis.Analyzer {
     @Volatile private var done = false
     private val scanner = BarcodeScanning.getClient(
-        BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+        BarcodeScannerOptions.Builder().apply {
+            if (products) setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A)
+            else setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+        }.build()
     )
 
     @androidx.camera.core.ExperimentalGetImage
@@ -169,7 +172,8 @@ fun QrScannerDialog(
     normalize: Boolean = true,
     /** false only on the Link screen, which reads computer codes itself. Everywhere else a computer's link code
      *  opens the Link screen instead of being handed back as an invite or join code (it holds the key). */
-    linkCodes: Boolean = true
+    linkCodes: Boolean = true,
+    products: Boolean = false
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -192,7 +196,7 @@ fun QrScannerDialog(
         ) {
             if (hasCameraPermission) {
                 val analyzer = remember {
-                    QrAnalyzer(onFound = { value ->
+                    QrAnalyzer(products, onFound = { value ->
                         val kind = if (linkCodes) com.holysteps.app.data.LinkScan.classify(value) else com.holysteps.app.data.LinkScan.Kind.NotLink
                         if (kind == com.holysteps.app.data.LinkScan.Kind.NotLink) {
                             onResult(if (normalize) com.holysteps.app.data.InviteLinks.codeFrom(value) else value.trim())

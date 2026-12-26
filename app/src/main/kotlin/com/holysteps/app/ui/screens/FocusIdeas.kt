@@ -13,5 +13,7 @@ internal val focusIdeas = mapOf(
     "PREGNANT" to listOf("Write down a question for your next appointment.", "Check your appointment calendar and travel plans.", "Pick one practical task someone could help with this week."),
     "POSTPARTUM" to listOf("Choose one task you can hand off today.", "Make a little room for your own check-in.", "Ask someone to help protect a quiet break."),
     "PERIMENOPAUSE" to listOf("Note anything that interrupted your sleep.", "Record whether warmth or discomfort affected your day.", "Pick a pattern you want to discuss at your next visit."),
-    "MENOPAUSE" to listOf("Choose one part of your usual routine that helps you feel rested.", "Note how your sleep and energy felt together.", "Choose one topic for your next checkup.")
+    "MENOPAUSE" to listOf("Choose one part of your usual routine that helps you feel rested.", "Note how your sleep and energy felt together.", "Choose one topic for your next checkup."),
+    "Pelvic health" to listOf("If you notice changes, consider recording when they happen to discuss at a visit.", "Ask a pelvic health professional whether relaxation or strengthening fits your situation.", "Think about one daily activity you would like to feel more comfortable doing."),
+    "Pelvic guide" to listOf("Bladder diary", "Log a moment now. The latest 150 entries stay in this profile until you clear them or older entries are replaced.", "Drink", "Bathroom", "Urgency", "Leak", "Discomfort", "What should I ask at a visit?", "Could my symptoms involve tight or weak muscles? Should I see a pelvic health specialist? Ask before starting exercises. Seek urgent care if you cannot pass urine.", "Source · NIDDK, Kegel Exercises and Bladder Control Problems")
 )

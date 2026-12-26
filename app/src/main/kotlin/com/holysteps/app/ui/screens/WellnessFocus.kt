@@ -22,7 +22,7 @@ internal fun WellnessFocus(state: AppState, stage: String, low: Boolean = (state
     val owner = runCatching { LocalIdentity.id(ctx) }.getOrNull() ?: return
     val prefs = remember(owner) { ctx.sealedPrefs("body_basics") }
     val key = "personalWellness.$owner.$stage"
-    val options = listOf("My day","Energy","Sleep","Stress","Food","Connection","Checkups","Hide")
+    val options = listOf("My day","Energy","Sleep","Stress","Food","Connection","Checkups","Pelvic health","Hide")
     val today by produceState(LocalDate.now()) {
         while (true) { delay(60000L); value = LocalDate.now() }
     }
@@ -62,6 +62,38 @@ internal fun WellnessFocus(state: AppState, stage: String, low: Boolean = (state
                 done -> "You made time for yourself today."
                 low && topic == "My day" -> "You logged low energy. Choose one thing to take off your plate today."
                 else -> ideas[Math.floorMod(today.toEpochDay() + 719163L, ideas.size.toLong()).toInt()]
+            }
+            if (topic == "Pelvic health") {
+                val guide = focusIdeas.getValue("Pelvic guide")
+                var showDiary by remember(key) { mutableStateOf(false) }
+                TextButton(onClick = { showDiary = !showDiary }) { Text(if (showDiary) "Close diary" else guide[0]) }
+                if (showDiary) {
+                    val diaryKey = "$key.bladder"
+                    var entries by remember(diaryKey) { mutableStateOf(prefs.getString(diaryKey, "").orEmpty().lines().filter { it.isNotBlank() }) }
+                    fun saveDiary(next: List<String>) {
+                        if (owner != LocalIdentity.id(ctx)) return
+                        entries = next.take(150)
+                        prefs.edit().putString(diaryKey, entries.joinToString("\n")).apply()
+                    }
+                    Text(guide[1], fontSize = 14.sp)
+                    guide.slice(2..6).chunked(2).forEach { pair ->
+                        Row { pair.forEach { item ->
+                            TextButton(onClick = {
+                                val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                                saveDiary(listOf("$stamp · $item") + entries)
+                            }) { Text("+ $item") }
+                        } }
+                    }
+                    var limit by remember(key) { mutableStateOf(5) }
+                    entries.take(limit).forEach { Text(it, fontSize = 14.sp) }
+                    if (entries.size > limit) TextButton(onClick = { limit += 10 }) { Text("Show more") }
+                    var confirm by remember(key) { mutableStateOf(false) }
+                    if (entries.isNotEmpty()) Row {
+                        TextButton(onClick = { if (confirm) confirm = false else saveDiary(entries.drop(1)) }) { Text(if (confirm) "Cancel" else "Undo last") }
+                        TextButton(onClick = { if (confirm) { saveDiary(emptyList()); confirm = false } else confirm = true }) { Text(if (confirm) "Confirm clear" else "Clear diary") }
+                    }
+                    Text(guide[7]); Text(guide[8]); Text(guide[9], fontSize = 12.sp)
+                }
             }
             Text(line, color = TextSecondary, fontSize = 15.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
