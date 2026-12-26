@@ -444,11 +444,30 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 }
             }
         }
-        if (state.signatureLook) CalendarWeek(state,if (sabbath || bodyRest) 0 else stepTarget) { onNavigate("weekly_report") }
         HomeShortcuts(state, onNavigate)
-        if (state.signatureLook) WeeklyPatterns(state)
+        var moreToday by androidx.compose.runtime.saveable.rememberSaveable(today) { mutableStateOf(false) }
         val planItems = livingSteps.map { PlanItem(it.emoji, it.title, it.subtitle, it.done, it.route) }
         val doneCount = planItems.count { it.done }
+        val trained = state.coachLog.any { it.date == today }
+        val gentle = sabbath || bodyRest || shortNightNow || heavyToday || (checkIn?.energy ?: 5) <= 2
+        val minute = nowHour * 60 + java.time.Instant.ofEpochMilli(clock).atZone(java.time.ZoneId.systemDefault()).minute
+        val nearby = learned?.routines.orEmpty().filter { kotlin.math.abs(it.minute - minute) <= 60 }
+            .sortedBy { kotlin.math.abs(it.minute - minute) }.map { it.key }
+        val availableNow = livingSteps.filter { !it.done && (it.kind != LivingHome.StepKind.MOVE ||
+            (!gentle && !trained && nowHour in 5..20)) }
+        val habit = if (gentle) null else nearby.firstNotNullOfOrNull { key ->
+            availableNow.firstOrNull { step -> key == "open:" + step.route.substringBefore('/') ||
+                (step.route == "walk" && key == "move:walk") }
+        }
+        val priority = when {
+            gentle -> listOf(3,1,0)
+            nowHour < 11 -> listOf(0,2,1,3)
+            nowHour < 17 -> listOf(2,3,1,0)
+            else -> listOf(3,1,0,2)
+        }
+        val next = habit ?: priority.mapNotNull { livingSteps.getOrNull(it) }.firstOrNull { it in availableNow }
+        val highlights = planItems.filter { it.done }.map { it.title }.toMutableList()
+        if (trained && "Workout" !in highlights) highlights.add("Workout")
 
         GlassCard(
             modifier = Modifier
@@ -457,9 +476,9 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Today · $doneCount of ${planItems.size} complete", color = GoldText,
+                    Text("Your day so far", color = GoldText,
                         fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                    Text(LivingHome.encouragement(livingSteps, state.todaySteps, faith),
+                    Text(if (highlights.isEmpty()) "Start at your own pace." else "Completed · " + highlights.joinToString(" · "),
                         color = TextPrimary, fontSize = 14.sp, lineHeight = 19.sp)
                 }
                 StatRing(progress = doneCount / planItems.size.toFloat(), size = 48.dp, color = GoldPrimary,
@@ -469,7 +488,15 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 if (sabbath || bodyRest || stepTarget <= 0) " · Rest day" else " / %,d".format(stepTarget),
                 color = GoldText, fontSize = 13.sp)
             Spacer(Modifier.height(4.dp))
-            planItems.forEach { item ->
+            if (!moreToday && next != null) {
+                Text(when {
+                    gentle -> "Take it easy"
+                    nowHour < 12 -> "This morning"
+                    nowHour < 17 -> "This afternoon"
+                    else -> "This evening"
+                }, color = GoldText, fontSize = 12.sp)
+            }
+            planItems.filter { moreToday || it.route == next?.route }.forEach { item ->
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -529,15 +556,13 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
         val restingHr = state.health?.restingHr
         val journey = journeyById(state.activeJourneyId)
         Spacer(Modifier.height(8.dp))
-        if (nowHour >= 17 && !state.journaledToday && livingSteps.none { it.route == "journal" }) {
-            TextButton(onClick = { onNavigate("journal") }) { Text("Reflect on today", color = GoldText) }
-        }
-        OutcomeJourneyHomeCard(faith, onNavigate)
-        var moreToday by androidx.compose.runtime.saveable.rememberSaveable(today) { mutableStateOf(false) }
         TextButton(onClick = { moreToday = !moreToday }, modifier = Modifier.fillMaxWidth()) {
             Text(if (moreToday) "Show less" else "More for today", color = GoldText)
         }
         if (moreToday) {
+            if (state.signatureLook) CalendarWeek(state,if (sabbath || bodyRest) 0 else stepTarget) { onNavigate("weekly_report") }
+            if (state.signatureLook) WeeklyPatterns(state)
+            OutcomeJourneyHomeCard(faith, onNavigate)
             if (state.signatureLook) SignatureSummary(state, if (sabbath || bodyRest) 0 else stepTarget, faith, onNavigate)
             TodayPlanCard(state, onNavigate, onSeePlans = { viewModel.showPaywall(it) })
             DailyTruthHomeCard(

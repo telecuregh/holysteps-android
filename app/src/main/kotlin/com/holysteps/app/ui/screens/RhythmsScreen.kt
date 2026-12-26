@@ -331,7 +331,7 @@ fun HomeShortcuts(state: AppState, onNavigate: (String) -> Unit) {
     }
     val keys = if (a?.on == true) remember(a.favorites) { shortcutKeys(ctx, state, a) } else emptyList()
     // Settings pages (such as "Home screen widget") are not somewhere to jump to from Home, so they are left out.
-    val items = keys.mapNotNull { k -> Rhythms.label(k)?.let { k to it } }.filter { it.second.route in available && it.second.route != "profile" && it.second.route != "home" }.take(4)
+    val items = keys.mapNotNull { k -> Rhythms.label(k)?.let { k to it } }.filter { it.second.route in available && it.second.route != "profile" && it.second.route != "home" }.take(if (pinned) 4 else 5)
     if (items.isEmpty() && !pinned) return
     // Small icons for what this person really does often, learned on this phone. Nothing is shown until there is.
     val rich = RichLook
