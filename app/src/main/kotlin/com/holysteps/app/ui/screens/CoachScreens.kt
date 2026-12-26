@@ -666,6 +666,7 @@ fun RoutinePlayerScreen(
                 if (!voiceOn) { voice.stop(); cueJob?.cancel() }
             })
         }
+        if (routine.venue != Venue.INDOOR) OutdoorForecast()
         // Segmented progress
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             steps.forEachIndexed { i, s ->

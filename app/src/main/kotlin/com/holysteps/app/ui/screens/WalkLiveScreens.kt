@@ -360,6 +360,7 @@ private fun SetupView(
             Spacer(Modifier.height(12.dp))
             Text(error, color = Color(0xFFF87171), fontSize = 13.sp, lineHeight = 19.sp)
         }
+        if (venue == WalkVenue.OUTDOOR) OutdoorForecast()
         Spacer(Modifier.height(18.dp))
         Button(
             onClick = { onStart(WalkStart(venue, planId, warmCool, prayer && venue == WalkVenue.OUTDOOR)) },
@@ -481,6 +482,7 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
         }
         Spacer(Modifier.height(10.dp))
 
+        if (live.venue == WalkVenue.OUTDOOR) OutdoorForecast()
         // Phase banner
         if (!live.plan.isFree) {
             Column(

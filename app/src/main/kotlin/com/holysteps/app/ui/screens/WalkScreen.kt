@@ -118,6 +118,7 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
         LaunchedEffect(SubTabRequest.fitness) { SubTabRequest.fitness?.let { tab = it; SubTabRequest.fitness = null } }
         SubTabs(listOf("Today", "Train", "Progress", "Together"), tab, { tab = it }, accent = GoldPrimary)
         if (!TeenMode.isTeen && tab < 2) TrainingStudioEntry(state, onNavigate) { viewModel.showPaywall(PaywallReason.WALK_PLUS) }
+        if (tab == 1) OutdoorForecast()
         var scrolledTab by rememberSaveable { mutableIntStateOf(tab) }
         LaunchedEffect(tab) { if (tab != scrolledTab) { scrolledTab = tab; scrollState.scrollTo(0) } }
         Spacer(Modifier.height(16.dp))
