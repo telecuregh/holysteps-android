@@ -698,12 +698,22 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
     var newCode by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<Account.SignIn?>(null) }
 
+    fun create(code: String?) {
+        busy = true; error = ""
+        scope.launch {
+            Account.create(context, username, password, code).onFailure { error = it.message ?: "Something went wrong. Try again." }
+            busy = false
+            // No email step (1.4.392, as on iPhone): the account is ready.
+            if (error.isEmpty()) { password = ""; confirm = ""; onDone() }
+        }
+    }
+
     // Pending credentials stay in memory only. Never submit until age and terms are resolved.
     var pending by remember { mutableStateOf<String?>(null) }
     val requiredChecks = if (pending == "signin" && fresh &&
         com.holysteps.app.data.PhoneProfiles.returningAdult(context, username)) null else checks
     if (pending != null && requiredChecks != null) {
-        androidx.activity.compose.BackHandler { pending = null; password = "" }
+        androidx.activity.compose.BackHandler { pending = null; password = ""; confirm = ""; agreed = false }
         requiredChecks()
         return
     }
@@ -712,7 +722,7 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
         return
     }
 
-    fun switchTo(t: String) { tab = t; error = ""; password = ""; confirm = "" }
+    fun switchTo(t: String) { tab = t; error = ""; password = ""; confirm = ""; agreed = false }
 
     if (pending != null) {
         LaunchedEffect(Unit) {
@@ -725,7 +735,8 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
                     }
                     busy = false
                 }
-                "create", "forgot" -> switchTo(action)
+                "create" -> { if (Backup.recoveryCode(context) == null) newCode = Vault.newRecoveryCode() else create(null) }
+                "forgot" -> switchTo(action)
                 "guest" -> onDone()
             }
             pending = null
@@ -735,16 +746,6 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
     }
     val userProblem = if (tab == "create") username.takeIf { it.isNotBlank() }?.let { AccountRules.usernameProblem(it) } else null
     val passProblem = if (tab == "create") password.takeIf { it.isNotEmpty() }?.let { AccountRules.passwordProblem(it, username) } else null
-
-    fun create(code: String?) {
-        busy = true; error = ""
-        scope.launch {
-            Account.create(context, username, password, code).onFailure { error = it.message ?: "Something went wrong. Try again." }
-            busy = false
-            // No email step (1.4.392, as on iPhone): the account is ready.
-            if (error.isEmpty()) { password = ""; confirm = ""; onDone() }
-        }
-    }
 
     newCode?.let { c ->
         NewCodeDialog(c, confirmLabel = "I saved it, create my account", onCancel = { newCode = null }) { newCode = null; create(c) }
@@ -866,8 +867,7 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
                                             else -> ""
                                         }
                                         if (error.isNotEmpty()) return@WelcomePrimary
-                                        // Backup holds what the account brings back; if it's off, show the new recovery code first.
-                                        if (Backup.recoveryCode(context) == null) newCode = Vault.newRecoveryCode() else create(null)
+                                        pending = "create"
                                     } else {
                                         if (username.isBlank() || password.isEmpty()) { error = "Enter your username and password."; return@WelcomePrimary }
                                         error = ""
@@ -882,7 +882,7 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
                     // ── Footer ──────────────────────────────────────────────
                     Spacer(Modifier.height(14.dp))
                     if (result == null && !busy) {
-                        if (tab == "signin") WelcomeLink("Sign up", WChampagne, Modifier.fillMaxWidth()) { pending = "create" }
+                        if (tab == "signin") WelcomeLink("Sign up", WChampagne, Modifier.fillMaxWidth()) { switchTo("create") }
                         if (tab == "create") WelcomeLink("Sign in", WChampagne, Modifier.fillMaxWidth()) { switchTo("signin") }
                         if (tab != "forgot") WelcomeLink("Continue without an account", WMuted, Modifier.fillMaxWidth()) { pending = "guest" }
                     }

@@ -90,7 +90,7 @@ class AgeGateTest {
     @Test fun gateTextAndNoBirthDateStored() {
         val main = java.io.File("src/main").takeIf { it.isDirectory } ?: java.io.File("app/src/main")
         val screens = java.io.File(main, "kotlin/com/holysteps/app/ui/screens/TeenScreens.kt").readText()
-        listOf("To set things up for you, please enter your date of birth.",
+        listOf("We use your birth month and year to check eligibility and turn on Teen Mode when needed.",
             "We use this only to set up the right experience, then keep just your age group. Your birth date isn't stored.",
             "HolySteps is for ages 13 and up.", "You're all set with Teen Mode.").forEach { assertTrue(it, screens.contains(it)) }
         val mode = java.io.File(main, "kotlin/com/holysteps/app/data/TeenMode.kt").readText()

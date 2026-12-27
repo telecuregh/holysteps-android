@@ -160,7 +160,7 @@ internal fun BirthPicker(onSubmit: (Int, Int) -> Boolean) {
     var bad by remember { mutableStateOf(false) }
     val months = remember { (1..12).map { java.time.Month.of(it).getDisplayName(java.time.format.TextStyle.FULL, if (com.holysteps.app.i18n.I18n.spanish) Locale("es") else Locale.US) } }
     Title("Welcome to HolySteps")
-    Para("To set things up for you, please enter your date of birth.")
+    Para("We use your birth month and year to check eligibility and turn on Teen Mode when needed.")
     Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         var mOpen by remember { mutableStateOf(false) }
         var yOpen by remember { mutableStateOf(false) }
