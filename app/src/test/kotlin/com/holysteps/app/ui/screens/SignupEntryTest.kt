@@ -6,7 +6,7 @@ import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
 import androidx.activity.ComponentActivity
-import androidx.compose.material3.Text
+import com.holysteps.app.data.AgeGate
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.text.AnnotatedString
@@ -31,10 +31,11 @@ class SignupEntryTest {
         val owner = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = owner.get()
         try {
+            var confirmed: AgeGate.Outcome? = null
             val compose = ComposeView(activity)
             compose.setContent {
                 HolyStepsTheme {
-                    WelcomeAuthScreen(fresh=true,checks={ Text("Eligibility check") }) { fail("Unexpected signup") }
+                    WelcomeAuthScreen(fresh=true,checks={ AgeGroupChoice { confirmed = it } }) { fail("Unexpected signup") }
                 }
             }
             activity.setContentView(compose)
@@ -51,7 +52,7 @@ class SignupEntryTest {
             assertTrue(signup.config[SemanticsActions.OnClick].action!!.invoke())
             layout()
             val labels=nodes().mapNotNull { label(it) }
-            assertFalse(labels.contains("Eligibility check"))
+            assertFalse(labels.contains("13–17"))
             assertEquals(3,nodes().count { it.config.contains(SemanticsActions.SetText) })
             val image=Bitmap.createBitmap(390,844,Bitmap.Config.ARGB_8888)
             compose.draw(Canvas(image))
@@ -69,7 +70,16 @@ class SignupEntryTest {
             val create=nodes().first { label(it)=="Create account" }
             assertTrue(create.config[SemanticsActions.OnClick].action!!.invoke())
             layout()
-            assertTrue(nodes().any { label(it)=="Eligibility check" })
+            val groups = nodes().filter { it.config.contains(SemanticsProperties.Selected) }
+            assertEquals(listOf("0–12","13–17","18+"), groups.map { label(it) })
+            assertTrue(groups.none { it.config[SemanticsProperties.Selected] })
+            fun next() = nodes().first { label(it)=="Continue" }
+            assertTrue(next().config.contains(SemanticsProperties.Disabled))
+            assertTrue(groups[1].config[SemanticsActions.OnClick].action!!.invoke())
+            layout()
+            assertNull(confirmed)
+            assertTrue(next().config[SemanticsActions.OnClick].action!!.invoke())
+            assertEquals(AgeGate.Outcome.TEEN, confirmed)
         } finally { owner.pause().stop().destroy() }
     }
 }

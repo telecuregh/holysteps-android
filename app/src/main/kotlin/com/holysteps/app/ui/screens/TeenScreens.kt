@@ -2,6 +2,8 @@ package com.holysteps.app.ui.screens
 
 import com.holysteps.app.audio.narratorVoice
 import com.holysteps.app.ui.premium.Text
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
@@ -61,11 +63,21 @@ fun teenShareText(ctx: android.content.Context, text: String, title: String = "S
 
 // ── 1. The neutral age gate ─────────────────────────────────────────────────
 
-/**
- * First launch for everyone, and once for people who had the app before Teen Mode. The store's signal is asked first
- * (Google Play Age Signals); the date picker shows only when Play has no age to share. The picker starts empty: no
- * default year, no "you must be 13" hint before the answer. Only the band is kept.
- */
+// Prefer the store signal. A manual answer is never preselected.
+@Composable
+internal fun AgeGroupChoice(onConfirm: (AgeGate.Outcome) -> Unit) {
+    var choice by remember { mutableStateOf<AgeGate.Outcome?>(null) }
+    Para("Choose your age group so HolySteps can set up the right experience.")
+    for ((band, label) in listOf(AgeGate.Outcome.UNDER_13 to "0–12", AgeGate.Outcome.TEEN to "13–17", AgeGate.Outcome.ADULT to "18+")) {
+        Row(Modifier.fillMaxWidth().selectable(selected = choice == band, role = Role.RadioButton, onClick = { choice = band }).padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = choice == band, onClick = null, modifier = Modifier.padding(14.dp))
+            Text(label, color = TextPrimary)
+        }
+    }
+    TeenButton("Continue", enabled = choice != null) { choice?.let(onConfirm) }
+}
+
 @Composable
 fun AgeGateScreen(onAdult: () -> Unit, onTeen: () -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
@@ -105,16 +117,12 @@ fun AgeGateScreen(onAdult: () -> Unit, onTeen: () -> Unit, onClose: () -> Unit) 
                 TeenButton("Open the Play Store") {
                     runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=${ctx.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
-                TextButton(onClick = { phase = "ask" }) { Text("Enter my date of birth instead", color = PurpleText) }
+                TextButton(onClick = { phase = "ask" }) { Text("Choose my age group", color = PurpleText) }
             }
             "ask" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                BirthPicker { y, m ->
-                    val today = LocalDate.now()
-                    val typed = AgeGate.fromBirth(y, m, today.year, today.monthValue) ?: return@BirthPicker false
-                    // The signal wins: a minor signal is never overridden by a typed adult date.
-                    val o = AgeGate.combine(signalOutcome, typed) ?: return@BirthPicker false
-                    apply(o, "gate")
-                    true
+                Title("Your age group")
+                AgeGroupChoice { answer ->
+                    AgeGate.combine(signalOutcome, answer)?.let { apply(it, "gate") }
                 }
             }
             "under13" -> {
@@ -206,7 +214,7 @@ fun AgeGroupHomeCard(modifier: Modifier = Modifier) {
     if (open) AgeGroupDialog(onDone = { open = false })
 }
 
-/** Month and year, combined with Play's age signal when there is one (the signal wins), then only the age group is kept. */
+/** Use the same group choices for older installations. */
 @Composable
 fun AgeGroupDialog(onDone: () -> Unit) {
     val ctx = LocalContext.current
@@ -214,9 +222,7 @@ fun AgeGroupDialog(onDone: () -> Unit) {
     var note by remember { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = onDone, title = { Text("Your age group") },
         text = { Column {
-            BirthPicker { y, m ->
-                val today = LocalDate.now()
-                val typed = AgeGate.fromBirth(y, m, today.year, today.monthValue) ?: return@BirthPicker false
+            AgeGroupChoice { typed ->
                 scope.launch {
                     val r = AgeSignals.check(ctx, null)
                     val signal = AgeSignals.outcome(r)
@@ -225,10 +231,9 @@ fun AgeGroupDialog(onDone: () -> Unit) {
                         AgeGate.Outcome.UNDER_13 -> { TeenMode.blockUnder13(ctx); (ctx as? android.app.Activity)?.recreate() }
                         AgeGate.Outcome.TEEN -> { TeenMode.setBand(ctx, AgeBand.TEEN, "gate"); onDone() }
                         AgeGate.Outcome.ADULT -> { TeenMode.setBand(ctx, AgeBand.ADULT, "gate"); onDone() }
-                        null -> note = "Please check the month and year."
+                        null -> note = "Choose your age group."
                     }
                 }
-                true
             }
             note?.let { Text(it, fontSize = 13.sp) }
         } },
