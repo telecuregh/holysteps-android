@@ -119,7 +119,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
     val offer = appState.offer.takeIf { appState.showPaywall && it?.reason == reason }
     val suggested = offer?.plan ?: reason.suggestedPlan(user)
     val relevant = suggested?.takeIf { it in user.plansToOffer() && it !in running }
-    var term by remember { mutableStateOf(WebStore.Term.YEAR) }
+    var term by remember { mutableStateOf(WebStore.Term.MONTH) }
     var gift by remember { mutableStateOf(false) }
     var showRedeem by remember { mutableStateOf(false) }
     if (showRedeem) RedeemCodeDialog(viewModel, appState, onDismiss = { showRedeem = false })
@@ -163,7 +163,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                     OutlinedButton(onClick={viewModel.startTrial()},enabled=!appState.trialBusy && !appState.webCheckoutBusy) {
                         Text(if(appState.trialBusy) "Starting…" else "Start my free week")
                     }
-                    Text("All areas for 7 days. No automatic charge.",color=TextMuted,fontSize=13.sp)
+                    Text("7 days Complete free. No card. Does not auto charge.",color=TextMuted,fontSize=13.sp)
                 }
                 appState.trialMessage?.let { Text(it,color=TextMuted,fontSize=13.sp) }
                 YourPlansLine(appState, now)
@@ -599,7 +599,7 @@ private fun TermToggle(term: WebStore.Term, onChange: (WebStore.Term) -> Unit, m
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OfferCard(
+internal fun OfferCard(
     emoji: String, title: String, subtitle: String, price: String, highlight: Boolean, badge: String?,
     lines: List<String>, note: String?, button: String?, enabled: Boolean, onBuy: () -> Unit,
     modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
@@ -740,7 +740,7 @@ private fun buyLine(acct: WebStore.Account, ends: com.holysteps.app.data.PlanEnd
     }
 
 /** Play Billing: the button on a plan card, with Play's price in the buyer's currency. */
-private fun playLabel(price: String, ownsAny: Boolean, toComplete: Boolean = false): String = when {
+internal fun playLabel(price: String, ownsAny: Boolean, toComplete: Boolean = false): String = when {
     toComplete && ownsAny -> "Upgrade to Complete · $price"
     ownsAny -> "Add · $price"
     else -> "Subscribe · $price"
