@@ -48,12 +48,24 @@ object Programs {
     const val FREE_DAYS = 3
     private const val PHOTO_BASE = "https://holysteps.org/holysteps/trainers"
 
-    /**
-     * Trainer picture for a move: Coach Kojo for men, Coach Amara for everyone else (3D, with a looping clip beside
-     * each picture as <move>.mp4). The server stands in the photo trainers' pictures for moves not drawn yet.
-     */
-    fun photo(move: String, gender: UserGender): String =
-        "$PHOTO_BASE/${if (gender == UserGender.MALE) "man_3d" else "woman_3d"}/$move.jpg"
+    // Remaining woman_3d assets duplicate the men's files. Never fetch those URLs, even from cache.
+    private val amara = setOf("BOX_JUMP", "BROAD_JUMP", "CURTSY_LUNGE", "DEADLIFT", "GALLOP", "HOP_LEFT", "HOP_RIGHT", "JOG", "JUMP", "JUMP_JACK", "LATERAL_JUMP", "LUNGE_LEFT", "LUNGE_RIGHT", "MARCH", "ROMANIAN_DEADLIFT", "RUN", "SIDE_LUNGE_LEFT", "SIDE_LUNGE_RIGHT", "SKIP", "SPRINT", "SQUAT", "SQUAT_JUMP", "STAR_JUMP", "STEP_UP", "SUMO_SQUAT", "TUCK_JUMP", "WALK")
+    private val stills = setOf("BEAR_CRAWL", "BICYCLE_CRUNCH", "BIRD_DOG", "BURPEE_DOWN", "BURPEE_UP", "BUTT_KICK", "CALF_RAISE", "CHIN_UP", "CRUNCH", "DEAD_BUG", "DIAMOND_PUSH_UP", "DIPS", "FLUTTER_KICK", "GLUTE_BRIDGE", "HIGH_KNEES", "HIP_THRUST", "HOLLOW_BODY", "INCHWORM", "LATERAL_SHUFFLE", "LEG_RAISE", "MOUNTAIN_CLIMBER", "PIKE_PUSH_UP", "PLANK", "PULL_UP", "PUSH_UP", "PUSH_UP_DOWN", "RUSSIAN_TWIST", "SIDE_PLANK_LEFT", "SIDE_PLANK_RIGHT", "SIT_UP", "SKATER", "STAND", "STRETCH", "SUPERMAN", "WALL_SIT", "WIDE_PUSH_UP")
+    fun photo(move: String, gender: UserGender): String? {
+        val folder = when (gender) {
+            UserGender.MALE -> "man_3d"
+            UserGender.FEMALE -> when (move) {
+                in amara -> "woman_3d"
+                in stills -> "woman_a"
+                else -> return null
+            }
+            UserGender.UNSET -> return null
+        }
+        return "$PHOTO_BASE/$folder/$move.jpg"
+    }
+
+    fun loop(photo: String?): String? = photo?.takeIf { "/woman_3d/" in it || "/man_3d/" in it }
+        ?.substringBeforeLast('.')?.plus(".mp4")
 
     fun moveName(move: String): String = MOVE_NAMES[move] ?: move.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
 

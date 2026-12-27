@@ -106,7 +106,7 @@ fun DailyCoachCard(state: AppState, onNavigate: (String) -> Unit, onCheckIn: () 
             .clickable { onNavigate("coach") }
     ) {
         Box(Modifier.fillMaxWidth().height(150.dp)) {
-            SceneArt(scene, Modifier.fillMaxSize(), people = people,
+            SceneArt(scene, Modifier.fillMaxSize(), people = if (state.user.gender != com.holysteps.app.data.UserGender.UNSET) people else ScenePeople.NONE,
                 style = figureStyleFor(state.user.gender, state.user.lifeStage), peopleAt = 0.80f)
             SceneScrim(0.6f)
             Column(Modifier.align(Alignment.BottomStart).padding(14.dp).fillMaxWidth(0.66f)) {
@@ -214,7 +214,10 @@ fun CoachScreen(
     // Trainer pictures and videos for workouts (empty until real footage has been added on the server).
     val trainerCtx = LocalContext.current
     LaunchedEffect(Unit) { TrainerMedia.refresh(trainerCtx) }
-    val trainerClips by TrainerMedia.catalog.collectAsState()
+    val catalogForProfile by TrainerMedia.catalog.collectAsState()
+    val trainerClips = remember(catalogForProfile, state.user.gender) {
+        catalogForProfile.filterValues { it.matches(state.user.gender) }
+    }
     var venueFilter by rememberSaveable { mutableStateOf<String?>(null) }
     // Fetch the coach's voice for this workout ahead of time, so cues are human from the first rep.
     val coachContext = LocalContext.current
@@ -225,7 +228,7 @@ fun CoachScreen(
 
     Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().height(250.dp)) {
-            SceneArt(scene, Modifier.fillMaxSize(), people = people, style = style, peopleAt = 0.76f)
+            SceneArt(scene, Modifier.fillMaxSize(), people = if (state.user.gender != com.holysteps.app.data.UserGender.UNSET) people else ScenePeople.NONE, style = style, peopleAt = 0.76f)
             SceneScrim(0.65f)
             HeroBackButton(onBack)
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp).fillMaxWidth(0.7f)) {
@@ -271,7 +274,7 @@ fun CoachScreen(
                         ?: routine.steps.firstOrNull()
                     val m0 = motionForStep(first?.name ?: routine.title, false)
                     TrainerMotion(com.holysteps.app.ui.art.photoKeyFor(m0)?.let { com.holysteps.app.data.Programs.photo(it, state.user.gender) },
-                        animate = true, Modifier.weight(1f).fillMaxHeight().padding(8.dp), first?.name) { m ->
+                        animate = true, Modifier.weight(1f).fillMaxHeight().padding(8.dp), first?.name, showFigure = state.user.gender != com.holysteps.app.data.UserGender.UNSET) { m ->
                         HumanFigure(m0, style, m)
                     }
                 }
@@ -385,7 +388,7 @@ fun CoachScreen(
                     Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(16.dp))
                         .clickable { onNavigate("sanctuary/${journey.id}") }
                 ) {
-                    SceneArt(journey.scene, Modifier.fillMaxSize(), people = journeyPeople(journey), style = style, peopleAt = 0.82f)
+                    SceneArt(journey.scene, Modifier.fillMaxSize(), people = if (state.user.gender != com.holysteps.app.data.UserGender.UNSET) journeyPeople(journey) else ScenePeople.NONE, style = style, peopleAt = 0.82f)
                     SceneScrim(0.6f)
                     Column(Modifier.align(Alignment.BottomStart).padding(14.dp).fillMaxWidth(0.72f)) {
                         Text(journey.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -638,7 +641,7 @@ fun RoutinePlayerScreen(
     }
 
     if (finished) {
-        RoutineDone(routine, style, finishFaith, onExit = onExit, onNavigate = onNavigate)
+        RoutineDone(routine, style, finishFaith, state.user.gender != com.holysteps.app.data.UserGender.UNSET, onExit = onExit, onNavigate = onNavigate)
         return
     }
 
@@ -698,7 +701,7 @@ fun RoutinePlayerScreen(
             // The real trainer for this move when there's a photo for it; the drawn, moving figure otherwise and during rests.
             // Rests show the trainer breathing calmly; every other step shows the trainer doing the move.
             val photo = (if (step != null && step.isRest) "BELLY_BREATH" else com.holysteps.app.ui.art.photoKeyFor(motion))?.let { com.holysteps.app.data.Programs.photo(it, state.user.gender) }
-            TrainerMotion(photo, animate = !paused, Modifier.fillMaxSize(), step?.name) { m ->
+            TrainerMotion(photo, animate = !paused, Modifier.fillMaxSize(), step?.name, showFigure = state.user.gender != com.holysteps.app.data.UserGender.UNSET) { m ->
                 HumanFigure(motion, style, m, animate = !paused)
             }
             if (step == null) {
@@ -777,14 +780,14 @@ fun RoutinePlayerScreen(
 private fun formatClock(seconds: Int): String = String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
 
 @Composable
-private fun RoutineDone(routine: GuidedRoutine, style: FigureStyle, faith: Boolean, onExit: () -> Unit, onNavigate: (String) -> Unit) {
+private fun RoutineDone(routine: GuidedRoutine, style: FigureStyle, faith: Boolean, showCoach: Boolean, onExit: () -> Unit, onNavigate: (String) -> Unit) {
     val gratitude = remember(faith) { sanctuaryJourneyById(if (faith) "post_workout_gratitude" else "w_cooldown") }
     Column(
         Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.fillMaxWidth().height(280.dp)) {
-            SceneArt(SceneKind.DAWN, Modifier.fillMaxSize(), people = ScenePeople.PRAISE, style = style)
+            SceneArt(SceneKind.DAWN, Modifier.fillMaxSize(), people = if (showCoach) ScenePeople.PRAISE else ScenePeople.NONE, style = style)
             SceneScrim(0.5f)
         }
         Spacer(Modifier.height(16.dp))

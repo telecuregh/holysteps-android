@@ -32,6 +32,14 @@ data class TrainerClip(
     val photoUrl: String,
     val videoUrl: String
 ) {
+    fun matches(gender: UserGender): Boolean {
+        val name = when (gender) {
+            UserGender.MALE -> "Kojo"
+            UserGender.FEMALE -> "Amara"
+            UserGender.UNSET -> return false
+        }
+        return trainer == name || trainer == "Coach $name"
+    }
     val hasPhoto: Boolean get() = photoUrl.isNotEmpty()
     val hasVideo: Boolean get() = videoUrl.isNotEmpty()
 }

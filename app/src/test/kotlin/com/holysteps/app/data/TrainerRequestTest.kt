@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TrainerRequestTest {
+    @Test fun trainerSelectionUsesOnlyMatchingAssets() {
+        assertNull(Programs.photo("SQUAT", UserGender.UNSET))
+        assertNull(Programs.photo("UNKNOWN", UserGender.FEMALE))
+        val still = Programs.photo("PUSH_UP", UserGender.FEMALE)
+        assertTrue(still!!.endsWith("/woman_a/PUSH_UP.jpg"))
+        assertNull(Programs.loop(still))
+        assertTrue(Programs.loop(Programs.photo("SQUAT", UserGender.FEMALE))!!.endsWith("/woman_3d/SQUAT.mp4"))
+        assertTrue(Programs.loop(Programs.photo("SQUAT", UserGender.MALE))!!.endsWith("/man_3d/SQUAT.mp4"))
+    }
+
     @Test fun onlyPrivateHolyStepsTrainerRequestsReceiveCredentials() {
         val url = "https://holysteps.org/holysteps/trainers/woman_3d/SQUAT.mp4"
         assertTrue(isTrainerRequest(URL(url)))

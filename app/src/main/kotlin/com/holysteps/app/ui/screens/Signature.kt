@@ -190,7 +190,7 @@ internal fun SignatureSummary(state:AppState,goal:Int,faith:Boolean,navigate:(St
     val gap=Arrangement.spacedBy(10.dp)
     Column(Modifier.padding(horizontal=16.dp).fillMaxWidth(),verticalArrangement=gap){
         StepsTile(state,goal,Modifier.fillMaxWidth(),navigate)
-        Shortcut(R.drawable.prem_muscle,"Fitness","My training",Modifier.fillMaxWidth()){navigate("walk")}
+        Shortcut(fitnessArt(state),"Fitness","My training",Modifier.fillMaxWidth()){navigate("walk")}
     }
 }
 
@@ -285,4 +285,10 @@ internal fun CalendarWeek(state: AppState, target: Int, trained:Set<String>? = n
             Text(if(trained!=null) { if(values.last()==1f) "Trained today" else "No activity logged" } else values.last()?.let { "${(it*100).roundToInt()}% "+com.holysteps.app.i18n.tr("today") } ?: "Rest day",color=gold,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
         }
     }
+}
+
+internal fun fitnessArt(state: AppState): Int = when (state.user.gender) {
+    com.holysteps.app.data.UserGender.MALE -> R.drawable.prem_strength
+    com.holysteps.app.data.UserGender.FEMALE -> R.drawable.prem_bloom
+    else -> R.drawable.profile_bg_meadow
 }

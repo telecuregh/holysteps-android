@@ -283,7 +283,7 @@ private fun ProgramPlayer(p: Program, day: Int, tune: Programs.Tune, gender: Use
     DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
     val finished = index >= steps.size
     val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(p.id, day) { prefetchTrainerLoops(context, steps.map { Programs.photo(it.move, gender) }) }
+    LaunchedEffect(p.id, day, gender) { prefetchTrainerLoops(context, steps.mapNotNull { Programs.photo(it.move, gender) }) }
 
     // The coach's voice and the countdown beeps. One switch for every workout screen.
     var voiceOn by remember { mutableStateOf(TrainingVoice.savedOn(context)) }
@@ -360,7 +360,7 @@ private fun ProgramPlayer(p: Program, day: Int, tune: Programs.Tune, gender: Use
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)).background(stage)) {
             val motion = com.holysteps.app.ui.art.motionForPhotoKey(s.move)
             val style = com.holysteps.app.ui.art.figureStyleFor(gender, lifeStage)
-            TrainerMotion(Programs.photo(s.move, gender), animate = !paused && !s.rest, Modifier.fillMaxSize(), Programs.moveName(s.move), insetPhoto = motion != null) { m ->
+            TrainerMotion(Programs.photo(s.move, gender), animate = !paused && !s.rest, Modifier.fillMaxSize(), Programs.moveName(s.move), showFigure = motion != null && gender != UserGender.UNSET) { m ->
                 if (motion != null) com.holysteps.app.ui.art.HumanFigure(motion, style, m, animate = !paused && !s.rest)
                 else RemoteImage(Programs.photo(s.move, gender), m, contentDescription = Programs.moveName(s.move), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             }

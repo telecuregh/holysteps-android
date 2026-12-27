@@ -85,13 +85,13 @@ private fun WalkScreenContent(viewModel: AppViewModel, state: AppState, onNaviga
             val streakCaption = if (state.walkStreakDays > 0) "${state.walkStreakDays}-day goal streak" else null
             if (tab < 2) {
                 TrainingStudioEntry(state, onNavigate, header = { open ->
-                    SignatureHeader(com.holysteps.app.R.drawable.prem_strength, "Fitness", detail, onNavigate, "My training", streakCaption, open)
+                    SignatureHeader(fitnessArt(state), "Fitness", detail, onNavigate, "My training", streakCaption, open)
                 }) { viewModel.showPaywall(PaywallReason.WALK_PLUS) }
             } else {
-                SignatureHeader(com.holysteps.app.R.drawable.prem_strength, "Fitness", detail, onNavigate, caption=streakCaption)
+                SignatureHeader(fitnessArt(state), "Fitness", detail, onNavigate, caption=streakCaption)
             }
         } else {
-            com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.screen_fitness)
+            com.holysteps.app.ui.components.ScreenPhoto(fitnessArt(state))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

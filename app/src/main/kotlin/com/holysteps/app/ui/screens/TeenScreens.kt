@@ -534,7 +534,7 @@ fun TeenPackScreen(state: AppState, packId: String, onNavigate: (String) -> Unit
         TeenScaffold("TEEN MODE", "Coming soon", "This is being written and reviewed. Check back after the next update.", onBack) {}
         return
     }
-    TeenScaffold("📖 TEEN MODE", pack.title, pack.about.ifBlank { null }, onBack, photo = if (pack.id.startsWith("season_")) R.drawable.screen_fitness else R.drawable.screen_faith) {
+    TeenScaffold("📖 TEEN MODE", pack.title, pack.about.ifBlank { null }, onBack, photo = if (pack.id.startsWith("season_")) fitnessArt(state) else R.drawable.screen_faith) {
         val list = pack.entries.filter { it.forWho == "all" || (it.forWho == "girls") == female || it.forWho !in setOf("girls", "boys") }
         val sections = pack.sections.ifEmpty { listOf("") }
         sections.forEach { sec ->
@@ -656,7 +656,7 @@ fun TeenWalkPrayScreen(state: AppState, onNavigate: (String) -> Unit, onBack: ()
     val days = pack?.entries.orEmpty()
     val next = days.firstOrNull { it.id !in done } ?: days.lastOrNull()
     TeenScaffold("👣 WALK & PRAY", if (faith) "Walk & Pray" else "Walk challenge",
-        if (faith) "14 days. Walk 15 to 30 minutes and pray for one thing each day." else "14 days. Walk 15 to 30 minutes each day.", onBack, photo = R.drawable.screen_fitness) {
+        if (faith) "14 days. Walk 15 to 30 minutes and pray for one thing each day." else "14 days. Walk 15 to 30 minutes each day.", onBack, photo = fitnessArt(state)) {
         if (next != null) {
             TeenCard("Day ${next.day}" + (if (faith) ": ${next.title}" else ""), (if (faith) next.body.split("\n\n").firstOrNull() else null) ?: next.extra.ifBlank { null }, "🚶")
             TeenButton("Start today's walk", icon = Icons.Outlined.DirectionsWalk) {
@@ -705,7 +705,7 @@ fun TeenPhoneFastScreen(state: AppState, onNavigate: (String) -> Unit, onBack: (
 fun TeenSeasonsScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val sportsFaithOff = state.user.fitnessFaith == FitnessFaith.OFF
-    TeenScaffold("📅 SEASONS", "School and sports seasons", "Short challenges that follow your year. The first days are free.", onBack, photo = R.drawable.screen_fitness) {
+    TeenScaffold("📅 SEASONS", "School and sports seasons", "Short challenges that follow your year. The first days are free.", onBack, photo = fitnessArt(state)) {
         TeenContent.Packs.SEASONS.filter { !(sportsFaithOff && it in TeenContent.Packs.SPORTS) }.forEach { id ->
             val p = remember(id) { TeenContent.pack(ctx, id) }
             TeenCard(p?.title ?: seasonFallback(id), p?.about?.ifBlank { null } ?: "Coming soon", if (id in TeenContent.Packs.SPORTS) "🏅" else "🎒",

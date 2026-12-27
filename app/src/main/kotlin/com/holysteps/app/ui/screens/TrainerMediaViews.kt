@@ -165,9 +165,13 @@ private object TrainerImages {
 /** A downloaded picture, or nothing while it loads or if it cannot be had. */
 @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")   // it does assign value; the check misreads the delegate form
 @Composable
-fun RemoteImage(url: String, modifier: Modifier = Modifier, contentDescription: String? = null, contentScale: ContentScale = ContentScale.Crop) {
+fun RemoteImage(url: String?, modifier: Modifier = Modifier, contentDescription: String? = null, contentScale: ContentScale = ContentScale.Crop) {
     val ctx = LocalContext.current
-    val bmp by produceState<ImageBitmap?>(null, url) { value = TrainerImages.load(ctx, url)?.asImageBitmap() }
+    if (url == null) {
+        Box(modifier.background(BgSurface), contentAlignment = Alignment.Center) { Text("🏋") }
+        return
+    }
+    val bmp by androidx.compose.runtime.key(url) { produceState<ImageBitmap?>(null, url) { value = TrainerImages.load(ctx, url)?.asImageBitmap() } }
     val b = bmp
     if (b != null) Image(b, contentDescription, modifier, contentScale = contentScale)
     else Box(modifier.background(BgSurface))
@@ -345,9 +349,16 @@ private object TrainerLoops {
  */
 @android.annotation.SuppressLint("ProduceStateDoesNotAssignValue")
 @Composable
-fun TrainerMotion(photoUrl: String?, animate: Boolean, modifier: Modifier = Modifier, contentDescription: String? = null, insetPhoto: Boolean = true, figure: @Composable (Modifier) -> Unit) {
+fun TrainerMotion(photoUrl: String?, animate: Boolean, modifier: Modifier = Modifier, contentDescription: String? = null, showFigure: Boolean, figure: @Composable (Modifier) -> Unit) {
     val ctx = LocalContext.current
-    val loopUrl = photoUrl?.substringBeforeLast('.')?.plus(".mp4")
+    if (photoUrl == null) {
+        if (showFigure) { figure(modifier); return }
+        Box(modifier.background(BgSurface), contentAlignment = Alignment.Center) {
+            Text(contentDescription ?: "🏋", color = TextPrimary, textAlign = TextAlign.Center)
+        }
+        return
+    }
+    val loopUrl = com.holysteps.app.data.Programs.loop(photoUrl)
     val cachedNow = remember(loopUrl) { loopUrl?.let { u -> safeMediaUrl(u, video = true).takeIf { it.isNotEmpty() }?.let { TrainerLoops.cached(ctx, it) } } }
     // null = still looking, false = the server has no clip for this move, true = playable file in [file]
     var file by remember(loopUrl) { mutableStateOf(cachedNow) }
@@ -356,7 +367,9 @@ fun TrainerMotion(photoUrl: String?, animate: Boolean, modifier: Modifier = Modi
     androidx.compose.runtime.LaunchedEffect(loopUrl, retry) {
         if (loopUrl != null && (cachedNow == null || retry > 0)) { file = TrainerLoops.load(ctx, loopUrl, retry > 0); looked = true }
     }
-    val photo by produceState<ImageBitmap?>(null, photoUrl) { value = photoUrl?.let { TrainerImages.load(ctx, it)?.asImageBitmap() } }
+    val photo by androidx.compose.runtime.key(photoUrl, retry) {
+        produceState<ImageBitmap?>(null, photoUrl) { value = TrainerImages.load(ctx, photoUrl)?.asImageBitmap() }
+    }
     Box(modifier, contentAlignment = Alignment.Center) {
         val f = file
         if (f != null) {
@@ -381,22 +394,24 @@ fun TrainerMotion(photoUrl: String?, animate: Boolean, modifier: Modifier = Modi
         // with nothing loaded at all (offline before anything was saved) a plain card names the move instead.
         if (p != null) {
             Image(p, contentDescription, Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
-        } else if (photoUrl != null) {
+        } else if (loopUrl != null) {
             Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(contentDescription ?: "Your trainer", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(6.dp))
                 Text("Couldn’t load the training video.", color = TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center)
                 TextButton(onClick = { file = null; looked = false; retry++ }) { Text("Try again") }
             }
-        } else {
+        } else if (showFigure) {
             figure(Modifier.fillMaxSize())
+        } else {
+            Text(contentDescription ?: "🏋", color = TextPrimary, textAlign = TextAlign.Center)
         }
     }
 }
 
 /** Starts downloading the clips for the moves coming up, so each plays the moment its turn comes. */
 suspend fun prefetchTrainerLoops(ctx: Context, photoUrls: List<String>) {
-    for (u in photoUrls.distinct()) runCatching { TrainerLoops.load(ctx, u.substringBeforeLast('.') + ".mp4") }
+    for (u in photoUrls.distinct()) com.holysteps.app.data.Programs.loop(u)?.let { runCatching { TrainerLoops.load(ctx, it) } }
 }
 
 /**

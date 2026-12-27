@@ -269,7 +269,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             Image(
                 painter = painterResource(
                     when (state.themeMode) {
-                        ThemeMode.DARK -> if (state.signatureLook) R.drawable.prem_dawn else R.drawable.home_hero_woman
+                        ThemeMode.DARK -> if (state.user.gender == com.holysteps.app.data.UserGender.MALE) R.drawable.prem_dawn else fitnessArt(state)
                         ThemeMode.CANVAS_DARK -> R.drawable.home_hero_canvas_dark
                         ThemeMode.CANVAS_LIGHT -> R.drawable.home_hero_canvas_light
                         else -> if (IsLightTheme) R.drawable.home_hero_light else R.drawable.home_hero_woman

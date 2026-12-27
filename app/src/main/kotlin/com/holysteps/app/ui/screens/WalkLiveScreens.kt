@@ -229,7 +229,10 @@ private fun SetupView(
     val unit = state.user.distanceUnit
     val trainerCtx = LocalContext.current
     LaunchedEffect(Unit) { TrainerMedia.refresh(trainerCtx) }
-    val trainerClips by TrainerMedia.catalog.collectAsState()
+    val catalogForProfile by TrainerMedia.catalog.collectAsState()
+    val trainerClips = remember(catalogForProfile, state.user.gender) {
+        catalogForProfile.filterValues { it.matches(state.user.gender) }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(48.dp))
