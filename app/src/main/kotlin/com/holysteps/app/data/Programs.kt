@@ -51,21 +51,29 @@ object Programs {
     // Remaining woman_3d assets duplicate the men's files. Never fetch those URLs, even from cache.
     private val amara = setOf("BOX_JUMP", "BROAD_JUMP", "CURTSY_LUNGE", "DEADLIFT", "GALLOP", "HOP_LEFT", "HOP_RIGHT", "JOG", "JUMP", "JUMP_JACK", "LATERAL_JUMP", "LUNGE_LEFT", "LUNGE_RIGHT", "MARCH", "ROMANIAN_DEADLIFT", "RUN", "SIDE_LUNGE_LEFT", "SIDE_LUNGE_RIGHT", "SKIP", "SPRINT", "SQUAT", "SQUAT_JUMP", "STAR_JUMP", "STEP_UP", "SUMO_SQUAT", "TUCK_JUMP", "WALK")
     private val stills = setOf("BEAR_CRAWL", "BICYCLE_CRUNCH", "BIRD_DOG", "BURPEE_DOWN", "BURPEE_UP", "BUTT_KICK", "CALF_RAISE", "CHIN_UP", "CRUNCH", "DEAD_BUG", "DIAMOND_PUSH_UP", "DIPS", "FLUTTER_KICK", "GLUTE_BRIDGE", "HIGH_KNEES", "HIP_THRUST", "HOLLOW_BODY", "INCHWORM", "LATERAL_SHUFFLE", "LEG_RAISE", "MOUNTAIN_CLIMBER", "PIKE_PUSH_UP", "PLANK", "PULL_UP", "PUSH_UP", "PUSH_UP_DOWN", "RUSSIAN_TWIST", "SIDE_PLANK_LEFT", "SIDE_PLANK_RIGHT", "SIT_UP", "SKATER", "STAND", "STRETCH", "SUPERMAN", "WALL_SIT", "WIDE_PUSH_UP")
+    // With no preference use both coaches across the workout, always matching the exercise.
+    private val otherRecorded = setOf("ARM_CIRCLES", "BELLY_BREATH", "CHILDS_POSE", "FARMER_CARRY", "FORWARD_FOLD", "HIP_CIRCLES", "HUNDRED", "INCLINE_PUSH_UP", "LOW_LUNGE", "NECK_ROLLS", "ROW", "SHOULDER_TAPS", "SIDE_LYING_LEG_LIFT", "SINGLE_LEG_STRETCH", "SIT_TO_STAND", "SUPPORTED_SQUAT", "SWIMMING", "TORSO_TWIST", "WORLDS_GREATEST")
+    private val malePosters = setOf("BURPEE_UP", "CHIN_UP", "CRUNCH", "FLUTTER_KICK", "HOLLOW_BODY", "LEG_RAISE", "PULL_UP", "SIT_UP")
     fun photo(move: String, gender: UserGender): String? {
         val folder = when (gender) {
-            UserGender.MALE -> "man_3d"
+            UserGender.MALE -> if (move in malePosters) "man_b" else "man_3d"
             UserGender.FEMALE -> when (move) {
                 in amara -> "woman_3d"
                 in stills -> "woman_a"
                 else -> return null
             }
-            UserGender.UNSET -> return null
+            UserGender.UNSET -> when {
+                move in amara -> "woman_3d"
+                move in malePosters -> "woman_a"
+                move in otherRecorded || move in stills -> "man_3d"
+                else -> return null
+            }
         }
         return "$PHOTO_BASE/$folder/$move.jpg"
     }
 
     fun loop(photo: String?): String? = photo?.takeIf { "/woman_3d/" in it || "/man_3d/" in it }
-        ?.substringBeforeLast('.')?.plus(".mp4")
+        ?.takeUnless { it.endsWith("/PUSH_UP_DOWN.jpg") }?.substringBeforeLast('.')?.plus(".mp4")
 
     fun moveName(move: String): String = MOVE_NAMES[move] ?: move.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
 

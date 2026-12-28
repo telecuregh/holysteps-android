@@ -36,7 +36,7 @@ data class TrainerClip(
         val name = when (gender) {
             UserGender.MALE -> "Kojo"
             UserGender.FEMALE -> "Amara"
-            UserGender.UNSET -> return false
+            UserGender.UNSET -> return trainer.removePrefix("Coach ") in setOf("Kojo", "Amara")
         }
         return trainer == name || trainer == "Coach $name"
     }

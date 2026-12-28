@@ -5,7 +5,12 @@ import org.junit.Test
 
 class TrainerRequestTest {
     @Test fun trainerSelectionUsesOnlyMatchingAssets() {
-        assertNull(Programs.photo("SQUAT", UserGender.UNSET))
+        assertTrue(Programs.loop(Programs.photo("SQUAT", UserGender.UNSET))!!.endsWith("/woman_3d/SQUAT.mp4"))
+        assertTrue(Programs.loop(Programs.photo("PUSH_UP", UserGender.UNSET))!!.endsWith("/man_3d/PUSH_UP.mp4"))
+        assertNull(Programs.photo("UNKNOWN", UserGender.UNSET))
+        assertNull(Programs.loop(Programs.photo("PUSH_UP_DOWN", UserGender.MALE)))
+        assertTrue(Programs.photo("CRUNCH", UserGender.MALE)!!.endsWith("/man_b/CRUNCH.jpg"))
+        assertNull(Programs.loop(Programs.photo("CRUNCH", UserGender.MALE)))
         assertNull(Programs.photo("UNKNOWN", UserGender.FEMALE))
         val still = Programs.photo("PUSH_UP", UserGender.FEMALE)
         assertTrue(still!!.endsWith("/woman_a/PUSH_UP.jpg"))
