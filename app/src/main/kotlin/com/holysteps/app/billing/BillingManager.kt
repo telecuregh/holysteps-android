@@ -79,17 +79,15 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         data class ShieldsGranted(val count: Int) : PurchaseEvent()
         data class Failed(val message: String) : PurchaseEvent()
         data object Cancelled : PurchaseEvent()
-        data object Pending : PurchaseEvent()
+        data class Pending(val sku: String?) : PurchaseEvent()
         /** Play reports no active entitlement at all (used to downgrade a lapsed subscriber). */
         data object NoActiveEntitlement : PurchaseEvent()
         /** The silent startup check proved the account owns nothing: end purchased premium, show no message. */
         data object Lapsed : PurchaseEvent()
         /**
-         * Play Billing plans (PlayPlans, outside the US): (productId, purchaseToken) for each one Play says this account
-         * owns. [fresh] = just bought now (say so); false = the startup or restore check (verify quietly). The server
-         * checks each with Google and runs its plans on the account.
+         * [fresh] requests feedback for checkout or explicit restore. Only checkout has a [purchasedSku].
          */
-        data class PlayPlansOwned(val purchases: List<Pair<String, String>>, val fresh: Boolean, val purchasedSku: String? = null) : PurchaseEvent()
+        data class PlayPlansOwned(val purchases: List<Pair<String, String>>, val fresh: Boolean, val purchasedSku: String?) : PurchaseEvent()
     }
 
     private val appContext = context.applicationContext
@@ -397,7 +395,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         } else com.holysteps.app.data.ErrorLog.record("play_signature_unverified", appContext)
         when (purchase.purchaseState) {
             Purchase.PurchaseState.PENDING -> {
-                scope.launch { _events.emit(PurchaseEvent.Pending) }
+                scope.launch { _events.emit(PurchaseEvent.Pending(purchase.products.firstOrNull { it in planSkus })) }
                 return
             }
             Purchase.PurchaseState.PURCHASED -> { /* fall through */ }
@@ -426,7 +424,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                 }
                 if (!fromRestore) ownedPlans = ownedPlans + (planSku to purchase.purchaseToken)
                 if (!fromRestore) runCatching { com.holysteps.app.data.FeatureUse.planBought(planSku) }
-                if (!fromRestore) _events.emit(PurchaseEvent.PlayPlansOwned(ownedPlans.toList(), fresh = true))
+                if (!fromRestore) _events.emit(PurchaseEvent.PlayPlansOwned(ownedPlans.toList(), fresh = true, purchasedSku = planSku))
             }
 
             if (subSku != null) {
@@ -504,7 +502,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                 ownedPlans = emptyMap()
                 playRenews = emptyMap()
                 // Play answered: this Google account owns no plan now. The plans from Play end on this phone.
-                _events.emit(PurchaseEvent.PlayPlansOwned(emptyList(), fresh = false))
+                _events.emit(PurchaseEvent.PlayPlansOwned(emptyList(), fresh = false, purchasedSku = null))
                 _events.emit(if (explicit) PurchaseEvent.NoActiveEntitlement else PurchaseEvent.Lapsed)
                 return
             }
@@ -525,7 +523,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             active.forEach { handlePurchase(it, announcePremium = it === best, fromRestore = true) }
             // Unrecognized subscriptions (including legacy pairs) cannot prove that a saved plan ended.
             if (plans.isNotEmpty() || subsResult.purchasesList.isEmpty())
-                _events.emit(PurchaseEvent.PlayPlansOwned(plans, fresh = explicit && plans.isNotEmpty()))
+                _events.emit(PurchaseEvent.PlayPlansOwned(plans, fresh = explicit && plans.isNotEmpty(), purchasedSku = null))
             if (explicit && plans.isEmpty() && best == null) _events.emit(PurchaseEvent.NoActiveEntitlement)
         } catch (e: Exception) {
             Log.e(TAG, "restorePurchases error", e)

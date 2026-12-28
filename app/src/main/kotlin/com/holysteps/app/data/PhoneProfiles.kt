@@ -28,6 +28,33 @@ internal object PhoneProfiles {
             .getOrElse { Backup.Fetched.Failed("Could not open your saved profile. Retry without replacing it.") }
     }
 
+    // The portable export is capped. The same phone also retains the complete
+    // files directory under the verified profile slot. Never enumerate other slots.
+    internal fun restoreWalkFiles(
+        profiles: File, files: File, uid: String, walkIds: Collection<String>,
+        sealLegacy: (ByteArray) -> ByteArray = { if (LocalCrypto.isSealed(it)) it else LocalCrypto.seal(it) }
+    ) {
+        val archive = File(profiles, "${slot(uid)}.previous/files/walks")
+        if (!archive.isDirectory) return
+        val active = File(files, "walks")
+        for (id in walkIds.distinct()) {
+            if (!isSafeWalkId(id)) continue
+            for (extension in listOf("rt", "pr")) {
+                val source = File(archive, "$id.$extension")
+                val target = File(active, source.name)
+                if (source.isFile && !target.exists()) {
+                    OwnBackup.writeAtomically(target, sealLegacy(source.readBytes()))
+                }
+            }
+        }
+    }
+
+    fun restoreLocalWalks(ctx: Context, uid: String, verified: org.json.JSONObject) {
+        check(verified.getString("localProfile") == slot(uid))
+        val raw = verified.getJSONObject("main").optJSONArray(PrefKeys.WALK_RECORDS.name)?.optString(1) ?: return
+        restoreWalkFiles(root(ctx), ctx.filesDir, uid, parseWalkRecords(raw).map { it.id })
+    }
+
     // Only defer the prompt on a known login. Recheck the authenticated UID before applying the band.
     private fun ageFile(ctx: Context, name: String) =
         File(root(ctx), slot("age-v1|" + AccountRules.normalizeUsername(name)) + ".age")

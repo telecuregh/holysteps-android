@@ -230,9 +230,13 @@ private fun VisionTile(g: VisionGoal, value: Int, copied: Boolean, save: (Vision
         if(g.route==null && !done) VisionReminder()
         g.milestones.forEach { m ->
             val checked = m in g.checked
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
-                save(g.copy(checked = if (checked) g.checked - m else g.checked + m, finished = false))
-            }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                value = checked,
+                role = androidx.compose.ui.semantics.Role.Checkbox,
+                onValueChange = { enabled ->
+                    save(g.copy(checked = if (enabled) g.checked + m else g.checked - m, finished = false))
+                }
+            ), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked, null); Spacer(Modifier.width(10.dp)); Text(m, color = inkBoard)
             }
         }

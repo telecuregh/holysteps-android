@@ -66,9 +66,28 @@ class CxQuickWinsTest {
         assertTrue(src("ui/screens/PricingScreen.kt").contains("WebPlansPaywall(viewModel, state, PaywallReason.GENERIC, onBack)"))
         // A restore keeps the sheet open and says what it found.
         val vm = src("data/AppViewModel.kt")
-        assertTrue(vm.contains("if (restoring) it.copy(billingRestoring = false, billingMessage = RESTORE_FOUND)"))
+        val restore = vm.substringAfter("if (purchasedSku == null) {").substringBefore("return@launch")
+        assertTrue(restore.contains("checked.ends.values.none"))
+        assertTrue(restore.contains("billingRestoring = false, billingMessage = RESTORE_FOUND"))
+        assertFalse(restore.contains("showPaywall = false"))
         assertTrue(vm.contains("billingMessage = RESTORE_NOTHING_FOUND"))
         assertEquals("No active Google Play plan found on this Google account.", AppViewModel.RESTORE_NOTHING_FOUND)
+    }
+
+    @Test fun playCheckoutCarriesItsProductAndWaitsForConfirmation() {
+        val billing = src("billing/BillingManager.kt")
+        assertTrue(billing.contains("fresh = true, purchasedSku = planSku"))
+        assertTrue(billing.contains("fresh = explicit && plans.isNotEmpty(), purchasedSku = null"))
+        val vm = src("data/AppViewModel.kt")
+        val checkout = vm.substringAfter("private fun onPlayPlansOwned(").substringBefore("// ── Buying")
+        assertTrue(checkout.contains("checked.tokenEnds[token]"))
+        assertTrue(checkout.contains("EntStore.chosenPair(getApplication(), token)"))
+        assertTrue(checkout.contains("showPaywall = it.showPaywall && !active"))
+        val pending = vm.substringAfter("BillingManager.PurchaseEvent.Cancelled ->")
+            .substringBefore("BillingManager.PurchaseEvent.Lapsed ->")
+        assertTrue(pending.contains("purchase pending"))
+        assertFalse(pending.contains("showPaywall = false"))
+        assertFalse(pending.contains("onPlayPlansOwned("))
     }
 
     // ── Kids mode ───────────────────────────────────────────────────────────

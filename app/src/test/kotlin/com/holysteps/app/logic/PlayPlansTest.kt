@@ -7,6 +7,31 @@ import org.junit.Test
 
 /** Google Play Billing plans outside the US. Must match HolySteps-admin playPlansCore.ts (test/playPlans.test.ts). */
 class PlayPlansTest {
+    @Test fun activeFaithCannotConfirmFitnessOrAnExpiredOverlappingReceipt() {
+        val faith = mapOf("faith" to 200L)
+        val both = faith + ("fitness" to 200L)
+        assertFalse(PlayPlans.confirmsPurchase("plan_fitness", emptySet(), 200L, faith, 100L))
+        assertFalse(PlayPlans.confirmsPurchase("plan_fitness", emptySet(), 100L, both, 100L))
+        assertFalse(PlayPlans.confirmsPurchase("unknown", emptySet(), 200L, both, 100L))
+        assertTrue(PlayPlans.confirmsPurchase("plan_fitness", emptySet(), 200L, both, 100L))
+    }
+
+    @Test fun chooseTwoRequiresBothSelectedAreasAndItsOwnLiveReceipt() {
+        val pair = setOf(Plan.FAITH, Plan.FITNESS)
+        val ends = Plan.ALL.associate { it.key to 200L }
+        fun confirms(picked: Set<Plan>, expiry: Long = 200L, areas: Map<String, Long> = ends) =
+            PlayPlans.confirmsPurchase(PlayPlans.PAIR, picked, expiry, areas, 100L)
+        assertFalse(confirms(emptySet()))
+        assertFalse(confirms(setOf(Plan.FAITH)))
+        assertFalse(confirms(Plan.ALL))
+        assertFalse(confirms(pair, expiry = 99L))
+        assertFalse(confirms(pair, areas = ends - "faith"))
+        assertFalse(confirms(pair, areas = ends + ("fitness" to 100L)))
+        assertTrue(confirms(pair, areas = ends - "cycle" - "wellness"))
+        assertFalse(PlayPlans.confirmsPurchase("plan_complete", emptySet(), 200L, ends - "cycle", 100L))
+        assertTrue(PlayPlans.confirmsPurchase("plan_complete", emptySet(), 200L, ends, 100L))
+    }
+
     @Test fun chooseTwoCannotMasqueradeAsASingleOrComplete() {
         for (term in listOf(WebStore.Term.MONTH, WebStore.Term.YEAR)) {
             val choice = WebStore.choose2(term)

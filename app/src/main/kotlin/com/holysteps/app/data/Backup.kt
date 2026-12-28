@@ -549,6 +549,10 @@ object Backup {
         val uid = FirebaseGate.auth(app)?.currentUser?.uid
         val local = if (!uid.isNullOrBlank() && fetched.optString("localProfile") == PhoneProfiles.slot(uid) &&
             Account.ownsCode(app, code)) (PhoneProfiles.read(app, uid, code) as? Fetched.Ok)?.snapshot else null
+        if (local != null && uid != null) {
+            check(FirebaseGate.auth(app)?.currentUser?.uid == uid)
+            PhoneProfiles.restoreLocalWalks(app, uid, local)
+        }
         app.holyDataStore.edit { p ->
             val keep = p.asMap().filterKeys { it.name in keepNames }
             p.clear()

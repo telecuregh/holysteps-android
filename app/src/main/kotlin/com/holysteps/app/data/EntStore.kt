@@ -150,9 +150,9 @@ object EntStore {
 
     /**
      * Brings the Play plans in line with what Play says this phone's Google account owns ([incoming] = Play's answer; an
-     * empty list means "owns nothing", never "couldn't ask"). Returns each plan's end from Play.
+     * empty list means "owns nothing", never "couldn't ask"). Returns both receipt and area expiries.
      */
-    suspend fun applyPlay(ctx: Context, incoming: List<PlayOwned>, partial: Boolean = false, plansOf: (String) -> Set<Plan>): Map<String, Long> {
+    suspend fun applyPlay(ctx: Context, incoming: List<PlayOwned>, partial: Boolean = false, plansOf: (String) -> Set<Plan>): PlayState {
         val pref = p(ctx)
         val owned = if (!partial) incoming else mergePurchase(
             runCatching { JSONArray(pref.getString("play", "[]")) }.getOrDefault(JSONArray()), incoming)
@@ -184,7 +184,7 @@ object EntStore {
         answers.values.firstNotNullOfOrNull { it?.ownerCert }?.let { e.putString("ownerCert", it) }
         if (owned.isEmpty()) e.remove("ownerCert")
         e.commit()
-        return st.ends
+        return st
     }
 
     // ── Family and Couple ───────────────────────────────────────────────────

@@ -25,6 +25,14 @@ object PlayPlans {
         PAIR to emptySet(), // The two areas are selected at checkout.
     )
 
+    // Overlapping subscriptions can keep an area active after this receipt expires.
+    internal fun confirmsPurchase(
+        sku: String, pair: Set<Plan>, receiptEnd: Long, ends: Map<String, Long>, now: Long
+    ): Boolean {
+        val areas = if (sku == PAIR) pair.takeIf { it.size == 2 } else PRODUCTS[sku]
+        return receiptEnd > now && !areas.isNullOrEmpty() && areas.all { (ends[it.key] ?: 0L) > now }
+    }
+
     fun isPlanProduct(productId: String): Boolean = productId in PRODUCTS
 
     /** The Play product and base plan for a website item ("cycle_yearly" → plan_cycle / yearly), or null if Play doesn't sell it. */

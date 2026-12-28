@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.holysteps.app.billing.BillingManager
+import com.holysteps.app.billing.PlayPlans
 import com.holysteps.app.firebase.FirebaseAuthManager
 import com.holysteps.app.firebase.FirebaseRepository
 import com.holysteps.app.firebase.LicenseRedeemResult
@@ -819,11 +820,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     BillingManager.PurchaseEvent.Cancelled -> {
                         _state.update { it.copy(billingRestoring = false) }
                     }
-                    BillingManager.PurchaseEvent.Pending -> {
+                    is BillingManager.PurchaseEvent.Pending -> {
+                        val area = event.sku?.let { PlayPlans.PRODUCTS[it]?.singleOrNull() }
                         _state.update {
                             it.copy(
                                 billingRestoring = false,
-                                billingMessage = "Purchase pending — you'll be upgraded once it completes."
+                                billingMessage = when {
+                                    area != null -> "${if (it.user.contentMode.isFaith) area.displayName else area.calmName} purchase pending."
+                                    event.sku == PlayPlans.PAIR -> "Choose 2 purchase pending."
+                                    else -> "Purchase pending — you'll be upgraded once it completes."
+                                }
                             )
                         }
                     }
@@ -4272,12 +4278,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val missing = purchases.any { (id,token) -> id == com.holysteps.app.billing.PlayPlans.PAIR &&
             EntStore.chosenPair(getApplication(),token).isEmpty() }
         _state.update { it.copy(pairNeedsSelection = missing) }
-        // "Restore purchases" tapped on the plans screen: it stays open, so the person sees what was found.
-        val restoring = _state.value.billingRestoring
+        val restoring = purchasedSku == null
+        val needsSelection = missing && (restoring || purchasedSku == PlayPlans.PAIR)
         if (fresh) _state.update {
-            if (missing) it.copy(billingRestoring = false, billingMessage = "Select your two areas in Plans to restore access.")
-            else if (restoring) it.copy(billingRestoring = false, billingMessage = RESTORE_FOUND)
-            else it.copy(billingRestoring = false, showPaywall = false, billingMessage = "Thank you! Your plan is switching on…")
+            it.copy(billingMessage = if (needsSelection) "Select your two areas in Plans to restore access."
+                else "Checking your plan with Google Play…", billingRestoring = restoring && !needsSelection)
         }
         viewModelScope.launch {
             // Checked on this phone (EntStore): Google is asked live through the server, which keeps nothing.
@@ -4285,21 +4290,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val plans = com.holysteps.app.billing.PlayPlans.PRODUCTS[product].orEmpty()
                 EntStore.PlayOwned(product, token, plans.all { billingManager.playRenews[it] != false }, sigOk = token in billingManager.signedTokens)
             }
-            val ends = playCheckLock.withLock {
+            val checked = playCheckLock.withLock {
                 EntStore.applyPlay(getApplication(), owned, partial = purchasedSku != null) { com.holysteps.app.billing.PlayPlans.PRODUCTS[it].orEmpty() }
             }
-            if (!fresh || missing) return@launch
+            if (!fresh || needsSelection) return@launch
             val now = PlanClock.now()
-            val purchased = purchasedSku?.let { com.holysteps.app.billing.PlayPlans.PRODUCTS[it] }
-            val relevant = if (purchased == null) ends.values else purchased.map { ends[it.key] ?: 0L }
-            val active = if (purchased == null) relevant.any { it > now } else relevant.all { it > now }
+            if (purchasedSku == null) {
+                _state.update {
+                    if (checked.ends.values.none { end -> end > now })
+                        it.copy(billingRestoring = false, billingMessage = RESTORE_NOTHING_FOUND)
+                    else it.copy(billingRestoring = false, billingMessage = RESTORE_FOUND)
+                }
+                return@launch
+            }
+            val token = purchases.singleOrNull { it.first == purchasedSku }?.second.orEmpty()
+            val pair = if (purchasedSku == PlayPlans.PAIR) EntStore.chosenPair(getApplication(), token) else emptySet()
+            val end = checked.tokenEnds[token] ?: 0L
+            val active = token.isNotBlank() && PlayPlans.confirmsPurchase(purchasedSku, pair, end, checked.ends, now)
             val msg = when {
                 !active -> "Google Play couldn't confirm that purchase."
-                relevant.any { it > now + EntStore.OFFLINE_GRACE_MS - 60_000L && it <= now + EntStore.OFFLINE_GRACE_MS } ->
+                end > now + EntStore.OFFLINE_GRACE_MS - 60_000L && end <= now + EntStore.OFFLINE_GRACE_MS ->
                     "Your purchase went through. Your plan is on, and we'll confirm it with Google Play when you're online."
                 else -> "You're all set. Your plan is on."
             }
-            _state.update { it.copy(billingMessage = msg) }
+            _state.update { it.copy(showPaywall = it.showPaywall && !active, billingMessage = msg) }
         }
     }
 
