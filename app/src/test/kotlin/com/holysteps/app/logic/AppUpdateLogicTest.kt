@@ -5,6 +5,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AppUpdateLogicTest {
+    @Test fun websitePackagesStayOnTheirOwnChannel() {
+        assertTrue(websiteUpdatesAllowed("web", true, false))
+        assertFalse(websiteUpdatesAllowed("web", true, true))
+        assertFalse(websiteUpdatesAllowed("web", false, false))
+        assertFalse(websiteUpdatesAllowed("play", true, false))
+        assertFalse(websiteUpdatesAllowed("galaxy", false, false))
+    }
+    @Test fun playControlsWhichBuildIsAvailable() {
+        assertTrue(eligiblePlayUpdate(481, 494, true))
+        assertFalse(eligiblePlayUpdate(481, 494, false))
+        assertFalse(eligiblePlayUpdate(494, 494, true))
+        assertFalse(eligiblePlayUpdate(494, 493, true))
+    }
+
     private val sha = "a".repeat(64)
     private fun manifest(
         versionName: String = "1.4.0", versionCode: Int = 15,

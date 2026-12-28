@@ -68,3 +68,10 @@ fun lastCheckedText(checkedAtMs: Long, nowMs: Long): String {
         else -> "Checked ${mins / (24 * 60)} d ago"
     }
 }
+
+/** Store installations must never reuse a downloaded website package, including after a restart. */
+fun websiteUpdatesAllowed(store: String, selfUpdate: Boolean, playInstaller: Boolean) =
+    store == "web" && selfUpdate && !playInstaller
+
+fun eligiblePlayUpdate(installed: Int, offered: Int, available: Boolean): Boolean =
+    available && offered > installed

@@ -60,7 +60,9 @@ fun AppUpdateScreen(onBack: () -> Unit) {
                 Text("© ${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)} Amdan Holdings. All rights reserved.", color = TextMuted, fontSize = 11.sp)
             }
 
-            when (val s = status) {
+            if (BuildConfig.STORE == "galaxy") {
+                Card { Text("Check Galaxy Store for HolySteps updates.", color = TextPrimary) }
+            } else when (val s = status) {
                 is UpdateStatus.Idle, is UpdateStatus.Checking ->
                     StatusCard("🔄", "Checking for updates…", "One moment.", TextMuted) { LinearProgressIndicator(Modifier.fillMaxWidth(), color = PurplePrimary) }
 
@@ -99,7 +101,7 @@ fun AppUpdateScreen(onBack: () -> Unit) {
                     }
                 }
 
-                is UpdateStatus.ViaPlayStore -> UpdateOffer(s.info) {
+                is UpdateStatus.ViaPlayStore -> Card {
                     Text("This copy came from Google Play, so Play delivers the update.", color = TextMuted, fontSize = 13.sp)
                     Button(onClick = { AppUpdater.openPlayStore() }, colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary)), modifier = Modifier.fillMaxWidth()) {
                         Text("Open Google Play", color = onAccent(PurplePrimary), fontWeight = FontWeight.Bold)
@@ -169,14 +171,14 @@ private fun UpdateOffer(info: UpdateInfo, actions: @Composable ColumnScope.() ->
 fun UpdateBanner(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val status by AppUpdater.status.collectAsState()
     val dismissed by AppUpdater.dismissedCode.collectAsState()
-    val info = when (val s = status) {
-        is UpdateStatus.Available -> s.info
-        is UpdateStatus.ViaPlayStore -> s.info
-        is UpdateStatus.NeedsInstallPermission -> s.info
-        is UpdateStatus.ReadyToInstall -> s.info
+    val (code, label) = when (val s = status) {
+        is UpdateStatus.Available -> s.info.versionCode to s.info.versionName
+        is UpdateStatus.ViaPlayStore -> s.code to "Google Play"
+        is UpdateStatus.NeedsInstallPermission -> s.info.versionCode to s.info.versionName
+        is UpdateStatus.ReadyToInstall -> s.info.versionCode to s.info.versionName
         else -> null
     } ?: return
-    if (info.versionCode <= dismissed) return
+    if (code <= dismissed) return
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Deep(0xFF064E3B))
             .border(1.dp, GreenPrimary.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
@@ -186,9 +188,9 @@ fun UpdateBanner(onOpen: () -> Unit, modifier: Modifier = Modifier) {
         Text("🎉", fontSize = 20.sp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text("Update available · ${info.versionName}", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Update available · $label", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Text("Tap to see what's new and update", color = TextMuted, fontSize = 12.sp)
         }
-        Text("✕", color = TextMuted, fontSize = 16.sp, modifier = Modifier.clickable { AppUpdater.dismissBanner(info.versionCode) }.padding(8.dp).semantics { contentDescription = com.holysteps.app.i18n.tr("Close") })
+        Text("✕", color = TextMuted, fontSize = 16.sp, modifier = Modifier.clickable { AppUpdater.dismissBanner(code) }.padding(8.dp).semantics { contentDescription = com.holysteps.app.i18n.tr("Close") })
     }
 }

@@ -18,6 +18,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.install.model.UpdateAvailability
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -47,7 +51,7 @@ sealed interface UpdateStatus {
     data class NeedsInstallPermission(val info: UpdateInfo, val file: File) : UpdateStatus
     data class ReadyToInstall(val info: UpdateInfo, val file: File) : UpdateStatus
     /** Installed from Google Play: updates must come from Play, not from us. */
-    data class ViaPlayStore(val info: UpdateInfo) : UpdateStatus
+    data class ViaPlayStore(val code: Int) : UpdateStatus
     data class Failed(val message: String, val info: UpdateInfo?) : UpdateStatus
 }
 
@@ -90,8 +94,10 @@ object AppUpdater {
     fun init(application: Application) {
         app = application
         _dismissedCode.value = prefs.getInt(KEY_DISMISSED, 0)
-        // Show a previously discovered update immediately, before any network call.
-        prefs.getString(KEY_CACHED, null)?.let { parseUpdateManifest(it) }?.let { info ->
+        if (!websiteAllowed()) {
+            prefs.edit().remove(KEY_CACHED).apply()
+            cleanDownloads()
+        } else prefs.getString(KEY_CACHED, null)?.let { parseUpdateManifest(it) }?.let { info ->
             if (isUpdateAvailable(info, installedCode)) _status.value = UpdateStatus.Available(info)
             else cleanDownloads()
         }
@@ -115,8 +121,8 @@ object AppUpdater {
     }
 
     /** One notification per new version: "Update available", tapping it opens the Update screen. */
-    private fun notifyUpdate(info: UpdateInfo) {
-        if (prefs.getInt(KEY_NOTIFIED, 0) >= info.versionCode) return
+    private fun notifyUpdate(code: Int, label: String) {
+        if (prefs.getInt(KEY_NOTIFIED, 0) >= code) return
         if (!NotificationManagerCompat.from(app).areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) app.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, com.holysteps.app.i18n.tr("App updates"), NotificationManager.IMPORTANCE_DEFAULT)
@@ -128,11 +134,11 @@ object AppUpdater {
         val n = NotificationCompat.Builder(app, CHANNEL_ID)
             .setSmallIcon(com.holysteps.app.R.drawable.ic_notification)
             .setContentTitle(com.holysteps.app.i18n.tr("Update available"))
-            .setContentText(com.holysteps.app.i18n.tr("HolySteps %s is ready. Tap to update.").replace("%s", info.versionName))
+            .setContentText(com.holysteps.app.i18n.tr("HolySteps %s is ready. Tap to update.").replace("%s", label))
             .setContentIntent(open).setAutoCancel(true).build()
         try {
             com.holysteps.app.data.TeenNotify.post(app, NOTIFICATION_ID, n, com.holysteps.app.data.TeenProfile.NoteKind.REMINDER)
-            prefs.edit().putInt(KEY_NOTIFIED, info.versionCode).apply()
+            prefs.edit().putInt(KEY_NOTIFIED, code).apply()
         } catch (_: SecurityException) { }
     }
 
@@ -148,6 +154,26 @@ object AppUpdater {
         _status.value = UpdateStatus.Checking
         scope.launch {
             try {
+                if (!websiteAllowed()) {
+                    if (BuildConfig.STORE == "galaxy") {
+                        _status.value = UpdateStatus.Idle
+                        return@launch
+                    }
+                    val play = withTimeout(15_000L) { AppUpdateManagerFactory.create(app).appUpdateInfo.await() }
+                    val code = play.availableVersionCode()
+                    val availability = play.updateAvailability()
+                    val now = System.currentTimeMillis()
+                    val available = availability == UpdateAvailability.UPDATE_AVAILABLE ||
+                        availability == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
+                    _status.value = when {
+                        eligiblePlayUpdate(installedCode, code, available) -> UpdateStatus.ViaPlayStore(code)
+                        availability == UpdateAvailability.UPDATE_NOT_AVAILABLE -> UpdateStatus.UpToDate(now)
+                        else -> UpdateStatus.Failed("Google Play couldn't confirm an update. Try again later.", null)
+                    }
+                    if (_status.value !is UpdateStatus.Failed) prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
+                    if (eligiblePlayUpdate(installedCode, code, available)) notifyUpdate(code, "($code)")
+                    return@launch
+                }
                 val body = httpGet(UPDATE_MANIFEST_URL)
                 val now = System.currentTimeMillis()
                 prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
@@ -156,8 +182,8 @@ object AppUpdater {
                     _status.value = UpdateStatus.Failed("The update information from the server looked wrong, so nothing was changed.", null)
                 } else if (isUpdateAvailable(info, installedCode)) {
                     prefs.edit().putString(KEY_CACHED, body).apply()
-                    _status.value = if (updatesComeFromPlay()) UpdateStatus.ViaPlayStore(info) else UpdateStatus.Available(info)
-                    notifyUpdate(info)
+                    _status.value = UpdateStatus.Available(info)
+                    notifyUpdate(info.versionCode, info.versionName)
                 } else {
                     prefs.edit().remove(KEY_CACHED).apply()
                     cleanDownloads()
@@ -176,6 +202,7 @@ object AppUpdater {
 
     /** Download, verify, then install. Safe to call again after a failure. */
     fun startUpdate() {
+        if (!websiteAllowed()) { check(); return }
         val info = when (val s = _status.value) {
             is UpdateStatus.Available -> s.info
             is UpdateStatus.Failed -> s.info
@@ -221,6 +248,7 @@ object AppUpdater {
 
     /** Opens Android's installer for the verified file (asking for the install permission first). */
     fun launchInstall() {
+        if (!websiteAllowed()) { check(); return }
         val (info, file) = when (val s = _status.value) {
             is UpdateStatus.ReadyToInstall -> s.info to s.file
             is UpdateStatus.NeedsInstallPermission -> s.info to s.file
@@ -265,8 +293,7 @@ object AppUpdater {
 
     // ── internals ────────────────────────────────────────────────────────────
 
-    /** True for the Google Play build (self-update compiled out) and for any copy Play installed. */
-    private fun updatesComeFromPlay(): Boolean = !com.holysteps.app.BuildConfig.SELF_UPDATE || installedFromPlayStore()
+    private fun websiteAllowed() = websiteUpdatesAllowed(BuildConfig.STORE, BuildConfig.SELF_UPDATE, installedFromPlayStore())
 
     private fun installedFromPlayStore(): Boolean = try {
         val installer = if (Build.VERSION.SDK_INT >= 30) app.packageManager.getInstallSourceInfo(app.packageName).installingPackageName
