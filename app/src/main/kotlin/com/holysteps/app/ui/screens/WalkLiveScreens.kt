@@ -541,10 +541,9 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
             val b = live.band
             if (live.paused) Chip("Paused", Color(0xFF94A3B8))
             else if (live.autoPaused) Chip("Paused · not moving", standingColor())
-            else if (b != null) Chip(b.label, paceColor(b.ordinal))
+            else if (live.movement == Movement.VEHICLE) Chip("In a vehicle: on hold", Color(0xFF94A3B8))
+            else if (b != null) Chip(liveGait(live.movement, live.speedKmh, live.cadence) ?: b.label, paceColor(b.ordinal))
             else Chip("Standing", standingColor())
-            if (live.movement == Movement.RUNNING) Chip("Running", HarmonyGoldButton)
-            if (live.movement == Movement.VEHICLE) Chip("In a vehicle: on hold", Color(0xFF94A3B8))
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

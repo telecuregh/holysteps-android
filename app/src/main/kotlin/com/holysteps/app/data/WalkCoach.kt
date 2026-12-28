@@ -472,6 +472,14 @@ fun classifyMovement(speedKmh: Double?, cadence: Int?): Movement {
     return Movement.STILL
 }
 
+// Display estimate only. Keep energy, route, and recorded run totals unchanged.
+fun liveGait(movement: Movement, speedKmh: Double?, cadence: Int?): String? = when (movement) {
+    Movement.WALKING -> "Walking"
+    Movement.RUNNING -> if (cadence != null && cadence in RUN_CADENCE until 160 &&
+        (speedKmh == null || speedKmh < RUN_KMH)) "Jogging" else "Running"
+    else -> null
+}
+
 const val VEHICLE_KMH = 14.0
 const val VEHICLE_MAX_CADENCE = 60
 const val RUN_CADENCE = 140
@@ -1021,7 +1029,7 @@ class WalkAccumulator(
                 paused -> "Paused"
                 idle -> "Not moving. The walk clock and calories carry on when you walk again."
                 movement == Movement.VEHICLE -> "You seem to be in a vehicle. Your walk is on hold and will carry on when you're on foot."
-                movement == Movement.RUNNING && currentBand == PaceBand.POWER -> "Running. Each minute counts as two active minutes."
+                movement == Movement.RUNNING && currentBand == PaceBand.POWER -> liveGait(movement, speed ?: indoorKmh, cad) ?: "Running"
                 else -> coachLine(cursor.phase, currentBand)
             },
             kcal = kcal.roundToInt(), bandSec = bandSec.toList(), stillSec = stillSec,

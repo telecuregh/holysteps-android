@@ -5,6 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WalkCoachTest {
+    @Test fun gaitEstimateUsesCadenceAndSpeed() {
+        fun gait(speed: Double?, steps: Int?) = liveGait(classifyMovement(speed, steps), speed, steps)
+        assertEquals("Walking", gait(5.0, 105))
+        assertEquals("Jogging", gait(7.5, 144))
+        assertEquals("Jogging", gait(null, 155))
+        assertEquals("Running", gait(10.0, 150))
+        assertEquals("Running", gait(null, 160))
+        assertNull(gait(null, null))
+        assertNull(gait(45.0, 0))
+    }
+
 
     private val M_PER_DEG = 111_320.0
 
