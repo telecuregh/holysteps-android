@@ -38,7 +38,7 @@ import org.json.JSONObject
                 } else {
                     val m=withContext(Dispatchers.IO){session.receive(input,id)}
                     require(id==PhoneMove.owner(c))
-                    note="${m.getJSONArray("prayers").length()} prayers, ${m.getJSONArray("journal").length()} journal entries and ${m.getJSONArray("readDays").length()} reading days. Existing entries are kept."
+                    note="${m.getJSONObject("vision").getJSONArray("goals").length()} goals, ${m.getJSONArray("prayers").length()} prayers, ${m.getJSONArray("journal").length()} journal entries and ${m.getJSONArray("readDays").length()} reading days. Existing entries are kept."
                     pending=id to m
                 }
             } catch(e:Exception) {
@@ -49,7 +49,7 @@ import org.json.JSONObject
     if(scan) QrScannerDialog(onResult={ if(scan){scan=false;start(it)} },onDismiss={scan=false},hint="Scan the old phone’s transfer code",normalize=false,linkCodes=false)
     AlertDialog(onDismissRequest=close,title={Text("Transfer between phones")}, text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text("Sign in to the same account on both phones and join the same Wi-Fi. Copy prayers, faith journal, reading days and missing name or step goal. Other data stays on the old phone.")
+            Text("Sign in to the same account on both phones and join the same Wi-Fi. Copy your Vision Board, prayers, faith journal, reading days and missing name or step goal. Other data stays on the old phone.")
             if(qr.isNotEmpty()) QrCodeImage(qr)
             if(note.isNotEmpty()) Text(note)
             if(note.isEmpty()) {
@@ -61,7 +61,7 @@ import org.json.JSONObject
         pending?.let { pair -> Button(enabled=!busy,onClick={
             busy=true
             scope.launch {
-                note=try { PhoneMove.merge(c,pair.first,pair.second);"Copy complete." } catch(e:Exception) { "Couldn’t save this copy." }
+                note=try { withContext(Dispatchers.IO){ PhoneMove.merge(c,pair.first,pair.second) };"Copy complete." } catch(e:Exception) { "Copy incomplete. Check your records and retry. Existing entries are kept." }
                 pending=null;busy=false
             }
         }){Text("Add to this phone")} }

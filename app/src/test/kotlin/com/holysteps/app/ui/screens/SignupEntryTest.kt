@@ -1,5 +1,8 @@
 package com.holysteps.app.ui.screens
 
+import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.Recomposer
+import kotlinx.coroutines.*
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -30,9 +33,15 @@ class SignupEntryTest {
     @Test fun signupOpensCredentialsBeforeChecks() {
         val owner = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = owner.get()
+        // Own the frame clock so other Robolectric activities cannot consume our frames.
+        val clock = BroadcastFrameClock()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined + clock)
+        val recomposer = Recomposer(scope.coroutineContext)
+        scope.launch { recomposer.runRecomposeAndApplyChanges() }
         try {
             var confirmed: AgeGate.Outcome? = null
             val compose = ComposeView(activity)
+            compose.setParentCompositionContext(recomposer)
             compose.setContent {
                 HolyStepsTheme {
                     WelcomeAuthScreen(fresh=true,checks={ AgeGroupChoice { confirmed = it } }) { fail("Unexpected signup") }
@@ -40,6 +49,10 @@ class SignupEntryTest {
             }
             activity.setContentView(compose)
             fun layout() {
+                repeat(3) {
+                    androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                    clock.sendFrame(System.nanoTime())
+                }
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(180))
                 compose.measure(View.MeasureSpec.makeMeasureSpec(390, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(844, View.MeasureSpec.EXACTLY))
@@ -51,6 +64,7 @@ class SignupEntryTest {
             val signup = nodes().first { label(it)=="Sign up" }
             assertTrue(signup.config[SemanticsActions.OnClick].action!!.invoke())
             layout()
+            assertTrue(nodes().any { label(it) == "Create your account" })
             val labels=nodes().mapNotNull { label(it) }
             assertFalse(labels.contains("13–17"))
             assertEquals(3,nodes().count { it.config.contains(SemanticsActions.SetText) })
@@ -80,6 +94,6 @@ class SignupEntryTest {
             assertNull(confirmed)
             assertTrue(next().config[SemanticsActions.OnClick].action!!.invoke())
             assertEquals(AgeGate.Outcome.TEEN, confirmed)
-        } finally { owner.pause().stop().destroy() }
+        } finally { recomposer.cancel(); scope.cancel(); owner.pause().stop().destroy() }
     }
 }

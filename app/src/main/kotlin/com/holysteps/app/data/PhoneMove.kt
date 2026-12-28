@@ -60,19 +60,34 @@ internal object PhoneMove {
             val socket=track(server.accept())
             server.close()
             require(socket.inetAddress.isSiteLocalAddress)
+            deliver(socket,key,id) {
+                require(owner(c)==id)
+                export(c).also { require(owner(c)==id) }
+            }
+        }
+        internal suspend fun deliver(socket:Socket,key:ByteArray,id:String,records:suspend ()->JSONObject) {
             require(LinkBox.open(key,id,"web",socket.readBox(512))?.optString("t")=="receive")
-            require(owner(c)==id)
-            val model=export(c)
-            require(owner(c)==id)
+            val model=records()
             socket.writeBox(LinkBox.seal(key,id,"phone",model))
+            require(LinkBox.open(key,id,"web",socket.readBox(512))?.optString("t")=="received")
         }
         fun receive(q:String,id:String):JSONObject {
             val (ip,port,key)=parse(q)
             val s=track(Socket())
             s.bind(InetSocketAddress(wifi(),0))
             s.connect(InetSocketAddress(ip,port),10000)
+            return fetch(s,key,id)
+        }
+        internal fun fetch(s:Socket,key:ByteArray,id:String):JSONObject {
             s.writeBox(LinkBox.seal(key,id,"web",JSONObject().put("t","receive")))
-            return requireNotNull(LinkBox.open(key,id,"phone",s.readBox(LIMIT))).also { require(it.getString("t")=="records") }
+            val model=requireNotNull(LinkBox.open(key,id,"phone",s.readBox(LIMIT)))
+            require(model.getString("t")=="records")
+            model.getJSONArray("journal")
+            model.getJSONArray("prayers")
+            model.getJSONArray("readDays")
+            VisionBook.decode(model.getJSONObject("vision").toString())
+            s.writeBox(LinkBox.seal(key,id,"web",JSONObject().put("t","received")))
+            return model
         }
     }
     private fun rows(raw:String?,map:(JSONObject)->JSONObject):JSONArray {
@@ -81,7 +96,8 @@ internal object PhoneMove {
     }
     suspend fun export(c:Context):JSONObject {
         val p=c.applicationContext.holyDataStore.data.first()
-        return JSONObject().put("t","records").put("name",p[PrefKeys.USER_NAME].orEmpty())
+        val book=c.sealedPrefs(VisionBook.FILE).getString("board",null)?.let { VisionBook.decode(it) } ?: VisionBook()
+        return JSONObject().put("vision",JSONObject(book.encode())).put("t","records").put("name",p[PrefKeys.USER_NAME].orEmpty())
             .put("stepGoal",p[PrefKeys.STEP_GOAL]?:0).put("readDays",JSONArray(p[PrefKeys.VISION_READ_DAYS].orEmpty().toList()))
             .put("prayers",rows(p[PrefKeys.PRAYER_REQUESTS]) { r ->
                 JSONObject().put("id",r.optString("id")).put("text",r.getString("t")).put("forWhom",r.optString("w"))
@@ -120,16 +136,32 @@ internal object PhoneMove {
         }
         return result.toString()
     }
+    fun combine(local:VisionBook, incoming:VisionBook):VisionBook {
+        val ids=local.goals.map { it.id.lowercase() }.toMutableSet()
+        return VisionBook(local.goals+incoming.goals.filter { ids.add(it.id.lowercase()) },incoming.reflections+local.reflections)
+    }
     suspend fun merge(c:Context,id:String,m:JSONObject) {
+        require(owner(c)==id)
+        val prefs=c.sealedPrefs(VisionBook.FILE)
+        val before=prefs.getString("board",null)
+        val current=before?.let { VisionBook.decode(it) } ?: VisionBook()
+        val combined=combine(current,VisionBook.decode(m.getJSONObject("vision").toString()))
+        val encoded=combined.encode()
+        require(encoded.toByteArray().size<=6000000)
         c.applicationContext.holyDataStore.edit { p ->
             require(owner(c)==id)
             if(p[PrefKeys.USER_NAME].isNullOrBlank()) p[PrefKeys.USER_NAME]=m.optString("name").take(80)
             if(p[PrefKeys.STEP_GOAL]==null && m.optInt("stepGoal") in 1000..30000) p[PrefKeys.STEP_GOAL]=m.getInt("stepGoal")
             p[PrefKeys.PRAYER_REQUESTS]=append(p[PrefKeys.PRAYER_REQUESTS],m.getJSONArray("prayers"),true)
+            require(JSONArray(p[PrefKeys.PRAYER_REQUESTS]).length()<=200)
             p[PrefKeys.JOURNAL_ENTRIES]=append(p[PrefKeys.JOURNAL_ENTRIES],m.getJSONArray("journal"),false)
             val days=m.getJSONArray("readDays")
             p[PrefKeys.VISION_READ_DAYS]=p[PrefKeys.VISION_READ_DAYS].orEmpty()+(0 until days.length()).map { java.time.LocalDate.parse(days.getString(it)).toString() }
             require(owner(c)==id)
+        }
+        if(current!=combined) {
+            require(owner(c)==id && prefs.getString("board",null)==before)
+            check(prefs.edit().putString("board",encoded).commit())
         }
     }
 }
