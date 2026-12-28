@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 // HolySteps for Wear OS: a watch-face complication and a tile. It follows the phone's Faith in Fitness setting through
 // the Data Layer: prayers, verses and prayer nudges only when the phone says Full; otherwise (and until it hears from the
@@ -8,6 +9,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// Paired apps use the same signing identity for the Wear data layer.
+val phoneProperties = Properties().apply {
+    val source = rootProject.file("local.properties")
+    if (source.isFile) source.inputStream().use { load(it) }
+}
+fun signingValue(name: String): String? =
+    phoneProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(name)?.takeIf { it.isNotBlank() }
 
 android {
     // Encrypted SharedPreferences core, shared with the phone app (app/src/sealedcore).
@@ -21,11 +31,20 @@ android {
         versionCode = 2
         versionName = "1.1.0"
     }
+    signingConfigs {
+        create("phoneRelease") {
+            val path = rootProject.file("app").resolve(signingValue("HOLYSTEPS_STORE_FILE") ?: "holysteps-release.jks")
+            storeFile = path
+            storePassword = signingValue("HOLYSTEPS_STORE_PASSWORD")
+            keyAlias = signingValue("HOLYSTEPS_KEY_ALIAS") ?: "holysteps"
+            keyPassword = signingValue("HOLYSTEPS_KEY_PASSWORD")
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Signed with the same key as the phone app (set up in app/build.gradle.kts) when built for release.
+            signingConfig = signingConfigs.getByName("phoneRelease")
         }
     }
     compileOptions {
