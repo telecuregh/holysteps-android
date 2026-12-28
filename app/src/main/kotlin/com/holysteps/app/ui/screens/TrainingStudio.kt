@@ -68,7 +68,9 @@ internal fun TrainingStudioEntry(
                     state.coachLog.takeLast(30).forEach { entry ->
                         completed.put(JSONObject().put("id", entry.routineId).put("date", entry.date).put("t", entry.completedMs))
                     }
-                    val payload = JSONObject().put("completed", completed).put("library", library).put("name", state.user.name)
+                    val body = state.bodyAdjust()
+                    val payload = JSONObject().put("readinessDay", todayString())
+                        .put("readiness", if (body.rest) "rest" else if (body.multiplier < 1.0) "light" else "normal").put("completed", completed).put("library", library).put("name", state.user.name)
                         .put("paid", state.user.hasPaid(Feature.WALK_PLUS)).put("raw", prefs.getString(key, ""))
                     val data = Base64.encodeToString(payload.toString().toByteArray(), Base64.NO_WRAP)
                     val html = ctx.assets.open("FitnessStudio.html").bufferedReader().use { it.readText() }
@@ -88,7 +90,7 @@ internal fun TrainingStudioEntry(
                                 }
                                 try {
                                     chooseFile.launch(if (image) arrayOf("image/jpeg","image/png","image/webp")
-                                        else arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/csv"))
+                                        else arrayOf("application/gpx+xml","application/xml","text/xml","text/csv","text/plain","application/vnd.ms-excel","application/csv"))
                                 } catch (_: android.content.ActivityNotFoundException) {
                                     selection?.onReceiveValue(null); selection = null
                                 }
@@ -126,6 +128,25 @@ internal fun TrainingStudioEntry(
                                             }
                                             if (visible && !TeenMode.isTeen && owner == LocalIdentity.id(ctx))
                                                 web.evaluateJavascript("window.trainingSaved($id,'$encoded')", null)
+                                        }
+                                    } else if (obj.has("part")) {
+                                        val part = obj.optInt("part", -1)
+                                        if (part !in 0..9) return@post
+                                        scope.launch {
+                                            val encoded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                runCatching {
+                                                    ctx.assets.open("hsfood.bin").use {
+                                                        val input = java.io.DataInputStream(it)
+                                                        val offset = part * 262144
+                                                        require(input.skipBytes(offset) == offset)
+                                                        val chunk = ByteArray(minOf(262144, 2467884 - offset))
+                                                        input.readFully(chunk)
+                                                        Base64.encodeToString(chunk, Base64.NO_WRAP)
+                                                    }
+                                                }.getOrDefault("")
+                                            }
+                                            if (visible && !TeenMode.isTeen && owner == LocalIdentity.id(ctx))
+                                                web.evaluateJavascript("window.trainingSaved(${obj.optInt("id")},'$encoded')", null)
                                         }
                                     } else if (obj.has("bucket")) {
                                         val bucket = obj.optInt("bucket", -1)

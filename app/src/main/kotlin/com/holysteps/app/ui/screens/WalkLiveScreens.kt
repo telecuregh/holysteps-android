@@ -556,11 +556,19 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
         val currentSec = live.speedKmh?.takeIf {
             it.isFinite() && it >= 1 && (live.gps == GpsState.GOOD || live.gps == GpsState.NOT_USED) && !live.paused && !live.autoPaused && live.band != null && live.movement != Movement.VEHICLE
         }?.let { (3600.0 * (if (unit == DistanceUnit.MILES) 1.609344 else 1.0) / it + 0.5).toInt() }
+        if (targetSec == 0) {
+            androidx.compose.material3.TextButton(onClick = { targetSec = if (unit == DistanceUnit.MILES) 579 else 360 }) { Text("Set a pace target") }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.TextButton(onClick = { targetSec = (targetSec - 5).coerceAtLeast(60) }) { Text("5 s faster") }
+                androidx.compose.material3.TextButton(onClick = { targetSec = (targetSec + 5).coerceAtMost(6000) }) { Text("5 s slower") }
+            }
+        }
         if (targetSec > 0 || currentSec != null) {
             androidx.compose.material3.TextButton(onClick = { targetSec = if (targetSec > 0) 0 else currentSec ?: 0 }) {
                 val gap = currentSec?.minus(targetSec)
                 val status = when {
-                    gap == null -> "Paused"
+                    gap == null -> "Waiting for pace"
                     gap > 10 -> "$gap s slower"
                     gap < -10 -> "${-gap} s faster"
                     else -> "On pace"

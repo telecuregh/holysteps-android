@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
@@ -84,9 +85,9 @@ class WorkoutActivity : ComponentActivity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)   // the screen stays on during a workout
         setContent {
             MaterialTheme {
-                var chosen by remember { mutableStateOf<Routine?>(null) }
+                var chosen by rememberSaveable { mutableIntStateOf(-1) }
                 val list = remember { routines }
-                val r = chosen
+                val r = list.getOrNull(chosen)
                 if (r == null) {
                     Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 26.dp),
@@ -96,7 +97,7 @@ class WorkoutActivity : ComponentActivity() {
                         Text(WearExtras.WORKOUT_INTRO.of(lang), fontSize = 11.sp, textAlign = TextAlign.Center, color = Color.LightGray)
                         Spacer(Modifier.height(8.dp))
                         list.forEach { rt ->
-                            Button(onClick = { chosen = rt }, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            Button(onClick = { chosen = list.indexOf(rt) }, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(rt.title.of(lang), fontSize = 13.sp)
                                     Text(rt.summary.of(lang), fontSize = 9.sp, textAlign = TextAlign.Center, color = Color.LightGray)
@@ -117,11 +118,12 @@ class WorkoutActivity : ComponentActivity() {
     @Composable
     private fun Player(r: Routine) {
         val ctx = this
-        var index by remember { mutableIntStateOf(0) }
-        var left by remember { mutableIntStateOf(r.steps[0].seconds) }
-        var paused by remember { mutableStateOf(false) }
-        var done by remember { mutableStateOf(false) }
+        var index by rememberSaveable { mutableIntStateOf(0) }
+        var left by rememberSaveable { mutableIntStateOf(r.steps[0].seconds) }
+        var paused by rememberSaveable { mutableStateOf(false) }
+        var done by rememberSaveable { mutableStateOf(false) }
 
+        var seconds by rememberSaveable { mutableIntStateOf(0) }
         // Step changes: the tap pattern for the new step.
         LaunchedEffect(index) {
             if (!done) tap(ctx, if (r.steps[index].rest) Tap.REST else Tap.MOVE)
@@ -130,6 +132,7 @@ class WorkoutActivity : ComponentActivity() {
         LaunchedEffect(index, paused, done) {
             while (!paused && !done) {
                 delay(1000)
+                seconds += 1
                 left -= 1
                 if (left in 1..3) tap(ctx, Tap.TICK)
                 if (left <= 0) {
@@ -144,6 +147,7 @@ class WorkoutActivity : ComponentActivity() {
         if (done) {
             Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(WearExtras.WELL_DONE.of(lang), fontSize = 18.sp, color = Color(0xFFFBBF24))
+                Text("%d:%02d".format(seconds / 60, seconds % 60), fontSize = 14.sp)
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = { finish() }, colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFFFBBF24))) { Text(WearExtras.DONE.of(lang), color = Color.Black) }
             }

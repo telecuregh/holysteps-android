@@ -393,8 +393,12 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 ) {
                     SignatureGreeting(getGreeting(name), name)
                     Text(heroLine, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp)
-                    if (sabbath || bodyRest || stepTarget <= 0) {
+                    if (sabbath || bodyRest || stepTarget <= 0 || shortNightNow || heavyToday || (checkIn?.energy ?: 5) <= 2 || nowHour !in 5..19) {
                         SignatureButton("Check in") { viewModel.openCheckIn() }
+                    } else if (!TeenMode.isTeen && state.user.canUse(Feature.WALK_PLUS) && state.coachLog.none { it.date == today }) {
+                        TrainingStudioEntry(state, onNavigate, header = { open ->
+                            SignatureButton("Daily coach", open)
+                        }) { viewModel.showPaywall(PaywallReason.WALK_PLUS) }
                     } else {
                         SignatureButton("Start a walk") { onNavigate("walk_live") }
                     }
