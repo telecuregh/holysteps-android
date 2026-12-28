@@ -290,5 +290,5 @@ internal fun CalendarWeek(state: AppState, target: Int, trained:Set<String>? = n
 internal fun fitnessArt(state: AppState): Int = when (state.user.gender) {
     com.holysteps.app.data.UserGender.MALE -> R.drawable.prem_strength
     com.holysteps.app.data.UserGender.FEMALE -> R.drawable.prem_bloom
-    else -> R.drawable.profile_bg_meadow
+    else -> R.drawable.prem_together
 }

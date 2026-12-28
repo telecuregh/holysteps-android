@@ -14,7 +14,7 @@ class PhoneMoveTest {
         fun image(g:UserGender)=com.holysteps.app.ui.screens.fitnessArt(base.copy(user=base.user.copy(gender=g)))
         assertEquals(com.holysteps.app.R.drawable.prem_strength,image(UserGender.MALE))
         assertEquals(com.holysteps.app.R.drawable.prem_bloom,image(UserGender.FEMALE))
-        assertEquals(com.holysteps.app.R.drawable.profile_bg_meadow,image(UserGender.UNSET))
+        assertEquals(com.holysteps.app.R.drawable.prem_together,image(UserGender.UNSET))
     }
     @Test fun localTransfer() = runBlocking {
         val session=PhoneMove.Session()
