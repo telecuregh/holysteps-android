@@ -1055,6 +1055,9 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingsItem("🛡️", "Privacy", "Consents, usage counts and the app lock", PurplePrimary, onClick = { onNavigate("local_privacy") })
             // Download my data (OWN-BACKUP-CONTRACT §6): a readable zip made on this phone, saved or shared where they choose.
+            var movingPhone by androidx.compose.runtime.remember { mutableStateOf(false) }
+            if (!com.holysteps.app.data.TeenMode.isTeen) SettingsItem("📲", "Transfer between phones", "Copy data by QR code on the same Wi-Fi", PurplePrimary, onClick = { movingPhone = true })
+            if (movingPhone) PhoneMoveDialog { movingPhone = false }
             var showDownload by rememberSaveable { mutableStateOf(false) }
             SettingsItem("📥", OwnBackupText.DOWNLOAD, "Spreadsheets and JSON of what HolySteps keeps on this phone", PurplePrimary, onClick = { showDownload = true })
             if (showDownload) DownloadMyDataDialog(onDismiss = { showDownload = false })
