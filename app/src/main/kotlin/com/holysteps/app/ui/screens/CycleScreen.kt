@@ -861,6 +861,8 @@ private fun CycleScreenBody(viewModel: AppViewModel, state: AppState, onNavigate
             Spacer(Modifier.height(16.dp))
             // ── Pattern insights ────────────────────────────────────────────────
             SectionHeader("Your patterns 📊")
+            if (state.user.canUse(Feature.CYCLE_INSIGHTS))
+                CheckInComparison(state, ALL_SYMPTOMS + MORE_SYMPTOMS.values.flatten() + PERIMENOPAUSE_SYMPTOMS)
             val insights = remember(state.symptomHistory, state.user.cycleConditions) {
                 buildInsights(state.symptomHistory, state.user.cycleConditions, state.user.periodLength)
             }

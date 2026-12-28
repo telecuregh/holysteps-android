@@ -272,6 +272,8 @@ fun MensHealthScreen(viewModel: AppViewModel, state: AppState, onNavigate: (Stri
         2 -> {
             Spacer(Modifier.height(16.dp))
             SectionHeader("This week")
+            if (state.user.canUse(com.holysteps.app.data.Feature.MENS_HEALTH))
+                CheckInComparison(state, MEN_CHECKIN_SYMPTOMS)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ComfortCard(ComfortWords.word(ComfortWords.forWellness(state, state.wearForInsights()), todayEpochDay()), state.user.contentMode.isFaith)
                 BodyTodayCard(state, onUnlock = { viewModel.showPaywall(PaywallReason.WEARABLE_INSIGHTS) })
@@ -414,3 +416,25 @@ private fun phaseFocusOptions(phase: MensPhase): List<String> = when (phase) {
     )
 }
 
+
+@Composable
+internal fun CheckInComparison(state: com.holysteps.app.data.AppState, allowed: List<String>) {
+    val today = java.time.LocalDate.now()
+    val days = state.symptomHistory.filter { it.date in today.minusDays(27).toString()..today.toString() }
+        .groupBy { it.date }.mapValues { (_, logs) -> logs.flatMap { it.symptoms }.intersect(allowed.toSet()) }
+        .filterValues { it.isNotEmpty() }
+    val current = days.filterKeys { it >= today.minusDays(13).toString() }.values
+    val prior = days.filterKeys { it < today.minusDays(13).toString() }.values
+    if (current.size < 3 || prior.size < 3) return
+    val top = allowed.distinct().sortedByDescending { tag -> current.count { tag in it } }
+        .filter { tag -> current.count { tag in it } >= 2 }.take(3)
+    if (top.isEmpty()) return
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Text("Days logged · latest 14 vs previous 14", color = TextPrimary, fontSize = 14.sp)
+        top.forEach { tag ->
+            Text("$tag · ${current.count { tag in it }}/${current.size} vs ${prior.count { tag in it }}/${prior.size}",
+                color = TextMuted, fontSize = 13.sp)
+        }
+        Text("Only days with check-ins are counted.", color = TextMuted, fontSize = 12.sp)
+    }
+}

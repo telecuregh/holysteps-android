@@ -29,6 +29,15 @@ internal fun TrainingStudioEntry(
     }
     if (!visible) return
     val scope = rememberCoroutineScope()
+    var selection by remember { mutableStateOf<android.webkit.ValueCallback<Array<android.net.Uri>>?>(null) }
+    val chooseFile = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val safe = uri?.takeIf { it.scheme == "content" && visible && !TeenMode.isTeen }
+        selection?.onReceiveValue(safe?.let { arrayOf(it) })
+        selection = null
+    }
+    DisposableEffect(Unit) { onDispose { selection?.onReceiveValue(null); selection = null } }
     var scanner by remember { mutableStateOf<WebView?>(null) }
     scanner?.let { target ->
         com.holysteps.app.ui.components.QrScannerDialog(
@@ -69,6 +78,23 @@ internal fun TrainingStudioEntry(
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
                         settings.javaScriptEnabled = true
+                        webChromeClient = object : android.webkit.WebChromeClient() {
+                            override fun onShowFileChooser(view: WebView, callback: android.webkit.ValueCallback<Array<android.net.Uri>>,
+                                params: android.webkit.WebChromeClient.FileChooserParams): Boolean {
+                                if (selection != null || owner != LocalIdentity.id(ctx) || TeenMode.isTeen) return false
+                                val image = params.acceptTypes.any { it.startsWith("image/") }
+                                selection = android.webkit.ValueCallback { result ->
+                                    callback.onReceiveValue(if (owner == LocalIdentity.id(ctx)) result else null)
+                                }
+                                try {
+                                    chooseFile.launch(if (image) arrayOf("image/jpeg","image/png","image/webp")
+                                        else arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/csv"))
+                                } catch (_: android.content.ActivityNotFoundException) {
+                                    selection?.onReceiveValue(null); selection = null
+                                }
+                                return true
+                            }
+                        }
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest) = true
                         }

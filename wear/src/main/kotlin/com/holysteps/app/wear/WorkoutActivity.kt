@@ -44,6 +44,16 @@ class WorkoutActivity : ComponentActivity() {
 
     private val routines get() = listOf(
         Routine(
+            Prayers.Line("Walk and run", "Caminar y correr"),
+            Prayers.Line("10 min · 5 rounds", "10 min · 5 rondas"),
+            List(5) {
+                listOf(
+                    Step(Prayers.Line("Walk", "Camina"), 80, Prayers.Line("At your own pace", "A tu ritmo")),
+                    Step(Prayers.Line("Jog or walk", "Trota o camina"), 40, Prayers.Line("Stay comfortable", "Sin forzar"))
+                )
+            }.flatten()
+        ),
+        Routine(
             WearExtras.QUICK_STRENGTH, WearExtras.QUICK_STRENGTH_SUM,
             listOf(
                 Step(WearExtras.MARCH, 45, WearExtras.MARCH_CUE),

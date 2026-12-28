@@ -552,6 +552,23 @@ private fun RecordingView(live: LiveWalk, state: AppState, onBack: () -> Unit, o
             WalkTile("steps", "%,d".format(live.steps), "", Modifier.weight(1f))
             if (!com.holysteps.app.data.TeenMode.isTeen) WalkTile("calories", "${live.kcal}", "kcal", Modifier.weight(1f))
         }
+        var targetSec by remember(unit) { mutableStateOf(0) }
+        val currentSec = live.speedKmh?.takeIf {
+            it.isFinite() && it >= 1 && (live.gps == GpsState.GOOD || live.gps == GpsState.NOT_USED) && !live.paused && !live.autoPaused && live.band != null && live.movement != Movement.VEHICLE
+        }?.let { (3600.0 * (if (unit == DistanceUnit.MILES) 1.609344 else 1.0) / it + 0.5).toInt() }
+        if (targetSec > 0 || currentSec != null) {
+            androidx.compose.material3.TextButton(onClick = { targetSec = if (targetSec > 0) 0 else currentSec ?: 0 }) {
+                val gap = currentSec?.minus(targetSec)
+                val status = when {
+                    gap == null -> "Paused"
+                    gap > 10 -> "$gap s slower"
+                    gap < -10 -> "${-gap} s faster"
+                    else -> "On pace"
+                }
+                Text(if (targetSec == 0) "Use current pace as target"
+                    else "%d:%02d/%s · %s · Clear".format(targetSec / 60, targetSec % 60, unit.short, status))
+            }
+        }
         if (live.venue == WalkVenue.INDOOR || live.gps == GpsState.NOT_USED) {
             Spacer(Modifier.height(6.dp))
             Text("Distance is estimated from your steps and stride.", color = TextSubtle, fontSize = 11.sp)

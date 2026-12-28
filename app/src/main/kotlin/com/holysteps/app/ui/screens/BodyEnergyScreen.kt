@@ -323,6 +323,18 @@ private fun TrendCard(state: AppState, today: String) {
             Text("Nothing logged yet. Your trends appear here after a few days.", color = TextSecondary, fontSize = 13.sp)
             return@CareCard
         }
+        Text("Last 7 days vs previous 7", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        val measures = listOf("Energy" to energy, "Sleep" to BodyEnergy.series(state.bodyDays, today, 30) { it.sleep },
+            "Mood" to BodyEnergy.series(state.bodyDays, today, 30) { it.mood }, "Pain" to pain)
+        for ((label, scores) in measures) {
+            val recent = scores.takeLast(7).filter { it > 0 }
+            val prior = scores.takeLast(14).take(7).filter { it > 0 }
+            if (recent.size >= 3 && prior.size >= 3) {
+                Text("%s · %.1f vs %.1f (%d and %d days)".format(label, recent.average(), prior.average(), recent.size, prior.size),
+                    color = TextSecondary, fontSize = 13.sp)
+            }
+        }
+        Text("Each comparison needs three entries per week. Missing days are left out.", color = TextSecondary, fontSize = 12.sp)
         Text("Energy", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         CareBars(energy, Teal, "Energy for the last 30 days")
         Spacer(Modifier.height(8.dp))

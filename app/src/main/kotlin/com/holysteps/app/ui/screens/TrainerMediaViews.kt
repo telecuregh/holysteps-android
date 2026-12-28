@@ -302,7 +302,7 @@ private object TrainerLoops {
     private fun dir(ctx: Context) = File(ctx.cacheDir, "trainer-loop").apply { mkdirs() }
     private fun name(url: String) = MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }.take(40) + ".mp4"
 
-    fun cached(ctx: Context, url: String): File? = File(dir(ctx), name(url)).takeIf { it.exists() && it.length() > 0 }
+    fun cached(ctx: Context, url: String): File? = File(dir(ctx), name(url)).takeIf { it.isFile && it.length() in 10_001L..MAX_BYTES.toLong() }
 
     /** The clip on the phone, downloading it first if needed; null when the server has none for this move (asked again later). */
     suspend fun load(ctx: Context, rawUrl: String, retry: Boolean = false): File? = withContext(Dispatchers.IO) {
@@ -365,7 +365,14 @@ fun TrainerMotion(photoUrl: String?, animate: Boolean, modifier: Modifier = Modi
     var looked by remember(loopUrl) { mutableStateOf(cachedNow != null || loopUrl == null) }
     var retry by remember(loopUrl) { mutableStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(loopUrl, retry) {
-        if (loopUrl != null && (cachedNow == null || retry > 0)) { file = TrainerLoops.load(ctx, loopUrl, retry > 0); looked = true }
+        if (loopUrl != null && (cachedNow == null || retry > 0)) {
+            file = TrainerLoops.load(ctx, loopUrl, retry > 0)
+            if (file == null && retry == 0) {
+                delay(1500)
+                file = TrainerLoops.load(ctx, loopUrl, true)
+            }
+            looked = true
+        }
     }
     val photo by androidx.compose.runtime.key(photoUrl, retry) {
         produceState<ImageBitmap?>(null, photoUrl) { value = TrainerImages.load(ctx, photoUrl)?.asImageBitmap() }
@@ -388,12 +395,19 @@ fun TrainerMotion(photoUrl: String?, animate: Boolean, modifier: Modifier = Modi
             // The clip is still being fetched: hold on the trainer's own picture (or nothing for a moment), never the drawn
             // figure, which would flash up and then be replaced by the real trainer.
             if (p != null) Image(p, contentDescription, Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+            else androidx.compose.material3.CircularProgressIndicator()
             return@Box
         }
         // No clip to play: show the real trainer's picture for this move. The drawn figure is never shown for a move;
         // with nothing loaded at all (offline before anything was saved) a plain card names the move instead.
         if (p != null) {
             Image(p, contentDescription, Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
+            if (loopUrl != null) {
+                androidx.compose.material3.Button(
+                    onClick = { file = null; looked = false; retry++ },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(6.dp)
+                ) { Text("Retry video") }
+            }
         } else if (loopUrl != null) {
             Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(contentDescription ?: "Your trainer", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
