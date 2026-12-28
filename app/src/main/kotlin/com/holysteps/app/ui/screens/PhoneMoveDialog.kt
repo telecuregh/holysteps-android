@@ -49,7 +49,7 @@ import org.json.JSONObject
     if(scan) QrScannerDialog(onResult={ if(scan){scan=false;start(it)} },onDismiss={scan=false},hint="Scan the old phone’s transfer code",normalize=false,linkCodes=false)
     AlertDialog(onDismissRequest=close,title={Text("Transfer between phones")}, text={
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text("Sign in to the same account on both phones and join the same Wi-Fi. Copy your Vision Board, prayers, faith journal, reading days and missing name or step goal. Other data stays on the old phone.")
+            Text("Sign in to the same account on both phones and join the same Wi-Fi. Copy your Vision Board, prayers, faith journal, reading days and missing name, gender or step goal. Other data stays on the old phone.")
             if(qr.isNotEmpty()) QrCodeImage(qr)
             if(note.isNotEmpty()) Text(note)
             if(note.isEmpty()) {

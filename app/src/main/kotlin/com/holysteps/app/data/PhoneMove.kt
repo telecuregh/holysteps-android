@@ -98,6 +98,7 @@ internal object PhoneMove {
         val p=c.applicationContext.holyDataStore.data.first()
         val book=c.sealedPrefs(VisionBook.FILE).getString("board",null)?.let { VisionBook.decode(it) } ?: VisionBook()
         return JSONObject().put("vision",JSONObject(book.encode())).put("t","records").put("name",p[PrefKeys.USER_NAME].orEmpty())
+            .put("gender",p[PrefKeys.USER_GENDER]?.lowercase().orEmpty())
             .put("stepGoal",p[PrefKeys.STEP_GOAL]?:0).put("readDays",JSONArray(p[PrefKeys.VISION_READ_DAYS].orEmpty().toList()))
             .put("prayers",rows(p[PrefKeys.PRAYER_REQUESTS]) { r ->
                 JSONObject().put("id",r.optString("id")).put("text",r.getString("t")).put("forWhom",r.optString("w"))
@@ -151,6 +152,8 @@ internal object PhoneMove {
         c.applicationContext.holyDataStore.edit { p ->
             require(owner(c)==id)
             if(p[PrefKeys.USER_NAME].isNullOrBlank()) p[PrefKeys.USER_NAME]=m.optString("name").take(80)
+            if(p[PrefKeys.USER_GENDER] !in listOf("MALE","FEMALE") && m.optString("gender") in listOf("male","female"))
+                p[PrefKeys.USER_GENDER]=m.getString("gender").uppercase()
             if(p[PrefKeys.STEP_GOAL]==null && m.optInt("stepGoal") in 1000..30000) p[PrefKeys.STEP_GOAL]=m.getInt("stepGoal")
             p[PrefKeys.PRAYER_REQUESTS]=append(p[PrefKeys.PRAYER_REQUESTS],m.getJSONArray("prayers"),true)
             require(JSONArray(p[PrefKeys.PRAYER_REQUESTS]).length()<=200)

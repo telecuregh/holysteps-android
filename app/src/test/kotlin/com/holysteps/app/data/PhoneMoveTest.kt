@@ -9,6 +9,13 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 class PhoneMoveTest {
+    @Test fun profileArt(){
+        val base=AppState()
+        fun image(g:UserGender)=com.holysteps.app.ui.screens.fitnessArt(base.copy(user=base.user.copy(gender=g)))
+        assertEquals(com.holysteps.app.R.drawable.prem_strength,image(UserGender.MALE))
+        assertEquals(com.holysteps.app.R.drawable.prem_bloom,image(UserGender.FEMALE))
+        assertEquals(com.holysteps.app.R.drawable.profile_bg_meadow,image(UserGender.UNSET))
+    }
     @Test fun localTransfer() = runBlocking {
         val session=PhoneMove.Session()
         val key=ByteArray(32)

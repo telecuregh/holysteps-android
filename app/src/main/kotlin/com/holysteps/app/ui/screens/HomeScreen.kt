@@ -61,7 +61,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
     val scrollState = rememberScrollState()
     val isMale = state.user.gender == UserGender.MALE
     val faith = state.user.contentMode.isFaith
-    val name = state.user.name.ifBlank { if (!faith) "Friend" else if (isMale) "Brother" else "Sister" }
+    val name = state.user.name.ifBlank { if (!faith || state.user.gender == UserGender.UNSET) "Friend" else if (isMale) "Brother" else "Sister" }
     var showServiceRepairDialog by remember { mutableStateOf(false) }
 
     if (showServiceRepairDialog) {
@@ -267,17 +267,10 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 .then(if (state.signatureLook) Modifier.heightIn(min = 290.dp) else Modifier.height(318.dp))
         ) {
             Image(
-                painter = painterResource(
-                    when (state.themeMode) {
-                        ThemeMode.DARK -> if (state.user.gender == com.holysteps.app.data.UserGender.MALE) R.drawable.prem_dawn else fitnessArt(state)
-                        ThemeMode.CANVAS_DARK -> R.drawable.home_hero_canvas_dark
-                        ThemeMode.CANVAS_LIGHT -> R.drawable.home_hero_canvas_light
-                        else -> if (IsLightTheme) R.drawable.home_hero_light else R.drawable.home_hero_woman
-                    }
-                ),
+                painter = painterResource(fitnessArt(state)),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                alignment = if (state.signatureLook) Alignment.CenterEnd else Alignment.TopCenter,
+                alignment = Alignment.CenterEnd,
                 modifier = Modifier
                     .matchParentSize()
                     // Fade the photo out at the bottom into whatever page background the theme has.
@@ -290,12 +283,13 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                         )
                     }
             )
-            // A light shade at the top so the logo reads (the halo rings are part of the photo).
+            // Preserve readable text over either profile portrait.
             // Rich Dark: the photo fades into the page.
             val topShade = if (richDarkPage) Color(0xFF05080F).copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.5f)
             val bottomShade = if (richDarkPage) Color(0xFF111612).copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.25f)
             Canvas(Modifier.matchParentSize()) {
-                if (state.signatureLook) drawRect(Brush.horizontalGradient(listOf(Color(0xC2000000), Color(0x6E000000), Color.Transparent)))
+                if (lightPage) drawRect(Brush.horizontalGradient(listOf(Color(0xDCFFFFFF), Color(0x88FFFFFF), Color.Transparent)))
+                else drawRect(Brush.horizontalGradient(listOf(Color(0xC2000000), Color(0x6E000000), Color.Transparent)))
                 if (!lightPage) drawRect(Brush.verticalGradient(0f to topShade, 0.28f to Color.Transparent))
                 else drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.45f), 0.25f to Color.Transparent))
                 if (!lightPage) drawRect(Brush.verticalGradient(0.55f to Color.Transparent, 1f to bottomShade))
