@@ -39,7 +39,6 @@ import com.holysteps.app.data.UserProfile
 import com.holysteps.app.data.UserGender
 import com.holysteps.app.data.nameOf
 import com.holysteps.app.data.plansToOffer
-import com.holysteps.app.data.fittingPlans
 import com.holysteps.app.data.planIsForOthers
 import com.holysteps.app.data.WebStore
 import com.holysteps.app.data.everyPlanPerks
@@ -193,7 +192,8 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             TermToggle(term, onChange = { term = it }, modifier = Modifier.padding(horizontal = 20.dp))
             Spacer(Modifier.height(14.dp))
             // Two plans first: Complete, and the plan for the part of the app this person came from. "See all plans" opens the rest.
-            val primary = relevant ?: user.fittingPlans().firstOrNull() ?: user.plansToOffer().firstOrNull()
+            val fits = remember(user, planCtx, signup) { user.preferredPlans(planCtx) }
+            val primary = relevant ?: fits.firstOrNull() ?: user.plansToOffer().firstOrNull()
             var showAll by rememberSaveable(reason) { mutableStateOf(false) }
 
             val pairOffer = WebStore.choose2(term)
@@ -219,7 +219,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Only the plans made for this person (no Cycle plan for a man, no men's plan for a woman), best fit
                 // for their setup answers first, and the plan that fits what they tapped above all.
-                val order = user.plansToOffer().sortedBy { if (it == primary) 0 else if (it == suggested) 1 else 2 }
+                val order = user.plansToOffer().sortedBy { if (it == primary) -2 else if (it == suggested) -1 else fits.indexOf(it).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }
                 order.forEach { p ->
                     val item = WebStore.planItem(p, if (term == WebStore.Term.MONTH) WebStore.Term.MONTH else WebStore.Term.YEAR)
                     var open by remember(reason) { mutableStateOf(!signup && p == primary) }
@@ -231,7 +231,7 @@ fun WebPlansPaywall(viewModel: AppViewModel, appState: AppState, reason: Paywall
                         badge = when {
                             p == suggested -> "FITS WHAT YOU TAPPED"
                             p in running -> "YOU HAVE THIS"
-                            suggested == null && p in user.fittingPlans() -> "FOR YOU"
+                            suggested == null && p in fits -> "FOR YOU"
                             else -> null
                         },
                         lines = if (open) p.featuresFor(faith) + everyPlanPerks(faith) else emptyList(),

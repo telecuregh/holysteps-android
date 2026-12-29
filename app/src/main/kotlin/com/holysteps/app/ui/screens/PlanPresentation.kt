@@ -1,5 +1,10 @@
 package com.holysteps.app.ui.screens
 
+import com.holysteps.app.data.Engagement
+import com.holysteps.app.data.Persona
+import com.holysteps.app.data.UserGender
+import com.holysteps.app.data.UserProfile
+import com.holysteps.app.data.fittingPlans
 import com.holysteps.app.data.Plan
 import com.holysteps.app.data.PlanEnds
 import com.holysteps.app.data.WebStore
@@ -60,4 +65,19 @@ internal object PlanPresentation {
         "it" -> "Completo è un nuovo abbonamento. Altri abbonamenti potrebbero continuare a rinnovarsi. Per evitare di pagare due volte, annullali dove li hai acquistati."
         else -> "Complete is a new subscription. Other subscriptions may keep renewing. Cancel them where you bought them to avoid paying twice."
     }
+}
+
+internal fun UserProfile.setupPlans(interests: List<Persona>): List<Plan> = interests.mapNotNull {
+    when (it) {
+        Persona.FITNESS -> Plan.FITNESS
+        Persona.CYCLE -> Plan.CYCLE.takeIf { gender == UserGender.FEMALE }
+        Persona.MENS_HEALTH -> Plan.WELLNESS.takeIf { gender == UserGender.MALE }
+        Persona.FAITH -> Plan.FAITH.takeIf { contentMode.isFaith }
+        Persona.UNSET -> null
+    }
+}.distinct().ifEmpty { fittingPlans() }
+
+internal fun UserProfile.preferredPlans(context: android.content.Context): List<Plan> {
+    val focus = Engagement.focus(context)
+    return setupPlans(if (focus == Persona.UNSET) Engagement.personas(context) else listOf(focus))
 }

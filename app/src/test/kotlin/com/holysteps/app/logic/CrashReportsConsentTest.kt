@@ -18,13 +18,15 @@ class CrashReportsConsentTest {
         assertFalse(CrashReports.enabled(choice = true, teen = false, kids = true))
     }
 
-    @Test fun askedOnceAfterOnboardingNeverInTeenModeOrKids() {
-        assertTrue(CrashReports.shouldAsk(null, teen = false, kids = false, onboarded = true))
-        assertFalse(CrashReports.shouldAsk(true, false, false, true))
-        assertFalse(CrashReports.shouldAsk(false, false, false, true))
-        assertFalse(CrashReports.shouldAsk(null, false, false, onboarded = false))
-        assertFalse(CrashReports.shouldAsk(null, teen = true, kids = false, onboarded = true))
-        assertFalse(CrashReports.shouldAsk(null, teen = false, kids = true, onboarded = true))
+    @Test fun optInIsOfferedOnlyFromProfile() {
+        val nav = src("navigation/Navigation.kt")
+        assertFalse(nav.contains("CrashReports.TITLE"))
+        assertFalse(nav.contains("CrashReports.set("))
+        val profile = src("ui/screens/ProfileScreen.kt")
+        assertTrue(profile.contains("if (confirming && !teen) AlertDialog("))
+        assertTrue(profile.contains("if (value) confirming = true"))
+        assertTrue(profile.contains("CrashReports.BODY"))
+        assertTrue(profile.contains("CrashReports.YES") && profile.contains("CrashReports.NO"))
     }
 
     @Test fun theManifestTurnsAutomaticCollectionOffAndTheAppAppliesTheChoice() {
@@ -33,7 +35,6 @@ class CrashReportsConsentTest {
         assertTrue(src("HolyStepsApp.kt").contains("CrashReports.apply(this)"))
         val nav = src("navigation/Navigation.kt")
         assertTrue(nav.contains("CrashReports.apply(appContext, kids = inKids)"))
-        assertTrue(nav.contains("CrashReports.YES") && nav.contains("CrashReports.NO"))
         assertTrue(src("ui/screens/ProfileScreen.kt").contains("CrashReportsSwitch()"))
         // Reports recorded while it was off are deleted, never sent later.
         assertTrue(src("data/CrashReports.kt").contains("c.deleteUnsentReports()"))

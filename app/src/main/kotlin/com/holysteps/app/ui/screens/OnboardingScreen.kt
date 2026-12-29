@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.holysteps.app.data.*
 import com.holysteps.app.ui.components.GlassCard
-import com.holysteps.app.ui.components.HarmonyMark
 import com.holysteps.app.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -49,6 +48,9 @@ import java.util.Locale
  * before setup is unchanged.
  */
 private enum class OnboardingStep { START, YOU, CYCLE, READY }
+
+internal fun asksCycleInSetup(gender: UserGender?, interests: List<Persona>, teen: Boolean) =
+    gender == UserGender.FEMALE && !teen && (interests.isEmpty() || Persona.CYCLE in interests)
 
 private val PINK = Color(0xFFEC4899)
 
@@ -90,14 +92,15 @@ fun OnboardingScreen(viewModel: AppViewModel) {
     var motivationTopics by remember { mutableStateOf(setOf<String>()) }
     var motivationDialog by remember { mutableStateOf(false) }
 
-    val isFemale = selectedGender == UserGender.FEMALE
     // Teen Mode: no life-stage or cycle-goal questions (teens are always cycling; My Cycle asks nothing up front), no
     // sign-in or restore buttons (Phase 1 teens have no account).
     val teen by com.holysteps.app.data.TeenMode.band.collectAsState()
     val isTeen = teen == com.holysteps.app.data.AgeBand.TEEN
-    val postMenopause = isFemale && lifeStage == LifeStage.POSTMENOPAUSE && !isTeen
-    val flow = remember(isFemale, postMenopause, isTeen) {
-        OnboardingStep.values().filter { it != OnboardingStep.CYCLE || (isFemale && !postMenopause && !isTeen) }
+    val cycleSetup = asksCycleInSetup(selectedGender, personas, isTeen)
+    val postMenopause = cycleSetup && lifeStage == LifeStage.POSTMENOPAUSE
+    val usePeriodAnswers = cycleSetup && !postMenopause
+    val flow = remember(usePeriodAnswers) {
+        OnboardingStep.values().filter { it != OnboardingStep.CYCLE || usePeriodAnswers }
     }
     fun next() { val i = flow.indexOf(step); if (i in 0 until flow.size - 1) step = flow[i + 1] }
     // Back on the first step returns to the welcome screen (create an account or sign in) instead of leaving the app.
@@ -140,7 +143,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                 modifier = Modifier.weight(1f)
             ) { current ->
                 when (current) {
-                    OnboardingStep.START -> WelcomeStep(faith = faith, canContinue = contentMode != null, onNext = {
+                    OnboardingStep.START -> WelcomeStep(canContinue = contentMode != null, onNext = {
                         contentMode?.let { selected ->
                             val mode = if (!isTeen && personas.isNotEmpty() && Persona.FAITH !in personas) ContentMode.WELLNESS else selected
                             contentMode = mode
@@ -169,7 +172,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                         if (faith) "We'll personalize your devotionals, wellness tracking and prayer content just for you."
                         else "We'll personalize your fitness, wellness tracking and coaching just for you.",
                         "Continue",
-                        buttonEnabled = selectedGender != null && (selectedGender != UserGender.FEMALE || lifeStage != null || isTeen),
+                        buttonEnabled = selectedGender != null && (!cycleSetup || lifeStage != null),
                         onButton = { next() }
                     ) {
                         GenderCards(faith = faith, selected = selectedGender, onSelect = { selectedGender = it })
@@ -178,7 +181,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                             color = TextSubtle, fontSize = 12.sp, textAlign = TextAlign.Center)
                         SetupHeading("What's your name?", if (faith) "We'll use it to greet you each day. Optional." else "We'll use it to greet you each day. Optional.")
                         NameField(name = name, onNameChange = { name = it })
-                        if (isFemale && !isTeen) {
+                        if (cycleSetup) {
                             SetupHeading("Which season are you in?", "Your plan changes with it, and you can update it anytime in Profile.")
                             LifeStageOptions(selected = lifeStage, onSelect = { lifeStage = it })
                         }
@@ -217,11 +220,13 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                         stepGoal = stepGoal,
                         faithStage = faithStage ?: FaithStage.GROWING,
                         faithTradition = faithTradition ?: FaithTradition.NON_DENOMINATIONAL,
-                        lastPeriod = if (postMenopause) "" else lastPeriod,
+                        lastPeriod = if (usePeriodAnswers) lastPeriod else "",
                         cycleLen = cycleLen,
                         periodLen = periodLen,
                         reminder = reminder,
-                        lifeStage = if (isFemale) lifeStage ?: LifeStage.CYCLING else LifeStage.CYCLING,
+                        lifeStage = if (cycleSetup) lifeStage ?: LifeStage.CYCLING else LifeStage.CYCLING,
+                        showCycle = cycleSetup,
+                        interests = personas,
                         goals = selectedGoals,
                         contentMode = contentMode ?: ContentMode.FAITH,
                         bringData = bringData,
@@ -276,17 +281,17 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                                     if (!faith) "Friend" else if (selectedGender == UserGender.MALE) "Brother" else "Sister"
                                 },
                                 gender = selectedGender ?: UserGender.UNSET,
-                                cycleLen = cycleLen,
-                                periodLen = periodLen,
-                                lastPeriod = if (postMenopause) "" else lastPeriod,
+                                cycleLen = if (usePeriodAnswers) cycleLen else 28,
+                                periodLen = if (usePeriodAnswers) periodLen else 5,
+                                lastPeriod = if (usePeriodAnswers) lastPeriod else "",
                                 stepGoal = stepGoal,
                                 faithStage = faithStage ?: FaithStage.GROWING,
                                 goals = selectedGoals,
-                                cycleRegularity = regularity,
-                                cycleGoal = cycleGoal ?: CycleGoal.WELLNESS,
+                                cycleRegularity = if (usePeriodAnswers) regularity else CycleRegularity.REGULAR,
+                                cycleGoal = if (usePeriodAnswers) cycleGoal ?: CycleGoal.WELLNESS else CycleGoal.WELLNESS,
                                 reminderTime = reminder,
                                 faithTradition = faithTradition ?: FaithTradition.NON_DENOMINATIONAL,
-                                lifeStage = if (isFemale) lifeStage ?: LifeStage.CYCLING else LifeStage.CYCLING,
+                                lifeStage = if (cycleSetup) lifeStage ?: LifeStage.CYCLING else LifeStage.CYCLING,
                                 contentMode = contentMode ?: ContentMode.FAITH
                             )
                             if (faith && fitnessFaith != FitnessFaith.FULL) viewModel.setFitnessFaith(fitnessFaith)
@@ -412,9 +417,8 @@ private fun MultiChoiceStep(
 // ─────────────────────────────────────────────
 
 @Composable
-private fun WelcomeStep(faith: Boolean, canContinue: Boolean, onNext: () -> Unit, extra: @Composable ColumnScope.() -> Unit) {
+private fun WelcomeStep(canContinue: Boolean, onNext: () -> Unit, extra: @Composable ColumnScope.() -> Unit) {
     var restoring by remember { mutableStateOf(false) }
-    var signingIn by remember { mutableStateOf(false) }
     // The content scrolls and the button stays pinned at the bottom, so it is always on screen, whatever the
     // phone's size or text size (it used to be centred with no scroll, which pushed the button off the screen).
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).navigationBarsPadding()) {
@@ -422,51 +426,13 @@ private fun WelcomeStep(faith: Boolean, canContinue: Boolean, onNext: () -> Unit
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(20.dp))
-            com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.welcome_path, height = 190.dp, rounded = true)
-            Spacer(Modifier.height(14.dp))
-            Text("HolySteps", color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.Light)
-            HarmonyMark(Modifier.padding(top = 6.dp))
             Spacer(Modifier.height(8.dp))
-            Text(
-                if (faith) "Walk in faith, track your wellness,\ngrow in God every day."
-                else "Walk more, feel better,\nbuild habits that last.",
-                color = TextMuted, fontSize = 15.sp, lineHeight = 23.sp, textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(24.dp))
-            // Teen Mode has no AI, so a teen isn't promised Faith Chat: the journal line takes its place.
-            (if (faith) listOfNotNull(
-                "🛤️  Walk real Bible journeys with your steps",
-                if (com.holysteps.app.data.TeenMode.isTeen) null else "✝️  Faith Chat & guided Prayer",
-                "📝  Prayer list — watch God answer",
-                "📓  Faith Journal + Reflections",
-                "🌸  Cycle-synced faith & wellness"
-            ) else listOf(
-                "🗺️  Walk famous routes with your steps",
-                "🧭  A daily coach for workouts and calm",
-                "🎧  Guided breathing, sleep and focus sessions",
-                "📓  A journal with a fresh prompt each day",
-                "🌸  Cycle-synced fitness & wellness"
-            )).take(3).forEach { feature ->
-                Row(
-                    modifier = Modifier
-                        .padding(vertical = 4.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(BgSurface)
-                        .border(1.dp, HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 16.dp, vertical = 11.dp)
-                ) {
-                    Text(feature, color = TextPrimary, fontSize = 14.sp)
-                }
-            }
+            com.holysteps.app.ui.components.ScreenPhoto(com.holysteps.app.R.drawable.welcome_path, height = 104.dp, rounded = true)
             extra()
             Spacer(Modifier.height(12.dp))
             // A new phone: bring an encrypted backup back with the recovery code instead of starting over.
             val teenHere = com.holysteps.app.data.TeenMode.isTeen
             if (!teenHere) TextButton(onClick = { restoring = true }) { Text("New phone? Restore your backup", color = HarmonyAccent, fontSize = 14.sp) }
-            // Have a HolySteps account: sign in and bring everything back (optional; the app works fully without one).
-            if (!teenHere) TextButton(onClick = { signingIn = true }) { Text("Have an account? Sign in", color = HarmonyAccent, fontSize = 14.sp) }
             Spacer(Modifier.height(8.dp))
         }
         Button(
@@ -476,20 +442,13 @@ private fun WelcomeStep(faith: Boolean, canContinue: Boolean, onNext: () -> Unit
             shape = RoundedCornerShape(16.dp),
             colors = setupButtonColors()
         ) {
-            Text(if (canContinue) "Get Started" else "Choose Faith or Wellness above", fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text("Get Started", fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
         Text("Takes about 1 minute", color = TextSubtle, fontSize = 12.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp))
     }
     if (restoring) RestoreDialog(onDismiss = { restoring = false })
-    if (signingIn) androidx.compose.ui.window.Dialog(onDismissRequest = { signingIn = false },
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        // The dialog is its own window and the glass themes paint BgDark transparent: give it a solid page.
-        val screenBg = (if (BgDark.alpha < 1f) SolidSurface else BgDark).copy(alpha = 1f)
-        Box(Modifier.fillMaxSize().background(screenBg)) {
-            AccountScreen(onBack = { signingIn = false }, startWithSignIn = true)
-        }
-    }
+
 }
 
 // ─────────────────────────────────────────────
@@ -744,6 +703,7 @@ private fun ReadyStep(
     name: String, gender: UserGender, stepGoal: Int, faithStage: FaithStage,
     faithTradition: FaithTradition,
     lastPeriod: String, cycleLen: Int, periodLen: Int, reminder: ReminderTime,
+    showCycle: Boolean, interests: List<Persona>,
     lifeStage: LifeStage = LifeStage.CYCLING,
     goals: Set<String> = emptySet(),
     contentMode: ContentMode = ContentMode.FAITH,
@@ -753,7 +713,7 @@ private fun ReadyStep(
     teen: Boolean = false,
     onFinish: () -> Unit
 ) {
-    val isFemale = gender == UserGender.FEMALE
+    val isFemale = showCycle && gender == UserGender.FEMALE
     val cycleDay = if (lastPeriod.isNotBlank()) (daysBetween(lastPeriod, todayString()).coerceAtLeast(0) % cycleLen) + 1 else 0
     val phase = if (cycleDay > 0) cyclePhaseFor(cycleDay, periodLen, cycleLen) else null
     val daysToNext = if (cycleDay > 0) cycleLen - cycleDay + 1 else 0
@@ -783,7 +743,7 @@ private fun ReadyStep(
             .forEach { PlanRow(it.emoji, it.title, it.desc) }
         Spacer(Modifier.height(10.dp))
         if (readyShowsPlansCard(teen)) {
-            PlansForYouCard(UserProfile(gender = gender, goals = goals, stepGoal = stepGoal, contentMode = contentMode, lifeStage = lifeStage))
+            PlansForYouCard(UserProfile(gender = gender, goals = goals, stepGoal = stepGoal, contentMode = contentMode, lifeStage = lifeStage), interests)
         } else {
             // Teen Mode: no website prices and no plans card (TEEN-CONTRACT), and no backup to offer, so it says so.
             Text(TEEN_STAYS_ON_PHONE, color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp))
@@ -929,9 +889,9 @@ private fun PlanRow(emoji: String, title: String, desc: String) {
  * end of setup so what they are offered later matches what they told us; nothing is charged here.
  */
 @Composable
-private fun PlansForYouCard(profile: UserProfile) {
+private fun PlansForYouCard(profile: UserProfile, interests: List<Persona>) {
     val faith = profile.contentMode.isFaith
-    val fits = profile.fittingPlans()
+    val fits = profile.setupPlans(interests)
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         glow = HarmonyRingFaith
@@ -940,7 +900,6 @@ private fun PlansForYouCard(profile: UserProfile) {
         Text("From your answers. Everything above is yours free; these add more.", color = TextMuted, fontSize = 12.sp, lineHeight = 16.sp)
         Spacer(Modifier.height(8.dp))
         fits.forEach { p ->
-            val year = WebStore.planItem(p, WebStore.Term.YEAR)
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(p.emoji, fontSize = 18.sp, modifier = Modifier.width(30.dp))
                 Column(Modifier.weight(1f)) {
@@ -948,16 +907,7 @@ private fun PlansForYouCard(profile: UserProfile) {
                     Text(profile.nameOf(p), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(p.taglineFor(faith), color = TextMuted, fontSize = 12.sp)
                 }
-                Text(year.priceText + "/yr", color = PurpleText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
-        }
-        if (profile.recommendsComplete()) {
-            val complete = WebStore.complete(WebStore.Term.YEAR)
-            val apart = fits.sumOf { WebStore.planItem(it, WebStore.Term.YEAR).priceUsd }
-            Spacer(Modifier.height(6.dp))
-            Text(completeVsApart(complete.priceUsd, apart, fits.size),
-                color = GoldText, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold
-            )
         }
         Text("Nothing is charged now. You can try them right after this, or anytime in Profile.", color = TextSubtle, fontSize = 11.sp,
             modifier = Modifier.padding(top = 6.dp))

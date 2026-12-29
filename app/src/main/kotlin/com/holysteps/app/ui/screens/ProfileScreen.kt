@@ -1605,9 +1605,29 @@ private fun CrashReportsSwitch() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val teen = com.holysteps.app.data.TeenMode.isTeen
     var on by remember { mutableStateOf(com.holysteps.app.data.CrashReports.choice(ctx) == true) }
+    var confirming by remember { mutableStateOf(false) }
+    fun change(value: Boolean) {
+        if (teen) return
+        if (value) confirming = true
+        else {
+            on = false
+            com.holysteps.app.data.CrashReports.set(ctx, false)
+        }
+    }
+    if (confirming && !teen) AlertDialog(
+        onDismissRequest = { confirming = false },
+        title = { Text(com.holysteps.app.data.CrashReports.TITLE) },
+        text = { Text(com.holysteps.app.data.CrashReports.BODY) },
+        confirmButton = { TextButton(onClick = {
+            confirming = false
+            com.holysteps.app.data.CrashReports.set(ctx, true)
+            on = true
+        }) { Text(com.holysteps.app.data.CrashReports.YES) } },
+        dismissButton = { TextButton(onClick = { confirming = false }) { Text(com.holysteps.app.data.CrashReports.NO) } }
+    )
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BgSurface)
-            .clickable(enabled = !teen) { on = !on; com.holysteps.app.data.CrashReports.set(ctx, on) }
+            .clickable(enabled = !teen) { change(!on) }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1616,7 +1636,7 @@ private fun CrashReportsSwitch() {
             Text(when { teen -> com.holysteps.app.data.CrashReports.SETTING_TEEN; on -> com.holysteps.app.data.CrashReports.SETTING_ON; else -> com.holysteps.app.data.CrashReports.SETTING_OFF },
                 color = TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
         }
-        Switch(checked = on && !teen, enabled = !teen, onCheckedChange = { on = it; com.holysteps.app.data.CrashReports.set(ctx, it) })
+        Switch(checked = on && !teen, enabled = !teen, onCheckedChange = { change(it) })
     }
 }
 

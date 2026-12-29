@@ -950,19 +950,8 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                 )
             }
 
-            // Crash reports: off in a child's space; asked once (default off) after onboarding, never in Teen Mode.
+            // Off unless explicitly enabled from Profile. Never interrupt signup or a plan choice.
             LaunchedEffect(inKids) { com.holysteps.app.data.CrashReports.apply(appContext, kids = inKids) }
-            var crashChoice by remember { mutableStateOf(com.holysteps.app.data.CrashReports.choice(appContext)) }
-            if (com.holysteps.app.data.CrashReports.shouldAsk(crashChoice, isTeen, inKids, state.hasCompletedOnboarding) && state.lapsedPlans.isEmpty()) {
-                val choose = { on: Boolean -> com.holysteps.app.data.CrashReports.set(appContext, on); crashChoice = on }
-                AlertDialog(
-                    onDismissRequest = { choose(false) },
-                    title = { Text(com.holysteps.app.data.CrashReports.TITLE) },
-                    text = { Text(com.holysteps.app.data.CrashReports.BODY) },
-                    confirmButton = { TextButton(onClick = { choose(true) }) { Text(com.holysteps.app.data.CrashReports.YES) } },
-                    dismissButton = { TextButton(onClick = { choose(false) }) { Text(com.holysteps.app.data.CrashReports.NO) } }
-                )
-            }
 
             // "Your plan has ended": once per end, on the first open after it. What's locked now, that everything
             // saved is kept, and the way back (PlanLapseNotice).

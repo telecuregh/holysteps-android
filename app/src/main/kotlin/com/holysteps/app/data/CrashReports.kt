@@ -6,7 +6,7 @@ import android.content.Context
  * Crash reports (Firebase Crashlytics) only after the person says yes (privacy review H3/M7, Dec 15). Off by default:
  * the manifest turns automatic collection off (firebase_crashlytics_collection_enabled = false) and the app turns it
  * on only with consent. Never in Teen Mode or while a child's space (Kids profile) is open. Reports recorded while it
- * was off are deleted, never sent later. The choice is asked once, after onboarding, and can be changed in Profile.
+ * was off are deleted, never sent later. Only Profile offers this opt-in.
  */
 object CrashReports {
     private const val PREFS = "crash_reports"
@@ -26,11 +26,7 @@ object CrashReports {
     /** Pure: whether reports may be collected now. Only a "yes", and never in Teen Mode or a child's space. */
     fun enabled(choice: Boolean?, teen: Boolean, kids: Boolean): Boolean = choice == true && !teen && !kids
 
-    /** Pure: whether to ask (once, never in Teen Mode or a child's space). */
-    fun shouldAsk(choice: Boolean?, teen: Boolean, kids: Boolean, onboarded: Boolean): Boolean =
-        choice == null && onboarded && !teen && !kids
-
-    /** The person's choice: null when not asked yet (off). */
+    /** The person's choice: null before an explicit choice (off). */
     fun choice(ctx: Context): Boolean? {
         val p = ctx.applicationContext.sealedPrefs(PREFS)
         return if (p.contains(K_ON)) p.getBoolean(K_ON, false) else null

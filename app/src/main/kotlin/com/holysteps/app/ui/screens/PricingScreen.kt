@@ -122,8 +122,9 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
         Spacer(Modifier.height(8.dp))
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // The plans made for this person, best fit for their setup answers first (see Plans.kt plansToOffer).
-            val fits = user.fittingPlans()
-            user.plansToOffer().forEach { p ->
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val fits = remember(user, context) { user.preferredPlans(context) }
+            user.plansToOffer().sortedBy { fits.indexOf(it).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }.forEach { p ->
                 val month = WebStore.planItem(p, WebStore.Term.MONTH)
                 val year = WebStore.planItem(p, WebStore.Term.YEAR)
                 PlanCard(
