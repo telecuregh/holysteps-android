@@ -5,6 +5,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PlayUpdateRuleTest {
+    @Test fun choosingLaterAllowsFinishingWithoutForceClosingTheApp() {
+        val restart = com.holysteps.app.data.PlayRestartPrompt()
+        assertTrue(restart.show())
+        assertFalse(restart.show())
+        restart.dismiss()
+        assertFalse(restart.show())
+        restart.resume()
+        assertTrue(restart.show())
+    }
+
+    @Test fun failedCompletionCanRetryWithoutOverlappingTheFirstInstall() {
+        val restart = com.holysteps.app.data.PlayRestartPrompt()
+        assertTrue(restart.show())
+        restart.installing()
+        restart.dismiss()
+        restart.resume()
+        assertFalse(restart.show())
+        restart.failed()
+        assertFalse(restart.show())
+        restart.resume()
+        assertTrue(restart.show())
+    }
+
     @Test fun onlyOneFailurePerAttempt() {
         val flow = com.holysteps.app.data.PlayUpdateFeedback()
         assertFalse(flow.failure())

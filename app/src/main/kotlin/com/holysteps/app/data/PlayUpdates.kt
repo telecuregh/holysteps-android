@@ -52,8 +52,10 @@ object PlayUpdates {
         if (BuildConfig.STORE != "play") return
         val manager = runCatching { AppUpdateManagerFactory.create(activity) }.getOrNull() ?: return
         val feedback = PlayUpdateFeedback()
+        val restart = PlayRestartPrompt()
         fun reportFailure() {
             if (activity.isDestroyed || activity.isFinishing || !feedback.failure()) return
+            restart.failed()
             val message = "Google Play couldn't finish the update. Keep HolySteps installed and try again in Google Play."
             AppUpdater.playUpdateFailed(message)
             if (activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
@@ -93,20 +95,22 @@ object PlayUpdates {
             }
         }
         var offered = false
-        var restartAsked = false
+        var restartDialog: android.app.AlertDialog? = null
 
         fun askRestart() {
-            if (restartAsked || activity.isFinishing) return
-            restartAsked = true
-            android.app.AlertDialog.Builder(activity)
+            if (activity.isFinishing || activity.isDestroyed ||
+                !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !restart.show()) return
+            restartDialog = android.app.AlertDialog.Builder(activity)
                 .setTitle(tr("Update ready"))
                 .setMessage(tr("The new version of HolySteps has downloaded. Restart to finish."))
                 .setPositiveButton(tr("Restart")) { _, _ ->
+                    restart.installing()
                     feedback.begin()
                     runCatching { manager.completeUpdate().addOnFailureListener { reportFailure() } }
                         .onFailure { reportFailure() }
                 }
                 .setNegativeButton(tr("Later"), null)
+                .setOnDismissListener { restart.dismiss(); restartDialog = null }
                 .show()
         }
 
@@ -126,21 +130,29 @@ object PlayUpdates {
             checking = activity.lifecycleScope.launch {
                 val config = policy()
                 if (id != generation) return@launch
-                if (config == null || config.optString("mode") == "off") {
-                    releaseGate()
-                    return@launch
-                }
+                if (config == null || config.optString("mode") == "off") releaseGate()
                 manager.appUpdateInfo.addOnSuccessListener { info ->
                     if (id != generation || activity.isFinishing) return@addOnSuccessListener
                     val available = info.updateAvailability()
+                    // A download already accepted through Play can finish even if the
+                    // policy endpoint is temporarily unavailable. Never start a new offer here.
+                    if (info.installStatus() == InstallStatus.DOWNLOADED) {
+                        releaseGate()
+                        askRestart()
+                        return@addOnSuccessListener
+                    }
+                    if (available == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
+                        releaseGate()
+                        start(info, AppUpdateType.IMMEDIATE)
+                        return@addOnSuccessListener
+                    }
+                    if (config == null || config.optString("mode") == "off") return@addOnSuccessListener
                     val target = config.optInt("code")
                     val min = config.optInt("minCode")
                     val blocked = PlayUpdateRule.block(BuildConfig.VERSION_CODE, min, info.availableVersionCode(),
                         available == UpdateAvailability.UPDATE_AVAILABLE)
                     if (!blocked) releaseGate()
                     when {
-                        info.installStatus() == InstallStatus.DOWNLOADED -> askRestart()
-                        available == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS -> start(info, AppUpdateType.IMMEDIATE)
                         blocked -> requireUpdate()
                         available == UpdateAvailability.UPDATE_AVAILABLE && target == 0 -> {
                             val stale = info.clientVersionStalenessDays() ?: 0
@@ -166,16 +178,21 @@ object PlayUpdates {
             when (s.installStatus()) {
                 InstallStatus.DOWNLOADED -> askRestart()
                 InstallStatus.FAILED -> reportFailure()
-                InstallStatus.CANCELED, InstallStatus.INSTALLED -> feedback.cancel()
+                InstallStatus.CANCELED, InstallStatus.INSTALLED -> {
+                    feedback.cancel()
+                    restart.failed()
+                    restartDialog?.dismiss()
+                }
                 else -> Unit
             }
         }
         manager.registerListener(listener)
         activity.lifecycle.addObserver(LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_RESUME) check()
+            if (e == Lifecycle.Event.ON_RESUME) { restart.resume(); check() }
             if (e == Lifecycle.Event.ON_PAUSE) { generation++; checking?.cancel() }
             if (e == Lifecycle.Event.ON_DESTROY) {
                 releaseGate()
+                restartDialog?.dismiss()
                 manager.unregisterListener(listener)
             }
         })
@@ -197,4 +214,21 @@ internal class PlayUpdateFeedback {
 internal object PlayUpdateRule {
     fun block(current: Int, minimum: Int, available: Int, eligible: Boolean) =
         eligible && current < minimum && available >= minimum
+}
+
+/** One restart prompt per foreground visit. A dismissal must not strand a
+ * downloaded update until the user force-closes the app. */
+internal class PlayRestartPrompt {
+    private var visible = false
+    private var deferred = false
+    private var completing = false
+    fun show(): Boolean {
+        if (visible || deferred || completing) return false
+        visible = true
+        return true
+    }
+    fun installing() { completing = true }
+    fun dismiss() { visible = false; deferred = true }
+    fun resume() { deferred = false }
+    fun failed() { completing = false; deferred = true }
 }
