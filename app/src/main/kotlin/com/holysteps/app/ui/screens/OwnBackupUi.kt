@@ -38,7 +38,12 @@ private val ORed = Color(0xFFEF4444)
 /** The switch's words, the same at sign-up, in the one-time sheet and in Settings (OWN-BACKUP-CONTRACT §3). */
 internal object OwnBackupText {
     const val SWITCH = "Back up automatically to this phone and my cloud"
-    const val SWITCH_BODY = "Your backup is locked with your recovery code and saved on this phone, in your Google account's backup, and in a folder you choose. When signed in, your basic profile and Bible progress also sync in encrypted form."
+    val SWITCH_BODY: String get() = when (com.holysteps.app.i18n.I18n.locale.language) {
+        "de" -> "Dein Wiederherstellungscode schützt die Sicherung auf diesem Smartphone. Für eine weitere Kopie kannst du einen Ordner auswählen. Google-Backups hängen von den Einstellungen deines Smartphones ab. Wenn du angemeldet bist, werden auch dein Basisprofil und dein Bibelfortschritt verschlüsselt synchronisiert."
+        "es" -> "Tu código de recuperación protege la copia de este teléfono. Puedes elegir una carpeta para otra copia. La copia de Google depende de los ajustes del teléfono. Al iniciar sesión, tu perfil básico y tu progreso en la Biblia también se sincronizan de forma cifrada."
+        "it" -> "Il codice di recupero protegge la copia su questo telefono. Puoi scegliere una cartella per una seconda copia. Il backup di Google dipende dalle impostazioni del telefono. Quando accedi, anche il profilo di base e i progressi nella Bibbia si sincronizzano in forma crittografata."
+        else -> "Your recovery code protects the backup on this phone. You can choose a folder for another copy. Google backup depends on your phone settings. When signed in, your basic profile and Bible progress also sync in encrypted form."
+    }
     const val SHEET_TITLE = "Your backup is yours now"
     const val SHEET_BODY = "Your backup is locked with your recovery code. Manage account backup in Settings."
     const val CHOOSE_FOLDER = "Choose a folder for a copy"
@@ -47,10 +52,20 @@ internal object OwnBackupText {
     const val FOLDER_LOST = "HolySteps can't reach your backup folder anymore."
     const val FOLDER_FAILED = "The last copy to your folder didn't go through. HolySteps tries again with the next backup."
     const val NO_FOLDER = "No folder yet. A folder in Google Drive or on a computer keeps a copy even if you lose this phone."
-    const val FOLDER_HINT = "Your Google account's phone backup already keeps a copy in your cloud. You can also pick a folder from a cloud app that offers folders."
+    val FOLDER_HINT: String get() = when (com.holysteps.app.i18n.I18n.locale.language) {
+        "de" -> "Prüfe in den Sicherungseinstellungen deines Smartphones, ob Google-Backups aktiv sind. Für eine weitere Kopie kannst du einen Ordner auswählen."
+        "es" -> "Comprueba la copia de Google en los ajustes de copia de seguridad del teléfono. También puedes elegir una carpeta para guardar otra copia."
+        "it" -> "Controlla il backup di Google nelle impostazioni di backup del telefono. Puoi anche scegliere una cartella per una copia aggiuntiva."
+        else -> "Check your phone’s backup settings for a Google backup. You can also choose a folder for an extra copy."
+    }
     const val FOLDER_CANT_WRITE = "That folder can't take files. Pick another folder, for example one from a cloud app that offers folders, or one on this phone."
     const val SYSTEM_BACKUP_TITLE = "Your Google account's phone backup"
-    const val SYSTEM_BACKUP_BODY = "Android backs up your backup file to your Google account on the phone's own schedule, usually once a day while it's charging and on Wi-Fi. HolySteps can't see whether it's on for this phone."
+    val SYSTEM_BACKUP_BODY: String get() = when (com.holysteps.app.i18n.I18n.locale.language) {
+        "de" -> "Wenn die Google-Sicherung aktiviert ist, kann Android diese Datei einschließen. HolySteps kann nicht prüfen, ob eine Kopie gespeichert wurde. Sieh in den Sicherungseinstellungen deines Smartphones nach."
+        "es" -> "Si está activada, la copia de seguridad de Google puede incluir este archivo. HolySteps no puede verificar si se guardó una copia. Comprueba los ajustes del teléfono."
+        "it" -> "Se attivo, il backup di Google può includere questo file. HolySteps non può verificare se è stata salvata una copia. Controlla le impostazioni di backup del telefono."
+        else -> "If enabled, Android can include this file in your Google backup. HolySteps can’t verify whether a copy was saved. Check your phone’s backup settings."
+    }
     const val SYSTEM_BACKUP_BUTTON = "Check the phone's backup settings"
     const val SYSTEM_BACKUP_NONE = "Couldn't open the backup settings. Look for Backup in your phone's Settings app."
     const val RESTORE_FILE = "Restore from a file"

@@ -257,12 +257,17 @@ private fun TrainingWebView(
     var attempt by remember { mutableStateOf(0) }
     key(attempt) {
         var load by remember { mutableStateOf(TrainingLoad.Loading) }
+        // Draw Done and the loading state before Android initializes its web renderer.
+        var attachRenderer by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
+            withFrameNanos { }
+            withFrameNanos { }
+            attachRenderer = true
             delay(8_000)
             if (load == TrainingLoad.Loading) load = TrainingLoad.Slow
         }
         Box(Modifier.fillMaxSize()) {
-            if (load != TrainingLoad.Failed) {
+            if (attachRenderer && load != TrainingLoad.Failed) {
                 val scope = rememberCoroutineScope()
                 AndroidView<View>(
                     modifier = Modifier.fillMaxSize(),

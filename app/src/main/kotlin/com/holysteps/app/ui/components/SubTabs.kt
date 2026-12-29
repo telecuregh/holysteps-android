@@ -4,9 +4,7 @@ import com.holysteps.app.ui.premium.Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,8 +46,7 @@ fun SubTabs(
             .clip(RoundedCornerShape(16.dp))
             .background(if (richLight) Color(0xFFE9E0CF) else if (IsLightTheme) Color(0xFFEAE3D8) else BgSurface)
             .border(1.dp, containerBorder, RoundedCornerShape(16.dp))
-            .padding(4.dp)
-            .horizontalScroll(rememberScrollState()),
+            .padding(4.dp),
         content = {
             tabs.forEachIndexed { i, label ->
                 val on = i == selected
@@ -69,7 +66,6 @@ fun SubTabs(
                         color = if (on) (if (harmony) HarmonyPeachItalic else TextPrimary) else TextMuted,
                         fontSize = 13.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
                         lineHeight = 15.sp,
                         textAlign = TextAlign.Center
                     )
@@ -77,23 +73,35 @@ fun SubTabs(
             }
         }
     ) { items, constraints ->
-        // Scrolling keeps the viewport minimum and lets translated labels grow beyond it.
+        // Keep the whole group visible when large text or translation needs another row.
         val gap = 4.dp.roundToPx()
         val widths = items.map { it.maxIntrinsicWidth(Constraints.Infinity) }
         val natural = widths.sum() + gap * (items.size - 1).coerceAtLeast(0)
-        val width = maxOf(constraints.minWidth, natural)
-        val spare = width - natural
-        val children = items.mapIndexed { index, item ->
-            val extra = spare / items.size + if (index < spare % items.size) 1 else 0
-            val tabWidth = widths[index] + extra
-            item.measure(constraints.copy(minWidth = tabWidth, maxWidth = tabWidth))
+        val width = natural.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val columns = when {
+            natural <= width -> items.size.coerceAtLeast(1)
+            items.size >= 4 -> 2
+            else -> 1
         }
-        val height = children.maxOfOrNull { it.height } ?: constraints.minHeight
-        layout(width, height) {
-            var x = 0
-            children.forEach { child ->
-                child.placeRelative(x, (height - child.height) / 2)
-                x += child.width + gap
+        val rows = items.indices.toList().chunked(columns).map { indices ->
+            val spare = width - gap * (indices.size - 1) - if (natural <= width) widths.sum() else 0
+            indices.mapIndexed { position, index ->
+                val extra = spare / indices.size + if (position < spare % indices.size) 1 else 0
+                val tabWidth = (extra + if (natural <= width) widths[index] else 0).coerceAtLeast(0)
+                items[index].measure(constraints.copy(minWidth = tabWidth, maxWidth = tabWidth, minHeight = 0))
+            }
+        }
+        val heights = rows.map { row -> row.maxOf { it.height } }
+        val height = heights.sum() + gap * (rows.size - 1).coerceAtLeast(0)
+        layout(width, height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            var y = 0
+            rows.forEachIndexed { i, row ->
+                var x = 0
+                row.forEach { child ->
+                    child.placeRelative(x, y + (heights[i] - child.height) / 2)
+                    x += child.width + gap
+                }
+                y += heights[i] + gap
             }
         }
     }

@@ -11,6 +11,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -618,15 +621,28 @@ private fun UsernameField(value: String, onChange: (String) -> Unit, problem: St
 }
 
 @Composable
+private fun PasswordEye(shown: Boolean, toggle: () -> Unit) {
+    val label = when (com.holysteps.app.i18n.I18n.locale.language) {
+        "de" -> if (shown) "Passwort ausblenden" else "Passwort anzeigen"
+        "es" -> if (shown) "Ocultar contraseña" else "Mostrar contraseña"
+        "it" -> if (shown) "Nascondi password" else "Mostra password"
+        else -> if (shown) "Hide password" else "Show password"
+    }
+    IconButton(onClick = toggle) {
+        Icon(if (shown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, contentDescription = label)
+    }
+}
+
+@Composable
 @OptIn(ExperimentalComposeUiApi::class)
 private fun PasswordField(value: String, onChange: (String) -> Unit, label: String, problem: String?, newPassword: Boolean, last: Boolean = false) {
-    var shown by remember { mutableStateOf(false) }
+    var shown by remember(label) { mutableStateOf(false) }
     OutlinedTextField(value, { onChange(it.take(AccountRules.PASSWORD_MAX)) }, singleLine = true,
         label = { Text(label) },
         supportingText = problem?.let { { Text(it) } },
         isError = problem != null,
         visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
-        trailingIcon = { TextButton(onClick = { shown = !shown }) { Text(if (shown) "Hide" else "Show", fontSize = 12.sp) } },
+        trailingIcon = { PasswordEye(shown) { shown = !shown } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = if (last) ImeAction.Done else ImeAction.Next),
         modifier = Modifier.fillMaxWidth().autofill(listOf(if (newPassword) AutofillType.NewPassword else AutofillType.Password), onChange))
 }
@@ -754,7 +770,7 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
         NewCodeDialog(c, confirmLabel = "I saved it, create my account", onCancel = { newCode = null }) { newCode = null; create(c) }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(WNavyTop, WNavyBottom)))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(WNavyTop, WNavyBottom))).safeDrawingPadding()) {
         val screenHeight = maxHeight
         // A soft steel-blue glow behind the medallion.
         Box(
@@ -768,7 +784,7 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
 
                 // ── Brand ───────────────────────────────────────────────────
                 Column(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(top = 18.dp, bottom = 12.dp),
+                    Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Image(
@@ -783,10 +799,10 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
                 val panelShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
                 Column(
                     Modifier.fillMaxWidth().clip(panelShape).background(WPanel.copy(alpha = 0.94f)).border(1.dp, WLine, panelShape)
-                        .navigationBarsPadding().padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 20.dp)
+                        .padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 20.dp)
                 ) {
                     if (!online) {
-                        Text("You're offline. Signing in and creating an account need the internet; everything else works without it.",
+                        Text("You're offline. Connect to the internet and try again.",
                             color = WChampagne, fontSize = 12.sp, lineHeight = 16.sp,
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(WChampagne.copy(alpha = 0.10f)).padding(10.dp))
                         Spacer(Modifier.height(14.dp))
@@ -906,9 +922,9 @@ private fun WelcomeField(
     value: String, onChange: (String) -> Unit, label: String, password: Boolean, autofill: AutofillType, last: Boolean,
     problem: String? = null, hint: String? = null,
 ) {
-    var shown by remember { mutableStateOf(false) }
+    var shown by remember(label, autofill) { mutableStateOf(false) }
     val showToggle: @Composable () -> Unit = {
-        TextButton(onClick = { shown = !shown }) { Text(if (shown) "Hide" else "Show", color = WMuted, fontSize = 12.sp) }
+        PasswordEye(shown) { shown = !shown }
     }
     OutlinedTextField(
         value = value,
@@ -929,6 +945,7 @@ private fun WelcomeField(
             focusedContainerColor = NeutralOverlay(0.04f), unfocusedContainerColor = NeutralOverlay(0.03f),
             focusedBorderColor = WChampagne, unfocusedBorderColor = WLine,
             focusedLabelColor = WChampagne, unfocusedLabelColor = WMuted,
+            focusedTrailingIconColor = WChampagne, unfocusedTrailingIconColor = WMuted,
             cursorColor = WChampagne,
             focusedSupportingTextColor = WMuted, unfocusedSupportingTextColor = WMuted,
             errorBorderColor = Red, errorLabelColor = Red, errorSupportingTextColor = Red, errorTextColor = WInk,

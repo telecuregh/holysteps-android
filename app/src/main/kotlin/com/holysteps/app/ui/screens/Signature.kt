@@ -278,11 +278,25 @@ internal fun CalendarWeek(state: AppState, target: Int, trained:Set<String>? = n
             }
         }
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF31413A)))
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            if(completed>0) Text("✓",color=mint,fontSize=15.sp)
-            Text(if(trained!=null) tr("Active days: {0} of 7").replace("{0}", completed.toString()) else if(completed==1) "Step goal reached on 1 day" else com.holysteps.app.i18n.tr("Step goal reached on {0} days").replace("{0}",completed.toString()),
-                Modifier.weight(1f),color=Color(0xFFDAE6DD),fontSize=12.sp)
-            Text(if(trained!=null) { if(values.last()==1f) "Trained today" else "No activity logged" } else values.last()?.let { "${(it*100).roundToInt()}% "+com.holysteps.app.i18n.tr("today") } ?: "Rest day",color=gold,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+        val summary = if (trained != null) tr("Active days: {0} of 7").replace("{0}", completed.toString())
+            else if (completed == 1) tr("Step goal reached on 1 day")
+            else tr("Step goal reached on {0} days").replace("{0}", completed.toString())
+        val status = if (trained != null) {
+            if (values.last() == 1f) "Trained today" else "No activity logged"
+        } else values.last()?.let { "${(it * 100).roundToInt()}% " + tr("today") } ?: "Rest day"
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val lead = if (completed > 0) "✓  " else ""
+            if (maxWidth < 272.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(lead + summary, color = Color(0xFFDAE6DD), fontSize = 12.sp)
+                    Text(status, color = gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(lead + summary, Modifier.weight(1f), color = Color(0xFFDAE6DD), fontSize = 12.sp)
+                    Text(status, color = gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
