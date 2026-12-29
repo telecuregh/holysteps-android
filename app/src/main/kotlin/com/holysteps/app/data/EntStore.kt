@@ -148,6 +148,19 @@ object EntStore {
         return byProduct.values.toList()
     }
 
+    /** Renewal belongs to a receipt, not an area. Only combine after excluding
+     * expired/refunded receipts. A renewing single can overlap a canceled Complete. */
+    internal fun activeRenewals(owned: List<PlayOwned>, answers: Map<String, Answer?>,
+                                state: PlayState, now: Long, plansOf: (String) -> Set<Plan>): Map<String, Boolean> {
+        val result = mutableMapOf<String, Boolean>()
+        for (receipt in owned) {
+            if ((state.tokenEnds[receipt.token] ?: 0L) <= now) continue
+            val renews = answers[receipt.token]?.renewing ?: receipt.autoRenewing
+            for (plan in plansOf(receipt.productId)) result[plan.key] = result[plan.key] == true || renews
+        }
+        return result
+    }
+
     /**
      * Brings the Play plans in line with what Play says this phone's Google account owns ([incoming] = Play's answer; an
      * empty list means "owns nothing", never "couldn't ask"). Returns both receipt and area expiries.
@@ -161,10 +174,7 @@ object EntStore {
         val answers = owned.associate { it.token to verifyPlay(ctx, it.token) }
         val now = PlanClock.now()
         val st = playEnds(owned, answers, longs(pref.getString("confirmed", null)), longs(pref.getString("firstSeen", null)), now, mapped)
-        val renews = owned.flatMap { o ->
-            val r = answers[o.token]?.renewing ?: o.autoRenewing
-            mapped(o.productId).map { it.key to r }
-        }.toMap()
+        val renews = activeRenewals(owned, answers, st, now, mapped)
         LocalAccount.update(ctx) { it.copy(play = st.ends, renews = renews) }
         // A cached receipt can retain its end, but only a fresh signature check can start device grace.
         val receipts = JSONArray(owned.map {

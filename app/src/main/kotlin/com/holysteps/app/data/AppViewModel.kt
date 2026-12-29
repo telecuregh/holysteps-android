@@ -4274,10 +4274,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { billingManager.restorePurchases(explicit = true) }
     }
 
-    private fun onPlayPlansOwned(purchases: List<Pair<String, String>>, fresh: Boolean, purchasedSku: String?) {
+    private fun onPlayPlansOwned(purchases: List<EntStore.PlayOwned>, fresh: Boolean, purchasedSku: String?) {
         val missing = purchases.any { (id,token) -> id == com.holysteps.app.billing.PlayPlans.PAIR &&
             EntStore.chosenPair(getApplication(),token).isEmpty() }
-        _state.update { it.copy(pairNeedsSelection = missing) }
+        if (purchasedSku == null || purchasedSku == PlayPlans.PAIR)
+            _state.update { it.copy(pairNeedsSelection = missing) }
         val restoring = purchasedSku == null
         val needsSelection = missing && (restoring || purchasedSku == PlayPlans.PAIR)
         if (fresh) _state.update {
@@ -4286,12 +4287,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             // Checked on this phone (EntStore): Google is asked live through the server, which keeps nothing.
-            val owned = purchases.map { (product, token) ->
-                val plans = com.holysteps.app.billing.PlayPlans.PRODUCTS[product].orEmpty()
-                EntStore.PlayOwned(product, token, plans.all { billingManager.playRenews[it] != false }, sigOk = token in billingManager.signedTokens)
-            }
             val checked = playCheckLock.withLock {
-                EntStore.applyPlay(getApplication(), owned, partial = purchasedSku != null) { com.holysteps.app.billing.PlayPlans.PRODUCTS[it].orEmpty() }
+                EntStore.applyPlay(getApplication(), purchases, partial = purchasedSku != null) { com.holysteps.app.billing.PlayPlans.PRODUCTS[it].orEmpty() }
             }
             if (!fresh || needsSelection) return@launch
             val now = PlanClock.now()
@@ -4303,7 +4300,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 return@launch
             }
-            val token = purchases.singleOrNull { it.first == purchasedSku }?.second.orEmpty()
+            val token = purchases.singleOrNull { it.productId == purchasedSku }?.token.orEmpty()
             val pair = if (purchasedSku == PlayPlans.PAIR) EntStore.chosenPair(getApplication(), token) else emptySet()
             val end = checked.tokenEnds[token] ?: 0L
             val active = token.isNotBlank() && PlayPlans.confirmsPurchase(purchasedSku, pair, end, checked.ends, now)

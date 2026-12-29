@@ -21,6 +21,7 @@ import com.android.billingclient.api.acknowledgePurchase
 import com.android.billingclient.api.consumePurchase
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
+import com.holysteps.app.data.EntStore.PlayOwned
 import com.holysteps.app.data.BillingPeriod
 import com.holysteps.app.data.PlanTier
 import com.holysteps.app.data.SubscriptionPlan
@@ -87,7 +88,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         /**
          * [fresh] requests feedback for checkout or explicit restore. Only checkout has a [purchasedSku].
          */
-        data class PlayPlansOwned(val purchases: List<Pair<String, String>>, val fresh: Boolean, val purchasedSku: String?) : PurchaseEvent()
+        data class PlayPlansOwned(val purchases: List<PlayOwned>, val fresh: Boolean, val purchasedSku: String?) : PurchaseEvent()
     }
 
     private val appContext = context.applicationContext
@@ -376,7 +377,8 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                 scope.launch { _events.emit(PurchaseEvent.Cancelled) }
             }
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
-                scope.launch { restorePurchases() }
+                pendingPair = emptySet()
+                scope.launch { restorePurchases(explicit = true) }
             }
             else -> {
                 emitFailed(billingResult.debugMessage.ifBlank { "Purchase failed. Please try again." })
@@ -387,6 +389,9 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     private fun emitFailed(message: String) {
         scope.launch { _events.emit(PurchaseEvent.Failed(message)) }
     }
+
+    private fun planReceipt(sku: String, p: Purchase) =
+        PlayOwned(sku, p.purchaseToken, p.isAutoRenewing, sigOk = p.purchaseToken in signedTokens)
 
     private fun handlePurchase(purchase: Purchase, announcePremium: Boolean = true, fromRestore: Boolean = false) {
         if (PlaySignature.verify(purchase.originalJson, purchase.signature)) {
@@ -424,7 +429,8 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                 }
                 if (!fromRestore) ownedPlans = ownedPlans + (planSku to purchase.purchaseToken)
                 if (!fromRestore) runCatching { com.holysteps.app.data.FeatureUse.planBought(planSku) }
-                if (!fromRestore) _events.emit(PurchaseEvent.PlayPlansOwned(ownedPlans.toList(), fresh = true, purchasedSku = planSku))
+                if (!fromRestore) _events.emit(PurchaseEvent.PlayPlansOwned(
+                    listOf(planReceipt(planSku, purchase)), fresh = true, purchasedSku = planSku))
             }
 
             if (subSku != null) {
@@ -498,12 +504,16 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             }
             val all = subsResult.purchasesList + inAppResult.purchasesList
             val active = all.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
+            val pendingPlan = pendingRestoreSku(
+                subsResult.purchasesList.filter { it.purchaseState == Purchase.PurchaseState.PENDING }.flatMap { it.products },
+                active.flatMap { it.products }, subscriptionSkus)
+            if (pendingPlan != null && explicit) _events.emit(PurchaseEvent.Pending(pendingPlan))
             if (active.isEmpty()) {
                 ownedPlans = emptyMap()
                 playRenews = emptyMap()
                 // Play answered: this Google account owns no plan now. The plans from Play end on this phone.
                 _events.emit(PurchaseEvent.PlayPlansOwned(emptyList(), fresh = false, purchasedSku = null))
-                _events.emit(if (explicit) PurchaseEvent.NoActiveEntitlement else PurchaseEvent.Lapsed)
+                _events.emit(if (explicit && pendingPlan == null) PurchaseEvent.NoActiveEntitlement else PurchaseEvent.Lapsed)
                 return
             }
             // Everything is acknowledged or consumed, but only the plan that grants the most is announced, so a person
@@ -522,9 +532,11 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                 runCatching { com.holysteps.app.data.FeatureUse.count("purchase_restored") }
             active.forEach { handlePurchase(it, announcePremium = it === best, fromRestore = true) }
             // Unrecognized subscriptions (including legacy pairs) cannot prove that a saved plan ended.
-            if (plans.isNotEmpty() || subsResult.purchasesList.isEmpty())
-                _events.emit(PurchaseEvent.PlayPlansOwned(plans, fresh = explicit && plans.isNotEmpty(), purchasedSku = null))
-            if (explicit && plans.isEmpty() && best == null) _events.emit(PurchaseEvent.NoActiveEntitlement)
+            if (plans.isNotEmpty() || subsResult.purchasesList.isEmpty()) {
+                val receipts = active.mapNotNull { p -> p.products.firstOrNull { it in planSkus }?.let { planReceipt(it, p) } }
+                _events.emit(PurchaseEvent.PlayPlansOwned(receipts, fresh = explicit && plans.isNotEmpty(), purchasedSku = null))
+            }
+            if (explicit && pendingPlan == null && plans.isEmpty() && best == null) _events.emit(PurchaseEvent.NoActiveEntitlement)
         } catch (e: Exception) {
             Log.e(TAG, "restorePurchases error", e)
             if (explicit) emitFailed("Couldn't check your purchases. Please try again.")
@@ -576,4 +588,10 @@ internal fun planRenewals(active: List<Pair<List<String>, Boolean>>): Map<com.ho
     for ((products, renewing) in active) for (id in products) for (plan in PlayPlans.PRODUCTS[id].orEmpty())
         out[plan] = (out[plan] ?: false) || renewing
     return out
+}
+
+/** Show a pending payment on explicit restore unless there is a purchased plan to restore. */
+internal fun pendingRestoreSku(pending: List<String>, active: List<String>, legacy: Collection<String>): String? {
+    fun recognized(id: String) = PlayPlans.isPlanProduct(id) || id in legacy
+    return if (active.any(::recognized)) null else pending.firstOrNull(::recognized)
 }
