@@ -15,7 +15,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
@@ -42,14 +41,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private val vm: AppViewModel by viewModels()
     private var sensorManager: SensorManager? = null
     private var stepSensor: Sensor? = null
-    private var permissionsAsked = false
-
-    private val permissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
-            vm.setStepPermission(hasStepPermission())
-            registerStepSensor()
-            ReminderScheduler.schedule(this, vm.state.value.user.reminderTime)
-        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,10 +69,11 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         stepSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
         vm.setHasStepSensor(stepSensor != null)
 
-        // Ask for step + notification permissions once onboarding is done
-        lifecycleScope.launchWhenStarted {
-            vm.state.first { it.hasCompletedOnboarding }
-            requestPermissionsIfNeeded()
+        // Walk and reminder controls request permission when chosen. Returning users
+        // should never have to dismiss permission dialogs to reach their home screen.
+        lifecycleScope.launch {
+            val ready = vm.state.first { it.hasCompletedOnboarding }
+            ReminderScheduler.schedule(this@MainActivity, ready.user.reminderTime)
         }
 
         // While HolySteps is on screen, read the ring or watch every 3 minutes, so a walk with the phone set down shows up
@@ -179,21 +171,13 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         return r.takeIf { Regex("""^(bring_data|faith_family|calm_check|challenges|cycle_circles|cycle_log|duels|duel_challenge(\?code=[A-HJ-NP-Z2-9]{12})?|faith_leagues|family_relay|form_coach|health_connect|how_it_works|leagues|legal/(privacy|terms)|mens_health|partner_coaching|pray_about|preg_tools|profile|rewards|symptom_severity|testimony_wall|walk|breath_prayer|spatial_sanctuary|adaptive_coach|fasting|about_you|strength_log|mind_tracks|true_stories|app_update|plans|faith|audio|coach|trends|health_helper|programs|vitality|cycle|habit_circles|devotional|journal|chat|prayer_list|prayer_garden|headaches|backup|temperature|rhythms|sermon_topics|bible_sermons|men_care|women_care|men_mood|her_cycle|bible_quiz|year_review|my_reminders|food_water|verses|journeys|outcome_journey/[a-z0-9_]{1,40}|prayer_walk|mindful_walk|walk_session|breath_pace|bible_walk|bible_highlights|kids|skin_journal|new_parents|baby|body|freedom|freedom_urge|freedom_partner|freedom_block|safety|music|sleep|weekly_report|morning_light|wake_alarm|blood_pressure|bible(\?book=[A-Za-z0-9%]{1,60}&ch=\d{1,3})?|ancient|bible_highlights|pricing|reading_together|reading_together/[A-Za-z0-9]{6,40}|church|church/[A-Za-z0-9]{6,40}|sermon_notes|sanctuary/[a-z0-9_]{1,40}|season/[a-z0-9_]{1,40}|walk_live(\?go=1)?|treadmill|walk_summary/[a-z0-9_]{1,40}|walk_stats|step_milestone/(m2500|m4000|m4400|m5000|m7000|mAge|m9800|m8200avg)|coach_routine/[a-z0-9_]{1,40}|live_room(\?ct=(sg-)?(habit|cycle|family|faith)&cid=[A-Za-z0-9_-]{6,64}&rid=[A-Za-z0-9_-]{6,64})?)$""").matches(it) }
     }
 
-    private fun requestPermissionsIfNeeded() {
-        if (permissionsAsked) return
-        permissionsAsked = true
-        val needed = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
-        ) needed += Manifest.permission.ACTIVITY_RECOGNITION
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) needed += Manifest.permission.POST_NOTIFICATIONS
-        if (needed.isEmpty()) {
-            registerStepSensor()
-            ReminderScheduler.schedule(this, vm.state.value.user.reminderTime)
-        } else {
-            permissionLauncher.launch(needed.toTypedArray())
+    override fun onResume() {
+        super.onResume()
+        // A permission sheet can pause this Activity without stopping it.
+        val granted = hasStepPermission()
+        if (granted != vm.state.value.stepPermissionGranted) {
+            vm.setStepPermission(granted)
+            if (granted) registerStepSensor() else sensorManager?.unregisterListener(this)
         }
     }
 

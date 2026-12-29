@@ -48,7 +48,9 @@ fun AppState.isPerimenopause(): Boolean =
  * anywhere a single label is needed. Never claims a cycle phase the app doesn't
  * actually know (no period logged yet) or one that doesn't exist (post-menopause).
  */
-fun AppState.bodyRhythmLabel(): String = when {
+fun AppState.bodyRhythmLabel(): String = bodyRhythmLabelOrNull() ?: "Not set"
+
+internal fun AppState.bodyRhythmLabelOrNull(): String? = when {
     user.gender == UserGender.MALE -> "${mensPhase.label} (today's readiness from his own sleep and activity)"
     isPostMenopause() -> "Post-menopause — ${vitalityFocusFor(todayDayOfWeek()).label} day"
     user.cycleGoal == CycleGoal.PREGNANT -> pregnancyDue.takeIf { it.length == 10 }
@@ -62,7 +64,7 @@ fun AppState.bodyRhythmLabel(): String = when {
         if (isPerimenopause()) append(" (perimenopause — cycles may be irregular)")
     }
     user.gender == UserGender.FEMALE -> "Cycle not logged yet"
-    else -> "Not set"
+    else -> null
 }
 
 /** A one-line, rhythm-appropriate movement tip for AI context. */

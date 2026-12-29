@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,6 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -151,7 +157,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                         val opts = Persona.values().filter { it != Persona.UNSET && (it != Persona.FAITH || faith) }
                         SetupHeading("What brings you here?", "Choose one area for just that tab and Profile, or several for the full layout. Change this later in Profile.")
                         opts.forEach { p ->
-                            OptionRow(p.emoji, p.label, p.blurbFor(faith), p in personas, PurplePrimary) { personas = if (p in personas) personas - p else when (p) {
+                            OptionRow(p.emoji, p.label, p.blurbFor(faith), p in personas, PurplePrimary, multiple = true) { personas = if (p in personas) personas - p else when (p) {
                                 Persona.CYCLE -> (personas - Persona.MENS_HEALTH) + p
                                 Persona.MENS_HEALTH -> (personas - Persona.CYCLE) + p
                                 else -> personas + p
@@ -297,7 +303,7 @@ fun OnboardingScreen(viewModel: AppViewModel) {
 @Composable
 private fun SetupHeading(title: String, subtitle: String) {
     Spacer(Modifier.height(20.dp))
-    Text(title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+    Text(title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().semantics { heading() })
     if (subtitle.isNotBlank()) Text(subtitle, color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth())
     Spacer(Modifier.height(8.dp))
 }
@@ -322,7 +328,7 @@ private fun StepScaffold(
         ) {
             Spacer(Modifier.height(24.dp))
             Text(title, color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center, lineHeight = 34.sp)
+                textAlign = TextAlign.Center, lineHeight = 34.sp, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(10.dp))
             Text(subtitle, color = TextMuted, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(28.dp))
@@ -332,17 +338,25 @@ private fun StepScaffold(
         Button(
             onClick = onButton,
             enabled = buttonEnabled,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp).height(54.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp).heightIn(min = 54.dp),
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
+            colors = setupButtonColors()
         ) {
-            Text(buttonText, color = HarmonyOnGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(buttonText, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
     }
 }
 
 @Composable
-private fun OptionRow(emoji: String, title: String, desc: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
+private fun setupButtonColors() = ButtonDefaults.buttonColors(
+    containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold,
+    disabledContainerColor = SolidSurface, disabledContentColor = TextMuted
+)
+
+@Composable
+private fun OptionRow(emoji: String, title: String, desc: String, selected: Boolean, accent: Color, multiple: Boolean = false, onClick: () -> Unit) {
+    val choice = if (multiple) Modifier.toggleable(value = selected, role = Role.Checkbox) { onClick() }
+        else Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
     Row(
         Modifier
             .fillMaxWidth()
@@ -350,17 +364,17 @@ private fun OptionRow(emoji: String, title: String, desc: String, selected: Bool
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) HarmonyGoldButton.copy(alpha = 0.22f) else BgSurface)
             .border(if (selected) 1.5.dp else 1.dp, if (selected) HarmonyGoldEdge else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .then(choice)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(emoji, fontSize = 24.sp)
+        Text(emoji, fontSize = 24.sp, modifier = Modifier.clearAndSetSemantics {})
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             if (desc.isNotBlank()) Text(desc, color = TextMuted, fontSize = 12.sp)
         }
-        if (selected) Text("✓", color = HarmonyAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        if (selected) Text("✓", color = HarmonyAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
     }
 }
 
@@ -388,7 +402,7 @@ private fun MultiChoiceStep(
 ) {
     StepScaffold(title, subtitle, "Continue", buttonEnabled = selected.isNotEmpty(), onButton = onNext) {
         options.forEachIndexed { i, (emoji, label, desc) ->
-            OptionRow(emoji, label, desc, i in selected, accent) { onToggle(i) }
+            OptionRow(emoji, label, desc, i in selected, accent, multiple = true) { onToggle(i) }
         }
     }
 }
@@ -458,11 +472,11 @@ private fun WelcomeStep(faith: Boolean, canContinue: Boolean, onNext: () -> Unit
         Button(
             onClick = onNext,
             enabled = canContinue,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(54.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 54.dp),
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = HarmonyGoldButton, contentColor = HarmonyOnGold)
+            colors = setupButtonColors()
         ) {
-            Text(if (canContinue) "Get Started" else "Choose Faith or Wellness above", color = HarmonyOnGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(if (canContinue) "Get Started" else "Choose Faith or Wellness above", fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
         Text("Takes about 1 minute", color = TextSubtle, fontSize = 12.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp))
@@ -515,7 +529,7 @@ private fun GenderCard(
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
         glow = borderColor,
         warm = isSelected
     ) {
@@ -526,14 +540,14 @@ private fun GenderCard(
                     .background(borderColor.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
                     .border(1.dp, if (isSelected) HarmonyGoldEdge else borderColor.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
-            ) { Text(emoji, fontSize = 28.sp) }
+            ) { Text(emoji, fontSize = 28.sp, modifier = Modifier.clearAndSetSemantics {}) }
             Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(description, color = TextMuted, fontSize = 13.sp, lineHeight = 20.sp)
             }
-            if (isSelected) Text("✓", color = HarmonyAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            if (isSelected) Text("✓", color = HarmonyAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
         }
     }
 }
@@ -592,7 +606,7 @@ private fun PeriodStartPicker(selected: String, answered: Boolean, onSelect: (St
                         .clip(RoundedCornerShape(14.dp))
                         .background(if (isSel) HarmonyGoldButton.copy(alpha = 0.24f) else BgSurface)
                         .border(if (isSel) 1.5.dp else 1.dp, if (isSel) HarmonyGoldEdge else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-                        .clickable { onSelect(key) }
+                        .selectable(selected = isSel, role = Role.RadioButton) { onSelect(key) }
                         .padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -715,7 +729,7 @@ private fun GoalsOptions(faith: Boolean, gender: UserGender, selectedGoals: Set<
     Column {
         goals.forEach { goal ->
             val emoji = goal.substringBefore(" ")
-            OptionRow(emoji, goal.substringAfter(" "), "", goal in selectedGoals, PurplePrimary) { onToggle(goal) }
+            OptionRow(emoji, goal.substringAfter(" "), "", goal in selectedGoals, PurplePrimary, multiple = true) { onToggle(goal) }
         }
     }
 }
@@ -872,7 +886,7 @@ private fun LifeStageOptions(selected: LifeStage?, onSelect: (LifeStage) -> Unit
                 Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (sel) HarmonyGoldButton.copy(alpha = 0.20f) else BgSurface)
                     .border(if (sel) 1.5.dp else 1.dp, if (sel) HarmonyGoldEdge else HarmonyGoldEdge.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-                    .clickable { onSelect(stage) },
+                    .selectable(selected = sel, role = Role.RadioButton) { onSelect(stage) },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 androidx.compose.foundation.Image(

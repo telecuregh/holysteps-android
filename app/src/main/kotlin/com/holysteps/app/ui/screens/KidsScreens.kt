@@ -1,12 +1,17 @@
 package com.holysteps.app.ui.screens
 
-import com.holysteps.app.ui.components.lockedLook
+import com.holysteps.app.audio.VoicePacks
 import androidx.compose.ui.semantics.contentDescription
 import com.holysteps.app.ui.premium.Text
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -75,7 +80,7 @@ fun KidsProfilesScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
                     .background(KidSky.copy(alpha = 0.10f)).clickable(enabled = state.kidsPinSet) { onNavigate("kids_mode/${k.id}") }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(48.dp).clip(CircleShape).background(KidSky.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) { Text(k.emoji, fontSize = 26.sp) }
+                Box(Modifier.size(48.dp).clip(CircleShape).background(KidSky.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) { androidx.compose.material3.Text(k.emoji, fontSize = 26.sp) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(k.name, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -123,6 +128,7 @@ fun KidsProfilesScreen(viewModel: AppViewModel, state: AppState, onNavigate: (St
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddKidDialog(onAdd: (String, Int, String) -> Unit, onDismiss: () -> Unit) {
     // Saveable: tapping an emoji closes the keyboard and can rebuild the dialog; what was typed must survive it.
@@ -133,16 +139,24 @@ private fun AddKidDialog(onAdd: (String, Int, String) -> Unit, onDismiss: () -> 
         onDismissRequest = onDismiss, containerColor = SolidSurface,
         title = { Text("Add a child", color = TextPrimary) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(name, { name = it.take(24) }, label = { Text("First name or nickname") }, singleLine = true)
                 Spacer(Modifier.height(10.dp))
                 Text("Age: $age", color = TextSecondary)
                 Slider(value = age.toFloat(), onValueChange = { age = it.toInt() }, valueRange = 2f..12f, steps = 9)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Kids.EMOJIS.take(5).forEach { e -> Text(e, fontSize = 24.sp, modifier = Modifier.clip(CircleShape).background(if (e == emoji) KidSky.copy(alpha = 0.3f) else Color.Transparent).clickable { emoji = e }.padding(6.dp)) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Kids.EMOJIS.drop(5).forEach { e -> Text(e, fontSize = 24.sp, modifier = Modifier.clip(CircleShape).background(if (e == emoji) KidSky.copy(alpha = 0.3f) else Color.Transparent).clickable { emoji = e }.padding(6.dp)) }
+                // These are selectable profile pictures, not decorative symbols to strip in premium mode.
+                FlowRow(modifier = Modifier.fillMaxWidth().selectableGroup(), maxItemsInEachRow = 5,
+                    horizontalArrangement = Arrangement.SpaceEvenly, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Kids.EMOJIS.forEach { picture ->
+                        val selected = picture == emoji
+                        Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(CircleShape)
+                            .background(if (selected) KidSky.copy(alpha = 0.3f) else Color.Transparent)
+                            .then(if (selected) Modifier.border(2.dp, KidSky, CircleShape) else Modifier)
+                            .selectable(selected, role = Role.RadioButton) { emoji = picture },
+                            contentAlignment = Alignment.Center) {
+                            androidx.compose.material3.Text(picture, fontSize = 24.sp)
+                        }
+                    }
                 }
             }
         },
@@ -214,7 +228,16 @@ fun KidsModeScreen(viewModel: AppViewModel, state: AppState, kidId: String, onNa
     LaunchedEffect(kidId) { com.holysteps.app.data.KidsMode.enter(kidsCtx, kidId) }
     val faith = state.user.contentMode.isFaith
     val verse = remember { Kids.verseOfWeek(System.currentTimeMillis() / 86_400_000L) }
-    val bedtime = remember(faith) { SleepLibrary.list(SleepKind.KIDS, faith) }
+    val voice = state.narratorVoice()
+    val full = state.user.canUse(Feature.SANCTUARY_FULL)
+    val bedtime by produceState<List<SanctuaryJourney>?>(null, faith, voice, full) {
+        value = null
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            SleepLibrary.list(SleepKind.KIDS, faith).filter { j ->
+                (!j.premium || full) && VoicePacks.savedNarration(kidsCtx, voice, VoicePacks.journeyPackId(j.id))
+            }
+        }
+    }
 
     LazyColumn(Modifier.fillMaxSize().background(headerBrush(Brush.verticalGradient(listOf(Color(0xFF0C4A6E), Color(0xFF1E1B4B))))), contentPadding = PaddingValues(bottom = 80.dp)) {
         item {
@@ -236,13 +259,12 @@ fun KidsModeScreen(viewModel: AppViewModel, state: AppState, kidId: String, onNa
             }}
         }
         item { KidHeader("🌙 Bedtime stories") }
-        items(bedtime, key = { it.id }) { j ->
-            val kidLocked = j.premium && !state.user.canUse(Feature.SANCTUARY_FULL)
-            Box(if (kidLocked) Modifier.lockedLook() else Modifier) {
-                KidTile(if (kidLocked) "${j.title}  🔒" else j.title, if (kidLocked) Feature.SANCTUARY_FULL.lockLabel() else j.minutesLabel, "🧸") {
-                    if (!kidLocked) onNavigate("sanctuary/${j.id}")
-                }
-            }
+        if (bedtime?.isEmpty() == true) item {
+            Text("Ask a grown-up to save a bedtime story on this phone.", color = TextSecondary,
+                fontSize = 15.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        }
+        items(bedtime.orEmpty().filter { !it.premium || full }, key = { it.id }) { j ->
+            KidTile(j.title, j.minutesLabel, "🧸") { onNavigate("sanctuary/${j.id}") }
         }
         if (faith) {
             item { KidHeader("📖 Bible stories") }
@@ -321,17 +343,18 @@ private fun KidsStoriesReady(state: AppState) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val faith = state.user.contentMode.isFaith
-    val stories = remember(faith) { SleepLibrary.list(SleepKind.KIDS, faith).filter { !it.premium || state.user.canUse(Feature.SANCTUARY_FULL) } }
+    val full = state.user.canUse(Feature.SANCTUARY_FULL)
+    val stories = remember(faith, full) { SleepLibrary.list(SleepKind.KIDS, faith).filter { !it.premium || full } }
     val voice = state.narratorVoice()
     var busy by remember { mutableStateOf(false) }
-    var ready by remember(voice, stories.size) { mutableStateOf(stories.count { com.holysteps.app.audio.VoicePacks.isDownloaded(context, voice, com.holysteps.app.audio.VoicePacks.journeyPackId(it.id)) }) }
+    var ready by remember(voice, stories.size) { mutableStateOf(stories.count { VoicePacks.savedNarration(context, voice, VoicePacks.journeyPackId(it.id)) }) }
     Row(
         Modifier.padding(horizontal = 20.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(NeutralOverlay(0.04f))
             .clickable(enabled = !busy && ready < stories.size) {
                 busy = true
                 scope.launch {
                     for (j in stories) runCatching { com.holysteps.app.audio.VoicePacks.ensure(context, voice, com.holysteps.app.audio.VoicePacks.journeyPackId(j.id)) }
-                    ready = stories.count { com.holysteps.app.audio.VoicePacks.isDownloaded(context, voice, com.holysteps.app.audio.VoicePacks.journeyPackId(it.id)) }
+                    ready = stories.count { VoicePacks.savedNarration(context, voice, VoicePacks.journeyPackId(it.id)) }
                     busy = false
                 }
             }.padding(14.dp),

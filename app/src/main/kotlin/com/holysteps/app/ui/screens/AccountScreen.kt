@@ -29,7 +29,10 @@ import androidx.compose.ui.platform.LocalAutofill
 import androidx.compose.ui.platform.LocalAutofillTree
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
@@ -846,6 +849,7 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
                                 Spacer(Modifier.height(14.dp))
 
                                 WelcomePrimary(
+                                    signIn = tab == "signin",
                                     label = when {
                                         busy && tab == "create" -> "Creating your account…"
                                         busy -> "Signing in…"
@@ -874,7 +878,11 @@ fun WelcomeAuthScreen(startTab: String = "signin", fresh: Boolean = false, check
                                         pending = "signin"
                                     }
                                 }
-                                ErrorText(error)
+                                if (tab == "signin" && error.isNotBlank()) {
+                                    Box(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                                        ErrorText(error)
+                                    }
+                                } else ErrorText(error)
                             }
                         }
                     }
@@ -931,14 +939,21 @@ private fun WelcomeField(
 }
 
 @Composable
-private fun WelcomePrimary(label: String, ready: Boolean, onClick: () -> Unit) {
+private fun WelcomePrimary(label: String, ready: Boolean, signIn: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
+    // Incomplete sign-in is still actionable for inline validation.
+    val mutedSignIn = signIn && !ready && !IsLightTheme
+    val tint = HarmonyGoldButton.copy(alpha = if (mutedSignIn) 0.12f else 0.42f)
     val fill = if (ready) Brush.horizontalGradient(listOf(Color(0xFFF1D7A8), HarmonyGoldButton, Color(0xFFB98C52)))
-        else Brush.horizontalGradient(listOf(HarmonyGoldButton.copy(alpha = 0.42f), HarmonyGoldButton.copy(alpha = 0.42f)))
+        else Brush.horizontalGradient(listOf(tint, tint))
+    val size = if (signIn) Modifier.heightIn(min = 54.dp) else Modifier.height(54.dp)
     Box(
-        Modifier.fillMaxWidth().height(54.dp).clip(shape).background(fill).clickable(role = Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().then(size).clip(shape).background(fill).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { Text(label, color = HarmonyOnGold, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp) }
+    ) {
+        Text(label, color = if (mutedSignIn) WInk else HarmonyOnGold, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+            letterSpacing = 0.3.sp, textAlign = if (signIn) TextAlign.Center else null)
+    }
 }
 
 @Composable

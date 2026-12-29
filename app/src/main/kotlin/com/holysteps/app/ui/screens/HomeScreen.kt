@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.filled.*
 import com.holysteps.app.ui.theme.*
 import java.util.Calendar
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}) {
     if (com.holysteps.app.BuildConfig.DEBUG && PREVIEW_DEC21_HOME) {
@@ -127,9 +129,9 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 postMenopause -> add(NightStat("Vitality", vitality.label, "today's focus", null, wellnessRoute))
                 pregnant -> add(NightStat("Pregnancy", pregnancyWeek?.let { "Week $it" } ?: "Set due date", "pregnancy-safe plan", pregnancyWeek?.div(40f), wellnessRoute))
                 postpartum -> add(NightStat("Postpartum", "Recovery", if (state.checkInDoneToday) "checked in today" else "a gentle check-in", null, wellnessRoute))
-                state.user.lastPeriodStart.isBlank() -> add(NightStat("Cycle", "Set up", "add your last period", null, wellnessRoute))
-                else -> add(NightStat("Cycle", "Day ${state.currentCycleDay}", phaseLabel,
+                state.hasCycleData() -> add(NightStat("Cycle", "Day ${state.currentCycleDay}", phaseLabel,
                     (state.currentCycleDay.toFloat() / state.user.cycleLength.coerceAtLeast(1)).coerceIn(0f, 1f), wellnessRoute))
+                state.tracksCycle() -> add(NightStat("Cycle", "Set up", "add your last period", null, wellnessRoute))
             }
             hs?.restingHr?.let { hr -> add(NightStat("Heart rate", "$hr", hs.restingHrBaseline?.let { b -> "bpm · usual $b" } ?: "bpm resting", null, "health_connect")) }
         }
@@ -261,11 +263,7 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
             dismissButton = { TextButton(onClick = { showWaiting = false; onNavigate("profile") }) { Text("Reminder times", color = TextMuted) } }
         )
         // ── Hero: photo, halo, logo, search, and the HolySteps mark (three linked rings) ──
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (state.signatureLook) Modifier.heightIn(min = 290.dp) else Modifier.height(318.dp))
-        ) {
+        Box(Modifier.fillMaxWidth()) {
             Image(
                 painter = painterResource(fitnessArt(state)),
                 contentDescription = null,
@@ -294,151 +292,155 @@ fun HomeScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) ->
                 else drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.45f), 0.25f to Color.Transparent))
                 if (!lightPage) drawRect(Brush.verticalGradient(0.55f to Color.Transparent, 1f to bottomShade))
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 24.dp, start = 20.dp, end = 16.dp),   // up near the top like the iPhone home, clear of the person in the photo
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = if (state.signatureLook) 290.dp else 318.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
-                    if (state.signatureLook) {
-                        Image(painterResource(R.mipmap.ic_launcher_fg), null, Modifier.size(28.dp).scale(1.48f))
-                    } else HolyStepsMark(Modifier.size(22.dp))
-                    Spacer(Modifier.width(6.dp))
-                    if (state.signatureLook) Text("HolySteps", color = Color.White, fontSize = 18.sp,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontWeight = FontWeight.SemiBold)
-                    else Text("HolySteps", color = if (IsLightTheme) Color(0xFF3A3135) else Color.White.copy(alpha = 0.88f), fontSize = 17.sp, fontWeight = FontWeight.Light)
+                // Keep the wordmark and the four actions intact. Wrap the group that doesn't fit.
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp, start = 20.dp, end = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(Modifier.heightIn(min = 38.dp).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (state.signatureLook) {
+                            Image(painterResource(R.mipmap.ic_launcher_fg), null, Modifier.size(28.dp).scale(1.48f))
+                        } else HolyStepsMark(Modifier.size(22.dp))
+                        Spacer(Modifier.width(6.dp))
+                        if (state.signatureLook) Text("HolySteps", color = Color.White, fontSize = 18.sp, maxLines = 1, softWrap = false,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, fontWeight = FontWeight.SemiBold)
+                        else Text("HolySteps", color = if (IsLightTheme) Color(0xFF3A3135) else Color.White.copy(alpha = 0.88f), fontSize = 17.sp,
+                            fontWeight = FontWeight.Light, maxLines = 1, softWrap = false)
+                    }
+                    // Search and the theme switch (glass circles, so the photo shows through).
+                    // Solid enough to read over any part of the photo (bright sky included).
+                    val ink = if (lightPage) Color(0xFF3A3135) else Color.White
+                    val chip = if (lightPage) Color.White.copy(alpha = 0.82f) else if (richDarkPage) Color(0xFF1C251E).copy(alpha = 0.86f) else Color(0xFF140C18).copy(alpha = 0.55f)
+                    val chipEdge = if (lightPage) Color(0xFF3A3135).copy(alpha = 0.18f) else if (richDarkPage) Color(0xFF2E3543) else Color.White.copy(alpha = 0.35f)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(chip)
+                                .border(1.dp, chipEdge, CircleShape)
+                                .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Search") }
+                                .clickable { onNavigate("search") },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Outlined.Search, contentDescription = null, tint = ink, modifier = Modifier.size(19.dp)) }
+
+                        // Scan a QR code: invites, links, anything. Links are shown before they open.
+                        var scanning by remember { mutableStateOf(false) }
+                        var scanned by remember { mutableStateOf<String?>(null) }
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(chip)
+                                .border(1.dp, chipEdge, CircleShape)
+                                .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Scan a QR code") }
+                                .clickable { scanning = true },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, tint = ink, modifier = Modifier.size(19.dp)) }
+                        if (scanning) com.holysteps.app.ui.components.QrScannerDialog(
+                            onResult = { scanning = false; scanned = it.trim() }, onDismiss = { scanning = false },
+                            hint = "Point your camera at a QR code", normalize = false)
+                        scanned?.let { code ->
+                            ScannedCodeDialog(code, onDismiss = { scanned = null }, onNavigate = onNavigate,
+                                onRedeem = { viewModel.redeemLicenseCode(it); scanned = null })
+                        }
+
+                        val themes = listOf(ThemeMode.DARK, ThemeMode.SEA, ThemeMode.CANVAS_DARK, ThemeMode.CANVAS_LIGHT)
+                        val nextTheme = themes[(themes.indexOf(state.themeMode) + 1) % themes.size]
+                        val nextThemeIcon = when (nextTheme) {
+                            ThemeMode.DARK, ThemeMode.NAVY, ThemeMode.BRONZE, ThemeMode.GOLD -> Icons.Outlined.DarkMode
+                            ThemeMode.LIGHT, ThemeMode.PEARL, ThemeMode.CANVAS_LIGHT -> Icons.Outlined.LightMode
+                            ThemeMode.SEA -> Icons.Outlined.Water
+                            ThemeMode.CANVAS_DARK -> Icons.Outlined.Contrast
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(chip)
+                                .border(1.dp, chipEdge, CircleShape)
+                                .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Switch theme") }
+                                .clickable { viewModel.setThemeMode(nextTheme) },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(nextThemeIcon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp)) }
+
+                        // The bell: what's still waiting today (gold dot while anything is), each a tap away.
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(chip)
+                                .border(1.dp, chipEdge, CircleShape)
+                                .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Waiting for you today") }
+                                .clickable { showWaiting = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Outlined.NotificationsNone, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+                            if (waiting.isNotEmpty()) Box(
+                                Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 8.dp).size(8.dp).satinGold(CircleShape)
+                            )
+                        }
+
+                    }
                 }
-                // Search and the theme switch (glass circles, so the photo shows through).
-                // Solid enough to read over any part of the photo (bright sky included).
-                val ink = if (lightPage) Color(0xFF3A3135) else Color.White
-                val chip = if (lightPage) Color.White.copy(alpha = 0.82f) else if (richDarkPage) Color(0xFF1C251E).copy(alpha = 0.86f) else Color(0xFF140C18).copy(alpha = 0.55f)
-                val chipEdge = if (lightPage) Color(0xFF3A3135).copy(alpha = 0.18f) else if (richDarkPage) Color(0xFF2E3543) else Color.White.copy(alpha = 0.35f)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(chip)
-                            .border(1.dp, chipEdge, CircleShape)
-                            .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Search") }
-                            .clickable { onNavigate("search") },
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Outlined.Search, contentDescription = null, tint = ink, modifier = Modifier.size(19.dp)) }
-
-                    // Scan a QR code: invites, links, anything. Links are shown before they open.
-                    var scanning by remember { mutableStateOf(false) }
-                    var scanned by remember { mutableStateOf<String?>(null) }
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(chip)
-                            .border(1.dp, chipEdge, CircleShape)
-                            .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Scan a QR code") }
-                            .clickable { scanning = true },
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, tint = ink, modifier = Modifier.size(19.dp)) }
-                    if (scanning) com.holysteps.app.ui.components.QrScannerDialog(
-                        onResult = { scanning = false; scanned = it.trim() }, onDismiss = { scanning = false },
-                        hint = "Point your camera at a QR code", normalize = false)
-                    scanned?.let { code ->
-                        ScannedCodeDialog(code, onDismiss = { scanned = null }, onNavigate = onNavigate,
-                            onRedeem = { viewModel.redeemLicenseCode(it); scanned = null })
-                    }
-
-                    val themes = listOf(ThemeMode.DARK, ThemeMode.SEA, ThemeMode.CANVAS_DARK, ThemeMode.CANVAS_LIGHT)
-                    val nextTheme = themes[(themes.indexOf(state.themeMode) + 1) % themes.size]
-                    val nextThemeIcon = when (nextTheme) {
-                        ThemeMode.DARK, ThemeMode.NAVY, ThemeMode.BRONZE, ThemeMode.GOLD -> Icons.Outlined.DarkMode
-                        ThemeMode.LIGHT, ThemeMode.PEARL, ThemeMode.CANVAS_LIGHT -> Icons.Outlined.LightMode
-                        ThemeMode.SEA -> Icons.Outlined.Water
-                        ThemeMode.CANVAS_DARK -> Icons.Outlined.Contrast
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(chip)
-                            .border(1.dp, chipEdge, CircleShape)
-                            .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Switch theme") }
-                            .clickable { viewModel.setThemeMode(nextTheme) },
-                        contentAlignment = Alignment.Center
-                    ) { Icon(nextThemeIcon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp)) }
-
-                    // The bell: what's still waiting today (gold dot while anything is), each a tap away.
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(chip)
-                            .border(1.dp, chipEdge, CircleShape)
-                            .semantics { role = Role.Button; contentDescription = com.holysteps.app.i18n.tr("Waiting for you today") }
-                            .clickable { showWaiting = true },
-                        contentAlignment = Alignment.Center
+                if (state.signatureLook) {
+                    Column(
+                        Modifier.padding(start = 20.dp, top = 22.dp, end = 42.dp, bottom = 24.dp).widthIn(max = 390.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Outlined.NotificationsNone, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
-                        if (waiting.isNotEmpty()) Box(
-                            Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 8.dp).size(8.dp).satinGold(CircleShape)
+                        SignatureGreeting(getGreeting(name), name)
+                        Text(heroLine, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp)
+                        if (sabbath || bodyRest || stepTarget <= 0 || shortNightNow || heavyToday || (checkIn?.energy ?: 5) <= 2 || nowHour !in 5..19) {
+                            SignatureButton("Check in") { viewModel.openCheckIn() }
+                        } else if (!TeenMode.isTeen && state.user.canUse(Feature.WALK_PLUS) && state.coachLog.none { it.date == today }) {
+                            TrainingStudioEntry(state, onNavigate, header = { open ->
+                                SignatureButton("Daily coach", open)
+                            }) { viewModel.showPaywall(PaywallReason.WALK_PLUS) }
+                        } else {
+                            SignatureButton("Start a walk") { onNavigate("walk_live") }
+                        }
+                    }
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 10.dp)
+                    ) {
+                        // In the white theme the greeting sits on a soft white pill, so it reads over any part of the photo.
+                        Text(
+                            text = getGreeting(name),
+                            color = if (lightPage) Color(0xFF2E2529) else Color.White.copy(alpha = 0.85f),
+                            fontSize = 14.sp,
+                            fontWeight = if (lightPage) FontWeight.SemiBold else FontWeight.Normal,
+                            letterSpacing = 0.4.sp,
+                            modifier = if (lightPage) Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.85f))
+                                .padding(horizontal = 14.dp, vertical = 4.dp) else Modifier
                         )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            // Living Home: one plain line about today (care, a win, a pattern, the cycle or the day's progress).
+                            text = heroLine,
+                            color = if (IsLightTheme) Color(0xFF3A3135) else Color.White.copy(alpha = 0.92f),
+                            // Always one line: longer lines are set a little smaller.
+                            fontSize = if (heroLine.length > 38) 15.sp else if (heroLine.length > 32) 16.5.sp else 18.sp,
+                            fontWeight = FontWeight.Light,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 24.sp
+                        )
+                        // The week at a glance (steps against the goal, days they prayed or listened), in place of the old tagline.
+                        HomeWeekChart(state, faith, onOpen = { onNavigate("weekly_report") })
                     }
-
-                }
-            }
-            if (state.signatureLook) {
-                Column(
-                    Modifier.align(Alignment.BottomStart).padding(start = 20.dp, top = 84.dp, end = 42.dp, bottom = 24.dp).widthIn(max = 390.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SignatureGreeting(getGreeting(name), name)
-                    Text(heroLine, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp)
-                    if (sabbath || bodyRest || stepTarget <= 0 || shortNightNow || heavyToday || (checkIn?.energy ?: 5) <= 2 || nowHour !in 5..19) {
-                        SignatureButton("Check in") { viewModel.openCheckIn() }
-                    } else if (!TeenMode.isTeen && state.user.canUse(Feature.WALK_PLUS) && state.coachLog.none { it.date == today }) {
-                        TrainingStudioEntry(state, onNavigate, header = { open ->
-                            SignatureButton("Daily coach", open)
-                        }) { viewModel.showPaywall(PaywallReason.WALK_PLUS) }
-                    } else {
-                        SignatureButton("Start a walk") { onNavigate("walk_live") }
-                    }
-                }
-            } else {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, bottom = 10.dp)
-                ) {
-                    // In the white theme the greeting sits on a soft white pill, so it reads over any part of the photo.
-                    Text(
-                        text = getGreeting(name),
-                        color = if (lightPage) Color(0xFF2E2529) else Color.White.copy(alpha = 0.85f),
-                        fontSize = 14.sp,
-                        fontWeight = if (lightPage) FontWeight.SemiBold else FontWeight.Normal,
-                        letterSpacing = 0.4.sp,
-                        modifier = if (lightPage) Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.85f))
-                            .padding(horizontal = 14.dp, vertical = 4.dp) else Modifier
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        // Living Home: one plain line about today (care, a win, a pattern, the cycle or the day's progress).
-                        text = heroLine,
-                        color = if (IsLightTheme) Color(0xFF3A3135) else Color.White.copy(alpha = 0.92f),
-                        // Always one line: longer lines are set a little smaller.
-                        fontSize = if (heroLine.length > 38) 15.sp else if (heroLine.length > 32) 16.5.sp else 18.sp,
-                        fontWeight = FontWeight.Light,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 24.sp
-                    )
-                    // The week at a glance (steps against the goal, days they prayed or listened), in place of the old tagline.
-                    HomeWeekChart(state, faith, onOpen = { onNavigate("weekly_report") })
                 }
             }
         }
@@ -894,8 +896,11 @@ private fun NightHome(name: String, now: Long, stats: List<NightStat>, shortNigh
         }
       Column(Modifier.padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(4.dp))
-        Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.BottomCenter) {
-            Canvas(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+            // Keep scaled time and captions clear of the dial's fixed tick labels.
+            val belowDial = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.2f
+            val dialHeight = if (belowDial) 180.dp else 250.dp
+            Canvas(Modifier.fillMaxWidth().height(dialHeight).align(Alignment.TopCenter)) {
                 val stroke = 1.5.dp.toPx()
                 val r = minOf(size.width * 0.44f, size.height - 60.dp.toPx())
                 val c = Offset(size.width / 2, size.height - 20.dp.toPx())
@@ -928,10 +933,10 @@ private fun NightHome(name: String, now: Long, stats: List<NightStat>, shortNigh
                 drawCircle(Brush.radialGradient(listOf(HarmonyPeachItalic.copy(alpha = 0.45f), Color.Transparent), center = p, radius = 18.dp.toPx()), 18.dp.toPx(), p)
                 drawCircle(HarmonyPeachItalic, 4.dp.toPx(), p)
             }
-            Column(Modifier.padding(bottom = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(clockText(usual ?: nowMin), color = TextPrimary, fontSize = 40.sp, fontWeight = FontWeight.Light, letterSpacing = (-0.5).sp)
-                Text(if (usual != null) "your usual wind-down" else "time to slow down", color = TextMuted, fontSize = 13.sp)
-                Text("now ${clockText(nowMin)}", color = TextSubtle, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
+            Column(Modifier.padding(top = if (belowDial) dialHeight + 8.dp else 0.dp, bottom = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(clockText(usual ?: nowMin), color = TextPrimary, fontSize = 40.sp, fontWeight = FontWeight.Light, letterSpacing = (-0.5).sp, textAlign = TextAlign.Center)
+                Text(if (usual != null) "your usual wind-down" else "time to slow down", color = TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                if (usual != null) Text("now ${clockText(nowMin)}", color = TextSubtle, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
             }
         }
       }
@@ -943,17 +948,17 @@ private fun NightHome(name: String, now: Long, stats: List<NightStat>, shortNigh
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 6.dp)
                     .satinGold(RoundedCornerShape(28.dp))
-                    .clickable { com.holysteps.app.data.NightSession.arm(r); onNavigate("sanctuary/${r.journeyId}") }
+                    .clickable(role = Role.Button) { com.holysteps.app.data.NightSession.arm(r); onNavigate("sanctuary/${r.journeyId}") }
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Outlined.Headphones, contentDescription = null, tint = HarmonyOnGold, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Continue ${r.title}", color = HarmonyOnGold, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                    Text("Pick up where you fell asleep", color = HarmonyOnGold.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1)
+                    Text("Continue ${r.title}", color = HarmonyOnGold, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Pick up where you fell asleep", color = HarmonyOnGold, fontSize = 12.sp)
                 }
+                Spacer(Modifier.width(8.dp))
                 Text("Play", color = HarmonyOnGold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -963,16 +968,17 @@ private fun NightHome(name: String, now: Long, stats: List<NightStat>, shortNigh
                 Modifier.fillMaxWidth().padding(vertical = 6.dp)
                     .then(if (first) Modifier.satinGold(RoundedCornerShape(28.dp)) else Modifier.clip(RoundedCornerShape(28.dp)).background(BgSurface))
                     .border(1.dp, if (first) Color.Transparent else HarmonyGoldEdge.copy(alpha = 0.28f), RoundedCornerShape(28.dp))
-                    .clickable { onNavigate(p.route) }
+                    .clickable(role = Role.Button) { onNavigate(p.route) }
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 com.holysteps.app.ui.components.EmojiLineIcon(p.emoji, tint = if (first) HarmonyOnGold else GoldText, size = 20.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(p.title, color = if (first) HarmonyOnGold else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    Text(p.subtitle, color = if (first) HarmonyOnGold.copy(alpha = 0.7f) else TextMuted, fontSize = 12.sp, maxLines = 1)
+                    Text(p.title, color = if (first) HarmonyOnGold else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(p.subtitle, color = if (first) HarmonyOnGold else TextMuted, fontSize = 12.sp)
                 }
+                Spacer(Modifier.width(8.dp))
                 Text(if (first) "Begin" else "›", color = if (first) HarmonyOnGold else TextMuted, fontSize = if (first) 13.sp else 20.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -1172,8 +1178,9 @@ private fun NightTogetherPanel(stats: List<NightStat>, onNavigate: (String) -> U
     val heights = main.map { (it.progress ?: 0.45f).coerceIn(0.08f, 1f) }
 
     Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(64.dp)) {
-            Canvas(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth()) {
+            val waveHeight = 64.dp
+            Canvas(Modifier.fillMaxWidth().height(waveHeight)) {
                 val w = size.width; val h = size.height
                 val base = h * 0.66f
                 val seg = w / main.size
@@ -1207,15 +1214,17 @@ private fun NightTogetherPanel(stats: List<NightStat>, onNavigate: (String) -> U
                     }
                 }
             }
-            Row(Modifier.fillMaxSize()) {
-                main.forEach { s -> Box(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = "Open ${s.label}") { onNavigate(s.route) }) }
-            }
-        }
-        Row(Modifier.fillMaxWidth()) {
-            main.forEach { s ->
-                Column(Modifier.weight(1f).clickable { onNavigate(s.route) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(s.value, color = TextPrimary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(s.label, color = TextMuted, fontSize = 11.sp, maxLines = 1)
+            // One focus stop and tap target spans each beat and its visible text.
+            Row(Modifier.fillMaxWidth()) {
+                main.forEach { s ->
+                    Column(
+                        Modifier.weight(1f).clickable(role = Role.Button) { onNavigate(s.route) }
+                            .padding(top = waveHeight, start = 2.dp, end = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(s.value, color = TextPrimary, fontSize = 13.sp, textAlign = TextAlign.Center)
+                        Text(s.label, color = TextMuted, fontSize = 11.sp, textAlign = TextAlign.Center)
+                    }
                 }
             }
         }

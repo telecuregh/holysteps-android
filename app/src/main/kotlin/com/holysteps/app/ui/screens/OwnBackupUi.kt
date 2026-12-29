@@ -235,23 +235,26 @@ fun OwnBackupUpdateSheet(onDone: () -> Unit) {
             finish()
         })
     }
-    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
-        Column(Modifier.padding(20.dp).widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SolidSurface)
-            .verticalScroll(rememberScrollState()).padding(20.dp)) {
-            Text(OwnBackupText.SHEET_TITLE, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            Spacer(Modifier.height(8.dp))
-            Text(OwnBackupText.SHEET_BODY, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(OwnBackupText.SWITCH, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
-                Switch(checked = on, onCheckedChange = { on = it })
-            }
-            if (on) {
-                Spacer(Modifier.height(10.dp))
-                FolderHint()
-                CarePill(if (folderPicked) OwnBackupText.CHANGE_FOLDER else OwnBackupText.CHOOSE_FOLDER, OGold, Modifier.fillMaxWidth()) { pickFolder() }
-                if (folderPicked) Text(OwnBackup.status.collectAsState().value.folderName, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                if (folderProblem.isNotBlank()) Text(folderProblem, color = ORed, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
+    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
+        Column(Modifier.safeDrawingPadding().padding(16.dp).widthIn(max = 520.dp).fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp)).background(SolidSurface).padding(16.dp)) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Text(OwnBackupText.SHEET_TITLE, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Spacer(Modifier.height(8.dp))
+                Text(OwnBackupText.SHEET_BODY, color = TextSecondary, fontSize = 14.sp, lineHeight = 20.sp)
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(OwnBackupText.SWITCH, color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = on, onCheckedChange = { on = it })
+                }
+                if (on) {
+                    Spacer(Modifier.height(10.dp))
+                    FolderHint()
+                    CarePill(if (folderPicked) OwnBackupText.CHANGE_FOLDER else OwnBackupText.CHOOSE_FOLDER, OGold, Modifier.fillMaxWidth()) { pickFolder() }
+                    if (folderPicked) Text(OwnBackup.status.collectAsState().value.folderName, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    if (folderProblem.isNotBlank()) Text(folderProblem, color = ORed, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 4.dp))
+                }
             }
             Spacer(Modifier.height(14.dp))
             CarePill(OwnBackupText.CONTINUE, OGold, Modifier.fillMaxWidth(), filled = true) {

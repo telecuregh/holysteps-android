@@ -18,7 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.holysteps.app.data.SupportLinks
@@ -35,7 +37,9 @@ import com.holysteps.app.data.runningPlans
 import com.holysteps.app.data.nameOf
 import com.holysteps.app.data.AppViewModel
 import com.holysteps.app.data.BillingPeriod
+import com.holysteps.app.data.Plan
 import com.holysteps.app.data.PlanTier
+import com.holysteps.app.data.WebStore
 import com.holysteps.app.data.planName
 import com.holysteps.app.data.planIsForOthers
 import com.holysteps.app.data.planRank
@@ -409,15 +413,25 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
 
                     Spacer(Modifier.height(16.dp))
 
-                    // Stats row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        ProfileStat("👣", com.holysteps.app.i18n.I18n.number(state.user.totalSteps), "Total steps")
-                        ProfileStat("🔥", "${state.prayerStreakDays}", "Streak")
-                        ProfileStat("🌟", "${state.perfectDaysTotal}", "Perfect days")
-                        ProfileStat("🙌", "${state.prayerRequests.count { it.answered }}", "Answered")
+                    // Stats row: reserve equal space for each value and its full label.
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                        val columns = if (maxWidth >= 336.dp * scale.coerceAtLeast(1f)) 4 else 2
+                        val stats = listOf(
+                            Triple("👣", com.holysteps.app.i18n.I18n.number(state.user.totalSteps), "Total steps"),
+                            Triple("🔥", "${state.prayerStreakDays}", "Streak"),
+                            Triple("🌟", "${state.perfectDaysTotal}", "Perfect days"),
+                            Triple("🙌", "${state.prayerRequests.count { it.answered }}", "Answered")
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            stats.chunked(columns).forEach { cells ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    cells.forEach { (emoji, value, label) ->
+                                        ProfileStat(emoji, value, label, Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }}
@@ -479,15 +493,23 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val planNow = remember(state.planClock) { System.currentTimeMillis() }
             val running = state.user.runningPlans(planNow)
+            val lifetime = PlanPresentation.lifetimeGrant(state.planAccount)
+            val hasOpenEnd = PlanPresentation.hasOpenEnd(state.planAccount, running, state.user.planEnds)
             // The free week, named and dated while it runs (never "trial", never "your plan").
             val freeWeekEnd = com.holysteps.app.data.FreeWeek.runningEnd(state.user, planNow)
             if (freeWeekEnd > 0L) FreeWeekBadge(freeWeekEnd, Modifier.padding(start = 4.dp))
             PlanEndItems(state, running, planNow, onRenew = { viewModel.showPaywall(PaywallReason.GENERIC) })
             if (!state.user.isPremium && running.isNotEmpty()) {
+                val allRunning = running.containsAll(Plan.ALL)
+                val browse = hasOpenEnd || freeWeekEnd > 0L
                 SettingsItem(
-                    emoji = "🔁",
-                    title = if (running.containsAll(com.holysteps.app.data.Plan.ALL)) "Subscribe" else "Subscribe to more plans",
-                    value = "A subscription renews until you cancel",
+                    emoji = if (browse) "👑" else "🔁",
+                    title = if (browse) "See plans" else if (allRunning) "Subscribe" else "Subscribe to more plans",
+                    value = when {
+                        freeWeekEnd > 0L -> PlanPresentation.FREE_WEEK
+                        hasOpenEnd -> if (allRunning) "" else "See what the other plans add"
+                        else -> "A subscription renews until you cancel"
+                    },
                     accentColor = PurpleLight,
                     onClick = { viewModel.showPaywall(PaywallReason.GENERIC) }
                 )
@@ -501,20 +523,17 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             } else if (state.user.isPremium) {
                 val plan = state.user.subscriptionPlan
                 val now = System.currentTimeMillis()
-                val term = com.holysteps.app.data.WebStore.termRunning(state.planAccount, now)
-                val lifetime = com.holysteps.app.data.WebStore.isLifetime(state.planAccount)
-                val endsOn = java.text.SimpleDateFormat("MMMM d, yyyy", java.util.Locale.US).format(java.util.Date(state.planAccount.premiumExpiresAt))
-                val left = com.holysteps.app.data.WebStore.daysLeft(state.planAccount.premiumExpiresAt, now) ?: 0
+                val term = !lifetime && WebStore.termRunning(state.planAccount, now)
                 SettingsItem(
                     emoji = "✨",
                     title = if (lifetime && state.user.planRank() >= PlanTier.MAXIMUM.rank) "All plans included" else "${state.user.planName()} plan",
                     value = when {
-                        term -> "Until $endsOn · $left day${if (left == 1) "" else "s"} left"
-                        lifetime -> "Full access, no charge"
+                        term -> PlanPresentation.profileDetail(state.planAccount.premiumExpiresAt, now)
+                        lifetime -> PlanPresentation.NO_END
                         state.user.subscriptionPlan != null || state.user.subscriptionTier != null -> "Billed through Google Play"
                         else -> plan?.billingPeriod ?: "Full access"
                     },
-                    accentColor = if (term && left <= 7) Warning else GoldPrimary,
+                    accentColor = if (term && PlanPresentation.endingSoon(state.planAccount.premiumExpiresAt, now)) Warning else GoldPrimary,
                     onClick = { if (term) viewModel.showPaywall(PaywallReason.GENERIC) }
                 )
                 if (state.user.planRank() < PlanTier.MAXIMUM.rank || term) {
@@ -533,7 +552,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                     accentColor = PurpleLight,
                     onClick = { viewModel.showStreakShieldStore() }
                 )
-                if (!lifetime) {
+                if (!WebStore.isLifetime(state.planAccount)) {
                     val playBilled = state.user.subscriptionPlan != null || state.user.subscriptionTier != null
                     SettingsItem(
                         emoji = "⚙️",
@@ -562,7 +581,9 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                         Column(Modifier.weight(1f)) {
                             Text("Choose a plan", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text(
-                                if (com.holysteps.app.data.WebPayments.ENABLED) {
+                                if (com.holysteps.app.data.WebPayments.viaPlay) {
+                                    com.holysteps.app.data.WebPayments.PLAY_HOW_TO_BUY
+                                } else if (com.holysteps.app.data.WebPayments.ENABLED) {
                                     "Plans from ${com.holysteps.app.data.WebStore.lowestMonthly().shortText} a month, or all four in Complete"
                                 } else "7 plans from ${PlanTier.BASIC.priceText(BillingPeriod.MONTHLY)} a month · pick what you use",
                                 color = TextMuted, fontSize = 12.sp
@@ -588,7 +609,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                     onClick = { viewModel.showStreakShieldStore() }
                 )
             }
-            if (com.holysteps.app.data.WebPayments.ENABLED) {
+            if (com.holysteps.app.data.WebPayments.ENABLED && !hasOpenEnd && freeWeekEnd == 0L) {
                 Text(
                     "A plan you subscribe to renews automatically until you cancel — cancel anytime and it stays active to the end of the period you've paid for. A plan from a code or gift runs for its set time and doesn't renew; Google Play subscriptions are cancelled in Google Play.",
                     color = TextMuted, fontSize = 11.sp, lineHeight = 15.sp,
@@ -1078,9 +1099,9 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
 }
 
 @Composable
-private fun ProfileStat(emoji: String, value: String, label: String) {
+private fun ProfileStat(emoji: String, value: String, label: String, modifier: Modifier) {
     // Sits on the photo card: the icon and number in a small frosted tile, the label under it.
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             Modifier
                 .clip(RoundedCornerShape(14.dp))
@@ -1090,10 +1111,10 @@ private fun ProfileStat(emoji: String, value: String, label: String) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(emoji, fontSize = 18.sp, color = Color(0xFFF1D7A8))
-            Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.height(4.dp))
-        Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+        Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 15.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -1475,27 +1496,22 @@ private fun PlanEndItems(state: AppState, running: Set<com.holysteps.app.data.Pl
         )
     }
     val ends = state.user.planEnds
-    val faith = state.user.contentMode.isFaith
-    val fmt = java.text.SimpleDateFormat("MMMM d, yyyy", java.util.Locale.US)
-    val all = com.holysteps.app.data.Plan.entries
+    val all = Plan.entries
     // A plan granted to the account (admin console or a license code) says "Gift", never that it was paid for.
     val acct = remember(ends) { runCatching { com.holysteps.app.data.LocalAccount.read(context) }.getOrNull() }
     fun gift(p: com.holysteps.app.data.Plan) = acct != null && com.holysteps.app.data.AccountPass.isGift(acct, p)
-    fun value(end: Long, gift: Boolean = false): String {
-        val left = com.holysteps.app.data.WebStore.daysLeft(end, now) ?: 0
-        return (if (gift) "Gift · " else "") + "Until ${fmt.format(java.util.Date(end))} · $left day${if (left == 1) "" else "s"} left"
-    }
-    val warn = Warning
-    val gold = GoldPrimary
-    fun color(end: Long) = if ((com.holysteps.app.data.WebStore.daysLeft(end, now) ?: 0) <= 7) warn else gold
-    if (running.containsAll(com.holysteps.app.data.Plan.ALL) && all.map { ends[it] }.distinct().size == 1) {
-        val end = ends[com.holysteps.app.data.Plan.FAITH]
+    @Composable
+    fun color(end: Long) = if (PlanPresentation.endingSoon(end, now)) Warning else GoldPrimary
+    val end = PlanPresentation.completeEnd(running, ends)
+    if (end != null) {
         val trial = com.holysteps.app.data.FreeWeek.isFreeWeekEnd(state.user.trialUsedAt, end)
-        SettingsItem(emoji = "👑", title = if (trial) "Free week: all four plans" else "Complete: all four plans", value = value(end, !trial && all.all { gift(it) }), accentColor = color(end), onClick = onRenew)
+        SettingsItem(emoji = "👑", title = if (trial) "Free week: all four plans" else "Complete: all four plans", value = PlanPresentation.profileDetail(end, now, !trial && all.all { gift(it) }), accentColor = color(end), onClick = onRenew)
     } else {
         // The other spouse's plan (Cycle for him, Wellness for her) isn't listed: it's theirs to use.
         all.filter { it in running && !state.user.planIsForOthers(it) }.forEach { p ->
-            SettingsItem(emoji = p.emoji, title = "${state.user.nameOf(p)} plan", value = value(ends[p], gift(p)), accentColor = color(ends[p]), onClick = onRenew)
+            val trial = com.holysteps.app.data.FreeWeek.isFreeWeekEnd(state.user.trialUsedAt, ends[p])
+            val detail = if (trial) com.holysteps.app.data.FreeWeek.badge(ends[p]) else PlanPresentation.profileDetail(ends[p], now, gift(p))
+            SettingsItem(emoji = p.emoji, title = "${state.user.nameOf(p)} plan", value = detail, accentColor = color(ends[p]), onClick = onRenew)
         }
     }
 }

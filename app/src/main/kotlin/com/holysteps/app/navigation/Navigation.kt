@@ -1154,6 +1154,7 @@ internal fun HolyStepsTabBar(
     val harmony = LocalHarmonyTheme.current && !light
     // Icons-only Harmony bar for both Dark and Light (Pearl keeps its labelled bar).
     val iconsOnly = LocalHarmonyTheme.current && !LocalPearlTheme.current
+    val largeLabels = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     val richDark = RichDark
     val richLight = RichLight
     val rich = richDark || richLight
@@ -1192,7 +1193,7 @@ internal fun HolyStepsTabBar(
                         // Harmony: icons only. The chosen tab glows violet behind a peach icon, with a gold line above it.
                         Box(
                             Modifier
-                                .size(44.dp)
+                                .size(if (largeLabels) 30.dp else 44.dp)
                                 .drawBehind {
                                     if (selected) {
                                         drawCircle(
@@ -1222,8 +1223,12 @@ internal fun HolyStepsTabBar(
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = if (iconsOnly) 11.sp else MaterialTheme.typography.labelSmall.fontSize,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                        softWrap = false
+                        // Use the whole label slot for letters before wrapping at larger scales.
+                        letterSpacing = 0.sp,
+                        lineHeight = 12.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 },
                 selected = selected,

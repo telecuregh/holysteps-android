@@ -5226,7 +5226,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun staticCoachFallback(state: AppState, score: DailyScoreBreakdown): String {
-        val phase = state.bodyRhythmLabel()
+        val rhythm = state.bodyRhythmLabelOrNull()?.let { " — $it" }.orEmpty()
         val opener = when {
             score.overall >= 80 -> "You're in a strong rhythm today"
             score.overall >= 60 -> "Solid, steady pace today"
@@ -5238,7 +5238,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val today = todayString()
             state.namedStressors.count { day.format(java.util.Date(it.loggedMs)) == today }
         } else 0
-        return coachNextStep(state.sleepQualityToday, worries, "$opener — $phase. ${score.focus}")
+        return coachNextStep(state.sleepQualityToday, worries, "$opener$rhythm. ${score.focus}")
     }
 
     /**

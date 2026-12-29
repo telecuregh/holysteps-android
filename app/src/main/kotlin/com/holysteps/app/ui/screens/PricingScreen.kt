@@ -43,6 +43,8 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
     val faith = user.contentMode.isFaith
     val now = remember(state.planClock) { System.currentTimeMillis() }
     val running = user.runningPlans(now).intersect(user.planEnds.ownedForPricing(user.trialUsedAt, now))
+    val hasOpenEnd = PlanPresentation.hasOpenEnd(state.planAccount, running, user.planEnds)
+    val freeWeekEnd = FreeWeek.runningEnd(user, now)
     var showRedeem by remember { mutableStateOf(false) }
     if (showRedeem) RedeemCodeDialog(viewModel, state, onDismiss = { showRedeem = false })
     val onSite = true   // the Play build returned above; web and Galaxy builds pay on holysteps.org
@@ -68,11 +70,13 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                     fontSize = 19,
                     textAlign = TextAlign.Start
                 )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Most of HolySteps is free for good. A plan adds more. It renews each month or year until you cancel, and you can cancel anytime.",
-                    color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp
-                )
+                if (!hasOpenEnd && freeWeekEnd == 0L) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Most of HolySteps is free for good. A plan adds more. It renews each month or year until you cancel, and you can cancel anytime.",
+                        color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp
+                    )
+                }
             }
         }
 
@@ -83,12 +87,10 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                 Text("${if (sp.seats == 2) "💞" else "👨‍👩‍👧"} ${sp.title} · ${sp.seatsUsed} of ${sp.seats} places used", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
                 if (sp.placesLeft > 0) Text("Share your code: ${sp.code}", color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
             }
-            val freeWeekEnd = com.holysteps.app.data.FreeWeek.runningEnd(user, now)
             if (freeWeekEnd > 0L) { FreeWeekBadge(freeWeekEnd); Spacer(Modifier.height(6.dp)) }
             when {
                 running.isNotEmpty() -> running.filter { !(user.planIsForOthers(it) && running.size < Plan.entries.size) }.sortedBy { it.ordinal }.forEach { p ->
-                    val end = user.planEnds[p]
-                    Text("${p.emoji} ${user.nameOf(p)} · until ${longDay(end)}", color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp)
+                    Text("${p.emoji} ${PlanPresentation.accessLine(user.nameOf(p), user.planEnds[p])}", color = TextPrimary, fontSize = 14.sp, lineHeight = 20.sp)
                 }
                 freeWeekEnd > 0L -> Unit
                 user.hasAnyPlan(now) -> Text("👑 ${user.planName(now)}", color = TextPrimary, fontSize = 14.sp)
@@ -185,7 +187,7 @@ fun PricingScreen(viewModel: AppViewModel, state: AppState, onBack: () -> Unit) 
                             else "You pay by card on our website.")
                 add("📅" to "Plans are monthly or yearly and renew until you cancel.")
                 add("🔕" to "Cancel anytime at holysteps.org/manage. You keep your plan until the end of the time you've paid for.")
-                add("➕" to "Buying a plan that's still running adds the new days to its end, so no time is lost.")
+                if (!hasOpenEnd && freeWeekEnd == 0L) add("➕" to "Buying a plan that's still running adds the new days to its end, so no time is lost.")
                 add("✉️" to "A license key with a QR code comes by email. Keep it: it's your receipt, and you can redeem it in the app if a plan ever doesn't switch on.")
                 add("🎁" to "Any plan can be bought as a gift. The code goes to your email to give away.")
                 if (state.planAccount.playExpiresAt > now) add("▶️" to "Your Google Play subscription is managed in Google Play, where you can cancel it.")
@@ -300,4 +302,3 @@ private fun PlanCard(
 }
 
 private fun money(v: Double) = String.format(Locale.US, "$%,.2f", v)
-private fun longDay(ms: Long): String = java.text.SimpleDateFormat("MMMM d, yyyy", Locale.US).format(java.util.Date(ms))

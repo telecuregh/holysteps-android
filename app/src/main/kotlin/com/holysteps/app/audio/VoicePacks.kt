@@ -166,6 +166,12 @@ object VoicePacks {
         return listOfNotNull(v, if (v == SPANISH_NARRATOR) ENGLISH_FALLBACK else null, "af_heart", "am_michael").distinct()
     }
 
+    /** Local-only check for the voices the player can use. Never fetch the remote index for a child. */
+    internal fun savedNarration(context: Context, voice: String, packId: String): Boolean =
+        voicesTried(voice, packId).any { v ->
+            loaded.containsKey("$v/$packId") || localPair(File(context.filesDir, "voice/$v"), packId) != null
+        }
+
     /** Pure: [packId] is in the voice index ([index]: voice to its pack ids) under one of [voices]. */
     internal fun listedUnder(index: Map<String, Set<String>>, voices: List<String>, packId: String): Boolean =
         voices.any { index[it]?.contains(packId) == true }
@@ -178,7 +184,7 @@ object VoicePacks {
     suspend fun recorded(context: Context, voice0: String, packId: String): Boolean = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val voices = voicesTried(voice0, packId)
-        if (voices.any { v -> loaded.containsKey("$v/$packId") || localPair(File(app.filesDir, "voice/$v"), packId) != null }) return@withContext true
+        if (savedNarration(app, voice0, packId)) return@withContext true
         if (com.holysteps.app.data.KidsMode.active) return@withContext false
         val idx = runCatching { loadIndex(app) }.getOrNull() ?: return@withContext false
         listedUnder(idx.mapValues { it.value.keys }, voices, packId)

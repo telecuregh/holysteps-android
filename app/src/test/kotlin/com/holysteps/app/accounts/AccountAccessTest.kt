@@ -8,6 +8,7 @@ import com.holysteps.app.data.LocalAccount
 import com.holysteps.app.data.Plan
 import com.holysteps.app.data.RedeemEntry
 import com.holysteps.app.data.WebCheckout
+import com.holysteps.app.ui.screens.PlanPresentation
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -157,7 +158,10 @@ class AccountAccessTest {
         assertFalse(AccountPass.isGift(s, Plan.FITNESS))   // a purchase runs longer: not a gift
         assertFalse(AccountPass.isGift(s, Plan.CYCLE))
         val p = src("ui/screens/ProfileScreen.kt")
-        assertTrue(p.contains("(if (gift) \"Gift · \" else \"\")"))
+        assertTrue(p.contains("PlanPresentation.profileDetail(ends[p], now, gift(p))"))
+        assertTrue(p.contains("!trial && all.all { gift(it) }"))
+        assertTrue(PlanPresentation.profileDetail(Long.MAX_VALUE, now, gift = true).startsWith("Gift · "))
+        assertFalse(PlanPresentation.profileDetail(Long.MAX_VALUE, now, gift = false).startsWith("Gift · "))
         assertFalse(Regex("\"Paid[ ·\"]").containsMatchIn(p))
     }
 
