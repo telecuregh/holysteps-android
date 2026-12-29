@@ -421,29 +421,56 @@ private fun FormCoachCameraView(
             }
         }
         AndroidView(modifier = Modifier.fillMaxSize(), factory = { previewView })
-        DisposableEffect(useFront) {
-            val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-            cameraProviderFuture.addListener({
-                val cameraProvider = cameraProviderFuture.get()
-                val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-                val imageAnalysis = ImageAnalysis.Builder()
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .build()
-                    .also { it.setAnalyzer(analysisExecutor, analyzer) }
-                val wanted = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                val other = if (useFront) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
-                val selector = listOf(wanted, other)
-                    .firstOrNull { runCatching { cameraProvider.hasCamera(it) }.getOrDefault(false) }
-                if (selector == null) {
-                    formNote = "This device has no camera the coach can use."
-                } else try {
-                    cameraProvider.unbindAll()
-                    cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, imageAnalysis)
-                } catch (_: Exception) {
-                    formNote = "The camera is busy or unavailable. Close other camera apps and try again."
-                }
-            }, ContextCompat.getMainExecutor(context))
-            onDispose { runCatching { cameraProviderFuture.get().unbindAll() } }
+        var retry by remember { mutableIntStateOf(0) }
+        var cameraReady by remember(useFront, retry) { mutableStateOf(false) }
+        var cameraFailed by remember(useFront, retry) { mutableStateOf(false) }
+        DisposableEffect(useFront, retry, lifecycleOwner, analyzer) {
+            // Completion and disposal both run on the main thread. Never wait for a pending camera on exit.
+            var active = true
+            var release: (() -> Unit)? = null
+            cameraReady = false
+            cameraFailed = false
+            personDetected = false
+            formNote = "Step back so your full body is in frame"
+            val front = useFront
+            try {
+                val future = ProcessCameraProvider.getInstance(context)
+                future.addListener(Runnable {
+                    if (!active) return@Runnable
+                    try {
+                        val provider = future.get()
+                        val preferred = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                        val fallback = if (front) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
+                        val selector = listOf(preferred, fallback).firstOrNull {
+                            runCatching { provider.hasCamera(it) }.getOrDefault(false)
+                        }
+                        if (selector == null) {
+                            cameraFailed = true
+                            return@Runnable
+                        }
+                        val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                        val analysis = ImageAnalysis.Builder()
+                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+                        release = {
+                            analysis.clearAnalyzer()
+                            provider.unbind(preview, analysis)
+                        }
+                        analysis.setAnalyzer(analysisExecutor, analyzer)
+                        provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+                        cameraReady = true
+                    } catch (_: Exception) {
+                        runCatching { release?.invoke() }
+                        release = null
+                        cameraFailed = true
+                    }
+                }, ContextCompat.getMainExecutor(context))
+            } catch (_: Exception) {
+                cameraFailed = true
+            }
+            onDispose {
+                active = false
+                runCatching { release?.invoke() }
+            }
         }
 
         // ── Top bar over the preview: a soft dark fade, the exercise, a note that nothing leaves the phone ──
@@ -464,6 +491,9 @@ private fun FormCoachCameraView(
                 if (!voiceOn) voice.stop()
             }, tint = CamInk.text)
             IconButton(onClick = {
+                val set = paced.value
+                set.pause(SystemClock.elapsedRealtime())
+                sync(set)
                 useFront = !useFront
                 camPrefs.edit().putBoolean("front", useFront).apply()
             }) {
@@ -504,7 +534,7 @@ private fun FormCoachCameraView(
                     Text("in position", color = CamInk.muted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                if (!personDetected) CamPill("Finding you…")
+                if (cameraReady && !personDetected) CamPill("Finding you…")
             }
             // The coach's call, big enough to follow from across the room.
             if (coachWord.isNotEmpty() && (running || phase == CoachPacedSet.Phase.DONE)) {
@@ -538,6 +568,8 @@ private fun FormCoachCameraView(
             }
             Spacer(Modifier.height(10.dp))
             val note = when {
+                cameraFailed -> "The camera is unavailable. Close other camera apps and try again."
+                !cameraReady -> "Opening camera…"
                 lostPause && phase == CoachPacedSet.Phase.PAUSED -> "Paused: step back into the picture, then tap Resume."
                 !personDetected && formNote.isNotEmpty() -> formNote
                 phase == CoachPacedSet.Phase.IDLE -> "The coach sets the pace and calls each rep. At each hold, the camera checks your position."
@@ -562,6 +594,7 @@ private fun FormCoachCameraView(
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val (label, action) = when {
+                    cameraFailed -> "Try again" to { retry += 1 }
                     running -> "Pause" to { p.pause(SystemClock.elapsedRealtime()); lostPause = false; sync(p) }
                     phase == CoachPacedSet.Phase.DONE -> "Keep going" to { p.keepGoing(SystemClock.elapsedRealtime()); sync(p) }
                     phase == CoachPacedSet.Phase.PAUSED -> "Resume" to { lostPause = false; p.resume(SystemClock.elapsedRealtime()); sync(p) }
@@ -569,6 +602,7 @@ private fun FormCoachCameraView(
                 }
                 Button(
                     onClick = action,
+                    enabled = cameraReady || cameraFailed,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0x26F3EEE8), contentColor = CamInk.text),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f).height(50.dp)

@@ -271,12 +271,15 @@ private fun VisionEditor(initial: VisionGoal, isNew:Boolean, close: () -> Unit, 
             busy = false
         }
     }
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
         VisionTheme {
             Column(Modifier.safeDrawingPadding().imePadding().widthIn(max=640.dp).fillMaxSize()) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     TextButton(onClick=close){Text("Cancel")}
-                    Text(if(isNew)"Create a New Goal" else "Edit Goal",fontWeight=FontWeight.Bold,fontSize=19.sp)
+                    Text(if(isNew)"Create a New Goal" else "Edit Goal",fontWeight=FontWeight.Bold,fontSize=18.sp,modifier=Modifier.weight(1f))
+                    TextButton(enabled=!busy && goal.title.isNotBlank(),onClick={
+                        save(goal.copy(title=goal.title.trim()))
+                    }) { Text(if(busy)"Preparing photo…" else "Save Goal",fontWeight=FontWeight.Bold) }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                     Text("What do you want to achieve?",fontWeight=FontWeight.Bold,fontSize=18.sp)
@@ -317,7 +320,6 @@ private fun VisionEditor(initial: VisionGoal, isNew:Boolean, close: () -> Unit, 
                     }
                     if(!isNew) OutlinedTextField(goal.memory,{goal=goal.copy(memory=it)},label={Text("Notes")},modifier=Modifier.fillMaxWidth())
                 }
-                VisionPrimary(if(busy)"Preparing photo…" else "Save Goal",!busy && goal.title.isNotBlank()){ save(goal.copy(title=goal.title.trim())) }
                 Spacer(Modifier.height(14.dp))
             }
         }

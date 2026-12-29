@@ -903,7 +903,10 @@ private fun WeeksCard(weeks: List<WeekBucket>) {
 fun FreedomInsightsScreen(state: AppState, onBack: () -> Unit) {
     FreedomGate(onBack = onBack) { fs ->
         val active = fs.active
-        if (active == null) { onBack(); return@FreedomGate }
+        if (active == null) {
+            LaunchedEffect(Unit) { onBack() }
+            return@FreedomGate
+        }
         val now = rememberNow()
         val signals = remember(state.checkIns, state.stepHistory) { lifeSignalsFrom(state) }
         val report = remember(fs.urges, fs.checkIns, active, signals, now / 600_000L) { lifeInsightReport(fs, active.id, now, signals) }
@@ -1990,9 +1993,15 @@ fun FreedomPlanScreen(viewModel: AppViewModel, onBack: () -> Unit) {
     val faith = LocalContentMode.current.isFaith
     FreedomGate(onBack = onBack) { fs ->
         val active = fs.active
-        if (active == null) { onBack(); return@FreedomGate }
+        if (active == null) {
+            LaunchedEffect(Unit) { onBack() }
+            return@FreedomGate
+        }
         val plan = freedomPlansFor(if (faith) ContentMode.FAITH else ContentMode.WELLNESS)[planIdFor(active.kind)]
-        if (plan == null) { onBack(); return@FreedomGate }
+        if (plan == null) {
+            LaunchedEffect(Unit) { onBack() }
+            return@FreedomGate
+        }
 
         val today = todayString()
         val planDay = active.planDay          // 0 = not started
