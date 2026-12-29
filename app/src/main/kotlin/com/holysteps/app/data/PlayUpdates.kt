@@ -51,7 +51,22 @@ object PlayUpdates {
     fun attach(activity: ComponentActivity) {
         if (BuildConfig.STORE != "play") return
         val manager = runCatching { AppUpdateManagerFactory.create(activity) }.getOrNull() ?: return
-        val launcher = activity.registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { }
+        val feedback = PlayUpdateFeedback()
+        fun reportFailure() {
+            if (activity.isDestroyed || activity.isFinishing || !feedback.failure()) return
+            val message = "Google Play couldn't finish the update. Keep HolySteps installed and try again in Google Play."
+            AppUpdater.playUpdateFailed(message)
+            if (activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                android.widget.Toast.makeText(activity, tr(message), android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        val launcher = activity.registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+            when (it.resultCode) {
+                com.google.android.play.core.install.model.ActivityResult.RESULT_IN_APP_UPDATE_FAILED -> reportFailure()
+                android.app.Activity.RESULT_CANCELED -> feedback.cancel()
+                else -> Unit
+            }
+        }
         var gate: android.app.AlertDialog? = null
         var checking: Job? = null
         var generation = 0
@@ -86,17 +101,23 @@ object PlayUpdates {
             android.app.AlertDialog.Builder(activity)
                 .setTitle(tr("Update ready"))
                 .setMessage(tr("The new version of HolySteps has downloaded. Restart to finish."))
-                .setPositiveButton(tr("Restart")) { _, _ -> manager.completeUpdate() }
+                .setPositiveButton(tr("Restart")) { _, _ ->
+                    feedback.begin()
+                    runCatching { manager.completeUpdate().addOnFailureListener { reportFailure() } }
+                        .onFailure { reportFailure() }
+                }
                 .setNegativeButton(tr("Later"), null)
                 .show()
         }
 
         fun start(info: AppUpdateInfo, type: Int) {
-            runCatching {
+            feedback.begin()
+            val launched = runCatching {
                 manager.startUpdateFlowForResult(info, { sender, _, fillIn, mask, values, _, _ ->
                     launcher.launch(IntentSenderRequest.Builder(sender).setFillInIntent(fillIn).setFlags(values, mask).build())
                 }, AppUpdateOptions.newBuilder(type).build(), 0)
-            }
+            }.getOrDefault(false)
+            if (!launched) reportFailure()
         }
 
         fun check() {
@@ -141,7 +162,14 @@ object PlayUpdates {
             }
         }
 
-        val listener = InstallStateUpdatedListener { s -> if (s.installStatus() == InstallStatus.DOWNLOADED) askRestart() }
+        val listener = InstallStateUpdatedListener { s ->
+            when (s.installStatus()) {
+                InstallStatus.DOWNLOADED -> askRestart()
+                InstallStatus.FAILED -> reportFailure()
+                InstallStatus.CANCELED, InstallStatus.INSTALLED -> feedback.cancel()
+                else -> Unit
+            }
+        }
         manager.registerListener(listener)
         activity.lifecycle.addObserver(LifecycleEventObserver { _, e ->
             if (e == Lifecycle.Event.ON_RESUME) check()
@@ -151,6 +179,18 @@ object PlayUpdates {
                 manager.unregisterListener(listener)
             }
         })
+    }
+}
+
+/** Only report a failure for a flow started here. Play can send both a result and a status. */
+internal class PlayUpdateFeedback {
+    private var pending = false
+    fun begin() { pending = true }
+    fun cancel() { pending = false }
+    fun failure(): Boolean {
+        if (!pending) return false
+        pending = false
+        return true
     }
 }
 

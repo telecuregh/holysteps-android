@@ -42,8 +42,9 @@ fun updateRowSummary(): String {
 @Composable
 fun AppUpdateScreen(onBack: () -> Unit) {
     val status by AppUpdater.status.collectAsState()
-    // Entering the screen asks the server, so "up to date" is always fresh, never stale.
-    LaunchedEffect(Unit) { AppUpdater.check() }
+    val website = remember { AppUpdater.usesWebsiteUpdates() }
+    // Keep the retry action visible after an unsuccessful in-app update.
+    LaunchedEffect(Unit) { if (website || status !is UpdateStatus.Failed) AppUpdater.check() }
 
     Column(Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 40.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -109,6 +110,9 @@ fun AppUpdateScreen(onBack: () -> Unit) {
                 }
 
                 is UpdateStatus.Failed -> StatusCard("⚠️", "Update didn't complete", s.message, Warning) {
+                    if (!website) {
+                        OutlinedButton(onClick = { AppUpdater.openPlayStore() }) { Text("Open Google Play", color = PurpleText) }
+                    }
                     Button(onClick = { if (s.info != null) AppUpdater.startUpdate() else AppUpdater.check() }, colors = ButtonDefaults.buttonColors(containerColor = accentFill(PurplePrimary))) {
                         Text("Try again", color = onAccent(PurplePrimary), fontWeight = FontWeight.Bold)
                     }
@@ -116,7 +120,11 @@ fun AppUpdateScreen(onBack: () -> Unit) {
             }
 
             Text(
-                "Updates come only from HolySteps' own server over a secure connection. Before anything is installed, the app confirms the file is exactly what was published and is signed by the same key as the app you already have. Your data stays on your phone and account through an update.",
+                when {
+                    BuildConfig.STORE == "galaxy" -> "Use Galaxy Store to update HolySteps."
+                    website -> "HolySteps checks the downloaded file and its signature before installation."
+                    else -> "If Google Play can’t install the update, check your free storage and restart your phone. Keep HolySteps installed. Uninstalling it or clearing its data can erase your local records."
+                },
                 color = TextSubtle, fontSize = 12.sp, lineHeight = 17.sp
             )
         }

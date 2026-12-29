@@ -190,7 +190,8 @@ object AppUpdater {
                     _status.value = UpdateStatus.UpToDate(now)
                 }
             } catch (e: Exception) {
-                _status.value = UpdateStatus.Failed("Couldn't check for updates. Check your internet connection and try again.", null)
+                _status.value = UpdateStatus.Failed(if (websiteAllowed()) "Couldn't check for updates. Check your internet connection and try again."
+                    else "Google Play couldn't confirm an update. Try again later.", null)
             }
         }
     }
@@ -283,11 +284,20 @@ object AppUpdater {
         ) launchInstall()
     }
 
+    internal fun playUpdateFailed(message: String) {
+        if (BuildConfig.STORE == "play") _status.value = UpdateStatus.Failed(message, null)
+    }
+
+    internal fun usesWebsiteUpdates() = websiteAllowed()
+
     fun openPlayStore() {
         val pkg = app.packageName
-        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try { app.startActivity(market) } catch (_: Exception) {
+        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
+            .setPackage("com.android.vending").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { app.startActivity(market) }.recoverCatching {
             app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            _status.value = UpdateStatus.Failed("Open Google Play and search for HolySteps to try again.", null)
         }
     }
 
