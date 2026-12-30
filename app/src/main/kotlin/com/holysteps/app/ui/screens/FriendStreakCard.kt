@@ -221,6 +221,7 @@ fun TodayStepCard(viewModel: AppViewModel, state: AppState, onPray: () -> Unit, 
             Spacer(Modifier.height(4.dp))
             Text(if (faith) "3 minutes of prayer with Grace" else "3 quiet minutes with Grace", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
+            if (faith) Text("My Grace Is Enough", color = TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(if (streak > 0) "Keep your streak going today." else if (faith) "One short prayer starts your streak." else "One short practice starts your streak.",
                 color = TextMuted, fontSize = 13.sp)
             Spacer(Modifier.height(12.dp))

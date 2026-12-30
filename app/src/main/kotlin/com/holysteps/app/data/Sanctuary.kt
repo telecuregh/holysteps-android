@@ -971,6 +971,9 @@ val SANCTUARY_JOURNEYS: List<SanctuaryJourney> by lazy {
     } + SleepLibrary.FAITH_ALL
 }
 
+internal const val TODAY_GRACE_ID = "strength_grace_enough"
+internal const val TODAY_GRACE_ROUTE = "sanctuary/$TODAY_GRACE_ID"
+
 fun sanctuaryJourneyById(id: String): SanctuaryJourney? =
     SanctuaryExternal.get(id) ?: SANCTUARY_JOURNEYS.firstOrNull { it.id == id } ?: Declarations.byId(id) ?: Sermons.byId(id) ?: FacingSermons.byId(id)?.let { Sermons.resolve(it) } ?: HopeStories.byId(id)?.let { Sermons.resolve(it) } ?: BibleSermons.byId(id)?.let { Sermons.resolve(it) } ?: WELLNESS_SESSIONS.firstOrNull { it.id == id }
         ?: SleepLibrary.CALM_ALL.firstOrNull { it.id == id } ?: MindLibrary.byId(id)?.journey ?: BibleStudies.byId(id) ?: TeenNarration.byId(id) ?: breathJourneyFromId(id)

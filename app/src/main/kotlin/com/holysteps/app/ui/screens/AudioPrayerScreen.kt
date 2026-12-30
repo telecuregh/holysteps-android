@@ -170,7 +170,7 @@ fun SanctuaryScreen(state: AppState, actions: SanctuaryActions, openJourneyId: S
             TextButton(onClick = close) { Text("Go back", color = TextMuted) }
         }
     } else if (journey != null) {
-        SanctuaryPlayer(actions, state, journey, onClose = { if (openJourneyId != null && onBack != null) onBack() else openId = null })
+        SanctuaryPlayer(actions, state, journey, gracePrayer = openJourneyId == TODAY_GRACE_ID, onClose = { if (openJourneyId != null && onBack != null) onBack() else openId = null })
     } else {
         SanctuaryHome(actions, state, onOpen = { openId = it.id }, onBack = onBack)
     }
@@ -492,7 +492,7 @@ private fun BreathTools(onStart: (BreathPattern, Int) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey: SanctuaryJourney, onClose: () -> Unit) {
+internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey: SanctuaryJourney, gracePrayer: Boolean = false, onClose: () -> Unit) {
     val context = LocalContext.current
     val playback by SanctuaryEngine.state.collectAsState()
     val isThis = playback.journeyId == journey.id && (playback.active || playback.finished)
@@ -514,7 +514,7 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
     val sleepy = journey.moment == SanctuaryMoment.SLEEP || journey.moment == SanctuaryMoment.KIDS
     // Bedtime and kids' stories are always read by their own narrator (Grace, who recorded them), a sermon by its
     // preacher and a declaration by Grace; every other journey uses the narrator the listener picked.
-    val ownReader = journey.narrator.takeIf { sleepy || journey.id.startsWith("sermon_") || Declarations.isDeclaration(journey.id) }
+    val ownReader = if (gracePrayer) VoicePacks.ENGLISH_FALLBACK else journey.narrator.takeIf { sleepy || journey.id.startsWith("sermon_") || Declarations.isDeclaration(journey.id) }
     // Who reads this one: Joel for the recorded sermons, otherwise the listener's chosen narrator (never the phone's voice).
     val previewReader = run {
         val recorded = journey.recordedUrl != null || journey.recordedTakes.isNotEmpty()
@@ -607,7 +607,7 @@ internal fun SanctuaryPlayer(actions: SanctuaryActions, state: AppState, journey
                     ) {
                         Icon(Icons.Default.PlayArrow, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Begin", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(if (gracePrayer) "Play" else "Begin", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                     Spacer(Modifier.height(10.dp))
                     Text("Find a comfortable position. Headphones recommended.", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp,

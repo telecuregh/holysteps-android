@@ -128,7 +128,7 @@ fun FaithScreen(
         0 -> {
             // 1. Today's step. The faith tools this person really uses (3+ days), as small icons; nothing until something is learned.
             FaithYourTools(state, onNavigate)
-            TodayStepCard(viewModel, state, onPray = onNavigateToAudio, onShareStreak = { days ->
+            TodayStepCard(viewModel, state, onPray = { onNavigate(com.holysteps.app.data.TODAY_GRACE_ROUTE) }, onShareStreak = { days ->
                 imageCard = com.holysteps.app.ui.VerseCard(
                     if (state.user.contentMode.isFaith) "$days days in a row with God. One holy step at a time." else "$days days in a row. One step at a time.",
                     "HolySteps", "")
