@@ -1,6 +1,9 @@
 package com.holysteps.app.ui.screens
 
 import com.holysteps.app.data.Persona
+import com.holysteps.app.data.FeatureSearch.ProfileTarget
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import com.holysteps.app.ui.premium.Text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,9 +66,18 @@ import com.holysteps.app.navigation.Screen
 import com.holysteps.app.ui.theme.*
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String) -> Unit = {}, focused: Persona = Persona.UNSET, onFocus: (Persona) -> Unit = {}) {
     // Settings in four tabs, so the screen isn't one long list: Plan & account, You, App, Help.
     var profileTab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    val profileTarget = SubTabRequest.profileTarget
+    LaunchedEffect(profileTarget) {
+        when (profileTarget) {
+            ProfileTarget.WIDGET -> profileTab = 2
+            ProfileTarget.LANGUAGE -> profileTab = 0
+            null -> Unit
+        }
+    }
     LaunchedEffect(SubTabRequest.profile) { SubTabRequest.profile?.let { profileTab = it; SubTabRequest.profile = null } }
     val scrollState = rememberScrollState()
     val isMale = state.user.gender == UserGender.MALE
@@ -255,7 +267,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         ChoiceDialog(
             title = "I am",
             options = listOf("👩  A woman", "👨  A man"),
-            selected = if (isMale) 1 else 0,
+            selected = -1,
             onPick = { viewModel.updateGender(if (it == 1) UserGender.MALE else UserGender.FEMALE); showGenderDialog = false },
             onDismiss = { showGenderDialog = false }
         )
@@ -421,7 +433,8 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                             Triple("👣", com.holysteps.app.i18n.I18n.number(state.user.totalSteps), "Total steps"),
                             Triple("🔥", "${state.prayerStreakDays}", "Streak"),
                             Triple("🌟", "${state.perfectDaysTotal}", "Perfect days"),
-                            Triple("🙌", "${state.prayerRequests.count { it.answered }}", "Answered")
+                            if (state.user.contentMode.isFaith) Triple("🙌", "${state.prayerRequests.count { it.answered }}", "Answered")
+                            else Triple("🚶", com.holysteps.app.i18n.I18n.number(state.walkRecords.size.toLong()), "Walks")
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             stats.chunked(columns).forEach { cells ->
@@ -656,9 +669,10 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         }
         // "Give 30 days, get 30 days": the referral link (server: growth.ts).
         Spacer(Modifier.height(6.dp))
-        ReferralCard(signedIn = state.firebaseUid.isNotBlank(), onOpenFamily = { onNavigate("faith_family") })
+        ReferralCard(signedIn = state.firebaseUid.isNotBlank(), onOpenFamily = if (state.user.contentMode.isFaith) ({ onNavigate("faith_family") }) else null)
         // My Faith Family (teens: "My groups"); hidden in a Kids profile and when the owner's switch is off.
-        if (com.holysteps.app.data.FaithFamilyFlag.on && !com.holysteps.app.data.KidsMode.active) {
+        if (com.holysteps.app.data.FaithFamilyFlag.on && !com.holysteps.app.data.KidsMode.active &&
+            (state.user.contentMode.isFaith || com.holysteps.app.data.TeenMode.isTeen)) {
             Spacer(Modifier.height(8.dp))
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 SettingsItem("👪", if (com.holysteps.app.data.TeenMode.isTeen) "My groups" else "My Faith Family", "", PurplePrimary, onClick = { onNavigate("faith_family") })
@@ -702,6 +716,12 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
             run {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 var showLang by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(profileTarget) {
+                    if (profileTarget == ProfileTarget.LANGUAGE) {
+                        showLang = true
+                        SubTabRequest.profileTarget = null
+                    }
+                }
                 val choice = remember(showLang) { com.holysteps.app.i18n.I18n.choice(ctx) }
                 SettingsItem("🌐", "Language", choice.label, PurplePrimary, onClick = { showLang = true })
                 if (showLang) {
@@ -739,22 +759,41 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             ThemeModeToggle(current = state.themeMode, onSelect = { viewModel.setThemeMode(it) })
             Spacer(Modifier.height(14.dp))
-            VoicePaceToggle()
+            VoicePaceToggle(state.user.contentMode.isFaith)
         }
         Spacer(Modifier.height(10.dp))
         if (!com.holysteps.app.data.TeenMode.isTeen) {
             var choosingArea by remember { mutableStateOf(false) }
-            SettingsItem("📱", "Show in the app", if (focused == Persona.UNSET) "All tabs" else focused.label + " only", PurplePrimary, onClick = { choosingArea = !choosingArea })
+            fun areaName(area: Persona) = when {
+                area == Persona.UNSET -> "All tabs"
+                area == Persona.MENS_HEALTH || area == Persona.CYCLE -> when (state.user.gender) {
+                    UserGender.UNSET -> "Wellness"
+                    UserGender.MALE -> Persona.MENS_HEALTH.label + " only"
+                    UserGender.FEMALE -> Persona.CYCLE.label + " only"
+                }
+                else -> area.label + " only"
+            }
+            SettingsItem("📱", "Show in the app", areaName(focused), PurplePrimary, onClick = { choosingArea = !choosingArea })
             if (choosingArea) {
                 val health = if (state.user.gender == com.holysteps.app.data.UserGender.MALE) Persona.MENS_HEALTH else Persona.CYCLE
                 listOfNotNull(Persona.UNSET, Persona.FITNESS, health, Persona.FAITH.takeIf { state.user.contentMode.isFaith }).forEach { area ->
-                    SettingsItem(if (focused == area) "✓" else "○", if (area == Persona.UNSET) "All tabs" else area.label + " only", "", PurplePrimary, onClick = { choosingArea = false; onFocus(area) })
+                    SettingsItem(if (focused == area) "✓" else "○", areaName(area), "", PurplePrimary, onClick = { choosingArea = false; onFocus(area) })
                 }
             }
         }
         val widgetFaith = state.user.contentMode.isFaith && com.holysteps.app.data.Plan.FAITH in state.user.runningPlans()
-        Text("Phone widgets")
-        HomeWidgetSwitch(faith = widgetFaith)
+        val widgetAnchor = remember { BringIntoViewRequester() }
+        Column(Modifier.fillMaxWidth().bringIntoViewRequester(widgetAnchor)) {
+            SectionHeader("Phone widgets")
+            HomeWidgetSwitch(faith = widgetFaith)
+        }
+        LaunchedEffect(profileTarget) {
+            if (profileTarget == ProfileTarget.WIDGET) {
+                androidx.compose.runtime.withFrameNanos { }
+                widgetAnchor.bringIntoView()
+                SubTabRequest.profileTarget = null
+            }
+        }
         if (state.user.contentMode.isFaith && !com.holysteps.app.data.TeenMode.isTeen) FaithWidgetStudio(com.holysteps.app.data.Plan.FAITH in state.user.runningPlans()) { viewModel.showUpgrade(com.holysteps.app.data.UpgradeChoice.Widget) }
         Spacer(Modifier.height(10.dp))
         MotivationSetting(faith = widgetFaith)
@@ -772,15 +811,15 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         }
         SectionHeader("About you")
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsItem(if (isMale) "👨" else "👩", "I am", if (isMale) "A man" else if (state.user.gender == UserGender.FEMALE) "A woman" else "Tap to choose",
+            SettingsItem(if (isMale) "👨" else if (state.user.gender == UserGender.FEMALE) "👩" else "👤", "I am", if (isMale) "A man" else if (state.user.gender == UserGender.FEMALE) "A woman" else "Tap to choose",
                 Color(0xFF14B8A6), onClick = { if (state.user.gender == UserGender.UNSET) showGenderDialog = true else showGenderLocked = true })
             SettingsItem("🎂", "Birth Year", if (state.user.birthYear > 0) "${state.user.birthYear}" else "Optional — helps pick content for your age",
                 Color(0xFF14B8A6), onClick = { showBirthYearDialog = true })
-            if (!isMale) {
+            if (state.user.gender == UserGender.FEMALE) {
                 SettingsItem(state.season().emoji, "Life Stage", state.season().label, Color(0xFF14B8A6),
                     onClick = { showLifeStageDialog = true })
             }
-            if (!isMale && state.user.lifeStage != com.holysteps.app.data.LifeStage.POSTMENOPAUSE) {
+            if (state.user.gender == UserGender.FEMALE && state.user.lifeStage != com.holysteps.app.data.LifeStage.POSTMENOPAUSE) {
                 SettingsItem("🌸", "Cycle Length", "${state.user.cycleLength} days", Color(0xFFEC4899),
                     onClick = { showCycleLenDialog = true })
                 SettingsItem("📆", "Period Length", "${state.user.periodLength} days", Color(0xFFEC4899),
@@ -847,10 +886,10 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
         AiFeaturesSwitch(on = state.aiFeaturesOn, faith = state.user.contentMode.isFaith, onChange = { viewModel.setAiFeatures(it) })
         Spacer(Modifier.height(10.dp))
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val bibleNow = com.holysteps.app.data.Bible.KNOWN.firstOrNull { it.id == state.bibleTranslationId() }
-            SettingsItem("📖", "Bible language", bibleNow?.let { "${it.language} · ${it.id}" } ?: "English", Color(0xFF0EA5E9),
-                onClick = { showBibleLangDialog = true })
             if (state.user.contentMode.isFaith) {
+                val bibleNow = com.holysteps.app.data.Bible.KNOWN.firstOrNull { it.id == state.bibleTranslationId() }
+                SettingsItem("📖", "Bible language", bibleNow?.let { "${it.language} · ${it.id}" } ?: "English", Color(0xFF0EA5E9),
+                    onClick = { showBibleLangDialog = true })
                 SettingsItem(state.user.faithStage.emoji, "Faith Walk", state.user.faithStage.label, Color(0xFFF59E0B),
                     onClick = { showFaithDialog = true })
                 SettingsItem(state.user.faithTradition.emoji, "Faith Tradition", state.user.faithTradition.label, PurplePrimary,
@@ -1572,7 +1611,7 @@ private fun HomeWidgetSwitch(faith: Boolean) {
             )
         }
         Spacer(Modifier.height(6.dp))
-        Text(
+        if (faith) Text(
             "It follows your Faith content setting by itself: with Faith off it shows reflections, never Bible text.",
             color = TextSubtle, fontSize = 11.sp, lineHeight = 16.sp
         )
@@ -1739,12 +1778,12 @@ private fun UpdateButton(onClick: () -> Unit) {
 
 /** Profile: how fast Grace and the other recorded voices speak (the Bible reader has its own speed). */
 @Composable
-private fun VoicePaceToggle() {
+private fun VoicePaceToggle(faith: Boolean) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var chosen by remember { mutableStateOf(com.holysteps.app.audio.VoicePace.choice) }
     val rate = com.holysteps.app.audio.VoicePace.current
     Text("Voice pace", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    Text("How fast Grace and the other voices speak. The Bible reader has its own speed.", color = TextMuted, fontSize = 12.sp)
+    if (faith) Text("How fast Grace and the other voices speak. The Bible reader has its own speed.", color = TextMuted, fontSize = 12.sp)
     Spacer(Modifier.height(8.dp))
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BgSurface)

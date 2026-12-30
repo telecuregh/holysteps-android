@@ -49,7 +49,7 @@ object ScreenKeys {
     private val KEYS: Map<String, String> = mapOf(
         "home" to "home", "onboarding" to "onboarding", "walk" to "fitness", "mens_health" to "mens",
         "account" to "account", "backup" to "backup", "bring_data" to "backup", "link_computer" to "link_computer",
-        "devotional" to "devotionals", "rewards" to "rewards", "profile" to "profile", "search" to "search",
+        "devotional" to "devotionals", "rewards" to "rewards", "profile" to "profile", "wellness_profile" to "profile", "search" to "search",
         "app_update" to "settings", "legal" to "settings", "trust" to "settings", "local_privacy" to "settings", "app_lock" to "settings", "imprint" to "settings", "rhythms" to "settings",
         "my_reminders" to "notifications", "pricing" to "plans", "join" to "community",
         "prayer_list" to "prayer_list", "verses" to "verse_memory", "pray_about" to "prayer", "breath_prayer" to "prayer",

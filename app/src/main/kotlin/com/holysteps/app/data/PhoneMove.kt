@@ -76,7 +76,16 @@ internal object PhoneMove {
             val s=track(Socket())
             s.bind(InetSocketAddress(wifi(),0))
             s.connect(InetSocketAddress(ip,port),10000)
-            return fetch(s,key,id)
+            val records=fetch(s,key,id)
+            // A fast close can reset the connection before the old phone reads "received".
+            // Finish the write half and let the sender close first. Older peers may not close
+            // promptly, so never discard already verified records on an EOF timeout/reset.
+            runCatching {
+                s.shutdownOutput()
+                s.soTimeout=2500
+                s.getInputStream().read()
+            }
+            return records
         }
         internal fun fetch(s:Socket,key:ByteArray,id:String):JSONObject {
             s.writeBox(LinkBox.seal(key,id,"web",JSONObject().put("t","receive")))

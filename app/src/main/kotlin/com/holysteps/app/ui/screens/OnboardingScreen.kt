@@ -49,6 +49,16 @@ import java.util.Locale
  */
 private enum class OnboardingStep { START, YOU, CYCLE, READY }
 
+// The explicit profile choice comes after interests. Keep the chosen wellness focus in its
+// original position, without adding wellness to a Fitness-only or Faith-only profile.
+internal fun List<Persona>.forProfile(gender: UserGender?) = map { area ->
+    when {
+        area == Persona.MENS_HEALTH && gender == UserGender.FEMALE -> Persona.CYCLE
+        area == Persona.CYCLE && gender == UserGender.MALE -> Persona.MENS_HEALTH
+        else -> area
+    }
+}.distinct()
+
 internal fun asksCycleInSetup(gender: UserGender?, interests: List<Persona>, teen: Boolean) =
     gender == UserGender.FEMALE && !teen && (interests.isEmpty() || Persona.CYCLE in interests)
 
@@ -146,6 +156,8 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                     OnboardingStep.START -> WelcomeStep(canContinue = contentMode != null, onNext = {
                         contentMode?.let { selected ->
                             val mode = if (!isTeen && personas.isNotEmpty() && Persona.FAITH !in personas) ContentMode.WELLNESS else selected
+                            // A changed focus after Back must be confirmed again on About you.
+                            if (personas != personas.forProfile(selectedGender)) selectedGender = null
                             contentMode = mode
                             draft.edit().putString("mode", mode.name).putString("personas", personas.joinToString(",") { it.name }).apply()
                             viewModel.setContentMode(mode)
@@ -175,7 +187,14 @@ fun OnboardingScreen(viewModel: AppViewModel) {
                         buttonEnabled = selectedGender != null && (!cycleSetup || lifeStage != null),
                         onButton = { next() }
                     ) {
-                        GenderCards(faith = faith, selected = selectedGender, onSelect = { selectedGender = it })
+                        GenderCards(faith = faith, selected = selectedGender, onSelect = { gender ->
+                            selectedGender = gender
+                            val aligned = personas.forProfile(gender)
+                            if (personas != aligned) {
+                                personas = aligned
+                                draft.edit().putString("personas", aligned.joinToString(",") { it.name }).apply()
+                            }
+                        })
                         Spacer(Modifier.height(8.dp))
                         Text("This can't be changed later, because your plan and content are built around it.",
                             color = TextSubtle, fontSize = 12.sp, textAlign = TextAlign.Center)
@@ -454,6 +473,33 @@ private fun WelcomeStep(canContinue: Boolean, onNext: () -> Unit, extra: @Compos
 // ─────────────────────────────────────────────
 // Gender
 // ─────────────────────────────────────────────
+
+/** Existing account on a fresh phone. Never infer a profile from a tab or a purchase. */
+@Composable
+internal fun WellnessProfileChoice(viewModel: AppViewModel) {
+    var choice by remember { mutableStateOf<UserGender?>(null) }
+    var transfer by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 32.dp).navigationBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("Wellness", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("I am", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        GenderCards(faith = false, selected = choice, onSelect = { choice = it })
+        Text("This can't be changed later, because your plan and content are built around it.",
+            color = TextSecondary, fontSize = 14.sp)
+        Button(onClick = { choice?.let { viewModel.updateGender(it) } },
+            enabled = choice != null, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
+        if (!TeenMode.isTeen) {
+            OutlinedButton(onClick = { choice = null; transfer = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Transfer between phones", color = TextPrimary)
+            }
+            if (transfer) PhoneMoveDialog { transfer = false }
+        }
+        Spacer(Modifier.height(100.dp))
+    }
+}
 
 @Composable
 private fun GenderCards(faith: Boolean, selected: UserGender?, onSelect: (UserGender) -> Unit) {

@@ -49,6 +49,7 @@ sealed class Screen(val route: String, val label: String) {
     object Home        : Screen("home", "Home")
     object Walk        : Screen("walk", "Fitness")
     object Faith       : Screen("faith", "Faith")
+    object WellnessProfile : Screen("wellness_profile", "Wellness")
     object Cycle       : Screen("cycle", "Cycle")
     object MensHealth  : Screen("mens_health", "Men")
     object Chat        : Screen("chat", "Faith Chat")
@@ -297,10 +298,12 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         onDispose { navController.removeOnDestinationChangedListener(l) }
     }
 
+    var resumeCount by remember { mutableIntStateOf(0) }
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
             if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                resumeCount++
                 com.holysteps.app.data.AppUpdater.onAppResumed()
                 com.holysteps.app.data.BedtimeDnd.onMorning(habitsContext)
             }
@@ -349,11 +352,11 @@ fun HolyStepsNavHost(vm: AppViewModel) {
 
     val isMale = state.user.gender == UserGender.MALE
     val postMenopause = state.isPostMenopause()
-    val wellnessScreen = when { isMale -> Screen.MensHealth; postMenopause -> Screen.Vitality; else -> Screen.Cycle }
-    val wellnessIcon = when { isMale -> Icons.Outlined.FitnessCenter; postMenopause -> Icons.Outlined.Spa; else -> Icons.Outlined.Autorenew }
+    val needsProfile = !isTeen && state.user.gender == UserGender.UNSET
+    val wellnessScreen = when { needsProfile -> Screen.WellnessProfile; isMale -> Screen.MensHealth; postMenopause -> Screen.Vitality; else -> Screen.Cycle }
+    val wellnessIcon = when { needsProfile -> Icons.Outlined.FavoriteBorder; isMale -> Icons.Outlined.FitnessCenter; postMenopause -> Icons.Outlined.Spa; else -> Icons.Outlined.Autorenew }
     val faithMode = state.user.contentMode.isFaith
-    // Men see their health tab, women past menopause see Vitality, everyone else sees Cycle.
-    val wellnessLabel = when { isMale -> "Men"; postMenopause -> "Vitality"; else -> "Cycle" }
+    val wellnessLabel = when { needsProfile -> "Wellness"; isMale -> "Men"; postMenopause -> "Vitality"; else -> "Cycle" }
 
     // Teen Mode: My Cycle (girls) or Teen Body & Mind (boys) in place of the adult health tab.
     val teenTab: Screen = if (isMale) Screen.TeenBody else Screen.TeenCycle
@@ -376,7 +379,11 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     ).filter { focusScreen == null || it.first == focusScreen || it.first == Screen.Profile }
 
     val go: (String) -> Unit = { raw ->
-        val route0 = if (raw == Screen.Cycle.route && postMenopause) Screen.Vitality.route else raw
+        val route0 = when {
+            !isTeen && raw == Screen.Cycle.route -> wellnessScreen.route
+            needsProfile && (raw == Screen.MensHealth.route || raw == Screen.Vitality.route) -> Screen.WellnessProfile.route
+            else -> raw
+        }
         // Teen Mode: a hidden screen opens its teen version instead (taps, deep links, search, notifications).
         val route = if (isTeen && com.holysteps.app.data.TeenProfile.blocks(route0)) com.holysteps.app.data.TeenProfile.replacement(route0, !isMale) else route0
         if (bottomItems.any { it.first.route == route }) navController.navigateTab(route)
@@ -386,6 +393,18 @@ fun HolyStepsNavHost(vm: AppViewModel) {
     // A child's space (Kids profile) open anywhere in the back stack: no tab bar or other way out but the parent's PIN.
     val entryForKids by navController.currentBackStackEntryAsState()
     val inKids = remember(entryForKids) { kidsInStack(navController) }
+    // Restore an account preference after the local profile is ready. Login and Home never
+    // wait for the network. Recheck when reconnecting, switching account or making a choice.
+    val canSyncProfile = session.signedIn && !session.needsPassword && !session.pendingUpload &&
+        !inKids && ageBand == com.holysteps.app.data.AgeBand.ADULT &&
+        state.hasCompletedOnboarding && !state.isOffline
+    LaunchedEffect(canSyncProfile, session.username, state.user.gender, if (needsProfile) resumeCount else 0) {
+        if (canSyncProfile) {
+            try { com.holysteps.app.data.WellnessPreference.sync(gateContext) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { /* Leave the local profile untouched on a temporary failure. */ }
+        }
+    }
     // A child's space that was open when the app closed (swiped away, restarted, ended in the background) opens again,
     // and stays the place the app goes until the parent's PIN closes it (KidsMode.leave).
     val kidsCtx = androidx.compose.ui.platform.LocalContext.current
@@ -442,7 +461,10 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         com.holysteps.app.data.FeatureUse.contentShown()
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.holysteps.app.data.Rhythms.recordOpen(appContext, r) } }
     }
-    val explainer = com.holysteps.app.data.Explainers.forRoute(currentEntry?.destination?.route, state.user.contentMode, state.user.fitnessFaith)
+    val explainerRoute = currentEntry?.destination?.route?.takeUnless {
+        !isTeen && it == Screen.Cycle.route && wellnessScreen != Screen.Cycle
+    }
+    val explainer = com.holysteps.app.data.Explainers.forRoute(explainerRoute, state.user.contentMode, state.user.fitnessFaith)
     val secureScreen = currentEntry?.destination?.route.let { it != null && (it.startsWith("freedom") || it == "teen_freedom" || it == "journal" || it == "sermon_notes"
         // The backup and account screens show the 24-character recovery code and the sign-in details in plain
         // text; link_computer shows the pairing QR. None of them were blocked from screenshots or the recents
@@ -540,7 +562,21 @@ fun HolyStepsNavHost(vm: AppViewModel) {
                         onNavigate = go
                     )
                 } }
-                composable(Screen.Cycle.route)       { SkyGlass { CycleScreen(viewModel = vm, state = state, onNavigate = go) } }
+                composable(Screen.WellnessProfile.route) {
+                    if (isTeen) LaunchedEffect(teenTab) { go(teenTab.route) }
+                    else if (needsProfile) SkyGlass { WellnessProfileChoice(vm) }
+                    else LaunchedEffect(wellnessScreen) {
+                        navController.navigate(wellnessScreen.route) {
+                            popUpTo(Screen.WellnessProfile.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+                composable(Screen.Cycle.route) {
+                    if (!isTeen && wellnessScreen != Screen.Cycle) {
+                        LaunchedEffect(wellnessScreen) { go(wellnessScreen.route) }
+                    } else SkyGlass { CycleScreen(viewModel = vm, state = state, onNavigate = go) }
+                }
                 composable(Screen.MensHealth.route)  { SkyGlass { MensHealthScreen(viewModel = vm, state = state, onNavigate = go) } }
                 composable("account") { SkyGlass { com.holysteps.app.ui.screens.AccountScreen(onBack = { navController.popBackStack() }, onSignedIn = {
                     navController.navigate(Screen.Home.route) { popUpTo(Screen.Home.route) { inclusive = true }; launchSingleTop = true }

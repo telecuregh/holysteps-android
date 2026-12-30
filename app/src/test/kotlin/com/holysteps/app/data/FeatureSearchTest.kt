@@ -30,6 +30,23 @@ class FeatureSearchTest {
         assertTrue(FeatureSearch.search(wellnessMan, "men").any { it.route == "mens_health" })
     }
 
+    @Test fun sharedToolsRespectTheSelectedMode() {
+        for (female in listOf(true, false)) {
+            val wellness = FeatureSearch.catalog(faith = false, female = female, teen = false)
+            for (term in listOf("prayer", "faith", "bible", "verse", "scripture")) {
+                assertTrue(term, FeatureSearch.search(wellness, term).isEmpty())
+                assertTrue(term, FeatureSearch.search(faith, term).isNotEmpty())
+            }
+            for (route in listOf("audio", "kids", "programs", "journeys", "wake_alarm")) {
+                assertTrue(route, wellness.any { it.route == route })
+            }
+            for (catalog in listOf(wellness, faith)) {
+                assertEquals(FeatureSearch.ProfileTarget.WIDGET, FeatureSearch.search(catalog, "widget").first().profileTarget)
+                assertEquals(FeatureSearch.ProfileTarget.LANGUAGE, FeatureSearch.search(catalog, "language").first().profileTarget)
+            }
+        }
+    }
+
     @Test fun nothingForBlankOrNonsense() {
         assertTrue(FeatureSearch.search(faith, "   ").isEmpty())
         assertTrue(FeatureSearch.search(faith, "zzqxv").isEmpty())

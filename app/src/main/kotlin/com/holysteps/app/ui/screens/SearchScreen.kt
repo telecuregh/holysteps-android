@@ -86,7 +86,7 @@ fun SearchScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> Un
                 Spacer(Modifier.height(8.dp))
                 ResultList(suggestions, state, onNavigate)
             }
-            results.isEmpty() -> Text("Nothing called \"${query.trim()}\". Try another word, like \"sleep\", \"prayer\" or \"steps\".",
+            results.isEmpty() -> Text(if (!faith) "Nothing by that name yet. Try another word." else "Nothing called \"${query.trim()}\". Try another word, like \"sleep\", \"prayer\" or \"steps\".",
                 color = TextMuted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 12.dp))
             else -> ResultList(results, state, onNavigate)
         }
@@ -108,7 +108,10 @@ private fun ResultList(items: List<FeatureSearch.Item>, state: AppState, onNavig
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BgSurface)
                     .border(1.dp, NeutralOverlay(0.08f), RoundedCornerShape(16.dp))
-                    .then(if (paid != null) Modifier.lockedLook(paid.paywallReason(), dimAll = false) else Modifier.clickable { onNavigate(item.route) }).padding(horizontal = 16.dp, vertical = 12.dp),
+                    .then(if (paid != null) Modifier.lockedLook(paid.paywallReason(), dimAll = false) else Modifier.clickable {
+                        if (item.route == "profile") SubTabRequest.profileTarget = item.profileTarget
+                        onNavigate(item.route)
+                    }).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Locked: the emoji and words are grayed out, the lock label stays fully readable, and a tap opens the plans.

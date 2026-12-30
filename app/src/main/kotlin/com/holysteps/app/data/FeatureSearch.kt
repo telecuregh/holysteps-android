@@ -5,6 +5,7 @@ package com.holysteps.app.data
  * nobody has to dig through tabs to find something. Matching is forgiving (any word, any order, start of a word).
  */
 object FeatureSearch {
+    enum class ProfileTarget { WIDGET, LANGUAGE }
     enum class Kind(val label: String) { FEATURE("Feature"), SESSION("Listen"), SETTING("Settings") }
 
     data class Item(
@@ -18,6 +19,7 @@ object FeatureSearch {
         val faith: Boolean? = null,
         /** Only shown to women / men; null = everyone. */
         val female: Boolean? = null,
+        val profileTarget: ProfileTarget? = null,
     )
 
     private val FEATURES = listOf(
@@ -70,7 +72,7 @@ object FeatureSearch {
         Item("Breathing Pace", "Count your breaths, then slow them", "breath_pace", "🧘", keywords = "breath calm"),
         Item("Calm Check", "See your heart settle on the camera", "calm_check", "💗", keywords = "heart rate pulse bpm"),
         Item("Morning light", "Daylight to set your body clock", "morning_light", "🌅", keywords = "sun sleep"),
-        Item("Home screen widget", "A verse or reflection for morning, afternoon and evening", "profile", "📱", keywords = "widget home screen verse scripture reflection"),
+        Item("Home screen widget", "A verse or reflection for morning, afternoon and evening", "profile", "📱", keywords = "widget home screen verse scripture reflection", profileTarget = ProfileTarget.WIDGET),
         Item("Wake-up alarm", "Wake to a spoken prayer, verse or motivation", "wake_alarm", "⏰", keywords = "alarm clock morning wake up snooze prayer motivation narrator"),
         Item("Plans and pricing", "What's free, what each plan adds, how paying works", "pricing", "💳", keywords = "price cost subscription plan premium free paid license"),
         Item("Weekly report", "Your week in one view", "weekly_report", "📊", keywords = "summary insights"),
@@ -103,12 +105,25 @@ object FeatureSearch {
         Item("Safety circle", "Family can follow your walk and get your SOS", "safety", "🛡", keywords = "sos emergency family location"),
         Item("Rings & watches", "Oura, Galaxy Watch, Garmin and more", "health_connect", "⌚", keywords = "oura garmin fitbit health connect wearable sleep heart"),
         Item("Profile & settings", "Goals, reminders and preferences", "profile", "⚙", Kind.SETTING, "settings preferences account"),
-        Item("Language", "English or Español", "profile", "🌐", Kind.SETTING, "language spanish english espanol idioma lengua traduccion translate"),
+        Item("Language", "Automatic (the phone's language)", "profile", "🌐", Kind.SETTING, "language spanish english espanol idioma lengua traduccion translate deutsch german italiano italian", profileTarget = ProfileTarget.LANGUAGE),
         Item("How HolySteps works", "Every feature explained", "how_it_works", "💡", Kind.SETTING, "help guide"),
         Item("App updates", "Version and updates", "app_update", "ℹ", Kind.SETTING, "version update"),
         Item("Privacy Policy", "How your data is handled", "legal/privacy", "🔒", Kind.SETTING, "privacy data"),
         Item("Terms of Service", "The terms", "legal/terms", "📋", Kind.SETTING),
     )
+
+    // Keep shared tools discoverable without advertising content disabled by the user.
+    private fun wellnessItem(item: Item): Item = when (item.route) {
+        "audio" -> item.copy(subtitle = "Rest, calm and sleep")
+        "wake_alarm" -> item.copy(subtitle = "Motivation", keywords = "alarm clock morning wake up snooze motivation narrator")
+        "kids" -> item.copy(subtitle = "Bedtime stories")
+        "journeys" -> item.copy(keywords = "better sleep walk break habit cycle men strength new parent recover route")
+        "programs" -> item.copy(keywords = "program plan weeks strength trainer workout fitness")
+        "profile" -> if (item.profileTarget == ProfileTarget.WIDGET) item.copy(
+            subtitle = "A reflection for your morning, afternoon and evening.", keywords = "widget home screen reflection"
+        ) else item
+        else -> item
+    }
 
     /** Everything searchable for this person (their content mode and gender). */
     fun catalog(faith: Boolean, female: Boolean, teen: Boolean = TeenMode.isTeen): List<Item> {
@@ -119,8 +134,9 @@ object FeatureSearch {
         val teenItems = if (TeenMode.healthGuidesSignedOff) TEEN_FEATURES else TEEN_FEATURES.map {
             if (it.route == "teen_body") it.copy(subtitle = "Exam calm & who to talk to", keywords = "body mind stress exam calm help") else it
         }
-        val all = (FEATURES + (if (teen) teenItems else emptyList()) + sessions)
+        val features = (FEATURES + (if (teen) teenItems else emptyList()))
             .filter { (it.faith == null || it.faith == faith) && (it.female == null || it.female == female) }
+        val all = (if (faith) features else features.map(::wellnessItem)) + sessions
         // Teen Mode: nothing that leads to a hidden screen or an adult session is found by search (TeenProfile).
         return if (teen) all.filter { TeenProfile.searchable(it.route, it.title) } else all
     }
