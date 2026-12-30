@@ -326,7 +326,7 @@ fun HomeShortcuts(state: AppState, onNavigate: (String) -> Unit) {
     val pinned = visionPinned()
     if (a?.on != true && !pinned) return
     val available = remember(state.user.contentMode, state.user.gender, state.aiFeaturesOn, TeenMode.isTeen) {
-        FeatureSearch.catalog(state.user.contentMode.isFaith, state.user.gender != UserGender.MALE)
+        FeatureSearch.catalog(state.user.contentMode.isFaith, state.user.gender)
             .filter { state.aiFeaturesOn || it.route != "chat" }.map { it.route }.toSet()
     }
     val keys = if (a?.on == true) remember(a.favorites) { shortcutKeys(ctx, state, a) } else emptyList()

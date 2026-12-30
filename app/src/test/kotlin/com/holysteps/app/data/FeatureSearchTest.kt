@@ -47,6 +47,19 @@ class FeatureSearchTest {
         }
     }
 
+    @Test fun aMissingAdultProfileDoesNotDefaultToCycleSearchResults() {
+        for (faithOn in listOf(true, false)) {
+            val blank = FeatureSearch.catalog(faithOn, UserGender.UNSET, teen = false)
+            assertTrue(blank.none { it.female != null })
+            assertTrue(blank.any { it.route == "wellness_profile" })
+            assertTrue(FeatureSearch.search(blank, "cycle").isEmpty())
+            val male = FeatureSearch.catalog(faithOn, UserGender.MALE, teen = false)
+            assertTrue(male.none { it.route == "cycle" || it.route.contains("cycle_comfort") })
+            val female = FeatureSearch.catalog(faithOn, UserGender.FEMALE, teen = false)
+            assertTrue(female.any { it.route == "cycle" })
+        }
+    }
+
     @Test fun nothingForBlankOrNonsense() {
         assertTrue(FeatureSearch.search(faith, "   ").isEmpty())
         assertTrue(FeatureSearch.search(faith, "zzqxv").isEmpty())

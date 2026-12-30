@@ -43,7 +43,7 @@ fun SearchScreen(state: AppState, onNavigate: (String) -> Unit, onBack: () -> Un
     var query by remember { mutableStateOf("") }
     val faith = state.user.contentMode.isFaith
     val catalog = remember(faith, state.user.gender, state.aiFeaturesOn) {
-        FeatureSearch.catalog(faith, state.user.gender != UserGender.MALE).filter { state.aiFeaturesOn || it.route != "chat" }
+        FeatureSearch.catalog(faith, state.user.gender).filter { state.aiFeaturesOn || it.route != "chat" }
             .filter { it.route != "church" || state.user.canUse(Feature.CHURCH) }
     }
     val results = remember(query, catalog) { FeatureSearch.search(catalog, query) }

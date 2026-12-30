@@ -126,8 +126,17 @@ object FeatureSearch {
     }
 
     /** Everything searchable for this person (their content mode and gender). */
-    fun catalog(faith: Boolean, female: Boolean, teen: Boolean = TeenMode.isTeen): List<Item> {
-        val sessions = ((if (faith) SANCTUARY_JOURNEYS else WELLNESS_SESSIONS) + SleepLibrary.CALM_ALL).distinctBy { it.id }.map {
+    fun catalog(faith: Boolean, gender: UserGender, teen: Boolean = TeenMode.isTeen): List<Item> =
+        catalog(faith, when (gender) {
+            UserGender.FEMALE -> true
+            UserGender.MALE -> false
+            UserGender.UNSET -> if (teen) true else null
+        }, teen)
+
+    fun catalog(faith: Boolean, female: Boolean?, teen: Boolean = TeenMode.isTeen): List<Item> {
+        val sessions = ((if (faith) SANCTUARY_JOURNEYS else WELLNESS_SESSIONS) + SleepLibrary.CALM_ALL).distinctBy { it.id }.filter {
+            female == true || (it.moment != SanctuaryMoment.CYCLE && it.moment != SanctuaryMoment.MENOPAUSE)
+        }.map {
             Item(it.title, it.subtitle, "sanctuary/${it.id}", "🎧", Kind.SESSION, it.moment.label)
         }
         // Until the teen health guides' clinician sign-off is recorded, Teen Body & Mind holds no guide: say so.
@@ -136,7 +145,14 @@ object FeatureSearch {
         }
         val features = (FEATURES + (if (teen) teenItems else emptyList()))
             .filter { (it.faith == null || it.faith == faith) && (it.female == null || it.female == female) }
-        val all = (if (faith) features else features.map(::wellnessItem)) + sessions
+        val shared = (if (faith) features else features.map(::wellnessItem)).map { item ->
+            if (item.route != "journeys" || female == true) item
+            else item.copy(keywords = item.keywords.split(" ").filterNot { it == "cycle" || (female == null && it == "men") }.joinToString(" "))
+        }
+        val wellness = if (!teen && female == null) listOf(
+            Item("Wellness", "Choose your profile", "wellness_profile", "♡", keywords = "wellbeing profile")
+        ) else emptyList()
+        val all = shared + wellness + sessions
         // Teen Mode: nothing that leads to a hidden screen or an adult session is found by search (TeenProfile).
         return if (teen) all.filter { TeenProfile.searchable(it.route, it.title) } else all
     }
