@@ -462,7 +462,9 @@ fun HolyStepsNavHost(vm: AppViewModel) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.holysteps.app.data.Rhythms.recordOpen(appContext, r) } }
     }
     val explainerRoute = currentEntry?.destination?.route?.takeUnless {
-        !isTeen && it == Screen.Cycle.route && wellnessScreen != Screen.Cycle
+        (!isTeen && it == Screen.Cycle.route && wellnessScreen != Screen.Cycle) ||
+            // Today's prayer already has a session selected. Leave the library tutorial for a library visit.
+            (it == Screen.Sanctuary.route && currentEntry?.arguments?.getString("id") == com.holysteps.app.data.TODAY_GRACE_ID)
     }
     val explainer = com.holysteps.app.data.Explainers.forRoute(explainerRoute, state.user.contentMode, state.user.fitnessFaith)
     val secureScreen = currentEntry?.destination?.route.let { it != null && (it.startsWith("freedom") || it == "teen_freedom" || it == "journal" || it == "sermon_notes"
