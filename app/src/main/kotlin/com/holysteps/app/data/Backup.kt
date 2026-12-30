@@ -432,15 +432,29 @@ object Backup {
     fun fileName(): String = OwnBackupFile.NAME
 
     /** Writes a backup file to [uri] (from the system's "save file" picker), locked with [code]. */
-    suspend fun exportFile(ctx: Context, uri: android.net.Uri, code: String): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun exportFile(ctx: Context, uri: android.net.Uri, code: String, verifyForUpdate: (() -> Boolean)? = null): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val k = Vault.backupKeys(code)
             val plain = forUpload(snapshot(ctx)).toString().toByteArray(Charsets.UTF_8)
             val bytes = OwnBackupFile.make(k, plain, System.currentTimeMillis() / 1000)
+            if (verifyForUpdate != null) {
+                check(verifyForUpdate() && bytes.size <= FILE_MAX_BYTES && plain.size <= FILE_MAX_BYTES)
+            }
             val out = ctx.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't open that file to write.")
             out.use { it.write(bytes) }
+            if (verifyForUpdate != null) {
+                val saved = ctx.contentResolver.openInputStream(uri)?.use { readCapped(it) }
+                check(saved != null && verifiedUpdateFile(bytes, saved, code) && verifyForUpdate())
+            }
             Unit
         }
+    }
+
+    internal fun verifiedUpdateFile(expected: ByteArray, saved: ByteArray, code: String): Boolean {
+        if (!expected.contentEquals(saved)) return false
+        val opened = runCatching { openFileBytes(saved, code) }.getOrNull() as? Fetched.Ok ?: return false
+        return opened.createdAt > 0 && opened.snapshot.optJSONObject("main")?.length()?.let { it > 0 } == true &&
+            opened.snapshot.has("shared") && !opened.snapshot.optBoolean("cycleLeftOut")
     }
 
     /** Opens a backup file chosen with the system's file picker (doesn't change anything on the phone yet). */

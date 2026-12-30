@@ -16,6 +16,7 @@ import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
 import com.holysteps.app.BuildConfig
 import com.holysteps.app.i18n.tr
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -32,6 +33,9 @@ import java.net.URL
  * the server says this version is too old to keep working (holysteps.org/holysteps/api/app-version).
  */
 object PlayUpdates {
+    internal val required = MutableStateFlow(false)
+    internal val help = MutableStateFlow(false)
+
     private const val OFFER_AFTER_DAYS = 2
     private const val REQUIRE_AFTER_DAYS = 21
     private const val VERSION_URL = "https://$UPDATE_HOST/holysteps/api/app-version"
@@ -58,9 +62,7 @@ object PlayUpdates {
             restart.failed()
             val message = "Google Play couldn't finish the update. Keep HolySteps installed and try again in Google Play."
             AppUpdater.playUpdateFailed(message)
-            if (activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                android.widget.Toast.makeText(activity, tr(message), android.widget.Toast.LENGTH_LONG).show()
-            }
+            help.value = true
         }
         val launcher = activity.registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
             when (it.resultCode) {
@@ -69,36 +71,15 @@ object PlayUpdates {
                 else -> Unit
             }
         }
-        var gate: android.app.AlertDialog? = null
         var checking: Job? = null
         var generation = 0
-        fun releaseGate() {
-            gate?.dismiss()
-            gate = null
-        }
-        fun requireUpdate() {
-            if (gate != null || activity.isFinishing) return
-            val dialog = android.app.AlertDialog.Builder(activity, android.R.style.Theme_Material_NoActionBar)
-                .setTitle(tr("Please update HolySteps"))
-                .setMessage(tr("Update HolySteps in Google Play to continue. Your saved data stays on this phone."))
-                .setCancelable(false)
-                .setPositiveButton(tr("Update now"), null)
-                .create()
-            dialog.show()
-            gate = dialog
-            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val uri = android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + activity.packageName)
-                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
-                runCatching { activity.startActivity(intent.setPackage("com.android.vending")) }
-                    .recoverCatching { activity.startActivity(intent.setPackage(null)) }
-                    .onFailure { releaseGate() }
-            }
-        }
+        fun releaseGate() { required.value = false }
+        fun requireUpdate() { required.value = true }
         var offered = false
         var restartDialog: android.app.AlertDialog? = null
 
         fun askRestart() {
-            if (activity.isFinishing || activity.isDestroyed ||
+            if (help.value || activity.isFinishing || activity.isDestroyed ||
                 !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !restart.show()) return
             restartDialog = android.app.AlertDialog.Builder(activity)
                 .setTitle(tr("Update ready"))
@@ -134,26 +115,27 @@ object PlayUpdates {
                 manager.appUpdateInfo.addOnSuccessListener { info ->
                     if (id != generation || activity.isFinishing) return@addOnSuccessListener
                     val available = info.updateAvailability()
-                    // A download already accepted through Play can finish even if the
-                    // policy endpoint is temporarily unavailable. Never start a new offer here.
-                    if (info.installStatus() == InstallStatus.DOWNLOADED) {
-                        releaseGate()
+                    val downloaded = info.installStatus() == InstallStatus.DOWNLOADED
+                    val inProgress = available == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
+                    val enabled = config != null && config.optString("mode") != "off"
+                    val target = config?.optInt("code") ?: 0
+                    val min = if (enabled) config?.optInt("minCode") ?: 0 else 0
+                    // A downloaded update still needs to be installed. Deferring
+                    // the restart must leave the required screen and Backup available.
+                    val blocked = PlayUpdateRule.block(BuildConfig.VERSION_CODE, min, info.availableVersionCode(),
+                        available == UpdateAvailability.UPDATE_AVAILABLE || downloaded || inProgress)
+                    if (blocked) requireUpdate() else releaseGate()
+                    if (help.value) return@addOnSuccessListener
+                    if (downloaded) {
                         askRestart()
                         return@addOnSuccessListener
                     }
-                    if (available == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
-                        releaseGate()
+                    if (inProgress) {
                         start(info, AppUpdateType.IMMEDIATE)
                         return@addOnSuccessListener
                     }
-                    if (config == null || config.optString("mode") == "off") return@addOnSuccessListener
-                    val target = config.optInt("code")
-                    val min = config.optInt("minCode")
-                    val blocked = PlayUpdateRule.block(BuildConfig.VERSION_CODE, min, info.availableVersionCode(),
-                        available == UpdateAvailability.UPDATE_AVAILABLE)
-                    if (!blocked) releaseGate()
+                    if (!enabled || blocked) return@addOnSuccessListener
                     when {
-                        blocked -> requireUpdate()
                         available == UpdateAvailability.UPDATE_AVAILABLE && target == 0 -> {
                             val stale = info.clientVersionStalenessDays() ?: 0
                             if ((info.updatePriority() >= 4 || stale >= REQUIRE_AFTER_DAYS) && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) start(info, AppUpdateType.IMMEDIATE)
@@ -170,7 +152,7 @@ object PlayUpdates {
                     }
                 }.addOnFailureListener { if (id == generation) releaseGate() }
                 delay(60_000)
-                if (gate != null && id == generation) check()
+                if (required.value && id == generation) check()
             }
         }
 

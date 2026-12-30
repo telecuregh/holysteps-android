@@ -119,6 +119,11 @@ fun AppUpdateScreen(onBack: () -> Unit) {
                 }
             }
 
+            if (BuildConfig.STORE == "play") {
+                OutlinedButton(onClick = { PlayUpdates.help.value = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(UpdateWords.get("help"), color = PurpleText)
+                }
+            }
             Text(
                 when {
                     BuildConfig.STORE == "galaxy" -> "Use Galaxy Store to update HolySteps."

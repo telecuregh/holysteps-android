@@ -134,6 +134,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                     com.holysteps.app.data.LocalFitnessFaith provides com.holysteps.app.data.effectiveFitnessFaith(state.user.contentMode, state.user.fitnessFaith)
                 ) {
                     TabletFrame { HolyStepsNavHost(vm) }
+                    if (BuildConfig.STORE == "play") {
+                        com.holysteps.app.ui.screens.PlayUpdateRecovery(state.loaded && state.hasCompletedOnboarding)
+                    }
                 }
             }
         }
