@@ -774,6 +774,7 @@ fun ProfileScreen(viewModel: AppViewModel, state: AppState, onNavigate: (String)
                 else -> area.label + " only"
             }
             SettingsItem("📱", "Show in the app", areaName(focused), PurplePrimary, onClick = { choosingArea = !choosingArea })
+            EditHomeButton(state.user.contentMode.isFaith, focused != Persona.UNSET)
             if (choosingArea) {
                 val health = if (state.user.gender == com.holysteps.app.data.UserGender.MALE) Persona.MENS_HEALTH else Persona.CYCLE
                 listOfNotNull(Persona.UNSET, Persona.FITNESS, health, Persona.FAITH.takeIf { state.user.contentMode.isFaith }).forEach { area ->
