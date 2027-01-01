@@ -185,12 +185,19 @@ fun LocalPrivacyScreen(teen: Boolean, faith: Boolean, onSetWellness: () -> Unit,
                 Switch(checked = on, onCheckedChange = { FeatureUse.setOn(ctx, it); refresh++ })
             }
         }
-        val linkedShown by LinkedUsage.switchShown.collectAsState()
-        if(!teen && !com.holysteps.app.data.KidsMode.active && linkedShown){
-            Text("Screens and features I use",color=TextPrimary,fontWeight=FontWeight.SemiBold)
-            Text(AccountActivityCounts.notice,color=TextMuted,fontSize=12.sp)
-            var share by remember { mutableStateOf(AccountActivityCounts.active(ctx)) }
-            Switch(checked=share,onCheckedChange={ AccountActivityCounts.choose(ctx,it);share=it })
+        val band by com.holysteps.app.data.TeenMode.band.collectAsState()
+        if(!teen && !com.holysteps.app.data.KidsMode.active && band == com.holysteps.app.data.AgeBand.ADULT) {
+            val spanish = java.util.Locale.getDefault().language == "es"
+            Text(if (spanish) "Compartir recuentos de mi cuenta" else "Share my account counts",color=TextPrimary,fontWeight=FontWeight.SemiBold)
+            Text(if (spanish) AccountActivityCounts.spanish else AccountActivityCounts.notice,color=TextMuted,fontSize=12.sp)
+            val share = AccountActivityCounts.active(ctx)
+            Switch(checked=share,enabled=share || AccountActivityCounts.available(ctx),
+                onCheckedChange={ AccountActivityCounts.choose(ctx,it);refresh++ })
+            if(share && !AccountActivityCounts.expanded(ctx)) {
+                TextButton(onClick={ AccountActivityCounts.choose(ctx,true);refresh++ }) {
+                    Text(if (spanish) "Incluir los nuevos recuentos" else "Include the new counts")
+                }
+            }
         }
         Spacer(Modifier.height(6.dp))
         Text("Lock HolySteps", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)

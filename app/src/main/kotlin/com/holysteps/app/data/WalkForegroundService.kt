@@ -291,7 +291,7 @@ class WalkForegroundService : Service(), WalkLive.Controller {
         val keep = if (wasAuto) shouldKeepAutoWalk(rec.activeSec, rec.distanceM, rec.steps) else rec.activeSec >= 20
         scope.launch {
             if (keep && WalkFiles.save(applicationContext, rec, route, prayed)) {
-                if(!wasAuto) AccountActivityCounts.report(applicationContext,"walk_finish")
+                if(!wasAuto && rec.activeSec >= 60) AccountActivityCounts.report(applicationContext,"walk_finish")
                 if (prayed.isNotEmpty()) runCatching {
                     applicationContext.holyDataStore.edit { it[PrefKeys.PRAYER_PLACES] = (it[PrefKeys.PRAYER_PLACES] ?: 0) + prayed.size }
                 }

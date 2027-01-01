@@ -182,6 +182,7 @@ object FeatureUse {
             prefs(ctx).edit().putBoolean(K_ON, on).putBoolean(K_NOTICE, true).apply()
             if (!on) clearPending(ctx)
         }
+        if (!on && AccountActivityCounts.answered(ctx)) AccountActivityCounts.choose(ctx,false)
         if (!on) LinkedUsage.forget(ctx) else LinkedUsage.recompute()   // counts off: the linked ID is deleted on the server and here
     }
 
@@ -443,7 +444,7 @@ object FeatureUse {
     }
 
     fun appForeground() {
-        app?.let { AccountActivityCounts.foreground(it) }
+        app?.let { AccountActivityCounts.opened(it) }
         checkPresence()
         count("app_opened")
         val c = app ?: return
@@ -454,7 +455,7 @@ object FeatureUse {
         }
     }
 
-    fun appBackground() { LinkedUsage.flushIfDue(force = true) }
+    fun appBackground() { AccountActivityCounts.background(); LinkedUsage.flushIfDue(force = true) }
 
     /** Pure: the batch for one finished day (tested: no identifier of any kind). [v2]: the stored "e:" / "h:" / "x:" values. */
     fun batch(day: String, ver: String, os: String, cc: String, paid: Boolean, counts: Map<String, Int>,

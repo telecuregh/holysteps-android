@@ -2,6 +2,7 @@ package com.holysteps.app.data.relay
 
 import android.content.Context
 import com.holysteps.app.data.net.Net
+import com.holysteps.app.data.UsageEvents
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -136,7 +137,15 @@ object IntegrityPass {
             // Keep the server in charge of enforcement. Never synthesize an integrity pass.
             retryAfter = android.os.SystemClock.elapsedRealtime() + 60_000L
             runCatching {
-                val n = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Net.post("v2/integrity/nonce", "{}") }
+                val n = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val first = Net.post("v2/integrity/nonce", "{}", Net.APP_VERSION)
+                    val verdict = UsageEvents.verdict(first.code, first.body)
+                    if (verdict is UsageEvents.Verdict.Pow && verdict.bits in 0..22 && verdict.slot > 0) {
+                        val stamp = UsageEvents.solveStamp("integrity-nonce", verdict.bits, verdict.slot, UsageEvents.randomPrefix())
+                        Net.post("v2/integrity/nonce", "{}", Net.APP_VERSION + ("X-HS-Pow" to stamp))
+                    } else first
+                }
+                if (n.code != 200) return@runCatching null
                 val challenge = JSONObject(n.body)
                 if (!challenge.optBoolean("androidAvailable", true)) {
                     retryAfter = android.os.SystemClock.elapsedRealtime() + 300_000L

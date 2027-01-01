@@ -2035,7 +2035,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val mine = _state.value.groupStepHistory
             val snap = com.holysteps.app.health.HealthSync.sync(app, force, mine) ?: return@launch
             if (!com.holysteps.app.health.HealthSync.ui.value.useSteps) return@launch
-            if(snap.stepsByDay.isNotEmpty()) AccountActivityCounts.report(app,"steps_sync")
             for ((date, wearable) in snap.stepsByDay.toSortedMap()) {
                 if (date >= today) continue
                 addPastSteps(date, wearable = wearable) { before -> com.holysteps.app.health.HealthLogic.stepsToAdd(before, wearable) }
@@ -2494,6 +2493,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     else -> { prefs.award(10); 10 }
                 }
             }
+            AccountActivityCounts.report(getApplication<Application>(), "workout_done")
         }
     }
 
@@ -3381,6 +3381,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun completeDevotionalDay(planDays: Int = Int.MAX_VALUE) {
         viewModelScope.launch {
             val today = todayString()
+            var advanced = false
             dataStore.edit { prefs ->
                 if (com.holysteps.app.ui.screens.devotionalPlanFinished(prefs[PrefKeys.DEVOTIONAL_DAY] ?: 1, planDays)) return@edit
                 if ((prefs[PrefKeys.DEVOTIONAL_DATE] ?: "") != today) {
@@ -3388,8 +3389,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val nextDay = (prefs[PrefKeys.DEVOTIONAL_DAY] ?: 1) + 1
                     prefs[PrefKeys.DEVOTIONAL_DAY] = nextDay
                     prefs.award(20)
+                    advanced = true
                 }
             }
+            if (advanced) AccountActivityCounts.report(getApplication<Application>(), "devotion_done")
         }
     }
 
